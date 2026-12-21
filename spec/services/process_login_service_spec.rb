@@ -92,7 +92,48 @@ RSpec.describe ProcessLoginService do
       expect(ok).to be(true)
       expect(service.errors.messages).to be_empty
       expect(login.reload.authenticated_with_webauthn).to eq(true)
+      expect(login.authenticated_with_user_verification).to be_nil
       expect(webauthn_credential.reload.sign_count).to eq(initial_sign_count + 1)
+    end
+
+    it "completes a 2fa login when the authenticator verified the user" do
+      user = create(:user)
+      create_webauthn_credential(user:)
+      user.update!(use_two_factor_authentication: true)
+      login = create(:login, user:)
+      service = described_class.new(login:)
+
+      webauthn_challenge = generate_webauthn_challenge(user:)
+      credential = get_passkey_credential(user:, challenge: webauthn_challenge, user_verified: true)
+
+      ok = service.process_webauthn(
+        raw_credential: JSON.dump(credential),
+        challenge: webauthn_challenge
+      )
+
+      expect(ok).to be(true)
+      login.reload
+      expect(login.authenticated_with_webauthn).to eq(true)
+      expect(login.authenticated_with_user_verification).to eq(true)
+      expect(login).to be_complete
+    end
+
+    it "errors if the credential's user handle belongs to someone else" do
+      setup_context => { service:, login:, user: }
+      create_webauthn_credential(user:)
+      other_user = create(:user, webauthn_id: WebAuthn.generate_user_id)
+
+      webauthn_challenge = generate_webauthn_challenge(user:)
+      credential = get_passkey_credential(user: other_user, challenge: webauthn_challenge, user_verified: true)
+
+      ok = service.process_webauthn(
+        raw_credential: JSON.dump(credential),
+        challenge: webauthn_challenge
+      )
+
+      expect(ok).to be(false)
+      expect(service.errors.messages).to eq({ base: ["Invalid security key"] })
+      expect(login.reload.authenticated_with_webauthn).to be_nil
     end
   end
 

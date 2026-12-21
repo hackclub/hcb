@@ -51,6 +51,17 @@ RSpec.describe LoginsController do
       expect(login.user).to eq(user)
       expect(response).to redirect_to(email_login_path(login))
     end
+
+    it "offers the security key to a user whose last sign-in was a verified passkey" do
+      user = create(:user, email: "test@example.com")
+      create_webauthn_credential(user:)
+      create(:login, user:, authenticated_with_webauthn: true, authenticated_with_user_verification: true)
+
+      post(:create, params: { email: user.email, login: { purpose: "" } })
+
+      expect(response).to redirect_to(security_key_login_path(Login.last))
+    end
+
     it "blocks creating more than 10 logins per user in the window" do
       original_cache = Rails.cache
       Rails.cache = ActiveSupport::Cache::MemoryStore.new
@@ -622,6 +633,132 @@ RSpec.describe LoginsController do
 
       expect(flash[:error]).to eq("Your HCB account has been locked.")
       expect(response).to redirect_to(auth_users_path)
+    end
+  end
+
+  describe "#passkey_options" do
+    it "requests any of the user's passkeys" do
+      get(:passkey_options)
+
+      options = response.parsed_body
+      expect(cookies.encrypted[:passkey_challenges].map(&:first)).to eq([options["challenge"]])
+      expect(options["allowCredentials"]).to eq([])
+      expect(options["userVerification"]).to eq("preferred")
+    end
+  end
+
+  describe "#passkey" do
+    def passkey_user
+      user = create(:user, phone_number: "+18556254225")
+      create_webauthn_credential(user:)
+      user.update!(use_two_factor_authentication: true)
+      user
+    end
+
+    def request_passkey_challenge
+      get(:passkey_options)
+      response.parsed_body["challenge"]
+    end
+
+    def post_passkey(credential, login: {})
+      post(:passkey, params: { credential: JSON.dump(credential), login: })
+    end
+
+    it "signs a 2fa user in without an email when the passkey verified them" do
+      user = passkey_user
+      event = create(:event, is_public: true)
+      challenge = request_passkey_challenge
+      credential = get_passkey_credential(user:, challenge:, user_verified: true)
+
+      post_passkey(credential, login: { return_to: event_url(event) })
+
+      expect(response).to redirect_to(event_url(event))
+      login = user.logins.sole
+      expect(login).to be_complete
+      expect(current_session!).to eq(login.user_session)
+      expect(cookies.encrypted[:passkey_challenges]).to eq([])
+    end
+
+    it "keeps the challenge when a page load in the meantime rewrites the session" do
+      user = passkey_user
+      challenge = request_passkey_challenge
+      credential = get_passkey_credential(user:, challenge:, user_verified: true)
+      session.clear
+
+      post_passkey(credential)
+
+      expect(response).to redirect_to(root_path)
+      expect(user.logins.sole).to be_complete
+    end
+
+    it "accepts a challenge issued to an earlier tab" do
+      user = passkey_user
+      first_tab_challenge = request_passkey_challenge
+      request_passkey_challenge
+      credential = get_passkey_credential(user:, challenge: first_tab_challenge, user_verified: true)
+
+      post_passkey(credential)
+
+      expect(response).to redirect_to(root_path)
+      expect(user.logins.sole).to be_complete
+    end
+
+    it "signs in the passkey's owner when another account reuses its credential id" do
+      user = passkey_user
+      other_user = create(:user, webauthn_id: WebAuthn.generate_user_id)
+      original = user.webauthn_credentials.sole
+      attributes = original.attributes.slice("webauthn_id", "public_key", "sign_count", "name", "authenticator_type")
+      original.delete
+      other_user.webauthn_credentials.new(attributes).save!(validate: false)
+      user.webauthn_credentials.new(attributes).save!(validate: false)
+      challenge = request_passkey_challenge
+      credential = get_passkey_credential(user:, challenge:, user_verified: true)
+
+      post_passkey(credential)
+
+      expect(response).to redirect_to(root_path)
+      expect(user.logins.sole).to be_complete
+      expect(other_user.logins).to be_empty
+    end
+
+    it "asks a 2fa user for another factor when the passkey didn't verify them" do
+      user = passkey_user
+      challenge = request_passkey_challenge
+      credential = get_passkey_credential(user:, challenge:, user_verified: false)
+
+      post_passkey(credential)
+
+      login = user.logins.sole
+      expect(response).to redirect_to(choose_login_preference_login_path(login))
+      expect(login).not_to be_complete
+      expect(login.authenticated_with_webauthn).to eq(true)
+      expect(login.user_session).to be_nil
+    end
+
+    it "rejects a passkey HCB doesn't know about" do
+      user = passkey_user
+      challenge = request_passkey_challenge
+      credential = get_passkey_credential(user:, challenge:, user_verified: true)
+      user.webauthn_credentials.destroy_all
+
+      post_passkey(credential, login: { return_to: "/my/inbox" })
+
+      expect(response).to redirect_to(auth_users_path(return_to: "/my/inbox"))
+      expect(flash[:error]).to eq("That passkey isn't linked to an HCB account. Try signing in with your email instead.")
+      expect(user.logins).to be_empty
+    end
+
+    it "rejects a replayed passkey response" do
+      user = passkey_user
+      challenge = request_passkey_challenge
+      credential = get_passkey_credential(user:, challenge:, user_verified: true)
+      post_passkey(credential)
+
+      post_passkey(credential)
+
+      expect(response).to redirect_to(auth_users_path)
+      expect(flash[:error]).to eq("Your passkey sign-in expired. Please try again.")
+      expect(user.logins.count).to eq(1)
     end
   end
 

@@ -1,10 +1,12 @@
 # frozen_string_literal: true
 
 class LoginsController < ApplicationController
+  PASSKEY_CHALLENGE_LIMIT = 5
+
   skip_before_action :signed_in_user, except: [:reauthenticate]
   skip_after_action :verify_authorized
-  before_action :set_login, except: [:new, :create, :reauthenticate]
-  before_action :set_user, except: [:new, :create, :reauthenticate]
+  before_action :set_login, except: [:new, :create, :reauthenticate, :passkey_options, :passkey]
+  before_action :set_user, except: [:new, :create, :reauthenticate, :passkey_options, :passkey]
   invisible_captcha only: [:create, :complete], honeypot: :remember_me
 
   layout ->{ @login&.for_application? ? "apply" : "login" }
@@ -56,6 +58,50 @@ class LoginsController < ApplicationController
   rescue => e
     flash[:error] = e.message
     return redirect_to auth_users_path
+  end
+
+  def passkey_options
+    options = WebAuthn::Credential.options_for_get(user_verification: "preferred")
+
+    challenges = passkey_challenges.last(PASSKEY_CHALLENGE_LIMIT - 1) << [options.challenge, Time.now.to_i]
+    cookies.encrypted[:passkey_challenges] = { value: challenges, expires: Login::EXPIRATION, httponly: true }
+
+    render json: options
+  end
+
+  def passkey
+    flash.clear
+
+    credential, challenge = parse_passkey_credential
+    if credential.nil?
+      return redirect_to(auth_users_path(return_to: login_params[:return_to]), flash: { error: "We couldn't sign you in with that passkey. Please try again." })
+    end
+
+    challenges = passkey_challenges
+    unless challenges.any? { |issued, _| issued == challenge }
+      return redirect_to(auth_users_path(return_to: login_params[:return_to]), flash: { error: "Your passkey sign-in expired. Please try again." })
+    end
+
+    cookies.encrypted[:passkey_challenges] = { value: challenges.reject { |issued, _| issued == challenge }, expires: Login::EXPIRATION, httponly: true }
+
+    user = User.find_by(webauthn_id: credential.user_handle) if credential.user_handle.present?
+    if user.nil? || !user.webauthn_credentials.exists?(webauthn_id: credential.id)
+      return redirect_to(auth_users_path(return_to: login_params[:return_to]), flash: { error: "That passkey isn't linked to an HCB account. Try signing in with your email instead." })
+    end
+
+    @referral_link = Referral::Link.find_by(slug: login_params[:referral_link_id]) if login_params[:referral_link_id].present?
+    @login = user.logins.new(**login_params, referral_link: @referral_link)
+    set_user
+
+    service = ProcessLoginService.new(login: @login, ip_address: request.remote_ip, user_agent: request.user_agent)
+
+    unless service.process_webauthn(raw_credential: params[:credential], challenge:)
+      return redirect_to(auth_users_path(return_to: @login.return_to), flash: { error: service.errors.full_messages.to_sentence })
+    end
+
+    cookies.signed["browser_token_#{@login.hashid}"] = { value: @login.browser_token, expires: Login::EXPIRATION.from_now }
+
+    finish_login
   end
 
   # get page to choose preference
@@ -174,7 +220,18 @@ class LoginsController < ApplicationController
       end
     end
 
+    finish_login
+  end
 
+  def reauthenticate
+    return unless enforce_sudo_mode
+
+    redirect_to(url_from(params[:return_to]) || root_path)
+  end
+
+  private
+
+  def finish_login
     # Only create a user session if authentication factors are met AND this login
     # has not created a user session before
     @login.with_lock do
@@ -226,14 +283,6 @@ class LoginsController < ApplicationController
     redirect_to(auth_users_path, flash: { error: e.message })
   end
 
-  def reauthenticate
-    return unless enforce_sudo_mode
-
-    redirect_to(url_from(params[:return_to]) || root_path)
-  end
-
-  private
-
   def continue_login(preference: login_preference)
     if @login.sms_available? && preference == :sms
       redirect_to sms_login_path(@login), status: :temporary_redirect
@@ -249,7 +298,21 @@ class LoginsController < ApplicationController
   end
 
   def login_params
-    params.require(:login).permit(:return_to, :purpose, :referral_link_id)
+    params.fetch(:login, {}).permit(:return_to, :purpose, :referral_link_id)
+  end
+
+  def parse_passkey_credential
+    raw = JSON.parse(params[:credential].to_s)
+    return unless raw.is_a?(Hash) && raw["response"].is_a?(Hash)
+
+    credential = WebAuthn::Credential.from_get(raw)
+    [credential, WebAuthn.standard_encoder.encode(credential.response.client_data.challenge)]
+  rescue JSON::ParserError, WebAuthn::Error, ArgumentError
+    nil
+  end
+
+  def passkey_challenges
+    Array(cookies.encrypted[:passkey_challenges]).select { |_, issued_at| issued_at.to_i > Login::EXPIRATION.ago.to_i }
   end
 
   def login_preference

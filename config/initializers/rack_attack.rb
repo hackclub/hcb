@@ -117,8 +117,9 @@ class Rack::Attack
 
   # Paths that initiate a Login flow. /logins is the canonical entry point;
   # /first creates a Login on the existing-user branch of the FIRST signup
-  # form. Both should share the same per-IP and per-email throttles.
-  LOGIN_INITIATION_PATHS = ["/logins", "/first"].freeze
+  # form; /logins/passkey creates a verified Login from a passkey. All should
+  # share the same per-IP and per-email throttles.
+  LOGIN_INITIATION_PATHS = ["/logins", "/logins/passkey", "/first"].freeze
 
   # Throttle POST requests to login-initiation paths by IP address
   #

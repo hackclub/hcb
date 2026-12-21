@@ -67,6 +67,10 @@ export default class extends Controller {
       this.element.submit()
     } catch (e) {
       if (e instanceof DOMException && e.name != 'AbortError') {
+        this.errorTarget.innerText =
+          e.name == 'InvalidStateError'
+            ? 'This key is already set up on your account.'
+            : 'Something went wrong.'
         this.errorTarget.classList.remove('display-none')
         console.error(e)
       }

@@ -44,6 +44,11 @@ class ProcessLoginService
       return false
     end
 
+    if webauthn_credential.user_handle.present? && webauthn_credential.user_handle != user.webauthn_id
+      errors.add(:base, "Invalid security key")
+      return false
+    end
+
     begin
       webauthn_credential.verify(
         challenge,
@@ -57,6 +62,7 @@ class ProcessLoginService
 
     ActiveRecord::Base.transaction do
       stored_credential.update!(sign_count: webauthn_credential.sign_count)
+      login.authenticated_with_user_verification = true if webauthn_credential.response.authenticator_data.user_verified?
       login.update!(authenticated_with_webauthn: true)
     end
 

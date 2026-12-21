@@ -13,6 +13,10 @@ class UserPolicy < ApplicationPolicy
     user.auditor? || record == user
   end
 
+  def register_webauthn?
+    record == user
+  end
+
   def generate_totp?
     user.admin? || record == user
   end

@@ -13,6 +13,15 @@ RSpec.describe Login do
       expect(login).to be_complete
     end
 
+    it "is true when 2fa is not enabled and a passkey verified the user" do
+      user = create(:user, use_two_factor_authentication: false)
+      login = create(:login, user:)
+
+      login.update!(authenticated_with_webauthn: true, authenticated_with_user_verification: true)
+
+      expect(login).to be_complete
+    end
+
     it "is false when 2fa is enabled and one factor was used" do
       user = create(:user, use_two_factor_authentication: true, phone_number: "+18556254225", phone_number_verified: true)
       login = create(:login, user:)

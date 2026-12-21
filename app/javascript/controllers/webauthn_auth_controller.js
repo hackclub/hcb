@@ -1,8 +1,7 @@
 import { Controller } from '@hotwired/stimulus'
 import { get } from '@github/webauthn-json'
-import { UAParser } from 'ua-parser-js'
-import FingerprintJS from '@fingerprintjs/fingerprintjs'
 import submitForm from '../common/submitForm'
+import fingerprint from '../common/fingerprint'
 import { appsignal } from '../appsignal'
 
 export default class extends Controller {
@@ -76,7 +75,7 @@ export default class extends Controller {
         {
           credential: JSON.stringify(credential),
           method: 'webauthn',
-          ...(await this.fingerprint()),
+          ...(await fingerprint()),
         }
       )
     } catch (e) {
@@ -131,17 +130,5 @@ export default class extends Controller {
     })
 
     return options
-  }
-
-  async fingerprint() {
-    const result = new UAParser().getResult()
-    const fingerprint = await FingerprintJS.load().then(fp => fp.get())
-
-    return {
-      fingerprint: fingerprint.visitorId,
-      device_info: result.browser.name + ' ' + result.browser.version,
-      os_info: result.os.name + ' ' + result.os.version,
-      timezone: fingerprint.components.timezone.value,
-    }
   }
 }

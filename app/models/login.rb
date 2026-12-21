@@ -41,7 +41,7 @@ class Login < ApplicationRecord
   before_validation :ensure_browser_token
 
   AUTHENTICATION_FACTORS = %i[webauthn email sms totp backup_code].freeze
-  store_accessor :authentication_factors, *AUTHENTICATION_FACTORS, prefix: :authenticated_with
+  store_accessor :authentication_factors, *AUTHENTICATION_FACTORS, :user_verification, prefix: :authenticated_with
 
   store_accessor :state, :return_to, :purpose
 
@@ -86,7 +86,7 @@ class Login < ApplicationRecord
     event :mark_complete do
       transitions from: :incomplete, to: :complete do
         guard do
-          authentication_factors_count == required_authentication_factors_count
+          authentication_factors_count >= required_authentication_factors_count
         end
       end
     end
