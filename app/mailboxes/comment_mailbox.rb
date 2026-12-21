@@ -31,10 +31,9 @@ class CommentMailbox < ApplicationMailbox
 
   private
 
-  # Some clients reply with only an HTML part, so fall back to its text
-  # before giving up; EmailReplyParser can't take nil.
+  # EmailReplyParser can't take nil.
   def reply_content
-    content = text || html && Loofah.html5_fragment(html).to_text || body
+    content = plain_text
     return if content.blank?
 
     EmailReplyParser.parse_reply(content).encode("utf-8", invalid: :replace, undef: :replace)
