@@ -45,6 +45,9 @@ class RecurringDonation < ApplicationRecord
 
   has_paper_trail
 
+  include PublicActivity::Model
+  tracked only: []
+
   belongs_to :event
   has_many :donations
 
@@ -55,6 +58,7 @@ class RecurringDonation < ApplicationRecord
 
   before_update :update_amount, if: -> { amount_changed? }
   after_update :notify_amount_changed!, if: -> { amount_previously_changed? }
+  after_update_commit :log_cancellation, if: :cancellation_worth_logging?
 
   validates :name, presence: true
   validates :email, presence: true
@@ -78,6 +82,10 @@ class RecurringDonation < ApplicationRecord
     incomplete_expired: "incomplete_expired",
     trialing: "trialing" # y'know... free trials... for donations
   }
+
+  # Statuses a subscription can only reach after its first payment went
+  # through. One canceled from `incomplete` never brought in any money.
+  STARTED_STATUSES = %w[active past_due unpaid trialing].freeze
 
   def stripe_subscription
     @stripe_subscription ||= StripeService::Subscription.retrieve(
@@ -208,6 +216,20 @@ class RecurringDonation < ApplicationRecord
         ]
       }
     )
+  end
+
+  # Hooked on the status change rather than `cancel!`, since Stripe and staff
+  # (from the Stripe dashboard) cancel through the webhook. Repeated webhooks
+  # don't change the status, so each cancellation logs once.
+  def cancellation_worth_logging?
+    saved_change_to_stripe_status?(to: "canceled") && stripe_status_before_last_save.in?(STARTED_STATUSES)
+  end
+
+  def log_cancellation
+    # Never fail the cancel page or the Stripe webhook over the feed.
+    Rails.error.handle do
+      create_activity(key: "recurring_donation.canceled", owner: nil, event_id:)
+    end
   end
 
   def notify_amount_changed!
