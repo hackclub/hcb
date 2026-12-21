@@ -41,11 +41,10 @@
 /config/initializers/lockbox.rb @garyhtou
 /config/initializers/paper_trail.rb @garyhtou
 
-# Request handling: security headers, CORS, rate limiting, client IPs, webhooks
+# Request handling: security headers, CORS, client IPs, webhooks
 /config/initializers/content_security_policy.rb @garyhtou
 /config/initializers/cors.rb @garyhtou
 /config/initializers/forwarded_headers.rb @garyhtou
-/config/initializers/rack_attack.rb @garyhtou
 /config/initializers/secure_headers.rb @garyhtou
 /config/initializers/twilio.rb @garyhtou
 
