@@ -291,4 +291,47 @@ RSpec.describe Tax::Form, type: :model do
       expect(form.errors[:legal_entity]).to include("takes its tax information from another legal entity")
     end
   end
+
+  describe "#taxbandits_payee_ref" do
+    it "is the PayeeRef the form holds" do
+      form = create(:tax_form, :completed, legal_entity:, external_id: "PAYEE-42")
+
+      expect(form.taxbandits_payee_ref).to eq("PAYEE-42")
+    end
+
+    it "is the form's public_id while the form still holds a SubmissionId" do
+      form = create(:tax_form, :completed, legal_entity:, external_id: "b2a54c3a-37de-4cd7-912c-fad5e8ac713b")
+
+      expect(form.taxbandits_payee_ref).to eq(form.public_id)
+    end
+
+    it "is nil for a manually entered form" do
+      form = create(:tax_form, :manual, :completed, legal_entity:)
+
+      expect(form.taxbandits_payee_ref).to be_nil
+    end
+
+    it "is what TaxBandits is asked about" do
+      form = create(:tax_form, :sent, legal_entity:, external_id: "PAYEE-42")
+      allow(TaxbanditsService).to receive(:get_status).and_return({ "FormStatus" => "OPENED" })
+
+      form.sync_with_taxbandits
+
+      expect(TaxbanditsService).to have_received(:get_submission).with("PAYEE-42")
+      expect(TaxbanditsService).to have_received(:get_status).with("PAYEE-42")
+      expect(form.reload).to be_taxbandits_opened
+    end
+  end
+
+  describe "#send!" do
+    it "records the form's public_id as its PayeeRef" do
+      form = create(:tax_form, legal_entity:)
+      allow(TaxbanditsService).to receive(:create_whcertificate).and_return({ "Url" => "https://example.com/sign?whid=1", "SubmissionId" => "b2a54c3a-37de-4cd7-912c-fad5e8ac713b" })
+
+      form.send!
+
+      expect(TaxbanditsService).to have_received(:create_whcertificate).with(id: form.public_id, name: legal_entity.name)
+      expect(form.reload).to have_attributes(external_id: form.public_id, aasm_state: "sent")
+    end
+  end
 end
