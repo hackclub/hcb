@@ -56,6 +56,9 @@ module Api
         end
 
         @current_user = current_token&.user
+        # Using a refreshed token proves the app received it, so the one it
+        # replaced can go. Doorkeeper only does this in its own token lookup.
+        current_token.revoke_previous_refresh_token!
         current_token.touch_last_used_at
       end
 

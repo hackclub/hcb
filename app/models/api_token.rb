@@ -8,6 +8,7 @@
 #  expires_in               :integer
 #  ip_address               :inet
 #  last_used_at             :datetime
+#  previous_refresh_token   :string           default(""), not null
 #  refresh_token_bidx       :text
 #  refresh_token_ciphertext :text
 #  revoked_at               :datetime

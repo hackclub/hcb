@@ -71,6 +71,8 @@ class McpController < ActionController::API
 
     @current_token = token
     @current_user = token.user
+    # See Api::V4::ApplicationController#authenticate!
+    token.revoke_previous_refresh_token!
     token.touch_last_used_at
   end
 
