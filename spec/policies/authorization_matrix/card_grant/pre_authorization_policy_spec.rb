@@ -55,7 +55,7 @@ RSpec.describe CardGrant::PreAuthorizationPolicy, type: :policy do
 
   # Event is soft-deleted, so `pre_authorization.event` is nil once its org is.
   describe "a pre-authorization whose org was deleted" do
-    let_it_be(:orphan) do
+    let(:orphan) do
       event = create(:event, :with_positive_balance, plan_type: Event::Plan::HackClubAffiliate)
       create(:card_grant_setting, event:)
       card_grant = create(:card_grant, event:, sent_by: authz_position_user(event, :manager), pre_authorization_required: true)

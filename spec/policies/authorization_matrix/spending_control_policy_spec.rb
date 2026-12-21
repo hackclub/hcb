@@ -5,12 +5,7 @@ require "rails_helper"
 # Spending controls cap what a member can spend, and an allowance raises the
 # cap, so who may set either decides who can move money on a card.
 RSpec.describe OrganizerPosition::Spending::ControlPolicy, type: :policy do
-  # Someone else's position in each role on the shared org, built once and
-  # found again in each example; each example builds its own control on it.
-  %i[reader member manager].each do |role|
-    let_it_be_on_org(:"#{role}_position") { |event| create(:organizer_position, event:, role:) }
-  end
-  control_on = ->(role) { ->(_event) { OrganizerPosition::Spending::Control.new(organizer_position: public_send(:"#{role}_position")) } }
+  control_on = ->(role) { ->(event) { OrganizerPosition::Spending::Control.new(organizer_position: create(:organizer_position, event:, role:)) } }
   managers = %i[manager parent_manager]
 
   describe "index? on a member's control" do
@@ -116,16 +111,11 @@ end
 RSpec.describe OrganizerPosition::Spending::Control::AllowancePolicy, type: :policy do
   managers = %i[manager parent_manager]
   # Built as OrganizerPosition::Spending::Control::AllowancesController#create builds it.
-  # A member's control on the shared org, built once and found again in each
-  # example; each example builds its own allowance on it.
-  let_it_be_on_org(:member_control) do |event|
-    OrganizerPosition::Spending::Control.create!(organizer_position: create(:organizer_position, event:, role: :member))
-  end
-  let_it_be(:allowance_author) { create(:user) }
   allowance_on = lambda do |role|
-    raise ArgumentError, "only a member's control is shared" unless role == :member
-
-    ->(_event) { member_control.allowances.build(authorized_by: allowance_author, amount_cents: 500, memo: "Snacks") }
+    lambda do |event|
+      control = OrganizerPosition::Spending::Control.create!(organizer_position: create(:organizer_position, event:, role:))
+      control.allowances.build(authorized_by: create(:user), amount_cents: 500, memo: "Snacks")
+    end
   end
 
   describe "create? on a member's control" do

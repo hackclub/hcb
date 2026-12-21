@@ -13,19 +13,9 @@ RSpec.describe CardGrantPolicy, type: :policy do
 
   with_card_grants = -> { authz_org(plan_type: Event::Plan::HackClubAffiliate).tap { create(:card_grant_setting, event: it) } }
 
-  # The grants are only built, never saved, so one grantee outside the org and
-  # one sending manager serve every example.
-  let_it_be(:grantee) { create(:user) }
-  let_it_be_on_org(:sender, org: with_card_grants) { |event| authz_position_user(event, :manager) }
-
   # Sent by a manager of the org, to someone outside it unless `user:` says otherwise.
-  def grant_on(event, user: grantee, sent_by: sender_on(event), **attrs)
+  def grant_on(event, user: create(:user), sent_by: authz_position_user(event, :manager), **attrs)
     CardGrant.new(event:, sent_by:, user:, **attrs)
-  end
-
-  # The shared sender on the org it manages, a new manager on any other org.
-  def sender_on(event)
-    sender.organizer_positions.exists?(event:) ? sender : authz_position_user(event, :manager)
   end
 
   describe "a grant to someone else" do
@@ -188,7 +178,7 @@ RSpec.describe CardGrantPolicy, type: :policy do
 
   # Event is soft-deleted, so `card_grant.event` is nil once its org is.
   describe "a grant whose org was deleted" do
-    let_it_be(:orphan) do
+    let(:orphan) do
       event = create(:event, :with_positive_balance, plan_type: Event::Plan::HackClubAffiliate)
       create(:card_grant_setting, event:)
       id = create(:card_grant, event:, sent_by: authz_position_user(event, :manager), pre_authorization_required: true).id

@@ -7,15 +7,12 @@ require "rails_helper"
 managers = %i[manager parent_manager]
 
 RSpec.describe OrganizerPositionPolicy, type: :policy do
-  # Someone else's positions on the shared org, built once and found again in
-  # each example: the rules only read them.
-  let_it_be_on_org(:member_position) { |event| create(:organizer_position, event:, role: :member) }
-  someone_member = ->(_event) { member_position }
+  someone = ->(role, **attributes) { ->(event) { create(:organizer_position, event:, role:, **attributes) } }
   own = ->(event, user) { OrganizerPosition.find_by!(event:, user:) }
 
   # Removing someone outright is for staff and the org's contract signee.
   describe "destroy? on someone else's position" do
-    rule_matrix :destroy?, record: someone_member, web: %i[admin], v4: []
+    rule_matrix :destroy?, record: someone.call(:member), web: %i[admin], v4: []
   end
 
   describe "destroy?, for a contract signee" do
@@ -44,13 +41,11 @@ RSpec.describe OrganizerPositionPolicy, type: :policy do
   end
 
   describe "change_position_role? on someone else's position" do
-    rule_matrix :change_position_role?, record: someone_member, web: managers + %i[admin], v4: managers
+    rule_matrix :change_position_role?, record: someone.call(:member), web: managers + %i[admin], v4: managers
   end
 
   describe "change_position_role? on a contract signee" do
-    let_it_be_on_org(:signee_position) { |event| create(:organizer_position, event:, role: :manager, is_signee: true) }
-
-    rule_matrix :change_position_role?, record: ->(_event) { signee_position }, web: [], v4: []
+    rule_matrix :change_position_role?, record: someone.call(:manager, is_signee: true), web: [], v4: []
   end
 
   describe "change_position_role? on the viewer's own position" do
@@ -58,7 +53,7 @@ RSpec.describe OrganizerPositionPolicy, type: :policy do
   end
 
   describe "can_request_removal? on someone else's position" do
-    rule_matrix :can_request_removal?, record: someone_member, web: managers + %i[admin], v4: managers
+    rule_matrix :can_request_removal?, record: someone.call(:member), web: managers + %i[admin], v4: managers
   end
 
   describe "can_request_removal? on the viewer's own position" do
@@ -68,24 +63,24 @@ RSpec.describe OrganizerPositionPolicy, type: :policy do
 
   # v4 needs the matching admin scope, and ignores "pretend not to be admin".
   describe "change_position_role? with an admin:read token" do
-    rule_matrix :change_position_role?, record: someone_member, v4_scopes: "read write admin:read", v4: managers
+    rule_matrix :change_position_role?, record: someone.call(:member), v4_scopes: "read write admin:read", v4: managers
   end
 
   describe "change_position_role? with an admin:write token" do
-    rule_matrix :change_position_role?, record: someone_member, v4_scopes: "read write admin:write",
+    rule_matrix :change_position_role?, record: someone.call(:member), v4_scopes: "read write admin:write",
                                         v4: managers + %i[admin admin_pretending]
   end
 
   describe "view_allowances? on someone else's position" do
-    rule_matrix :view_allowances?, record: someone_member, web: managers + %i[auditor admin], v4: managers
+    rule_matrix :view_allowances?, record: someone.call(:member), web: managers + %i[auditor admin], v4: managers
   end
 
   describe "set_index? and mark_visited? on someone else's position" do
     describe "set_index?" do
-      rule_matrix :set_index?, record: someone_member, web: [], v4: []
+      rule_matrix :set_index?, record: someone.call(:member), web: [], v4: []
     end
     describe "mark_visited?" do
-      rule_matrix :mark_visited?, record: someone_member, web: [], v4: []
+      rule_matrix :mark_visited?, record: someone.call(:member), web: [], v4: []
     end
   end
 
@@ -100,13 +95,10 @@ RSpec.describe OrganizerPositionPolicy, type: :policy do
 end
 
 RSpec.describe OrganizerPositionDeletionRequestPolicy, type: :policy do
-  # A request about someone else's position on the shared org; the position is
-  # built once and found again in each example, the request is new in each.
-  let_it_be_on_org(:member_position) { |event| create(:organizer_position, event:, role: :member) }
-  request_for_member = ->(_event) { OrganizerPositionDeletionRequest.new(organizer_position: member_position) }
+  request_for = ->(role) { ->(event) { OrganizerPositionDeletionRequest.new(organizer_position: create(:organizer_position, event:, role:)) } }
 
   describe "create? for someone else" do
-    rule_matrix :create?, record: request_for_member, web: managers + %i[admin], v4: managers
+    rule_matrix :create?, record: request_for.call(:member), web: managers + %i[admin], v4: managers
   end
 
   describe "create? for someone else who already has a request under review" do
@@ -153,24 +145,24 @@ RSpec.describe OrganizerPositionDeletionRequestPolicy, type: :policy do
       rule_matrix :index?, record: ->(_event) { OrganizerPositionDeletionRequest }, web: %i[auditor admin], v4: []
     end
     describe "show?" do
-      rule_matrix :show?, record: request_for_member, web: %i[auditor admin], v4: []
+      rule_matrix :show?, record: request_for.call(:member), web: %i[auditor admin], v4: []
     end
   end
 
   describe "working requests" do
     %i[close? open? assign? unassign?].each do |rule|
       describe rule.to_s do
-        rule_matrix rule, record: request_for_member, web: %i[admin], v4: []
+        rule_matrix rule, record: request_for.call(:member), web: %i[admin], v4: []
       end
     end
   end
 
   describe "with an admin:read token" do
     describe "show?" do
-      rule_matrix :show?, record: request_for_member, v4_scopes: "read write admin:read", v4: %i[auditor admin admin_pretending]
+      rule_matrix :show?, record: request_for.call(:member), v4_scopes: "read write admin:read", v4: %i[auditor admin admin_pretending]
     end
     describe "close?" do
-      rule_matrix :close?, record: request_for_member, v4_scopes: "read write admin:read", v4: []
+      rule_matrix :close?, record: request_for.call(:member), v4_scopes: "read write admin:read", v4: []
     end
   end
 end

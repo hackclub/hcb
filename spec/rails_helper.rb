@@ -63,6 +63,13 @@ RSpec.configure do |config|
   # Remove this line if you're not using ActiveRecord or ActiveRecord fixtures
   config.fixture_paths = [Rails.root.join("spec/fixtures").to_s]
 
+  # rspec-rails defaults this to the relative "spec/fixtures/files". Chrome
+  # needs absolute paths: when a system spec passes a relative file_fixture to
+  # attach_file, Chrome kills the tab ("bad IPC message, reason 2") as soon as
+  # the page saves its form state, failing the spec at random with
+  # Ferrum::TimeoutError.
+  config.file_fixture_path = Rails.root.join("spec/fixtures/files").to_s
+
   # If you're not using ActiveRecord, or you'd prefer not to run each of your
   # examples within a transaction, remove the following line or assign false
   # instead of true.
@@ -98,5 +105,12 @@ RSpec.configure do |config|
     next if example.metadata[:type] == :system
 
     Flipper.instance = Flipper.new(Flipper::Adapters::Memory.new)
+  end
+
+  # YJIT pays off over a long run (about 1.6% faster across the suite) but
+  # slows down a run of a few files, so turn it on only for big runs. Turning
+  # it on here rather than at boot keeps boot code out of the JIT.
+  config.before(:suite) do
+    RubyVM::YJIT.enable if defined?(RubyVM::YJIT.enable) && RSpec.world.example_count >= 1000
   end
 end

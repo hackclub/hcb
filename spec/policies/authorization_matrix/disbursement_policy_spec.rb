@@ -11,7 +11,6 @@ RSpec.describe DisbursementPolicy, type: :policy do
   managers = %i[manager parent_manager]
   readers = %i[reader member manager parent_reader parent_member parent_manager]
   staff = %i[auditor admin admin_pretending]
-  transparent = -> { authz_org(transparent: true) }
 
   describe "sending from the org" do
     from_org = ->(event, user) { build(:disbursement, source_event: event, event: authz_managed_org(user)) }
@@ -53,13 +52,13 @@ RSpec.describe DisbursementPolicy, type: :policy do
   describe "sending into a transparent org" do
     # Anyone who manages the sending org can send to a transparent one.
     describe "create?" do
-      rule_matrix :create?, record: into_org, org: transparent,
+      rule_matrix :create?, record: into_org, org: -> { authz_org(transparent: true) },
                             web: signed_in, v4: signed_in
     end
 
     # Its ledger is public, so the rule has nothing to hide, signed in or not.
     describe "repay?" do
-      rule_matrix :repay?, record: into_org, org: transparent,
+      rule_matrix :repay?, record: into_org, org: -> { authz_org(transparent: true) },
                            web: AuthorizationMatrix::PERSONAS, v4: AuthorizationMatrix::PERSONAS
     end
   end
@@ -121,7 +120,7 @@ RSpec.describe DisbursementPolicy, type: :policy do
     end
 
     describe "create? into a transparent org" do
-      rule_matrix :create?, record: no_source, org: transparent, web: [], v4: []
+      rule_matrix :create?, record: no_source, org: -> { authz_org(transparent: true) }, web: [], v4: []
     end
 
     describe "new?" do
@@ -196,7 +195,4 @@ RSpec.describe DisbursementPolicy, type: :policy do
     rule_matrix :show?, record: ->(event, user) { create(:disbursement, source_event: authz_managed_org(user), event:) },
                         personas: signed_in, web: %i[auditor admin], v4: []
   end
-
-  # Last: one org each shared persona user manages, for authz_managed_org.
-  authz_share_managed_orgs({})
 end

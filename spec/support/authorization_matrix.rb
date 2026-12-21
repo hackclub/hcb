@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "action_policy/testing"
+require "test_prof/recipes/rspec/before_all"
 
 # Helpers for "who can do what" specs.
 #
@@ -32,6 +33,15 @@ require "action_policy/testing"
 # the org); auditor; admin; admin_pretending (an admin with "pretend not to be
 # admin" on). The default org is private and has a parent. Pass `org:` to build
 # something else.
+#
+# Each persona's org and user are built once per top-level describe (in a
+# before_all) and looked up again in every example, instead of being created
+# for each example: creating them was most of these specs' run time. Each
+# persona still gets an org of its own, so personas can't see each other's
+# positions, and each example's own records are rolled back after it. An
+# `org:` block runs once per persona, before the examples, so it may only
+# create records: anything else it changes (Flipper flags, stubs) would be gone
+# by the time the examples run. Enable flags with `flags:` instead.
 #
 # Record today's behaviour, including known bugs. Mark a known-wrong row with
 # `pending: { reader: "TICKET-123: readers shouldn't get this" }` so it stays
@@ -75,25 +85,44 @@ module AuthorizationMatrix
       end
     end
 
-    # Another org that `user` manages (none for nil), for rules that span two orgs.
-    # An org `user` manages, for rules that need a role on a second org (the
-    # other side of a transfer). After `authz_share_managed_orgs`, the org
-    # built once for the file is found again; otherwise each call builds one.
-    def authz_managed_org(user, **attributes)
-      shared_id, managers = @authz_managed_orgs&.[](attributes)
-      return Event.find(shared_id) if user && managers&.include?(user.id)
+    # The [org, user] for the persona of the running example, from the records
+    # the before_all built (see DSL#authz_world_metadata), or built here when
+    # it didn't build them.
+    def authz_world
+      key, persona = RSpec.current_example.metadata.fetch(:authz_world)
+      event_id, user_id = @authz_worlds&.[]([key, persona])
+      return [Event.find(event_id), user_id && User.find(user_id)] if event_id
 
+      event = authz_build_org(self.class.parent_groups.last.authz_orgs.fetch(key))
+      [event, authz_user(persona, event)]
+    end
+
+    # Builds the org and user of every persona the examples about to run need.
+    def authz_build_worlds(orgs)
+      needed = self.class.descendant_filtered_examples.filter_map { it.metadata[:authz_world] }.uniq
+      # Flags set here wouldn't last: Flipper is reset before each example.
+      Flipper.instance = Flipper.new(Flipper::Adapters::Memory.new)
+
+      @authz_worlds = needed.to_h do |key, persona|
+        event = authz_build_org(orgs.fetch(key))
+        [[key, persona], [event.id, authz_user(persona, event)&.id]]
+      end
+
+      raise "an org: block enabled Flipper flags, which don't last until the examples run: pass flags: instead" if Flipper.features.any?
+    end
+
+    def authz_build_org(org)
+      org ? instance_exec(&org) : authz_org
+    end
+
+    # Another org that `user` manages (none for nil), for rules that span two orgs.
+    def authz_managed_org(user, **attributes)
       create(:event, **attributes).tap { |event| authz_accept(create(:organizer_position, event:, user:, role: :manager)) if user }
     end
 
     # A member who has accepted their invite, as real members have.
     def authz_position_user(event, role)
       authz_accept(create(:organizer_position, event:, role:)).user
-    end
-
-    # The shared user for `persona` on the org named `org`; nil when signed out.
-    def authz_shared_user(org, persona)
-      public_send(:"#{org}_#{persona}") unless persona == :signed_out
     end
 
     def authz_accept(position)
@@ -119,11 +148,8 @@ module AuthorizationMatrix
     # What v4 controllers hand to policies as api: (see
     # Api::V4::ApplicationController#authz_api_access). `resource` is the
     # controller's admin_scope_resource (:comments in CommentsController).
-    # One token per user and scopes within an example, as one v4 request asks
-    # every rule with the same token.
     def authz_v4_api(user, scopes: "read write", resource: nil)
-      token = user && ((@authz_v4_tokens ||= {})[[user.id, scopes]] ||= create(:api_token, user:, scopes:))
-      Authz::ApiAccess.new(token:, resource:)
+      Authz::ApiAccess.new(token: user && create(:api_token, user:, scopes:), resource:)
     end
 
     # Asks `rule` of the policy under test, as `user` on `surface`.
@@ -199,25 +225,22 @@ module AuthorizationMatrix
     # v4_resource: the controller's admin_scope_resource, for admin:<resource>:<level>
     # pending:     { persona => "ticket: why" } on every surface, or
     #              { web: { persona => "ticket: why" } } on one
-    def rule_matrix(rule, record:, web: nil, v4: nil, v4_scopes: "read write", v4_resource: nil, pending: {}, personas: PERSONAS, org: nil, org_flags: nil)
+    def rule_matrix(rule, record:, web: nil, v4: nil, v4_scopes: "read write", v4_resource: nil, pending: {}, personas: PERSONAS, org: nil)
       surfaces = { web:, v4: }.compact
       raise ArgumentError, "pass web:, v4: or both" if surfaces.empty?
 
       pending_by_surface = surfaces.keys.index_with { |surface| pending.except(:web, :v4).merge(pending.fetch(surface, {})) }
       authz_check_personas!(surfaces.values.flatten + pending_by_surface.values.flat_map(&:keys) + personas)
-      shared_org = authz_shared_org(personas, org)
 
       surfaces.each do |surface, allowed|
         personas.each do |persona|
           passes = allowed.include?(persona)
           reason = pending_by_surface[surface][persona]
 
-          it "#{surface}: #{passes ? "allows" : "denies"} #{persona.to_s.tr("_", " ")}" do
+          it "#{surface}: #{passes ? "allows" : "denies"} #{persona.to_s.tr("_", " ")}", **authz_world_metadata(persona, org) do
             pending(reason) if reason
 
-            event = public_send(shared_org)
-            instance_exec(event, &org_flags) if org_flags
-            user = authz_shared_user(shared_org, persona)
+            event, user = authz_world
             built = record.arity == 2 ? instance_exec(event, user, &record) : instance_exec(event, &record)
             result = authz_rule_result(rule, built, user, surface:, v4_scopes:, v4_resource:)
 
@@ -241,9 +264,9 @@ module AuthorizationMatrix
     #                   the request must have checked that rule on that record
     #                   (aliases resolved), so a page that
     #                   checks the wrong thing fails
-    def role_matrix(interface:, allowed:, not_found: [], pending: {}, personas: PERSONAS, org: nil, org_flags: nil, denied_flash: nil, allowed_redirect: nil, authorizes: nil, &request)
+    # flags:            Flipper flags to enable for the org before the request
+    def role_matrix(interface:, allowed:, not_found: [], pending: {}, personas: PERSONAS, org: nil, denied_flash: nil, allowed_redirect: nil, authorizes: nil, flags: [], &request)
       authz_check_personas!(allowed + not_found + pending.keys + personas)
-      shared_org = authz_shared_org(personas, org)
 
       personas.each do |persona|
         expected =
@@ -253,12 +276,11 @@ module AuthorizationMatrix
           end
         verb = { allowed: "allows", denied: "denies", not_found: "hides from" }.fetch(expected)
 
-        it "#{verb} #{persona.to_s.tr("_", " ")}" do
+        it "#{verb} #{persona.to_s.tr("_", " ")}", **authz_world_metadata(persona, org) do
           pending(pending[persona]) if pending.key?(persona)
 
-          event = public_send(shared_org)
-          instance_exec(event, &org_flags) if org_flags
-          user = authz_shared_user(shared_org, persona)
+          event, user = authz_world
+          flags.each { Flipper.enable(it, event) }
           authz_sign_in(user) if interface == :web
           checks = authz_checks { instance_exec(user, event, &request) }
 
@@ -274,60 +296,25 @@ module AuthorizationMatrix
       end
     end
 
-    # A record that every example of the group only reads, built once on the
-    # matrix's shared org (pass the same `org:` as the matrix) and found again
-    # in each example, instead of in every example:
-    #   let_it_be_on_org(:card_grant, org: funded) { |event| create(:card_grant, event:) }
-    def let_it_be_on_org(name, org: nil, &build)
-      shared_org = authz_shared_org([], org)
-      let_it_be(name) { instance_exec(public_send(shared_org), &build) }
+    # Metadata for an example that asks about `persona` on the org `org`
+    # builds (the default org for nil); `authz_world` in the example returns
+    # them. The first call under a top-level describe adds the before_all that
+    # builds them.
+    def authz_world_metadata(persona, org = nil)
+      authz_check_personas!([persona])
+      top = parent_groups.last
+      top.authz_orgs ||= [].tap do |orgs|
+        top.before_all { authz_build_worlds(orgs) }
+      end
+      key = top.authz_orgs.index { it.equal?(org) } || top.authz_orgs.push(org).size - 1
+      { authz_world: [key, persona] }
     end
 
-    # Builds, once for the file, one org per attribute set that every shared
-    # persona user of the file manages, so `authz_managed_org` finds it instead
-    # of building an org and a manager seat in each example. Each example
-    # still checks one user, who manages it as before. Call it last in the
-    # file: it covers the orgs and personas the matrices above it named.
-    #   authz_share_managed_orgs({})
-    def authz_share_managed_orgs(*attribute_sets)
-      file = parent_groups.last
-      shared_orgs = file.instance_variable_get(:@authz_shared_orgs) || {}
-      user_names = shared_orgs.flat_map { |name, personas| personas.map { |persona| :"#{name}_#{persona}" } }
-      file.before_all do
-        users = user_names.map { |name| public_send(name) }
-        @authz_managed_orgs = attribute_sets.to_h do |attributes|
-          event = create(:event, **attributes)
-          users.each { |user| authz_accept(create(:organizer_position, event:, user:, role: :manager)) }
-          [attributes, [event.id, users.to_set(&:id)]]
-        end
-      end
-    end
+    # The org blocks under a top-level describe (nil for the default org). An
+    # example's key is its block's index.
+    attr_accessor :authz_orgs
 
     private
-
-    # The org (`org:`, or a default authz_org) and a user for each persona on
-    # it, created once for the whole file (the top-level group) and found
-    # again in each example (let_it_be refinds by default), instead of a new
-    # org pair and persona user in every example. Every group of the file
-    # passing the same `org:` (or none) shares them. Each example still builds
-    # its own record, which rolls back after it. `org:` must only build
-    # records: Flipper flags reset before each example, so turn them on with
-    # `org_flags: ->(event) { ... }`, which runs in each example.
-    def authz_shared_org(personas, org)
-      file = parent_groups.last
-      shared_orgs = file.instance_variable_get(:@authz_shared_orgs) || file.instance_variable_set(:@authz_shared_orgs, {})
-      name = :"authz_org_#{org&.object_id || "default"}"
-      shared = shared_orgs[name] ||= begin
-        build = org || -> { authz_org }
-        file.let_it_be(name) { instance_exec(&build) }
-        Set.new
-      end
-      (personas - [:signed_out] - shared.to_a).each do |persona|
-        shared << persona
-        file.let_it_be(:"#{name}_#{persona}") { authz_user(persona, public_send(name)) }
-      end
-      name
-    end
 
     def authz_check_personas!(personas)
       unknown = personas - PERSONAS
