@@ -18,7 +18,12 @@ class PublicActivity::Activity
     preload(
       :recipient,
       owner: { profile_picture_attachment: :blob },
-      trackable: [:event, :ledger_item, { commentable: :ledger_item }, { canonical_pending_transaction: { ledger_item: [:linked_object, { primary_ledger: :event }] } }]
+      trackable: [
+        :event, :ledger_item, :user, :report, :source_event, :destination_event,
+        { commentable: :ledger_item },
+        { card_grant: :user },
+        { canonical_pending_transaction: { ledger_item: [{ linked_object: [:raw_stripe_transactions, :raw_pending_stripe_transaction, { stripe_card: :event }] }, { primary_ledger: :event }] } }
+      ]
     )
   }
 
@@ -106,7 +111,7 @@ class PublicActivity::Activity
   # destination — the two differ).
   #
   # `#event` returns the latter when present. Callers that need to know
-  # *which id* will be used (e.g. Api::ActivityPolicy, which must
+  # *which id* will be used (e.g. Api::V3::ActivityPolicy, which must
   # authorize against the same event the entity serializes) should use
   # `#serialized_event_id` rather than re-deriving the precedence.
   def serialized_event_id

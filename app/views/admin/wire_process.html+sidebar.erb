@@ -2,7 +2,7 @@
 
 <% wire = @wire %>
 <% hcb_code = wire.local_hcb_code %>
-<%= render layout: "admin/review_screen", locals: { record: wire } do %>
+<%= render layout: "admin/review_screen", locals: { record: wire, back: ["wires", wires_admin_index_path] } do %>
   <%= render layout: "admin/review_header", locals: { amount: Money.from_cents(wire.amount_cents, wire.currency).format, state_badge: admin_process_state_badge(wire), event: wire.event, show_frozen: true } do %>
     <% if wire.column_id.present? %>
       <%= link_to("https://dashboard.column.com/app/transfers/edit/intl-wire/#{wire.column_id}", class: "btn btn-small bg-none !bg-[#4575CD] hover:saturate-[125%] transition-all !text-white flex-shrink-0", target: "_blank") do %>
@@ -13,7 +13,7 @@
     <% transaction_popover = admin_popover_data_for(wire) %>
     <%= link_to ledger_item_path(wire.ledger_item), class: "btn btn-small bg-muted flex-shrink-0", target: ("_blank" if transaction_popover.empty?), data: transaction_popover do %>
       <%= inline_icon "payment-transfer" %>
-      Transaction (<%= pluralize(hcb_code.comments.count, "comment") %>)
+      Transaction (<%= pluralize(hcb_code.all_comments.count, "comment") %>)
     <% end %>
   <% end %>
 
@@ -97,6 +97,9 @@
         <p class="m0">
           This wire <%= wire.failed? ? "" : "is " %><strong><%= wire.aasm.current_state.to_s.humanize(capitalize: false) %></strong><% if wire.failed? %><%= wire.return_reason.presence ? ": #{wire.return_reason}" : " for an unknown reason" %><% end %>.
           Processed by <%= @approver.present? ? user_mention(@approver) : "an unknown user" %>.
+          <% if (invoice_approver = admin_invoice_approver(wire)) %>
+            Invoice approved by <%= user_mention(invoice_approver) %>.
+          <% end %>
         </p>
 
         <% unless wire.failed? %>

@@ -1,6 +1,6 @@
 <%# locals: (event:) %>
 
-<% disabled = !policy(event.check_deposits.build).create? %>
+<% disabled = !allowed_to?(:create?, event.check_deposits.build) %>
 
 <%= form_with model: [event, event.check_deposits.build], class: "pt-2" do |form| %>
   <div class="field">
@@ -21,8 +21,8 @@
 
   <div class="field">
     <%= form.label :amount_cents, "Amount on check" %>
-    <div class="flex items-center">
-      <span class="bold muted shrink-none" style="width: 1rem;">$</span>
+    <div class="input input-group">
+      <span class="bold muted shrink-0 select-none">$</span>
       <%= form.number_field :amount_cents, placeholder: "10.00", required: true, min: 0.01, step: 0.01, disabled: %>
     </div>
   </div>

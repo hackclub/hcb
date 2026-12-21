@@ -1,6 +1,6 @@
 /* eslint react/prop-types:0 */
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import {
   KBarProvider,
   KBarPortal,
@@ -16,6 +16,7 @@ import { KBarInput } from './input'
 import { RenderResults } from './results'
 import { generateResultActions } from './search/results'
 import Icon from '@hackclub/icons'
+import { preload } from '../icons/SvgIcon'
 
 export default function CommandBar({
   admin = false,
@@ -49,6 +50,7 @@ export default function CommandBar({
         }}
       >
         <ButtonTrigger />
+        <OrganizationActions />
         <KBarPortal>
           {/* Over modals, and looks after its own focus (app/javascript/modal.js) */}
           <KBarPositioner
@@ -119,6 +121,47 @@ function EmptyState() {
   )
 }
 
+// Lives outside KBarPortal, which unmounts its children whenever the bar
+// closes, so the organizations are fetched once, the first time it opens,
+// rather than every time it opens.
+function OrganizationActions() {
+  const [actions, setActions] = useState([])
+  const requested = useRef(false)
+  const { showing } = useKBar(state => ({
+    showing: state.visualState !== 'hidden',
+  }))
+
+  useRegisterActions(actions, [actions])
+
+  useEffect(() => {
+    if (!showing || requested.current) return
+    requested.current = true
+
+    preload(
+      '/icons/hashtag.svg',
+      '/icons/cheque.svg',
+      '/icons/perks.svg',
+      '/icons/receipt.svg',
+      '/icons/reimbursement.svg',
+      '/icons/wise.svg',
+      '/icons/column.svg'
+    )
+
+    fetch('/events.json')
+      .then(response => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`)
+        return response.json()
+      })
+      .then(data => setActions(generateEventActions(data)))
+      .catch(error => {
+        console.error('Error:', error)
+        requested.current = false // Try again the next time it opens
+      })
+  }, [showing])
+
+  return null
+}
+
 function SearchAndResults() {
   const [actions, setActions] = useState([])
   const { search, searching, searched, searchedFor, currentRootActionId } =
@@ -138,21 +181,6 @@ function SearchAndResults() {
     })
 
   useRegisterActions(actions, [actions])
-
-  useEffect(() => {
-    async function fetchOrganizations() {
-      try {
-        const response = await fetch('/events.json')
-        if (response.ok) {
-          const data = await response.json()
-          setActions([...actions, ...generateEventActions(data)])
-        }
-      } catch (error) {
-        console.error('Error:', error)
-      }
-    }
-    fetchOrganizations()
-  }, [])
 
   useEffect(() => {
     if (search != null) {

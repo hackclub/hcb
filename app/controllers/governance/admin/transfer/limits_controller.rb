@@ -8,7 +8,7 @@ module Governance
         before_action :set_limit
 
         def update
-          authorize @limit
+          authorize! @limit
 
           limit_amount_cents = (params[:limit_amount].to_f * 100).to_i
           @limit.amount_cents = limit_amount_cents
@@ -17,7 +17,7 @@ module Governance
         end
 
         def history
-          authorize @limit
+          authorize! @limit
 
           @history = @limit.versions
                            .preload(:item)

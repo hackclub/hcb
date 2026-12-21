@@ -1,5 +1,5 @@
 <%= turbo_frame_tag :admin_details_payments do %>
-  <section class="flex flex-col gap-2">
+  <section class="admin-detail-section flex flex-col gap-2">
     <h3 class="eyebrow m-0">Payments received</h3>
     <% if @payments.present? %>
       <div class="table-container">
@@ -31,7 +31,7 @@
         <%= render "admin/table_footer", collection: @payments, entry_name: "payments" %>
       </div>
     <% else %>
-      <%= blankslate "No payments received" %>
+      <p class="admin-detail-empty">No payments received</p>
     <% end %>
   </section>
 <% end %>

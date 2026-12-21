@@ -6,7 +6,7 @@
 
   <%= link_to ledger_item_path(@wire.ledger_item), class: "btn btn-small bg-muted flex-shrink-0", target: "_blank" do %>
     <%= inline_icon "payment-transfer" %>
-    View transaction (<%= pluralize(@wire.local_hcb_code.comments.count, "comment") %>)
+    View transaction (<%= pluralize(@wire.local_hcb_code.all_comments.count, "comment") %>)
   <% end %>
 
   <div class="flex-grow"></div>
@@ -146,8 +146,6 @@
   <div>
     <h3>Process</h3>
 
-    <%= render "governance/admin/transfer/approval_attempts/history", transfer: @wire %>
-
     <% if @wire.pending? %>
       <fieldset class="p-4">
         <legend class="py-0 px-2">Send</legend>
@@ -186,10 +184,12 @@
         <% end %>
       </fieldset>
     <% else %>
-      <p>This wire <%= @wire.failed? ? "" : "is " %><b><%= @wire.aasm.current_state.to_s.humanize(capitalize: false) %></b><%= @wire.failed? ? @wire.return_reason.present? ? " with the following failure reason: #{@wire.return_reason}" : " for an unknown reason" : "" %>. This wire was processed by <%= @approver.present? ? user_mention(@approver) : "an unknown user" %>.</p>
+      <p>This wire <%= @wire.failed? ? "" : "is " %><b><%= @wire.aasm.current_state.to_s.humanize(capitalize: false) %></b><%= @wire.failed? ? @wire.return_reason.present? ? " with the following failure reason: #{@wire.return_reason}" : " for an unknown reason" : "" %>. This wire was processed by <%= @approver.present? ? user_mention(@approver) : "an unknown user" %>.<% if (invoice_approver = admin_invoice_approver(@wire)) %> The invoice was approved by <%= user_mention(invoice_approver) %>.<% end %></p>
       <% unless @wire.failed? %>
         <%= button_to "Reject as failed", reject_wire_path(@wire) %>
       <% end %>
     <% end %>
+
+    <%= render "governance/admin/transfer/approval_attempts/history", transfer: @wire %>
   </div>
 </div>

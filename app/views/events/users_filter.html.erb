@@ -1,0 +1,13 @@
+<%= turbo_frame_tag :users_filter do %>
+  <% @users.each do |user| %>
+    <% query = ledger_filters_query(user: user.slug) %>
+    <div class="flex items-center">
+      <%= link_to(@use_card_grant_ledgers ? event_card_grant_transaction_overview_path(@event, query) : event_ledger_path(@event, query), class: class_names("flex-auto flex items-center menu__action", "menu__action--active": ledger_filters[:user] == user.slug), data: { turbo_prefetch: "false", turbo_frame: ledger_filters_frame }) do %>
+        <div class="avatar-grow line-height-0 mr1">
+          <%= avatar_for user, size: 18 %>
+        </div>
+        <%= user.name %>
+      <% end %>
+    </div>
+  <% end %>
+<% end %>

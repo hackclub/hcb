@@ -5,7 +5,7 @@ module LedgerFiltersHelper
     filters = ledger_filters.merge(changes)
 
     request.query_parameters
-           .except(*SetLedgerFilters::FILTER_PARAMS, :page, :commit, :ledger)
+           .except(*SetLedgerFilters::FILTER_PARAMS, :page, :commit, :ledger, :card_grants)
            .merge(query: (filters.to_json if filters.any?))
            .compact
   end

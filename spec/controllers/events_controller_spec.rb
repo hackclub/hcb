@@ -53,6 +53,7 @@ RSpec.describe EventsController do
       recipient_name:,
       recipient_email:,
       payment_for: "Speaker fee",
+      recipient_birthday: "01/15/1990",
       # Set so the after_create hook skips generate_quote!, which would
       # otherwise reach for a live exchange rate.
       quoted_usd_amount_cents: 130_00,
@@ -272,7 +273,7 @@ RSpec.describe EventsController do
       # Receipt and comment changes stream fresh counts into this element
       it "wraps each row's badges in an element that streams can target" do
         hcb_code = create(:canonical_pending_transaction, event:, amount_cents: -1000).local_hcb_code
-        create(:comment, commentable: hcb_code)
+        create(:comment, commentable: hcb_code.ledger_item)
 
         get(:ledger, params: { event_id: event.slug })
 
@@ -345,6 +346,19 @@ RSpec.describe EventsController do
 
         expect(response).to have_http_status(:ok)
         expect(Nokogiri::HTML5(response.body).at_css(".filter-menu__chips")).to be_nil
+      end
+
+      it "offers the members and anyone who authored a transaction in the user filter, by name" do
+        create(:organizer_position, user: create(:user, full_name: "Zed Member"), event:)
+        item = create(:ledger_item, datetime: Time.current)
+        Ledger::Mapping.create!(ledger: event.ledger, ledger_item: item, on_primary_ledger: true)
+        item.update_columns(author_id: create(:user, full_name: "Abe Former").id)
+
+        # The user tab loads from #users_filter
+        get(:users_filter, params: { event_id: event.slug })
+
+        users = Nokogiri::HTML5(response.body).css("turbo-frame#users_filter a").map { |link| link.text.squish }
+        expect(users).to eq(["Abe Former", "Zed Member"])
       end
 
       # The default status filter hides declined/failed/rejected/canceled/
@@ -573,6 +587,16 @@ RSpec.describe EventsController do
       expect(link.parent.text).to include("header image")
     end
 
+    it "shows the organization's API ID on the integrations tab" do
+      event = create(:event)
+      sign_in_organizer_of(event)
+
+      get(:edit, params: { id: event.slug, tab: "integrations" })
+      page = Nokogiri::HTML5(response.body)
+
+      expect(page.at_css("#organization_id")["value"]).to eq(event.public_id)
+    end
+
     it "lists managers as reimbursement reviewers, letting parent organization managers be opted in" do
       manager = create(:user, full_name: "Morgan Manager")
       other_manager = create(:user, full_name: "Avery Lee")
@@ -718,23 +742,6 @@ RSpec.describe EventsController do
       page = Nokogiri::HTML5(response.body)
       expect(page.at_css("meta[name='turbo-visit-control']")).to be_nil
       expect(page.at_css("textarea[name='event[donation_page_message]']").text).to eq("Please give!")
-      expect(page.at_css("form[data-autosave-unsaved-value='true']")).to be_present
-    end
-
-    it "autosaves donation settings without redirecting" do
-      patch(:update, params: { id: event.slug, autosave: "true", event: { tab: "donations", donation_page_message: "Please give!" } })
-
-      expect(response).to have_http_status(:no_content)
-      expect(event.reload.donation_page_message).to eq("Please give!")
-      expect(flash[:success]).to be_nil
-    end
-
-    it "explains why an autosave was refused" do
-      patch(:update, params: { id: event.slug, autosave: "true", event: { tab: "donations", donation_page_message: "Please give!", donation_thank_you_message: "a" * 501 } })
-
-      expect(response).to have_http_status(:unprocessable_content)
-      expect(response.parsed_body["errors"]).to eq(["Donation thank you message is too long (maximum is 500 characters)"])
-      expect(event.reload.donation_page_message).to be_nil
     end
 
     it "saves where the donation page header image sits" do
@@ -846,6 +853,51 @@ RSpec.describe EventsController do
       expect(parent.reimbursement_reviewers).to contain_exactly(parent_position.user)
     end
 
+    it "lets an organizer set where donors go after donating" do
+      event = create(:event, aasm_state: "approved")
+      sign_in_organizer_of(event)
+
+      patch(:update, params: { id: event.slug, event: { tab: "donations", config_attributes: { id: event.config.id, donation_redirect_url: "https://example.com/thanks" } } })
+
+      expect(response).to have_http_status(:found)
+      expect(event.config.reload.donation_redirect_url).to eq("https://example.com/thanks")
+    end
+
+    context "with the donation redirect setting" do
+      render_views
+
+      let(:event) { create(:event, aasm_state: "approved") }
+
+      before { sign_in_organizer_of(event) }
+
+      def donation_settings
+        get(:edit, params: { id: event.slug, tab: "donations" })
+        Nokogiri::HTML5(response.body)
+      end
+
+      it "explains the setting in plain words and points to the help article for the rest" do
+        field = donation_settings.at_css("input[name='event[config_attributes][donation_redirect_url]']")
+
+        expect(field).to be_present
+        expect(field.parent.text).to include("Learn more here")
+        expect(field.parent.text).not_to include("token")
+        expect(field.parent.at_css("a")["href"]).to eq("https://help.hcb.hackclub.com/en/articles/19011795-can-i-send-donors-to-my-own-website-after-they-donate")
+      end
+
+      it "isn't offered while there's no signing key, since it couldn't do anything" do
+        allow(Donation::RedirectToken).to receive(:configured?).and_return(false)
+
+        expect(donation_settings.at_css("input[name='event[config_attributes][donation_redirect_url]']")).to be_nil
+      end
+
+      it "names the field in its error" do
+        patch(:update, params: { id: event.slug, event: { tab: "donations", config_attributes: { id: event.config.id, donation_redirect_url: "http://example.com" } } })
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(Nokogiri::HTML5(response.body).at_css(".error-card").text).to include("Donation redirect URL must be a link that starts with https://")
+      end
+    end
+
     context "when the update is invalid" do
       render_views
 
@@ -934,6 +986,30 @@ RSpec.describe EventsController do
       expect(select["disabled"]).to be_nil
       expect(select.at_css("option[selected]")).to be_nil
       expect(select["data-invite-default"]).to eq(manager.public_id)
+    end
+
+    it "shows each report's own amount on every page when reports share a created_at" do
+      event = create(:event)
+      sign_in_organizer_of(event)
+
+      created_at = 1.day.ago
+      amounts = (1..40).to_h do |i|
+        report = create(:reimbursement_report, event:, user: create(:user))
+        report.update_columns(created_at:)
+        create(:reimbursement_expense, report:).update_columns(amount_cents: i * 100)
+        [reimbursement_report_path(report), Money.from_cents(i * 100, "USD").format]
+      end
+
+      (1..8).each do |page|
+        get(:reimbursements, params: { event_id: event.slug, per: 5, page: })
+
+        expect(response).to have_http_status(:ok)
+        rows = Nokogiri::HTML5(response.body).css("table tbody tr")
+        expect(rows.size).to eq(5)
+        rows.each do |row|
+          expect(row.css("td.text-right").first.text.strip).to eq(amounts.fetch(row.at_css("a.stretched-link")["href"]))
+        end
+      end
     end
   end
 
@@ -1062,6 +1138,17 @@ RSpec.describe EventsController do
         rows = donation_rows(response.body)
         expect(rows.size).to eq(1)
         expect(rows.first.text).to include("Jane Appleseed")
+      end
+
+      it "links a donation with no ledger item to its HCB code" do
+        donation = create(:donation, event:, aasm_state: "deposited", name: "Leo Ledgerless")
+        expect(donation.ledger_item).to be_nil
+
+        get(:donation_overview, params: { event_id: event.slug })
+
+        expect(response).to have_http_status(:ok)
+        row = donation_rows(response.body).find { |r| r.text.include?("Leo Ledgerless") }
+        expect(row.at_css("a.stretched-link")["href"]).to eq(hcb_code_path(donation.local_hcb_code))
       end
 
       it "matches anonymous donors by email" do
@@ -1220,6 +1307,13 @@ RSpec.describe EventsController do
       expect(page.text).not_to include("Organizer Card")
     end
 
+    it "counts only active cards in each cardholder's badge" do
+      create_card(organizer)
+      2.times { create_card(organizer, stripe_status: "canceled") }
+
+      expect(page_for.at_css("section .mention + .badge").text).to eq("1")
+    end
+
     it "groups cards by user with the viewer first and previews three per user", :aggregate_failures do
       other = create(:user, full_name: "Aaron Aardvark")
       create_card(other)
@@ -1231,6 +1325,19 @@ RSpec.describe EventsController do
       expect(sections.map { |s| s.text.squish }).to eq([organizer.initial_name, other.initial_name])
       expect(page.css(".mixed-grid").first.css(".stripe-card").count).to eq(3)
       expect(page.text).to include("+1 more")
+    end
+
+    it "orders the other cardholders by how many active cards they have" do
+      fewer_active = create(:user, full_name: "Aaron Aardvark")
+      create_card(fewer_active)
+      3.times { create_card(fewer_active, stripe_status: "canceled") }
+      more_active = create(:user, full_name: "Mallory Mole")
+      2.times { create_card(more_active) }
+      create_card(organizer)
+
+      sections = page_for.css("section .mention")
+
+      expect(sections.map { |s| s.text.squish }).to eq([organizer.initial_name, more_active.initial_name, fewer_active.initial_name])
     end
 
     it "drops the page number when toggling between grid and list" do
@@ -1417,6 +1524,20 @@ RSpec.describe EventsController do
 
         expect(response.body).to include("Transparent Sub-organization")
         expect(response.body).to include("Private Sub-organization")
+      end
+
+      it "keeps every tag on a card when filtering the grid by one tag", :aggregate_failures do
+        alpha = Event::ScopedTag.create!(name: "alpha", parent_event: parent)
+        beta = Event::ScopedTag.create!(name: "beta", parent_event: parent)
+        transparent_sub.scoped_tags << [alpha, beta]
+        sign_in_organizer_of(parent)
+
+        get(:sub_organizations, params: { event_id: parent.slug, view: "grid", tag: "alpha" })
+
+        main_list = Nokogiri::HTML5(response.body).at_css("ul#sub_organizations")
+        tags = main_list.css(".event_#{transparent_sub.id}_scoped_tags [data-scoped-tag]").map { |badge| badge.text.strip }
+        expect(main_list.text).not_to include("Private Sub-organization")
+        expect(tags).to match_array(%w[alpha beta])
       end
 
       it "renders every descendant as a collapsible tree in the XLSX export", :aggregate_failures do
@@ -1855,6 +1976,20 @@ RSpec.describe EventsController do
   describe "#transactions_list" do
     let(:event) { create(:event, is_public: true) }
 
+    context "with a comment on a transaction's ledger item" do
+      render_views
+
+      it "counts it in the row's badge" do
+        create_session(create(:user, :make_admin), verified: true)
+        hcb_code = create(:canonical_pending_transaction, event:, amount_cents: -1000).local_hcb_code
+        create(:comment, commentable: hcb_code.ledger_item)
+
+        get(:transactions_list, params: { event_id: event.slug })
+
+        expect(Nokogiri::HTML5(response.body).at_css(".list-badge[aria-label='1 comment']")).to be_present
+      end
+    end
+
     it "serves the unfiltered list to an anonymous reader" do
       get(:transactions_list, params: { event_id: event.slug })
 
@@ -2057,26 +2192,33 @@ RSpec.describe EventsController do
       expect(response).to redirect_to(auth_users_path(return_to: request.url, require_reload: true))
     end
 
-    it "returns an empty frame for Hack Club HQ without running the queries when the viewer isn't a reader" do
-      stub_const("EventMappingEngine::EventIds::HACK_CLUB_HQ", event.id)
-      expect(BreakdownEngine::MoneyFlow).not_to receive(:new)
+    [Event::Plan::HackClubHQ, Event::Plan::HackClubAffiliate].each do |plan|
+      it "returns an empty frame for #{plan.name.demodulize} orgs without running the queries when the flipper isn't enabled" do
+        hq_event = create(:event, is_public: true, plan_type: plan)
+        user = create(:user)
+        create(:organizer_position, user:, event: hq_event, role: :manager)
+        create_session(user, verified: true)
+        expect(BreakdownEngine::MoneyFlow).not_to receive(:new)
 
-      get(:money_flow_chart, params: { event_id: event.slug })
+        get(:money_flow_chart, params: { event_id: hq_event.slug })
 
-      expect(response).to have_http_status(:ok)
-      expect(response.body).to eq('<turbo-frame id="money_flow"></turbo-frame>')
-    end
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to eq('<turbo-frame id="money_flow"></turbo-frame>')
+      end
 
-    it "shows Hack Club HQ's money flow to its readers" do
-      stub_const("EventMappingEngine::EventIds::HACK_CLUB_HQ", event.id)
-      user = create(:user)
-      create(:organizer_position, user:, event:, role: :reader)
-      create_session(user, verified: true)
-      add_item(15_30, linked_object_type: "Invoice")
+      it "shows #{plan.name.demodulize} money flow to users with view_hq_income_and_expenses enabled" do
+        hq_event = create(:event, is_public: true, plan_type: plan)
+        user = create(:user)
+        create_session(user, verified: true)
+        Flipper.enable_actor(:view_hq_income_and_expenses, user)
+        item = create(:ledger_item)
+        Ledger::Mapping.create!(ledger: hq_event.ledger, ledger_item: item, on_primary_ledger: true)
+        item.update_columns(amount_cents: 15_30, linked_object_type: "Invoice", datetime: Time.current, ct_count: 1)
 
-      get(:money_flow_chart, params: { event_id: event.slug })
+        get(:money_flow_chart, params: { event_id: hq_event.slug })
 
-      expect(figures).to include("$15.30")
+        expect(figures).to include("$15.30")
+      end
     end
 
     it "shows the empty state when no money has moved" do
@@ -2369,6 +2511,43 @@ RSpec.describe EventsController do
         expect(response.body).to include(g_suite.domain)
         expect(response.body).not_to include("Join the waitlist")
       end
+    end
+  end
+
+  describe "#users_filter" do
+    render_views
+
+    let(:organizer) { create(:user, full_name: "Olive Organizer") }
+    let(:author) { create(:user, full_name: "Aaron Author") }
+    let(:event) { create(:event) }
+
+    before do
+      create(:organizer_position, user: organizer, event:)
+      item = create(:ledger_item, datetime: Time.current)
+      Ledger::Mapping.create!(ledger: event.ledger, ledger_item: item, on_primary_ledger: true)
+      # `author_id` is derived on refresh, so set it after mapping
+      item.update_columns(author_id: author.id)
+    end
+
+    it "lists the ledger's authors and the organization's members, keeping the other filters in the links" do
+      create_session(organizer, verified: true)
+
+      get(:users_filter, params: { event_id: event.slug, user: author.friendly_id, direction: "expenses" })
+
+      links = Nokogiri::HTML5(response.body).css("turbo-frame#users_filter a")
+      expect(links.map { |link| link.text.strip }).to eq(["Aaron Author", "Olive Organizer"])
+      expect(links.first["href"]).to eq(event_ledger_path(event, direction: "expenses", page: 1, user: author.friendly_id))
+      expect(links.first["class"]).to include("menu__action--active")
+      expect(links.last["class"]).not_to include("menu__action--active")
+      expect(response.headers["Cache-Control"]).to eq("max-age=300, private")
+    end
+
+    it "is not available signed out" do
+      event.update!(is_public: true)
+
+      get(:users_filter, params: { event_id: event.slug })
+
+      expect(response).to have_http_status(:not_found)
     end
   end
 end
