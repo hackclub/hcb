@@ -140,7 +140,7 @@ class UsersController < ApplicationController
     # they can't be used, but revoking them is still the user cutting off the app.
     if params[:client].present?
       # One AI app among those sharing HCB's MCP application (see User::ConnectedApp)
-      latest_token = User::ConnectedApp.revoke!(current_user, application_id: params[:id], client_key: params[:client]).max_by(&:created_at)
+      latest_token = User::ConnectedApp.revoke_client!(current_user, application_id: params[:id], client_key: params[:client]).max_by(&:created_at)
     else
       latest_token = current_user.api_tokens.not_revoked.where(application_id: params[:id]).order(created_at: :desc).first
       Doorkeeper::Application.revoke_tokens_and_grants_for(params[:id], current_user)

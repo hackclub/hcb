@@ -4,8 +4,8 @@ module McpService
   # Which AI app an MCP sign-in came from. Every MCP client signs in through
   # one shared application (see OauthApplication), so the only thing that sets
   # them apart is where HCB sends the user back after they approve: the grant's
-  # redirect URI. That's also what the consent screen shows, so a client can't
-  # pass itself off as another without sending the code somewhere it doesn't own.
+  # redirect URI. For web apps that's reliable, since a client can't use
+  # another's address without sending the code there instead of to itself.
   Client = Data.define(:key, :name, :icon, :color, :local) do
     alias_method :local?, :local
 
@@ -16,19 +16,26 @@ module McpService
 
       if scheme == "https" && host.present?
         Client::KNOWN.find { |known| known.host?(host) }&.client ||
-          new(key: host, name: host, icon: Client::GENERIC_ICON, color: nil, local: false)
+          new(key: "https://#{host}", name: host, icon: Client::GENERIC_ICON, color: nil, local: false)
       elsif OauthApplication.loopback?(uri)
         new(key: "local", name: "An app on your computer", icon: Client::GENERIC_ICON, color: nil, local: true)
       elsif scheme.present?
         Client::KNOWN.find { |known| known.schemes.include?(scheme) }&.client ||
           new(key: "#{scheme}://", name: "An app on your computer", icon: Client::GENERIC_ICON, color: nil, local: true)
+      else
+        Client::UNKNOWN
       end
     rescue URI::InvalidURIError
-      nil
+      Client::UNKNOWN
     end
+
+    def unknown? = self == Client::UNKNOWN
   end
 
   Client::GENERIC_ICON = "agents/mcp"
+
+  # Connected before tokens remembered their grant, so there's no telling which app it is.
+  Client::UNKNOWN = Client.new(key: "unknown", name: "AI app", icon: Client::GENERIC_ICON, color: nil, local: false)
 
   Client::Known = Data.define(:client, :hosts, :schemes) do
     def host?(host)
@@ -38,7 +45,7 @@ module McpService
 
   Client::KNOWN = [
     Client::Known.new(client: Client.new(key: "claude", name: "Claude", icon: "agents/claude", color: "#D97757", local: false),
-                      hosts: %w[claude.ai claude.com anthropic.com], schemes: %w[claude]),
+                      hosts: %w[claude.ai claude.com anthropic.com], schemes: []),
     Client::Known.new(client: Client.new(key: "chatgpt", name: "ChatGPT", icon: "agents/chatgpt", color: "#0D0D0D", local: false),
                       hosts: %w[chatgpt.com openai.com], schemes: []),
     # Editors on the user's computer. vscode.dev only hands the code back to the local app.

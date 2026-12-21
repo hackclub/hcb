@@ -399,12 +399,17 @@ Doorkeeper.configure do
   after_successful_strategy_response do |request, response|
     next if response.token.nil?
 
-    access_grant_id = case request
-                      when Doorkeeper::OAuth::AuthorizationCodeRequest then request.grant&.id
-                      when Doorkeeper::OAuth::RefreshTokenRequest then request.refresh_token&.access_grant_id
-                      end
+    approval = case request
+               when Doorkeeper::OAuth::AuthorizationCodeRequest
+                 { access_grant_id: request.grant&.id }
+               when Doorkeeper::OAuth::RefreshTokenRequest
+                 # The app didn't stop having been used because its token was replaced
+                 { access_grant_id: request.refresh_token&.access_grant_id, last_used_at: request.refresh_token&.last_used_at }
+               else
+                 {}
+               end
 
-    response.token.update_columns(ip_address: Current.request_ip, access_grant_id:)
+    response.token.update_columns(ip_address: Current.request_ip, **approval)
 
     # This hook runs for every grant on the token endpoint. Only log a new
     # authorization. A `refresh_token` grant happens every two hours and

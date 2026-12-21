@@ -63,7 +63,7 @@ RSpec.describe "Connected AI apps on Security → Sessions", type: :request do
     Doorkeeper::AccessGrant.update_all(user_session_id: nil)
 
     body = security_page
-    expect(body).to include("ChatGPT", "No location available", "connects from its own servers")
+    expect(body).to include("ChatGPT", "No location available", "record where you approved this app")
     expect(body).not_to include(server_ip, "latitude=41.59")
   end
 
@@ -73,6 +73,33 @@ RSpec.describe "Connected AI apps on Security → Sessions", type: :request do
 
     body = security_page
     expect(body).to include("An app on your computer", server_ip, "latitude=41.59")
+  end
+
+  it "signs out only the older connections from an older connection's card" do
+    connect("https://claude.ai/api/mcp/auth_callback")
+    ApiToken.update_all(access_grant_id: nil) # as if connected before we recorded approvals
+    connect("https://chatgpt.com/connector_platform_oauth_redirect")
+
+    body = Nokogiri::HTML(security_page)
+    expect(body.text).to include("We didn't record where you approved this app.", "Reconnect it", "Last signed in")
+    expect(body.to_html).not_to include(server_ip, "latitude=41.59")
+
+    delete body.at_css("a[href*='client=unknown']")["href"]
+    expect(User::ConnectedApp.for(user).map(&:name)).to eq(["ChatGPT"])
+  end
+
+  it "takes its details from the newest approval, even when an older one refreshed since" do
+    older = connect("https://claude.ai/api/mcp/auth_callback")
+    ApiToken.by_token(older["access_token"]).update_columns(last_used_at: 1.hour.ago)
+    travel 1.hour
+    connect("https://claude.ai/api/mcp/auth_callback")
+    newest = Doorkeeper::AccessGrant.order(:id).last
+    travel 10.minutes
+    post "/api/v4/oauth/token", params: { grant_type: "refresh_token", refresh_token: older["refresh_token"], client_id: "hcb-mcp" }
+
+    app = User::ConnectedApp.for(user).sole
+    expect(app.latest_grant).to eq(newest)
+    expect(app.last_used_at).to be_present # carried over by the refresh
   end
 
   it "gives each AI app its own card and sign-out" do
