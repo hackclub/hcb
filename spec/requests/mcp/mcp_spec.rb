@@ -118,7 +118,7 @@ RSpec.describe "MCP server", type: :request do
   it "lists the tools" do
     names = mcp("tools/list").dig("result", "tools").map { |tool| tool["name"] }
 
-    expect(names).to contain_exactly("list_organizations", "get_organization", "list_transactions", "list_filter_values", "get_transaction", "list_missing_receipts", "upload_receipt", "upload_receipt_from_url")
+    expect(names).to contain_exactly("list_organizations", "get_organization", "list_transactions", "list_filter_values", "get_transaction", "list_missing_receipts", "list_reimbursement_reports", "get_reimbursement_report", "upload_receipt", "upload_receipt_from_url")
   end
 
   describe "list_organizations" do
