@@ -166,7 +166,7 @@ RSpec.describe ReceiptService::Extract do
     let(:item_target) { ActionView::RecordIdentifier.dom_id(ledger_item, :ai_memo) }
 
     context "on a receipt attached to a ledger item with an HCB code" do
-      let(:ledger_item) { create(:ledger_item) }
+      let_it_be(:ledger_item) { create(:ledger_item) }
 
       before { create(:hcb_code, ledger_item:) }
 
@@ -196,7 +196,7 @@ RSpec.describe ReceiptService::Extract do
     end
 
     context "on a receipt attached to a ledger item with no HCB code" do
-      let(:ledger_item) { create(:ledger_item) }
+      let_it_be(:ledger_item) { create(:ledger_item) }
 
       it "broadcasts to the item's heading only" do
         receipt = build_receipt(receiptable: ledger_item)

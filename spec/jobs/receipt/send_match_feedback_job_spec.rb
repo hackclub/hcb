@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe Receipt::SendMatchFeedbackJob do
-  let(:owner) { create(:user) }
+  let_it_be(:owner) { create(:user) }
   let(:attributes) { { "client_unique_id" => "receipt-match:abc.1", "sentiment" => "like", "creator_type" => "human", "receipt_owner_id" => owner.id } }
   let(:feedback_service) { instance_double(Coolhand::FeedbackService, create_feedback: { id: 1 }) }
 

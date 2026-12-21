@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe UserService::ExchangeLoginCodeForUser, type: :model do
-  let(:login_code) { create(:login_code) }
+  let_it_be(:login_code) { create(:login_code) }
   let(:user) { login_code.user }
 
   let(:service) {
