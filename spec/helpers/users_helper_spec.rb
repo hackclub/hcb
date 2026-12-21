@@ -87,4 +87,135 @@ RSpec.describe UsersHelper, type: :helper do
       end
     end
   end
+
+  describe "#show_wrapped_nudge?" do
+    let(:user) { create(:user) }
+
+    before { create(:reimbursement_report, user:) }
+
+    after do
+      Flipper.disable(:bank_wrapped)
+      Flipper.disable(:bank_wrapped_discoverability)
+    end
+
+    it "nudges when both bank_wrapped and bank_wrapped_discoverability are on" do
+      Flipper.enable(:bank_wrapped, user)
+      Flipper.enable(:bank_wrapped_discoverability, user)
+
+      expect(helper.show_wrapped_nudge?(user)).to be(true)
+    end
+
+    # Wrapped can be live for people with the link before we advertise it.
+    it "doesn't nudge with bank_wrapped alone" do
+      Flipper.enable(:bank_wrapped, user)
+
+      expect(helper.show_wrapped_nudge?(user)).to be(false)
+    end
+
+    # Never point someone at a page they can't open.
+    it "doesn't nudge with bank_wrapped_discoverability alone" do
+      Flipper.enable(:bank_wrapped_discoverability, user)
+
+      expect(helper.show_wrapped_nudge?(user)).to be(false)
+    end
+
+    it "doesn't nudge someone with nothing to show" do
+      other = create(:user)
+      Flipper.enable(:bank_wrapped)
+      Flipper.enable(:bank_wrapped_discoverability)
+
+      expect(helper.show_wrapped_nudge?(other)).to be(false)
+    end
+
+    # Contractors can be paid through HCB without belonging to an organization.
+    it "nudges a contractor who has been paid through HCB" do
+      contractor = create(:user)
+      payee = create(:payee, legal_entity: create(:legal_entity_user, user: contractor).legal_entity)
+      create(:payment, :successful, payee:, sent_at: Time.zone.local(Metric.year, 6, 1))
+      Flipper.enable(:bank_wrapped)
+      Flipper.enable(:bank_wrapped_discoverability)
+
+      expect(helper.show_wrapped_nudge?(contractor)).to be(true)
+    end
+
+    # The Payday slide only covers payments that went out this year, so don't
+    # send someone to a deck without one.
+    it "doesn't nudge a contractor whose only payments are pending, rejected, or from last year" do
+      contractor = create(:user)
+      payee = create(:payee, legal_entity: create(:legal_entity_user, user: contractor).legal_entity)
+      create(:payment, payee:)
+      create(:payment, payee:).tap { |p| p.update_columns(aasm_state: "rejected") }
+      create(:payment, :successful, payee:, sent_at: Time.zone.local(Metric.year - 1, 6, 1))
+      Flipper.enable(:bank_wrapped)
+      Flipper.enable(:bank_wrapped_discoverability)
+
+      expect(helper.show_wrapped_nudge?(contractor)).to be(false)
+    end
+
+    it "doesn't nudge when signed out" do
+      Flipper.enable(:bank_wrapped)
+      Flipper.enable(:bank_wrapped_discoverability)
+
+      expect(helper.show_wrapped_nudge?(nil)).to be(false)
+    end
+  end
+
+  describe "activity contact details" do
+    let(:user) { create(:user, full_name: "Jane Doe") }
+    let(:admin) { create(:user, :make_admin) }
+    let(:own_activity) { PublicActivity::Activity.new(owner: user, recipient: user) }
+    let(:admin_activity) { PublicActivity::Activity.new(owner: admin, recipient: user) }
+
+    describe "#activity_email" do
+      it "shows the full address to the user the activity is about" do
+        expect(helper.activity_email("jane@example.com", activity: own_activity, viewer: user)).to eq("jane@example.com")
+      end
+
+      it "shows only the domain to anyone else" do
+        expect(helper.activity_email("jane@example.com", activity: own_activity, viewer: admin)).to eq("…@example.com")
+      end
+
+      it "shows only the domain when there's no viewer, e.g. in a broadcast without a user" do
+        expect(helper.activity_email("jane@example.com", activity: own_activity, viewer: nil)).to eq("…@example.com")
+      end
+    end
+
+    describe "#masked_phone_number" do
+      it "shows only the last four digits" do
+        expect(helper.masked_phone_number("1234")).to eq("••• 1234")
+      end
+    end
+
+    describe "#activity_recipient_possessive" do
+      it "is 'your' for the user the activity is about" do
+        expect(helper.activity_recipient_possessive(admin_activity, viewer: user)).to eq("your")
+      end
+
+      it "is 'their' when the user did it themself" do
+        expect(helper.activity_recipient_possessive(own_activity, viewer: admin)).to eq("their")
+      end
+
+      it "names the user when someone else did it to them" do
+        expect(helper.activity_recipient_possessive(admin_activity, viewer: admin)).to eq("Jane Doe's")
+      end
+    end
+  end
+
+  describe "#admin_tool" do
+    include AuthorizationMatrix::Helpers
+
+    AuthorizationMatrix::PERSONAS.each do |persona|
+      [false, true].each do |override_pretend|
+        it "shows the box as before for #{persona.to_s.tr("_", " ")}#{" with override_pretend" if override_pretend}" do
+          user = authz_user(persona, authz_org)
+          allow(helper).to receive(:current_user).and_return(user)
+          shown_before = user.present? && (user.auditor? || (override_pretend && user.admin_override_pretend?))
+
+          html = helper.capture { helper.admin_tool(override_pretend:) { "tools" } }
+
+          expect(html.to_s.include?("admin-tools")).to eq(shown_before)
+        end
+      end
+    end
+  end
 end

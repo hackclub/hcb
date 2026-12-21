@@ -66,7 +66,7 @@ module StripeAuthorizationService
       def approve?
         return decline_with_reason!("event_frozen") if event.financially_frozen?
 
-        if forbidden_merchant? && !card.user&.admin? && !Flipper.enabled?(:allowlist_for_blocked_merchants, card.user)
+        if forbidden_merchant? && !Authz.for(card.user).allowed_to?(:buy_from_blocked_merchants?, card) && !Flipper.enabled?(:allowlist_for_blocked_merchants, card.user)
           AdminMailer
             .with(stripe_card: card, merchant_category:)
             .blocked_authorization
