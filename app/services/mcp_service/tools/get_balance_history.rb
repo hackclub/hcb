@@ -12,12 +12,14 @@ module McpService
       title "Get balance history"
       description <<~DESCRIPTION.squish
         Gets an organization's balance over time: its balance at the end of each day, week (weeks end on Sunday)
-        or month between start_date and end_date, oldest first, plus its current balance.
+        or month between start_date and end_date, oldest first, plus its current balance (ledger_balance_cents).
         Use it to answer "what was our balance on X" or to describe a trend.
         Amounts are in cents. The balance is the ledger balance (get_organization's ledger_balance_cents),
         before fees owed to HCB, and can be negative. The last point of a range that ends today is the current balance.
         Days without transactions keep the previous day's balance.
-        start_date defaults to a year before end_date (or the day the organization was created, if later);
+        Days are in UTC, and points reflect the ledger as it stands today (pending transactions included),
+        not a snapshot of what the balance showed at the time.
+        start_date defaults to a year before end_date (or the day the organization was created, if that's later but not after end_date);
         end_date defaults to today, and dates after today count as today.
         interval defaults to day for ranges up to #{DAILY_DEFAULT_MAX_DAYS} days and month for longer ones.
         At most #{MAX_POINTS} points are returned; for longer ranges use a larger interval.
@@ -42,7 +44,7 @@ module McpService
 
           today = Date.current
           end_date = [parse_date(end_date, "end_date") || today, today].min
-          start_date = parse_date(start_date, "start_date") || [event.created_at.to_date, end_date - 1.year].max
+          start_date = parse_date(start_date, "start_date") || default_start_date(event, end_date)
           raise InvalidArgument, "start_date (#{start_date.iso8601}) is after end_date (#{end_date.iso8601})." if start_date > end_date
 
           if interval.nil?
@@ -56,18 +58,25 @@ module McpService
           # The same balance the web dashboard's balance graph and
           # get_organization's ledger_balance_cents read: Ledger#balance_by_date
           # sums the same items as Ledger#balance_cents.
-          current_balance_cents = event.ledger.balance_cents
+          ledger_balance_cents = event.ledger.balance_cents
           balances = balances_on(event.ledger.balance_by_date, point_dates)
-          balances[-1] = current_balance_cents if point_dates.last == today
+          balances[-1] = ledger_balance_cents if point_dates.last == today
 
           {
             organization: Serializer.organization(event),
             start_date: start_date.iso8601,
             end_date: end_date.iso8601,
             interval:,
-            current_balance_cents:,
+            ledger_balance_cents:,
             balances: point_dates.zip(balances).map { |date, balance_cents| { date: date.iso8601, balance_cents: } }
           }
+        end
+
+        def default_start_date(event, end_date)
+          year_before = end_date - 1.year
+          created_on = event.created_at.to_date
+
+          created_on.between?(year_before, end_date) ? created_on : year_before
         end
 
         def parse_date(value, name)

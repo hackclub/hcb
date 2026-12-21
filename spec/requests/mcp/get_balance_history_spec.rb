@@ -49,11 +49,11 @@ RSpec.describe "MCP get_balance_history", type: :request do
 
     expect(result["isError"]).to be_falsey
     expect(result["structuredContent"]).to include(
-      "organization"          => hash_including("id" => event.public_id),
-      "start_date"            => "2026-02-28",
-      "end_date"              => "2026-03-06",
-      "interval"              => "day",
-      "current_balance_cents" => -5_00
+      "organization"         => hash_including("id" => event.public_id),
+      "start_date"           => "2026-02-28",
+      "end_date"             => "2026-03-06",
+      "interval"             => "day",
+      "ledger_balance_cents" => -5_00
     )
     expect(points(result)).to eq(
       "2026-02-28" => 0,
@@ -73,7 +73,7 @@ RSpec.describe "MCP get_balance_history", type: :request do
 
     result = get_balance_history
 
-    expect(result["structuredContent"]).to include("start_date" => "2025-03-20", "end_date" => "2026-03-20", "interval" => "month", "current_balance_cents" => 130_00)
+    expect(result["structuredContent"]).to include("start_date" => "2025-03-20", "end_date" => "2026-03-20", "interval" => "month", "ledger_balance_cents" => 130_00)
     balances = points(result)
     expect(balances.keys.first(2)).to eq(%w[2025-03-31 2025-04-30])
     expect(balances.keys.last(2)).to eq(%w[2026-02-28 2026-03-20])
@@ -83,6 +83,23 @@ RSpec.describe "MCP get_balance_history", type: :request do
     young = create(:event, created_at: Time.zone.local(2026, 3, 1))
     create(:organizer_position, user:, event: young)
     expect(get_balance_history(organization_id: young.public_id)["structuredContent"]).to include("start_date" => "2026-03-01", "interval" => "day")
+  end
+
+  it "defaults to the year before end_date when that's before the organization was created" do
+    add_item(100_00, datetime: Time.zone.local(2025, 2, 10))
+
+    result = get_balance_history(end_date: "2024-12-31")
+
+    expect(result["isError"]).to be_falsey
+    expect(result["structuredContent"]).to include("start_date" => "2023-12-31", "end_date" => "2024-12-31", "interval" => "month", "ledger_balance_cents" => 100_00)
+    balances = points(result)
+    expect(balances.size).to eq(13)
+    expect(balances.keys.first).to eq("2023-12-31")
+    expect(balances.keys.last).to eq("2024-12-31")
+    expect(balances.values.uniq).to eq([0])
+
+    # The day the organization was created is still a valid start.
+    expect(get_balance_history(end_date: "2025-01-01")["structuredContent"]).to include("start_date" => "2025-01-01", "end_date" => "2025-01-01", "interval" => "day")
   end
 
   it "groups by week, ending on Sunday, and counts dates after today as today" do
