@@ -4,5 +4,5 @@
 <% ledger_item = activity.trackable %>
 
 <%= render layout: "/public_activity/common", locals: { activity:, current_user:, url: (ledger_item_path(ledger_item) if ledger_item) } do %>
-  moved a receipt from <% if ledger_item %><i><%= ledger_item.memo %></i><% else %>a transaction<% end %> back to their receipt bin
+  moved a receipt from <% if ledger_item %><i><%= ledger_item.memo %></i><% else %>a transaction<% end %> back to <%= activity.owner == current_user ? "your" : "their" %> receipt bin
 <% end %>
