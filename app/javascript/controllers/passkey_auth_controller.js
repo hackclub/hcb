@@ -62,6 +62,7 @@ export default class extends Controller {
       if (abortController.signal.aborted) return
 
       this.setBusy(false)
+      if (mediation == 'conditional') return
 
       if (e.name != 'NotAllowedError') {
         this.errorTarget.classList.remove('display-none')
@@ -69,7 +70,7 @@ export default class extends Controller {
         appsignal.sendError(e)
       }
 
-      if (mediation != 'conditional') this.startAutofill()
+      this.startAutofill()
     }
   }
 
