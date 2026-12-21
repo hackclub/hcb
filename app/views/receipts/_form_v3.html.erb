@@ -43,7 +43,7 @@
         <% end %>
         <%# In a receipts gallery or the Receipt Bin, uploading adds one of these per file, until the response replaces the form %>
         <template data-uploading-target="placeholder">
-          <div class="receipt receipt--card receipt--uploading card flex flex-col relative<%= " receipt--zigzag" if receipt_zigzag_edge? %>" aria-busy="true">
+          <div class="receipt receipt--card receipt--uploading card flex flex-col relative receipt--zigzag" aria-busy="true">
             <span class="receipt__preview receipt__skeleton" aria-hidden="true"></span>
             <footer class="receipt__info">
               <div class="receipt__heading">

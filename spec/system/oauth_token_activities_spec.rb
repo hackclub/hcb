@@ -20,7 +20,7 @@ RSpec.describe "OAuth app access in the activity feed", type: :system do
 
   # What the app does with the server, outside the browser.
   def post_as_app(path, **params)
-    response = Net::HTTP.post_form(URI.join(page.server.base_url, path), client_id: application.uid, client_secret: application.secret, **params)
+    response = Net::HTTP.post_form(URI.join(page.server.base_url, path), client_id: application.uid, client_secret: application.plaintext_secret, **params)
     expect(response.code).to eq("200")
     JSON.parse(response.body)
   end
