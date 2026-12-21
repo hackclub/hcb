@@ -100,6 +100,30 @@ RSpec.describe Payroll::PositionsController do
       expect(flash[:error]).to be_present
       expect(position.contracts.not_voided).to be_empty
     end
+
+    it "logs the new position to the org's activity feed, owned by its creator" do
+      stub_docuseal_create
+      stub_docuseal_fetch
+
+      PublicActivity.with_tracking { post :create, params: position_params }
+
+      position = event.payroll_positions.last
+      expect(PublicActivity::Activity.where(trackable: position).sole)
+        .to have_attributes(key: "payroll_position.create", owner: user, event_id: event.id, recipient: nil)
+    end
+  end
+
+  describe "POST #terminate" do
+    it "logs the termination, owned by whoever clicked" do
+      position = create(:payroll_position, payee:, aasm_state: :onboarded)
+
+      PublicActivity.with_tracking { post :terminate, params: { id: position.hashid } }
+
+      expect(position.reload).to be_terminated
+      activity = PublicActivity::Activity.where(trackable: position).sole
+      expect(activity).to have_attributes(key: "payroll_position.terminated", owner: user, event_id: event.id)
+      expect(activity.parameters[:from]).to eq("onboarded")
+    end
   end
 
   describe "PATCH #update" do

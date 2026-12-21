@@ -285,4 +285,96 @@ RSpec.describe Payroll::Position, type: :model do
       expect(hcb_party.reload).to be_signed
     end
   end
+
+  describe "activity feed" do
+    let(:payee) { create(:payee) }
+    let(:organizer) { create(:user) }
+
+    def activities(position, key = nil)
+      scope = PublicActivity::Activity.where(trackable: position)
+      key ? scope.where(key: "payroll_position.#{key}") : scope
+    end
+
+    around do |example|
+      PublicActivity.with_tracking { example.run }
+    end
+
+    before do
+      allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL))
+
+      stub_request(:post, "https://api.docuseal.co/submissions")
+        .to_return(status: 201, body: [{ submission_id: "STUBBED" }].to_json, headers: { content_type: "application/json" })
+      stub_request(:get, "https://api.docuseal.co/submissions/STUBBED")
+        .to_return(
+          status: 200,
+          body: { submitters: [{ role: "HCB", slug: "hcb-slug" }, { role: "Organizer", slug: "organizer-slug" }, { role: "Contractor", slug: "contractor-slug" }] }.to_json,
+          headers: { content_type: "application/json" }
+        )
+      stub_request(:delete, "https://api.docuseal.co/submissions/STUBBED").to_return(status: 200, body: "")
+    end
+
+    it "logs onboarded once, with no owner, however many times onboarding is refreshed" do
+      position = create(:payroll_position, payee:, aasm_state: :onboarding)
+      allow(position).to receive(:onboarding_complete?).and_return(true)
+
+      2.times { position.refresh_onboarding_state! }
+
+      expect(activities(position).sole).to have_attributes(key: "payroll_position.onboarded", owner: nil, event_id: payee.event.id)
+    end
+
+    it "logs expired with no owner" do
+      position = create(:payroll_position, payee:, aasm_state: :onboarded)
+
+      position.mark_expired!
+
+      expect(activities(position).sole).to have_attributes(key: "payroll_position.expired", owner: nil, event_id: payee.event.id)
+    end
+
+    it "logs rejected with no owner when the contract is voided" do
+      position = create(:payroll_position, payee:)
+      contract = position.send_contract(organizer_user: organizer)
+      position.update!(aasm_state: :under_review)
+
+      contract.mark_voided!
+
+      expect(position.reload).to be_rejected
+      expect(activities(position).sole).to have_attributes(key: "payroll_position.rejected", owner: nil, event_id: payee.event.id)
+    end
+
+    it "logs exactly one terminated row, owned by whoever terminated, even though terminating voids the contract" do
+      position = create(:payroll_position, payee:)
+      position.send_contract(organizer_user: organizer)
+      position.update!(aasm_state: :onboarding)
+
+      position.mark_terminated!(organizer)
+
+      expect(position.contracts.sole).to be_voided
+      expect(activities(position).sole).to have_attributes(key: "payroll_position.terminated", owner: organizer, event_id: payee.event.id)
+      expect(activities(position).sole.parameters[:from]).to eq("onboarding")
+    end
+
+    it "records that a terminated position was still a draft" do
+      position = create(:payroll_position, payee:)
+
+      position.mark_terminated!(organizer)
+
+      expect(activities(position, :terminated).sole.parameters[:from]).to eq("draft")
+    end
+
+    it "still terminates, and reports the error, when logging fails" do
+      position = create(:payroll_position, payee:, aasm_state: :onboarded)
+      allow(position).to receive(:create_activity).and_raise(StandardError, "boom")
+      expect(Rails.error).to receive(:report).with(an_instance_of(StandardError), hash_including(handled: true))
+
+      expect { position.mark_terminated!(organizer) }.not_to raise_error
+      expect(position.reload).to be_terminated
+    end
+
+    it "keeps the rate and the payee's email out of every row" do
+      position = create(:payroll_position, payee:, aasm_state: :onboarded)
+      position.mark_terminated!(organizer)
+
+      expect(activities(position).sole.parameters.keys).to eq([:from])
+    end
+  end
 end
