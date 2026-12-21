@@ -49,8 +49,9 @@ module Api
           )
 
           reimbursee = current_user
-          # Staff acting with admin:write count as organizers, as on the web.
-          organizer = Authz::Membership.role_at_least?(current_user, @event, :member) || can_admin?(:write)
+          # The same rule as the web: the team (and staff, by token scope) file
+          # reports as their inviter; anyone else comes through the public form.
+          organizer = allowed_to?(:record_as_inviter?, @event)
           @report = @event.reimbursement_reports.build(
             report_params.merge(
               user: reimbursee,
@@ -125,7 +126,7 @@ module Api
           # Same reviewer rule as the web's Reimbursement::ReportsController#submit:
           # someone who can't pick the reviewer as a manager names one here, and
           # must when the organization requires it.
-          if @report.reviewer_selectable? && !allowed_to?(:set_reviewer?, @report) && @report.reviewer.blank? &&
+          if @report.reviewer_selectable? && !allowed_to?(:skip_choosing_reviewer?, @report) && @report.reviewer.blank? &&
              (@report.assigned_reviewer_required? || params[:reviewer_id].present?)
             return render_invalid_operation("This organization requires a reviewer; pass reviewer_id.") if params[:reviewer_id].blank?
 

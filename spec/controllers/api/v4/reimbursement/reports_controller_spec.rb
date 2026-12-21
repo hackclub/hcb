@@ -68,6 +68,105 @@ RSpec.describe Api::V4::Reimbursement::ReportsController do
     end
   end
 
+  describe "#index (organization)" do
+    let(:event) { create(:event) }
+    let(:organizer) { create(:user) }
+    let!(:report) { create(:reimbursement_report, event:, inviter: organizer) }
+
+    before { create(:organizer_position, user: organizer, event:) }
+
+    it "lists the organization's reports for one of its organizers" do
+      sign_in(organizer)
+
+      get(:index, params: { organization_id: event.public_id }, as: :json)
+
+      expect(response).to have_http_status(:ok), response.body
+      expect(response.parsed_body).to include("total_count" => 1, "has_more" => false)
+      expect(response.parsed_body["data"].map { |r| r["id"] }).to contain_exactly(report.public_id)
+    end
+
+    it "refuses someone who isn't on the organization" do
+      sign_in(create(:user))
+
+      get(:index, params: { organization_id: event.public_id }, as: :json)
+
+      expect(response).to have_http_status(:forbidden)
+    end
+  end
+
+  describe "#create" do
+    let(:event) { create(:event) }
+    let(:user) { create(:user) }
+
+    it "creates a report for the current user, with them as its inviter when they're on the team" do
+      create(:organizer_position, user:, event:)
+      sign_in(user)
+
+      post(:create, params: { reimbursement_report: { organization_id: event.public_id, name: "Hackathon snacks" } }, as: :json)
+
+      expect(response).to have_http_status(:created), response.body
+      expect(Reimbursement::Report.sole).to have_attributes(user:, event:, inviter: user, name: "Hackathon snacks")
+      expect(response.parsed_body).to include("object" => "reimbursement_report", "status" => "draft")
+    end
+
+    it "refuses someone outside an organization with no public reimbursement page" do
+      sign_in(user)
+
+      post(:create, params: { reimbursement_report: { organization_id: event.public_id } }, as: :json)
+
+      expect(response).to have_http_status(:forbidden)
+      expect(Reimbursement::Report.count).to eq(0)
+    end
+  end
+
+  describe "#destroy" do
+    it "lets the reimbursee delete their draft" do
+      reimbursee = create(:user)
+      report = create(:reimbursement_report, user: reimbursee)
+      sign_in(reimbursee)
+
+      delete(:destroy, params: { id: report.public_id }, as: :json)
+
+      expect(response).to have_http_status(:ok), response.body
+      expect(Reimbursement::Report.find_by(id: report.id)).to be_nil
+    end
+
+    it "refuses someone unrelated to the report" do
+      report = create(:reimbursement_report)
+      sign_in(create(:user))
+
+      delete(:destroy, params: { id: report.public_id }, as: :json)
+
+      expect(response).to have_http_status(:forbidden)
+      expect(Reimbursement::Report.find_by(id: report.id)).to eq(report)
+    end
+  end
+
+  describe "#draft" do
+    it "lets a manager send a submitted report back to draft" do
+      manager = create(:user)
+      report = create(:reimbursement_report, aasm_state: :submitted)
+      create(:organizer_position, user: manager, event: report.event, role: :manager)
+      sign_in(manager)
+
+      post(:draft, params: { id: report.public_id }, as: :json)
+
+      expect(response).to have_http_status(:ok), response.body
+      expect(report.reload).to be_draft
+    end
+
+    it "answers in the standard error shape for a report that's already a draft" do
+      reimbursee = create(:user)
+      report = create(:reimbursement_report, user: reimbursee)
+      sign_in(reimbursee)
+
+      post(:draft, params: { id: report.public_id }, as: :json)
+
+      expect(response).to have_http_status(:bad_request), response.body
+      expect(response.parsed_body).to include("error" => "invalid_operation")
+    end
+  end
+
   describe "#show" do
     it "doesn't expand the organization for a reimbursee who can't read it" do
       reimbursee = create(:user)
