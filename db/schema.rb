@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_16_180000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_18_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1925,6 +1925,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_180000) do
     t.index ["name"], name: "index_nondisposable_disposable_domains_on_name", unique: true
   end
 
+  create_table "notification_settings", force: :cascade do |t|
+    t.jsonb "config", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.bigint "event_id"
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["event_id"], name: "index_notification_settings_on_event_id"
+    t.index ["user_id", "event_id"], name: "index_notification_settings_on_user_and_event", unique: true, where: "(event_id IS NOT NULL)"
+    t.index ["user_id"], name: "index_notification_settings_on_user_defaults", unique: true, where: "(event_id IS NULL)"
+    t.check_constraint "jsonb_typeof(config) = 'object'::text", name: "notification_settings_config_is_object"
+  end
+
   create_table "oauth_access_grants", force: :cascade do |t|
     t.bigint "application_id", null: false
     t.string "code_challenge"
@@ -3355,6 +3367,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_180000) do
   add_foreign_key "lost_receipt_statements", "receipts"
   add_foreign_key "lost_receipt_statements", "users", column: "submitter_id"
   add_foreign_key "mailbox_addresses", "users"
+  add_foreign_key "notification_settings", "events"
+  add_foreign_key "notification_settings", "users"
   add_foreign_key "oauth_device_grants", "oauth_applications", column: "application_id"
   add_foreign_key "organizer_position_deletion_requests", "organizer_positions"
   add_foreign_key "organizer_position_deletion_requests", "users", column: "closed_by_id"

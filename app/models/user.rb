@@ -105,6 +105,7 @@ class User < ApplicationRecord
   has_many :organizer_position_invite_requests, class_name: "OrganizerPositionInvite::Request", inverse_of: :requester, dependent: :destroy
   has_many :contracts, through: :organizer_position_invites
   has_many :organizer_positions
+  has_many :notification_settings, class_name: "Notification::Setting", inverse_of: :user, dependent: :destroy
   has_many :reader_organizer_positions, -> { where(organizer_positions: { role: :reader }) }, class_name: "OrganizerPosition", inverse_of: :user
   has_many :webauthn_credentials
   has_many :mailbox_addresses
@@ -586,6 +587,13 @@ class User < ApplicationRecord
 
   def last_login_at
     user_sessions.not_impersonated.maximum(:created_at)
+  end
+
+  # Whether to notify them about `type` (a Notification::Type key) right now.
+  # `event` is the organization the notification is about. When asking about
+  # several people, use Notification.recipients, which takes one query.
+  def notify?(type, event: nil)
+    Notification::Preferences.new([self], events: [event].compact).notify?(self, type, event:)
   end
 
   def email_charge_notifications_enabled?

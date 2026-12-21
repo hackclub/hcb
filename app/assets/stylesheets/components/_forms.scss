@@ -748,3 +748,33 @@ form section.grid--split {
 .dropdown-button__container {
   display: flex;
 }
+
+// Confirms a setting that saves as soon as it's changed, then gets out of the way
+.saved-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: map-get($palette, success);
+  white-space: nowrap;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: saved-indicator 2.5s ease-out forwards;
+  }
+}
+
+@keyframes saved-indicator {
+  0% {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  10%,
+  75% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}

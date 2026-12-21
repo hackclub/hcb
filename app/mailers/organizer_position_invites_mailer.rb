@@ -14,7 +14,7 @@ class OrganizerPositionInvitesMailer < ApplicationMailer
   end
 
   def accepted
-    @emails = @invite.event.organizer_contact_emails { |users| users.excluding(@invite.user) }
+    @emails = team_notification_emails("organizer_position.joined", @invite.event) { |users| users.excluding(@invite.user) }
 
     @announcement = Announcement::Templates::NewTeamMember.new(
       invite: @invite,

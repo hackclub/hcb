@@ -1,0 +1,26 @@
+<%# locals: (user:, disabled: false) %>
+<%# How they hear about charges on their cards: by email, by text, both or
+    neither. One form, so flipping either switch saves the pair. %>
+
+<%= form_with url: user_notification_settings_path(user), method: :patch, class: "flex items-start justify-between gap-4 m-0 py-2", data: { controller: "form", turbo_frame: "_top" } do |form| %>
+  <div class="flex flex-col">
+    <strong id="card_charges_label">Card charges</strong>
+  </div>
+  <div class="flex flex-col items-end gap-2 flex-shrink-0" role="group" aria-labelledby="card_charges_label">
+    <% { email: ["Email", user.email_charge_notifications_enabled?], sms: ["SMS", user.sms_charge_notifications_enabled?] }.each do |channel, (label, enabled)| %>
+      <% id = "charge_notifications_#{channel}" %>
+      <div class="flex items-center gap-3">
+        <span class="font-medium" id="<%= id %>_label"><%= label %></span>
+        <div class="field--checkbox--switch">
+          <%= hidden_field_tag "charge_notifications[#{channel}]", "0", id: nil, disabled: %>
+          <%= label_tag id do %>
+            <%= check_box_tag "charge_notifications[#{channel}]", "1", enabled,
+                  id:, disabled:, aria: { labelledby: "card_charges_label #{id}_label" },
+                  data: { action: "change->form#submit" } %>
+            <span class="slider"></span>
+          <% end %>
+        </div>
+      </div>
+    <% end %>
+  </div>
+<% end %>

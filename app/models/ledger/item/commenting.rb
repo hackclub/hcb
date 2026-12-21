@@ -28,17 +28,12 @@ class Ledger
       def comment_recipients_for(comment)
         event = comment_event
 
-        users = comments.map(&:user)
-        users += comments.flat_map(&:mentioned_users)
-        users += event.users.reject(&:my_threads?) if event
-        users << author if author
+        involved = comments.map(&:user)
+        involved += comments.flat_map(&:mentioned_users)
+        involved << author
+        involved << event&.point_of_contact if comment.admin_only?
 
-        if comment.admin_only?
-          users << event.point_of_contact if event&.point_of_contact
-          return users.uniq.select(&:auditor?).reject(&:no_threads?).excluding(comment.user).collect(&:email_address_with_name)
-        end
-
-        users.uniq.excluding(comment.user).reject(&:no_threads?).collect(&:email_address_with_name)
+        comment_recipients(comment, involved:, events: [event], notify_team: true)
       end
 
       def comment_mailer_subject

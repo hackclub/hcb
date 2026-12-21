@@ -1,104 +1,85 @@
 <% title "Account settings" %>
 <% page_md %>
 <% disabled = !allowed_to?(:update?, @user) %>
+<% own_account = @user == current_user %>
+<% page_path = own_account ? settings_notifications_path : notifications_user_path(@user) %>
+<% setting = @preferences.setting(@user, @event) %>
 
 <%= render "users/nav", selected: :settings_notifications %>
 <turbo-frame id="settings" autoscroll data-autoscroll-behavior="smooth">
   <%= render "users/settings_header", active: "notifications" %>
   <section>
-    <%= form_with model: @user, class: "card", data: { turbo_frame: "_top" } do |form| %>
-      <fieldset class="field">
-        <legend class="font-medium">Transaction comments</legend>
-        <p class="h5 muted mt-0 mb-3">
-          Get an email when someone comments on a transaction or reimbursement report.
-        </p>
-        <div class="field field--options field--green trio">
-          <%= form.radio_button :comment_notifications, :all_threads, disabled: %>
-          <%= form.label :comment_notifications, value: :all_threads do %>
-            <%= inline_icon "notification", size: 28 %>
-            <strong>All transactions</strong>
+    <%# Organizations with settings of their own get a tab. The rest can be given some from the button. %>
+    <% customized, following = @events.partition { |event| @preferences.setting(@user, event)&.customized? } %>
+    <% tabs = (customized + [@event]).compact.uniq %>
+    <% addable = following - tabs %>
+
+    <div class="card">
+      <div class="flex items-center gap-3 mb-1">
+        <h2 class="h2 m-0">Emails</h2>
+        <span id="notification_settings_saved" role="status" class="flex items-center h-6"></span>
+      </div>
+      <p class="muted mt-0 mb-3">
+        Important emails, like security alerts and anything <%= own_account ? "you need" : "they need" %> to act on, are always sent.
+      </p>
+
+      <% if @events.many? || @event %>
+        <ul class="tab-container bg-transparent mt-0 mb-3">
+          <%= settings_tab active: @event.nil? do %>
+            <%= link_to "All organizations", page_path, data: { turbo_frame: "_top" } %>
           <% end %>
-          <%= form.radio_button :comment_notifications, :my_threads, disabled: %>
-          <%= form.label :comment_notifications, value: :my_threads do %>
-            <%= inline_icon "person", size: 32 %>
-            <strong>My transactions</strong>
-          <% end %>
-          <%= form.radio_button :comment_notifications, :no_threads, disabled: %>
-          <%= form.label :comment_notifications, value: :no_threads do %>
-            <%= inline_icon "forbidden", size: 28 %>
-            <strong>None</strong>
-          <% end %>
-        </div>
-      </fieldset>
-      <hr class="my-4">
-      <fieldset class="field">
-        <legend class="font-medium">Card charges</legend>
-        <p class="h5 muted mt-0 mb-3">
-          Get a notification when there’s a charge on any of your cards.
-        </p>
-        <div class="field field--options max-w-3xl grid grid--narrow">
-          <%= form.radio_button :charge_notifications, :email_and_sms, disabled: %>
-          <%= form.label :charge_notifications, value: :email_and_sms do %>
-            <%= inline_icon "announcement", size: 28 %>
-            <strong>Email & SMS</strong>
-          <% end %>
-          <%= form.radio_button :charge_notifications, :email, disabled: %>
-          <%= form.label :charge_notifications, value: :email do %>
-            <%= inline_icon "email", size: 28 %>
-            <strong>Email</strong>
-          <% end %>
-          <%= form.radio_button :charge_notifications, :sms, disabled: %>
-          <%= form.label :charge_notifications, value: :sms do %>
-            <%= inline_icon "message", size: 28 %>
-            <strong>SMS</strong>
-          <% end %>
-          <%= form.radio_button :charge_notifications, :nothing, disabled: %>
-          <%= form.label :charge_notifications, value: :nothing do %>
-            <%= inline_icon "forbidden", size: 28 %>
-            <strong>None</strong>
-          <% end %>
-        </div>
-      </fieldset>
-      <hr class="my-4">
-      <fieldset class="field">
-        <legend class="font-medium">Monthly summaries</legend>
-        <p class="h5 muted mt-0 mb-3">
-          Get a regular email roundup of activity in your organizations.
-        </p>
-        <div class="field field--checkbox mt1">
-          <div class="flex flex-col">
-            <span style="font-weight: 700">Donation summary</span>
-            <p class="h5 muted m-0">
-              Contains a list of new donations and info on progress towards the donation goal if set.
-            </p>
-          </div>
-          <div class="field--checkbox--switch ml-auto" style="flex-shrink:0">
-            <%= form.label :monthly_donation_summary do %>
-              <%= form.check_box :monthly_donation_summary,
-                switch: true,
-                disabled: %>
-              <span class="slider"></span>
+          <% tabs.each do |event| %>
+            <%= settings_tab active: event == @event do %>
+              <%= link_to event.name, own_account ? settings_notifications_path(event_id: event.slug) : notifications_user_path(@user, event_id: event.slug), data: { turbo_frame: "_top" } %>
             <% end %>
-          </div>
-        </div>
-        <div class="field field--checkbox mt1">
-          <div class="flex flex-col">
-            <span style="font-weight: 700">Follower summary</span>
-            <p class="h5 muted m-0">
-              Contains a list of new followers and the date they followed.
-            </p>
-          </div>
-          <div class="field--checkbox--switch ml-auto" style="flex-shrink:0">
-            <%= form.label :monthly_follower_summary do %>
-              <%= form.check_box :monthly_follower_summary,
-                switch: true,
-                disabled: %>
-              <span class="slider"></span>
+          <% end %>
+          <% if addable.any? %>
+            <%= settings_tab do %>
+              <%= link_to "#", class: "flex items-center gap-1", data: { modal: "customize_organization" } do %>
+                <%= inline_icon "plus", size: 20 %>
+                Customize an organization
+              <% end %>
             <% end %>
-          </div>
+          <% end %>
+        </ul>
+
+        <% if addable.any? %>
+          <%= modal "Customize an organization", id: "customize_organization", class: "max-w-md overflow-visible [&>header]:rounded-t-[inherit]" do %>
+            <p class="muted mt-0">Pick an organization to choose different emails for it. The rest keep following <%= own_account ? "your" : "their" %> settings for all organizations.</p>
+            <%= form_with url: page_path, method: :get, class: "m-0", data: { turbo_frame: "_top" } do |form| %>
+              <%= combobox_tag :event_id,
+                    choices: addable.map { |event| { value: event.slug, label: event.name } },
+                    placeholder: "Choose an organization…",
+                    class: "!max-w-full !w-full",
+                    required: true,
+                    aria: { label: "Organization" } %>
+              <%= form.submit "Continue", class: "btn mt-3", name: nil %>
+            <% end %>
+          <% end %>
+        <% end %>
+      <% end %>
+
+      <% if @event %>
+        <div class="flex items-center gap-2 rounded-lg bg-gray-100 dark:bg-neutral-800 px-3 py-2 mb-3 h5">
+          <% if @event.logo.attached? %>
+            <%= image_tag @event.logo, height: 20, width: 20, class: "rounded flex-shrink-0", alt: "" %>
+          <% else %>
+            <span class="flex flex-shrink-0 muted"><%= inline_icon "info", size: 20 %></span>
+          <% end %>
+          <span>These switches only change emails about <strong><%= @event.name %></strong>.</span>
         </div>
-      </fieldset>
-      <%= form.submit "Save settings", disabled: %>
-    <% end %>
+      <% end %>
+
+      <% Notification.types.each do |type| %>
+        <%= render "users/notification_settings/type", type:, disabled:, user: @user, event: @event,
+              enabled: @preferences.notify?(@user, type, event: @event),
+              customized: @event.present? && setting&.customized?(type) %>
+      <% end %>
+
+      <% unless @event %>
+        <hr class="my-3">
+        <%= render "users/notification_settings/card_charges", user: @user, disabled: %>
+      <% end %>
+    </div>
   </section>
 </turbo-frame>
