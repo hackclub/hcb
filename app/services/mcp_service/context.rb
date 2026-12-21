@@ -23,6 +23,12 @@ module McpService
       authz.allowed_to?(query, record, with:)
     end
 
+    # The same scoping the v4 API applies to a relation (e.g. leaving out
+    # admin-only comments), through the record's policy's relation scope.
+    def authorized_scope(relation, with: nil)
+      authz.authorized_scope(relation, with:)
+    end
+
     private
 
     def authz

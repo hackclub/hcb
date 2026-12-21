@@ -107,6 +107,17 @@ module McpService
       }
     end
 
+    # A comment as Api::V4::CommentsController shows it, less the file's URL.
+    def comment(comment)
+      {
+        id: comment.public_id,
+        author: comment.user && user(comment.user),
+        content: comment.content,
+        has_file: comment.file.attached?,
+        created_at: comment.created_at.iso8601
+      }
+    end
+
     def money(cents)
       ApplicationController.helpers.render_money(cents)
     end
