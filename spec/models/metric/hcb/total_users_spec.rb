@@ -5,7 +5,7 @@ require "rails_helper"
 RSpec.describe Metric::Hcb::TotalUsers do
   subject(:counted) { described_class.counted_users }
 
-  let(:user) { create(:user) }
+  let_it_be(:user) { create(:user) }
 
   it "doesn't count someone who only signed up" do
     user
@@ -47,7 +47,7 @@ RSpec.describe Metric::Hcb::TotalUsers do
   end
 
   describe "contractors" do
-    let(:legal_entity) { create(:legal_entity_user, user:).legal_entity }
+    let_it_be(:legal_entity) { create(:legal_entity_user, user:).legal_entity }
 
     def position(aasm_state)
       create(:payroll_position, payee: create(:payee, legal_entity:)).tap { |p| p.update_columns(aasm_state:) }

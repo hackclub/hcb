@@ -74,7 +74,7 @@ RSpec.describe "Unverified users cannot have an OrganizerPosition" do
     # status. The verification gate moves downstream to OPI#accept (and the OP
     # validation), so a manager can approve the Request and the requester then
     # has a normal "verify-then-accept" flow via the OPI email.
-    let(:event) { create(:event) }
+    let_it_be(:event) { create(:event) }
 
     def build_request_for(user:)
       link = event.organizer_position_invite_links.create!(creator: user, expires_in: 0)

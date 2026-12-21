@@ -3,10 +3,10 @@
 require "rails_helper"
 
 RSpec.describe Repayment, type: :model do
-  let(:event) { create(:event) }
-  let(:expense) { create(:canonical_transaction, event:, amount_cents: -100_00, memo: "Pizza", category_slug: "food-fun") }
-  let(:income) { create(:canonical_transaction, event:, amount_cents: 100_00, memo: "Check from Sam") }
-  let(:member) { create(:organizer_position, event:, role: :member).user }
+  let_it_be(:event) { create(:event) }
+  let_it_be(:expense) { create(:canonical_transaction, event:, amount_cents: -100_00, memo: "Pizza", category_slug: "food-fun") }
+  let_it_be(:income) { create(:canonical_transaction, event:, amount_cents: 100_00, memo: "Check from Sam") }
+  let_it_be(:member) { create(:organizer_position, event:, role: :member).user }
 
   def repayment_by(income_ct, expense_ct = expense, amount_cents: income_ct.amount_cents)
     Repayment.new(repaying_ledger_item: income_ct.ledger_item.reload, repaid_ledger_item: expense_ct.ledger_item.reload, amount_cents:, created_by: member)
