@@ -77,7 +77,8 @@
     <% end %>
   </div>
 
-  <% if payout_method.persisted? && payout_method.incomplete? %>
+  <%# A method with no account details is fixed from its edit form, which asks for everything it's missing %>
+  <% if payout_method.persisted? && payout_method.missing_required_fields.any? && !payout_method.missing_account_details? %>
     <div style="padding: 0 20px 20px;">
       <%= render "users/payout_form/complete_details", payout_method: %>
     </div>

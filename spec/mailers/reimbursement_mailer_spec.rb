@@ -37,6 +37,7 @@ RSpec.describe ReimbursementMailer do
           address_postal_code: "G0X1L0",
           currency: "CAD",
           recipient_birthday: "01/15/1990",
+          account_holder: "Fiona Hackworth", bank_name: "RBC", account_type: "bank_account", institution_number: "003", branch_number: "45678", account_number: "123456789",
         )
       )
       event = create(:event, name: "Daydream")

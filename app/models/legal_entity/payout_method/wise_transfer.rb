@@ -32,6 +32,9 @@ class LegalEntity
       REQUIRED_RECIPIENT_FIELDS = %w[recipient_birthday].freeze
 
       validate :required_recipient_fields_present, on: [:create, :complete_details]
+      # The form marks these required, but only in the browser: a currency's fields are skipped when its section is
+      # hidden, which has saved methods with no account details at all.
+      validate :account_details_present, on: :create
       # Unlike the presence check, this runs on every save: a date that's there should always be a real one
       validate :recipient_birthday_is_valid_date, if: -> { recipient_birthday.present? }
 
@@ -109,6 +112,23 @@ class LegalEntity
         REQUIRED_RECIPIENT_FIELDS.select { |key| public_send(key).blank? }
       end
 
+      # The account details the form asks for in this currency, given the account type picked
+      def account_detail_keys
+        self.class.information_required_for(currency).filter_map do |field|
+          next if field[:key].in?(REQUIRED_RECIPIENT_FIELDS) || field[:required] == false
+
+          shown_for = field[:show_for_account_types]
+          shown = shown_for ? account_type.in?(shown_for) : !account_type.in?(field[:hide_for_account_types].to_a)
+          field[:key] if shown
+        end
+      end
+
+      # True for a method saved without any of its currency's account details, which can't be paid out to. Older
+      # methods that only lack a field added since still count as having them.
+      def missing_account_details?
+        account_detail_keys.all? { |key| public_send(key).blank? }
+      end
+
       def required_field_definitions(keys)
         self.class.information_required_for(currency).select { |field| field[:key].in?(keys) }
       end
@@ -121,6 +141,10 @@ class LegalEntity
 
       def required_recipient_fields_present
         missing_required_fields.each { |key| errors.add(key, :blank) }
+      end
+
+      def account_details_present
+        account_detail_keys.each { |key| errors.add(key, :blank) if public_send(key).blank? }
       end
 
     end

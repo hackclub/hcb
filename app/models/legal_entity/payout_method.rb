@@ -120,20 +120,35 @@ class LegalEntity
       details.try(:missing_required_fields) || []
     end
 
+    # A method saved without its account details (e.g. a Wise method with no bank account) can't be completed
+    # field by field: it has to be edited, since which fields it needs depends on what's picked in the form.
+    def missing_account_details?
+      details.try(:missing_account_details?) || false
+    end
+
     def incomplete?
-      missing_required_fields.any?
+      missing_required_fields.any? || missing_account_details?
     end
 
     def missing_required_field_labels
       return [] unless incomplete?
 
-      details.required_field_definitions(missing_required_fields).map { |field| field[:label].downcase_first }
+      labels = details.required_field_definitions(missing_required_fields).map { |field| field[:label].downcase_first }
+      labels.unshift("bank account details") if missing_account_details?
+      labels
     end
 
     def incomplete_details
       return nil unless incomplete?
 
-      { status_badge: "Incomplete", reason: "Your payout method is missing the #{missing_required_field_labels.to_sentence}, which is now required to send payouts." }
+      reason =
+        if missing_account_details?
+          "Your payout method is missing its bank account details. Edit it to add them so payouts can be sent."
+        else
+          "Your payout method is missing the #{missing_required_field_labels.to_sentence}, which is now required to send payouts."
+        end
+
+      { status_badge: "Incomplete", reason: }
     end
 
     def ready_for_payout?
