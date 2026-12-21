@@ -452,6 +452,44 @@ RSpec.describe Maintenance::ImportPaymentRecipientPayeesTask, type: :model do
       expect(LegalEntity.needs_tax_link).to contain_exactly(legal_entity)
     end
 
+    %w[pending rejected failed].each do |state|
+      it "doesn't let a later #{state} transfer under the person's name link a business paid under another" do
+        recipient = paid_ach(name: "Acme Plumbing LLC", account_number: "111111111")
+        travel_to(1.day.from_now) do
+          recipient.update!(name: "Orpheus Dinosaur", account_number: "222222222")
+          ach_to(recipient, aasm_state: state)
+        end
+
+        run_task
+
+        expect(legal_entity.tax_legal_entity).to be_nil
+        expect(LegalEntity.needs_tax_link).to contain_exactly(legal_entity)
+      end
+
+      it "doesn't let a later #{state} transfer to a new recipient under the person's name link a business paid under another" do
+        paid_ach(name: "Acme Plumbing LLC", account_number: "111111111")
+        travel_to(1.day.from_now) do
+          ach_to(ach_recipient(name: "Orpheus Dinosaur", account_number: "222222222"), aasm_state: state)
+        end
+
+        run_task
+
+        expect(legal_entity.tax_legal_entity).to be_nil
+        expect(LegalEntity.needs_tax_link).to contain_exactly(legal_entity)
+      end
+    end
+
+    it "leaves a recipient paid under more than one name for an admin, even when the latest matches" do
+      paid_ach(name: "Acme Plumbing LLC", account_number: "111111111")
+      travel_to(1.day.from_now) { paid_ach(name: "Orpheus Dinosaur", account_number: "222222222") }
+
+      run_task
+
+      expect(legal_entity.payout_methods.count).to eq(2)
+      expect(legal_entity.tax_legal_entity).to be_nil
+      expect(LegalEntity.needs_tax_link).to contain_exactly(legal_entity)
+    end
+
     it "leaves a recipient with more than one legal entity for an admin, even when one name matches" do
       create(:legal_entity, :business, name: "Acme LLC", users: [user])
       paid_ach(name: "Orpheus Dinosaur")

@@ -165,18 +165,22 @@ module Maintenance
 
         event.payees.create!(display_name: name, email:, legal_entity:, imported_at: Time.current)
 
-        link_to_recipient_legal_entity(legal_entity, email, latest_name(recipients)) if legal_entity
+        link_to_recipient_legal_entity(legal_entity, email, transfers) if legal_entity
       end
     end
 
     # Links the managed entity to the recipient's own legal entity, so that it
     # shares the tax form the Tax1099 backfill put there (or one they fill in
-    # later). Only when the recipient's name confirms the one candidate: a link
-    # can't be changed, so anything less certain (several candidates, a
-    # business paid under a person's name, a user with no name yet) is left
-    # for an admin to link from the "Needs tax link" queue on
-    # /admin/legal_entities.
-    def link_to_recipient_legal_entity(legal_entity, email, recipient_name)
+    # later). Only when the name on every sent transfer confirms the one
+    # candidate: a link can't be changed, so anything less certain (several
+    # candidates, a business paid under a person's name, transfers sent under
+    # different names, a user with no name yet) is left for an admin to link
+    # from the "Needs tax link" queue on /admin/legal_entities.
+    #
+    # The names come from the sent transfers themselves, not the saved
+    # recipient: every new transfer overwrites the recipient's name, including
+    # one that was never sent, which mustn't decide whose TIN this is.
+    def link_to_recipient_legal_entity(legal_entity, email, transfers)
       # A savepoint, so neither a user that can't be created nor a refused link
       # loses the payee and payout methods.
       ActiveRecord::Base.transaction(requires_new: true) do
@@ -185,8 +189,8 @@ module Maintenance
 
         reason = if candidates.size != 1
                    "#{candidates.size} candidate legal entities"
-                 elsif !LegalEntity.names_match?(recipient_name, candidates.sole.name)
-                   "recipient name doesn't match #{candidates.sole.public_id}"
+                 elsif !transfers.all? { |transfer| LegalEntity.names_match?(transfer.recipient_name, candidates.sole.name) }
+                   "sent transfers' names don't all match #{candidates.sole.public_id}"
                  end
 
         if reason
