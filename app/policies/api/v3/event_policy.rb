@@ -18,7 +18,6 @@ class Api::V3::EventPolicy < ApplicationPolicy
 
   def create_stripe_card? = admin_or_user?
   def admin_or_user? = admin? || user?
-  def admin? = staff?(:write)
   def user? = reader?
 
   private

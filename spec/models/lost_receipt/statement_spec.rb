@@ -93,7 +93,6 @@ RSpec.describe LostReceipt::Statement do
 
     statement = described_class.new(details.merge(signer_name: "Someone Else"))
     expect(statement.submit(receiptable: ledger_item)).to eq(false)
-    expect(statement.expected_signer_name).to eq("Jordy")
     expect(statement.expected_signer_names).to eq(["Jordy", "Jordan Cardholder"])
 
     statement.signer_name = "Jordy"
