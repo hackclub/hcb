@@ -127,7 +127,7 @@ export default class extends Controller {
         ),
         this.hiddenInput(
           `disbursement[repaid_amounts][${transaction.id}]`,
-          transaction.amount
+          (this.cents(transaction.amount) / 100).toFixed(2)
         ),
       ])
     )
@@ -154,17 +154,18 @@ export default class extends Controller {
   // repaidAmountError), so it's fixed rather than quietly changed.
   setRepaidAmount({ target }) {
     if (this.cents(target.value) < 0) target.value = ''
-    this.updateRepaidAmount(target)
+    this.updateRepaidAmount(target, { typing: true })
   }
 
-  // Once done: a blank or zero amount goes back to everything left.
+  // Once done: a blank or zero amount is kept, with an error asking for an
+  // amount (see paintRepayment), rather than quietly becoming everything left.
   settleRepaidAmount({ target }) {
     const cents = this.cents(target.value)
-    target.value = cents > 0 ? (cents / 100).toFixed(2) : target.max
+    if (cents > 0) target.value = (cents / 100).toFixed(2)
     this.updateRepaidAmount(target)
   }
 
-  updateRepaidAmount(input) {
+  updateRepaidAmount(input, { typing = false } = {}) {
     const { id } = input.dataset
     this.transactionsValue = this.transactionsValue.map(transaction =>
       transaction.id === id
@@ -173,7 +174,8 @@ export default class extends Controller {
     )
     this.paintRepayment(
       input.closest('tr'),
-      this.transactionsValue.find(transaction => transaction.id === id)
+      this.transactionsValue.find(transaction => transaction.id === id),
+      { typing }
     )
     this.updateRepaidTotals()
     this.fillName(this.transactionsValue)
@@ -185,7 +187,7 @@ export default class extends Controller {
   // what this transfer repays, and what would still be left, with a legend
   // of the amounts. Also spells
   // that out in the field's label, since the bar is hidden from screen readers.
-  paintRepayment(row, transaction) {
+  paintRepayment(row, transaction, { typing = false } = {}) {
     // Picks from before `total` existed have only what's left.
     const total = this.cents(transaction.total ?? transaction.max)
     const left = this.cents(transaction.max)
@@ -215,10 +217,12 @@ export default class extends Controller {
 
     const input = row.querySelector('[data-amount]')
     const error = bar.querySelector('[data-amount-error]')
-    const message =
-      this.cents(transaction.amount) > left
-        ? this.repaidAmountError(total, repaid, left)
-        : ''
+    // A blank or zero amount is only an error once typing is done.
+    let message = ''
+    if (this.cents(transaction.amount) > left)
+      message = this.repaidAmountError(total, repaid, left)
+    else if (!typing && this.cents(transaction.amount) <= 0)
+      message = 'Enter an amount, or remove this expense.'
     input.setCustomValidity(message)
     error.textContent = message
     error.hidden = !message
@@ -296,7 +300,7 @@ export default class extends Controller {
       const name = `Repaying ${transactions[0].memo}`
       return name.length > 60 ? `${name.slice(0, 57)}...` : name
     }
-    return `Repaying ${transactions.length} transactions`
+    return `Repaying ${transactions.length} expenses`
   }
 
   comboboxChanged({ target, detail: { option } }) {

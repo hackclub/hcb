@@ -148,6 +148,9 @@ class DisbursementsController < ApplicationController
   end
 
   REPAYABLE_TRANSACTIONS_PER_PAGE = 25
+  # Each repaid expense gets a transfer of its own, so this is also the most
+  # transfers one request creates.
+  MAX_REPAID_EXPENSES_PER_REQUEST = 25
 
   # Expenses of the destination organization that the source can repay, as
   # rows for the repayment picker.
@@ -193,12 +196,16 @@ class DisbursementsController < ApplicationController
     if transfer_type == "repayment"
       authorize! @disbursement, to: :repay?
       hashids = Array(disbursement_params[:repaid_ledger_item_ids]).reject(&:blank?).uniq
+      if hashids.size > MAX_REPAID_EXPENSES_PER_REQUEST
+        raise DisbursementService::Create::UserError, "You can repay up to #{MAX_REPAID_EXPENSES_PER_REQUEST} expenses at a time."
+      end
+
       # Sorted so transfers repaying overlapping transactions lock them in the same order.
       @repaid_ledger_items = Repayment.unrepaid_ledger_items(@destination_event).where_hashid(hashids).order(:id).to_a
       unrepaid_cents = Repayment.unrepaid_cents_by_item(@repaid_ledger_items)
       @repaid_cents = repaid_cents_by_item(unrepaid_cents)
       if @repaid_ledger_items.size != hashids.size
-        raise DisbursementService::Create::UserError, "One or more selected transactions can no longer be repaid."
+        raise DisbursementService::Create::UserError, "One or more selected expenses can no longer be repaid."
       end
 
       @repaid_ledger_items.each do |item|
@@ -220,7 +227,7 @@ class DisbursementsController < ApplicationController
     repaid_items = @repaid_ledger_items.presence || [nil] # nil: not a repayment
     separated = repaid_items.size > 1
     if @repaid_ledger_items.present? && Monetize.parse(disbursement_params[:amount])&.cents != @repaid_cents.values.sum
-      raise DisbursementService::Create::UserError, "Amount must match the selected transaction total. Review your selection and try again."
+      raise DisbursementService::Create::UserError, "Amount must match the selected expense total. Review your selection and try again."
     end
 
     if separated
@@ -228,7 +235,7 @@ class DisbursementsController < ApplicationController
       # Each transfer checks the balance for itself, but the balance doesn't
       # go down until they're all committed, so the total is checked here.
       unless Shared::AmpleBalance.ample_balance?(total_cents, @source_event) || allowed_to?(:skip_balance_check?, @disbursement)
-        raise DisbursementService::Create::UserError, "You don't have enough money to make this disbursement."
+        raise DisbursementService::Create::UserError, "You don't have enough money to send these transfers."
       end
     end
 
@@ -269,7 +276,7 @@ class DisbursementsController < ApplicationController
       end
     end
 
-    flash[:success] = separated ? "#{disbursements.size} transfers requested, one for each transaction." : "Transfer successfully requested."
+    flash[:success] = separated ? "#{disbursements.size} transfers requested, one for each expense." : "Transfer successfully requested."
 
     if allowed_to?(:return_to_admin_list?, @disbursement)
       redirect_to disbursements_admin_index_path
