@@ -16,8 +16,7 @@ module Api
         def index
           @report = ::Reimbursement::Report.find_by_public_id!(params[:report_id])
           authorize! @report, to: :show?
-          expenses = @report.expenses.includes(:report).order(:expense_number)
-          @expenses = paginate_cursor(expenses.to_a, &:public_id)
+          @expenses = paginate_relation(@report.expenses.includes(:report), direction: :asc)
         end
 
         require_oauth2_scope "reimbursements:read", :index

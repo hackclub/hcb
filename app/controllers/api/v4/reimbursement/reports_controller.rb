@@ -26,9 +26,7 @@ module Api
             reports = user.reimbursement_reports
           end
 
-          reports = reports.includes(:user, :event, :reviewer, :payout_holding).order(created_at: :desc)
-
-          @reports = paginate_cursor(reports.to_a, &:public_id)
+          @reports = paginate_relation(reports.includes(:user, :event, :reviewer, :payout_holding))
         end
 
         require_oauth2_scope "reimbursements:read", :index

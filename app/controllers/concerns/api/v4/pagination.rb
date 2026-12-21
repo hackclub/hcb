@@ -32,6 +32,28 @@ module Api
           @has_more = paged.next_page.present?
           paged.to_a
         end
+
+        # paginate_cursor for a relation, done in the database: only the page
+        # is loaded. Records come back ordered by ID, newest first by default.
+        def paginate_relation(relation, direction: :desc)
+          limit = pagination_limit
+          @total_count = relation.count
+
+          page = relation.reorder(id: direction)
+
+          if params[:after]
+            cursor_id = relation.klass.find_by_public_id(params[:after])&.id
+            raise ArgumentError, "After parameter '#{params[:after]}' not found" unless cursor_id && relation.exists?(id: cursor_id)
+
+            id = relation.klass.arel_table[:id]
+            page = page.where(direction == :desc ? id.lt(cursor_id) : id.gt(cursor_id))
+          end
+
+          # One extra row answers has_more without a second count.
+          records = page.limit(limit + 1).to_a
+          @has_more = records.size > limit
+          records.first(limit)
+        end
       end
     end
   end

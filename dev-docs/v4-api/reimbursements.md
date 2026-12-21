@@ -77,7 +77,7 @@ GET /api/v4/reimbursement_reports?organization_id=org_h1izp  # an organization's
 GET /api/v4/reimbursement_reports?user_id=usr_a8b2c          # another user's reports (admin:read)
 ```
 
-Paginated. Listing an organization's reports requires being able to read the organization. Listing another user's reports requires the `admin:read` scope.
+Paginated, newest first. Listing an organization's reports requires being able to read the organization. Listing another user's reports requires the `admin:read` scope.
 
 ### Create a Report
 

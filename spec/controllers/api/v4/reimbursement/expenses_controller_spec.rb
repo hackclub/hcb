@@ -24,6 +24,32 @@ RSpec.describe Api::V4::Reimbursement::ExpensesController do
       expect(response.parsed_body["data"].map { |e| e["id"] }).to eq([first.public_id, second.public_id])
     end
 
+    it "pages through them with limit and after" do
+      first = create(:reimbursement_expense, report:)
+      second = create(:reimbursement_expense, report:)
+      third = create(:reimbursement_expense, report:)
+
+      get(:index, params: { report_id: report.public_id, limit: 1, after: first.public_id }, as: :json)
+
+      expect(response).to have_http_status(:ok), response.body
+      expect(response.parsed_body).to include("total_count" => 3, "has_more" => true)
+      expect(response.parsed_body["data"].map { |e| e["id"] }).to eq([second.public_id])
+
+      get(:index, params: { report_id: report.public_id, after: second.public_id }, as: :json)
+
+      expect(response.parsed_body).to include("total_count" => 3, "has_more" => false)
+      expect(response.parsed_body["data"].map { |e| e["id"] }).to eq([third.public_id])
+    end
+
+    it "refuses a cursor from another report" do
+      create(:reimbursement_expense, report:)
+      stranger = create(:reimbursement_expense)
+
+      get(:index, params: { report_id: report.public_id, after: stranger.public_id }, as: :json)
+
+      expect(response).to have_http_status(:bad_request), response.body
+    end
+
     it "refuses someone who can't see the report" do
       other_report = create(:reimbursement_report)
 

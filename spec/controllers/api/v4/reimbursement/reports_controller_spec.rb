@@ -40,6 +40,21 @@ RSpec.describe Api::V4::Reimbursement::ReportsController do
       expect(response.parsed_body["data"].map { |r| r["id"] }).to contain_exactly(report.public_id)
     end
 
+    it "pages newest first with limit and after" do
+      newer = create(:reimbursement_report, user: reimbursee)
+      sign_in(reimbursee)
+
+      get(:index, params: { limit: 1 }, as: :json)
+
+      expect(response.parsed_body).to include("total_count" => 2, "has_more" => true)
+      expect(response.parsed_body["data"].map { |r| r["id"] }).to eq([newer.public_id])
+
+      get(:index, params: { limit: 1, after: newer.public_id }, as: :json)
+
+      expect(response.parsed_body).to include("total_count" => 2, "has_more" => false)
+      expect(response.parsed_body["data"].map { |r| r["id"] }).to eq([report.public_id])
+    end
+
     it "refuses another user's reports to a regular user" do
       sign_in(create(:user))
 
