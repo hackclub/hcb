@@ -37,7 +37,21 @@ RSpec.describe Api::V4::Reimbursement::ExpensesController do
 
       expect(response).to have_http_status(:created), response.body
       expect(report.expenses.sole).to have_attributes(type: "Reimbursement::Expense::Mileage", transaction_category_slug: "travel")
-      expect(response.parsed_body["expense_type"]).to eq("mileage")
+      expect(response.parsed_body).to include("object" => "reimbursement_expense", "expense_type" => "mileage")
+    end
+
+    it "refuses a value that isn't a finite number" do
+      post(:create, params: { report_id: report.public_id, reimbursement_expense: { value: "Infinity" } }, as: :json)
+
+      expect(response).to have_http_status(:bad_request), response.body
+      expect(report.expenses).to be_empty
+    end
+
+    it "refuses a receipt that isn't a file upload, without creating the expense" do
+      post(:create, params: { report_id: report.public_id, receipt: "not-a-file", reimbursement_expense: { value: "10" } }, as: :json)
+
+      expect(response).to have_http_status(:bad_request), response.body
+      expect(report.expenses).to be_empty
     end
 
     it "refuses to create a fee" do

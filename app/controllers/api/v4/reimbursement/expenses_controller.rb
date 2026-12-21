@@ -38,10 +38,13 @@ module Api
           @expense = @report.expenses.build(attrs)
 
           authorize! @expense
+          uploads = receipt_uploads
 
-          @expense.save!
-
-          attach_receipt
+          # One transaction, so a rejected receipt doesn't leave the expense behind.
+          ActiveRecord::Base.transaction do
+            @expense.save!
+            attach_receipts(uploads)
+          end
 
           render :show, status: :created
         end
@@ -52,13 +55,15 @@ module Api
           authorize! @expense
 
           attrs = expense_attrs
+          uploads = receipt_uploads
           # Work on an instance of the new type, so its amount is computed with
           # that type's rate (a mileage expense's value is miles).
           @expense = @expense.becomes!(attrs[:type].constantize) if attrs[:type] && attrs[:type] != @expense.type
 
-          @expense.update!(attrs)
-
-          attach_receipt
+          ActiveRecord::Base.transaction do
+            @expense.update!(attrs)
+            attach_receipts(uploads)
+          end
 
           render :show, status: :ok
         end
@@ -79,12 +84,27 @@ module Api
           @expense = ::Reimbursement::Expense.find_by_public_id!(params[:id])
         end
 
-        def attach_receipt
-          return if params[:receipt].blank?
+        # The files sent as `receipt`, checked before anything is saved. Only
+        # uploads: Active Storage would read a string as a signed blob ID.
+        def receipt_uploads
+          return [] if params[:receipt].blank?
+
+          uploads = params[:receipt].is_a?(Array) ? params[:receipt] : [params[:receipt]]
+          raise ArgumentError, "receipt must be a file upload" unless uploads.all? { |upload| upload.respond_to?(:tempfile) }
+
+          # Uploading a receipt takes the same scope here as on POST /receipts.
+          scopes = current_token.scopes
+          raise Authz::Forbidden if scopes.include?("restricted") && !scopes.include?("receipts:write")
+
+          uploads
+        end
+
+        def attach_receipts(uploads)
+          return if uploads.empty?
 
           ::ReceiptService::Create.new(
             uploader: current_user,
-            attachments: Array(params[:receipt]),
+            attachments: uploads,
             upload_method: :api,
             receiptable: @expense
           ).run!
@@ -100,9 +120,10 @@ module Api
           attrs[:transaction_category_slug] = permitted[:category].presence if permitted.key?(:category)
 
           if permitted.key?(:value)
-            raise ArgumentError, "value must be a number" if permitted[:value].blank?
+            # Float() only validates; the decimal column gets the original digits.
+            raise ArgumentError, "value must be a number" unless Float(permitted[:value].to_s, exception: false)&.finite?
 
-            attrs[:value] = permitted[:value]
+            attrs[:value] = permitted[:value].to_s
           end
 
           if permitted.key?(:expense_type)

@@ -49,7 +49,8 @@ module Api
           )
 
           reimbursee = current_user
-          organizer = Authz::Membership.role_at_least?(current_user, @event, :member)
+          # Staff acting with admin:write count as organizers, as on the web.
+          organizer = Authz::Membership.role_at_least?(current_user, @event, :member) || can_admin?(:write)
           @report = @event.reimbursement_reports.build(
             report_params.merge(
               user: reimbursee,
@@ -77,14 +78,16 @@ module Api
             :reviewer_id
           )
 
-          if update_params[:organization_id]
+          # `key?`, not truthiness: a null must go through the same checks.
+          if update_params.key?(:organization_id)
             @report.event = Event.find_by_public_id!(update_params.delete(:organization_id))
             authorize! @report, to: :change_event?
           end
 
-          if update_params[:reviewer_id]
+          if update_params.key?(:reviewer_id)
             authorize! @report, to: :set_reviewer?
-            @report.reviewer = User.find_by_public_id!(update_params.delete(:reviewer_id))
+            reviewer_id = update_params.delete(:reviewer_id)
+            @report.reviewer = reviewer_id.present? ? User.find_by_public_id!(reviewer_id) : nil
           end
 
           if update_params.key?(:maximum_amount_cents)

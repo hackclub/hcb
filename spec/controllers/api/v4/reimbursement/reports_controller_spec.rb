@@ -68,6 +68,48 @@ RSpec.describe Api::V4::Reimbursement::ReportsController do
     end
   end
 
+  describe "#show" do
+    it "doesn't expand the organization for a reimbursee who can't read it" do
+      reimbursee = create(:user)
+      report = create(:reimbursement_report, user: reimbursee)
+      sign_in(reimbursee)
+
+      get(:show, params: { id: report.public_id, expand: "organization,balance_cents,users" }, as: :json)
+
+      expect(response).to have_http_status(:ok), response.body
+      expect(response.parsed_body).to include("organization_id" => report.event.public_id)
+      expect(response.parsed_body).not_to have_key("organization")
+    end
+
+    it "expands the organization for one of its organizers" do
+      organizer = create(:user)
+      report = create(:reimbursement_report)
+      create(:organizer_position, user: organizer, event: report.event)
+      sign_in(organizer)
+
+      get(:show, params: { id: report.public_id, expand: "organization" }, as: :json)
+
+      expect(response).to have_http_status(:ok), response.body
+      expect(response.parsed_body.dig("organization", "id")).to eq(report.event.public_id)
+    end
+  end
+
+  describe "#update (reviewer)" do
+    it "doesn't let the reimbursee clear the reviewer with a null" do
+      reviewer = create(:user)
+      event = create(:event)
+      create(:organizer_position, user: reviewer, event:, role: :manager)
+      reimbursee = create(:user)
+      report = create(:reimbursement_report, user: reimbursee, event:, reviewer:)
+      sign_in(reimbursee)
+
+      patch(:update, params: { id: report.public_id, reimbursement_report: { reviewer_id: nil } }, as: :json)
+
+      expect(response).to have_http_status(:forbidden), response.body
+      expect(report.reload.reviewer).to eq(reviewer)
+    end
+  end
+
   describe "#submit" do
     it "answers in the standard error shape when the report can't be submitted" do
       user = create(:user)

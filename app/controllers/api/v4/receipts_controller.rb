@@ -3,34 +3,25 @@
 module Api
   module V4
     class ReceiptsController < ApplicationController
-      # What `receiptable_id` may name. Each class only answers to its own
-      # public ID prefix (txn_, rme_, usr_).
-      RECEIPTABLE_CLASSES = %w[HcbCode Reimbursement::Expense User].freeze
-
       def index
-        receiptable_id = params[:receiptable_id] || params[:transaction_id]
+        receiptable_id = params[:receiptable_id].presence || params[:transaction_id].presence
 
-        unless receiptable_id.present?
-          # No receiptable specified: return the current user's receipt bin.
+        # No receiptable, or the current user themselves: their receipt bin.
+        if receiptable_id.nil? || receiptable_id == current_user.public_id
           skip_verify_authorized!
           return @receipts = Receipt.in_receipt_bin.with_attached_file.includes(user: { profile_picture_attachment: :blob }).where(user: current_user)
         end
 
-        receiptable = RECEIPTABLE_CLASSES.lazy.filter_map { |klass| klass.constantize.find_by_public_id(receiptable_id) }.first
-        raise ActiveRecord::RecordNotFound if receiptable.nil?
+        # A reimbursement expense (rme_) or, as before, a transaction (txn_).
+        # Anything else, another user's ID included, is a 404.
+        receiptable = if receiptable_id.to_s.start_with?("#{::Reimbursement::Expense.get_public_id_prefix}_")
+                        ::Reimbursement::Expense.find_by_public_id!(receiptable_id)
+                      else
+                        HcbCode.find_by_public_id!(receiptable_id)
+                      end
 
-        @receipts = case receiptable
-                    when HcbCode, ::Reimbursement::Expense
-                      authorize! receiptable, to: :show?
-                      receiptable.receipts.with_attached_file.includes(user: { profile_picture_attachment: :blob })
-                    when User
-                      raise Authz::Forbidden unless receiptable == current_user
-
-                      skip_verify_authorized!
-                      Receipt.in_receipt_bin.with_attached_file.includes(user: { profile_picture_attachment: :blob }).where(user: receiptable)
-                    else
-                      raise ActiveRecord::RecordNotFound
-                    end
+        authorize! receiptable, to: :show?
+        @receipts = receiptable.receipts.with_attached_file.includes(user: { profile_picture_attachment: :blob })
       end
 
       require_oauth2_scope "receipts:read", :index

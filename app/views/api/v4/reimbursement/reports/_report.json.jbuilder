@@ -17,6 +17,12 @@ object_shape(json, report) do
   json.rejected_at report.rejected_at
 
   expand_association(json, :user, report.user, partial: "api/v4/users/user", as: :user)
-  expand_association(json, :organization, report.event, partial: "api/v4/events/event", as: :event)
+  # A reimbursee needn't belong to the organization, and its partial expands
+  # into balances and organizers, so only those who can read it get more than the ID.
+  if report.event.nil? || allowed_to?(:show_in_v4?, report.event)
+    expand_association(json, :organization, report.event, partial: "api/v4/events/event", as: :event)
+  else
+    json.organization_id report.event.public_id
+  end
   expand_association(json, :reviewer, report.reviewer, partial: "api/v4/users/user", as: :user)
 end
