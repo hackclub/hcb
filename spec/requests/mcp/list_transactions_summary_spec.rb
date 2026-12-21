@@ -1,0 +1,158 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+RSpec.describe "MCP list_transactions summary and group_by", type: :request do
+  let(:user) { create(:user) }
+  let(:event) { create(:event, name: "Hack Club HQ") }
+  let(:token) { create(:api_token, user:, scopes: "mcp") }
+
+  before { create(:organizer_position, user:, event:) }
+
+  def call_tool(name, arguments = {})
+    headers = { "Content-Type" => "application/json", "Accept" => "application/json, text/event-stream", "Authorization" => "Bearer #{token.plaintext_token}" }
+    post("/mcp", params: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name:, arguments: } }.to_json, headers:)
+    response.parsed_body["result"]
+  end
+
+  def list(arguments = {})
+    result = call_tool("list_transactions", { organization_id: event.public_id }.merge(arguments))
+    expect(result["isError"]).to be_falsey, result.dig("content", 0, "text")
+    result["structuredContent"]
+  end
+
+  def create_transaction(amount_cents: -1234, memo: "Test transaction", date: Date.current, event: self.event)
+    ct = create(:canonical_transaction, amount_cents:, memo:, date:)
+    create(:canonical_event_mapping, event:, canonical_transaction: ct)
+    hcb_code = ct.reload.local_hcb_code
+
+    Ledger::Mapping.map_primary!(ledger: event.ledger, ledger_item: hcb_code.ledger_item, mapped_by: Ledger::Mapper::SYSTEM)
+    hcb_code.ledger_item.update_columns(datetime: date.to_time)
+
+    hcb_code
+  end
+
+  it "totals every matching transaction, not just the page" do
+    create_transaction(amount_cents: 5000)
+    create_transaction(amount_cents: -1200)
+    create_transaction(amount_cents: -300)
+    create_transaction(amount_cents: -999, event: create(:event)) # another organization's
+
+    content = list(limit: 1)
+
+    expect(content["transactions"].size).to eq(1)
+    expect(content["summary"]).to eq("count" => 3, "total_cents" => 3500, "incoming_cents" => 5000, "outgoing_cents" => -1500)
+    expect(content).not_to have_key("groups")
+  end
+
+  it "applies the query filter to the totals" do
+    create_transaction(amount_cents: -1000, memo: "Pizza night")
+    create_transaction(amount_cents: -2500, memo: "Pizza lunch")
+    create_transaction(amount_cents: -700, memo: "Stickers")
+
+    summary = list(query: { memo: { "$search": "pizza" } })["summary"]
+
+    expect(summary).to include("count" => 2, "total_cents" => -3500)
+  end
+
+  it "returns only the totals with a limit of 0" do
+    create_transaction
+
+    content = list(limit: 0, group_by: "month")
+
+    expect(content["transactions"]).to eq([])
+    expect(content["summary"]).to include("count" => 1)
+    expect(content["groups"]).to eq([{ "key" => Date.current.strftime("%Y-%m"), "label" => Date.current.strftime("%Y-%m"), "count" => 1, "total_cents" => -1234, "incoming_cents" => 0, "outgoing_cents" => -1234 }])
+  end
+
+  it "groups by category, with the category list_transactions shows" do
+    food = create_transaction(amount_cents: -4000)
+    TransactionCategoryService.new(model: food.canonical_transactions.sole).set!(slug: "food-fun")
+    TransactionCategoryService.new(model: create(:canonical_pending_transaction, ledger_item: food.ledger_item)).set!(slug: "benefits")
+    create_transaction(amount_cents: -1000)
+
+    groups = list(group_by: "category")["groups"]
+
+    expect(groups).to eq([
+                           { "key" => "food-fun", "label" => "Food / fun", "count" => 1, "total_cents" => -4000, "incoming_cents" => 0, "outgoing_cents" => -4000 },
+                           { "key" => nil, "label" => "Uncategorized", "count" => 1, "total_cents" => -1000, "incoming_cents" => 0, "outgoing_cents" => -1000 },
+                         ])
+    expect(list(query: { category: "food-fun" })["summary"]["total_cents"]).to eq(-4000)
+  end
+
+  it "groups by tag with keys the tag filter takes, counting a transaction toward each of its tags" do
+    travel = create(:tag, event:, label: "Travel")
+    food = create(:tag, event:, label: "Food")
+    both = create_transaction(amount_cents: -3000)
+    [travel, food].each { |tag| Ledger::Item::Tag.create!(ledger_item: both.ledger_item, tag:) }
+    create_transaction(amount_cents: -500)
+
+    groups = list(group_by: "tag")["groups"].index_by { |group| group["key"] }
+
+    expect(groups.keys).to contain_exactly(travel.public_id, food.public_id, nil)
+    expect(groups[travel.public_id]).to include("label" => "Travel", "total_cents" => -3000)
+    expect(groups[nil]).to include("label" => "Untagged", "total_cents" => -500)
+  end
+
+  it "groups by author and by type" do
+    create_transaction(amount_cents: -800).ledger_item.update_columns(author_id: user.id)
+    create_transaction(amount_cents: -200)
+
+    by_author = list(group_by: "author")["groups"].index_by { |group| group["key"] }
+    by_type = list(group_by: "type")["groups"]
+
+    expect(by_author[user.slug]).to include("label" => user.name, "total_cents" => -800)
+    expect(by_author[nil]).to include("label" => "No author", "total_cents" => -200)
+    expect(by_type.sum { |group| group["count"] }).to eq(2)
+  end
+
+  it "groups by merchant, named like a card charge's merchant" do
+    allow(YellowPages::Merchant).to receive(:lookup).and_return(double(name: nil))
+    allow(YellowPages::Merchant).to receive(:lookup).with(network_id: "12345").and_return(double(name: "Corner Bakery"))
+    create_transaction(amount_cents: -650).ledger_item.update_columns(linked_object_type: "CardCharge", linked_object_id: CardCharge.create!(merchant_network_id: "12345").id)
+    create_transaction(amount_cents: -100)
+
+    groups = list(group_by: "merchant")["groups"]
+
+    expect(groups.first).to include("key" => "12345", "label" => "Corner Bakery", "total_cents" => -650)
+    expect(groups.last).to include("key" => nil, "label" => "Not a card charge")
+  end
+
+  it "groups by month, oldest first" do
+    create_transaction(amount_cents: -100, date: Date.new(2026, 1, 15))
+    create_transaction(amount_cents: -200, date: Date.new(2026, 3, 2))
+
+    groups = list(group_by: "month")["groups"]
+
+    expect(groups.pluck("key")).to eq(%w[2026-01 2026-03])
+  end
+
+  it "totals across all of the user's organizations without organization_id" do
+    other = create(:event)
+    create(:organizer_position, user:, event: other)
+    create_transaction(amount_cents: -100)
+    create_transaction(amount_cents: -200, event: other)
+    create_transaction(amount_cents: -400, event: create(:event)) # not the user's
+
+    result = call_tool("list_transactions", { limit: 0 })
+
+    expect(result.dig("structuredContent", "summary")).to include("count" => 2, "total_cents" => -300)
+  end
+
+  it "says how many groups there were when it cuts them off" do
+    stub_const("McpService::TransactionSummary::MAX_GROUPS", 1)
+    create_transaction(amount_cents: -100, date: Date.new(2026, 1, 15))
+    create_transaction(amount_cents: -200, date: Date.new(2026, 3, 2))
+
+    content = list(group_by: "month")
+
+    expect(content["groups"].size).to eq(1)
+    expect(content["has_more_groups"]).to be(true)
+  end
+
+  it "refuses organizations the user isn't in" do
+    result = call_tool("list_transactions", { organization_id: create(:event).public_id, group_by: "month" })
+
+    expect(result["isError"]).to be(true)
+  end
+end
