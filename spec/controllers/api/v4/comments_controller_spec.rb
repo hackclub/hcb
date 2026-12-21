@@ -112,6 +112,20 @@ RSpec.describe Api::V4::CommentsController do
       expect(hcb_code.ledger_item.comments.sole).to be_admin_only
       expect(hcb_code.comments).to be_empty
     end
+
+    it "returns the earlier comment for a retried Idempotency-Key" do
+      token = create(:api_token, user: create(:user, access_level: :admin), scopes: "admin:read admin:write")
+      request.headers["Authorization"] = "Bearer #{token.plaintext_token}"
+      request.headers["Idempotency-Key"] = SecureRandom.uuid
+
+      post(:create, params: { transaction_id: hcb_code.public_id, content: "hi" }, as: :json)
+      expect(response).to have_http_status(:created)
+      original = hcb_code.comments.sole
+
+      post(:create, params: { transaction_id: hcb_code.public_id, content: "hi" }, as: :json)
+      expect(response).to have_http_status(:ok)
+      expect(hcb_code.comments.reload.sole).to eq(original)
+    end
   end
 
   describe "#destroy" do

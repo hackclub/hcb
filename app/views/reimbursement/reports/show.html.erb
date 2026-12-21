@@ -104,6 +104,7 @@
     to the report. <span class="bold">If you have specific changes you'd like to see made, list them below:</span>
   </p>
   <%= form_with url: reimbursement_report_request_changes_path(report_id: @report.id), model: [@report, Comment.new] do |form| %>
+    <%= form.hidden_field :idempotency_key, value: SecureRandom.uuid %>
     <%= form.hidden_field :commentable_type, value: @commentable.class %>
     <%= form.hidden_field :commentable_id, value: @report.id %>
     <text-expander keys="@">
@@ -118,6 +119,7 @@
 
 <%= modal "Submit report", id: "submit" do %>
   <%= form_with url: reimbursement_report_submit_path(report_id: @report.id), model: [@report, Comment.new] do |form| %>
+    <%= form.hidden_field :idempotency_key, value: SecureRandom.uuid %>
     <%= form.hidden_field :commentable_type, value: @commentable.class %>
     <%= form.hidden_field :commentable_id, value: @report.id %>
     <%= form.text_area :content, class: "card mb2 overflow-visible", placeholder: "(Optional) Describe your changes…", "data-behavior": "ctrl_enter_submit", style: "min-height: 100px" %>

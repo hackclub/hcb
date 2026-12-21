@@ -99,7 +99,7 @@ class CommentsController < ApplicationController
   private
 
   def comment_params
-    params.require(:comment).permit(:content, :file, :admin_only)
+    params.require(:comment).permit(:content, :file, :admin_only, :idempotency_key)
   end
 
   # Attachments can't be changed once a comment is posted (same as the v4 API)

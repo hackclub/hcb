@@ -26,7 +26,7 @@ class CommentMailbox < ApplicationMailbox
                                             user: @user
                                           })
 
-    comment.save_unless_duplicate
+    comment.save
   end
 
   private

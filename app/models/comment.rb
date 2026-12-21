@@ -10,6 +10,7 @@
 #  content_ciphertext :text
 #  deleted_at         :datetime
 #  has_untracked_edit :boolean          default(FALSE), not null
+#  idempotency_key    :string
 #  created_at         :datetime         not null
 #  updated_at         :datetime         not null
 #  commentable_id     :bigint
@@ -21,6 +22,7 @@
 #  index_comments_on_commentable_type_and_commentable_id  (commentable_type,commentable_id)
 #  index_comments_on_updated_at                           (updated_at)
 #  index_comments_on_user_id                              (user_id)
+#  index_comments_on_user_id_and_idempotency_key          (user_id,idempotency_key) UNIQUE WHERE (idempotency_key IS NOT NULL)
 #
 class Comment < ApplicationRecord
   include Hashid::Rails
@@ -44,6 +46,7 @@ class Comment < ApplicationRecord
 
   validates :user, presence: true
   validates :content, presence: true, unless: :has_attached_file?
+  validates :idempotency_key, length: { maximum: 255 }
 
   validate :commentable_includes_concern
 
@@ -117,59 +120,25 @@ class Comment < ApplicationRecord
     User.where(email: emails)
   end
 
-  # How long after posting a comment an identical one from the same user on
-  # the same record counts as a resubmission (a double click, Ctrl+Enter plus
-  # a click, a retried request) instead of a new comment.
-  DUPLICATE_WINDOW = 1.minute
-
-  # The comment this one was a resubmission of, when #save_unless_duplicate
-  # found one instead of saving.
+  # The comment this one repeated, when #save_unless_duplicate found one.
   attr_reader :duplicate_of
 
-  # Saves the comment unless the same user just posted the same comment on the
-  # same record. Returns true when the comment was saved or was a duplicate (in
-  # which case nothing is saved and #duplicate_of is the earlier comment), and
-  # false when it is invalid, like #save.
-  #
-  # Two submissions of one form usually arrive together, so checking for the
-  # earlier comment isn't enough on its own: both requests could look before
-  # either has saved. Locking the commentable's row first makes the second
-  # request wait until the first has committed, and then it sees that comment.
-  # Saving a comment touches the commentable, which takes this same row lock,
-  # so this holds it no longer than saving already did.
+  # Comment forms carry an idempotency key, so a form submitted twice (a double
+  # click, Ctrl+Enter plus a click) sends the same key both times. The unique
+  # index on it lets only the first save; this saves the comment, or finds the
+  # one its author already posted with that key. Returns true either way, and
+  # false if the comment is invalid, like #save.
   def save_unless_duplicate
-    @duplicate_of = nil
-    return save if commentable.nil? || commentable.new_record?
+    # A savepoint, so a rejected insert doesn't abort a surrounding transaction
+    transaction(requires_new: true) { save }
+  rescue ActiveRecord::RecordNotUnique
+    @duplicate_of = Comment.with_deleted.find_by(user_id:, idempotency_key:) if idempotency_key.present?
+    raise if @duplicate_of.nil?
 
-    self.class.transaction do
-      # Not `commentable.lock!`: that reloads the in-memory record, and
-      # `User#lock!` locks the user's account instead.
-      commentable.class.unscoped.where(id: commentable.id).lock.pick(:id)
-
-      @duplicate_of = recent_duplicate
-      @duplicate_of.present? || save
-    end
+    true
   end
 
   private
-
-  def recent_duplicate
-    candidates = Comment.where(
-      commentable:,
-      user:,
-      admin_only:,
-      action:,
-      created_at: DUPLICATE_WINDOW.ago..
-    ).includes(file_attachment: :blob).order(created_at: :desc)
-
-    # Content is encrypted, so it's compared in Ruby. The window keeps this to
-    # a handful of rows.
-    candidates.to_a.find do |comment|
-      comment.content.to_s.strip == content.to_s.strip &&
-        comment.file.attached? == file.attached? &&
-        (!file.attached? || comment.file.blob.checksum == file.blob.checksum)
-    end
-  end
 
   def commentable_includes_concern
     unless commentable.class.included_modules.include?(Commentable)

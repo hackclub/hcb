@@ -60,7 +60,7 @@ RSpec.describe CommentsController do
     end
 
     it "posts a double-submitted comment once" do
-      params = { ledger_item_id: ledger_item.hashid, comment: { commentable_type: "Ledger::Item", commentable_id: ledger_item.id, content: "Hi!" } }
+      params = { ledger_item_id: ledger_item.hashid, comment: { commentable_type: "Ledger::Item", commentable_id: ledger_item.id, content: "Hi!", idempotency_key: SecureRandom.uuid } }
 
       expect do
         2.times { post(:create, params:) }

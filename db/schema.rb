@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_16_180000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_21_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -637,10 +637,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_180000) do
     t.datetime "created_at", precision: nil, null: false
     t.datetime "deleted_at"
     t.boolean "has_untracked_edit", default: false, null: false
+    t.string "idempotency_key"
     t.datetime "updated_at", precision: nil, null: false
     t.bigint "user_id"
     t.index ["commentable_type", "commentable_id"], name: "index_comments_on_commentable_type_and_commentable_id"
     t.index ["updated_at"], name: "index_comments_on_updated_at"
+    t.index ["user_id", "idempotency_key"], name: "index_comments_on_user_id_and_idempotency_key", unique: true, where: "(idempotency_key IS NOT NULL)"
     t.index ["user_id"], name: "index_comments_on_user_id"
   end
 

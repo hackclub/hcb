@@ -245,7 +245,7 @@ module Reimbursement
       begin
         @report.mark_submitted!
 
-        comment_params = params[:comment]&.permit(:content, :admin_only, :action)
+        comment_params = params[:comment]&.permit(:content, :admin_only, :action, :idempotency_key)
 
         unless comment_params.nil? || comment_params[:content].blank? && comment_params[:file].blank?
           @comment = @report.comments.build(comment_params.merge(user: current_user))
@@ -489,7 +489,7 @@ module Reimbursement
 
       authorize! @report
 
-      comment_params = params.require(:comment).permit(:content, :admin_only, :action)
+      comment_params = params.require(:comment).permit(:content, :admin_only, :action, :idempotency_key)
 
       if comment_params[:content].blank? && comment_params[:file].blank?
         flash[:success] = "We've sent this report back to #{@report.user.name} and marked it as a draft."

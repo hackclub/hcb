@@ -19,7 +19,8 @@ module Api
           content: params[:content],
           user: current_user,
           admin_only: admin_only,
-          file: params[:file]
+          file: params[:file],
+          idempotency_key: request.headers["Idempotency-Key"]
         )
 
         authorize! @comment
@@ -27,7 +28,7 @@ module Api
 
         raise ActiveRecord::RecordInvalid, @comment unless @comment.save_unless_duplicate
 
-        # A resubmission gets back the comment it repeated
+        # A retried request gets back the comment it already created
         if @comment.duplicate_of
           @comment = @comment.duplicate_of
           render "show", status: :ok
