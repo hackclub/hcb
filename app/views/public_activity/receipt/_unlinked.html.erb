@@ -1,0 +1,8 @@
+<%# locals: (activity:, p:, current_user: nil, **) %>
+
+<% current_user ||= p[:current_user] %>
+<% ledger_item = activity.trackable %>
+
+<%= render layout: "/public_activity/common", locals: { activity:, current_user:, url: (ledger_item_path(ledger_item) if ledger_item) } do %>
+  moved a receipt from <% if ledger_item %><i><%= ledger_item.memo %></i><% else %>a transaction<% end %> back to their receipt bin
+<% end %>

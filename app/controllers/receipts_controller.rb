@@ -16,6 +16,7 @@ class ReceiptsController < ApplicationController
 
     success = @receipt.destroy
     ReceiptService::MatchLog.record!(receipt: @receipt, kind: "receipt_deleted", user: current_user) if success && @receiptable.nil?
+    @receipt.record_ledger_activity(:destroy, owner: current_user, ledger_item: @receiptable) if success
 
     respond_to do |format|
       format.turbo_stream { render turbo_stream: generate_streams }
@@ -220,6 +221,7 @@ class ReceiptsController < ApplicationController
     end
     if success && @receiptable.present?
       ReceiptService::MatchLog.record!(receipt: @receipt, kind: "reversed", ledger_item: (@receiptable if @receiptable.is_a?(Ledger::Item)), user: current_user)
+      @receipt.record_ledger_activity(:unlinked, owner: current_user, ledger_item: @receiptable)
     end
     Receipt::SuggestPairingsJob.perform_later(@receipt, resuggestion: true) if success && @receiptable.present?
 
