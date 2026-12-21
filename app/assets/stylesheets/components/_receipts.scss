@@ -118,6 +118,21 @@
       var(--teeth-hairline) $teeth;
     -webkit-mask: $mask;
     mask: $mask;
+    // The inset shadow's sides would run on past the corners, where the
+    // teeth's hairline takes over: a stub of doubled line, longer wherever the
+    // mask is rasterized coarsely (Safari). Cut them off where the card's
+    // bottom edge was, half a hairline up, so the two meet without overlapping.
+    $corner: calc(100% - var(--tooth) - 3.5px);
+    clip-path: polygon(
+      0 0,
+      100% 0,
+      100% $corner,
+      calc(100% - 0.5px) $corner,
+      calc(100% - 0.5px) 100%,
+      0.5px 100%,
+      0.5px $corner,
+      0 $corner
+    );
   }
 
   &::after {
