@@ -4,6 +4,9 @@
 
 <% instance = @hcb_code.hashid %>
 
+<%# Asked about the card, so the card's org decides, whichever org the page shows. %>
+<% charge_details = allowed_to?(:view_charge_details?, @hcb_code.stripe_card) %>
+
 <% admin_tool("mt1") do %>
   <%= link_to "View on Stripe", @hcb_code.stripe_card? ? @hcb_code.stripe_auth_dashboard_url : @hcb_code.stripe_txn_dashboard_url, class: "btn bg-accent" %>
   <%= link_to "Flag transaction", admin_ledger_audits_tasks_path(ledger_item: @hcb_code.ledger_item.id), data: { turbo_method: :post }, class: "btn bg-error" %>
@@ -120,7 +123,7 @@
       <span style="height: 100%;">
         <strong>Merchant</strong>
       </span>
-      <% if @hcb_code.card.user == current_user || organizer_signed_in? %>
+      <% if charge_details %>
         <% if defined?(@frame) && @frame %>
           <details>
             <summary class="inline-flex no-select">
@@ -205,7 +208,7 @@
         <span style="height: 100%;">
           <strong>Charge method</strong>
         </span>
-      <% if @hcb_code.card.user == current_user || organizer_signed_in? %>
+      <% if charge_details %>
         <% if defined?(@frame) && @frame %>
             <details>
               <summary class="inline-flex select-none">
@@ -281,12 +284,12 @@
     <%= render "hcb_codes/tags", hcb_code: @hcb_code, event: @event || @hcb_code.event %>
   </section>
 
-  <%= render "hcb_codes/stripe_card_receipts" %>
+  <%= render "hcb_codes/stripe_card_receipts", banner_id: (@frame ? dom_id(@hcb_code, :popover_stripe_card_receipts) : "#{@ledger_instance}_stripe_card_receipts") %>
 
 </article>
 
 <% unless defined?(@frame) && @frame %>
-  <% if @hcb_code.card.user == current_user || organizer_signed_in? %>
+  <% if charge_details %>
     <%= modal "Merchant details", id: "merchant_details_#{instance}" do %>
 
       <div class="details mb2">
@@ -345,7 +348,7 @@
     <% end %>
   <% end %>
 
-  <% if organizer_signed_in? && @hcb_code.pt.present? %>
+  <% if @hcb_code.pt.present? && allowed_to?(:view_verification_data?, @hcb_code.stripe_card) %>
     <%= modal "Charge details", id: "verification_details_#{instance}" do %>
       <% @verification_data = @hcb_code.pt.raw_pending_stripe_transaction.stripe_transaction["verification_data"] %>
 
@@ -400,7 +403,7 @@
   <% end %>
 <% end %>
 
-<% if @hcb_code.pt&.declined? && (@hcb_code.card.user == current_user || organizer_signed_in?) %>
+<% if @hcb_code.pt&.declined? && charge_details %>
   <%= modal "Transaction declined", id: "declined_information_#{instance}" do %>
     <%= render partial: "hcb_codes/decline_reason", locals: {
           hcb_code: @hcb_code,

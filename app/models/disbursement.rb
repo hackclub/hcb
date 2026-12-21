@@ -15,7 +15,7 @@
 #  rejected_at                         :datetime
 #  scheduled_on                        :date
 #  should_charge_fee                   :boolean          default(FALSE)
-#  transfer_type                       :string
+#  transfer_type                       :string           not null
 #  created_at                          :datetime         not null
 #  updated_at                          :datetime         not null
 #  destination_ledger_id               :bigint           not null
@@ -41,6 +41,7 @@
 #  index_disbursements_on_source_ledger_id                     (source_ledger_id)
 #  index_disbursements_on_source_subledger_id                  (source_subledger_id)
 #  index_disbursements_on_source_transaction_category_id       (source_transaction_category_id)
+#  index_disbursements_on_updated_at                           (updated_at)
 #
 # Foreign Keys
 #
@@ -131,13 +132,12 @@ class Disbursement < ApplicationRecord
   def outgoing_disbursement = @outgoing_disbursement ||= becomes(Disbursement::Outgoing)
 
   has_many :t_transactions, class_name: "Transaction", inverse_of: :disbursement
+  has_many :approval_attempts, as: :transfer, class_name: "Governance::Admin::Transfer::ApprovalAttempt", inverse_of: :transfer
   has_one :repayment, dependent: :destroy, autosave: true, inverse_of: :disbursement
-  has_many :repaid_ledger_items, through: :repayment
+  has_one :repaid_ledger_item, through: :repayment
 
-  # What the transfer is for. Decides how each side is categorized. Nil only
-  # on transfers made before types existed.
-  enum :transfer_type, { transfer: "transfer", repayment: "repayment", payment: "payment" }, prefix: true, validate: { allow_nil: true }
-  validates :transfer_type, presence: true, on: :create
+  # What the transfer is for. Decides how each side is categorized.
+  enum :transfer_type, { transfer: "transfer", repayment: "repayment", payment: "payment" }, prefix: true, validate: true
 
   validates_presence_of :source_event_id,
                         :event_id,
@@ -145,7 +145,9 @@ class Disbursement < ApplicationRecord
                         :name
 
   validates :amount, numericality: { greater_than: 0 }
-  validate :repayment_allocations_match_amount, if: :transfer_type_repayment?
+  validate :repayment_matches_amount, if: :transfer_type_repayment?
+  # A repayment pays back an expense, so it isn't revenue to charge a fee on.
+  validates :should_charge_fee, absence: { message: "can't be charged on a repayment" }, if: :transfer_type_repayment?, on: :create
   validate :events_are_different
   validate :events_are_not_demos, on: :create
   validate :scheduled_on_must_be_in_the_future, on: :create
@@ -203,7 +205,14 @@ class Disbursement < ApplicationRecord
   # front transfers into an organization the requester manages, so an
   # unsolicited transfer can't raise its balance before an admin reviews it.
   def self.frontable?(source_event:, destination_event:, requested_by:)
-    source_event.plan.front_disbursements_enabled? && OrganizerPosition.role_at_least?(requested_by, destination_event, :manager)
+    source_event.plan.front_disbursements_enabled? &&
+      Authz.for(requested_by).allowed_to?(:front?, new(source_event:, destination_event:))
+  end
+
+  # Requested by someone who isn't on the receiving org's team, which the
+  # admin review page warns about.
+  def requested_by_outsider?
+    requested_by.present? && !Authz.for(requested_by).allowed_to?(:request_as_receiving_team?, self)
   end
 
   def approve_by_admin(user)
@@ -238,7 +247,8 @@ class Disbursement < ApplicationRecord
 
   # Override Commentable#all_comments to include comments from both sides of the disbursement
   def all_comments
-    Comment.where(commentable: [self, outgoing_disbursement.local_hcb_code, incoming_disbursement.local_hcb_code])
+    sides = [outgoing_disbursement.local_hcb_code, incoming_disbursement.local_hcb_code]
+    Comment.where(commentable: [self, *sides.map { |hcb_code| hcb_code.ledger_item || hcb_code }])
   end
 
   def events
@@ -279,9 +289,9 @@ class Disbursement < ApplicationRecord
 
   private
 
-  def repayment_allocations_match_amount
-    unless repayment && repayment.allocations.reject(&:marked_for_destruction?).sum { |allocation| allocation.amount_cents.to_i } == amount
-      errors.add(:amount, "must match the selected transaction total. Review your selection and try again.")
+  def repayment_matches_amount
+    unless repayment && repayment.amount_cents == amount
+      errors.add(:amount, "must match the repayment amount. Review your selection and try again.")
     end
   end
 

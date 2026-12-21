@@ -85,7 +85,7 @@ module Reimbursement
                 rescue => e
                   raise if recovering_transfer || (e.is_a?(Faraday::Error) && !e.is_a?(Faraday::BadRequestError))
 
-                  check.mark_rejected!
+                  check.mark_rejected!(User.system_user)
                   payout_holding.mark_failed!
                   message = (e.response_body["message"] if e.respond_to?(:response_body) && e.response_body.is_a?(Hash)) || e.message
                   ReimbursementMailer.with(

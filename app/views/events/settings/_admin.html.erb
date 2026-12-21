@@ -2,7 +2,7 @@
 <%# herb:slots client %>
 <%# herb:state (selected_stripe_card_shipping_type: initial_shipping_type) %>
 
-<% disabled = !admin_signed_in? %>
+<% disabled = !allowed_to?(:change_admin_settings?, event) %>
 
 <div class="flex flex-col gap-4">
   <% admin_tool "p-3" do %>
@@ -196,7 +196,7 @@
         <%= form.number_field :amount, placeholder: 100, min: 1, step: 0.01, required: true, disabled: %>
       </div>
       <div class="action">
-        <%= form.submit "Charge fee", disabled: !policy(event.fees.build).create? %>
+        <%= form.submit "Charge fee", disabled: !allowed_to?(:create?, event.fees.build) %>
       </div>
     <% end %>
     <details>

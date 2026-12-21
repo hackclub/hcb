@@ -461,7 +461,7 @@ RSpec.describe Reimbursement::PayoutHoldingService::Nightly, type: :request do
       wise_transfer = WiseTransfer.create!(
         event: clearinghouse, user:, amount_cents: 1234, quoted_usd_amount_cents: 1234, currency: "CAD",
         payment_for: "Reimbursement", recipient_name: user.full_name, recipient_email: user.email,
-        recipient_country: :CA, aasm_state: "failed"
+        recipient_country: :CA, recipient_birthday: "2000-01-01", aasm_state: "failed"
       )
       payout_holding.update!(paypal_transfer:, wise_transfer:)
 

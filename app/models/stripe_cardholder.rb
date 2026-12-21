@@ -22,8 +22,9 @@
 #
 # Indexes
 #
-#  index_stripe_cardholders_on_stripe_id  (stripe_id)
-#  index_stripe_cardholders_on_user_id    (user_id)
+#  index_stripe_cardholders_on_stripe_id   (stripe_id)
+#  index_stripe_cardholders_on_updated_at  (updated_at)
+#  index_stripe_cardholders_on_user_id     (user_id)
 #
 # Foreign Keys
 #
@@ -48,7 +49,7 @@ class StripeCardholder < ApplicationRecord
   validates :stripe_billing_address_city, presence: true, on: :update
   validates :stripe_billing_address_country, presence: true, on: :update
 
-  validates_comparison_of :stripe_billing_address_country, equal_to: "US"
+  validates_comparison_of :stripe_billing_address_country, equal_to: "US", message: "must be the United States. We only support US billing addresses"
   validates :stripe_billing_address_state, inclusion: {
     in: ->(cardholder) { ISO3166::Country[cardholder.stripe_billing_address_country].subdivisions.keys },
     message: ->(cardholder, data) { "is not a state/province in #{ISO3166::Country[cardholder.stripe_billing_address_country].common_name}" },

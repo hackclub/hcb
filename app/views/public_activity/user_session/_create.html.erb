@@ -3,7 +3,7 @@
 <% current_user ||= p[:current_user] %>
 
 <% if activity&.trackable&.impersonated? %>
-  <% if current_user.auditor? %>
+  <% if Authz.for(current_user).allowed_to?(:view_impersonated_logins?, :staff) %>
     <%= render layout: "/public_activity/common", locals: { activity:, current_user: } do %>
       impersonated <%= link_to activity.trackable.user.name, admin_user_path(activity.trackable.user) if activity.trackable.user %> on HCB
     <% end %>

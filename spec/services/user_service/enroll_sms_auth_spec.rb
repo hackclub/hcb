@@ -49,4 +49,49 @@ RSpec.describe UserService::EnrollSmsAuth do
       )
     end
   end
+
+  describe "#complete_verification" do
+    around do |example|
+      PublicActivity.with_tracking { example.run }
+    end
+
+    # Setting the number in `let(:user)` logs it as added; only what
+    # verification itself logs matters here.
+    let(:phone_activities) { PublicActivity::Activity.where(key: "user.phone_changed") }
+
+    before { user }
+
+    it "logs the number being added when it's first set" do
+      expect(phone_activities.sole.parameters).to eq("change" => "added", "last_four" => "0100")
+    end
+
+    it "verifies the number without logging a phone number change" do
+      allow(verification_service).to receive(:check_verification_token).with(user.phone_number, "123456").and_return(true)
+
+      expect { described_class.new(user).complete_verification("123456") }.not_to(change { phone_activities.count })
+
+      expect(user.reload.phone_number_verified).to be(true)
+      expect(user.phone_number).to eq("+18005550100")
+    end
+
+    it "logs nothing when re-verifying a number that was verified before" do
+      user.update!(phone_number_verified: true)
+      user.update!(phone_number_verified: false)
+      allow(verification_service).to receive(:check_verification_token).and_return(true)
+
+      expect { described_class.new(user).complete_verification("123456") }.not_to(change { phone_activities.count })
+
+      expect(user.reload.phone_number_verified).to be(true)
+    end
+
+    it "logs nothing when the code is wrong" do
+      allow(verification_service).to receive(:check_verification_token).and_return(false)
+
+      expect {
+        expect { described_class.new(user).complete_verification("000000") }.to raise_error(Errors::InvalidLoginCode)
+      }.not_to(change { phone_activities.count })
+
+      expect(user.reload.phone_number_verified).to be(false)
+    end
+  end
 end

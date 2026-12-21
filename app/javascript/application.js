@@ -3,11 +3,6 @@ import './popover_history'
 import $ from 'jquery'
 import ReactRailsUJS from 'react_ujs'
 
-// Initialize Intl polyfill globally before any components load
-// This prevents "IntlPolyfill is not defined" errors
-import 'intl'
-import 'intl/locale-data/jsonp/en-US'
-
 // Explicitly import home components to ensure they're in the bundle
 // This prevents race conditions when loading via turbo frames
 import './components/home'
@@ -45,6 +40,11 @@ import { Runtime } from 'reactionview'
 Runtime.start({ state: { debounce: 150 } })
 
 import LocalTime from 'local-time'
+// The full date shown when hovering a time (see DateFormatHelper)
+LocalTime.config.i18n.en.datetime.formats.default =
+  '%A, %B %e, %Y at %l:%M%P %Z'
+LocalTime.config.i18n.en.datetime.formats.default_24h =
+  '%A, %B %e, %Y at %H:%M %Z'
 LocalTime.start()
 
 import '@github/text-expander-element'
