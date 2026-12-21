@@ -17,18 +17,17 @@ module Governance
               # 1. Take a snapshot of the limit right before the decision
               snapshot_limit
 
-              # 2. Handle case where transfer was previously successfully
-              #    approved by this user; in this case, we auto-approve the
-              #    attempt.
+              # 2. Handle case where this user already approved this transfer
+              #    for at least this amount; in this case, we auto-approve the
+              #    attempt without using more of their limit.
               #
-              #    We use pessimistic locking here to prevent race conditions.
-              #    If there isn't a previously approved attempt, it is nil and
-              #    the `if` condition is skipped. If there was a previously
-              #    approved attempt and the lock is acquired, then it returns
-              #    the record which is truthy.
-              #    The lock on `previously_approved_attempt` is held until the
-              #    wrapping transaction on the `limit` is committed (`limit.with_lock`).
-              if previously_approved_attempt&.lock!
+              #    Concurrent attempts by this user are serialized by the
+              #    wrapping lock on their `limit` (`limit.with_lock`). Locking
+              #    the previously approved attempts locks no rows when there
+              #    are none, so it doesn't prevent races on its own.
+              approved_amount_cents = previously_approved_attempts.lock.pluck(:attempted_amount_cents).max
+
+              if approved_amount_cents.present? && attempted_amount_cents <= approved_amount_cents
                 return self.result = :redundantly_approved
               end
 
@@ -37,7 +36,16 @@ module Governance
                 return deny_for :impersonation
               end
 
-              if attempted_amount_cents > current_limit_remaining_amount_cents
+              # If this user previously approved a smaller amount for this
+              # transfer (e.g. the amount was increased after approval), only
+              # the increase needs to fit in their remaining limit.
+              #
+              # The earlier approval counts even if it's older than the limit's
+              # window. `Limit#used_amount_cents` only sees attempts inside the
+              # window, so afterward the full new amount counts as used, not
+              # just the increase. That errs toward less remaining limit.
+              additional_amount_cents = attempted_amount_cents - approved_amount_cents.to_i
+              if additional_amount_cents > current_limit_remaining_amount_cents
                 return deny_for :insufficient_limit
               end
 

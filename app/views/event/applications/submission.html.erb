@@ -7,9 +7,9 @@
         <%= @application.archived? ? "Archived" : @application.aasm_state.humanize %>
       </span>
 
-      <h2 class="text-4xl mt-2">
+      <h1 class="border-0 p-0 text-3xl md:text-4xl mt-3 mb-2 text-balance">
         <%= current_user == @application.user ? "Your" : "#{@application.user.name}'s" %> application for <%= @application.event.present? ? link_to(@application.name, @application.event) : @application.name %>
-      </h2>
+      </h1>
 
       <p class="m-0 text-lg muted">
         <% if @application.submitted_at? %>

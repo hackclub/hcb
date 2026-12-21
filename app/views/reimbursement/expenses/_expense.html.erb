@@ -1,10 +1,10 @@
 <%# locals: (expense:, new: false) -%>
-<% read_only = !OrganizerPosition.role_at_least?(current_user, expense.report.event, :manager) && current_user != expense.report.user && !admin_signed_in? %>
+<% read_only = !allowed_to?(:review_expense?, expense) && current_user != expense.report.user %>
 <%= turbo_frame_tag expense do %>
   <div
     data-controller="expense-form"
     data-expense-form-enabled-value="<%= new %>"
-    data-expense-form-memo-value="<%= expense.card_label.presence || "Untitled Expense" %>"
+    data-expense-form-memo-value="<%= expense.card_label.presence || "Untitled expense" %>"
     data-expense-form-locked-value="<%= expense.report.locked? || read_only %>">
     <article
       id="<%= expense.expense_number %>"
@@ -38,7 +38,7 @@
     <% end %>
   <% end %>
   <div style="flex-grow: 1" data-expense-form-target="memo" class="bold <%= "muted" unless expense.memo.presence %>">
-    <%= expense.card_label.presence || "Untitled Expense" %>
+    <%= expense.card_label.presence || "Untitled expense" %>
   </div>
   <% if expense.missing_category? && !expense.report.locked? && !read_only %>
     <span class="badge bg-warning ml0 tooltipped tooltipped--w" aria-label="Edit this expense and select a category before submitting.">Missing category</span>
@@ -61,7 +61,7 @@
       <% end %>
     </button>
   <% end %>
-  <% if policy(expense).update? %>
+  <% if allowed_to?(:update?, expense) %>
     <div data-controller="menu" data-menu-placement-value="bottom-end">
       <%= pop_icon_to "more",
                   "#",
@@ -77,7 +77,7 @@
           <% end %>
         <% end %>
         <% unless expense.type == "Reimbursement::Expense::Mileage" %>
-          <%= link_to reimbursement_expense_path(expense.id, reimbursement_expense: { type: "Reimbursement::Expense::Mileage", value: 0, category: "Mileage" }), data: { turbo: true, "turbo-method": :patch, "action": "menu#close" } do %>
+          <%= link_to reimbursement_expense_path(expense.id, reimbursement_expense: { type: "Reimbursement::Expense::Mileage", value: 0, transaction_category_slug: "travel" }), data: { turbo: true, "turbo-method": :patch, "action": "menu#close" } do %>
             <%= inline_icon "car", size: 24 %>
             Mileage expense
           <% end %>

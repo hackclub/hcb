@@ -1,0 +1,39 @@
+<%= turbo_frame_tag :admin_details_lob_checks do %>
+  <section class="admin-detail-section flex flex-col gap-2">
+    <h3 class="eyebrow m-0">Lob checks</h3>
+    <% if @lob_checks.present? %>
+      <div class="table-container">
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Payment for</th>
+                <th>Memo</th>
+                <th class="text-right">Amount</th>
+                <th>Status</th>
+                <th>Approved at</th>
+                <th><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <% @lob_checks.each do |check| %>
+                <tr>
+                  <td class="wrap max-w-64"><%= check.payment_for %></td>
+                  <td class="wrap"><%= check.memo %></td>
+                  <td class="text-right"><%= render_money check.amount %></td>
+                  <td><%= admin_status_badge(check.aasm_state) %></td>
+                  <td><%= check.approved_at ? format_datetime(check.approved_at) : "—" %></td>
+                  <td><%= admin_view_icon((check.ledger_item ? ledger_item_path(check.ledger_item) : hcb_code_path(check.hcb_code)), data: { turbo_frame: "_top" }) %></td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+
+        <%= render "admin/table_footer", collection: @lob_checks, entry_name: "lob checks" %>
+      </div>
+    <% else %>
+      <p class="admin-detail-empty">No lob checks</p>
+    <% end %>
+  </section>
+<% end %>

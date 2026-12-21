@@ -322,6 +322,22 @@ RSpec.describe Ledger::Mapping, type: :model do
       expect(non_primary.ledger).to eq(non_primary_ledger)
     end
 
+    it "removes the primary mapping when a person maps onto no ledger" do
+      Ledger::Mapping.map_primary!(ledger: primary_ledger, ledger_item:, mapped_by: user)
+
+      expect {
+        Ledger::Mapping.map_primary!(ledger: nil, ledger_item:, mapped_by: user)
+      }.to change { Ledger::Mapping.count }.by(-1)
+
+      expect(ledger_item.reload.primary_mapping).to be_nil
+    end
+
+    it "does nothing when a person maps an unmapped item onto no ledger" do
+      expect {
+        expect(Ledger::Mapping.map_primary!(ledger: nil, ledger_item:, mapped_by: user)).to be_nil
+      }.not_to(change { Ledger::Mapping.count })
+    end
+
     it "refuses to map onto a non-primary ledger" do
       expect {
         Ledger::Mapping.map_primary!(ledger: create(:ledger), ledger_item:, mapped_by: user)

@@ -59,6 +59,7 @@ class Ledger
     has_paper_trail
 
     include Commentable
+    include Commenting
     include Receiptable
     # Card-locking scopes, columns, and the materializer. See the concern.
     include CardLocking::ChargeBehavior
@@ -92,8 +93,6 @@ class Ledger
       WiseTransfer
     ].freeze
 
-    # TODO: THIS IS SO TEMPORARY REMOVE ASAP
-    has_many :comments, -> { order(:created_at) }, as: :commentable, inverse_of: :commentable, through: :hcb_code
     has_many :ledger_item_tags, class_name: "Ledger::Item::Tag", foreign_key: :ledger_item_id, inverse_of: :ledger_item, dependent: :destroy
     has_many :tags, through: :ledger_item_tags, source: :tag
 
@@ -106,8 +105,7 @@ class Ledger
     # Receipt bin suggestions for this item. The database drops them with it.
     has_many :suggested_pairings, foreign_key: "ledger_item_id", inverse_of: :ledger_item
     has_many :all_ledgers, through: :ledger_mappings, source: :ledger, class_name: "::Ledger"
-    has_many :repayment_allocations, class_name: "Repayment::Allocation", foreign_key: :ledger_item_id, inverse_of: :repaid_ledger_item
-    has_many :repayments, through: :repayment_allocations
+    has_many :repayments, foreign_key: :ledger_item_id, inverse_of: :repaid_ledger_item
     has_many :repayment_disbursements, through: :repayments, source: :disbursement
     has_one :repaying_repayment, class_name: "Repayment", foreign_key: :repaying_ledger_item_id, inverse_of: :repaying_ledger_item
 
@@ -146,6 +144,12 @@ class Ledger
 
     scope :missing_receipt, -> { where(receipt_required: true, marked_no_or_lost_receipt_at: nil, receipt_count: 0) }
     scope :unmapped, -> { where.missing(:primary_mapping) }
+
+    # How much of this expense live repayments haven't covered yet. Read fresh
+    # each time, since it's checked right after locking the item.
+    def unrepaid_cents
+      Repayment.unrepaid_cents_by_item([self]).fetch(id)
+    end
 
     def status_text
       status.humanize
@@ -206,6 +210,12 @@ class Ledger
       !receipt_required?
     end
 
+    # The cached count, not the association: a lost receipt statement is in
+    # `receipts` but doesn't count (see #calculate_receipt_count).
+    def without_receipt?
+      receipt_count == 0
+    end
+
     # This is defined to take advantage of this model caching receipt count which the Receiptable concern does not implement
     def missing_receipt?
       receipt_required? && marked_no_or_lost_receipt_at.nil? && receipt_count == 0
@@ -254,9 +264,8 @@ class Ledger
       # Counter caches
       self.ct_count = canonical_transactions.size
       self.cpt_count = canonical_pending_transactions.size
-      shown_comments = hcb_code&.all_comments || Comment.none
-      self.comment_count = shown_comments.size
-      self.not_admin_only_comment_count = shown_comments.not_admin_only.size
+      self.comment_count = all_comments.size
+      self.not_admin_only_comment_count = all_comments.not_admin_only.size
       self.receipt_count = calculate_receipt_count
 
       # Timestamps
@@ -494,10 +503,15 @@ class Ledger
       linked_object&.expense&.receipts if linked_object_type == "Reimbursement::ExpensePayout"
     end
 
+    # What everything reads as the transaction's receipt count: the badges,
+    # banners, filters, card locking, the APIs and HcbCode#without_receipt?.
+    # A lost receipt statement is attached as a Receipt but explains why there
+    # is none, so it's left out. Receipts from before upload_method existed
+    # have none, and count.
     def calculate_receipt_count
       return expense_payout_receipts&.size || 0 if linked_object_type == "Reimbursement::ExpensePayout"
 
-      receipts.size
+      receipts.where(upload_method: nil).or(receipts.where.not(upload_method: :lost_receipt_statement)).size
     end
 
     def calculate_receipt_required

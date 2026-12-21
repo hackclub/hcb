@@ -34,17 +34,17 @@
             <table>
               <thead>
                 <tr>
-                  <% record.attributes.each do |attr| %>
-                    <th><%= attr[0] %></th>
+                  <% admin_inspectable_fields(record).each_key do |name| %>
+                    <th><%= name %></th>
                   <% end %>
                 </tr>
               </thead>
               <tbody>
                 <tr>
-                  <% record.attributes.each do |attr| %>
+                  <% admin_inspectable_fields(record).each_value do |value| %>
                     <td>
-                      <% unless attr[1].nil? %>
-                        <%= attr[1] %>
+                      <% unless value.nil? %>
+                        <%= value %>
                       <% else %>
                         <em>nil</em>
                       <% end %>

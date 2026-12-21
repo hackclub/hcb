@@ -1,0 +1,51 @@
+<% title "Account Numbers" %>
+
+<%= form_with local: true, class: "card filter-form", url: account_numbers_admin_index_path, method: :get do |form| %>
+  <div class="filter-form__search">
+    <%= render "events/filters/search", form:, klass: nil %>
+  </div>
+  <div class="filter-form__filters">
+    <%= render "admin/filters/event", event: @event %>
+    <%= form.select :account_number_type, [["All", "0"], ["Deposit only", "1"], ["Spend + Deposit", "2"]], selected: @account_number_type %>
+    <%= render "admin/filters/actions", form: %>
+  </div>
+<% end %>
+
+<div class="table-container">
+<div class="table-scroll">
+<table>
+  <thead>
+    <tr>
+      <th>ID</th>
+      <th>Event</th>
+      <th>Account Number</th>
+      <th>Routing Number</th>
+      <th>Deposit Only</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @account_numbers.each do |an| %>
+      <tr>
+        <td class="muted"><%= an.id %></td>
+        <td>
+          <% event = @events_by_id[an.event_id] %>
+          <%= link_to event_path(event) do %>
+            <%= event.name %>
+          <% end %>
+          (#<%= event.id %>)
+          <% if event.deleted? %>
+            <em>(deleted)</em>
+          <% end %>
+        </td>
+        <td><%= an.account_number %></td>
+        <td><%= an.routing_number %></td>
+        <td><%= admin_boolean_badge(an.deposit_only) %></td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+</div>
+
+<%= render "admin/table_footer", collection: @account_numbers, entry_name: "Account Number" %>
+
+</div>
