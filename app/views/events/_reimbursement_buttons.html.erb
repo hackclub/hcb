@@ -3,14 +3,14 @@
 <%= pop_icon_to "settings",
     edit_event_path(@event, tab: "reimbursements"),
     data: { turbo_frame: "_top", modal: "reimbursement_settings" },
-    class: "tooltipped tooltipped--s", "aria-label": "Reimbursements settings" if organizer_signed_in?(as: :member) %>
+    class: "tooltipped tooltipped--s", "aria-label": "Reimbursements settings" if allowed_to?(:manage_reimbursements?, @event) %>
 <% if @event.public_reimbursement_page_available? %>
   <%= pop_icon_to "external",
       reimbursement_start_reimbursement_report_path(@event),
       target: "_blank",
       class: "tooltipped tooltipped--s", "aria-label": "Public form" %>
 <% end %>
-<% if organizer_signed_in?(as: :member) %>
+<% if allowed_to?(:manage_reimbursements?, @event) %>
   <% if allowed_to?(:bulk_create?, @event.reimbursement_reports.build) %>
     <%= link_to event_reimbursement_reports_bulk_upload_path(@event), class: "btn btn--primary whitespace-nowrap" do %>
       <%= inline_icon "share" %> Upload a CSV

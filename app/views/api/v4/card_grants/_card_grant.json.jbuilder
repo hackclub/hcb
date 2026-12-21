@@ -15,9 +15,9 @@ object_shape(json, card_grant) do
     :allowed_categories,
     :purpose,
     :one_time_use,
-    :pre_authorization_required,
-    :email
+    :pre_authorization_required
   )
+  json.email card_grant.email if allowed_to?(:view_email?, card_grant)
   json.expires_on card_grant.expiration_at
   json.balance_cents card_grant.balance.cents if expand?(:balance_cents)
   json.status card_grant.status

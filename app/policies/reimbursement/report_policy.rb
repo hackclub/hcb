@@ -71,6 +71,25 @@ class Reimbursement::ReportPolicy < ApplicationPolicy
   # Card grant recipients may pick their own reviewer.
   def set_own_reviewer? = creator? && record.reviewer_assignable_by_creator? && details_editable?
 
+  # Managers review reports: they get the report's actions, as its creator
+  # does, and its review requests, and submit without picking a reviewer.
+  alias_rule :review_report?, :skip_choosing_reviewer?, to: :admin_or_manager?
+
+  # The HCB team's controls on a report, even their own: reject, return it to
+  # its creator, and approve it once the org has.
+  alias_rule :use_hcb_review_controls?, to: :admin?
+
+  # Moving a report to any org, or its expenses to the person's reports in
+  # any org.
+  alias_rule :move_to_any_org?, :move_expenses_to_any_org?, to: :admin?
+
+  # Changing the cap on one's own report once it's no longer a draft.
+  alias_rule :change_own_maximum_amount?, to: :admin?
+
+  # Members see the delete and settings buttons, disabled when they can't use
+  # them.
+  alias_rule :view_destroy_button?, :view_settings_button?, to: :admin_or_member?
+
   private
 
   # Admins hold every role, even on a report with no org yet.

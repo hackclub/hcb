@@ -1,19 +1,17 @@
 <% title "Add your information" %>
-<% content_for :progress, 50 %>
+<% content_for :application_step, "About you" %>
 
 <% content_for :info_pane do %>
-  <div class="flex flex-col">
-    <h2 class="text-4xl">
-      Add your information
-    </h2>
+  <div class="app-begin__pitch">
+    <h1 class="m-0 p-0 border-0 text-balance">Tell us about yourself.</h1>
 
-    <p class="mt-0 text-lg muted">Tell us a bit about yourself</p>
+    <p class="mt-3 mb-0 text-slate dark:text-smoke">Share your contact details so we can reach you about your application.</p>
 
     <div id="user_errors"></div>
   </div>
 <% end %>
 
-<%= form_with model: @application, url: application_path(@application), method: :patch, id: "edit_application_#{@application.id}", class: "mt-7", data: { action: "input->application-autosave#save", "application-autosave-target": "form" } do |form| %>
+<%= form_with model: @application, url: application_path(@application), method: :patch, id: "edit_application_#{@application.id}", data: { action: "input->application-autosave#save", "application-autosave-target": "form" } do |form| %>
   <%= render "event/applications/personal_info_card", form:, application: @application %>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/17.0.13/js/intlTelInput.min.js" integrity="sha512-QMUqEPmhXq1f3DnAVdXvu40C8nbTgxvBGvNruP6RFacy3zWKbNTmx7rdQVVM2gkd2auCWhlPYtcW2tHwzso4SA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
@@ -25,9 +23,9 @@
   <div class="flex flex-row-reverse justify-between items-center w-full">
     <button class="btn bg-blue" formaction="<%= application_path(@application, return_to: review_application_path(@application)) %>" form="edit_application_<%= @application.id %>">Continue →</button>
 
-    <div class="flex gap-4">
-      <button class="btn bg-muted" formnovalidate formaction="<%= application_path(@application, return_to: project_info_application_path(@application)) %>" form="edit_application_<%= @application.id %>" tabindex="1">← Back</button>
-      <%= mobile_button_to archive_application_path(@application), text: "Archive application", icon: "delete", class: "btn btn--destroy", data: { turbo_confirm: "Are you sure you want to archive this application and remove it from your dashboard?" } %>
+    <div class="flex gap-2 sm:gap-4">
+      <button class="btn bg-muted" formnovalidate formaction="<%= application_path(@application, return_to: project_info_application_path(@application)) %>" form="edit_application_<%= @application.id %>">← Back</button>
+      <%= mobile_button_to archive_application_path(@application), text: "Archive application", icon: "delete", class: "btn btn--destroy", aria: { label: "Archive application" }, data: { turbo_confirm: "Are you sure you want to archive this application and remove it from your dashboard?" } %>
     </div>
   </div>
 <% end %>

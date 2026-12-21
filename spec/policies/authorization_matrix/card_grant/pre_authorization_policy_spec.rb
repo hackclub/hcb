@@ -75,7 +75,7 @@ RSpec.describe CardGrant::PreAuthorizationPolicy, type: :policy do
       expect(described_class.new(orphan, user: nil).apply(:show?)).to be(false)
     end
 
-    # As with Pundit, an admin can still decide it.
+    # An admin can still decide it.
     %i[organizer_approve? organizer_reject?].each do |rule|
       it "still allows #{rule} for an admin" do
         admin = create(:user, :make_admin)
