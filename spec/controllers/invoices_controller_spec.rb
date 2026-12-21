@@ -10,8 +10,8 @@ describe InvoicesController do
   # The invoice form partial is shared between the full page and the modal on
   # the index, so render both.
   describe "the invoice form" do
-    let(:user) { create(:user) }
-    let(:event) { create(:event, organizers: [user]) }
+    let_it_be(:user) { create(:user) }
+    let_it_be(:event) { create(:event, organizers: [user]) }
 
     before { create_session(user, verified: true) }
 
@@ -29,8 +29,8 @@ describe InvoicesController do
   end
 
   describe "index" do
-    let(:user) { create(:user) }
-    let(:event) { create(:event, organizers: [user]) }
+    let_it_be(:user) { create(:user) }
+    let_it_be(:event) { create(:event, organizers: [user]) }
 
     before do
       allow_any_instance_of(Sponsor).to receive(:create_stripe_customer).and_return(true)
@@ -49,8 +49,8 @@ describe InvoicesController do
   end
 
   describe "create" do
-    let(:user) { create(:user) }
-    let(:event) { create(:event, organizers: [user]) }
+    let_it_be(:user) { create(:user) }
+    let_it_be(:event) { create(:event, organizers: [user]) }
 
     let(:valid_params) do
       {
@@ -133,8 +133,8 @@ describe InvoicesController do
   describe "activities" do
     around { |example| PublicActivity.with_tracking { example.run } }
 
-    let(:user) { create(:user) }
-    let(:event) { create(:event, organizers: [user]) }
+    let_it_be(:user) { create(:user) }
+    let_it_be(:event) { create(:event, organizers: [user]) }
     let(:invoice) { create(:invoice, sponsor: create(:sponsor, event:), due_date: 30.days.from_now) }
 
     def activities(key)

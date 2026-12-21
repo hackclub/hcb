@@ -6,19 +6,22 @@ RSpec.describe Ledger::ItemsController, type: :controller do
   include SessionSupport
   render_views
 
-  let(:event) { create(:event) }
+  let_it_be(:event) { create(:event) }
   let(:ledger) { event.ledger }
-  let(:item) { create(:ledger_item) }
+  let_it_be(:item) { create(:ledger_item) }
 
   before do
     create(:ledger_mapping, :on_primary, ledger:, ledger_item: item)
   end
 
   context "as a member" do
-    let(:member_user) { create(:user) }
+    let_it_be(:member_user) { create(:user) }
+
+    before_all do
+      create(:organizer_position, event:, user: member_user, role: :member)
+    end
 
     before do
-      create(:organizer_position, event:, user: member_user, role: :member)
       create_session(member_user, verified: true)
     end
 
@@ -466,15 +469,15 @@ RSpec.describe Ledger::ItemsController, type: :controller do
     end
 
     context "for a transfer staff process by hand" do
-      let(:event) { create(:event, :with_positive_balance) }
+      let_it_be(:event) { create(:event, :with_positive_balance) }
 
-      let(:wire) do
+      let_it_be(:wire) do
         stub_request(:get, "https://api.column.com/institutions/DEUTDEDB")
           .to_return_json(status: 200, body: { country_code: "DE" })
         create(:wire, :pending, event:)
       end
 
-      let(:paypal_transfer) do
+      let_it_be(:paypal_transfer) do
         # New PayPal transfers are refused at validation, so save past it to
         # stand in for one created before that.
         PaypalTransfer.new(
@@ -517,10 +520,13 @@ RSpec.describe Ledger::ItemsController, type: :controller do
   end
 
   context "as a reader (not a member)" do
-    let(:reader_user) { create(:user) }
+    let_it_be(:reader_user) { create(:user) }
+
+    before_all do
+      create(:organizer_position, event:, user: reader_user, role: :reader)
+    end
 
     before do
-      create(:organizer_position, event:, user: reader_user, role: :reader)
       create_session(reader_user, verified: true)
     end
 
