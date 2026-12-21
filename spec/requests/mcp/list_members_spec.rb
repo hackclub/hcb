@@ -28,7 +28,7 @@ RSpec.describe "MCP list_members", type: :request do
     mcp("tools/call", { name:, arguments: }, **options)["result"]
   end
 
-  it "lists the organization's members and pending invitations" do
+  it "lists the organization's members and pending invitations, with emails when asked" do
     teammate = create(:user, full_name: "Orpheus Caesar", email: "orpheus@hackclub.com")
     add_member(teammate, event, role: :manager, is_signee: true)
     create(:organizer_position, user: create(:user), event: create(:event)) # another organization
@@ -41,7 +41,7 @@ RSpec.describe "MCP list_members", type: :request do
     create(:organizer_position_invite, :rejected, event:, user: create(:user))
     unnamed = create(:organizer_position_invite, event:, user: create(:user, full_name: nil, email: "secret.handle@example.com"))
 
-    result = call_tool("list_members", { organization_id: event.slug })
+    result = call_tool("list_members", { organization_id: event.slug, include_emails: true })
 
     expect(result["isError"]).to be_falsey
     content = result["structuredContent"]
@@ -59,16 +59,53 @@ RSpec.describe "MCP list_members", type: :request do
     )
   end
 
-  it "pages through members, newest first" do
+  it "leaves emails out unless asked for them" do
+    teammate = create(:user, full_name: "Orpheus Caesar", email: "orpheus@hackclub.com")
+    position = add_member(teammate, event, role: :member)
+    invitation = create(:organizer_position_invite, event:, sender: user, role: :member, user: create(:user, full_name: "Dino Saur", email: "dino@hackclub.com"))
+
+    [{}, { include_emails: false }].each do |arguments|
+      content = call_tool("list_members", { organization_id: event.public_id, **arguments })["structuredContent"]
+
+      expect(content["members"]).to contain_exactly(
+        { "slug" => teammate.slug, "name" => "Orpheus Caesar", "role" => "member", "signee" => false, "joined_at" => position.created_at.iso8601 },
+        { "slug" => user.slug, "name" => "Fiona Hack", "role" => "manager", "signee" => false, "joined_at" => anything }
+      )
+      expect(content["pending_invitations"]).to eq([
+                                                     { "id" => invitation.public_id, "invitee_name" => "Dino Saur", "role" => "member", "signee" => false, "sent_at" => invitation.created_at.iso8601 }
+                                                   ])
+      expect(response.body).not_to include("orpheus@hackclub.com", "dino@hackclub.com", user.email)
+    end
+  end
+
+  it "shows readers the same as other members" do
+    reader = create(:user, full_name: "Reed Only", email: "reed@hackclub.com")
+    add_member(reader, event, role: :reader)
+    create(:organizer_position_invite, event:, sender: user, user: create(:user, full_name: "Dino Saur", email: "dino@hackclub.com"))
+    reader_token = create(:api_token, user: reader, scopes: "mcp")
+
+    content = call_tool("list_members", { organization_id: event.public_id, include_emails: true }, token: reader_token)["structuredContent"]
+
+    expect(content["members"]).to contain_exactly(
+      hash_including("name" => "Reed Only", "email" => "reed@hackclub.com", "role" => "reader"),
+      hash_including("name" => "Fiona Hack", "email" => user.email, "role" => "manager")
+    )
+    expect(content["pending_invitations"]).to contain_exactly(hash_including("invitee_name" => "Dino Saur", "invitee_email" => "dino@hackclub.com"))
+  end
+
+  it "pages through members, newest first, with pending invitations on the first page only" do
+    invitation = create(:organizer_position_invite, event:, sender: user, user: create(:user))
     newer = Array.new(3) { |i| add_member(create(:user), event, created_at: (i + 1).minutes.from_now) }
 
     first = call_tool("list_members", { organization_id: event.public_id, limit: 2 })["structuredContent"]
     expect(first["members"].pluck("slug")).to eq([newer[2].user.slug, newer[1].user.slug])
     expect(first).to include("has_more" => true, "next_offset" => 2)
+    expect(first["pending_invitations"].pluck("id")).to eq([invitation.public_id])
 
     second = call_tool("list_members", { organization_id: event.public_id, limit: 2, offset: 2 })["structuredContent"]
     expect(second["members"].pluck("slug")).to eq([newer[0].user.slug, user.slug])
     expect(second["has_more"]).to be(false)
+    expect(second).not_to have_key("pending_invitations")
   end
 
   it "shows a parent organization's members the team but not invitees' emails, as the v4 API does" do
@@ -77,7 +114,7 @@ RSpec.describe "MCP list_members", type: :request do
     add_member(child_member, child)
     create(:organizer_position_invite, event: child, user: create(:user, full_name: "Ivy Tee", email: "ivy@hackclub.com"))
 
-    content = call_tool("list_members", { organization_id: child.public_id })["structuredContent"]
+    content = call_tool("list_members", { organization_id: child.public_id, include_emails: true })["structuredContent"]
 
     expect(content["members"]).to contain_exactly(hash_including("slug" => child_member.slug, "email" => "child@hackclub.com"))
     expect(content["pending_invitations"]).to contain_exactly(hash_including("invitee_name" => "Ivy Tee"))

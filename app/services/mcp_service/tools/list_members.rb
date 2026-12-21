@@ -9,19 +9,22 @@ module McpService
       tool_name "list_members"
       title "List members"
       description <<~DESCRIPTION.squish
-        Lists an organization's team, newest first: each member's name, slug, email, role
+        Lists an organization's team, newest first: each member's name, slug, role
         (manager, member or reader), whether they're a signee on the organization's
         fiscal sponsorship contract and when they joined. Also lists the invitations that haven't been accepted, rejected or
         cancelled yet (pending_invitations), with the invitee's name when HCB knows it, their role and
-        when the invitation was sent; the invitee's email is shown only to the organization's own members.
+        when the invitation was sent. Emails are left out unless you set `include_emails`; even then,
+        invitees' emails are shown only to the organization's own members.
         A member's slug is what list_transactions' author filter takes.
-        Page through members with `offset`; pending_invitations are all listed on every page.
+        Page through members with `offset`; pending_invitations are all listed on the first page
+        (offset 0) and left out of later ones.
       DESCRIPTION
       input_schema(
         properties: {
           organization_id: { type: "string", description: "The organization's ID (org_...) or slug, from list_organizations." },
           limit: { type: "integer", minimum: 1, maximum: MAX_LIMIT, description: "How many members to return (default #{DEFAULT_LIMIT})." },
-          offset: { type: "integer", minimum: 0, description: "How many members to skip, for paging (default 0)." }
+          offset: { type: "integer", minimum: 0, description: "How many members to skip, for paging (default 0)." },
+          include_emails: { type: "boolean", description: "Whether to include members' and invitees' email addresses (default false). Only set this when you need them." }
         },
         required: ["organization_id"]
       )
@@ -30,7 +33,7 @@ module McpService
       class << self
         private
 
-        def perform(context, organization_id:, limit: DEFAULT_LIMIT, offset: 0)
+        def perform(context, organization_id:, limit: DEFAULT_LIMIT, offset: 0, include_emails: false)
           event = find_organization!(organization_id)
           # As the v4 API's organizer_positions index.
           context.authorize!(event, :show_in_v4?)
@@ -41,8 +44,8 @@ module McpService
 
           {
             organization: Serializer.organization(event),
-            members: page.first(limit).map { |position| member(position) },
-            pending_invitations: (pending_invitations(context, event) if context.allowed_to?(event, :index_in_v4?)),
+            members: page.first(limit).map { |position| member(position, include_emails:) },
+            pending_invitations: (pending_invitations(context, event, include_emails:) if offset.zero? && context.allowed_to?(event, :index_in_v4?)),
             has_more:,
             next_offset: (offset + limit if has_more)
           }.compact
@@ -50,24 +53,25 @@ module McpService
 
         # The v4 API shows every member's email to anyone who can list them
         # (Api::V4::ApplicationHelper#shares_org_with?: the member's organization
-        # is one the viewer can read).
-        def member(position)
+        # is one the viewer can read). Here they're opt-in, so they don't reach
+        # the AI client unless they're needed.
+        def member(position, include_emails:)
           Serializer.user(position.user).merge(
-            email: position.user.email,
+            email: (position.user.email if include_emails),
             role: position.role,
             signee: position.is_signee,
             joined_at: position.created_at.iso8601
-          )
+          ).compact
         end
 
         # As the v4 API's organizer_position_invites index. Like its view, the
         # invitee's email is shown only to those OrganizerPositionInvitePolicy#index?
         # allows: the organization's own members, not those of a parent organization.
-        def pending_invitations(context, event)
+        def pending_invitations(context, event, include_emails:)
           invitations = event.organizer_position_invites.pending.includes(:user).order(created_at: :desc, id: :desc).to_a
           return [] if invitations.empty?
 
-          show_emails = context.allowed_to?(invitations.first, :index?)
+          show_emails = include_emails && context.allowed_to?(invitations.first, :index?)
 
           invitations.map do |invitation|
             invitee = invitation.user
