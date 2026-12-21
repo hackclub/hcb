@@ -11,7 +11,7 @@ RSpec.describe "ledger/items/linked_objects/_card_charge" do
   # Session helpers come from the controller, so a view spec has none.
   before do
     without_partial_double_verification do
-      allow(view).to receive_messages(allowed_to?: false, current_user: nil, organizer_signed_in?: false)
+      allow(view).to receive_messages(allowed_to?: false, current_user: nil)
     end
   end
 
