@@ -8,8 +8,9 @@
 /db/schema.rb @garyhtou
 /config/database.yml @garyhtou
 
-# Backend dependencies - New gems are an architecture and supply-chain decision
+# Dependencies - New packages are an architecture and supply-chain decision
 /Gemfile @garyhtou
+/package.json @garyhtou
 
 # Application boot, middleware, and production configuration
 /config.ru @garyhtou
