@@ -35,7 +35,7 @@ module McpService
             required: ["download_url", "file_id"],
             additionalProperties: false
           },
-          transaction_id: { type: "string", description: "The transaction (txn_...) to attach the receipt to. Leave out to send it to your Receipt Bin." }
+          transaction_id: { type: "string", description: "The transaction (lit_...) to attach the receipt to. txn_... IDs still work but are deprecated. Leave out to send it to your Receipt Bin." }
         }
       )
       meta("openai/fileParams" => ["file"])
@@ -53,9 +53,8 @@ module McpService
           item = nil
           # Checked before downloading anything, so a caller who can't upload can't make HCB fetch a link either.
           if transaction_id.present?
-            hcb_code = find_transaction!(transaction_id)
-            item = hcb_code.ledger_item
-            raise ActiveRecord::RecordNotFound if item.nil?
+            item = find_transaction!(transaction_id)
+            hcb_code = item.hcb_code
 
             ReceiptUpload.authorize!(context, item)
           end
@@ -73,7 +72,7 @@ module McpService
 
           {
             receipt: Serializer.receipt(receipt),
-            attached_to: hcb_code ? { transaction_id: hcb_code.public_id, url: Serializer.url_helpers.hcb_code_url(hcb_code) } : "receipt_bin"
+            attached_to: hcb_code ? { transaction_id: item.public_id, url: Serializer.url_helpers.hcb_code_url(hcb_code) } : "receipt_bin"
           }
         end
 
