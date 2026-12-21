@@ -19,7 +19,7 @@ class PublicActivity::Activity
       :recipient,
       owner: { profile_picture_attachment: :blob },
       trackable: [
-        :event, :ledger_item, :user, :report, :source_event, :destination_event,
+        :event, :ledger_item, :user, :report, :source_event, :destination_event, :payee,
         { commentable: :ledger_item },
         { card_grant: :user },
         { canonical_pending_transaction: { ledger_item: [{ linked_object: [:raw_stripe_transactions, :raw_pending_stripe_transaction, { stripe_card: :event }] }, { primary_ledger: :event }] } }
