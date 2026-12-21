@@ -59,6 +59,16 @@ RSpec.describe CommentsController do
       expect(hcb_code.comments).to be_empty
     end
 
+    it "posts a double-submitted comment once" do
+      params = { ledger_item_id: ledger_item.hashid, comment: { commentable_type: "Ledger::Item", commentable_id: ledger_item.id, content: "Hi!" } }
+
+      expect do
+        2.times { post(:create, params:) }
+      end.to change { ledger_item.comments.count }.by(1)
+
+      expect(response).to redirect_to(ledger_item)
+    end
+
     it "puts a comment shared with the other side of a transfer on the transfer" do
       disbursement = create(:disbursement)
       ledger_item = create(:ledger_item, linked_object: disbursement.outgoing_disbursement)

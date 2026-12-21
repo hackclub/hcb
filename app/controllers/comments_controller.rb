@@ -15,7 +15,7 @@ class CommentsController < ApplicationController
 
     authorize! @comment
 
-    if @comment.save
+    if @comment.save_unless_duplicate
       flash[:success] = "Comment created."
       # Use return_to param if provided, otherwise fall back to the commentable
       # url_from validates the URL is internal to prevent open redirect vulnerabilities

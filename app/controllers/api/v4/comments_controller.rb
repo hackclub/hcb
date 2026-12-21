@@ -25,9 +25,15 @@ module Api
         authorize! @comment
         raise Authz::Forbidden if @comment.admin_only && !can_admin?(:write)
 
-        @comment.save!
+        raise ActiveRecord::RecordInvalid, @comment unless @comment.save_unless_duplicate
 
-        render "show", status: :created
+        # A resubmission gets back the comment it repeated
+        if @comment.duplicate_of
+          @comment = @comment.duplicate_of
+          render "show", status: :ok
+        else
+          render "show", status: :created
+        end
       end
 
       require_oauth2_scope "comments:write", :create

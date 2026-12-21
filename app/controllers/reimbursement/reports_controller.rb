@@ -249,7 +249,7 @@ module Reimbursement
 
         unless comment_params.nil? || comment_params[:content].blank? && comment_params[:file].blank?
           @comment = @report.comments.build(comment_params.merge(user: current_user))
-          unless @comment.save
+          unless @comment.save_unless_duplicate
             flash[:error] = @report.errors.full_messages.to_sentence
             redirect_to @report and return
           end
@@ -496,7 +496,7 @@ module Reimbursement
       else
         @comment = @report.comments.build(comment_params.merge(user: current_user))
 
-        if @comment.save
+        if @comment.save_unless_duplicate
           flash[:success] = "We've notified #{@report.user.name} of your requested changes."
         else
           flash[:error] = @report.errors.full_messages.to_sentence
