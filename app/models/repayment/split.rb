@@ -35,6 +35,10 @@ class Repayment
   class Split < ApplicationRecord
     has_paper_trail
 
+    # Raised with a message meant for whoever is rejecting or canceling one of
+    # the split's transfers.
+    class NotRejectableError < ArgumentError; end
+
     belongs_to :original_disbursement, class_name: "Disbursement"
     belongs_to :requested_by, class_name: "User", optional: true
     has_many :disbursements, foreign_key: :repayment_split_id, inverse_of: :repayment_split, dependent: :restrict_with_exception
@@ -75,26 +79,37 @@ class Repayment
     end
 
     # Called before one of the split's transfers is rejected: they're rejected
-    # together, so it can only go ahead if all of them can.
+    # together, so it can only go ahead if all of them can. Locks the split and
+    # then its transfers (the same order approve! and DisbursementService::Nightly
+    # use), so none of them can be sent while the rest are being rejected.
     def ensure_rejectable!
+      lock!
       return if canceled?
-      return if disbursements.all?(&:may_mark_rejected?)
 
-      raise ArgumentError, "These transfers are rejected together, and some of them have already been sent."
+      ensure_all_rejectable!(disbursements.order(:id).lock.to_a)
     end
 
-    # Called after one of the split's transfers was rejected: rejects the rest
-    # with it and cancels the split, so its original transfer can be split or
-    # marked as a repayment again.
+    # Called after one of the split's transfers was rejected, in the same
+    # database transaction: rejects the rest with it and cancels the split, so
+    # its original transfer can be split or marked as a repayment again. If one
+    # of the rest can't be rejected, this raises and none of them are.
     def reject_with!(rejected, user)
-      with_lock do
-        return if canceled?
+      lock!
+      return if canceled?
 
-        update!(canceled_at: Time.current)
-        disbursements.where.not(id: rejected.id).find_each do |disbursement|
-          disbursement.mark_rejected!(user) if disbursement.may_mark_rejected?
-        end
-      end
+      others = disbursements.where.not(id: rejected.id).order(:id).lock.to_a
+      ensure_all_rejectable!(others)
+
+      update!(canceled_at: Time.current)
+      others.each { |disbursement| disbursement.mark_rejected!(user) }
+    end
+
+    private
+
+    def ensure_all_rejectable!(members)
+      return if members.all?(&:may_mark_rejected?)
+
+      raise NotRejectableError, "These transfers are rejected together, and some of them have already been sent."
     end
 
   end

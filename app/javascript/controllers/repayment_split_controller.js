@@ -17,14 +17,28 @@ export default class extends Controller {
     'selectedSection',
     'list',
     'template',
+    'limit',
   ]
-  static values = { total: String, sender: String }
+  // max: the most expenses one transfer can repay, which the server enforces.
+  static values = { total: String, max: { type: Number, default: 25 } }
 
-  connect() {
+  initialize() {
     this.transactions = []
   }
 
+  // Opening and closing the modal moves it in the page, which reconnects this
+  // controller, so the picks are kept on it and drawn again here.
+  connect() {
+    this.renderList()
+    this.updateForm()
+  }
+
   selectionChanged({ detail: transactions }) {
+    if (transactions.length > this.maxValue) {
+      // The newest pick is last; unchecks it.
+      transactions = transactions.slice(0, this.maxValue)
+      this.dispatch('set', { detail: transactions })
+    }
     this.transactions = transactions
     this.renderList()
     this.updateForm()
@@ -85,10 +99,20 @@ export default class extends Controller {
 
   remove({ currentTarget }) {
     const { id } = currentTarget.dataset
+    const index = this.transactions.findIndex(t => t.id === id)
     this.transactions = this.transactions.filter(t => t.id !== id)
     this.renderList()
     this.updateForm()
     this.dispatch('set', { detail: this.transactions })
+
+    // Keep focus in the list, or on the way back in once it's empty.
+    const buttons = this.listTarget.querySelectorAll('button')
+    ;(
+      buttons[Math.min(index, buttons.length - 1)] ||
+      this.element.querySelector(
+        '[data-transaction-selection-target="checkbox"], input[type="search"]'
+      )
+    )?.focus()
   }
 
   validateRow(row, transaction) {
@@ -103,7 +127,10 @@ export default class extends Controller {
     input.setCustomValidity(message)
     error.textContent = message
     error.hidden = !message
+    error.id ||= `repayment_split_amount_error_${transaction.id}`
     input.setAttribute('aria-invalid', Boolean(message))
+    if (message) input.setAttribute('aria-describedby', error.id)
+    else input.removeAttribute('aria-describedby')
   }
 
   updateForm() {
@@ -113,7 +140,7 @@ export default class extends Controller {
         const input = document.createElement('input')
         input.type = 'hidden'
         input.name = `repaid_amounts[${transaction.id}]`
-        input.value = transaction.amount
+        input.value = (this.cents(transaction.amount) / 100).toFixed(2)
         return input
       })
     )
@@ -133,40 +160,39 @@ export default class extends Controller {
       picked > 0 &&
       picked <= total
     this.submitTarget.disabled = !ready
+    this.limitTarget.hidden = transactions.length < this.maxValue
 
+    const count = transactions.length
     const remainder = total - picked
-    if (!transactions.length) {
+    if (!count) {
       this.statusTarget.textContent = `Pick expenses totaling up to ${this.format(total)}.`
     } else if (hasInvalidAmount) {
       this.statusTarget.textContent =
         "Enter an amount up to what's left to repay on each expense."
     } else if (picked > total) {
-      this.statusTarget.textContent = `${this.format(picked)} of ${this.format(total)} · ${this.format(picked - total)} over the transfer`
+      this.statusTarget.textContent = `${this.format(picked - total)} too much. Lower an amount to continue.`
     } else if (remainder > 0) {
-      this.statusTarget.textContent = `${this.format(picked)} of ${this.format(total)} · ${this.format(remainder)} stays an internal transfer`
-    } else if (transactions.length === 1) {
-      this.statusTarget.textContent = `${this.format(total)} · Links directly to this transfer`
+      this.statusTarget.textContent = `${this.format(picked)} of ${this.format(total)} picked · the other ${this.format(remainder)} stays a regular transfer`
+    } else if (count > 1) {
+      this.statusTarget.textContent = `${this.format(total)} across ${count} expenses`
+    } else if (picked === this.cents(transactions[0].max)) {
+      this.statusTarget.textContent = `Repays ${transactions[0].memo} in full`
     } else {
-      this.statusTarget.textContent = `${this.format(total)} across ${transactions.length} expenses`
+      this.statusTarget.textContent = `Puts all ${this.format(total)} toward ${transactions[0].memo}`
     }
 
-    const split = transactions.length > 1 || remainder > 0
-    if (!split) {
-      this.submitTarget.textContent = 'Mark as a repayment'
-      this.formTarget.dataset.turboConfirm = `Mark this transfer as repaying "${transactions[0]?.memo}"? Both sides of the transfer will take that expense's category, and it won't count as income or spending. This can't be undone.`
-    } else if (remainder > 0) {
-      this.submitTarget.textContent =
-        transactions.length === 1
-          ? 'Split transfer'
-          : `Split into ${transactions.length} repayments`
-      const repaymentCopy =
-        transactions.length === 1
-          ? `a ${this.format(picked)} repayment transfer for "${transactions[0]?.memo}"`
-          : `${transactions.length} repayment transfers totaling ${this.format(picked)}`
-      this.formTarget.dataset.turboConfirm = `This immediately sends ${this.format(total)} back to ${this.senderValue} to undo the transfer, then sends ${repaymentCopy} and a ${this.format(remainder)} internal transfer for the rest. Neither organization's balance changes overall, and this can't be undone.`
+    if (count === 1 && remainder === 0) {
+      this.formTarget.dataset.turboConfirm = `Mark this transfer as repaying "${transactions[0].memo}"? Both sides of the transfer will take that expense's category, and it won't count as income or spending. This can't be undone.`
     } else {
-      this.submitTarget.textContent = `Split into ${transactions.length} repayments`
-      this.formTarget.dataset.turboConfirm = `This immediately sends ${this.format(total)} back to ${this.senderValue} to undo the transfer, then sends ${transactions.length} repayment transfers from ${this.senderValue}, one for each expense, each taking that expense's category. Neither organization's balance changes overall, and this can't be undone.`
+      const expenses = `${count} expense${count === 1 ? '' : 's'}`
+      const repayments = `${count} repayment${count === 1 ? '' : 's'}`
+      const marking =
+        remainder > 0
+          ? `${this.format(picked)} of this transfer`
+          : 'this transfer'
+      const rest =
+        remainder > 0 ? ` and a ${this.format(remainder)} transfer` : ''
+      this.formTarget.dataset.turboConfirm = `Mark ${marking} as repaying ${expenses}? Balances won't change. To record it, HCB reverses the original ${this.format(total)} transfer and re-sends it as ${repayments}${rest}. Both organizations will see these as new transactions. This can't be undone.`
     }
   }
 

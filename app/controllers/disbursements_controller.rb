@@ -289,7 +289,13 @@ class DisbursementsController < ApplicationController
   def cancel
     @disbursement = Disbursement.find(params[:disbursement_id])
     authorize! @disbursement
-    @disbursement.mark_rejected!
+
+    begin
+      @disbursement.mark_rejected!
+    rescue Repayment::Split::NotRejectableError => e
+      flash[:error] = e.message
+    end
+
     redirect_to @disbursement.local_hcb_code
   end
 

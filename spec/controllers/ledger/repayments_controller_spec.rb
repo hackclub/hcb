@@ -151,7 +151,7 @@ RSpec.describe Ledger::RepaymentsController, type: :controller do
       mark_transfer(expense => "100.00")
 
       split = Repayment::Split.sole
-      expect(flash[:success]).to include("1 repayment", "$50.00 internal transfer")
+      expect(flash[:success]).to include("1 repayment and a $50.00 transfer")
       expect(split.repayments.sole.repaid_ledger_item).to eq(expense.ledger_item)
       expect(split.remainder.amount).to eq(50_00)
       expect(split.disbursements.reload).to all(be_pending)
@@ -164,6 +164,130 @@ RSpec.describe Ledger::RepaymentsController, type: :controller do
 
       expect(flash[:error]).to include("more than the transfer's $150.00")
       expect(Repayment::Split.count).to eq(0)
+    end
+  end
+
+  # Splitting or marking a transfer changes both organizations' books, so it
+  # takes membership in both (or an admin), whatever else the user can see.
+  context "on a transfer from another organization, by role" do
+    let(:sender) { create(:event) }
+    let(:transfer) { create(:disbursement, :deposited, source_event: sender, event:, amount: 150_00) }
+    let(:income) { create(:canonical_transaction, event:, amount_cents: 150_00) }
+    let!(:big) { create(:canonical_transaction, event:, amount_cents: -200_00, memo: "Venue") }
+
+    before do
+      income.ledger_item.update_columns(linked_object_type: "Disbursement::Incoming", linked_object_id: transfer.id)
+      expense
+    end
+
+    def role(organization, role) = create(:organizer_position, event: organization, user:, role:)
+
+    def split_request
+      post :create, params: { item_id: income.ledger_item.reload.hashid, repaid_amounts: { expense.ledger_item.reload.hashid => "100.00" } }
+    end
+
+    def link_request
+      post :create, params: { item_id: income.ledger_item.reload.hashid, repaid_amounts: { big.ledger_item.reload.hashid => "150.00" } }
+    end
+
+    def nothing_created = [Repayment, Repayment::Split, Disbursement.where.not(id: transfer.id)].map(&:count)
+
+    shared_examples "refused" do
+      it "can't split it or link it" do
+        split_request
+        expect(flash[:success]).to be_nil
+        expect(flash[:error]).to be_present
+
+        link_request
+        expect(flash[:success]).to be_nil
+        expect(flash[:error]).to be_present
+
+        expect(nothing_created).to eq([0, 0, 0])
+        expect(expense.ledger_item.reload.unrepaid_cents).to eq(100_00)
+      end
+
+      it "can't list what it could repay" do
+        get :candidates, params: { item_id: income.ledger_item.reload.hashid }
+
+        expect(response.body).not_to include(big.ledger_item.hashid)
+        expect(response.body).not_to include("Venue")
+      end
+    end
+
+    context "as a reader of both" do
+      before { [event, sender].each { |organization| role(organization, :reader) } }
+
+      it_behaves_like "refused"
+    end
+
+    context "as an auditor" do
+      let(:user) { create(:user, :make_auditor) }
+
+      it_behaves_like "refused"
+    end
+
+    context "as a member of only the recipient" do
+      before { role(event, :member) }
+
+      it_behaves_like "refused"
+    end
+
+    context "as a member of only the sender" do
+      before { role(sender, :member) }
+
+      it_behaves_like "refused"
+    end
+
+    context "as a member of only the sender, when the recipient is transparent" do
+      let(:event) { create(:event, is_public: true) }
+
+      before { role(sender, :member) }
+
+      it_behaves_like "refused"
+    end
+
+    context "as a manager of only the recipient" do
+      before { role(event, :manager) }
+
+      it_behaves_like "refused"
+    end
+
+    context "as a manager of only the sender, with read access to the recipient" do
+      before do
+        role(sender, :manager)
+        role(event, :reader)
+      end
+
+      it_behaves_like "refused"
+    end
+
+    context "as a member of both" do
+      before { [event, sender].each { |organization| role(organization, :member) } }
+
+      it "can split it" do
+        split_request
+
+        expect(flash[:error]).to be_nil
+        expect(Repayment::Split.sole.repayments.sole.repaid_ledger_item).to eq(expense.ledger_item)
+      end
+
+      it "can link it" do
+        link_request
+
+        expect(flash[:success]).to eq("Marked as a repayment.")
+        expect(income.ledger_item.reload.repaying_repayment.repaid_ledger_item).to eq(big.ledger_item)
+      end
+    end
+
+    context "as a member of both, with more expenses than can be repaid at once" do
+      before { [event, sender].each { |organization| role(organization, :member) } }
+
+      it "is told the limit, however many are sent" do
+        post :create, params: { item_id: income.ledger_item.reload.hashid, repaid_amounts: Array.new(1_001) { |i| ["expense#{i}", "0.01"] }.to_h }
+
+        expect(flash[:error]).to eq("You can repay up to 25 expenses at a time.")
+        expect(nothing_created).to eq([0, 0, 0])
+      end
     end
   end
 

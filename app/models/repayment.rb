@@ -220,7 +220,18 @@ class Repayment < ApplicationRecord
 
   # A transfer from another organization's money in, which can repay several
   # expenses (or part of the transfer) by being split (see RepaymentService::Split).
+  #
+  # A payment, or a transfer a fee was charged on, isn't one: the transfers
+  # that would redo it are plain transfers and repayments with no fee. It can
+  # still be marked as repaying one expense for its full amount.
   def self.splittable_transfer?(ledger_item)
+    return false unless incoming_transfer?(ledger_item)
+
+    transfer = ledger_item.linked_object&.disbursement
+    transfer.present? && transfer.transfer_type_transfer? && !transfer.should_charge_fee?
+  end
+
+  def self.incoming_transfer?(ledger_item)
     ledger_item.linked_object_type == "Disbursement::Incoming" && ledger_item.amount_cents.positive?
   end
 
@@ -242,7 +253,7 @@ class Repayment < ApplicationRecord
   # repayment" and explain why membership in both organizations is required.
   def self.needs_both_orgs_to_mark?(ledger_item, user)
     return false if user.nil? || user.admin?
-    return false unless splittable_transfer?(ledger_item)
+    return false unless incoming_transfer?(ledger_item)
 
     event = ledger_item.primary_ledger&.event
     return false if event.nil?
@@ -251,6 +262,11 @@ class Repayment < ApplicationRecord
     in_source = user.member_events.exists?(transfer.source_event_id)
     in_destination = user.member_events.exists?(event.id)
     return false unless in_source ^ in_destination
+
+    # With no expense it could repay, there's nothing to offer either way.
+    expenses = unrepaid_ledger_items(event)
+    expenses = expenses.where(unrepaid_cents_expression.gteq(ledger_item.amount_cents)) unless splittable_transfer?(ledger_item)
+    return false unless expenses.exists?
 
     event.ledger.items
          .where(id: ledger_item.id, status: :settled, linked_object_type: "Disbursement::Incoming")

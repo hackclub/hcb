@@ -814,6 +814,8 @@ class AdminController < Admin::BaseController
     redirect_after_review disbursement_process_admin_path(disbursement), flash: { success: "Success" }
   rescue Authz::NotAuthorized
     raise
+  rescue Repayment::Split::NotRejectableError => e
+    redirect_to disbursement_process_admin_path(params[:id]), flash: { error: e.message }
   rescue => e
     Rails.error.report(e)
     redirect_to disbursement_process_admin_path(params[:id]), flash: { error: e.message }

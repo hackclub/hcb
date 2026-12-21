@@ -260,7 +260,7 @@ RSpec.describe HcbCodesController, type: :controller do
 
           expect(response).to be_successful
           expect(response.body).to include("Mark as a repayment")
-          expect(response.body).to include("you need to be a member of both organizations")
+          expect(response.body).to include("You need to be a member or manager of both organizations")
           expect(response.body).to include("Sender Org")
           expect(response.body).not_to include("Which expenses did this transfer repay?")
         end

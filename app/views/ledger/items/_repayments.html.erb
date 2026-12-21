@@ -131,8 +131,10 @@
   <% original_side = ledger_item.primary_ledger&.id == original.source_ledger_id ? original.outgoing_disbursement : original.incoming_disbursement %>
   <% original_item = original_side.ledger_item %>
   <% original_visible = original_item.present? && allowed_to?(:show?, original_item) %>
+  <%# The transfer that sent the original back, rather than one of the transfers it was split into. %>
+  <% reverses = disbursement.transfer_type_transfer? && disbursement.source_event_id == original.event_id %>
   <p>
-    <strong>Split from</strong>
+    <strong><%= reverses ? "Reverses" : "Split from" %></strong>
     <span>
       <% if original_visible %>
         <%= link_to original.name, ledger_item_path(original_item), target: "_top" %>

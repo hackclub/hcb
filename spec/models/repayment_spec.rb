@@ -193,6 +193,7 @@ RSpec.describe Repayment, type: :model do
     let(:other_sender) { create(:event) }
     let!(:from_sender) { transfer_into(event, from: sender) }
     let!(:from_other_sender) { transfer_into(event, from: other_sender) }
+    let!(:unrepaid_expense) { create(:canonical_transaction, event:, amount_cents: -40_00) }
     let(:user) { create(:user) }
 
     def transfer_into(event, from:)
@@ -305,6 +306,51 @@ RSpec.describe Repayment, type: :model do
 
       admin = create(:user, :make_admin)
       expect(described_class.needs_both_orgs_to_mark?(from_other_sender, admin)).to be(false)
+    end
+
+    it "doesn't flag missing membership when there's no expense left to repay" do
+      role(event, :member)
+      expect(described_class.needs_both_orgs_to_mark?(from_sender, user)).to be(true)
+
+      money_in = create(:canonical_transaction, event:, amount_cents: 40_00)
+      described_class.create!(repaying_ledger_item: money_in.ledger_item.reload, repaid_ledger_item: unrepaid_expense.ledger_item.reload, amount_cents: 40_00, created_by: user)
+
+      expect(described_class.needs_both_orgs_to_mark?(from_sender, user)).to be(false)
+    end
+
+    context "with a payment, or a transfer a fee was charged on" do
+      let(:member_of_both) { create(:user).tap { |u| [event, sender].each { |e| create(:organizer_position, user: u, event: e, role: :member) } } }
+
+      it "isn't splittable, so it's only offered an expense it fits in whole" do
+        role(event, :member)
+
+        { transfer_type: "payment" }.merge(should_charge_fee: true).each do |attribute, value|
+          transfer = from_sender.linked_object.disbursement
+          original = transfer[attribute]
+          transfer.update_columns(attribute => value)
+          item = Ledger::Item.find(from_sender.id)
+
+          expect(described_class.splittable_transfer?(item)).to be(false)
+          # The $40 expense can't take the whole $100.
+          expect(described_class.markable?(item, member_of_both)).to be(false)
+          expect(described_class.needs_both_orgs_to_mark?(item, user)).to be(false)
+
+          transfer.update_columns(attribute => original)
+        end
+
+        expect(described_class.splittable_transfer?(Ledger::Item.find(from_sender.id))).to be(true)
+        expect(described_class.markable?(Ledger::Item.find(from_sender.id), member_of_both)).to be(true)
+      end
+
+      it "is still offered, and flagged for missing membership, with an expense it fits in whole" do
+        role(event, :member)
+        create(:canonical_transaction, event:, amount_cents: -100_00)
+        from_sender.linked_object.disbursement.update_columns(transfer_type: "payment")
+        item = Ledger::Item.find(from_sender.id)
+
+        expect(described_class.markable?(item, member_of_both)).to be(true)
+        expect(described_class.needs_both_orgs_to_mark?(item, user)).to be(true)
+      end
     end
   end
 

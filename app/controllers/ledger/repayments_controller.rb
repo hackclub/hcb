@@ -60,14 +60,10 @@ class Ledger
     end
 
     def split_success_message(split)
-      sender = split.original_disbursement.source_event.name
       count = split.repayments.size
-      repayments = "#{count} #{"repayment".pluralize(count)}"
-      if (remainder = split.remainder)
-        "Undid this transfer back to #{sender} and sent #{repayments} plus a #{Money.from_cents(remainder.amount).format} internal transfer in its place."
-      else
-        "Undid this transfer back to #{sender} and sent #{repayments} in its place."
-      end
+      resent = "#{count} #{"repayment".pluralize(count)}"
+      resent += " and a #{Money.from_cents(split.remainder.amount).format} transfer" if split.remainder
+      "Marked as a repayment. The original transfer was reversed and re-sent as #{resent}; balances are unchanged."
     end
 
     def mark

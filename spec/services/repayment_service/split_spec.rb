@@ -22,6 +22,13 @@ RSpec.describe RepaymentService::Split do
     transaction
   end
 
+  # Read from fresh records: Event memoizes its balance, and reload keeps the memo.
+  def balances = [event, sender].map { |organization| Event.find(organization.id).balance_available_v2_cents }
+
+  def nothing_created
+    [Repayment::Split, Disbursement, Repayment, CanonicalPendingTransaction, Ledger::Item].map(&:count)
+  end
+
   def split(amounts = { pizza => "100.00", hall => "50.00" }, by: user)
     described_class.new(
       ledger_item: income.ledger_item.reload,
@@ -47,7 +54,7 @@ RSpec.describe RepaymentService::Split do
   end
 
   it "re-sends any leftover amount as a plain internal transfer for a partial transfer split" do
-    before = [event, sender].map(&:balance_available_v2_cents)
+    before = balances
 
     result = split({ pizza => "100.00" })
 
@@ -56,7 +63,7 @@ RSpec.describe RepaymentService::Split do
     expect(result.remainder).to have_attributes(source_event: sender, destination_event: event, amount: 50_00, transfer_type: "transfer", should_charge_fee: false, name: "Covering supplies")
     expect(result.remainder.source_transaction_category.slug).to eq("internal-transfer")
     expect(result.disbursements.reload).to all(be_pending)
-    expect([event.reload, sender.reload].map(&:balance_available_v2_cents)).to eq(before)
+    expect(balances).to eq(before)
   end
 
   it "re-sends any leftover amount across multiple expenses too" do
@@ -66,24 +73,279 @@ RSpec.describe RepaymentService::Split do
     expect(result.remainder).to have_attributes(amount: 30_00, transfer_type: "transfer", should_charge_fee: false)
   end
 
-  it "keeps a fee-bearing original transfer fee-bearing without charging a fee on the new transfers" do
-    transfer.update_columns(should_charge_fee: true)
+  describe "a transfer that can't be redone as plain transfers and repayments" do
+    let!(:big) { create(:canonical_transaction, event:, amount_cents: -200_00, memo: "Venue") }
 
-    result = split({ pizza => "100.00" })
+    def refuses_to_split_but_can_be_marked
+      before = nothing_created
 
-    expect(transfer.reload.should_charge_fee).to be(true)
-    expect(result.disbursements.map(&:should_charge_fee)).to all(be(false))
+      expect(Repayment.splittable_transfer?(income.ledger_item.reload)).to be(false)
+      expect { split({ pizza => "100.00" }) }.to raise_error(described_class::UserError, /can only be marked as repaying one expense for its full amount/)
+      expect(nothing_created).to eq(before)
+
+      # Still offered for one expense it fits in whole, and linked in place.
+      expect(Repayment.markable?(income.ledger_item.reload, user)).to be(true)
+      RepaymentService::Mark.new(ledger_item: income.ledger_item.reload, other_ledger_item_hashid: big.ledger_item.reload.hashid, created_by: user).run
+      expect(big.ledger_item.reload.unrepaid_cents).to eq(50_00)
+      expect(nothing_created.first(2)).to eq(before.first(2))
+    end
+
+    it "won't split a payment, which can still be marked in place" do
+      transfer.update_columns(transfer_type: "payment")
+
+      refuses_to_split_but_can_be_marked
+    end
+
+    it "won't split a transfer a fee was charged on, which can still be marked in place" do
+      transfer.update_columns(should_charge_fee: true)
+
+      refuses_to_split_but_can_be_marked
+    end
   end
 
   it "goes ahead when the recipient has already spent the transfer, since together they move nothing" do
-    expect(event.balance_available_v2_cents).to be < 150_00
-    expect(sender.balance_available_v2_cents).to be < 150_00
-    before = [event, sender].map(&:balance_available_v2_cents)
+    before = balances
+    expect(before).to all(be < 150_00)
 
     split
 
     # Fronted on both sides, so pending, each organization nets out where it was.
-    expect([event.reload, sender.reload].map(&:balance_available_v2_cents)).to eq(before)
+    expect(balances).to eq(before)
+  end
+
+  describe "balances" do
+    # A pending transaction counts toward a balance once it has a ledger item
+    # and that item is mapped onto a ledger.
+    it "never puts either organization's balance above where it started, at any step of registering the ledger items" do
+      before = balances
+      steps = []
+      allow_any_instance_of(Ledger::Item).to receive(:map!).and_wrap_original do |original, *args|
+        original.call(*args).tap { steps << balances }
+      end
+
+      result = split({ pizza => "100.00", hall => "30.00" })
+
+      expect(steps.size).to be >= result.disbursements.size * 2
+      # Partway through, a balance was lower: the steps really were observed.
+      expect(steps.uniq.size).to be > 1
+      expect(steps.map(&:first)).to all(be <= before.first)
+      expect(steps.map(&:last)).to all(be <= before.last)
+      expect(steps.last).to eq(before)
+      expect(balances).to eq(before)
+    end
+
+    it "registers every ledger item before the split's database transaction commits, leaving nothing for after" do
+      outside = ActiveRecord::Base.connection.open_transactions
+      depths = []
+      allow_any_instance_of(Ledger::Item).to receive(:map!).and_wrap_original do |original, *args|
+        depths << ActiveRecord::Base.connection.open_transactions
+        original.call(*args)
+      end
+
+      result = split({ pizza => "100.00" })
+
+      expect(depths).not_to be_empty
+      expect(depths).to all(be > outside)
+      sides = result.disbursements.flat_map { |d| [d.outgoing_disbursement, d.incoming_disbursement] }
+      expect(sides.map { |side| side.ledger_item.canonical_pending_transactions.count }).to all(eq(1))
+      expect(sides.map { |side| side.ledger_item.amount_cents }).to eq(result.disbursements.flat_map { |d| [-d.amount, d.amount] })
+      expect(sides.map { |side| side.ledger_item.status }).to all(eq("settled"))
+    end
+
+    it "leaves both organizations where they were while pending, in transit, and once deposited" do
+      before = balances
+      result = split({ pizza => "100.00" })
+      members = result.disbursements.order(:id).to_a
+      expect(balances).to eq(before)
+
+      allow(ColumnService).to receive(:post)
+      DisbursementService::Nightly.new.run
+      expect(members.each(&:reload)).to all(be_in_transit)
+      expect(balances).to eq(before)
+
+      members.each do |member|
+        { member.outgoing_disbursement => [member.source_event, -member.amount], member.incoming_disbursement => [member.destination_event, member.amount] }.each do |side, (organization, amount_cents)|
+          item = side.ledger_item
+          settled = create(:canonical_transaction, event: organization, amount_cents:, ledger_item: item)
+          create(:canonical_pending_settled_mapping, canonical_pending_transaction: item.canonical_pending_transactions.sole, canonical_transaction: settled)
+          item.refresh!
+          # Each side settles on its own, and neither balance moves when it does.
+          expect(balances).to eq(before)
+        end
+        member.mark_deposited!
+      end
+
+      expect(balances).to eq(before)
+      expect(pizza.ledger_item.reload.unrepaid_cents).to eq(0)
+      expect(hall.ledger_item.reload.unrepaid_cents).to eq(80_00)
+      expect(Repayment.unused_repaying_ledger_items(event, user)).not_to include(income.ledger_item)
+    end
+  end
+
+  describe "when something fails partway" do
+    it "creates nothing when a later transfer can't be created" do
+      before = nothing_created
+      calls = 0
+      allow(DisbursementService::Create).to receive(:new).and_wrap_original do |original, **options|
+        original.call(**options).tap do |service|
+          allow(service).to receive(:run).and_raise(DisbursementService::Create::UserError, "That one can't be sent.") if (calls += 1) == 3
+        end
+      end
+
+      expect { split }.to raise_error(described_class::UserError, "That one can't be sent.")
+      expect(calls).to eq(3)
+      expect(nothing_created).to eq(before)
+      expect([pizza, hall].map { |expense| expense.ledger_item.reload.unrepaid_cents }).to eq([100_00, 80_00])
+      expect(balances).to eq([-30_00, -150_00])
+    end
+
+    it "creates nothing when a ledger item can't be registered" do
+      before = nothing_created
+      calls = 0
+      allow_any_instance_of(CanonicalPendingTransaction).to receive(:assign_ledger_item!).and_wrap_original do |original, *args|
+        raise "The ledger is unavailable." if (calls += 1) == 4
+
+        original.call(*args)
+      end
+
+      expect { split }.to raise_error(RuntimeError, "The ledger is unavailable.")
+      expect(nothing_created).to eq(before)
+      expect(balances).to eq([-30_00, -150_00])
+    end
+
+    it "reports a validation failure in plain words" do
+      sender.update!(financially_frozen: true)
+
+      expect { split }.to raise_error(described_class::UserError, "This transfer can't be created, #{sender.name} is currently frozen.")
+    end
+  end
+
+  describe "organizations that can't send transfers" do
+    it "refuses when the sender is frozen" do
+      sender.update!(financially_frozen: true)
+      before = nothing_created
+
+      expect { split }.to raise_error(described_class::UserError, /#{Regexp.escape(sender.name)} is currently frozen/)
+      expect(nothing_created).to eq(before)
+    end
+
+    it "refuses when the recipient is frozen, since it sends the transfer back" do
+      event.update!(financially_frozen: true)
+      before = nothing_created
+
+      expect { split }.to raise_error(described_class::UserError, /#{Regexp.escape(event.name)} is currently frozen/)
+      expect(nothing_created).to eq(before)
+    end
+
+    it "refuses when either organization is in demo mode" do
+      before = nothing_created
+
+      sender.update!(demo_mode: true)
+      expect { split }.to raise_error(described_class::UserError, /demo/)
+      sender.update!(demo_mode: false)
+      event.update!(demo_mode: true)
+      expect { split }.to raise_error(described_class::UserError, /demo/)
+
+      expect(nothing_created).to eq(before)
+    end
+  end
+
+  describe "the number of expenses" do
+    def amounts_for(count) = Array.new(count) { |i| ["expense#{i}", "1.00"] }.to_h
+
+    def split_keys(amounts_by_hashid)
+      described_class.new(ledger_item: income.ledger_item.reload, amounts_by_hashid:, created_by: user).run
+    end
+
+    it "is capped" do
+      expect { split_keys(amounts_for(described_class::MAX_EXPENSES + 1)) }.to raise_error(described_class::UserError, "You can repay up to 25 expenses at a time.")
+    end
+
+    it "is checked before the expenses are looked up, however many are sent" do
+      expect { split_keys(amounts_for(1_001)) }.to raise_error(described_class::UserError, "You can repay up to 25 expenses at a time.")
+    end
+
+    it "allows as many as the cap" do
+      expenses = Array.new(described_class::MAX_EXPENSES) { create(:canonical_transaction, event:, amount_cents: -5_00) }
+
+      result = split(expenses.index_with { "5.00" })
+
+      expect(result.repayments.size).to eq(25)
+      expect(result.remainder.amount).to eq(25_00)
+    end
+  end
+
+  describe "expenses that can't be repaid" do
+    it "refuses another organization's expense, money in, a fully repaid expense, and an unknown id" do
+      elsewhere = create(:canonical_transaction, event: sender, amount_cents: -40_00)
+      money_in = create(:canonical_transaction, event:, amount_cents: 40_00)
+      repaid = create(:canonical_transaction, event:, amount_cents: -40_00)
+      RepaymentService::Mark.new(ledger_item: money_in.ledger_item.reload, other_ledger_item_hashid: repaid.ledger_item.reload.hashid, created_by: user).run
+      before = nothing_created
+
+      [elsewhere, money_in, repaid].each do |transaction|
+        expect { split({ pizza => "100.00", transaction => "10.00" }) }.to raise_error(described_class::UserError, "One or more of the picked expenses can no longer be repaid.")
+      end
+      expect do
+        described_class.new(ledger_item: income.ledger_item.reload, amounts_by_hashid: { pizza.ledger_item.reload.hashid => "100.00", "nope" => "10.00" }, created_by: user).run
+      end.to raise_error(described_class::UserError, "One or more of the picked expenses can no longer be repaid.")
+      expect(nothing_created).to eq(before)
+    end
+
+    it "refuses an amount that fit when the page loaded but was repaid by someone else since" do
+      other_money_in = create(:canonical_transaction, event:, amount_cents: 60_00)
+      RepaymentService::Mark.new(ledger_item: other_money_in.ledger_item.reload, other_ledger_item_hashid: pizza.ledger_item.reload.hashid, created_by: user).run
+
+      expect { split({ pizza => "100.00", hall => "50.00" }) }.to raise_error(described_class::UserError, "Repay between $0.01 and the $40.00 left to repay on PIZZA.")
+    end
+  end
+
+  # Two requests can both get past the eligibility check before either takes
+  # the locks. These run the competing request right after that check, as if
+  # it had committed in between.
+  describe "racing another request for the same transfer" do
+    def after_the_eligibility_check(&competing_request)
+      raced = false
+      allow(Repayment).to receive(:unused_repaying_ledger_items).and_wrap_original do |original, *args|
+        next original.call(*args) if raced
+
+        raced = true
+        Ledger::Item.where(id: original.call(*args).ids).tap(&competing_request)
+      end
+    end
+
+    it "refuses a second split once the first holds the transfer" do
+      after_the_eligibility_check { split({ hall => "50.00" }) }
+
+      expect { split({ pizza => "100.00" }) }.to raise_error(described_class::UserError, "This transfer has already been split into repayments.")
+      expect(Repayment::Split.sole.repayments.sole.repaid_ledger_item).to eq(hall.ledger_item)
+      expect(Disbursement.where.not(repayment_split_id: nil).count).to eq(3)
+    end
+
+    it "refuses to split a transfer that was just marked as a repayment" do
+      big = create(:canonical_transaction, event:, amount_cents: -200_00, memo: "Venue")
+      after_the_eligibility_check do
+        RepaymentService::Mark.new(ledger_item: income.ledger_item.reload, other_ledger_item_hashid: big.ledger_item.reload.hashid, created_by: user).run
+      end
+
+      expect { split({ pizza => "100.00" }) }.to raise_error(described_class::UserError, "This transfer has already been marked as a repayment.")
+      expect(Repayment::Split.count).to eq(0)
+      expect(Disbursement.where.not(repayment_split_id: nil)).to be_empty
+    end
+
+    it "falls back on the database when both get past the check under the locks" do
+      Repayment::Split.create!(original_disbursement: transfer, requested_by: user)
+      allow(Repayment::Split).to receive(:active).and_return(Repayment::Split.none)
+
+      expect { split }.to raise_error(described_class::UserError, "This transfer has already been split into repayments.")
+      expect(Disbursement.where.not(repayment_split_id: nil)).to be_empty
+    end
+
+    it "doesn't report some other duplicate as an already-split transfer" do
+      allow(Repayment::Split).to receive(:create!).and_raise(ActiveRecord::RecordNotUnique, 'duplicate key value violates unique constraint "index_transaction_categories_on_slug"')
+
+      expect { split }.to raise_error(ActiveRecord::RecordNotUnique, /index_transaction_categories_on_slug/)
+    end
   end
 
   it "won't allow amounts totaling more than the transfer" do

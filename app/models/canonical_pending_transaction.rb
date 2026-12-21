@@ -456,16 +456,29 @@ class CanonicalPendingTransaction < ApplicationRecord
     nil
   end
 
+  # Gives this transaction its ledger item, which is what puts it on a ledger
+  # and so in a balance. That normally happens once the transaction has been
+  # committed (see assign_ledger_item). Calling this inside a database
+  # transaction instead commits the item together with everything else in it,
+  # for transactions that only add up when they're counted together.
+  def assign_ledger_item!
+    return if ledger_item.present?
+
+    reload_local_hcb_code
+    ActiveRecord::Base.transaction do
+      li = calculated_ledger_item || create_ledger_item!(memo:, amount_cents: 0, datetime:, short_code: local_hcb_code.short_code, hcb_code: local_hcb_code)
+      update!(ledger_item: li)
+    end
+  end
+
   private
 
   def assign_ledger_item
-    safely do
-      reload_local_hcb_code
-      ActiveRecord::Base.transaction do
-        li = calculated_ledger_item || create_ledger_item!(memo:, amount_cents: 0, datetime:, short_code: local_hcb_code.short_code, hcb_code: local_hcb_code)
-        update!(ledger_item: li)
-      end
-    end
+    # This copy of the record may have been loaded before another copy was
+    # given its item inside the transaction (see assign_ledger_item!).
+    return if self.class.where(id:).where.not(ledger_item_id: nil).exists?
+
+    safely { assign_ledger_item! }
   end
 
   # Reuse an existing ledger item before creating a new one. Prefer the linked

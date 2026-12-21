@@ -104,11 +104,13 @@ RSpec.describe Repayment::Split do
     end
 
     it "leaves both organizations' balances where they were" do
-      before = [event, sender].map { |e| e.reload.balance_available_v2_cents }
+      # Read from fresh records: Event memoizes its balance, and reload keeps the memo.
+      balances = -> { [event, sender].map { |e| Event.find(e.id).balance_available_v2_cents } }
+      before = balances.call
 
       split.reversal.mark_rejected!(admin)
 
-      expect([event, sender].map { |e| e.reload.balance_available_v2_cents }).to eq(before)
+      expect(balances.call).to eq(before)
       expect(pizza.ledger_item.reload.unrepaid_cents).to eq(100_00)
       expect(hall.ledger_item.reload.unrepaid_cents).to eq(80_00)
     end
@@ -125,6 +127,51 @@ RSpec.describe Repayment::Split do
       expect { split.repayments.last.reload.mark_rejected!(admin) }.to raise_error(ArgumentError, /rejected together/)
       expect(states).to contain_exactly("in_transit", "pending", "pending")
       expect(split.reload).not_to be_canceled
+    end
+
+    it "won't reject the one being rejected if it was sent since it was loaded" do
+      stale = split.repayments.last
+      Disbursement.find(stale.id).mark_in_transit!
+
+      expect { stale.mark_rejected!(admin) }.to raise_error(described_class::NotRejectableError, /already been sent/)
+      expect(states).to contain_exactly("in_transit", "pending", "pending")
+      expect(split.reload).not_to be_canceled
+    end
+
+    it "rejects none of them when another was sent after the check, rather than skipping it" do
+      # As if the check ran on what was loaded before the other was sent.
+      allow_any_instance_of(described_class).to receive(:ensure_rejectable!)
+      split.reversal.mark_in_transit!
+
+      rejected = split.repayments.last
+      expect { rejected.mark_rejected!(admin) }.to raise_error(described_class::NotRejectableError, /already been sent/)
+
+      expect(states).to contain_exactly("in_transit", "pending", "pending")
+      expect(split.reload).not_to be_canceled
+      expect(rejected.reload.canonical_pending_transactions.declined).to be_empty
+      expect(pizza.ledger_item.reload.unrepaid_cents + hall.ledger_item.reload.unrepaid_cents).to eq(30_00)
+    end
+
+    it "locks the split and then its transfers in id order, as approving and sending do" do
+      locked = []
+      callback = ->(*, payload) { locked << payload[:sql] if payload[:sql].include?("FOR UPDATE") }
+
+      ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { split.repayments.last.mark_rejected!(admin) }
+
+      expect(locked.first).to include(%("repayment_splits"))
+      expect(locked.second).to include(%("disbursements")).and include(%(ORDER BY "disbursements"."id" ASC))
+    end
+  end
+
+  describe "one active split per transfer" do
+    it "is all the database allows, until the first is canceled" do
+      expect { described_class.create!(original_disbursement: transfer) }.to raise_error(ActiveRecord::RecordNotUnique)
+    end
+
+    it "allows another once the first is canceled" do
+      split.update!(canceled_at: Time.current)
+
+      expect { described_class.create!(original_disbursement: transfer) }.to change(described_class.active, :count).from(0).to(1)
     end
   end
 end

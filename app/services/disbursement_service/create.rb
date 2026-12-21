@@ -9,6 +9,9 @@ module DisbursementService
     # issues.
     class UserError < ArgumentError; end
 
+    # The pending transactions #run created for the transfer's two sides.
+    attr_reader :canonical_pending_transactions
+
     def initialize(
       source_event_id:,
       destination_event_id:,
@@ -98,6 +101,7 @@ module DisbursementService
             # 4. Front if required
             i_cpt.update(fronted: @fronted)
           end
+          @canonical_pending_transactions = [o_cpt, i_cpt].compact
 
           if requested_by_admin_with_approval_permission?(disbursement) || disbursement.source_event == disbursement.destination_event # Auto-fulfill disbursements between subledgers in the same event
             disbursement.approve_by_admin(requested_by)
