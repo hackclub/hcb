@@ -3,6 +3,10 @@
 module Api
   module V4
     class ReceiptsController < ApplicationController
+      # What `receiptable_id` may name. Each class only answers to its own
+      # public ID prefix (txn_, rme_, usr_).
+      RECEIPTABLE_CLASSES = %w[HcbCode Reimbursement::Expense User].freeze
+
       def index
         receiptable_id = params[:receiptable_id] || params[:transaction_id]
 
@@ -12,7 +16,7 @@ module Api
           return @receipts = Receipt.in_receipt_bin.with_attached_file.includes(user: { profile_picture_attachment: :blob }).where(user: current_user)
         end
 
-        receiptable = PublicIdentifiable.find_by_public_id(receiptable_id)
+        receiptable = RECEIPTABLE_CLASSES.lazy.filter_map { |klass| klass.constantize.find_by_public_id(receiptable_id) }.first
         raise ActiveRecord::RecordNotFound if receiptable.nil?
 
         @receipts = case receiptable
