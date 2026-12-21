@@ -3,9 +3,9 @@
 require "rails_helper"
 
 RSpec.describe RepaymentService::Mark do
-  let(:event) { create(:event) }
-  let(:user) { create(:user) }
-  let(:expense) { create(:canonical_transaction, event:, amount_cents: -100_00, memo: "Pizza", category_slug: "food-fun") }
+  let_it_be(:event) { create(:event) }
+  let_it_be(:user) { create(:user) }
+  let_it_be(:expense) { create(:canonical_transaction, event:, amount_cents: -100_00, memo: "Pizza", category_slug: "food-fun") }
   let(:income) { create(:canonical_transaction, event:, amount_cents: 100_00, memo: "Venmo from Sam") }
 
   # The examples about transfers set up their own roles.
@@ -73,8 +73,8 @@ RSpec.describe RepaymentService::Mark do
   end
 
   describe "with a settled transfer from another organization", :own_roles do
-    let(:sender) { create(:event) }
-    let(:transfer) { create(:disbursement, :deposited, source_event: sender, event:, amount: 100_00) }
+    let_it_be(:sender) { create(:event) }
+    let_it_be(:transfer) { create(:disbursement, :deposited, source_event: sender, event:, amount: 100_00) }
     let(:income) { on_transfer_side(create(:canonical_transaction, event:, amount_cents: 100_00), transfer.incoming_disbursement) }
     let(:outgoing) { on_transfer_side(create(:canonical_transaction, event: sender, amount_cents: -100_00, category_slug: "internal-transfer"), transfer.outgoing_disbursement) }
 

@@ -12,6 +12,8 @@ RSpec.describe "Authorization matrix: v4 API", type: :request do
 
   def hcb_code_in(event) = create(:canonical_pending_transaction, event:, amount_cents: -1000).local_hcb_code
 
+  funded = -> { authz_org(:with_positive_balance) }
+
   # The endpoint's matrix with a plain token, then staff with an admin token.
   define_singleton_method(:v4_matrix) do |authorizes:, org: nil, admin_scopes: "read admin:read", &request|
     role_matrix(interface: :v4, allowed: org_members, org:, authorizes:) do |user, event|
@@ -43,31 +45,35 @@ RSpec.describe "Authorization matrix: v4 API", type: :request do
   end
 
   describe "GET /card_grants/:id" do
-    v4_matrix(org: -> { authz_org(:with_positive_balance) }, authorizes: ->(_event) { [:show?, @card_grant] }) do |event, headers|
-      @card_grant = create(:card_grant, event:)
-      get api_v4_card_grant_path(@card_grant.public_id), headers:
+    let_it_be_on_org(:card_grant, org: funded) { |event| create(:card_grant, event:) }
+
+    v4_matrix(org: funded, authorizes: ->(_event) { [:show?, card_grant] }) do |_event, headers|
+      get api_v4_card_grant_path(card_grant.public_id), headers:
     end
   end
 
   describe "GET /card_grants/:id/transactions" do
-    v4_matrix(org: -> { authz_org(:with_positive_balance) }, authorizes: ->(_event) { [:transactions?, @card_grant] }) do |event, headers|
-      @card_grant = create(:card_grant, event:)
-      get transactions_api_v4_card_grant_path(@card_grant.public_id), headers:
+    let_it_be_on_org(:card_grant, org: funded) { |event| create(:card_grant, event:) }
+
+    v4_matrix(org: funded, authorizes: ->(_event) { [:transactions?, card_grant] }) do |_event, headers|
+      get transactions_api_v4_card_grant_path(card_grant.public_id), headers:
     end
   end
 
   describe "GET /organizations/:id/transactions/:id/comments" do
+    let_it_be_on_org(:hcb_code) { |event| hcb_code_in(event) }
+
     # CommentsController scopes admin tokens to comments.
-    v4_matrix(admin_scopes: "read admin:comments:read", authorizes: ->(_event) { [:show?, @hcb_code] }) do |event, headers|
-      @hcb_code = hcb_code_in(event)
-      get api_v4_event_transaction_comments_path(event, @hcb_code.public_id), headers:
+    v4_matrix(admin_scopes: "read admin:comments:read", authorizes: ->(_event) { [:show?, hcb_code] }) do |event, headers|
+      get api_v4_event_transaction_comments_path(event, hcb_code.public_id), headers:
     end
   end
 
   describe "GET /organizations/:id/transactions/:id/receipts" do
-    v4_matrix(authorizes: ->(_event) { [:show?, @hcb_code] }) do |event, headers|
-      @hcb_code = hcb_code_in(event)
-      get api_v4_event_transaction_receipts_path(event, @hcb_code.public_id), headers:
+    let_it_be_on_org(:hcb_code) { |event| hcb_code_in(event) }
+
+    v4_matrix(authorizes: ->(_event) { [:show?, hcb_code] }) do |event, headers|
+      get api_v4_event_transaction_receipts_path(event, hcb_code.public_id), headers:
     end
   end
 
@@ -98,16 +104,18 @@ RSpec.describe "Authorization matrix: v4 API", type: :request do
     end
 
     describe "GET /card_grants/:id" do
-      role_matrix(interface: :v4, allowed: org_members, org: transparent, authorizes: ->(_event) { [:show?, @card_grant] }) do |user, event|
-        @card_grant = create(:card_grant, event:)
-        get api_v4_card_grant_path(@card_grant.public_id), headers: authz_v4_headers(user)
+      let_it_be_on_org(:card_grant, org: transparent) { |event| create(:card_grant, event:) }
+
+      role_matrix(interface: :v4, allowed: org_members, org: transparent, authorizes: ->(_event) { [:show?, card_grant] }) do |user, _event|
+        get api_v4_card_grant_path(card_grant.public_id), headers: authz_v4_headers(user)
       end
     end
 
     describe "GET /organizations/:id/transactions/:id/comments" do
-      role_matrix(interface: :v4, allowed: org_members, org: transparent, authorizes: ->(_event) { [:show?, @hcb_code] }) do |user, event|
-        @hcb_code = hcb_code_in(event)
-        get api_v4_event_transaction_comments_path(event, @hcb_code.public_id), headers: authz_v4_headers(user)
+      let_it_be_on_org(:hcb_code, org: transparent) { |event| hcb_code_in(event) }
+
+      role_matrix(interface: :v4, allowed: org_members, org: transparent, authorizes: ->(_event) { [:show?, hcb_code] }) do |user, event|
+        get api_v4_event_transaction_comments_path(event, hcb_code.public_id), headers: authz_v4_headers(user)
       end
     end
   end

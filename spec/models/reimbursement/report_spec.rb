@@ -57,7 +57,7 @@ RSpec.describe Reimbursement::Report, type: :model do
   end
 
   describe ".search" do
-    let!(:report) do
+    let_it_be(:report) do
       user = create(:user, full_name: "Orpheus Dinosaur", email: "orpheus@hackclub.com")
       create(:reimbursement_report, user:, name: "Sticker printing")
     end
@@ -81,7 +81,7 @@ RSpec.describe Reimbursement::Report, type: :model do
   end
 
   describe "payout method association" do
-    let(:user) { create(:user) }
+    let_it_be(:user) { create(:user) }
 
     describe "setting the payout method on create" do
       it "sets the user's default payout method on the report" do
@@ -123,7 +123,7 @@ RSpec.describe Reimbursement::Report, type: :model do
   end
 
   describe "#retryable?" do
-    let(:user) { create(:user) }
+    let_it_be(:user) { create(:user) }
 
     before do
       create(:event, :with_positive_balance, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING)
@@ -169,7 +169,7 @@ RSpec.describe Reimbursement::Report, type: :model do
   end
 
   describe "submitting" do
-    let(:user) { create(:user) }
+    let_it_be(:user) { create(:user) }
     let(:report) do
       user.personal_legal_entity.payout_methods.create!(default: true, details: build_ach)
       create(:reimbursement_report, user:)
@@ -231,8 +231,8 @@ RSpec.describe Reimbursement::Report, type: :model do
   end
 
   describe "with an incomplete payout method" do
-    let(:user) { create(:user) }
-    let(:payout_method) do
+    let_it_be(:user) { create(:user) }
+    let_it_be(:payout_method) do
       user.personal_legal_entity.payout_methods.create!(default: true, details: create(:wise_transfer_payout_method_details)).tap do |pm|
         pm.details.update!(recipient_birthday: nil)
         pm.details.reload
@@ -334,9 +334,9 @@ RSpec.describe Reimbursement::Report, type: :model do
     end
   end
   describe "#convert_to_wise_transfer!" do
-    let(:user) { create(:user) }
-    let(:event) { create(:event, :with_positive_balance) }
-    let(:report) do
+    let_it_be(:user) { create(:user) }
+    let_it_be(:event) { create(:event, :with_positive_balance) }
+    let_it_be(:report) do
       user.personal_legal_entity.payout_methods.create!(
         default: true,
         details: LegalEntity::PayoutMethod::WiseTransfer.new(
@@ -388,8 +388,8 @@ RSpec.describe Reimbursement::Report, type: :model do
   end
 
   describe "activity tracking" do
-    let(:user) { create(:user) }
-    let(:event) { create(:event, :with_positive_balance, organizers: [user]) }
+    let_it_be(:user) { create(:user) }
+    let_it_be(:event) { create(:event, :with_positive_balance, organizers: [user]) }
     let(:report) do
       user.personal_legal_entity.payout_methods.create!(default: true, details: build_ach)
       create(:reimbursement_report, user:, event:)

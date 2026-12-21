@@ -7,6 +7,7 @@ require "rails_helper"
 RSpec.describe "Authorization matrix: web pages", type: :request do
   org_members = %i[reader member manager parent_reader parent_member parent_manager auditor admin]
   org_not_found = "We couldn’t find that organization!"
+  funded = -> { authz_org(:with_positive_balance) }
 
   {
     "GET /:id"                   => [:show?, ->(event) { get event_path(event) }, org_not_found],
@@ -35,7 +36,7 @@ RSpec.describe "Authorization matrix: web pages", type: :request do
 
   describe "GET /:id/payments" do
     role_matrix(interface: :web, allowed: org_members,
-                org: -> { authz_org.tap { Flipper.enable(:payments_contractors_refresh_2026_06_26, it) } },
+                org_flags: ->(event) { Flipper.enable(:payments_contractors_refresh_2026_06_26, event) },
                 authorizes: ->(event) { [:payments?, event] }) do |_user, event|
       get event_payments_path(event)
     end
@@ -50,24 +51,30 @@ RSpec.describe "Authorization matrix: web pages", type: :request do
   end
 
   describe "GET /grants/:id" do
-    role_matrix(interface: :web, allowed: org_members, org: -> { authz_org(:with_positive_balance) },
-                authorizes: ->(_event) { [:show?, @card_grant] }) do |_user, event|
-      get card_grant_path(@card_grant = create(:card_grant, event:))
+    let_it_be_on_org(:card_grant, org: funded) { |event| create(:card_grant, event:) }
+
+    role_matrix(interface: :web, allowed: org_members, org: funded,
+                authorizes: ->(_event) { [:show?, card_grant] }) do |_user, _event|
+      get card_grant_path(card_grant)
     end
   end
 
   describe "GET /grants/:id/spending" do
+    let_it_be_on_org(:card_grant, org: funded) { |event| create(:card_grant, event:) }
+
     # Allowed viewers who aren't the grantee are sent on to the grant page.
-    role_matrix(interface: :web, allowed: org_members, org: -> { authz_org(:with_positive_balance) },
+    role_matrix(interface: :web, allowed: org_members, org: funded,
                 allowed_redirect: /\A\/grants\/[^\/]+\z/,
-                authorizes: ->(_event) { [:spending?, @card_grant] }) do |_user, event|
-      get spending_card_grant_path(@card_grant = create(:card_grant, event:))
+                authorizes: ->(_event) { [:spending?, card_grant] }) do |_user, _event|
+      get spending_card_grant_path(card_grant)
     end
   end
 
   describe "GET /hcb/:id" do
-    role_matrix(interface: :web, allowed: org_members, authorizes: ->(_event) { [:show?, @hcb_code] }) do |_user, event|
-      get hcb_code_path(@hcb_code = create(:canonical_pending_transaction, event:, amount_cents: -1000).local_hcb_code)
+    let_it_be_on_org(:hcb_code) { |event| create(:canonical_pending_transaction, event:, amount_cents: -1000).local_hcb_code }
+
+    role_matrix(interface: :web, allowed: org_members, authorizes: ->(_event) { [:show?, hcb_code] }) do |_user, _event|
+      get hcb_code_path(hcb_code)
     end
   end
 
@@ -105,16 +112,20 @@ RSpec.describe "Authorization matrix: web pages", type: :request do
     end
 
     describe "GET /grants/:id" do
+      let_it_be_on_org(:card_grant, org: transparent) { |event| create(:card_grant, event:) }
+
       role_matrix(interface: :web, allowed: org_members, org: transparent,
-                  authorizes: ->(_event) { [:show?, @card_grant] }) do |_user, event|
-        get card_grant_path(@card_grant = create(:card_grant, event:))
+                  authorizes: ->(_event) { [:show?, card_grant] }) do |_user, _event|
+        get card_grant_path(card_grant)
       end
     end
 
     describe "GET /hcb/:id" do
+      let_it_be_on_org(:hcb_code, org: transparent) { |event| create(:canonical_pending_transaction, event:, amount_cents: -1000).local_hcb_code }
+
       role_matrix(interface: :web, allowed: org_members, org: transparent,
-                  authorizes: ->(_event) { [:show?, @hcb_code] }) do |_user, event|
-        get hcb_code_path(@hcb_code = create(:canonical_pending_transaction, event:, amount_cents: -1000).local_hcb_code)
+                  authorizes: ->(_event) { [:show?, hcb_code] }) do |_user, _event|
+        get hcb_code_path(hcb_code)
       end
     end
 

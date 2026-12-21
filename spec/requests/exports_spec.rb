@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "Transaction exports", type: :request do
-  let(:event) { create(:event, is_public: true) }
+  let_it_be(:event) { create(:event, is_public: true) }
   let(:last_month) { Date.today.prev_month.beginning_of_month.to_s }
 
   describe "GET /exports/:event.pdf" do
@@ -47,8 +47,8 @@ RSpec.describe "Transaction exports", type: :request do
 
   describe "GET /exports/:event.csv" do
     describe "when the export is too large and must be emailed" do
-      let(:organizer) { create(:user) }
-      let(:private_event) { create(:event, is_public: false, organizers: [organizer]) }
+      let_it_be(:organizer) { create(:user) }
+      let_it_be(:private_event) { create(:event, is_public: false, organizers: [organizer]) }
       let(:attacker_email) { "attacker@evil.test" }
 
       def sign_in_with(session)

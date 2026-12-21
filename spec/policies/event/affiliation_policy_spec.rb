@@ -18,7 +18,7 @@ RSpec.describe Event::AffiliationPolicy, type: :policy do
   end
 
   describe "an application's affiliations" do
-    let(:application) { create(:event_application) }
+    let_it_be(:application) { create(:event_application) }
 
     it "are the applicant's and staff's" do
       affiliation = Event::Affiliation.new(affiliable: application)

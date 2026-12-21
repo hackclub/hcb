@@ -175,8 +175,9 @@ RSpec.describe WiresController do
   describe "track" do
     render_views
 
-    let(:uetr) { "eb6305c9-1f7f-49de-aed0-16487c27b42d" }
-    let!(:wire) do
+    let_it_be(:uetr) { "eb6305c9-1f7f-49de-aed0-16487c27b42d" }
+    # Built once with its bank's country stubbed, as at creation, and found again per example.
+    let_it_be(:wire) do
       stub_request(:get, "https://api.column.com/institutions/DEUTDEDB")
         .to_return_json(status: 200, body: { country_code: "DE" })
       create(:wire, :approved, event: create(:event, :with_positive_balance), column_id: "iwire_123", uetr:)
@@ -235,7 +236,7 @@ RSpec.describe WiresController do
   end
 
   context "as a non-admin auditor" do
-    let(:wire) do
+    let_it_be(:wire) do
       stub_request(:get, "https://api.column.com/institutions/DEUTDEDB")
         .to_return_json(status: 200, body: { country_code: "DE" })
       create(:wire, :pending, event: create(:event, :with_positive_balance))

@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe LegalEntity::PayoutMethod, type: :model do
-  let(:legal_entity) { create(:legal_entity) }
+  let_it_be(:legal_entity) { create(:legal_entity) }
 
   def build_ach
     LegalEntity::PayoutMethod::AchTransfer.create!(account_number: "12345678", routing_number: "021000021")
@@ -110,7 +110,7 @@ RSpec.describe LegalEntity::PayoutMethod, type: :model do
   end
 
   describe "#create_transfer (key remapping / consolidation)" do
-    let(:event) { create(:event) }
+    let_it_be(:event) { create(:event) }
     let(:user)  { create(:user) }
 
     let(:attrs) do
@@ -307,7 +307,7 @@ RSpec.describe LegalEntity::PayoutMethod, type: :model do
   end
 
   describe "#locked_by_processing_reimbursement_report?" do
-    let(:user) { create(:user) }
+    let_it_be(:user) { create(:user) }
 
     def method_with_report_in(state)
       pm = user.personal_legal_entity.payout_methods.create!(default: false, details: build_ach)
@@ -334,7 +334,7 @@ RSpec.describe LegalEntity::PayoutMethod, type: :model do
   end
 
   describe "#locked_reimbursement_reports" do
-    let(:user) { create(:user) }
+    let_it_be(:user) { create(:user) }
     let(:pm) { user.personal_legal_entity.payout_methods.create!(default: false, details: build_ach) }
 
     def report_in(state)

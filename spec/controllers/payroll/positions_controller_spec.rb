@@ -5,8 +5,8 @@ require "rails_helper"
 RSpec.describe Payroll::PositionsController do
   include SessionSupport
 
-  let(:user) { create(:user) }
-  let(:event) { create(:event, organizers: [user]) }
+  let_it_be(:user) { create(:user) }
+  let_it_be(:event) { create(:event, organizers: [user]) }
   let(:payee) { create(:payee, event:) }
 
   before do
@@ -257,7 +257,7 @@ RSpec.describe Payroll::PositionsController do
 
   # These routes aren't nested under an event, so the position's own event must gate access.
   context "when the position belongs to an organization the user isn't part of" do
-    let(:position) { create(:payroll_position, rate_cents: 2500) }
+    let_it_be(:position) { create(:payroll_position, rate_cents: 2500) }
 
     before { Flipper.enable(:payments_contractors_refresh_2026_06_26, position.event) }
 

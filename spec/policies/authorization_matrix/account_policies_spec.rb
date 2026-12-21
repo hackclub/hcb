@@ -28,10 +28,14 @@ module AccountPolicyMatrix
     listed = table.keys.flatten
     raise ArgumentError, "table lists rules in except: #{(listed & except).inspect}" if listed.intersect?(except)
 
+    # The org and a user per persona are shared by the file, as in rule_matrix,
+    # and found again in each example. Each example builds its own record.
+    shared_org = authz_shared_org(personas, nil)
+
     personas.each do |persona|
       it "#{name}, #{surface}: #{persona.to_s.tr("_", " ")}" do
-        event = authz_org
-        user = authz_user(persona, event)
+        event = public_send(shared_org)
+        user = authz_shared_user(shared_org, persona)
         built = instance_exec(event, user, &record)
         asked = (account_policy_rules | rules | listed) - except
         expected = table.select { |_rules, who| who.include?(persona) }.keys.flatten

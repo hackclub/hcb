@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe "Users::FirstController#verify_email", type: :request do
-  let(:unverified_user) { create(:user, verified: false, creation_method: :first_robotics_form) }
-  let(:unverified_session) { create(:user_session, user: unverified_user, verified: false) }
+  let_it_be(:unverified_user) { create(:user, verified: false, creation_method: :first_robotics_form) }
+  let_it_be(:unverified_session) { create(:user_session, user: unverified_user, verified: false) }
 
   describe "GET /first/verify_email" do
     before do
@@ -53,8 +53,8 @@ RSpec.describe "Users::FirstController#verify_email", type: :request do
     end
 
     context "for a verified user" do
-      let(:verified_user) { create(:user, verified: true) }
-      let(:verified_session) { create(:user_session, user: verified_user, verified: true) }
+      let_it_be(:verified_user) { create(:user, verified: true) }
+      let_it_be(:verified_session) { create(:user_session, user: verified_user, verified: true) }
 
       before do
         allow_any_instance_of(SessionsHelper).to receive(:find_current_session).and_return(verified_session)

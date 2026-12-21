@@ -7,12 +7,15 @@ require "rails_helper"
 RSpec.describe HcbCodesController, type: :controller do
   include SessionSupport
 
-  let(:event) { create(:event) }
-  let(:hcb_code) { create(:canonical_pending_transaction, event:).local_hcb_code }
-  let(:user) { create(:user) }
+  let_it_be(:event) { create(:event) }
+  let_it_be(:hcb_code) { create(:canonical_pending_transaction, event:).local_hcb_code }
+  let_it_be(:user) { create(:user) }
+
+  before_all do
+    create(:organizer_position, event:, user:, role: :member)
+  end
 
   before do
-    create(:organizer_position, event:, user:, role: :member)
     create_session(user, verified: true)
     create_bin_receipt(user:, suggested_memo: "☕ Coffee from Cafe").update!(receiptable: hcb_code.ledger_item)
   end

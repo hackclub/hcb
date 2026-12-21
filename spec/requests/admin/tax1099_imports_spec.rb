@@ -11,7 +11,7 @@ RSpec.describe "Admin::Tax1099Imports", type: :request do
     Rails.cache = original
   end
 
-  let(:admin) { create(:user, :make_admin) }
+  let_it_be(:admin) { create(:user, :make_admin) }
 
   before do
     admin_session = create(:user_session, user: admin, verified: true, expiration_at: 1.hour.from_now)
@@ -175,8 +175,8 @@ RSpec.describe "Admin::Tax1099Imports", type: :request do
     end
 
     context "when a business payee already has business legal entities" do
-      let(:user) { create(:user, email: "ada@example.com") }
-      let!(:existing) { create(:legal_entity, name: "Engines Co", entity_type: :business, users: [user]) }
+      let_it_be(:user) { create(:user, email: "ada@example.com") }
+      let_it_be(:existing) { create(:legal_entity, name: "Engines Co", entity_type: :business, users: [user]) }
       let(:business_row) do
         row.merge(first_name: "Analytical Engines LLC", last_name: "", tin: "12-3456789",
                   tin_type: "EIN", federal_tax_classification: "Partnership")
@@ -216,7 +216,7 @@ RSpec.describe "Admin::Tax1099Imports", type: :request do
   end
 
   describe "GET /admin/tax1099_imports/legal_entities" do
-    let(:user) { create(:user, email: "ada@example.com") }
+    let_it_be(:user) { create(:user, email: "ada@example.com") }
 
     it "lists the payee's business legal entities for a business row" do
       business = create(:legal_entity, name: "Engines Co", entity_type: :business, users: [user])

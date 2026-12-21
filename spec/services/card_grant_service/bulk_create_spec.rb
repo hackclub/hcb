@@ -4,11 +4,14 @@ require "rails_helper"
 require "csv"
 
 RSpec.describe CardGrantService::BulkCreate do
-  let(:event) { create(:event, :with_positive_balance) }
-  let(:sent_by) { create(:user) }
+  let_it_be(:event) { create(:event, :with_positive_balance) }
+  let_it_be(:sent_by) { create(:user) }
+
+  before_all do
+    create(:organizer_position, :manager, event:, user: sent_by)
+  end
 
   before do
-    create(:organizer_position, :manager, event:, user: sent_by)
     create(:card_grant_setting, event:)
   end
 

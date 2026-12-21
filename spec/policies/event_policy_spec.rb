@@ -4,7 +4,7 @@ require "rails_helper"
 
 RSpec.describe EventPolicy, type: :policy do
   describe "#sub_organizations?" do
-    let(:event) { create(:event, is_public: true) }
+    let_it_be(:event) { create(:event, is_public: true) }
 
     subject { described_class.new(event, user: nil).apply(:sub_organizations?) }
 
@@ -33,12 +33,15 @@ RSpec.describe EventPolicy, type: :policy do
     end
 
     context "as an organizer of an organization whose roster is entirely private" do
-      let(:organizer) { create(:user) }
+      let_it_be(:organizer) { create(:user) }
 
       subject { described_class.new(event, user: organizer).apply(:sub_organizations?) }
 
-      before do
+      before_all do
         create(:organizer_position, user: organizer, event:)
+      end
+
+      before do
         create(:event, parent: event, is_public: false)
       end
 
@@ -47,7 +50,7 @@ RSpec.describe EventPolicy, type: :policy do
   end
 
   describe "#create_sub_organization?" do
-    let(:event) { create(:event) }
+    let_it_be(:event) { create(:event) }
     let(:user) { create(:user) }
 
     subject { described_class.new(event, user: user).apply(:create_sub_organization?) }
@@ -103,7 +106,7 @@ RSpec.describe EventPolicy, type: :policy do
       end
 
       context "as a manager of an ancestor org creating on a subevent" do
-        let(:subevent) { create(:event, parent: event) }
+        let_it_be(:subevent) { create(:event, parent: event) }
 
         subject { described_class.new(subevent, user: user).apply(:create_sub_organization?) }
 
@@ -120,7 +123,7 @@ RSpec.describe EventPolicy, type: :policy do
   end
 
   describe "#ledger?" do
-    let(:event) { create(:event) }
+    let_it_be(:event) { create(:event) }
     let(:user) { create(:user) }
 
     subject { described_class.new(event, user: user).apply(:ledger?) }
@@ -135,7 +138,7 @@ RSpec.describe EventPolicy, type: :policy do
   end
 
   describe "#edit?" do
-    let(:event) { create(:event) }
+    let_it_be(:event) { create(:event) }
     let(:user) { create(:user) }
 
     subject { described_class.new(event, user: user).apply(:edit?) }
@@ -170,7 +173,7 @@ RSpec.describe EventPolicy, type: :policy do
   end
 
   describe "#account_number?" do
-    let(:event) { create(:event) }
+    let_it_be(:event) { create(:event) }
     let(:user) { create(:user) }
 
     subject { described_class.new(event, user: user).apply(:account_number?) }

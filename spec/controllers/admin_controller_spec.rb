@@ -88,9 +88,9 @@ RSpec.describe AdminController do
   end
 
   describe "#set_event" do
-    let(:admin) { create(:user, :make_admin) }
-    let(:event) { create(:event) }
-    let(:canonical_transaction) { create(:canonical_transaction) }
+    let_it_be(:admin) { create(:user, :make_admin) }
+    let_it_be(:event) { create(:event) }
+    let_it_be(:canonical_transaction) { create(:canonical_transaction) }
     let(:ledger_with_popover) { ledger_admin_index_url(exclude_top_ups: 1, popover: transaction_admin_path(canonical_transaction)) }
 
     before { create_session(admin, verified: true) }
