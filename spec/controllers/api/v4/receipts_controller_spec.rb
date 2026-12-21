@@ -35,4 +35,26 @@ RSpec.describe Api::V4::ReceiptsController do
       expect(Receipt.sole).to have_attributes(user:, receiptable: nil)
     end
   end
+
+  describe "#destroy" do
+    def receipt_activities = PublicActivity::Activity.where("key LIKE 'receipt.%'")
+
+    it "logs one receipt.destroy on the transaction's ledger item" do
+      ledger_item = create(:canonical_pending_transaction, event:).local_hcb_code.reload.ledger_item
+      receipt = create_bin_receipt(user:)
+      receipt.update!(receiptable: ledger_item)
+
+      delete :destroy, params: { id: receipt.public_id, format: :json }
+
+      expect(response).to have_http_status(:ok), response.body
+      expect(receipt_activities.sole).to have_attributes(key: "receipt.destroy", trackable: ledger_item, owner: user, event_id: event.id)
+    end
+
+    it "logs nothing for a receipt in the bin" do
+      receipt = create_bin_receipt(user:)
+
+      expect { delete :destroy, params: { id: receipt.public_id, format: :json } }.not_to change(receipt_activities, :count)
+      expect(response).to have_http_status(:ok), response.body
+    end
+  end
 end
