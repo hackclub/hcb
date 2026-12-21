@@ -33,8 +33,8 @@ RSpec.describe "Donations", type: :request do
       expect(response).to have_http_status(:ok)
       body = response.body
       expect(body).to include("Continue →")
-      expect(body).to include("Other ways to give")
-      expect(body.index("Continue →")).to be < body.index("Other ways to give")
+      expect(body).to include("More ways to give")
+      expect(body.index("Continue →")).to be < body.index("More ways to give")
     end
 
     it "is not found when the donation page is disabled" do

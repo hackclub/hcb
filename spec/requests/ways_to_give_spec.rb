@@ -24,7 +24,7 @@ RSpec.describe "Ways to give", type: :request do
       get start_donation_donations_path(event)
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include("Other ways to give")
+      expect(response.body).to include("More ways to give")
       expect(response.body).to include("The Hack Foundation")
       expect(response.body).to include("Benevity")
       expect(response.body).not_to include("111122223333")
@@ -37,7 +37,7 @@ RSpec.describe "Ways to give", type: :request do
       get start_donation_donations_path(event)
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).not_to include("Other ways to give")
+      expect(response.body).not_to include("More ways to give")
     end
 
     it "leaves them out for an organization the flag isn't enabled for" do
@@ -46,7 +46,7 @@ RSpec.describe "Ways to give", type: :request do
       get start_donation_donations_path(other_event)
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).not_to include("Other ways to give")
+      expect(response.body).not_to include("More ways to give")
     end
 
     it "leaves them out for a Playground Mode organization" do
@@ -55,7 +55,7 @@ RSpec.describe "Ways to give", type: :request do
       get start_donation_donations_path(event)
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).not_to include("Other ways to give")
+      expect(response.body).not_to include("More ways to give")
     end
 
     %w[rejected pending unapproved].each do |state|
@@ -65,7 +65,7 @@ RSpec.describe "Ways to give", type: :request do
         get start_donation_donations_path(event)
 
         expect(response).to have_http_status(:ok)
-        expect(response.body).not_to include("Other ways to give")
+        expect(response.body).not_to include("More ways to give")
       end
     end
 

@@ -9,10 +9,16 @@
 
 <% if others.any? %>
   <%# Under the form, it's pulled up into the form card's bottom margin so it reads as part of the form %>
-  <div class="<%= attached ? "-mt-4" : "mt-4" %> px-5 text-center" data-behavior="hide_iframe">
-    <p class="muted text-base font-medium mt-0 mb-3">Other ways to give</p>
+  <div class="<%= attached ? "-mt-4" : "mt-4" %> px-5" data-behavior="hide_iframe">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-3">
+      <div>
+        <p class="muted text-base font-medium m-0">More ways to give</p>
+        <p class="muted text-sm m-0 mt-1">Checks, bank transfers, invoices, and more.</p>
+      </div>
+      <button type="button" class="btn bordered w-full sm:w-auto" data-modal="ways_to_give" data-panel="ways_to_give_panel_<%= others.first[:key] %>">View options</button>
+    </div>
     <%# On phones, three to a row (or all four), so five wrap 3 + 2 rather than leave one on its own %>
-    <div class="flex flex-wrap justify-center gap-y-3 sm:gap-x-4">
+    <div class="flex flex-wrap justify-center gap-y-3 sm:gap-x-4" role="group" aria-label="More ways to give">
       <% others.each do |way| %>
         <button type="button" class="group <%= others.size == 4 ? "w-1/4" : "w-1/3" %> sm:w-20 flex flex-col items-center gap-2 bg-transparent border-0 p-0 cursor-pointer font-sans text-xs <%= quiet %>" data-modal="ways_to_give" data-panel="ways_to_give_panel_<%= way[:key] %>">
           <span class="inline-flex items-center justify-center w-12 h-12 rounded-full transition-transform group-hover:scale-110 <%= way[:tint] %>"><%= inline_icon way[:icon], size: 28 %></span>
@@ -29,15 +35,15 @@
        tabs_default_tab_value: "ways_to_give_panel_#{others.first[:key]}", tabs_hidden_class: "invisible",
        ways_to_give_open_value: params[:ways_to_give].present?,
      } %>
-  <%= modal "Other ways to give", id: "ways_to_give", size: :wide, data: do %>
+  <%= modal "Ways to give", id: "ways_to_give", size: :wide, data: do %>
     <div class="sm:grid sm:grid-cols-[13rem_minmax(0,1fr)] sm:gap-4">
-      <div class="flex sm:flex-col gap-0.5 sm:gap-1 mb-3 sm:mb-0" role="tablist" aria-label="Ways to give" data-ways-to-give-target="tablist">
+      <div class="flex sm:flex-col gap-1 mb-3 sm:mb-0 overflow-x-auto sm:overflow-visible pb-1 sm:pb-0" role="tablist" aria-label="Ways to give" data-ways-to-give-target="tablist">
         <% others.each_with_index do |way, i| %>
           <button type="button" role="tab" id="ways_to_give_tab_<%= way[:key] %>" aria-controls="ways_to_give_panel_<%= way[:key] %>" aria-selected="<%= i.zero? %>" tabindex="<%= i.zero? ? 0 : -1 %>"
-                  class="group flex-1 min-w-0 sm:flex-none flex flex-col sm:flex-row items-center gap-1 sm:gap-3 px-0.5 py-2 sm:p-2 rounded-lg border-0 bg-transparent cursor-pointer font-sans font-bold text-[11px] leading-tight break-words sm:text-base sm:text-left <%= quiet %> aria-selected:!bg-white aria-selected:text-black aria-selected:shadow-border-sm dark:aria-selected:!bg-darkless dark:aria-selected:text-white"
+                  class="group flex-none w-24 sm:w-auto sm:flex-1 min-w-0 flex flex-col sm:flex-row items-center gap-1 sm:gap-3 px-2 py-2 rounded-lg border-0 bg-transparent cursor-pointer font-sans font-medium text-xs leading-tight break-words sm:text-sm sm:text-left <%= quiet %> hover:bg-white/60 dark:hover:bg-darkless/60 aria-selected:!bg-white aria-selected:text-black aria-selected:shadow-border-sm dark:aria-selected:!bg-darkless dark:aria-selected:text-white"
                   style="--way: <%= way[:hex] %>"
                   data-tabs-target="btn" data-action="tabs#select keydown->tabs#move">
-            <span class="inline-flex items-center justify-center w-9 h-9 shrink-0 rounded-full <%= way[:tint] %> group-aria-selected:bg-[color:var(--way)] group-aria-selected:text-white"><%= inline_icon way[:icon], size: 22 %></span>
+            <span class="inline-flex items-center justify-center w-8 h-8 shrink-0 rounded-full <%= way[:tint] %> group-aria-selected:bg-[color:var(--way)] group-aria-selected:text-white"><%= inline_icon way[:icon], size: 20 %></span>
             <%= way[:label] %>
           </button>
         <% end %>

@@ -143,8 +143,8 @@ module DonationsHelper
     if event.plan.invoices_enabled?
       ways << {
         key: :invoice, icon: "payment-docs", tint: "bg-blue/10 text-blue", hex: "#338eda",
-        label: "Invoice",
-        title: "Invoice",
+        label: "Request invoice",
+        title: "Request an invoice",
         body: "For companies and sponsors. Ask #{event.name} to send you an invoice, which can be paid by card, ACH, or wire.",
         help: { label: "More about invoices", url: "https://help.hcb.hackclub.com/en/articles/15409995-what-are-invoices-and-how-do-i-send-one" },
       }

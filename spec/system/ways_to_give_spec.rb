@@ -39,8 +39,8 @@ RSpec.describe "Other ways to give", type: :system do
       # The button for another way opens it on that one, not the one it was left on
       find("#ways_to_give [data-modal-close]").click
       expect(page).to have_no_css("dialog#ways_to_give[open]")
-      click_on "Invoice"
-      expect(page).to have_css(selected_tab, text: "Invoice", count: 1)
+      click_on "Request invoice"
+      expect(page).to have_css(selected_tab, text: "Request invoice", count: 1)
       expect(page).to have_css("#ways_to_give_panel_invoice")
     end
 

@@ -1,7 +1,7 @@
 import { Controller } from '@hotwired/stimulus'
 import { openModal } from '../modal'
 
-// The "Other ways to give" modal on the donation page. Its tabs are the `tabs`
+// The "Ways to give" modal on the donation page. Its tabs are the `tabs`
 // controller's; this opens the modal, and on the right one.
 export default class extends Controller {
   static targets = ['tablist']
