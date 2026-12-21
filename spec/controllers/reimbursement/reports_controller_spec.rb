@@ -164,9 +164,9 @@ RSpec.describe Reimbursement::ReportsController do
     end
 
     context "when the submitter's payout method is missing a date of birth" do
-      let(:creator) { create(:user, full_name: "Fiona Hackworth") }
-      let(:event) { create(:event) }
-      let(:report) do
+      let_it_be(:creator) { create(:user, full_name: "Fiona Hackworth") }
+      let_it_be(:event) { create(:event) }
+      let_it_be(:report) do
         payout_method = creator.personal_legal_entity.payout_methods.create!(default: true, details: create(:wise_transfer_payout_method_details))
         payout_method.details.update!(recipient_birthday: nil)
         create(:reimbursement_report, user: creator, event:, aasm_state: :reimbursement_requested, legal_entity_payout_method: payout_method, currency: "GBP").tap do |report|
@@ -996,8 +996,8 @@ RSpec.describe Reimbursement::ReportsController do
   end
 
   describe "paying out a report whose payout method is missing a date of birth" do
-    let(:creator) { create(:user, full_name: "Fiona Hackworth") }
-    let(:report) do
+    let_it_be(:creator) { create(:user, full_name: "Fiona Hackworth") }
+    let_it_be(:report) do
       payout_method = creator.personal_legal_entity.payout_methods.create!(default: true, details: create(:wise_transfer_payout_method_details))
       payout_method.details.update!(recipient_birthday: nil)
       create(:reimbursement_report, user: creator, event: create(:event), aasm_state: :reimbursement_requested, legal_entity_payout_method: payout_method, currency: "GBP").tap do |report|
@@ -1301,8 +1301,8 @@ RSpec.describe Reimbursement::ReportsController do
         Nokogiri::HTML5(response.body).css("dialog#edit input[name^='reimbursement_report'], dialog#edit select")
       end
 
-      let(:event) { create(:event, :card_grant_event, :with_positive_balance) }
-      let(:manager) { create(:user) }
+      let_it_be(:event) { create(:event, :card_grant_event, :with_positive_balance) }
+      let_it_be(:manager) { create(:user) }
       let(:report) { create(:reimbursement_report, user: create(:user), event:, aasm_state: :reimbursed, reviewer: manager, maximum_amount_cents: 500_00) }
 
       before do
@@ -1396,8 +1396,8 @@ RSpec.describe Reimbursement::ReportsController do
   end
 
   describe "#update maximum amount and reviewer" do
-    let(:event) { create(:event, :card_grant_event, :with_positive_balance) }
-    let(:reviewer) { create(:user).tap { |user| create(:organizer_position, user:, event:, role: :manager) } }
+    let_it_be(:event) { create(:event, :card_grant_event, :with_positive_balance) }
+    let_it_be(:reviewer) { create(:user).tap { |user| create(:organizer_position, user:, event:, role: :manager) } }
 
     def submit_maximum_amount_and_reviewer(actor, report)
       create_session(actor, verified: true)
@@ -1537,7 +1537,7 @@ RSpec.describe Reimbursement::ReportsController do
   describe "maximum amount and reviewer fields on the edit form" do
     render_views
 
-    let(:event) { create(:event, :card_grant_event, :with_positive_balance) }
+    let_it_be(:event) { create(:event, :card_grant_event, :with_positive_balance) }
 
     def maximum_amount_field?
       Nokogiri::HTML5(response.body).at_css("input[name='reimbursement_report[maximum_amount]']").present?

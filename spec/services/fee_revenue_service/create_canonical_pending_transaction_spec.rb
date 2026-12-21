@@ -5,9 +5,9 @@ require "rails_helper"
 RSpec.describe FeeRevenueService::CreateCanonicalPendingTransaction, type: :service do
   # The pending transaction is mapped to the Hack Club Bank event, which must
   # exist for the service to succeed.
-  let!(:hack_club_bank) { create(:event, id: EventMappingEngine::EventIds::HACK_CLUB_BANK) }
+  let_it_be(:hack_club_bank) { create(:event, id: EventMappingEngine::EventIds::HACK_CLUB_BANK) }
 
-  let(:fee_revenue) do
+  let_it_be(:fee_revenue) do
     create(:fee_revenue,
            amount_cents: 12_34,
            start: Date.current.beginning_of_month,

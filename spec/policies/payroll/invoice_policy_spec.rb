@@ -3,11 +3,11 @@
 require "rails_helper"
 
 RSpec.describe Payroll::InvoicePolicy, type: :policy do
-  let(:organizer) { create(:user) }
-  let(:event) { create(:event, organizers: [organizer]) }
-  let(:legal_entity) { create(:legal_entity) }
-  let(:payee) { create(:payee, event:, legal_entity:) }
-  let(:position) { create(:payroll_position, payee:, aasm_state: :onboarded) }
+  let_it_be(:organizer) { create(:user) }
+  let_it_be(:event) { create(:event, organizers: [organizer]) }
+  let_it_be(:legal_entity) { create(:legal_entity) }
+  let_it_be(:payee) { create(:payee, event:, legal_entity:) }
+  let_it_be(:position) { create(:payroll_position, payee:, aasm_state: :onboarded) }
   let(:invoice) { position.invoices.build }
 
   before do

@@ -19,17 +19,22 @@ RSpec.describe "Authorization matrix: staff-only and own-record endpoints", type
     end
   end
 
+  # Built once on the shared org and found again in each example. Examples
+  # that change them (a category, a fee) roll back after themselves.
+  let_it_be_on_org(:shared_ct) { |event| ct_on(event) }
+  let_it_be_on_org(:shared_cpt) { |event| cpt_on(event) }
+
   describe "GET /canonical_transactions/:id" do
     role_matrix(interface: :web, allowed: team + %i[auditor admin], allowed_redirect: /\A\/deprecated\/transactions\/\d+\z/,
-                authorizes: ->(_event) { [:show?, @ct] }) do |_user, event|
-      get canonical_transaction_path(@ct = ct_on(event))
+                authorizes: ->(_event) { [:show?, @ct] }) do |_user, _event|
+      get canonical_transaction_path(@ct = shared_ct)
     end
   end
 
   describe "POST /canonical_transactions/:id/set_category" do
     role_matrix(interface: :web, allowed: %i[admin], allowed_redirect: /\A\/canonical_transactions\/\d+\z/,
-                authorizes: ->(_event) { [:set_category?, @ct] }) do |user, event|
-      post set_category_canonical_transaction_path(@ct = ct_on(event)), params: { canonical_transaction: { category_slug: "rent" } }
+                authorizes: ->(_event) { [:set_category?, @ct] }) do |user, _event|
+      post set_category_canonical_transaction_path(@ct = shared_ct), params: { canonical_transaction: { category_slug: "rent" } }
 
       expect(@ct.reload.category&.slug).to eq(user&.admin? ? "rent" : nil)
     end
@@ -37,8 +42,10 @@ RSpec.describe "Authorization matrix: staff-only and own-record endpoints", type
 
   # Waiving a fee gives the org HCB's revenue: admins only, not the org's own team.
   describe "POST /canonical_transactions/:id/waive_fee" do
-    role_matrix(interface: :web, allowed: %i[admin], allowed_redirect: /\A\/deprecated\/transactions\/\d+\z/) do |user, event|
-      mapping = mapping_with_fee(event, reason: :revenue)
+    let_it_be_on_org(:revenue_mapping) { |event| mapping_with_fee(event, reason: :revenue) }
+
+    role_matrix(interface: :web, allowed: %i[admin], allowed_redirect: /\A\/deprecated\/transactions\/\d+\z/) do |user, _event|
+      mapping = revenue_mapping
 
       post waive_fee_canonical_transaction_path(mapping.canonical_transaction)
 
@@ -47,8 +54,10 @@ RSpec.describe "Authorization matrix: staff-only and own-record endpoints", type
   end
 
   describe "POST /canonical_transactions/:id/unwaive_fee" do
-    role_matrix(interface: :web, allowed: %i[admin], allowed_redirect: /\A\/deprecated\/transactions\/\d+\z/) do |user, event|
-      mapping = mapping_with_fee(event, reason: :revenue_waived)
+    let_it_be_on_org(:waived_mapping) { |event| mapping_with_fee(event, reason: :revenue_waived) }
+
+    role_matrix(interface: :web, allowed: %i[admin], allowed_redirect: /\A\/deprecated\/transactions\/\d+\z/) do |user, _event|
+      mapping = waived_mapping
 
       post unwaive_fee_canonical_transaction_path(mapping.canonical_transaction)
 
@@ -57,15 +66,15 @@ RSpec.describe "Authorization matrix: staff-only and own-record endpoints", type
   end
 
   describe "GET /canonical_pending_transactions/:id" do
-    role_matrix(interface: :web, allowed: team + %i[auditor admin], authorizes: ->(_event) { [:show?, @cpt] }) do |_user, event|
-      get canonical_pending_transaction_path(@cpt = cpt_on(event))
+    role_matrix(interface: :web, allowed: team + %i[auditor admin], authorizes: ->(_event) { [:show?, @cpt] }) do |_user, _event|
+      get canonical_pending_transaction_path(@cpt = shared_cpt)
     end
   end
 
   describe "POST /canonical_pending_transactions/:id/set_category" do
     role_matrix(interface: :web, allowed: %i[admin], allowed_redirect: /\A\/canonical_pending_transactions\/\d+\z/,
-                authorizes: ->(_event) { [:set_category?, @cpt] }) do |_user, event|
-      post set_category_canonical_pending_transaction_path(@cpt = cpt_on(event)), params: { canonical_pending_transaction: { category_slug: "rent" } }
+                authorizes: ->(_event) { [:set_category?, @cpt] }) do |_user, _event|
+      post set_category_canonical_pending_transaction_path(@cpt = shared_cpt), params: { canonical_pending_transaction: { category_slug: "rent" } }
     end
   end
 

@@ -160,7 +160,7 @@ RSpec.describe HcbCodesController, type: :controller do
 
     describe "\"Repay this\"" do
       let(:event) { create(:event) }
-      let(:user) { create(:user) }
+      let_it_be(:user) { create(:user) }
       let(:expense) { create(:canonical_transaction, event:, amount_cents: -100_00, memo: "Pizza") }
       let(:repay_link) { new_disbursement_path(event_id: event.slug, repaid_ledger_item_id: expense.ledger_item.hashid) }
 
@@ -201,7 +201,7 @@ RSpec.describe HcbCodesController, type: :controller do
       render_views
 
       let(:event) { create(:event) }
-      let(:user) { create(:user) }
+      let_it_be(:user) { create(:user) }
       let(:expense) { create(:canonical_transaction, event:, amount_cents: -100_00, memo: "Pizza") }
       let(:income) { create(:canonical_transaction, event:, amount_cents: 100_00, memo: "Venmo from Sam") }
 
@@ -247,8 +247,8 @@ RSpec.describe HcbCodesController, type: :controller do
   end
 
   describe "Reverse transfer button" do
-    let(:event) { create(:event, :with_positive_balance) }
-    let(:ach_transfer) { create(:ach_transfer, event:, column_id: "acht_original", aasm_state: :deposited) }
+    let_it_be(:event) { create(:event, :with_positive_balance) }
+    let_it_be(:ach_transfer) { create(:ach_transfer, event:, column_id: "acht_original", aasm_state: :deposited) }
 
     before { create(:canonical_pending_transaction, amount_cents: 1000, event:, fronted: true) }
 
@@ -295,8 +295,8 @@ RSpec.describe HcbCodesController, type: :controller do
   end
 
   describe "Process button" do
-    let(:event) { create(:event, :with_positive_balance) }
-    let(:member) { create(:user).tap { |user| create(:organizer_position, user:, event:, role: :manager) } }
+    let_it_be(:event) { create(:event, :with_positive_balance) }
+    let_it_be(:member) { create(:user).tap { |user| create(:organizer_position, user:, event:, role: :manager) } }
 
     shared_examples "a Process button for staff" do
       it "is shown to an auditor" do
@@ -328,7 +328,7 @@ RSpec.describe HcbCodesController, type: :controller do
     end
 
     context "on a wire" do
-      let(:transfer) do
+      let_it_be(:transfer) do
         stub_request(:get, "https://api.column.com/institutions/DEUTDEDB")
           .to_return_json(status: 200, body: { country_code: "DE" })
         create(:wire, :pending, event:, user: member)
@@ -339,7 +339,7 @@ RSpec.describe HcbCodesController, type: :controller do
     end
 
     context "on a PayPal transfer" do
-      let(:transfer) do
+      let_it_be(:transfer) do
         # New PayPal transfers are refused at validation, so save past it to
         # stand in for one created before that.
         PaypalTransfer.new(
@@ -359,12 +359,18 @@ RSpec.describe HcbCodesController, type: :controller do
   end
 
   describe "wire tracking link" do
-    let(:event) { create(:event, :with_positive_balance) }
-    let(:member) { create(:user).tap { |user| create(:organizer_position, user:, event:, role: :reader) } }
-    let(:wire) do
+    let_it_be(:event) { create(:event, :with_positive_balance) }
+    let_it_be(:member) { create(:user).tap { |user| create(:organizer_position, user:, event:, role: :reader) } }
+    let_it_be(:wire) do
       stub_request(:get, "https://api.column.com/institutions/DEUTDEDB")
         .to_return_json(status: 200, body: { country_code: "DE" })
       create(:wire, :approved, event:, user: member, column_id: "iwire_123")
+    end
+
+    # Saving the shared wire looks its bank's country up again.
+    before do
+      stub_request(:get, "https://api.column.com/institutions/DEUTDEDB")
+        .to_return_json(status: 200, body: { country_code: "DE" })
     end
 
     it "lets organizers copy a link that opens the tracking page" do
@@ -390,8 +396,8 @@ RSpec.describe HcbCodesController, type: :controller do
   end
 
   describe "GET #dispute" do
-    let(:event) { create(:event) }
-    let(:member) { create(:user) }
+    let_it_be(:event) { create(:event) }
+    let_it_be(:member) { create(:user) }
 
     before do
       create(:organizer_position, event:, user: member, role: :member)

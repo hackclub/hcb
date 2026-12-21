@@ -109,8 +109,8 @@ RSpec.describe StripeAuthorizationService::Webhook::HandleIssuingAuthorizationRe
     end
 
     context "when user is admin" do
-      let(:user) { create(:user, :make_admin) }
-      let(:stripe_cardholder) { create(:stripe_cardholder, user:) }
+      let_it_be(:user) { create(:user, :make_admin) }
+      let_it_be(:stripe_cardholder) { create(:stripe_cardholder, user:) }
       let(:stripe_card) { create(:stripe_card, :with_stripe_id, event:, stripe_cardholder:) }
 
       it "approves when sufficient funds" do
@@ -169,8 +169,8 @@ RSpec.describe StripeAuthorizationService::Webhook::HandleIssuingAuthorizationRe
     end
 
     context "when user is admin" do
-      let(:user) { create(:user, :make_admin) }
-      let(:stripe_cardholder) { create(:stripe_cardholder, user:) }
+      let_it_be(:user) { create(:user, :make_admin) }
+      let_it_be(:stripe_cardholder) { create(:stripe_cardholder, user:) }
       let(:stripe_card) { create(:stripe_card, :with_stripe_id, event:, stripe_cardholder:) }
 
       it "approves when sufficient funds" do

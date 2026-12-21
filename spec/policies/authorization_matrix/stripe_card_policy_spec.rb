@@ -16,8 +16,14 @@ RSpec.describe StripeCardPolicy, type: :policy do
   end
   frozen = { stripe_status: "inactive", initially_activated: true }
 
+  # A user with no role anywhere, for cards held by someone other than the
+  # viewer; shared by the file and found again in each example.
+  let_it_be(:someone_else) { create(:user) }
+
   describe "a member's card, asked by someone else" do
-    theirs = ->(event) { card.call(event, authz_position_user(event, :member)) }
+    # The member is built once on the shared org; each example builds the card.
+    let_it_be_on_org(:card_member) { |event| authz_position_user(event, :member) }
+    theirs = ->(event) { card.call(event, card_member) }
 
     describe "show?" do
       rule_matrix :show?, record: theirs, web: staff_and_org, v4: org
@@ -90,33 +96,33 @@ RSpec.describe StripeCardPolicy, type: :policy do
     # Holding the card isn't enough to open its page: that takes the org
     # (a grant's card is the exception, below).
     describe "show?" do
-      rule_matrix :show?, record: ->(event, user) { card.call(event, user || create(:user)) }, web: staff_and_org
+      rule_matrix :show?, record: ->(event, user) { card.call(event, user || someone_else) }, web: staff_and_org
     end
 
     describe "shipping?" do
-      rule_matrix :shipping?, record: ->(event, user) { card.call(event, user || create(:user)) }, web: staff_and_org
+      rule_matrix :shipping?, record: ->(event, user) { card.call(event, user || someone_else) }, web: staff_and_org
     end
 
     describe "freeze?" do
-      rule_matrix :freeze?, record: ->(event, user) { card.call(event, user || create(:user)) }, web: members
+      rule_matrix :freeze?, record: ->(event, user) { card.call(event, user || someone_else) }, web: members
     end
 
     describe "activate?" do
-      rule_matrix :activate?, record: ->(event, user) { card.call(event, user || create(:user)) }, web: members
+      rule_matrix :activate?, record: ->(event, user) { card.call(event, user || someone_else) }, web: members
     end
 
     # Having held the card is enough here, whatever became of the org role.
     describe "transactions?" do
-      rule_matrix :transactions?, record: ->(event, user) { card.call(event, user || create(:user)) }, web: signed_in
+      rule_matrix :transactions?, record: ->(event, user) { card.call(event, user || someone_else) }, web: signed_in
     end
 
     describe "ephemeral_keys?" do
-      rule_matrix :ephemeral_keys?, record: ->(event, user) { card.call(event, user || create(:user)) }, web: signed_in, v4: signed_in
+      rule_matrix :ephemeral_keys?, record: ->(event, user) { card.call(event, user || someone_else) }, web: signed_in, v4: signed_in
     end
 
     # Frozen by a manager or staff: defrost? is theirs to answer.
     describe "defrost? when someone else froze it" do
-      rule_matrix :defrost?, record: ->(event, user) { card.call(event, user || create(:user), **frozen, last_frozen_by: create(:user)) },
+      rule_matrix :defrost?, record: ->(event, user) { card.call(event, user || someone_else, **frozen, last_frozen_by: create(:user)) },
                              web: managers + %i[admin], v4: managers
     end
   end
@@ -125,16 +131,16 @@ RSpec.describe StripeCardPolicy, type: :policy do
     frozen_org = -> { authz_org(financially_frozen: true) }
 
     describe "defrost? their own card" do
-      rule_matrix :defrost?, record: ->(event, user) { card.call(event, user || create(:user), **frozen, last_frozen_by: user) }, org: frozen_org, web: []
+      rule_matrix :defrost?, record: ->(event, user) { card.call(event, user || someone_else, **frozen, last_frozen_by: user) }, org: frozen_org, web: []
     end
 
     describe "defrost? with admin tokens" do
-      rule_matrix :defrost?, record: ->(event, user) { card.call(event, user || create(:user), **frozen) }, org: frozen_org,
+      rule_matrix :defrost?, record: ->(event, user) { card.call(event, user || someone_else, **frozen) }, org: frozen_org,
                              v4_scopes: "read write admin:read admin:write", v4: []
     end
 
     describe "activate? their own card" do
-      rule_matrix :activate?, record: ->(event, user) { card.call(event, user || create(:user)) }, org: frozen_org, web: []
+      rule_matrix :activate?, record: ->(event, user) { card.call(event, user || someone_else) }, org: frozen_org, web: []
     end
   end
 
@@ -143,36 +149,36 @@ RSpec.describe StripeCardPolicy, type: :policy do
 
     describe "held by someone else" do
       describe "show?" do
-        rule_matrix :show?, record: ->(event) { grant_card.call(event, create(:user)) }, web: staff_and_org
+        rule_matrix :show?, record: ->(event) { grant_card.call(event, someone_else) }, web: staff_and_org
       end
 
       describe "freeze?" do
-        rule_matrix :freeze?, record: ->(event) { grant_card.call(event, create(:user)) }, web: managers + %i[admin], v4: managers
+        rule_matrix :freeze?, record: ->(event) { grant_card.call(event, someone_else) }, web: managers + %i[admin], v4: managers
       end
 
       describe "defrost?" do
-        rule_matrix :defrost?, record: ->(event) { grant_card.call(event, create(:user), **frozen) }, web: managers + %i[admin]
+        rule_matrix :defrost?, record: ->(event) { grant_card.call(event, someone_else, **frozen) }, web: managers + %i[admin]
       end
     end
 
     # Grantees needn't belong to the org.
     describe "held by the persona" do
       describe "show?" do
-        rule_matrix :show?, record: ->(event, user) { grant_card.call(event, user || create(:user)) }, web: signed_in
+        rule_matrix :show?, record: ->(event, user) { grant_card.call(event, user || someone_else) }, web: signed_in
       end
 
       describe "freeze?" do
-        rule_matrix :freeze?, record: ->(event, user) { grant_card.call(event, user || create(:user)) }, web: signed_in
+        rule_matrix :freeze?, record: ->(event, user) { grant_card.call(event, user || someone_else) }, web: signed_in
       end
 
       # Freezing is as far as a grantee goes: only the org cancels or renames.
       describe "cancel?" do
-        rule_matrix :cancel?, record: ->(event, user) { grant_card.call(event, user || create(:user)) }, web: %i[member manager parent_manager admin]
+        rule_matrix :cancel?, record: ->(event, user) { grant_card.call(event, user || someone_else) }, web: %i[member manager parent_manager admin]
       end
 
       describe "ephemeral_keys? before the pre-authorization is approved" do
         rule_matrix :ephemeral_keys?, web: [], v4: [], record: lambda { |event, user|
-          holder = user || create(:user)
+          holder = user || someone_else
           card.call(event, holder, card_grant: CardGrant.new(event:, user: holder, pre_authorization: CardGrant::PreAuthorization.new))
         }
       end
@@ -182,7 +188,7 @@ RSpec.describe StripeCardPolicy, type: :policy do
   # Event is soft-deleted, so `card.event` is nil once its org is.
   describe "a card whose org was deleted" do
     # Held by a member of the org, and frozen by someone else.
-    let(:orphan) do
+    let_it_be(:orphan) do
       event = create(:event)
       cardholder = create(:stripe_cardholder, user: authz_position_user(event, :member))
       id = create(:stripe_card, :with_stripe_id, event:, stripe_cardholder: cardholder, stripe_status: "inactive", initially_activated: true,

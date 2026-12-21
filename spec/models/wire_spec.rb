@@ -48,7 +48,7 @@ RSpec.describe Wire, type: :model do
   end
 
   describe "ledger" do
-    let(:event) { create(:event, :with_positive_balance) }
+    let_it_be(:event) { create(:event, :with_positive_balance) }
 
     def create_transfer
       # A wire looks up its bank's country from the BIC on Column.
@@ -83,7 +83,7 @@ RSpec.describe Wire, type: :model do
   end
 
   describe ".usd_amount_cents_by_id" do
-    let(:event) { create(:event, :with_positive_balance) }
+    let_it_be(:event) { create(:event, :with_positive_balance) }
 
     before do
       stub_request(:get, /api\.column\.com\/institutions\//)

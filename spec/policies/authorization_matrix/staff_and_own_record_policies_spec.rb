@@ -123,8 +123,8 @@ RSpec.describe Governance::Admin::Transfer::LimitPolicy, type: :policy do
   end
 
   describe "update? for superadmins" do
-    let(:superadmin) { create(:user, access_level: :superadmin) }
-    let(:user_session) { create(:user_session, user: superadmin) }
+    let_it_be(:superadmin) { create(:user, access_level: :superadmin) }
+    let_it_be(:user_session) { create(:user_session, user: superadmin) }
     let(:record) { Governance::Admin::Transfer::Limit.new }
 
     it "allows a superadmin, and edit? follows" do
@@ -159,8 +159,13 @@ RSpec.describe CanonicalTransactionPolicy, type: :policy do
 
   # Reloaded: creating the transaction caches its `event` as nil, before the
   # mapping exists.
-  on_org = ->(event) { create(:canonical_event_mapping, event:).canonical_transaction.reload }
-  on_no_org = ->(_event) { create(:canonical_transaction) }
+  build_on_org = ->(event) { create(:canonical_event_mapping, event:).canonical_transaction.reload }
+  # The matrices only read the transactions: built once on the shared org (and
+  # found again in each example, which also drops that cached nil `event`).
+  let_it_be_on_org(:transaction_on_org) { |event| instance_exec(event, &build_on_org) }
+  let_it_be(:transaction_on_no_org) { create(:canonical_transaction) }
+  on_org = ->(_event) { transaction_on_org }
+  on_no_org = ->(_event) { transaction_on_no_org }
   team = StaffAndOwnRecordMatrix::TEAM
 
   # Direct positions only: the parent org's team and admins who are pretending get nothing.
@@ -196,7 +201,7 @@ RSpec.describe CanonicalTransactionPolicy, type: :policy do
   it "denies someone whose position on the org was removed" do
     event = authz_org
     position = authz_accept(create(:organizer_position, event:, role: :manager))
-    record = instance_exec(event, &on_org)
+    record = instance_exec(event, &build_on_org)
     expect(described_class.new(record, user: position.user).apply(:show?)).to be(true)
 
     position.destroy!
@@ -208,8 +213,12 @@ end
 RSpec.describe CanonicalPendingTransactionPolicy, type: :policy do
   extend StaffAndOwnRecordMatrix
 
-  on_org = ->(event) { create(:canonical_pending_event_mapping, event:).canonical_pending_transaction }
-  on_no_org = ->(_event) { create(:canonical_pending_transaction) }
+  build_on_org = ->(event) { create(:canonical_pending_event_mapping, event:).canonical_pending_transaction }
+  # The matrices only read the transactions: built once on the shared org.
+  let_it_be_on_org(:pending_on_org) { |event| instance_exec(event, &build_on_org) }
+  let_it_be(:pending_on_no_org) { create(:canonical_pending_transaction) }
+  on_org = ->(_event) { pending_on_org }
+  on_no_org = ->(_event) { pending_on_no_org }
   team = StaffAndOwnRecordMatrix::TEAM
 
   describe "show? on the org" do
@@ -229,7 +238,7 @@ RSpec.describe CanonicalPendingTransactionPolicy, type: :policy do
   it "denies someone whose position on the org was removed" do
     event = authz_org
     position = authz_accept(create(:organizer_position, event:, role: :manager))
-    record = instance_exec(event, &on_org)
+    record = instance_exec(event, &build_on_org)
     expect(described_class.new(record, user: position.user).apply(:show?)).to be(true)
 
     position.destroy!

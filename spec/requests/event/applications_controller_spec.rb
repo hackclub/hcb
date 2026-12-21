@@ -133,8 +133,8 @@ RSpec.describe "Event::ApplicationsController", type: :request do
   end
 
   describe "PATCH /applications/:id" do
-    let(:user) { create(:user, verified: true) }
-    let(:application) { create(:event_application, user:) }
+    let_it_be(:user) { create(:user, verified: true) }
+    let_it_be(:application) { create(:event_application, user:) }
 
     before do
       session = create(:user_session, user:, verified: true, expiration_at: 1.hour.from_now)
@@ -171,7 +171,7 @@ RSpec.describe "Event::ApplicationsController", type: :request do
   describe "GET /applications/start" do
     # The URL a visitor lands on after signing in, via the login's return_to.
     context "when signed in" do
-      let(:user) { create(:user, verified: true) }
+      let_it_be(:user) { create(:user, verified: true) }
 
       before do
         session = create(:user_session, user:, verified: true, expiration_at: 1.hour.from_now)
