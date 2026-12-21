@@ -7,6 +7,7 @@ module McpService
   module Server
     TOOLS = [
       Tools::ListOrganizations,
+      Tools::GetOrganization,
       Tools::ListTransactions,
       Tools::ListFilterValues,
       Tools::GetTransaction,
@@ -17,6 +18,7 @@ module McpService
 
     TOOLS_WITH_FILE_UPLOAD = [
       Tools::ListOrganizations,
+      Tools::GetOrganization,
       Tools::ListTransactions,
       Tools::ListFilterValues,
       Tools::GetTransaction,

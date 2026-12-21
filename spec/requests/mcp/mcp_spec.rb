@@ -118,7 +118,7 @@ RSpec.describe "MCP server", type: :request do
   it "lists the tools" do
     names = mcp("tools/list").dig("result", "tools").map { |tool| tool["name"] }
 
-    expect(names).to contain_exactly("list_organizations", "list_transactions", "list_filter_values", "get_transaction", "list_missing_receipts", "upload_receipt", "upload_receipt_from_url")
+    expect(names).to contain_exactly("list_organizations", "get_organization", "list_transactions", "list_filter_values", "get_transaction", "list_missing_receipts", "upload_receipt", "upload_receipt_from_url")
   end
 
   describe "list_organizations" do
@@ -131,6 +131,80 @@ RSpec.describe "MCP server", type: :request do
       expect(result.dig("structuredContent", "organizations")).to contain_exactly(
         hash_including("id" => event.public_id, "name" => "Hack Club HQ", "role" => "manager")
       )
+    end
+  end
+
+  describe "get_organization" do
+    def get_organization(organization_id = event.public_id, **options)
+      call_tool("get_organization", { organization_id: }, **options)
+    end
+
+    it "returns the organization's details and balances" do
+      create_transaction(amount_cents: 5000)
+      create(:organizer_position, event:, role: :reader)
+
+      result = get_organization
+
+      expect(result["isError"]).to be_falsey
+      expect(result["structuredContent"]).to include(
+        "id"                     => event.public_id,
+        "name"                   => "Hack Club HQ",
+        "slug"                   => event.slug,
+        "role"                   => "manager",
+        "balance_cents"          => event.balance_available,
+        "ledger_balance_cents"   => event.ledger.balance_cents,
+        "fees_owed_cents"        => [event.ledger.fronted_fee_balance_cents, 0].max,
+        "pending_incoming_cents" => 0,
+        "pending_outgoing_cents" => 0,
+        "plan"                   => event.plan.label,
+        "fee_percentage"         => (event.revenue_fee * 100).to_f,
+        "member_count"           => 2,
+        "created_at"             => event.created_at.iso8601
+      )
+    end
+
+    it "finds the organization by its slug" do
+      expect(get_organization(event.slug).dig("structuredContent", "id")).to eq(event.public_id)
+    end
+
+    it "shows the parent's ID, without listing sub-organizations to someone who can't see them" do
+      parent = create(:event)
+      event.update!(parent:)
+
+      content = get_organization["structuredContent"]
+
+      expect(content["parent_id"]).to eq(parent.public_id)
+      expect(content).not_to have_key("sub_organizations")
+    end
+
+    it "lists the sub-organizations it isn't hiding" do
+      allow_any_instance_of(Event).to receive(:subevents_enabled?).and_return(true)
+      visible = create(:event, parent: event, name: "Team A")
+      create(:event, parent: event, name: "Hidden team", hidden_at: Time.current)
+
+      subs = get_organization.dig("structuredContent", "sub_organizations")
+
+      expect(subs).to contain_exactly(hash_including("id" => visible.public_id, "name" => "Team A", "parent_id" => event.public_id))
+    end
+
+    it "refuses organizations the user isn't in" do
+      result = get_organization(create(:event).public_id)
+
+      expect(result["isError"]).to be(true)
+      expect(result.dig("content", 0, "text")).to include("permission")
+    end
+
+    it "doesn't give admins their admin access" do
+      user.update!(access_level: :admin)
+
+      expect(get_organization(create(:event).public_id)["isError"]).to be(true)
+    end
+
+    it "says when the organization doesn't exist" do
+      result = get_organization("org_nope")
+
+      expect(result["isError"]).to be(true)
+      expect(result.dig("content", 0, "text")).to include("Not found")
     end
   end
 
