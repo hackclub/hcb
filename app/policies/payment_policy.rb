@@ -1,27 +1,20 @@
 # frozen_string_literal: true
 
+# Callers ask new? and create? about the org, and the rest about a payment.
 class PaymentPolicy < ApplicationPolicy
   def show?
-    return true if user&.auditor?
+    return true if staff?(:read)
     return true if user.present? && record.legal_entity&.users&.exists?(id: user.id)
 
     user.present? && record.event.users.exists?(id: user.id)
   end
 
-  def new?
-    EventPolicy.new(user, record).new_payment?
-  end
+  # `with:` since `allowed_to?` would otherwise ask the org of this policy.
+  def new? = allowed_to?(:new_payment?, record, with: EventPolicy)
+  def create? = allowed_to?(:create_payment?, record, with: EventPolicy)
 
-  def create?
-    EventPolicy.new(user, record).create_payment?
-  end
-
-  def cancel?
-    EventPolicy.new(user, record.event).create_payment?
-  end
-
-  def retry?
-    EventPolicy.new(user, record.event).create_payment?
-  end
+  # `with:` so a deleted org (nil) is still asked, and refused.
+  def cancel? = allowed_to?(:create_payment?, record.event, with: EventPolicy)
+  alias_rule :retry?, to: :cancel?
 
 end

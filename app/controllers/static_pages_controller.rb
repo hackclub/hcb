@@ -3,7 +3,7 @@
 require "net/http"
 
 class StaticPagesController < ApplicationController
-  skip_after_action :verify_authorized # do not force pundit
+  skip_verify_authorized
   skip_before_action :signed_in_user, only: [:index, :mobile, :branding, :roles, :security]
   skip_before_action :redirect_to_onboarding, only: [:mobile, :branding, :roles, :security]
 
@@ -41,9 +41,11 @@ class StaticPagesController < ApplicationController
     @organizer_positions = @service.organizer_positions.not_hidden
     @invites = @service.invites
     @invite_requests = @service.invite_requests
+    @pending_card_grants = @service.pending_card_grants.to_a
+    @activated_card_grants = @service.activated_card_grants.to_a
     @applications = @service.applications
 
-    if auditor_signed_in? && cookies[:admin_activities] == "everyone"
+    if viewing_all_activities?
       @activities = PublicActivity::Activity.all.order(created_at: :desc).preloaded_for_feed.page(params[:page]).per(25)
     else
       @activities = PublicActivity::Activity.for_user(current_user).order(created_at: :desc).preloaded_for_feed.page(params[:page]).per(25)
@@ -55,12 +57,17 @@ class StaticPagesController < ApplicationController
   end
 
   def admin_tools
-    unless auditor_signed_in?
+    unless allowed_to?(:view_home_admin_tools?, :staff)
       redirect_to(root_path, flash: { error: "You are not authorized to visit this page." })
       return
     end
 
-    @transaction_volume = CanonicalTransaction.included_in_stats.sum("abs(amount_cents)")
+    # With the admin redesign, these tools live on the admin homepage.
+    return redirect_to(home_admin_index_path) if Admin::SidebarLayout.enabled_for?(current_user)
+
+    @transaction_volume = Rails.cache.fetch("admin/index/transaction_volume", expires_in: 1.hour) do
+      CanonicalTransaction.included_in_stats.sum("abs(amount_cents)")
+    end
   end
 
   def mobile
@@ -74,12 +81,6 @@ class StaticPagesController < ApplicationController
   end
 
   def branding
-    @logos = [
-      { name: "Original Light", criteria: "For white or light colored backgrounds.", background: "smoke" },
-      { name: "Original Dark", criteria: "For black or dark colored backgrounds.", background: "black" },
-      { name: "Outlined Black", criteria: "For white or light colored backgrounds.", background: "snow" },
-      { name: "Outlined White", criteria: "For black or dark colored backgrounds.", background: "black" }
-    ]
     @icons = [
       { name: "Icon Original", criteria: "The original HCB logo.", background: "smoke" },
       { name: "Icon Dark", criteria: "HCB logo in dark mode.", background: "black" }

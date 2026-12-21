@@ -1,8 +1,9 @@
 <%# locals: (disbursement:, event: nil, source_event: nil, repaid_ledger_items: []) %>
 
-<% disabled = source_event.present? && !policy(source_event).create_transfer? %>
-<% repayable = disbursement.destination_event.nil? || policy(disbursement).repay? %>
-<% selected_transactions = repaid_ledger_items.map { |item| { id: item.hashid, memo: item.memo, date: item.datetime.strftime("%b %e, %Y"), amount: format("%.2f", -item.amount_cents / 100.0) } } %>
+<% disabled = source_event.present? && !allowed_to?(:create_transfer?, source_event) %>
+<% repayable = disbursement.destination_event.nil? || allowed_to?(:repay?, disbursement) %>
+<% unrepaid_cents = Repayment.unrepaid_cents_by_item(repaid_ledger_items) %>
+<% selected_transactions = repaid_ledger_items.map { |item| { id: item.hashid, memo: item.memo, date: item.datetime.strftime("%b %e, %Y"), amount: format("%.2f", unrepaid_cents[item.id] / 100.0) } } %>
 
 <%# `data-turbo="true"` keeps jquery-ujs off this form: its blank-required-field check
     only skips inputs that are themselves disabled, so it would silently abort the
@@ -45,7 +46,7 @@
         controller: "swap-organizations",
         action: "combobox:change->swap-organizations#refresh",
         swap_organizations_disabled_value: disabled,
-        swap_organizations_sources_value: (current_user.disbursement_source_events.map(&:public_id) unless admin_signed_in?)
+        swap_organizations_sources_value: (current_user.disbursement_source_events.map(&:public_id) unless allowed_to?(:choose_any_organization?, disbursement))
       } do %>
     <h3 class="mb-2">Organizations</h3>
     <div class="card mb-4 relative overflow-visible">
@@ -82,9 +83,9 @@
             <%= hidden_field_tag "disbursement[repaid_ledger_item_ids][]", item.hashid, id: nil %>
           <% end %>
         </div>
-        <%# Set from the picked transactions: a repayment covers each in full. %>
+        <%# Set from the picked transactions: a repayment covers what's left to repay on each. %>
         <%= form.hidden_field :name, id: "disbursement_repayment_name", value: (disbursement.name if disbursement.transfer_type_repayment?), data: { transfer_type_target: "repaymentName" } %>
-        <%= form.hidden_field :amount, id: "disbursement_repayment_amount", value: (format("%.2f", repaid_ledger_items.sum { |item| -item.amount_cents } / 100.0) if repaid_ledger_items.any?), data: { transfer_type_target: "repaymentAmount" } %>
+        <%= form.hidden_field :amount, id: "disbursement_repayment_amount", value: (format("%.2f", unrepaid_cents.values.sum / 100.0) if repaid_ledger_items.any?), data: { transfer_type_target: "repaymentAmount" } %>
         <div class="flex items-center gap-3" data-transfer-type-target="repaidCard">
           <div class="flex-1 min-w-0">
             <p class="muted m-0" data-transfer-type-target="pickHint" <% if disbursement.destination_event %> hidden<% end %>>Choose who you're sending to first.</p>
@@ -93,8 +94,8 @@
               <strong class="block" data-transfer-type-target="repaidCount"><%= pluralize(repaid_ledger_items.size, "transaction") %></strong>
             </div>
           </div>
-          <strong class="shrink-0" data-transfer-type-target="repaidAmount" <% if repaid_ledger_items.empty? %> hidden<% end %>><%= render_money(repaid_ledger_items.sum { |item| -item.amount_cents }) %></strong>
-          <button type="button" id="repayment_picker_trigger" class="btn btn-small shrink-0" data-behavior="modal_trigger" data-modal="repayment_picker" data-transfer-type-target="pickButton" <% unless disbursement.destination_event %> disabled<% end %>>
+          <strong class="shrink-0" data-transfer-type-target="repaidAmount" <% if repaid_ledger_items.empty? %> hidden<% end %>><%= render_money(unrepaid_cents.values.sum) %></strong>
+          <button type="button" id="repayment_picker_trigger" class="btn btn-small shrink-0" data-modal="repayment_picker" data-transfer-type-target="pickButton" <% unless disbursement.destination_event %> disabled<% end %>>
             <span data-transfer-type-target="chooseLabel" <% if repaid_ledger_items.any? %> hidden<% end %>>Choose</span>
             <span data-transfer-type-target="changeLabel" <% if repaid_ledger_items.empty? %> hidden<% end %>>Change</span>
           </button>
@@ -119,7 +120,7 @@
         </div>
       </div>
 
-      <%= render "events/transfers/attach_receipt", form:, disabled: %>
+      <%= render "events/transfers/attach_receipt", form:, event: source_event, disabled:, required: false, hint: "Optional" %>
     </fieldset>
 
     <fieldset class="card mb-4" data-transfer-type-target="panel" data-type="payment" hidden>
@@ -135,7 +136,7 @@
         <%= form.select :payment_category_slug,
                         options_for_select(TransactionCategory::Definition.payment_selectable.values.map { |d| [d.label, d.slug] }, params.dig(:disbursement, :payment_category_slug)),
                         { include_blank: "Choose a category" },
-                        required: !admin_signed_in?, class: "!max-w-full", disabled: %>
+                        required: !allowed_to?(:leave_payment_category_blank?, disbursement), class: "!max-w-full", disabled: %>
       </div>
 
       <div class="field flex items-center justify-between">
@@ -146,17 +147,18 @@
         </div>
       </div>
 
-      <%= render "events/transfers/attach_receipt", form:, disabled:, input_html: { id: "disbursement_payment_file" } %>
+      <%= render "events/transfers/attach_receipt", form:, event: source_event, disabled:, required: false, hint: "Optional", input_html: { id: "disbursement_payment_file" } %>
     </fieldset>
   </div>
 
   <div data-scroll-seek-target="section">
-    <% if admin_signed_in? %>
+    <% if allowed_to?(:view_admin_options?, disbursement) %>
+      <% admin_disabled = !allowed_to?(:set_admin_options?, disbursement) %>
       <% admin_tool do %>
         <h3 class="mb-2">Admin</h3>
 
-        <div class="field field--checkbox">
-          <%= form.check_box :should_charge_fee, checked: true %>
+        <div class="field field--checkbox" data-transfer-type-target="fee">
+          <%= form.check_box :should_charge_fee, checked: true, disabled: admin_disabled %>
           <%= form.label :should_charge_fee do %>
             Charge fiscal sponsorship fee?
           <% end %>
@@ -166,9 +168,10 @@
              form.select(
                field,
                options_for_select(
-                 TransactionCategory::Definition::ALL.map { |_, d| [d.label, d.slug] }
+                 TransactionCategory::Definition.selectable.map { |_, d| [d.label, d.slug] }
                ),
-               include_blank: "Based on transfer type"
+               { include_blank: "Based on transfer type" },
+               disabled: admin_disabled
              )
            } %>
 
@@ -184,7 +187,7 @@
 
         <div class="field">
           <%= form.label :scheduled_on, "Schedule for" %>
-          <%= form.date_select :scheduled_on, prompt: true, order: [:month, :day, :year], start_year: Date.today.year %>
+          <%= form.date_select :scheduled_on, prompt: true, order: [:month, :day, :year], start_year: Date.today.year, disabled: admin_disabled %>
           <p class="h5 muted mt0 mb1">Leave blank to send instantly</p>
         </div>
       <% end %>

@@ -57,6 +57,11 @@ class OrganizerPositionDeletionRequest < ApplicationRecord
     closed_at.nil? && assignee.nil?
   end
 
+  # Still waiting on an admin: unassigned and open, or assigned to someone.
+  def pending?
+    under_review? || assigned?
+  end
+
   def status
     if organizer_position.deleted_at.present?
       :organizer_deleted
@@ -72,7 +77,7 @@ class OrganizerPositionDeletionRequest < ApplicationRecord
   def status_badge_type
     if organizer_position.deleted_at.present?
       :primary
-    elsif under_review? || assigned?
+    elsif pending?
       :pending
     else
       :success
