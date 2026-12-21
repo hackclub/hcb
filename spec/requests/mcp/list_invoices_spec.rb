@@ -56,6 +56,31 @@ RSpec.describe "MCP list_invoices", type: :request do
     expect(text).not_to include("1 Secret Lane")
   end
 
+  it "refuses organizations whose plan doesn't include invoices, as the v4 API does" do
+    create(:invoice, sponsor:)
+    allow_any_instance_of(Event::Plan).to receive(:invoices_enabled?).and_return(false)
+
+    expect(list_invoices["isError"]).to be(true)
+  end
+
+  it "refuses unapproved organizations, as the v4 API does" do
+    create(:invoice, sponsor:)
+    event.update_columns(aasm_state: "unapproved")
+
+    expect(list_invoices["isError"]).to be(true)
+  end
+
+  it "lists invoices for a reader" do
+    reader = create(:user)
+    create(:organizer_position, user: reader, event:, role: :reader)
+    invoice = create(:invoice, sponsor:)
+
+    result = call_tool("list_invoices", { organization_id: event.public_id }, token: create(:api_token, user: reader, scopes: "mcp"))
+
+    expect(result["isError"]).to be_falsey
+    expect(result.dig("structuredContent", "invoices").pluck("id")).to eq([invoice.public_id])
+  end
+
   it "returns no invoices for an organization that hasn't sent any" do
     result = list_invoices
 

@@ -83,6 +83,16 @@ RSpec.describe "MCP list_donations", type: :request do
     expect(second_page["has_more"]).to be(false)
   end
 
+  it "lists donations for a reader" do
+    reader = create(:user)
+    create(:organizer_position, user: reader, event:, role: :reader)
+
+    result = call_tool("list_donations", { organization_id: event.public_id }, token: create(:api_token, user: reader, scopes: "mcp"))
+
+    expect(result["isError"]).to be_falsey
+    expect(result["structuredContent"]).to have_key("donations")
+  end
+
   it "refuses organizations the user isn't on, even transparent ones" do
     other = create(:event, is_public: true)
     create(:donation, event: other, aasm_state: "deposited")
