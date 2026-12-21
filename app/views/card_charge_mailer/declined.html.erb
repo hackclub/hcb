@@ -6,7 +6,6 @@
     } %>
 
 <% if @cpt.hcb_decline_reason == :inadequate_balance %>
-
   <% if @card.subledger.present? || @card.active_spending_control %>
     The balance available on this card is <%= render_money @card.balance_available %>.
     <% if @card.active_spending_control %>
