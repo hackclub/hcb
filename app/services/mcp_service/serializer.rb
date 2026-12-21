@@ -67,6 +67,43 @@ module McpService
       }
     end
 
+    # `balance_cents` is the grant's ledger balance (see card_grant_balances),
+    # and `card_last4` the last 4 digits of its card when the caller may see them.
+    # Mirrors api/v4/card_grants/_card_grant, minus the address the grant was sent to.
+    def card_grant(grant, balance_cents:, card_last4: nil)
+      {
+        id: grant.public_id,
+        amount_cents: grant.amount_cents,
+        amount: money(grant.amount_cents),
+        balance_cents:,
+        balance: money(balance_cents),
+        status: grant.status,
+        purpose: grant.purpose,
+        recipient: grant.user && user(grant.user),
+        organization: { id: grant.event.public_id, name: grant.event.name },
+        card: grant.stripe_card && { id: grant.stripe_card.public_id, last4: card_last4 }.compact,
+        one_time_use: !!grant.one_time_use,
+        pre_authorization_required: grant.pre_authorization_required,
+        allowed_merchants: grant.allowed_merchants.map { |network_id| merchant(network_id, YellowPages::Merchant.lookup(network_id:).name) },
+        allowed_categories: grant.allowed_categories.map { |key| { key:, name: YellowPages::Category.lookup(key:).name } },
+        keyword_lock: grant.keyword_lock.presence,
+        expires_on: grant.expiration_at&.iso8601,
+        created_at: grant.created_at.iso8601,
+        url: url_helpers.card_grant_url(grant)
+      }.compact
+    end
+
+    # Each grant's balance, as CardGrant#balance_cents (Ledger#balance_cents)
+    # sums it, for all the grants in one query.
+    def card_grant_balances(grants)
+      ledgers = grants.filter_map(&:ledger)
+      items = Ledger::Query.new({ "$and": [] }).execute(ledgers:).unscope(:order, :preload)
+      sums = Ledger::Mapping.where(ledger: ledgers, ledger_item_id: items.select(:id))
+                            .joins(:ledger_item).group(:ledger_id).sum("ledger_items.amount_cents")
+
+      grants.index_with { |grant| sums.fetch(grant.ledger&.id, 0).to_i }
+    end
+
     # The shapes below are what list_transactions' filters take, so a value
     # read off a transaction (or list_filter_values) can go straight into a
     # query: author takes the slug, tag the ID, category the slug and merchant
