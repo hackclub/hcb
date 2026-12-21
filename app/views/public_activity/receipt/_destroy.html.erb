@@ -11,7 +11,7 @@
   <% elsif uploader == current_user %>
     removed your receipt from
   <% elsif uploader %>
-    removed <%= uploader.name %>'s receipt from
+    removed <%= uploader.possessive_name %> receipt from
   <% else %>
     removed a receipt from
   <% end %>
