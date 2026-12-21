@@ -53,7 +53,7 @@ class Ledger < ApplicationRecord
   has_many :canonical_transactions, through: :items
   has_many :canonical_pending_transactions, through: :items
 
-  monetize def balance_cents(start_date: nil, end_date: nil)
+  def balance_cents(start_date: nil, end_date: nil)
     query_items(start_date:, end_date:).sum(:amount_cents)
   end
 
@@ -73,14 +73,14 @@ class Ledger < ApplicationRecord
 
   # Repayments pay an expense back, so they come off expenses rather than
   # counting as revenue, the same way Event::StatementOfActivity does it.
-  monetize def revenue_cents(start_date: nil, end_date: nil)
+  def revenue_cents(start_date: nil, end_date: nil)
     query_items(start_date:, end_date:, amount: { "$gt": 0 }).sum(:amount_cents) - repayments_received_cents(start_date:, end_date:)
   end
 
   # Money in that paid an expense back (see Repayment.received_ledger_items).
   # Memoized per date range, since both revenue_cents and expenses_cents take
   # it off their totals.
-  monetize memo_wise def repayments_received_cents(start_date: nil, end_date: nil)
+  memo_wise def repayments_received_cents(start_date: nil, end_date: nil)
     query_items(start_date:, end_date:, amount: { "$gt": 0 }).where(id: Repayment.received_ledger_items.select(:id)).sum(:amount_cents)
   end
 
@@ -91,11 +91,16 @@ class Ledger < ApplicationRecord
   # back, which keeps revenue - expenses == available balance. A negative fee
   # balance is a fee credit, not an expense, hence the floor at zero.
   # Repayments received come off expenses, mirroring revenue_cents.
-  monetize def expenses_cents = query_items(amount: { "$lt": 0 }).sum(:amount_cents).abs - repayments_received_cents + [fronted_fee_balance_cents, 0].max
+  def expenses_cents = query_items(amount: { "$lt": 0 }).sum(:amount_cents).abs - repayments_received_cents + [fronted_fee_balance_cents, 0].max
 
   # A negative fee balance is a fee credit. Credits are not spendable, so
   # they never add to the available balance.
-  monetize def available_balance_cents = balance_cents - [fronted_fee_balance_cents, 0].max
+  def available_balance_cents = balance_cents - [fronted_fee_balance_cents, 0].max
+
+  # Validation would run every one of these sums on every save, and on create
+  # it runs before the ledger exists.
+  monetize :balance_cents, :revenue_cents, :repayments_received_cents, :expenses_cents, :available_balance_cents,
+           disable_validation: true
 
   def receipt_required?
     event&.plan&.receipt_required? || card_grant&.event&.plan&.receipt_required?
