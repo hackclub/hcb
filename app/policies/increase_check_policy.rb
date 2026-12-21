@@ -1,34 +1,21 @@
 # frozen_string_literal: true
 
 class IncreaseCheckPolicy < ApplicationPolicy
-  def new?
-    auditor_or_user?
-  end
-
-  def create?
-    user_who_can_transfer?
-  end
-
-  def approve?
-    user&.admin?
-  end
-
-  def stop?
-    user_who_can_transfer? && record.can_stop?
-  end
-
-  def reject?
-    user_who_can_transfer?
-  end
+  # Nobody, as under Pundit, where ApplicationPolicy#show? answered false. v4's
+  # GET /checks/:id asks it; without the rule that raises UnknownRule (a 500)
+  # instead of answering 403.
+  def show? = false
+  def new? = staff?(:read) || reader?
+  # The Process button and the banner it sits in.
+  alias_rule :view_processing_tools?, to: :auditor?
+  def create? = can_transfer?
+  def approve? = staff?(:write)
+  def stop? = can_transfer? && record.can_stop?
+  def reject? = can_transfer?
 
   private
 
-  def auditor_or_user?
-    user&.auditor? || OrganizerPosition.role_at_least?(user, record.event, :reader)
-  end
-
-  def user_who_can_transfer?
-    EventPolicy.new(user, record.event).create_transfer?
-  end
+  # Without an org (it was deleted) nobody can.
+  def can_transfer? = record.event.present? && allowed_to?(:create_transfer?, record.event)
 
 end

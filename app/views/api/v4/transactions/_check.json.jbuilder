@@ -3,7 +3,7 @@
 # locals: (json:, check:)
 
 object_shape(json, check) do
-  if policy(check.local_hcb_code).show?
+  if allowed_to?(:show?, check.local_hcb_code)
     json.address_city check.is_a?(IncreaseCheck) ? check.address_city : nil
     json.address_line1 check.is_a?(IncreaseCheck) ? check.address_line1 : nil
     json.address_line2 check.is_a?(IncreaseCheck) ? check.address_line2 : nil

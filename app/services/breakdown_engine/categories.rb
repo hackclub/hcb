@@ -9,30 +9,30 @@ module BreakdownEngine
     end
 
     def run
-      categories = RawStripeTransaction.select(
-        "lower(trim(split_part(raw_stripe_transactions.stripe_transaction->'merchant_data'->>'category', '*', 1))) AS category",
-        "SUM(raw_stripe_transactions.amount_cents) * -1 AS amount_cents"
-      )
-                                       .joins("LEFT JOIN canonical_transactions ct ON raw_stripe_transactions.id = ct.transaction_source_id AND ct.transaction_source_type = 'RawStripeTransaction'")
-                                       .joins("LEFT JOIN canonical_event_mappings event_mapping ON ct.id = event_mapping.canonical_transaction_id")
-                                       .where({
-                                         event_mapping: {
-                                           event_id: @event.id
-                                         },
-                                         raw_stripe_transactions: @start_date.present? || @end_date.present? ? { created_at: @start_date..@end_date } : nil
-                                       }.compact)
-                                       .group("category")
-                                       .order(Arel.sql("SUM(raw_stripe_transactions.amount_cents) * -1 DESC"))
-                                       .each_with_object({}) do |merchant, object|
-                                         label = BreakdownEngine.card_category_label(merchant[:category])
-                                         object[label] ||= { truncated: label.truncate(25), name: label, value: 0 }
-                                         object[label][:value] += merchant[:amount_cents].to_f / 100
-                                       end
-                                       .values
+      amounts = BreakdownEngine.card_charge_items(@event, start_date: @start_date, end_date: @end_date)
+                               .group("LOWER(TRIM(SPLIT_PART(card_charges.merchant_category, '*', 1)))")
+                               .sum("ledger_items.amount_cents")
 
-      total_sum = categories.sum { |category| category[:value] }
-
+      # Charges Stripe gave no category count towards "Other"
       other = { name: "Other", truncated: "Other", value: 0 }
+
+      categories = amounts.each_with_object({}) do |(stripe_category, amount_cents), object|
+        value = -amount_cents.to_f / 100
+
+        if stripe_category.blank?
+          other[:value] += value
+          next
+        end
+
+        label = BreakdownEngine.card_category_label(stripe_category)
+        object[label] ||= { truncated: label.truncate(25), name: label, value: 0 }
+        object[label][:value] += value
+      end.values
+
+      categories.select! { |category| category[:value] > 0 }
+
+      total_sum = categories.sum { |category| category[:value] } + [other[:value], 0].max
+
       filtered_categories = categories.each_with_object([]) do |category, arr|
         if category[:value] / total_sum < 0.05
           other[:value] += category[:value]

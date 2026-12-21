@@ -27,10 +27,11 @@
 #
 # Indexes
 #
-#  index_user_sessions_on_impersonated_by_id      (impersonated_by_id)
-#  index_user_sessions_on_session_token_bidx      (session_token_bidx)
-#  index_user_sessions_on_user_id                 (user_id)
-#  index_user_sessions_on_webauthn_credential_id  (webauthn_credential_id)
+#  index_user_sessions_on_impersonated_by_id             (impersonated_by_id)
+#  index_user_sessions_on_last_seen_at_non_impersonated  (last_seen_at) WHERE ((last_seen_at IS NOT NULL) AND (impersonated_by_id IS NULL))
+#  index_user_sessions_on_session_token_bidx             (session_token_bidx)
+#  index_user_sessions_on_user_id                        (user_id)
+#  index_user_sessions_on_webauthn_credential_id         (webauthn_credential_id)
 #
 # Foreign Keys
 #
