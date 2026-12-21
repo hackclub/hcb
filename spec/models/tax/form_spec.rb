@@ -55,6 +55,19 @@ RSpec.describe Tax::Form, type: :model do
       expect(form.reload.entity_type).to eq("business")
     end
 
+    it "records an ITIN W-9 as an individual, fingerprinted like an SSN" do
+      allow(TaxbanditsService).to receive(:get_submission).and_return(w9_submission(tin_type: "ITIN"))
+      form.mark_completed!
+
+      allow(TaxbanditsService).to receive(:get_submission).and_return(w9_submission(tin_type: "SSN"))
+      ssn_form = create(:tax_form, :sent, legal_entity: create(:legal_entity, :person))
+      ssn_form.mark_completed!
+
+      expect(form.reload.entity_type).to eq("person")
+      expect(legal_entity.reload.tin_hash).to eq(form.tin_hash)
+      expect(form.tin_hash).to eq(ssn_form.reload.tin_hash)
+    end
+
     it "copies the fingerprint onto a legal entity that has none" do
       form.mark_completed!
 
@@ -247,6 +260,35 @@ RSpec.describe Tax::Form, type: :model do
 
     it "starts out unverified for a form collected through TaxBandits" do
       expect(create(:tax_form)).not_to be_tin_verified
+    end
+  end
+
+  describe "which legal entities can hold a form" do
+    let(:event) { create(:event) }
+    let(:managed) { create(:legal_entity, :person, managing_event: event) }
+
+    it "can't start a payee's form on a managed legal entity" do
+      form = build(:tax_form, legal_entity: managed)
+
+      expect(form).not_to be_valid
+      expect(form.errors[:legal_entity]).to include("is managed, so it can only hold tax forms entered by its organization")
+    end
+
+    it "keeps a form the organization entered on the managed legal entity" do
+      form = build(:tax_form, :manual, legal_entity: managed, source: :manual)
+
+      expect(form).to be_valid
+    end
+
+    it "can't hold any form once linked" do
+      user = create(:user)
+      create(:payee, event:, legal_entity: managed, email: user.email)
+      managed.link_tax_legal_entity!(user.personal_legal_entity)
+
+      form = build(:tax_form, :manual, legal_entity: managed, source: :manual)
+
+      expect(form).not_to be_valid
+      expect(form.errors[:legal_entity]).to include("takes its tax information from another legal entity")
     end
   end
 end

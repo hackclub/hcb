@@ -19,7 +19,7 @@ module PaymentMethodsHelper
       description_text = "Manually marked as paid"
     elsif record.payment_method_card_brand
       icon_name = CARD_BRAND_ICONS[record.payment_method_card_brand] || "card-other"
-      description_text = organizer_signed_in? ? "••••#{record.payment_method_card_last4}" : "••••"
+      description_text = allowed_to?(:view_card_number?, record) ? "••••#{record.payment_method_card_last4}" : "••••"
       icon = inline_icon icon_name, width: 32, height: 20, class: "slate"
     else
       icon_name = "bank-account"

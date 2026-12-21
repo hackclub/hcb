@@ -17,4 +17,15 @@ RSpec.describe OrganizerPositionDeletionRequest do
       expect(request.organizer_missing_receipts).to contain_exactly(in_event)
     end
   end
+
+  describe "#pending?" do
+    it "is true while it's unassigned and open, or assigned" do
+      admin = build_stubbed(:user)
+
+      expect(described_class.new).to be_pending
+      expect(described_class.new(assignee: admin)).to be_pending
+      expect(described_class.new(assignee: admin, closed_at: Time.current)).to be_pending
+      expect(described_class.new(closed_at: Time.current)).not_to be_pending
+    end
+  end
 end

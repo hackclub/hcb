@@ -4,8 +4,6 @@
   font-family: $font-family;
 
   &[aria-expanded='true'] {
-    outline: none;
-
     &:not(.menu__toggle--arrowless):after {
       bottom: -15px;
       animation: menu-arrow 0.15s ease forwards;
@@ -191,7 +189,7 @@
 
 .menu__content .admin-tools .menu__action {
   &:hover,
-  &:focus,
+  &:focus-visible,
   &:active {
     background: rgba(map-get($palette, pending), 0.08);
   }
@@ -229,9 +227,14 @@
 
   cursor: pointer;
 
+  // Items fill the menu's width, so the ring sits inside them.
+  &:focus-visible {
+    @include focus-ring(inset);
+  }
+
   &:hover,
   &.hovered,
-  &:focus {
+  &:focus-visible {
     transition-duration: 0s;
     background-color: map-get($palette, selection);
     &:active {

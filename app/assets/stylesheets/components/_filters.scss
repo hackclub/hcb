@@ -1,12 +1,17 @@
-// A GET form of filter controls, laid out as a toolbar.
+// A GET form of filter controls, laid out as a toolbar: use with `.card`, with
+// each row of controls in a `.filter-form__search`, `.filter-form__grid` or
+// `.filter-form__filters` div. Those rows are styled in _admin_filters.scss;
+// see app/views/admin/filters/_actions.html.erb for the markup.
 //
-// The layout itself is done with utilities in the markup; what lives here is
-// the descendant normalisation utilities can't express — every control onto one
-// height and onto content-driven widths, so a row reads as a toolbar rather
-// than a stack of full-width fields.
+// Every control is normalised onto one height and onto content-driven widths,
+// so a row reads as a toolbar rather than a stack of full-width fields.
 .filter-form {
   --filter-height: 36px;
 
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding: 0.75rem;
   overflow: visible;
   margin-bottom: 1rem;
 
@@ -38,11 +43,12 @@
     padding-right: 1.75rem;
   }
 
-  // The free-text search is the one control that absorbs the leftover space.
+  // The free-text search is the one control that absorbs the leftover space,
+  // all the way to the end of its row.
   .input-group {
     flex: 1 1 14rem;
     min-width: 11rem;
-    max-width: 28rem;
+    max-width: none;
 
     input {
       width: 100%;
@@ -116,17 +122,21 @@
   height: 100%;
   position: relative;
   text-decoration: none;
-  outline-color: map-get($palette, info);
   transition:
     color 0.125s ease-in-out,
     background-color 0.125s ease-in-out,
     box-shadow 0.125s ease-in-out;
 
   &:hover,
-  &:focus {
+  &:focus-visible {
     color: map-get($palette, slate);
     background-color: map-get($palette, white);
     box-shadow: var(--shadow-border-md);
+  }
+
+  // The bar scrolls sideways and clips anything outside it.
+  &:focus-visible {
+    @include focus-ring(inset);
   }
 
   &[aria-current='page'],
@@ -138,7 +148,7 @@
     font-weight: 600;
 
     &:hover,
-    &:focus {
+    &:focus-visible {
       box-shadow: var(--shadow-border-md);
     }
   }

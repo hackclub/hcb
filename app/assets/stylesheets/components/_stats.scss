@@ -82,12 +82,6 @@
 }
 
 @media screen and (min-width: 24em) and (max-width: 56em) {
-  // "aux" stats are small & go the right of the first, large stat
-  .statset__aux {
-    grid-row: 1;
-    grid-column: 2;
-  }
-
   // wide stats for long numbers
   .statset__wide {
     grid-column: span 2;

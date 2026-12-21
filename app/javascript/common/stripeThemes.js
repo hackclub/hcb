@@ -1,3 +1,7 @@
+// Stripe renders in its own frame, so it can't use the app's stylesheet: this
+// restates the shared focus ring (--focus-ring-* in _variables.scss).
+const focusRing = '2px solid #338eda'
+
 export default {
   card: {
     dark: {
@@ -13,7 +17,16 @@ export default {
           border: '1px solid transparent',
         },
         '.Input:focus': {
-          outline: 'none',
+          outline: focusRing,
+          outlineOffset: '-2px',
+          boxShadow: 'none',
+        },
+        // Panels like Link's "save my information" are filled with
+        // colorBackground by default, the same as the inputs inside them.
+        '.Block': {
+          backgroundColor: 'transparent',
+          boxShadow: 'none',
+          border: '1px solid #17171d',
         },
         '.Tab': {
           border: '2px solid transparent',
@@ -22,7 +35,9 @@ export default {
           borderColor: '#338eda',
         },
         '.Tab:focus': {
-          outline: 'none',
+          outline: focusRing,
+          outlineOffset: '2px',
+          boxShadow: 'none',
         },
       },
     },
@@ -39,8 +54,16 @@ export default {
           border: '1px solid transparent',
         },
         '.Input:focus': {
-          outline: 'none',
-          borderColor: '#338eda',
+          outline: focusRing,
+          outlineOffset: '-2px',
+          boxShadow: 'none',
+        },
+        // Panels like Link's "save my information" are filled with
+        // colorBackground by default, the same as the inputs inside them.
+        '.Block': {
+          backgroundColor: 'transparent',
+          boxShadow: 'none',
+          border: '1px solid #e0e6ed',
         },
         '.Tab': {
           border: '2px solid transparent',
@@ -49,7 +72,9 @@ export default {
           borderColor: '#338eda',
         },
         '.Tab:focus': {
-          outline: 'none',
+          outline: focusRing,
+          outlineOffset: '2px',
+          boxShadow: 'none',
         },
       },
     },
@@ -68,8 +93,16 @@ export default {
           border: '1px solid transparent',
         },
         '.Input:focus': {
-          outline: 'none',
-          borderColor: '#338eda',
+          outline: focusRing,
+          outlineOffset: '-2px',
+          boxShadow: 'none',
+        },
+        // Panels like Link's "save my information" are filled with
+        // colorBackground by default, the same as the inputs inside them.
+        '.Block': {
+          backgroundColor: 'transparent',
+          boxShadow: 'none',
+          border: '1px solid #17171d',
         },
         '.Tab': {
           border: '2px solid transparent',
@@ -78,7 +111,9 @@ export default {
           borderColor: '#338eda',
         },
         '.Tab:focus': {
-          outline: 'none',
+          outline: focusRing,
+          outlineOffset: '2px',
+          boxShadow: 'none',
         },
       },
     },
@@ -95,8 +130,16 @@ export default {
           border: '1px solid #e0e6ed',
         },
         '.Input:focus': {
-          outline: 'none',
-          borderColor: '#338eda',
+          outline: focusRing,
+          outlineOffset: '-2px',
+          boxShadow: 'none',
+        },
+        // Panels like Link's "save my information" are filled with
+        // colorBackground by default, the same as the inputs inside them.
+        '.Block': {
+          backgroundColor: 'transparent',
+          boxShadow: 'none',
+          border: '1px solid #e0e6ed',
         },
         '.Tab': {
           border: '2px solid transparent',
@@ -105,7 +148,9 @@ export default {
           borderColor: '#338eda',
         },
         '.Tab:focus': {
-          outline: 'none',
+          outline: focusRing,
+          outlineOffset: '2px',
+          boxShadow: 'none',
         },
       },
     },

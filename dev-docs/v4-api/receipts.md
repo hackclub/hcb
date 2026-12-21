@@ -53,7 +53,7 @@ OAuth Bearer tokens as described in [Authentication](./standards.md#authenticati
 
 > ⚠️ **`receipts:write` is broad.** A single `receipts:write` scope authorizes uploading **and** deleting receipts **and** marking transactions as no/lost receipt. The scope does not distinguish them.
 
-> A `restricted` token is **deny-by-default**: it can only reach actions that declare a scope it holds. Scopes gate the token; [Pundit policies](#delete-a-receipt) gate the user. Both must pass.
+> A `restricted` token is **deny-by-default**: it can only reach actions that declare a scope it holds. Scopes gate the token; [policies](#delete-a-receipt) gate the user. Both must pass.
 
 ---
 
@@ -152,7 +152,7 @@ There is no single endpoint that moves a receipt out of the [Receipt Bin](#the-r
 
 ## Interpreting a `403`
 
-The two authorization layers fail the **same way**. A scope failure (the token lacks the required scope, or a `restricted` token hit an action with no scope declaration) and a Pundit policy failure (this user may not touch this record) both raise `Pundit::NotAuthorizedError`, which renders an identical body:
+The two authorization layers fail the **same way**. A scope failure (the token lacks the required scope, or a `restricted` token hit an action with no scope declaration) and a policy failure (this user may not touch this record) are both rescued as `Authz::NotAuthorized`, which renders an identical body:
 
 ```json
 { "error": "not_authorized" }
