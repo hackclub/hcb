@@ -30,10 +30,6 @@ export default class extends Controller {
     this.start()
   }
 
-  // After a Turbo visit this connects before herb has registered the new
-  // elements' state, and every state reads as nothing until it has. Applying
-  // that would hide and disable cases the server rendered shown, so their
-  // fields would silently go unsubmitted. Wait for the state instead.
   start() {
     this.frame = null
 
