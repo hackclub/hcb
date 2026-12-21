@@ -137,10 +137,16 @@ class CanonicalTransaction < ApplicationRecord
   end
 
   after_create :write_hcb_code
+  # Settle in the same database transaction as the insert. The before_create
+  # above already put this transaction on its pending transaction's ledger
+  # item, and Ledger::Item#calculate_amount_cents counts unsettled pending
+  # transactions, so committing the two separately double counts the charge.
+  after_create if: :likely_stripe_card_transaction? do
+    PendingEventMappingEngine::Settle::Single::Stripe.new(canonical_transaction: self).run
+  end
   after_create_commit :write_system_event
   after_create_commit do
     if likely_stripe_card_transaction?
-      PendingEventMappingEngine::Settle::Single::Stripe.new(canonical_transaction: self).run
       EventMappingEngine::Map::Single::Stripe.new(canonical_transaction: self).run
     end
   end

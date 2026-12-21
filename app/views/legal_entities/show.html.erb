@@ -3,3 +3,5 @@
 <h1>Payment information for <%= @legal_entity.name %></h1>
 
 <%= render "legal_entities/details", legal_entity: @legal_entity %>
+
+<%= render "legal_entities/admin_managed_tools", legal_entity: @legal_entity %>

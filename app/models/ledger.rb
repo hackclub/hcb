@@ -76,11 +76,15 @@ class Ledger < ApplicationRecord
     super
   end
 
-  monetize def balance_cents(start_date: nil, end_date: nil)
+  # These money methods sum ledger items, so they can't hold an invalid value.
+  # money-rails would otherwise validate each one on every save, running every
+  # sum query just to check the totals are numbers.
+  def balance_cents(start_date: nil, end_date: nil)
     return @preloaded_summary_totals[:balance] if start_date.nil? && end_date.nil? && @preloaded_summary_totals
 
     query_items(start_date:, end_date:).sum(:amount_cents)
   end
+  monetize :balance_cents, disable_validation: true
 
   # The balance at the end of each day that had activity, keyed by date, from
   # the same items balance_cents sums: the last entry is the current balance.
@@ -98,7 +102,7 @@ class Ledger < ApplicationRecord
 
   # Repayments pay an expense back, so they come off expenses rather than
   # counting as revenue, the same way Event::StatementOfActivity does it.
-  monetize def revenue_cents(start_date: nil, end_date: nil)
+  def revenue_cents(start_date: nil, end_date: nil)
     incoming =
       if start_date.nil? && end_date.nil? && @preloaded_summary_totals
         @preloaded_summary_totals[:incoming]
@@ -108,13 +112,14 @@ class Ledger < ApplicationRecord
 
     incoming - repayments_received_cents(start_date:, end_date:)
   end
+  monetize :revenue_cents, disable_validation: true
 
   # Money in that paid an expense back (see Repayment.received_ledger_items).
   # Memoized per date range, since both revenue_cents and expenses_cents take
   # it off their totals.
-  monetize memo_wise def repayments_received_cents(start_date: nil, end_date: nil)
+  monetize memo_wise(def repayments_received_cents(start_date: nil, end_date: nil)
     query_items(start_date:, end_date:, amount: { "$gt": 0 }).where(id: Repayment.received_ledger_items.select(:id)).sum(:amount_cents)
-  end
+  end), disable_validation: true
 
   # The fiscal sponsorship fee accrues as revenue arrives but only lands on the
   # ledger once it's charged, so the fee that's still pending is an expense
@@ -123,15 +128,16 @@ class Ledger < ApplicationRecord
   # back, which keeps revenue - expenses == available balance. A negative fee
   # balance is a fee credit, not an expense, hence the floor at zero.
   # Repayments received come off expenses, mirroring revenue_cents.
-  monetize def expenses_cents
+  def expenses_cents
     outgoing = @preloaded_summary_totals ? @preloaded_summary_totals[:outgoing] : query_items(amount: { "$lt": 0 }).sum(:amount_cents)
 
     outgoing.abs - repayments_received_cents + [fronted_fee_balance_cents, 0].max
   end
+  monetize :expenses_cents, disable_validation: true
 
   # A negative fee balance is a fee credit. Credits are not spendable, so
   # they never add to the available balance.
-  monetize def available_balance_cents = balance_cents - [fronted_fee_balance_cents, 0].max
+  monetize def available_balance_cents = balance_cents - [fronted_fee_balance_cents, 0].max, disable_validation: true
 
   def receipt_required?
     event&.plan&.receipt_required? || card_grant&.event&.plan&.receipt_required?

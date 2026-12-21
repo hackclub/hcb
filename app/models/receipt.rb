@@ -9,6 +9,7 @@
 #  extracted_card_last4_ciphertext :text
 #  extracted_currency              :string
 #  extracted_date                  :datetime
+#  extracted_invoice_number        :string
 #  extracted_merchant_name         :string
 #  extracted_merchant_url          :string
 #  extracted_merchant_zip_code     :string
@@ -183,6 +184,12 @@ class Receipt < ApplicationRecord
 
   def url
     Rails.application.routes.url_helpers.rails_blob_url(file)
+  end
+
+  # Whether an AI-suggested pairing put it on its transaction. Uses the
+  # pairings when they're already loaded, so a list of receipts needn't query for each.
+  def matched_with_ai?
+    suggested_pairings.loaded? ? suggested_pairings.any?(&:accepted?) : suggested_pairings.accepted.any?
   end
 
   # Memoized because views call this several times per receipt, and each call

@@ -16,7 +16,8 @@
 #
 # See http://rubydoc.info/gems/rspec-core/RSpec/Core/Configuration
 
-require "simplecov"
+# Coverage (configured in .simplecov) slows every run; CI turns it on.
+require "simplecov" if ENV["COVERAGE"] || ENV["CI"]
 require "faker"
 require "webmock/rspec"
 require "sidekiq"

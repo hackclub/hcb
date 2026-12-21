@@ -18,7 +18,7 @@ RSpec.describe Api::V4::StripeCards::PersonalizationDesignsController do
 
   def authenticate(as: user, scopes: "")
     token = create(:api_token, user: as, scopes:)
-    request.headers["Authorization"] = "Bearer #{token.token}"
+    request.headers["Authorization"] = "Bearer #{token.plaintext_token}"
   end
 
   describe "#index" do

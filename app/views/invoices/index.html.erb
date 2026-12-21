@@ -2,23 +2,23 @@
 <% page_md %>
 <%= render "events/nav", selected: :invoices %>
 
-<% if @invoices.total_count > 0 || params[:q].present? || @has_filter || !organizer_signed_in? %>
+<% if @invoices.total_count > 0 || params[:q].present? || @has_filter || !allowed_to?(:view_get_started_guides?, @event) %>
   <h1 class="heading gap-2 flex-col sm:flex-row border-0 mb-2">
     <span class="flex items-center">
       Invoices
       <%= badge_for @invoices.total_count, class: "bg-muted" %>
     </span>
 
-    <% if policy(@event).sponsors? %>
+    <% if allowed_to?(:sponsors?, @event) %>
       <%= link_to event_contacts_path(@event), class: "!ml-0 sm:!ml-auto btn btn--icon" do %>
         <%= inline_icon "people-2" %>
         Contacts
       <% end %>
     <% end %>
 
-    <% if policy(@event).export_invoices? %>
+    <% if allowed_to?(:export_invoices?, @event) %>
       <% export_params = request.query_parameters.except("page", "report") %>
-      <div class="!ml-0 <%= "sm:!ml-auto" unless policy(@event).sponsors? %>" data-controller="menu" data-menu-placement-value="bottom-end">
+      <div class="!ml-0 <%= "sm:!ml-auto" unless allowed_to?(:sponsors?, @event) %>" data-controller="menu" data-menu-placement-value="bottom-end">
         <button
           type="button"
           class="btn menu__toggle overflow-visible"
@@ -35,9 +35,9 @@
       </div>
     <% end %>
 
-    <% if InvoicePolicy.new(current_user, @event).create? %>
+    <% if Authz.for(current_user).allowed_to?(:create?, @event, with: InvoicePolicy) %>
       <%= link_to new_event_invoice_path(event_id: @event.slug),
-          class: "!ml-0 #{"sm:!ml-auto" unless policy(@event).export_invoices? || policy(@event).sponsors?} btn btn--icon bg-success",
+          class: "!ml-0 #{"sm:!ml-auto" unless allowed_to?(:export_invoices?, @event) || allowed_to?(:sponsors?, @event)} btn btn--icon bg-success",
           data: { modal: "new_invoice" } do %>
         <%= inline_icon "send" %>
         Send an invoice
@@ -101,7 +101,7 @@
             </td>
             <td style="text-align: right;">
               <%= render_money(i.item_amount) %>
-              <%= link_to "", ledger_item_path(i.ledger_item), class: "stretched-link", data: ledger_item_popover_data(i.ledger_item, title: "#{i.sponsor.name} invoiced for #{render_money(i.item_amount)}") if organizer_signed_in? %>
+              <%= link_to "", ledger_item_path(i.ledger_item), class: "stretched-link", data: ledger_item_popover_data(i.ledger_item, title: "#{i.sponsor.name} invoiced for #{render_money(i.item_amount)}") if allowed_to?(:link_transactions?, @event) %>
             </td>
           </tr>
         <% end %>
@@ -137,7 +137,7 @@
     <% content_for :caption do %>
       <span class="text-sm text-muted">See <a href="https://hcb.hackclub.com/hq/invoices" target="_blank" class="underline">how we do invoices on HQ!</a></span>
     <% end %>
-    <% if organizer_signed_in?(as: :member) %>
+    <% if allowed_to?(:view_send_invoice_button?, @event) %>
       <%= link_to new_event_invoice_path(event_id: @event.slug),
           class: "btn btn--icon bg-success",
           data: { modal: "new_invoice" } do %>
@@ -145,7 +145,7 @@
         Send an invoice
       <% end %>
     <% end %>
-    <% if organizer_signed_in? %>
+    <% if allowed_to?(:view_get_started_guides?, @event) %>
       <%= render "invoices/modal" %>
     <% end %>
   <% end %>

@@ -30,7 +30,7 @@ class RecurringDonationsController < ApplicationController
       params.require(:recurring_donation).permit(:name, :email, :amount, :message, :anonymous, :fee_covered).merge(event: @event, tax_deductible:)
     )
 
-    authorize @recurring_donation
+    authorize! @recurring_donation
 
     if @recurring_donation.save
       remember_donor_for_redirect(@recurring_donation)
@@ -77,7 +77,7 @@ class RecurringDonationsController < ApplicationController
     # The admin recurring donations table opens this page in a popover
     # (PopoverHelper#recurring_donation_popover_data). The frame shows the
     # donor's email, so it's admin-only; everyone else gets the normal page.
-    render :frame, layout: false if params[:frame].present? && turbo_frame_request? && current_user&.admin?
+    render :frame, layout: false if params[:frame].present? && turbo_frame_request? && allowed_to?(:view_donor_popover?, @recurring_donation)
   end
 
   def edit
@@ -134,13 +134,13 @@ class RecurringDonationsController < ApplicationController
   def set_recurring_donation_by_hashid
     @recurring_donation = @event.recurring_donations.find_by_hashid!(params[:id])
 
-    authorize @recurring_donation
+    authorize! @recurring_donation
   end
 
   def set_recurring_donation_by_url_hash
     @recurring_donation = RecurringDonation.find_by!(url_hash: params[:id])
 
-    authorize @recurring_donation
+    authorize! @recurring_donation
   end
 
 end
