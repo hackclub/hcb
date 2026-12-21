@@ -30,18 +30,23 @@ module McpService
         Missing receipts: {"receipt_required": true, "receipt_count": 0, "marked_no_or_lost_receipt_at": null}.
         Page through results with `offset`.
         `summary` totals every matching transaction, not just this page: count, total_cents (net),
-        incoming_cents and outgoing_cents (negative). To answer "how much" questions, use it (or group_by)
-        instead of adding up pages; set limit to 0 to get only the totals.
+        incoming_cents and outgoing_cents (negative). It's returned when offset is 0 or group_by is given.
+        To answer "how much" questions, use it (or group_by) instead of adding up pages;
+        set limit to 0 to get only the totals, without has_more or next_offset.
+        Totals include pending transactions, and incoming_cents and outgoing_cents are raw sums that don't net out repayments,
+        so they can differ from the organization's revenue and expense figures.
         group_by (#{TransactionSummary::GROUP_BYS.join(", ")}) also returns `groups`, the same totals per group,
         biggest first (months oldest first, as YYYY-MM in UTC), at most #{TransactionSummary::MAX_GROUPS}.
-        A group's `key` is the value the matching filter takes (null for uncategorized, untagged, no author or not a card charge).
+        A group's `key` is the value the matching filter takes (null for uncategorized, untagged, no author, no type or no merchant).
+        Category groups follow the category shown on each transaction, while the category filter also matches a category on any of
+        its underlying settled or pending transactions, so filtering by a group's category can match more than the group's count.
         A transaction with several tags counts toward each of them, so tag groups can add up to more than the summary.
       DESCRIPTION
       input_schema(
         properties: {
           organization_id: { type: "string", description: "The organization's ID (org_...) or slug, from list_organizations. Leave out to search all of your organizations." },
           query: { type: "object", description: "A MongoDB-style filter (see the tool description). Leave out for every transaction." },
-          limit: { type: "integer", minimum: 0, maximum: MAX_LIMIT, description: "How many to return (default #{DEFAULT_LIMIT}). 0 returns only the summary (and groups)." },
+          limit: { type: "integer", minimum: 0, maximum: MAX_LIMIT, description: "How many to return (default #{DEFAULT_LIMIT}). 0 returns no transactions, only the summary (and groups)." },
           offset: { type: "integer", minimum: 0, description: "How many to skip, for paging (default 0)." },
           group_by: { type: "string", enum: TransactionSummary::GROUP_BYS, description: "Also total the matching transactions per category, tag, author, merchant, type or month." }
         }
@@ -72,15 +77,18 @@ module McpService
                                .where.associated(:hcb_code)
           summary = TransactionSummary.new(items)
 
-          page = items.offset(offset).limit(limit + 1).to_a
-          has_more = page.size > limit
+          # With a limit of 0 there are no pages, so has_more and next_offset are
+          # left out: next_offset would never move past offset.
+          page = limit.zero? ? [] : items.offset(offset).limit(limit + 1).to_a
+          has_more = page.size > limit unless limit.zero?
 
           {
             organization: (Serializer.organization(event) if event),
             transactions: serialize_transactions(page.first(limit)),
             has_more:,
             next_offset: (offset + limit if has_more),
-            summary: summary.totals
+            # The same on every page, so later ones don't total it again
+            summary: (summary.totals if offset.zero? || group_by)
           }.compact.merge(group_by ? summary.groups(group_by) : {})
         end
 

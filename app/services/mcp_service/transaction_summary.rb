@@ -53,7 +53,7 @@ module McpService
       groups = group_by == "month" ? groups.sort_by { |raw, _| raw.to_s } : groups.sort_by { |raw, totals| [-totals[:total_cents].abs, raw.to_s] }
 
       # Only the groups returned are named, so an organization that has charged
-      # at thousands of merchants doesn't look each one up.
+      # at thousands of merchants doesn't load a charge for each one.
       shown = groups.first(MAX_GROUPS)
       keys = keys_for(group_by, shown.map(&:first))
 
@@ -71,9 +71,7 @@ module McpService
       when "author"
         @items.group(:author_id).pluck(:author_id, *AGGREGATES)
       when "merchant"
-        @items.joins("LEFT JOIN card_charges ON ledger_items.linked_object_type = 'CardCharge' AND card_charges.id = ledger_items.linked_object_id")
-              .group("card_charges.merchant_network_id")
-              .pluck("card_charges.merchant_network_id", *AGGREGATES)
+        items_with_card_charges.group("card_charges.merchant_network_id").pluck("card_charges.merchant_network_id", *AGGREGATES)
       when "type"
         @items.group(:linked_object_type).pluck(:linked_object_type, *AGGREGATES)
       when "month"
@@ -99,7 +97,8 @@ module McpService
         users = User.where(id: raws.compact).index_by(&:id)
         raws.index_with { |id| id ? { key: users[id]&.slug, label: users[id]&.name } : { key: nil, label: "No author" } }
       when "merchant"
-        raws.index_with { |network_id| { key: network_id, label: network_id ? merchant_name(network_id) : "Not a card charge" } }
+        names = merchant_names(raws.compact)
+        raws.index_with { |network_id| { key: network_id, label: network_id ? names[network_id] : "No merchant" } }
       when "type"
         raws.index_with { |type| { key: type, label: type ? type.humanize : "Other" } }
       else
@@ -107,10 +106,24 @@ module McpService
       end
     end
 
-    def merchant_name(network_id)
-      YellowPages::Merchant.lookup(network_id:).name.presence ||
-        CardCharge.where(merchant_network_id: network_id).order(id: :desc).first&.stripe_merchant_name ||
-        network_id
+    # Named like Event#merchants: a merchant YellowPages doesn't know is named
+    # for what Stripe called it on its newest charge among the items. Those are
+    # loaded all in one go.
+    def merchant_names(network_ids)
+      names = network_ids.index_with { |network_id| YellowPages::Merchant.lookup(network_id:).name.presence }
+      unknown = network_ids.select { |network_id| names[network_id].nil? }
+      return names if unknown.empty?
+
+      charge_ids = items_with_card_charges.where(card_charges: { merchant_network_id: unknown })
+                                          .group("card_charges.merchant_network_id")
+                                          .pluck(Arel.sql("MAX(card_charges.id)"))
+      charges = CardCharge.includes(:raw_stripe_transactions, :raw_pending_stripe_transaction).where(id: charge_ids).index_by(&:merchant_network_id)
+
+      names.to_h { |network_id, name| [network_id, name || charges[network_id]&.stripe_merchant_name || network_id] }
+    end
+
+    def items_with_card_charges
+      @items.joins("LEFT JOIN card_charges ON ledger_items.linked_object_type = 'CardCharge' AND card_charges.id = ledger_items.linked_object_id")
     end
 
     # Several classes share one `type` (mailed_check is Check and IncreaseCheck),

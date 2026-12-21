@@ -32,6 +32,22 @@ RSpec.describe "MCP list_transactions summary and group_by", type: :request do
     hcb_code
   end
 
+  def create_card_charge(network_id:, name:, **options)
+    raw = create(:raw_pending_stripe_transaction)
+    raw.update!(stripe_transaction: raw.stripe_transaction.deep_merge("merchant_data" => { "name" => name }))
+    raw.card_charge.update_columns(merchant_network_id: network_id)
+    create_transaction(**options).tap do |hcb_code|
+      hcb_code.ledger_item.update_columns(linked_object_type: "CardCharge", linked_object_id: raw.card_charge.id)
+    end
+  end
+
+  def count_queries(&block)
+    count = 0
+    counter = ->(*, payload) { count += 1 unless payload[:name].to_s.match?(/SCHEMA|TRANSACTION/) }
+    ActiveSupport::Notifications.subscribed(counter, "sql.active_record", &block)
+    count
+  end
+
   it "totals every matching transaction, not just the page" do
     create_transaction(amount_cents: 5000)
     create_transaction(amount_cents: -1200)
@@ -61,8 +77,26 @@ RSpec.describe "MCP list_transactions summary and group_by", type: :request do
     content = list(limit: 0, group_by: "month")
 
     expect(content["transactions"]).to eq([])
+    expect(content).not_to include("has_more", "next_offset")
     expect(content["summary"]).to include("count" => 1)
     expect(content["groups"]).to eq([{ "key" => Date.current.strftime("%Y-%m"), "label" => Date.current.strftime("%Y-%m"), "count" => 1, "total_cents" => -1234, "incoming_cents" => 0, "outgoing_cents" => -1234 }])
+  end
+
+  it "totals only the first page, unless grouping" do
+    create_transaction(amount_cents: -100)
+    create_transaction(amount_cents: -200)
+
+    first = list(limit: 1)
+    second = list(limit: 1, offset: first["next_offset"])
+    grouped = list(limit: 1, offset: 1, group_by: "type")
+
+    expect(first).to include("has_more" => true, "next_offset" => 1)
+    expect(first["summary"]).to include("count" => 2, "total_cents" => -300)
+    expect(second["has_more"]).to be(false)
+    expect(second["transactions"].size).to eq(1)
+    expect(second).not_to have_key("summary")
+    expect(grouped["summary"]).to include("count" => 2, "total_cents" => -300)
+    expect(grouped["groups"].sole).to include("count" => 2, "total_cents" => -300)
   end
 
   it "groups by category, with the category list_transactions shows" do
@@ -78,6 +112,8 @@ RSpec.describe "MCP list_transactions summary and group_by", type: :request do
                            { "key" => nil, "label" => "Uncategorized", "count" => 1, "total_cents" => -1000, "incoming_cents" => 0, "outgoing_cents" => -1000 },
                          ])
     expect(list(query: { category: "food-fun" })["summary"]["total_cents"]).to eq(-4000)
+    # The filter also matches the pending transaction's category, which isn't the one shown
+    expect(list(query: { category: "benefits" })["summary"]["count"]).to eq(1)
   end
 
   it "groups by tag with keys the tag filter takes, counting a transaction toward each of its tags" do
@@ -106,6 +142,20 @@ RSpec.describe "MCP list_transactions summary and group_by", type: :request do
     expect(by_type.sum { |group| group["count"] }).to eq(2)
   end
 
+  it "groups checks from either provider as mailed_check" do
+    create_transaction(amount_cents: -500).ledger_item.update_columns(linked_object_type: "Check")
+    create_transaction(amount_cents: -700).ledger_item.update_columns(linked_object_type: "IncreaseCheck")
+    create_transaction(amount_cents: 300).ledger_item.update_columns(linked_object_type: "IncreaseCheck")
+    create_transaction(amount_cents: -100)
+
+    groups = list(group_by: "type")["groups"]
+
+    expect(groups).to eq([
+                           { "key" => "mailed_check", "label" => "Mailed check", "count" => 3, "total_cents" => -900, "incoming_cents" => 300, "outgoing_cents" => -1200 },
+                           { "key" => nil, "label" => "Other", "count" => 1, "total_cents" => -100, "incoming_cents" => 0, "outgoing_cents" => -100 },
+                         ])
+  end
+
   it "groups by merchant, named like a card charge's merchant" do
     allow(YellowPages::Merchant).to receive(:lookup).and_return(double(name: nil))
     allow(YellowPages::Merchant).to receive(:lookup).with(network_id: "12345").and_return(double(name: "Corner Bakery"))
@@ -115,7 +165,34 @@ RSpec.describe "MCP list_transactions summary and group_by", type: :request do
     groups = list(group_by: "merchant")["groups"]
 
     expect(groups.first).to include("key" => "12345", "label" => "Corner Bakery", "total_cents" => -650)
-    expect(groups.last).to include("key" => nil, "label" => "Not a card charge")
+    expect(groups.last).to include("key" => nil, "label" => "No merchant")
+  end
+
+  it "names merchants YellowPages doesn't know from their newest charge among the matching transactions" do
+    create_card_charge(network_id: "UNKNOWN1", name: "OLD NAME", amount_cents: -900)
+    create_card_charge(network_id: "UNKNOWN1", name: "BAGEL SHOP", amount_cents: -100)
+    create_card_charge(network_id: "UNKNOWN2", name: "TACO STAND", amount_cents: -300)
+    create_card_charge(network_id: "UNKNOWN1", name: "ELSEWHERE", event: create(:event)) # another organization's
+
+    groups = list(group_by: "merchant")["groups"]
+
+    expect(groups.map { |group| group.values_at("key", "label", "count", "total_cents") }).to eq([
+                                                                                                   ["UNKNOWN1", "Bagel Shop", 2, -1000],
+                                                                                                   ["UNKNOWN2", "Taco Stand", 1, -300],
+                                                                                                 ])
+  end
+
+  it "names merchants in the same number of queries however many there are" do
+    create_card_charge(network_id: "UNKNOWN0", name: "MERCHANT 0")
+    list(limit: 0, group_by: "merchant") # warm up
+    one = count_queries { list(limit: 0, group_by: "merchant") }
+
+    (1..4).each { |n| create_card_charge(network_id: "UNKNOWN#{n}", name: "MERCHANT #{n}") }
+    groups = nil
+    five = count_queries { groups = list(limit: 0, group_by: "merchant")["groups"] }
+
+    expect(groups.pluck("label")).to eq(["Merchant 0", "Merchant 1", "Merchant 2", "Merchant 3", "Merchant 4"])
+    expect(five).to eq(one)
   end
 
   it "groups by month, oldest first" do
