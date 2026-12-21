@@ -19,7 +19,8 @@ RSpec.describe Api::V4::PushTokensController do
       2.times { post(:create, params: { token: }, format: :json) }
 
       expect(response).to have_http_status(:created), response.body
-      expect(response.parsed_body).to include("object" => "push_token", "token" => token)
+      expect(response.parsed_body).to include("object" => "push_token", "id" => User::PushToken.sole.public_id)
+      expect(response.body).not_to include("abc123")
       expect(User::PushToken.sole).to have_attributes(user:, token:)
     end
 

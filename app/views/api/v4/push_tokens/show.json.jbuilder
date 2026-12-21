@@ -1,5 +1,4 @@
 # frozen_string_literal: true
 
-object_shape(json, @push_token, object_name: "push_token") do
-  json.token @push_token.token
-end
+# Without the token itself, which is a secret (see User::PushTokenPolicy)
+object_shape(json, @push_token, object_name: "push_token") {}

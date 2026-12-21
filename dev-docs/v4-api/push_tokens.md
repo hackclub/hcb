@@ -14,7 +14,7 @@ POST /api/v4/user/push_tokens
 |-------|----------|-------------|
 | `token` | yes | The device's Expo push token, like `ExponentPushToken[…]`. |
 
-Returns `201` with a `push_token` object. Registering the same token again is safe, so call this after sign in and whenever the app opens. If someone else was signed in on the device, it moves to the current user.
+Returns `201` with a `push_token` object, which has an `id` but leaves out the token. Registering the same token again is safe, so call this after sign in and whenever the app opens. If someone else was signed in on the device, it moves to the current user.
 
 ## Remove a Device
 
