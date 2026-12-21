@@ -125,14 +125,26 @@ RSpec.describe Payment::Attempt, type: :model do
       context "when a Wise transfer cost more than the payment amount" do
         subject(:attempt) { build(:payment_attempt, :wise) }
 
-        let(:payout) { WiseTransfer.new }
-        let(:ledger_amount_cents) { -(attempt.payment.amount_cents + 5_00) }
+        let(:payout) { WiseTransfer.new(usd_amount_cents: attempt.payment.amount_cents + 5_00) }
 
         it "sends the fee email with the difference" do
           mail = double("mail", deliver_later: true)
           expect(Payment::AttemptMailer).to receive(:with).with(attempt:, fee: 5_00).and_return(double(sent_with_fee: mail))
           attempt.mark_sent!
           expect(mail).to have_received(:deliver_later)
+        end
+
+        # The ledger item is only re-mapped after commit, so during mark_sent
+        # it still holds the amount quoted when the transfer was created.
+        context "when the ledger item still holds an outdated quote" do
+          let(:ledger_amount_cents) { -(attempt.payment.amount_cents - 64) }
+
+          it "uses the transfer's USD amount and doesn't report a negative fee" do
+            expect(Rails.error).not_to receive(:unexpected)
+            mail = double("mail", deliver_later: true)
+            expect(Payment::AttemptMailer).to receive(:with).with(attempt:, fee: 5_00).and_return(double(sent_with_fee: mail))
+            attempt.mark_sent!
+          end
         end
       end
     end
