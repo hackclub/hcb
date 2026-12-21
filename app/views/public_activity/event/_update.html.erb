@@ -1,0 +1,31 @@
+<%# locals: (activity:, p:, current_user: nil, **) %>
+
+<% current_user ||= p[:current_user] %>
+<% changes = activity.parameters.with_indifferent_access[:changes] || {} %>
+<% plan_label = ->(type) { type&.safe_constantize&.new&.try(:label) || type&.demodulize&.titleize || "none" } %>
+
+<% phrases = changes.filter_map do |field, (before, after)|
+     case field
+     when "is_public"
+       "made the org's finances #{after ? "public" : "private"}"
+     when "financially_frozen"
+       "#{after ? "froze" : "unfroze"} the org's finances"
+     when "plan"
+       "changed the plan from #{plan_label.call(before)} to #{plan_label.call(after)}"
+     when "donation_page_enabled"
+       "turned the donation page #{after ? "on" : "off"}"
+     when "reimbursements_require_organizer_peer_review"
+       "turned peer review for reimbursements #{after ? "on" : "off"}"
+     when "name"
+       "renamed the org from #{before} to #{after}"
+     when "slug"
+       "changed the org's URL to /#{after}"
+     end
+   end %>
+<% phrases << "changed grant spending restrictions" if changes.keys.intersect?(%w[merchant_lock category_lock keyword_lock]) %>
+
+<% if phrases.any? %>
+  <%= render layout: "/public_activity/common", locals: { activity:, current_user: } do %>
+    <%= phrases.to_sentence %>
+  <% end %>
+<% end %>

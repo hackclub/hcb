@@ -392,9 +392,29 @@ class EventsController < ApplicationController
       end
 
       if updated
-        if plan_param && plan_param != @event.plan&.type
+        # Read these before the plan change below: `mark_inactive!` reloads
+        # the event, which clears `saved_changes`.
+        settings_changes = tracked_settings_changes
+        frozen_before_plan_change = @event.financially_frozen?
+        frozen_by_plan = false
+
+        if plan_param && plan_param != (old_plan_type = @event.plan&.type)
           @event.plan.mark_inactive!(plan_param) # deactivate old plan and replace it
+          settings_changes["plan"] = [old_plan_type, plan_param]
+
+          # A read-only plan freezes the organization as part of `mark_inactive!`
+          if !frozen_before_plan_change && plan_param.safe_constantize&.new&.writeable? == false
+            if settings_changes.dig("financially_frozen", 0)
+              # Unfrozen by this form, then frozen again by the plan: no net change
+              settings_changes.delete("financially_frozen")
+            else
+              settings_changes["financially_frozen"] = [false, true]
+              frozen_by_plan = true
+            end
+          end
         end
+
+        record_settings_activity(settings_changes, via_plan: frozen_by_plan)
 
         # The autosave caller (inline header crop) does not edit
         # `description`, so returning early skips the NewMissionStatement prompt
@@ -1454,6 +1474,37 @@ class EventsController < ApplicationController
   end
 
   private
+
+  # Settings that change who can see the money or how it moves. Changing any of
+  # them in `#update` logs an `event.update` activity.
+  TRACKED_SETTINGS = %w[name slug is_public financially_frozen donation_page_enabled reimbursements_require_organizer_peer_review].freeze
+  TRACKED_CARD_GRANT_LOCKS = %w[merchant_lock category_lock keyword_lock].freeze
+  private_constant :TRACKED_SETTINGS, :TRACKED_CARD_GRANT_LOCKS
+
+  def tracked_settings_changes
+    changes = @event.saved_changes.slice(*TRACKED_SETTINGS).to_h # YAML can only store a plain Hash
+
+    # The lock lists can be long, so the activity only says they changed
+    lock_changes = @event.card_grant_setting&.saved_changes.to_h.slice(*TRACKED_CARD_GRANT_LOCKS)
+    lock_changes.each do |field, (before, after)|
+      changes[field] = "changed" unless before.presence == after.presence
+    end
+
+    changes
+  end
+
+  def record_settings_activity(changes, via_plan: false)
+    return if changes.empty?
+
+    Rails.error.handle do
+      @event.create_activity(
+        key: "event.update",
+        owner: current_user,
+        event_id: @event.id,
+        parameters: { changes:, via_plan: (true if via_plan) }.compact
+      )
+    end
+  end
 
   # The admin tab is only for auditors, and the donations, reimbursements and
   # card grants tabs only exist once the organization is approved and its plan
