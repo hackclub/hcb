@@ -23,13 +23,13 @@
           <% end %>
         <% end %>
         <% viewing_commentable = local_assigns[:viewing_commentable] %>
-        <% if viewing_commentable.is_a?(HcbCode) && comment.shared? %>
-          <span class="muted right">shared with <%= viewing_commentable.shared_commentable_label %></span>
+        <% if (viewing_commentable.is_a?(HcbCode) || viewing_commentable.is_a?(Ledger::Item)) && comment.shared? %>
+          <span class="muted right">shared with <%= shared_commentable_label(viewing_commentable) %></span>
         <% elsif viewing_commentable.is_a?(Disbursement) %>
           <% if comment.shared? %>
             <span class="muted right">visible to both organizations</span>
           <% else %>
-            <% comment_disbursement = comment.commentable.outgoing_disbursement || comment.commentable.incoming_disbursement %>
+            <% comment_disbursement = disbursement_side_of(comment.commentable) %>
             <span class="muted right">only visible to <%= comment_disbursement.self_label %></span>
           <% end %>
         <% elsif viewing_commentable.is_a?(Payment) %>

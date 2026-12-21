@@ -302,6 +302,18 @@
   }
 }
 
+.modal__external.modal__external--copy {
+  transform: translateX(-71px);
+
+  @media screen and (max-width: 32em) {
+    transform: translateX(-36px);
+
+    header:has(&) h2 {
+      padding-right: 152px;
+    }
+  }
+}
+
 html:has(.modal[open]) {
   overflow: hidden;
 }

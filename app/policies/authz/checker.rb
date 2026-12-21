@@ -8,12 +8,14 @@ module Authz
 
     authorize :user
     authorize :api
+    authorize :user_session
 
-    attr_reader :user, :api
+    attr_reader :user, :api, :user_session
 
-    def initialize(user:, api: nil)
+    def initialize(user:, api: nil, user_session: nil)
       @user = user
       @api = api
+      @user_session = user_session
     end
 
     def authorization_namespace = nil

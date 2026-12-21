@@ -2,7 +2,7 @@
 <% page_md %>
 <%= render "events/nav", selected: :payroll %>
 
-<% if @employees.empty? && organizer_signed_in? && !params[:q].present? && !params[:filter].present? %>
+<% if @employees.empty? && allowed_to?(:view_get_started_guides?, @event) && !params[:q].present? && !params[:filter].present? %>
     <%= render "events/one_pager",
     title: "Contractors",
     screenshots: {
@@ -46,7 +46,7 @@
   <% end %>
 </h1>
 
-<% unless @event.employee_payments.submitted.blank? %>
+<% unless @pending_payments.blank? %>
   <h2 class="w-full text-left mt-8 pb-0 border-none">Invoices pending review</h2>
   <article class="table-container">
     <table>
@@ -60,7 +60,7 @@
         </tr>
       </thead>
       <tbody>
-        <% @event.employee_payments.submitted.order(created_at: :desc).each do |payment| %>
+        <% @pending_payments.each do |payment| %>
           <tr>
             <td>
               <%= user_mention payment.employee.user %>
@@ -108,7 +108,7 @@
       <span class="block flex">
         <span class="flex-grow"><%= employee.user.email %></span>
         <% unless employee.onboarding? %>
-          <strong><%= render_money employee.payments.paid.or(employee.payments.approved).sum(:amount_cents) %> earned</strong>
+          <strong><%= render_money @earned_cents_by_employee.fetch(employee.id, 0) %> earned</strong>
         <% end %>
       </span>
     <% end %>

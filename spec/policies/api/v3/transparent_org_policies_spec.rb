@@ -2,8 +2,8 @@
 
 require "rails_helper"
 
-# As the Pundit policies did, the v3 API's single-record rules ask whether the
-# record's org is transparent, not whether it's listed (only
+# The v3 API's single-record rules ask whether the record's org is
+# transparent, not whether it's listed (only
 # Api::V3::ActivityPolicy asks for a listed org). Donations also can't be pending.
 RSpec.describe "v3 API policies on a transparent org" do
   records = {
