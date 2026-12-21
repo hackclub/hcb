@@ -347,6 +347,27 @@ RSpec.describe DisbursementsController do
       expect(response).to redirect_to(root_path)
       expect(flash[:error]).to eq("You are not authorized to perform this action.")
     end
+
+    {
+      "shows auditors the admin options grayed out" => [{ access_level: :auditor }, true],
+      "lets admins set the admin options"           => [{ access_level: :admin }, false],
+    }.each do |description, (attributes, disabled)|
+      it description do
+        create_session(create(:user, **attributes), verified: true)
+
+        get(:new)
+
+        page = Nokogiri::HTML(response.body)
+        fields = [
+          'input[type="checkbox"][name="disbursement[should_charge_fee]"]',
+          'select[name="disbursement[source_transaction_category_slug]"]',
+          'select[name="disbursement[destination_transaction_category_slug]"]',
+          'select[name="disbursement[scheduled_on(1i)]"]'
+        ].map { |selector| page.at_css(selector) }
+        expect(fields).to all(be_present)
+        expect(fields.map { |field| field.key?("disabled") }).to all(eq(disabled))
+      end
+    end
   end
 
   describe "#event_search" do

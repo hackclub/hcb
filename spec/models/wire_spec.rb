@@ -81,4 +81,37 @@ RSpec.describe Wire, type: :model do
       expect(transfer.errors[:ledger]).to include("must exist")
     end
   end
+
+  describe ".usd_amount_cents_by_id" do
+    let(:event) { create(:event, :with_positive_balance) }
+
+    before do
+      stub_request(:get, /api\.column\.com\/institutions\//)
+        .to_return(status: 200, body: '{"country_code": "DE"}', headers: { "Content-Type" => "application/json" })
+    end
+
+    def create_wire(state, transactions, currency: "USD")
+      wire = create(:wire, event:, aasm_state: state, currency:, amount_cents: 600_00)
+      # Start from no transactions, then add exactly the ones the case needs.
+      CanonicalPendingTransaction.where(hcb_code: wire.hcb_code).update_all(hcb_code: nil)
+      if transactions.include?(:ct)
+        create(:canonical_transaction, amount_cents: -100_00).update_columns(hcb_code: wire.hcb_code)
+        create(:canonical_transaction, amount_cents: -5_00).update_columns(hcb_code: wire.hcb_code)
+      end
+      create(:canonical_pending_transaction, amount_cents: -77_00).update_columns(hcb_code: wire.hcb_code) if transactions.include?(:pt)
+      wire
+    end
+
+    it "matches #usd_amount_cents for every wire" do
+      wires = %w[pending approved rejected deposited failed].flat_map do |state|
+        [[:ct], [:pt], [:ct, :pt], []].map { |transactions| create_wire(state, transactions) } +
+          [create_wire(state, [], currency: "GBP")]
+      end
+
+      batch = Wire.usd_amount_cents_by_id(Wire.where(id: wires.map(&:id)))
+
+      expect(batch).to eq(Wire.where(id: wires.map(&:id)).to_h { |wire| [wire.id, wire.usd_amount_cents] })
+      expect(batch.values).to include(105_00, 77_00, 600_00)
+    end
+  end
 end

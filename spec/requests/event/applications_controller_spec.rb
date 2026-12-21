@@ -29,11 +29,35 @@ RSpec.describe "Event::ApplicationsController", type: :request do
       expect(page.css(".app-begin__gallery a").pluck("href")).to eq(["https://hcb.hackclub.com/reboot", "https://hcb.hackclub.com/ai-security-forum/ledger", "https://hcb.hackclub.com/green-mountain-robotics"])
       expect(page.css(".app-begin__funders a img").pluck("alt")).to contain_exactly(
         "Coefficient Giving", "Longview Philanthropy", "Gates Foundation",
-        "Ford Foundation", "BlueDot Impact", "Renaissance Philanthropy"
+        "Ford Foundation", "BlueDot Impact", "Renaissance Philanthropy",
+        "Survival and Flourishing Fund", "Future of Life Institute", "Schmidt Sciences",
+        "Alfred P. Sloan Foundation", "Omidyar Network", "Founders Pledge"
       )
       expect(page.css(".app-begin__quotes summary").map { |summary| summary.text.squish }).to eq(["About Jasmine Sun", "About Richard Littauer"])
       expect(page.css(".app-begin__raised").pluck("href")).to eq(["https://hcb.hackclub.com/reboot", "https://hcb.hackclub.com/curioss"])
       expect(page.css(".app-begin__facts a").pluck("href")).to eq(["https://the.hackfoundation.org", funders_path, "https://hackclub.com/fiscal-sponsorship"])
+    end
+  end
+
+  describe "draft application steps" do
+    it "marks the current step and keeps a link back to My applications" do
+      application = create(:event_application)
+      session = create(:user_session, user: application.user, verified: true, expiration_at: 1.hour.from_now)
+      allow_any_instance_of(SessionsHelper).to receive(:find_current_session).and_return(session)
+
+      {
+        project_info_application_path(application)  => "Your project",
+        personal_info_application_path(application) => "About you",
+        review_application_path(application)        => "Review"
+      }.each do |path, label|
+        get path
+
+        expect(response).to have_http_status(:ok)
+        page = Nokogiri::HTML(response.body)
+        expect(page.css("li[aria-current='step'] > span").map(&:text)).to eq([label])
+        expect(page.css(".apply-draft__tabs li[aria-current='step'] .step-tab.active > span").map(&:text)).to eq([label])
+        expect(page.at_css("header a[href='#{applications_path}']").text).to eq("My applications")
+      end
     end
   end
 

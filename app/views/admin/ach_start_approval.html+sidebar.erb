@@ -13,7 +13,7 @@
     <% transaction_popover = admin_popover_data_for(transfer) %>
     <%= link_to ledger_item_path(transfer.ledger_item), class: "btn btn-small bg-muted flex-shrink-0", target: ("_blank" if transaction_popover.empty?), data: transaction_popover do %>
       <%= inline_icon "payment-transfer" %>
-      Transaction (<%= pluralize(hcb_code.comments.count, "comment") %>)
+      Transaction (<%= pluralize(hcb_code.all_comments.count, "comment") %>)
     <% end %>
   <% end %>
 
@@ -67,6 +67,10 @@
 
         <% if transfer.processor %>
           <%= render "admin/review_fact", label: "Processed by", value: user_mention(transfer.processor) %>
+        <% end %>
+
+        <% if (invoice_approver = admin_invoice_approver(transfer)) %>
+          <%= render "admin/review_fact", label: "Invoice approved by", value: user_mention(invoice_approver) %>
         <% end %>
       </div>
     <% end %>

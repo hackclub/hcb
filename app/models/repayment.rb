@@ -150,7 +150,7 @@ class Repayment < ApplicationRecord
     elsif !user.admin?
       transfers = transfers.where(source_event_id: user.manageable_events.select(:id))
     end
-    member = user.present? && OrganizerPosition.role_at_least?(user, event, :member)
+    own_money_in = Authz.for(user).allowed_to?(:link_money_in_as_repayment?, event)
 
     event.ledger.items
          .where(status: :settled)
@@ -158,7 +158,7 @@ class Repayment < ApplicationRecord
          .where("EXISTS (SELECT 1 FROM canonical_transactions WHERE canonical_transactions.ledger_item_id = ledger_items.id)")
          .where(
            "(? AND (ledger_items.linked_object_type IS NULL OR ledger_items.linked_object_type IN (?))) OR (ledger_items.linked_object_type = 'Disbursement::Incoming' AND ledger_items.linked_object_id IN (?))",
-           member, REPAYING_LINKED_OBJECT_TYPES, transfers.select(:id)
+           own_money_in, REPAYING_LINKED_OBJECT_TYPES, transfers.select(:id)
          )
          .not_likely_account_verification_related
   end
