@@ -810,6 +810,132 @@ RSpec.describe EventsController do
       expect(event.config.reload.donation_redirect_url).to eq("https://example.com/thanks")
     end
 
+    context "with settings activity" do
+      # Changing `is_public` emails the organization as whoever PaperTrail
+      # recorded, falling back to the system user
+      before { allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL)) }
+
+      around { |example| PublicActivity.with_tracking { example.run } }
+
+      def settings_activities(event)
+        PublicActivity::Activity.where(trackable: event, key: "event.update")
+      end
+
+      it "logs one row with every tracked setting an admin changed" do
+        admin = create(:user, :make_admin)
+        event = create(:event, name: "Old name", is_public: false, donation_page_enabled: false)
+        create_session(admin, verified: true)
+
+        patch(:update, params: { id: event.slug, event: { name: "New name", is_public: true, donation_page_enabled: true, financially_frozen: true, short_name: "Short" } })
+
+        expect(settings_activities(event).count).to eq(1)
+        activity = settings_activities(event).sole
+        expect(activity).to have_attributes(owner: admin, event_id: event.id)
+        expect(activity.parameters[:changes]).to eq(
+          "name"                  => ["Old name", "New name"],
+          "is_public"             => [false, true],
+          "donation_page_enabled" => [false, true],
+          "financially_frozen"    => [false, true]
+        )
+      end
+
+      it "logs a manager's changes, with grant spending locks marked as changed but not listed" do
+        manager = create(:user)
+        event = create(:event, reimbursements_require_organizer_peer_review: false)
+        create(:organizer_position, user: manager, event:, role: :manager)
+        CardGrantSetting.find_or_create_by!(event:)
+        create_session(manager, verified: true)
+
+        patch(:update, params: {
+                id: event.slug,
+                event: {
+                  slug: "new-slug",
+                  reimbursements_require_organizer_peer_review: true,
+                  card_grant_setting_attributes: { merchant_lock: "123,456", invite_message: "Hi" }
+                }
+              })
+
+        activity = settings_activities(event).sole
+        expect(activity.owner).to eq(manager)
+        expect(activity.parameters[:changes]).to eq(
+          "slug"                                         => [event.slug, "new-slug"],
+          "reimbursements_require_organizer_peer_review" => [false, true],
+          "merchant_lock"                                => "changed"
+        )
+      end
+
+      it "records a plan change, and the freeze it causes, in one row" do
+        admin = create(:user, :make_admin)
+        event = create(:event, plan_type: Event::Plan::Standard)
+        create_session(admin, verified: true)
+
+        patch(:update, params: { id: event.slug, event: { plan: Event::Plan::Terminated.name } })
+
+        expect(event.reload).to be_financially_frozen
+        activity = settings_activities(event).sole
+        expect(activity.owner).to eq(admin)
+        expect(activity.parameters[:changes]).to eq(
+          "plan"               => [Event::Plan::Standard.name, Event::Plan::Terminated.name],
+          "financially_frozen" => [false, true]
+        )
+        expect(activity.parameters[:via_plan]).to be(true)
+      end
+
+      it "keeps tracked changes from the same save when the plan changes" do
+        admin = create(:user, :make_admin)
+        event = create(:event, plan_type: Event::Plan::Standard, is_public: false)
+        create_session(admin, verified: true)
+
+        patch(:update, params: { id: event.slug, event: { is_public: true, plan: Event::Plan::FeeWaived.name } })
+
+        expect(settings_activities(event).sole.parameters[:changes]).to eq(
+          "is_public" => [false, true],
+          "plan"      => [Event::Plan::Standard.name, Event::Plan::FeeWaived.name]
+        )
+      end
+
+      it "logs nothing when the plan stays the same" do
+        admin = create(:user, :make_admin)
+        event = create(:event, plan_type: Event::Plan::Standard)
+        create_session(admin, verified: true)
+
+        patch(:update, params: { id: event.slug, event: { plan: Event::Plan::Standard.name } })
+
+        expect(settings_activities(event)).to be_empty
+      end
+
+      it "logs nothing for an autosave, which only moves the header image" do
+        event = create(:event, aasm_state: "approved")
+        sign_in_organizer_of(event)
+
+        patch(:update, params: { id: event.slug, autosave: "true", event: { donation_header_image_focal_x: "12.5" } })
+
+        expect(response).to have_http_status(:no_content)
+        expect(settings_activities(event)).to be_empty
+      end
+
+      it "logs nothing when no tracked setting changed" do
+        event = create(:event, is_public: true)
+        sign_in_organizer_of(event)
+
+        patch(:update, params: { id: event.slug, event: { description: "A new mission", is_public: true } })
+
+        expect(event.reload.description).to eq("A new mission")
+        expect(settings_activities(event)).to be_empty
+      end
+
+      it "still saves and redirects when logging fails" do
+        event = create(:event, is_public: false)
+        sign_in_organizer_of(event)
+        allow_any_instance_of(Event).to receive(:create_activity).and_raise(StandardError)
+
+        patch(:update, params: { id: event.slug, event: { is_public: true } })
+
+        expect(response).to redirect_to(edit_event_path(event.slug))
+        expect(event.reload.is_public).to be(true)
+      end
+    end
+
     context "with the donation redirect setting" do
       render_views
 
