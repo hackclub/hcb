@@ -496,6 +496,12 @@
           <%= turbo_frame_tag :wise_transfer_breakdown, loading: :lazy, src: reimbursement_report_wise_transfer_breakdown_path(report) do %>
             Fetching latest estimate...
           <% end %>
+          <% if report.draft? && report.maximum_amount_cents %>
+            <p class="mt-2 mb-0">
+              <span class="bold warning">This report is capped at <%= render_money report.maximum_amount_cents %> USD, including Wise fees.</span>
+              If fees or exchange rates push the total above the cap, the payment will be lowered to fit, and <%= user == current_user ? "you" : user.first_name %> may receive less than the amount requested.
+            </p>
+          <% end %>
         </div>
       <% end %>
     </div>
