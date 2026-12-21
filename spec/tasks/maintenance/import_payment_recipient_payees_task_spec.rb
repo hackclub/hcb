@@ -241,6 +241,18 @@ RSpec.describe Maintenance::ImportPaymentRecipientPayeesTask, type: :model do
     expect(legal_entity.default_payout_method.details.address_line1).to eq("4 Cashed St")
   end
 
+  it "doesn't count a reversed ACH transfer as money that went out, even as the newest" do
+    recipient = paid_ach(account_number: "111111111")
+    travel_to(1.day.from_now) do
+      ach_to(recipient, account_number: "222222222").update!(reversal_column_id: "acht_reversal")
+    end
+
+    run_task
+
+    expect(legal_entity.payout_methods.sole.details.account_number).to eq("111111111")
+    expect(legal_entity.payout_methods.sole).to be_default
+  end
+
   it "copies a paid wire's details across as a wire payout method, without that one payment's purpose" do
     stub_column_institution(country_code: "GB")
     paid_wire(recipient_information: { "purpose_code" => "SRV", "remittance_info" => "Invoice 12", "phone" => "1234567890" })

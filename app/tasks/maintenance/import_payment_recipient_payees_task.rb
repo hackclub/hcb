@@ -118,6 +118,9 @@ module Maintenance
       ids_by_model(recipients).flat_map do |model, recipient_ids|
         sent = model.where(payment_recipient_id: recipient_ids, aasm_state: SENT_STATES[model])
         sent = sent.where.not(id: unsent_checks) if model == IncreaseCheck
+        # A reversed ACH stays deposited, whatever the reason it was pulled back
+        # for (an incorrect account among them).
+        sent = sent.where(reversal_column_id: nil) if model == AchTransfer
         sent.to_a
       end.group_by(&:payment_recipient_id)
     end
