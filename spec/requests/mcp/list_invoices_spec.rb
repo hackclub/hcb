@@ -29,7 +29,7 @@ RSpec.describe "MCP list_invoices", type: :request do
   end
 
   it "lists the organization's invoices, newest first, without the sponsor's contact details" do
-    older = create(:invoice, sponsor:, item_amount: 10_000, item_description: "Gold sponsorship", created_at: 2.days.ago)
+    older = create(:invoice, sponsor:, item_amount: 10_000, item_description: "Gold sponsorship", due_date: 10.days.from_now, created_at: 2.days.ago)
     newer = create(:invoice, sponsor:, item_amount: 5_000, aasm_state: "paid_v2", payout_creation_queued_at: 1.day.ago)
     create(:invoice, sponsor: create(:sponsor)) # another organization's
 
@@ -40,15 +40,17 @@ RSpec.describe "MCP list_invoices", type: :request do
     expect(content["organization"]).to include("id" => event.public_id)
     expect(content["invoices"].pluck("id")).to eq([newer.public_id, older.public_id])
     expect(content["invoices"].last).to include(
-      "status"         => "Sent",
-      "sponsor_name"   => "Acme Corp",
-      "description"    => "Gold sponsorship",
-      "amount_cents"   => 10_000,
-      "due_date"       => older.due_date.to_date.iso8601,
-      "transaction_id" => older.ledger_item.public_id,
-      "url"            => Rails.application.routes.url_helpers.invoice_url(older)
+      "status"            => "unpaid",
+      "status_label"      => "Sent",
+      "sponsor_name"      => "Acme Corp",
+      "description"       => "Gold sponsorship",
+      "amount_cents"      => 10_000,
+      "outstanding_cents" => 10_000,
+      "due_date"          => older.due_date.to_date.iso8601,
+      "transaction_id"    => older.ledger_item.public_id,
+      "url"               => Rails.application.routes.url_helpers.invoice_url(older)
     )
-    expect(content["invoices"].first).to include("status" => "Deposited", "paid_at" => newer.payout_creation_queued_at.iso8601)
+    expect(content["invoices"].first).to include("status" => "paid", "status_label" => "Deposited", "paid_at" => newer.payout_creation_queued_at.iso8601)
     expect(content["has_more"]).to be(false)
 
     text = result.dig("content", 0, "text")
@@ -93,6 +95,7 @@ RSpec.describe "MCP list_invoices", type: :request do
     manually_paid = create(:invoice, sponsor:, manually_marked_as_paid_at: 1.hour.ago)
     sent = create(:invoice, sponsor:)
     voided = create(:invoice, sponsor:, aasm_state: "void_v2")
+    refunded = create(:invoice, sponsor:, aasm_state: "refunded_v2")
     archived = create(:invoice, sponsor:, archived_at: 1.hour.ago)
     overdue = create(:invoice, sponsor:)
     overdue.update_column(:due_date, 1.day.ago)
@@ -103,8 +106,55 @@ RSpec.describe "MCP list_invoices", type: :request do
     expect(ids.call("unpaid")).to contain_exactly(sent.public_id, overdue.public_id)
     expect(ids.call("overdue")).to contain_exactly(overdue.public_id)
     expect(ids.call("voided")).to contain_exactly(voided.public_id)
+    expect(ids.call("refunded")).to contain_exactly(refunded.public_id)
     expect(ids.call("archived")).to contain_exactly(archived.public_id)
-    expect(list_invoices(status: "paid").dig("structuredContent", "invoices").pluck("status")).to contain_exactly("Deposited", "Paid")
+  end
+
+  it "gives each invoice a status that finds it when used as the filter" do
+    unpaid = { due_date: 10.days.from_now }
+    invoices = {
+      create(:invoice, sponsor:, aasm_state: "paid_v2")                                             => ["paid", "Deposited"],
+      create(:invoice, sponsor:, aasm_state: "void_v2", manually_marked_as_paid_at: 1.hour.ago)     => ["paid", "Paid"],
+      create(:invoice, sponsor:, aasm_state: "refunded_v2", manually_marked_as_paid_at: 1.hour.ago) => ["paid", "Paid"],
+      create(:invoice, sponsor:, **unpaid)                                                          => ["unpaid", "Sent"],
+      create(:invoice, sponsor:, due_date: 1.day.from_now)                                          => ["unpaid", "Due soon"],
+      create(:invoice, sponsor:).tap { |invoice| invoice.update_column(:due_date, 1.day.ago) }      => ["overdue", "Overdue"],
+      create(:invoice, sponsor:, aasm_state: "void_v2", archived_at: 1.hour.ago)                    => ["voided", "Voided"],
+      create(:invoice, sponsor:, aasm_state: "refunded_v2", archived_at: 1.hour.ago)                => ["refunded", "Refunded"],
+      create(:invoice, sponsor:, archived_at: 1.hour.ago, **unpaid)                                 => ["archived", "Archived"],
+    }.transform_keys(&:public_id)
+
+    listed = list_invoices.dig("structuredContent", "invoices")
+
+    expect(listed.to_h { |invoice| [invoice["id"], invoice.values_at("status", "status_label")] }).to eq(invoices)
+    listed.each do |invoice|
+      found = list_invoices(status: invoice["status"]).dig("structuredContent", "invoices")
+      expect(found.pluck("id")).to include(invoice["id"])
+    end
+  end
+
+  it "only counts unpaid and overdue invoices as outstanding, whatever Stripe says is due" do
+    stripe = { sponsor:, item_amount: 10_000, amount_due: 10_000, due_date: 10.days.from_now }
+    unpaid = create(:invoice, **stripe)
+    overdue = create(:invoice, **stripe).tap { |invoice| invoice.update_column(:due_date, 1.day.ago) }
+    paid = create(:invoice, **stripe, amount_paid: 10_000, aasm_state: "paid_v2")
+    # Marking an invoice as paid by hand voids it on Stripe
+    manually_paid = create(:invoice, **stripe, amount_paid: 0, aasm_state: "void_v2", manually_marked_as_paid_at: 1.hour.ago)
+    voided = create(:invoice, **stripe, aasm_state: "void_v2")
+    archived = create(:invoice, **stripe, archived_at: 1.hour.ago)
+
+    invoices = list_invoices.dig("structuredContent", "invoices")
+
+    expect(invoices.pluck("amount_cents").uniq).to eq([10_000])
+    expect(invoices.to_h { |invoice| invoice.values_at("id", "outstanding_cents") }).to eq(
+      unpaid.public_id        => 10_000,
+      overdue.public_id       => 10_000,
+      paid.public_id          => 0,
+      manually_paid.public_id => 0,
+      voided.public_id        => 0,
+      archived.public_id      => 0
+    )
+    expect(invoices.flat_map(&:keys)).not_to include("amount_due_cents", "amount_paid_cents")
   end
 
   it "pages through invoices" do

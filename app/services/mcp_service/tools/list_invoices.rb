@@ -6,12 +6,22 @@ module McpService
       DEFAULT_LIMIT = 25
       MAX_LIMIT = 100
 
-      # Each filter picks out the invoices Invoice#state_text gives the
-      # matching statuses, so a filter and the statuses it returns agree.
+      # The status returned for each label Invoice#state_text gives.
+      STATUSES = {
+        "Deposited" => "paid", # through Stripe
+        "Paid"      => "paid", # marked as paid by hand
+        "Sent"      => "unpaid",
+        "Due soon"  => "unpaid",
+        "Overdue"   => "overdue",
+        "Voided"    => "voided",
+        "Refunded"  => "refunded",
+        "Archived"  => "archived",
+      }.freeze
+
+      # Each filter picks out the invoices given the matching STATUSES, so an
+      # invoice's status always finds it. "unpaid" finds the overdue ones too.
       STATUS_FILTERS = {
-        # Deposited (paid through Stripe) or Paid (marked as paid by hand)
         "paid"     => ->(invoices) { invoices.where(aasm_state: "paid_v2").or(invoices.where.not(manually_marked_as_paid_at: nil)) },
-        # Sent, Due soon or Overdue
         "unpaid"   => ->(invoices) { unpaid(invoices).where(archived_at: nil) },
         "overdue"  => ->(invoices) { unpaid(invoices).where(archived_at: nil).past_due },
         "voided"   => ->(invoices) { invoices.where(aasm_state: "void_v2", manually_marked_as_paid_at: nil) },
@@ -23,10 +33,12 @@ module McpService
       title "List invoices"
       description <<~DESCRIPTION.squish
         Lists the invoices an organization has sent to sponsors, newest first.
-        Amounts are in cents: amount_cents is what the invoice is for, amount_due_cents what the sponsor still owes on it
-        and amount_paid_cents what they've paid. status is one of Deposited, Paid (marked as paid by hand), Voided,
-        Refunded, Archived, Overdue, Due soon or Sent. Filter with `status`: paid (Deposited or Paid),
-        unpaid (Sent, Due soon or Overdue), overdue, voided, refunded or archived.
+        Amounts are in cents: amount_cents is what the invoice is for, and outstanding_cents is the same amount
+        while the invoice is unpaid or overdue, and 0 once it's paid, voided, refunded or archived.
+        status is paid, unpaid (not due yet), overdue, voided, refunded or archived (set aside without being paid);
+        filter on it with `status`, where unpaid includes overdue invoices too.
+        status_label is what HCB shows: Deposited (paid through Stripe) or Paid (marked as paid by hand) for paid,
+        Sent or Due soon for unpaid, and otherwise the same as status.
         transaction_id is the invoice's transaction (lit_...), for get_transaction.
         Page through results with `offset`.
       DESCRIPTION
@@ -77,14 +89,20 @@ module McpService
         # As the v4 API's invoice view, less the sponsor's details: their
         # email and address are only on the invoice's own page.
         def serialize(invoice)
+          status_label = invoice.state_text
+          status = STATUSES.fetch(status_label)
+
           {
             id: invoice.public_id,
-            status: invoice.state_text,
+            status:,
+            status_label:,
             sponsor_name: invoice.sponsor.name,
             description: invoice.item_description,
             amount_cents: invoice.item_amount,
-            amount_due_cents: invoice.amount_due,
-            amount_paid_cents: invoice.amount_paid,
+            # Not amount_due or amount_paid: they're Stripe's, where amount_due
+            # stays the total once paid, and an invoice marked as paid by hand
+            # is voided with nothing paid.
+            outstanding_cents: status.in?(%w[unpaid overdue]) ? invoice.item_amount : 0,
             memo: invoice.memo,
             created_at: invoice.created_at.iso8601,
             due_date: invoice.due_date&.to_date&.iso8601,

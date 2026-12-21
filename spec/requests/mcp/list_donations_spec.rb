@@ -58,6 +58,16 @@ RSpec.describe "MCP list_donations", type: :request do
     expect(text).not_to include("newsletter")
   end
 
+  it "leaves out the donor's name when they didn't give one" do
+    donation = create(:donation, event:, aasm_state: "deposited")
+    donation.update_column(:name, "")
+
+    donations = list_donations.dig("structuredContent", "donations")
+
+    expect(donations.pluck("id")).to eq([donation.public_id])
+    expect(donations.first).not_to have_key("donor_name")
+  end
+
   it "filters by status" do
     deposited = create(:donation, event:, aasm_state: "deposited")
     in_transit = create(:donation, event:, aasm_state: "in_transit")

@@ -16,7 +16,7 @@ module McpService
         Lists the donations an organization has received, newest first, leaving out ones still being paid.
         Amounts are in cents. status is #{STATUSES.join(", ")}; filter on it with `status`.
         in_transit means a deposited donation hasn't reached the organization's balance yet.
-        donor_name is "Anonymous Donor" when the donor asked to stay anonymous.
+        donor_name is "Anonymous Donor" when the donor asked to stay anonymous, and left out when they gave no name.
         donated_at is when the donation was paid. transaction_id is the donation's transaction (lit_...), for get_transaction.
         Page through results with `offset`.
       DESCRIPTION
@@ -63,7 +63,7 @@ module McpService
             amount: Serializer.money(donation.amount),
             status: donation.visible_state,
             in_transit: (true if donation.in_transit?),
-            donor_name: donation.smart_memo,
+            donor_name: donation.smart_memo.presence,
             message: donation.message.presence,
             recurring: donation.recurring?,
             created_at: donation.created_at.iso8601,
