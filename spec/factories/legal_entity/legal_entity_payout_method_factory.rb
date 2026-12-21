@@ -34,8 +34,5 @@ FactoryBot.define do
     recipient_country   { 1 }
     currency            { "GBP" }
     recipient_birthday  { "01/15/1990" }
-    account_holder      { "Fiona Hackworth" }
-    bank_name           { "Barclays" }
-    account_number      { "GB33BUKB20201555555555" }
   end
 end

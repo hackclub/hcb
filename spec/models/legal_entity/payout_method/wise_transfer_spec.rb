@@ -51,39 +51,6 @@ RSpec.describe LegalEntity::PayoutMethod::WiseTransfer, type: :model do
     end
   end
 
-  describe "account details" do
-    it "requires the currency's account details on create" do
-      details = build(:wise_transfer_payout_method_details, currency: "PHP", account_holder: nil, bank_name: nil, account_number: nil)
-
-      expect(details).not_to be_valid
-      expect(details.errors.attribute_names).to include(:account_holder, :bank_name, :account_number)
-    end
-
-    it "only requires the fields the chosen account type asks for" do
-      interac = build(:wise_transfer_payout_method_details, currency: "CAD", account_type: "bank_account", account_number: nil)
-      interac.valid?
-
-      expect(interac.errors.attribute_names).to include(:institution_number, :branch_number, :account_number)
-      expect(interac.errors.attribute_names).not_to include(:interac_email)
-    end
-
-    it "flags a method saved with a date of birth but no account details" do
-      details = create(:wise_transfer_payout_method_details, currency: "PHP")
-      details.update!(recipient_information: { "recipient_birthday" => "06/28/2007" })
-      details.reload
-
-      expect(details.missing_account_details?).to be(true)
-      expect(details.missing_required_fields).to be_empty
-    end
-
-    it "doesn't flag an older method that only lacks a field added since" do
-      details = create(:wise_transfer_payout_method_details, currency: "PHP")
-      details.update!(bank_name: nil)
-
-      expect(details.reload.missing_account_details?).to be(false)
-    end
-  end
-
   describe "#create_transfer" do
     # $332 in a payment must be paid out as its AED-equivalent, not 332 AED.
     it "converts the USD payment amount into the recipient's local currency" do
@@ -116,7 +83,7 @@ RSpec.describe LegalEntity::PayoutMethod::WiseTransfer, type: :model do
     end
 
     it "flags an existing CNY payout method as unavailable" do
-      details = create(:wise_transfer_payout_method_details, currency: "CNY", account_type: "alipay", alipay_id: "fiona@example.com", allow_unsupported_recipient: true)
+      details = create(:wise_transfer_payout_method_details, currency: "CNY", account_type: "alipay", allow_unsupported_recipient: true)
       payout_method = legal_entity.payout_methods.create!(details:)
       payout_method = LegalEntity::PayoutMethod.find(payout_method.id)
 

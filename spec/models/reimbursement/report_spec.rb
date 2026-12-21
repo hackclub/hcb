@@ -201,7 +201,7 @@ RSpec.describe Reimbursement::Report, type: :model do
 
     context "when the payout method is a Wise transfer in an unsupported currency" do
       let(:report) do
-        details = create(:wise_transfer_payout_method_details, currency: "CNY", account_type: "alipay", alipay_id: "fiona@example.com", allow_unsupported_recipient: true)
+        details = create(:wise_transfer_payout_method_details, currency: "CNY", account_type: "alipay", allow_unsupported_recipient: true)
         user.personal_legal_entity.payout_methods.create!(default: true, details:)
         create(:reimbursement_report, user:, currency: "CNY")
       end
@@ -342,8 +342,7 @@ RSpec.describe Reimbursement::Report, type: :model do
         details: LegalEntity::PayoutMethod::WiseTransfer.new(
           address_line1: "1 Main St", address_city: "London", address_state: "England",
           address_postal_code: "SW1A 1AA", recipient_country: 1, currency: "GBP",
-          recipient_birthday: "01/15/1990",
-          account_holder: "Fiona Hackworth", bank_name: "Barclays", account_number: "GB33BUKB20201555555555"
+          recipient_birthday: "01/15/1990"
         )
       )
       create(:reimbursement_report, user:, event:, currency: "GBP", aasm_state: :reimbursement_requested)

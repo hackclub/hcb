@@ -13,8 +13,7 @@ RSpec.describe LegalEntity::PayoutMethodService::Update do
     {
       address_line1: "1 Main St", address_city: "Toronto", address_state: "ON",
       address_postal_code: "M5V2T6", recipient_country: "CA", currency: "CAD",
-      recipient_birthday: "01/15/1990",
-      account_holder: "Fiona Hackworth", bank_name: "RBC", account_type: "bank_account", institution_number: "003", branch_number: "45678", account_number: "123456789"
+      recipient_birthday: "01/15/1990"
     }
   end
 

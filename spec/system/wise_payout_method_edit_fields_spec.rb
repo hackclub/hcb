@@ -7,7 +7,7 @@ require "rails_helper"
 RSpec.describe "Editing a Wise payout method", type: :system do
   let(:user) { create(:user) }
   let!(:payout_method) do
-    details = create(:wise_transfer_payout_method_details, currency: "PHP", account_number: "123456789")
+    details = create(:wise_transfer_payout_method_details, currency: "PHP", account_holder: "Fiona Hackworth", bank_name: "BDO", account_number: "123456789")
     user.personal_legal_entity.payout_methods.create!(default: true, details:)
   end
 
@@ -48,12 +48,12 @@ RSpec.describe "Editing a Wise payout method", type: :system do
     visit "/my/settings/security"
     click_on "Payouts"
     find(".payout-methods__row button", text: "Edit").click
-    within(edit_form) { fill_in "Nickname (optional)", with: "BDO" }
+    within(edit_form) { fill_in "Nickname (optional)", with: "Savings" }
     find(".payout-methods__row button", text: "Save").click
 
     expect(page).to have_text("Payout method updated.", wait: 10)
     details = user.personal_legal_entity.reload.default_payout_method.details
     expect(details.account_number).to eq("123456789")
-    expect(details.bank_name).to eq("Barclays")
+    expect(details.bank_name).to eq("BDO")
   end
 end

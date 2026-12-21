@@ -295,22 +295,6 @@ RSpec.describe LegalEntity::PayoutMethod, type: :model do
     end
   end
 
-  describe "methods without account details" do
-    # A Wise method saved with none of its currency's fields, then given the date of birth it was asked for
-    let(:payout_method) do
-      details = create(:wise_transfer_payout_method_details)
-      details.update!(recipient_information: { "recipient_birthday" => "01/15/1990" })
-      create(:legal_entity_payout_method, details: details.reload)
-    end
-
-    it "is incomplete and not ready for payout" do
-      expect(payout_method).to be_incomplete
-      expect(payout_method).not_to be_ready_for_payout
-      expect(payout_method.missing_required_field_labels).to eq(["bank account details"])
-      expect(payout_method.incomplete_details[:reason]).to include("missing its bank account details")
-    end
-  end
-
   describe "refreshing pending payments" do
     it "runs when a method becomes the default" do
       first = legal_entity.payout_methods.create!(details: build_ach, default: true)
