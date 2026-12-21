@@ -3136,7 +3136,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_120000) do
     t.bigint "user_id", null: false
     t.string "webauthn_id"
     t.index ["user_id"], name: "index_webauthn_credentials_on_user_id"
-    t.index ["webauthn_id"], name: "index_webauthn_credentials_on_webauthn_id"
+    t.index ["webauthn_id"], name: "index_webauthn_credentials_on_webauthn_id", unique: true
   end
 
   create_table "wires", force: :cascade do |t|

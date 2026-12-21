@@ -703,24 +703,6 @@ RSpec.describe LoginsController do
       expect(user.logins.sole).to be_complete
     end
 
-    it "signs in the passkey's owner when another account reuses its credential id" do
-      user = passkey_user
-      other_user = create(:user, webauthn_id: WebAuthn.generate_user_id)
-      original = user.webauthn_credentials.sole
-      attributes = original.attributes.slice("webauthn_id", "public_key", "sign_count", "name", "authenticator_type")
-      original.delete
-      other_user.webauthn_credentials.new(attributes).save!(validate: false)
-      user.webauthn_credentials.new(attributes).save!(validate: false)
-      challenge = request_passkey_challenge
-      credential = get_passkey_credential(user:, challenge:, user_verified: true)
-
-      post_passkey(credential)
-
-      expect(response).to redirect_to(root_path)
-      expect(user.logins.sole).to be_complete
-      expect(other_user.logins).to be_empty
-    end
-
     it "asks a 2fa user for another factor when the passkey didn't verify them" do
       user = passkey_user
       challenge = request_passkey_challenge
