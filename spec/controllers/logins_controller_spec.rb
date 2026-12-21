@@ -664,6 +664,11 @@ RSpec.describe LoginsController do
       post(:passkey, params: { credential: JSON.dump(credential), login: })
     end
 
+    def expect_counted_towards_ban
+      key = Rack::Attack.login_complete_fail2ban_key(request.remote_ip)
+      expect(Rack::Attack::Fail2Ban).to receive(:filter).with(key, Rack::Attack::LOGIN_COMPLETE_FAIL2BAN).once
+    end
+
     it "signs a 2fa user in without an email when the passkey verified them" do
       user = passkey_user
       event = create(:event, is_public: true)
@@ -741,6 +746,65 @@ RSpec.describe LoginsController do
       expect(response).to redirect_to(auth_users_path)
       expect(flash[:error]).to eq("Your passkey sign-in expired. Please try again.")
       expect(user.logins.count).to eq(1)
+    end
+
+    it "doesn't count a successful sign-in towards the per-IP ban" do
+      user = passkey_user
+      challenge = request_passkey_challenge
+      credential = get_passkey_credential(user:, challenge:, user_verified: true)
+
+      expect(Rack::Attack::Fail2Ban).not_to receive(:filter)
+
+      post_passkey(credential)
+
+      expect(user.logins.sole).to be_complete
+    end
+
+    it "counts an unreadable passkey response towards the per-IP ban" do
+      expect_counted_towards_ban
+
+      post(:passkey, params: { credential: "not json" })
+
+      expect(flash[:error]).to eq("We couldn't sign you in with that passkey. Please try again.")
+    end
+
+    it "counts a response to a challenge HCB didn't issue towards the per-IP ban" do
+      user = passkey_user
+      credential = get_passkey_credential(user:, challenge: WebAuthn::Credential.options_for_get.challenge, user_verified: true)
+
+      expect_counted_towards_ban
+
+      post_passkey(credential)
+
+      expect(flash[:error]).to eq("Your passkey sign-in expired. Please try again.")
+    end
+
+    it "counts a passkey HCB doesn't know about towards the per-IP ban" do
+      user = passkey_user
+      challenge = request_passkey_challenge
+      credential = get_passkey_credential(user:, challenge:, user_verified: true)
+      user.webauthn_credentials.destroy_all
+
+      expect_counted_towards_ban
+
+      post_passkey(credential)
+
+      expect(flash[:error]).to eq("That passkey isn't linked to an HCB account. Try signing in with your email instead.")
+    end
+
+    it "counts a passkey whose signature doesn't verify towards the per-IP ban" do
+      user = passkey_user
+      challenge = request_passkey_challenge
+      credential = get_passkey_credential(user:, challenge:, user_verified: true)
+      other_assertion = get_passkey_credential(user:, challenge: request_passkey_challenge, user_verified: true)
+      credential["response"]["signature"] = other_assertion["response"]["signature"]
+
+      expect_counted_towards_ban
+
+      post_passkey(credential)
+
+      expect(flash[:error]).to eq("Failed to verify security key")
+      expect(user.logins).to be_empty
     end
   end
 

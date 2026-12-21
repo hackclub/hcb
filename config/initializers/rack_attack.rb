@@ -126,8 +126,9 @@ class Rack::Attack
 
   # Paths that initiate a Login flow. /logins is the canonical entry point;
   # /first creates a Login on the existing-user branch of the FIRST signup
-  # form; /logins/passkey creates a verified Login from a passkey. All should
-  # share the same per-IP and per-email throttles.
+  # form; /logins/passkey creates a verified Login from a passkey. All share
+  # the per-IP throttle. A passkey sign-in sends no email, so the per-email
+  # throttle skips it; its failures count towards the fail2ban below instead.
   LOGIN_INITIATION_PATHS = ["/logins", "/logins/passkey", "/first"].freeze
 
   # Throttle POST requests to login-initiation paths by IP address
@@ -191,9 +192,9 @@ class Rack::Attack
   end
 
   # Only the app knows whether an attempt failed, so LoginsController#complete
-  # records failures with `Fail2Ban.filter` (LOGIN_COMPLETE_FAIL2BAN) and this
-  # rule turns away an IP once it's banned. Spraying guesses across many
-  # accounts gets past the per-user cap, but not this.
+  # and #passkey record failures with `Fail2Ban.filter` (LOGIN_COMPLETE_FAIL2BAN)
+  # and this rule turns an IP away from both once it's banned. Spraying guesses
+  # across many accounts gets past the per-user cap, but not this.
   LOGIN_COMPLETE_FAIL2BAN = { maxretry: 30, findtime: 15.minutes, bantime: 1.hour }.freeze
 
   def self.login_complete_fail2ban_key(ip)
@@ -202,7 +203,7 @@ class Rack::Attack
 
   blocklist("fail2ban failed login completions") do |req|
     req.post? &&
-      LOGIN_COMPLETE_PATH.match?(req.path) &&
+      (LOGIN_COMPLETE_PATH.match?(req.path) || req.path == "/logins/passkey") &&
       Rack::Attack::Fail2Ban.banned?(login_complete_fail2ban_key(req.ip))
   end
 

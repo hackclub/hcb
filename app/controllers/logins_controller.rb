@@ -74,11 +74,13 @@ class LoginsController < ApplicationController
 
     credential, challenge = parse_passkey_credential
     if credential.nil?
+      record_failed_completion
       return redirect_to(auth_users_path(return_to: login_params[:return_to]), flash: { error: "We couldn't sign you in with that passkey. Please try again." })
     end
 
     challenges = passkey_challenges
     unless challenges.any? { |issued, _| issued == challenge }
+      record_failed_completion
       return redirect_to(auth_users_path(return_to: login_params[:return_to]), flash: { error: "Your passkey sign-in expired. Please try again." })
     end
 
@@ -86,6 +88,7 @@ class LoginsController < ApplicationController
 
     user = User.find_by(webauthn_id: credential.user_handle) if credential.user_handle.present?
     if user.nil? || !user.webauthn_credentials.exists?(webauthn_id: credential.id)
+      record_failed_completion
       return redirect_to(auth_users_path(return_to: login_params[:return_to]), flash: { error: "That passkey isn't linked to an HCB account. Try signing in with your email instead." })
     end
 
@@ -96,6 +99,7 @@ class LoginsController < ApplicationController
     service = ProcessLoginService.new(login: @login, ip_address: request.remote_ip, user_agent: request.user_agent)
 
     unless service.process_webauthn(raw_credential: params[:credential], challenge:)
+      record_failed_completion
       return redirect_to(auth_users_path(return_to: @login.return_to), flash: { error: service.errors.full_messages.to_sentence })
     end
 
@@ -368,7 +372,8 @@ class LoginsController < ApplicationController
     }
   end
 
-  # Counts towards the per-IP ban in config/initializers/rack_attack.rb.
+  # Counts a failed #complete or #passkey towards the per-IP ban in
+  # config/initializers/rack_attack.rb.
   def record_failed_completion
     Rack::Attack::Fail2Ban.filter(Rack::Attack.login_complete_fail2ban_key(request.remote_ip), Rack::Attack::LOGIN_COMPLETE_FAIL2BAN) { true }
   end

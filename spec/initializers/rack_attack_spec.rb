@@ -123,7 +123,9 @@ RSpec.describe Rack::Attack, type: :request do
 
       Rack::Attack::Fail2Ban.filter(key, options) { true }
       expect(blocklisted?("fail2ban failed login completions", "/logins/abc123/complete", method: "POST")).to be true
+      expect(blocklisted?("fail2ban failed login completions", "/logins/passkey", method: "POST")).to be true
       expect(blocklisted?("fail2ban failed login completions", "/logins", method: "POST")).to be false
+      expect(blocklisted?("fail2ban failed login completions", "/logins/passkey_options")).to be false
     end
   end
 
