@@ -23,7 +23,7 @@ RSpec.describe "MCP file uploads (io.modelcontextprotocol/files)", type: :reques
   def mcp(method, params = {}, token: self.token, meta: modern_meta)
     full_params = meta ? params.merge(_meta: meta) : params
     headers = { "Content-Type" => "application/json", "Accept" => "application/json, text/event-stream" }
-    headers["Authorization"] = "Bearer #{token.token}" if token
+    headers["Authorization"] = "Bearer #{token.plaintext_token}" if token
     if meta
       headers["MCP-Protocol-Version"] = meta["io.modelcontextprotocol/protocolVersion"]
       headers["Mcp-Method"] = method
@@ -83,7 +83,7 @@ RSpec.describe "MCP file uploads (io.modelcontextprotocol/files)", type: :reques
   describe "out-of-band upload flow" do
     it "attaches a receipt to a transaction via input_required, PUT, and retry" do
       hcb_code = create_transaction
-      arguments = { file: file_input(digest: { algorithm: "sha-256", value: receipt_digest }), transaction_id: hcb_code.public_id }
+      arguments = { file: file_input(digest: { algorithm: "sha-256", value: receipt_digest }), transaction_id: hcb_code.ledger_item.public_id }
 
       result = call_tool("upload_receipt", arguments)["result"]
       expect(result["resultType"]).to eq("input_required")
@@ -107,7 +107,7 @@ RSpec.describe "MCP file uploads (io.modelcontextprotocol/files)", type: :reques
       expect(final["isError"]).to be_falsey
       expect(Receipt.sole).to have_attributes(user:, receiptable: hcb_code.ledger_item, upload_method: "mcp")
       expect(Receipt.sole.file.blob).to have_attributes(filename: "receipt.png", content_type: "image/png", byte_size: receipt_bytes.bytesize)
-      expect(final.dig("structuredContent", "attached_to", "transaction_id")).to eq(hcb_code.public_id)
+      expect(final.dig("structuredContent", "attached_to", "transaction_id")).to eq(hcb_code.ledger_item.public_id)
 
       # Cleanup job leaves finalized blobs alone.
       blob = Receipt.sole.file.blob
@@ -159,7 +159,7 @@ RSpec.describe "MCP file uploads (io.modelcontextprotocol/files)", type: :reques
 
       readable_event = create(:event)
       create(:organizer_position, user:, event: readable_event, role: :reader)
-      expect(call_tool("upload_receipt", { file: file_input, transaction_id: create_transaction(event: readable_event).public_id }).dig("result", "isError")).to be(true)
+      expect(call_tool("upload_receipt", { file: file_input, transaction_id: create_transaction(event: readable_event).ledger_item.public_id }).dig("result", "isError")).to be(true)
 
       user.update!(access_level: :auditor)
       expect(call_tool("upload_receipt", { file: file_input(mimeType: "text/csv", name: "items.csv") }).dig("result", "resultType")).to eq("input_required")
@@ -167,7 +167,7 @@ RSpec.describe "MCP file uploads (io.modelcontextprotocol/files)", type: :reques
 
     it "enforces single write, size/digest checks, expiry, token revocation, permissions, size middleware, and rate limiting on PUT" do
       hcb_code = create_transaction
-      target = call_tool("upload_receipt", { file: file_input(digest: { algorithm: "sha-256", value: receipt_digest }), transaction_id: hcb_code.public_id })
+      target = call_tool("upload_receipt", { file: file_input(digest: { algorithm: "sha-256", value: receipt_digest }), transaction_id: hcb_code.ledger_item.public_id })
                .dig("result", "_meta", "io.modelcontextprotocol/files", "uploads", 0)
 
       stage_put(target, "short")
@@ -182,7 +182,7 @@ RSpec.describe "MCP file uploads (io.modelcontextprotocol/files)", type: :reques
       stage_put(target)
       expect(response).to have_http_status(:conflict)
 
-      target2 = call_tool("upload_receipt", { file: file_input, transaction_id: hcb_code.public_id })
+      target2 = call_tool("upload_receipt", { file: file_input, transaction_id: hcb_code.ledger_item.public_id })
                 .dig("result", "_meta", "io.modelcontextprotocol/files", "uploads", 0)
       travel(McpService::FileUpload::TARGET_EXPIRES_IN + 1.second) { stage_put(target2) }
       expect(response).to have_http_status(:forbidden)
@@ -206,7 +206,7 @@ RSpec.describe "MCP file uploads (io.modelcontextprotocol/files)", type: :reques
   describe "retry security and log redaction" do
     it "rejects tampered, empty, expired, cross-tool, cross-argument, cross-principal, and replayed requestState with -32602" do
       hcb_code = create_transaction
-      arguments = { file: file_input, transaction_id: hcb_code.public_id }
+      arguments = { file: file_input, transaction_id: hcb_code.ledger_item.public_id }
       result = call_tool("upload_receipt", arguments)["result"]
       state = result["requestState"]
       stage_put(result.dig("_meta", "io.modelcontextprotocol/files", "uploads", 0))
@@ -214,7 +214,7 @@ RSpec.describe "MCP file uploads (io.modelcontextprotocol/files)", type: :reques
       expect(call_tool("upload_receipt", arguments, request_state: "tampered").dig("error", "code")).to eq(-32602)
       expect(call_tool("upload_receipt", arguments, request_state: "").dig("error", "code")).to eq(-32602)
       expect(call_tool("upload_receipt", { file: file_input }, request_state: state).dig("error", "code")).to eq(-32602)
-      expect(call_tool("get_transaction", { transaction_id: hcb_code.public_id }, request_state: state).dig("error", "code")).to eq(-32602)
+      expect(call_tool("get_transaction", { transaction_id: hcb_code.ledger_item.public_id }, request_state: state).dig("error", "code")).to eq(-32602)
       expect(call_tool("upload_receipt", arguments, request_state: state, token: create(:api_token, user:, scopes: "mcp")).dig("error", "code")).to eq(-32602)
 
       travel(McpService::FileUpload::STATE_EXPIRES_IN + 1.second) do
