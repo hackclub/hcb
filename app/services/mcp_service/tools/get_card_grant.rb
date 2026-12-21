@@ -7,8 +7,9 @@ module McpService
       title "Get card grant"
       description <<~DESCRIPTION.squish
         Gets one card grant by its ID (cdg_...), from list_card_grants: what was granted and what's left
-        (in cents), its status, purpose, recipient, card, spending limits and expiry.
-        See list_card_grants for what the fields mean.
+        (in cents), its status and state, purpose, recipient, card, spending limits and expiry.
+        See list_card_grants for what the fields mean. An invited grant (state) has no card yet.
+        list_transactions can't filter by card grant or card yet, so a grant's spending can't be listed on its own.
       DESCRIPTION
       input_schema(
         properties: {

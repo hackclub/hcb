@@ -30,6 +30,26 @@ RSpec.describe "MCP card grant tools", type: :request do
     item.refresh!
   end
 
+  # A grant in each state the web shows, keyed by the `state` it should have.
+  def create_grant_in_each_state
+    grants = {
+      "active"                     => create_grant(amount_cents: 1_00),
+      "invited"                    => create(:card_grant, event:, stripe_card: nil, amount_cents: 1_00),
+      "frozen"                     => create_grant(amount_cents: 1_00),
+      "fraudulent"                 => create_grant(amount_cents: 1_00),
+      "converted_to_reimbursement" => create_grant(amount_cents: 1_00),
+      "returned"                   => create_grant(amount_cents: 1_00),
+      "expired"                    => create_grant(amount_cents: 1_00)
+    }
+    grants["frozen"].stripe_card.update!(stripe_status: "inactive")
+    CardGrant::PreAuthorization.create!(card_grant: grants["fraudulent"], aasm_state: "fraudulent", product_url: "https://example.com")
+    grants["converted_to_reimbursement"].update!(status: :canceled)
+    create(:reimbursement_report, event:, user: grants["converted_to_reimbursement"].user, card_grant: grants["converted_to_reimbursement"])
+    grants["returned"].update!(status: :canceled)
+    grants["expired"].update!(status: :expired)
+    grants
+  end
+
   describe "list_card_grants" do
     def list_card_grants(**arguments)
       call_tool("list_card_grants", arguments)
@@ -47,6 +67,7 @@ RSpec.describe "MCP card grant tools", type: :request do
           "id"           => grant.public_id,
           "amount_cents" => 50_00,
           "status"       => "active",
+          "state"        => "active",
           "purpose"      => "Raffle prize",
           "recipient"    => { "slug" => user.slug, "name" => user.name },
           "organization" => { "id" => event.public_id, "name" => "Hack Club HQ" },
@@ -57,12 +78,13 @@ RSpec.describe "MCP card grant tools", type: :request do
       expect(result.dig("structuredContent", "has_more")).to be(false)
     end
 
-    it "lists an organization's grants for its members, newest first, with balances and locks" do
+    it "lists an organization's grants for its members, newest first, with each one's balance and locks" do
       create(:organizer_position, user:, event:, role: :reader)
       recipient = create(:user, email: "grantee@example.com")
       older = create_grant(recipient:, amount_cents: 100_00, created_at: 2.days.ago)
       newer = create_grant(recipient:, amount_cents: 20_00, merchant_lock: ["123456"], category_lock: ["bakeries"], keyword_lock: "pizza", activated: false)
       spend(older, 30_00)
+      spend(newer, 5_00)
       create_grant(event: create(:event, :with_positive_balance, plan_type: Event::Plan::HackClubAffiliate)) # another organization's
 
       result = list_card_grants(organization_id: event.public_id)
@@ -73,9 +95,10 @@ RSpec.describe "MCP card grant tools", type: :request do
       expect(content["card_grants"].pluck("id")).to eq([newer.public_id, older.public_id])
 
       older_result, newer_result = content["card_grants"].values_at(1, 0)
-      expect(older_result).to include("balance_cents" => older.balance_cents)
-      expect(older.balance_cents).to eq(older.reload.ledger.balance_cents)
+      expect(older_result).to include("amount_cents" => 100_00, "balance_cents" => 70_00)
       expect(newer_result).to include(
+        "amount_cents"       => 20_00,
+        "balance_cents"      => 15_00,
         "allowed_merchants"  => [hash_including("id" => "123456")],
         "allowed_categories" => [hash_including("key" => "bakeries")],
         "keyword_lock"       => "pizza",
@@ -85,6 +108,24 @@ RSpec.describe "MCP card grant tools", type: :request do
       )
 
       expect(result.to_json).not_to include("grantee@example.com")
+    end
+
+    it "gives each grant the state the web shows, next to its status" do
+      create(:organizer_position, user:, event:, role: :reader)
+      grants = create_grant_in_each_state
+
+      results = list_card_grants(organization_id: event.public_id).dig("structuredContent", "card_grants").index_by { |grant| grant["id"] }
+
+      expect(grants.to_h { |state, grant| [state, results[grant.public_id].values_at("status", "state")] }).to eq(
+        "active"                     => ["active", "active"],
+        "invited"                    => ["active", "invited"],
+        "frozen"                     => ["active", "frozen"],
+        "fraudulent"                 => ["active", "fraudulent"],
+        "converted_to_reimbursement" => ["canceled", "converted_to_reimbursement"],
+        "returned"                   => ["canceled", "returned"],
+        "expired"                    => ["expired", "expired"]
+      )
+      expect(results[grants["invited"].public_id]).not_to have_key("card")
     end
 
     it "pages" do
@@ -103,7 +144,8 @@ RSpec.describe "MCP card grant tools", type: :request do
 
     it "doesn't run a query per grant" do
       create(:organizer_position, user:, event:)
-      create_grant(merchant_lock: ["123456"])
+      create_grant(merchant_lock: ["123456"], amount_cents: 1_00)
+      create_grant_in_each_state
 
       count_queries = lambda do
         count = 0
@@ -114,7 +156,8 @@ RSpec.describe "MCP card grant tools", type: :request do
 
       count_queries.call # warm up
       one = count_queries.call
-      3.times { create_grant(merchant_lock: ["123456"]) }
+      3.times { create_grant(merchant_lock: ["123456"], amount_cents: 1_00) }
+      create_grant_in_each_state
 
       expect(count_queries.call).to eq(one)
     end
@@ -143,9 +186,11 @@ RSpec.describe "MCP card grant tools", type: :request do
       call_tool("get_card_grant", { card_grant_id: })
     end
 
-    it "returns a grant to its recipient" do
+    it "returns a grant to its recipient, with its own balance" do
       grant = create_grant(recipient: user, amount_cents: 40_00)
+      other = create_grant(recipient: user, amount_cents: 60_00)
       spend(grant, 10_00)
+      spend(other, 25_00)
 
       result = get_card_grant(grant.public_id)
 
@@ -153,9 +198,21 @@ RSpec.describe "MCP card grant tools", type: :request do
       expect(result["structuredContent"]).to include(
         "id"            => grant.public_id,
         "amount_cents"  => 40_00,
-        "balance_cents" => grant.reload.balance_cents,
+        "balance_cents" => 30_00,
+        "status"        => "active",
+        "state"         => "active",
         "card"          => { "id" => grant.stripe_card.public_id, "last4" => "9876" }
       )
+      expect(get_card_grant(other.public_id)["structuredContent"]).to include("amount_cents" => 60_00, "balance_cents" => 35_00)
+    end
+
+    it "says when a grant is still only an invitation" do
+      grant = create(:card_grant, event:, user:, stripe_card: nil)
+
+      content = get_card_grant(grant.public_id)["structuredContent"]
+
+      expect(content).to include("status" => "active", "state" => "invited")
+      expect(content).not_to have_key("card")
     end
 
     it "returns a grant to the organization's members, without the address it was sent to" do

@@ -78,6 +78,8 @@ module McpService
         balance_cents:,
         balance: money(balance_cents),
         status: grant.status,
+        # What the web calls the grant's status, e.g. "Converted to reimbursement"
+        state: grant.state_text.parameterize(separator: "_"),
         purpose: grant.purpose,
         recipient: grant.user && user(grant.user),
         organization: { id: grant.event.public_id, name: grant.event.name },

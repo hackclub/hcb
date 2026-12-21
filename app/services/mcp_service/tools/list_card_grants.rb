@@ -14,9 +14,14 @@ module McpService
         A card grant is money an organization gives someone to spend on an HCB card, optionally limited
         to some merchants (allowed_merchants), merchant categories (allowed_categories) or purchases whose
         description contains keyword_lock. Amounts are in cents: amount_cents is what was granted
-        (including top-ups), balance_cents what's left to spend.
-        status is active, canceled (returned to the organization) or expired.
-        card is the grant's card once the recipient has activated it.
+        (plus top-ups, minus withdrawals), balance_cents what's left to spend.
+        status is active, canceled (returned to the organization) or expired. state is the more specific
+        status HCB's website shows: invited (active, but the recipient hasn't activated it, so there's no
+        card yet), active, frozen (its card is frozen or inactive), fraudulent (its pre-authorization was
+        flagged as suspected fraud), converted_to_reimbursement (canceled, and turned into a reimbursement
+        report), returned (canceled otherwise) or expired.
+        card is the grant's card, left out until the recipient activates the grant.
+        list_transactions can't filter by card grant or card yet, so a grant's spending can't be listed on its own.
         Page through results with `offset`. Get one grant with get_card_grant.
       DESCRIPTION
       input_schema(
