@@ -403,7 +403,8 @@ class EventsController < ApplicationController
           settings_changes["plan"] = [old_plan_type, plan_param]
 
           # A read-only plan freezes the organization as part of `mark_inactive!`
-          if !frozen_before_plan_change && plan_param.safe_constantize&.new&.writeable? == false
+          safe_plan_type = allowed_plan_type?(plan_param) ? plan_param : nil
+          if !frozen_before_plan_change && safe_plan_type.safe_constantize&.new&.writeable? == false
             if settings_changes.dig("financially_frozen", 0)
               # Unfrozen by this form, then frozen again by the plan: no net change
               settings_changes.delete("financially_frozen")
@@ -1699,6 +1700,12 @@ class EventsController < ApplicationController
     result_params[:slug] = ActiveSupport::Inflector.parameterize(user_event_params[:slug]) if result_params[:slug]
 
     result_params
+  end
+
+  def allowed_plan_type?(plan_type)
+    return false unless plan_type.is_a?(String)
+
+    Plan.descendants.map(&:name).include?(plan_type)
   end
 
   def user_event_params
