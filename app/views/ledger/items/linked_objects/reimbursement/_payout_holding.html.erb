@@ -17,15 +17,17 @@
     </p>
     <p>
       <strong>Report</strong>
-      <%= link_to "View Report", reimbursement_payout_holding.report %>
+      <%= link_to "View report", reimbursement_payout_holding.report %>
     </p>
     <% if payout_transfer.present? %>
       <p>
         <strong><%= reimbursement_payout_holding.report.transfer_text.upcase_first %></strong>
-        <%= link_to "View Transfer", payout_transfer.ledger_item || payout_transfer.local_hcb_code %>
+        <%= link_to "View transfer", payout_transfer.ledger_item || payout_transfer.local_hcb_code %>
       </p>
     <% end %>
   </section>
+
+  <%= render "ledger/items/tags_detail", item: ledger_item, wrap: true %>
 
   <%= render partial: "reimbursement/reports/expenses", locals: { report: reimbursement_payout_holding.report } %>
 </article>

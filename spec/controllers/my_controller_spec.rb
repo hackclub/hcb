@@ -36,6 +36,12 @@ RSpec.describe MyController do
     user
   end
 
+  def create_incomplete_payout_method(legal_entity)
+    legal_entity.payout_methods.create!(default: true, details: create(:wise_transfer_payout_method_details)).tap do |payout_method|
+      payout_method.details.update!(recipient_birthday: nil)
+    end
+  end
+
   describe "GET #cards" do
     it "renders for an unverified user" do
       sign_in_unverified
@@ -87,6 +93,15 @@ RSpec.describe MyController do
         get :cards
 
         expect(ivar(:cards_by_event).keys).to eq([zebra, aardvark])
+      end
+
+      it "counts only active cards in each organization's badge" do
+        create_card
+        2.times { create_card(stripe_status: "canceled") }
+
+        get :cards
+
+        expect(response.parsed_body.at_css("section .eyebrow + .badge").text).to eq("1")
       end
 
       context "in the list view" do
@@ -255,6 +270,59 @@ RSpec.describe MyController do
 
       expect(controller.instance_variable_get(:@sections)[:unassigned]).to contain_exactly(visible, opted_in)
     end
+
+    it "flags a payout method that's missing required details" do
+      user = sign_in_verified
+      create_incomplete_payout_method(user.personal_legal_entity)
+
+      get :reimbursements
+
+      expect(response.body).to include("Your payout method needs attention", "recipient&#39;s date of birth")
+    end
+  end
+
+  describe "GET #payroll" do
+    it "flags a payout method that's missing required details" do
+      user = sign_in_verified
+      create_incomplete_payout_method(user.personal_legal_entity)
+
+      get :payroll
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Your payout method needs attention", "recipient&#39;s date of birth")
+    end
+  end
+
+  describe "GET #reimbursements_section" do
+    def table_header_and_names
+      table = response.parsed_body.at_css("table")
+      [table.css("th").last.text.strip, table.css("tbody tr td:nth-child(3)").map { |td| td.text.strip }]
+    end
+
+    it "lists reports awaiting review by when they were submitted, not created" do
+      user = sign_in_verified
+      event = create(:event)
+      create(:organizer_position, user:, event:, role: :manager)
+
+      create(:reimbursement_report, event:, reviewer: user, aasm_state: :submitted, name: "Old draft, just submitted", created_at: 90.days.ago, submitted_at: 1.day.ago)
+      create(:reimbursement_report, event:, reviewer: user, aasm_state: :submitted, name: "Recent, waiting longer", created_at: 10.days.ago, submitted_at: 5.days.ago)
+
+      get :reimbursements_section, params: { section: "assigned" }
+
+      expect(table_header_and_names).to eq(["Submitted", ["Old draft, just submitted", "Recent, waiting longer"]])
+    end
+
+    it "lists the user's own reports by when they were last updated" do
+      user = sign_in_verified
+      event = create(:event)
+
+      create(:reimbursement_report, user:, event:, name: "Old, recently edited", created_at: 60.days.ago).update_columns(updated_at: 1.day.ago)
+      create(:reimbursement_report, user:, event:, name: "New, untouched", created_at: 3.days.ago).update_columns(updated_at: 3.days.ago)
+
+      get :reimbursements_section, params: { section: "mine" }
+
+      expect(table_header_and_names).to eq(["Updated", ["Old, recently edited", "New, untouched"]])
+    end
   end
 
   describe "GET #inbox" do
@@ -308,9 +376,8 @@ RSpec.describe MyController do
 
       def ivar(name) = controller.instance_variable_get(:"@#{name}")
 
-      # The shared context's charges are force captures (HCB-601), which
-      # HcbCode.receipt_required excludes from the inbox. Build a regular
-      # authorized card charge (HCB-600) instead.
+      # A regular authorized card charge (HCB-600) with a merchant, so the row
+      # renders; returns its ledger item, which is what the inbox lists.
       def create_inbox_charge(receipt_due_at:, settled_at: 2.days.ago, amount_cents: -10_00)
         cardholder = user.stripe_cardholder || create(:stripe_cardholder, user:)
         card = (@inbox_card ||= create(:stripe_card, :with_stripe_id, stripe_cardholder: cardholder, event:))
@@ -336,7 +403,17 @@ RSpec.describe MyController do
         )
         create(:canonical_event_mapping, canonical_transaction:, event:)
 
-        canonical_transaction.local_hcb_code.reload.tap { |hcb_code| hcb_code.update!(receipt_due_at:) }
+        canonical_transaction.reload.ledger_item.tap { |item| item.update!(receipt_due_at:) }
+      end
+
+      it "lists the cardholder's charges missing a receipt, the same pile card locking counts" do
+        charge = create_inbox_charge(receipt_due_at: nil)
+
+        get :inbox
+
+        expect(ivar(:count)).to eq(1)
+        expect(ivar(:items).map(&:id)).to eq([charge.id])
+        expect(user.card_locking_outstanding_charges.map(&:id)).to eq([charge.id])
       end
 
       it "falls back to card grouping when nothing outstanding has a deadline" do
@@ -364,7 +441,7 @@ RSpec.describe MyController do
 
         expect(ivar(:groupable_by_due_date)).to eq(false)
         expect(ivar(:grouping)).to eq("card")
-        expect(ivar(:hcb_codes).size).to eq(1)
+        expect(ivar(:items).size).to eq(1)
       end
 
       # The enforcement stage flags that materialize receipt_due_at are a
@@ -423,7 +500,7 @@ RSpec.describe MyController do
 
         get :inbox
 
-        expect(ivar(:hcb_codes).map(&:id)).to eq([soon.id, later.id, undated.id])
+        expect(ivar(:items).map(&:id)).to eq([soon.id, later.id, undated.id])
         expect(ivar(:due_date_groups).keys.last).to eq(:none)
       end
 
@@ -462,6 +539,49 @@ RSpec.describe MyController do
 
           expect(response.body).to include("1 of 2 transactions")
         end
+
+        # The "Create tag" link needs the create_tag modal of an org page, and
+        # the inbox lists charges across orgs, so a row's menu offers only the
+        # org's tags: no link, and no divider dangling where it would go.
+        describe "add-tag menu" do
+          before { create(:organizer_position, user:, event:, role: :member) }
+
+          it "offers the org's tags without a Create tag link or its divider" do
+            event.tags.create!(label: "Snacks", emoji: "🍕", color: "muted")
+            charge = create_inbox_charge(receipt_due_at: nil)
+
+            get :inbox
+
+            expect(response.body).to include("+ Add tag")
+            expect(response.body).to include(ERB::Util.html_escape(ledger_item_tag_menu_path(charge, create_tag: false)))
+            expect(response.body).not_to include("Create tag")
+            expect(response.body).not_to include("tags__divider")
+          end
+
+          it "omits the menu when the org has no tags to offer" do
+            create_inbox_charge(receipt_due_at: nil)
+
+            get :inbox
+
+            expect(response.body).not_to include("+ Add tag")
+          end
+        end
+
+        # Each group goes through the shared ledger partial, but without its
+        # turbo frame (several share the page) and without its paginator (the
+        # page is paginated once, below every group).
+        it "renders each group as a frameless ledger table, paginated once" do
+          create_inbox_charge(receipt_due_at: 1.day.ago)
+          create_inbox_charge(receipt_due_at: 1.day.from_now)
+
+          get :inbox, params: { per: 1 }
+
+          page = response.parsed_body
+          expect(page.css("table thead th").map(&:text).map(&:strip)).to include("Memo")
+          expect(page.css("tr.transaction").size).to eq(1)
+          expect(page.css("turbo-frame#ledger")).to be_empty
+          expect(page.css("nav[aria-label='Pagination']").size).to eq(1)
+        end
       end
 
       it "counts a group across every page, not just the page being shown" do
@@ -472,6 +592,81 @@ RSpec.describe MyController do
         expect(ivar(:due_date_groups)[:overdue].size).to eq(1)
         expect(ivar(:due_date_group_counts)[:overdue]).to eq(2)
       end
+    end
+  end
+
+  describe "GET #missing_receipts_list" do
+    render_views
+    include_context "card locking charges"
+
+    before { sign_in_verified(user) }
+
+    it "renders the cardholder's charges missing a receipt as ledger rows, with an upload button" do
+      # The upload affordance is gated on ReceiptablePolicy#upload?; the shared
+      # context's Stripe payload names the cardholder by database id rather than
+      # Stripe id, so authorize through membership instead.
+      create(:organizer_position, user:, event:)
+      charge = create_settled_card_charge(user:, settled_at: 1.day.ago)
+
+      get :missing_receipts_list
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Charges missing receipts", "Upload receipt")
+      expect(response.parsed_body.at_css("[id='#{ActionView::RecordIdentifier.dom_id(charge, :receipt_action)}']")).to be_present
+    end
+
+    # The list goes through the shared ledger partial, inside the frame the
+    # cards page loads it into rather than a second one of its own.
+    it "renders the shared ledger table inside the my_missing_receipts_list frame" do
+      create(:organizer_position, user:, event:)
+      create_settled_card_charge(user:, settled_at: 1.day.ago)
+
+      get :missing_receipts_list
+
+      page = response.parsed_body
+      expect(page.css("turbo-frame#ledger")).to be_empty
+      expect(page.css("turbo-frame#my_missing_receipts_list table thead th").map(&:text).map(&:strip)).to include("Memo")
+      expect(page.css("tr.transaction").size).to eq(1)
+      expect(page.css("nav[aria-label='Pagination']")).to be_empty
+    end
+
+    it "shows only the latest 10 charges in the cards page preview" do
+      create(:organizer_position, user:, event:)
+      11.times { |i| create_settled_card_charge(user:, settled_at: (i + 1).days.ago) }
+
+      get :missing_receipts_list, params: { preview: 1 }
+
+      expect(response.parsed_body.css("tr.transaction").size).to eq(10)
+      expect(response.body).to include("Showing 10 of 11")
+
+      get :missing_receipts_list
+
+      expect(response.parsed_body.css("tr.transaction").size).to eq(11)
+      expect(response.body).not_to include("Showing")
+    end
+
+    it "renders nothing when no charge is missing a receipt" do
+      get :missing_receipts_list
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to be_blank
+    end
+  end
+
+  describe "GET #tasks" do
+    render_views
+
+    it "lists the user's incomplete tasks with their transaction memo and link" do
+      user = sign_in_verified
+      hcb_code = create(:canonical_pending_transaction).local_hcb_code
+      Task::Receiptable::Upload.create!(taskable: hcb_code, assignee: user)
+      Task::Receiptable::Upload.create!(taskable: hcb_code, assignee: user, complete: true)
+
+      get :tasks
+
+      expect(response).to have_http_status(:ok)
+      incomplete = response.parsed_body.css("a[href$='#{hcb_code_path(hcb_code)}']:has(input[type=checkbox]:not([checked]))")
+      expect(incomplete.map { |link| link.at_css(".bold").text }).to eq(["Upload receipt for #{hcb_code.memo}"])
     end
   end
 
@@ -499,6 +694,26 @@ RSpec.describe MyController do
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to include(settings_payouts_path(legal_entity_id: legal_entity.id))
+    end
+
+    it "flags a payout method that's missing required details" do
+      user = sign_in_verified
+      create_incomplete_payout_method(user.personal_legal_entity)
+
+      get :pay
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Your payout method needs attention", "recipient&#39;s date of birth")
+    end
+
+    it "doesn't flag a complete payout method" do
+      user = sign_in_verified
+      user.personal_legal_entity.payout_methods.create!(default: true, details: create(:wise_transfer_payout_method_details))
+
+      get :pay
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include("Your payout method needs attention")
     end
   end
 end

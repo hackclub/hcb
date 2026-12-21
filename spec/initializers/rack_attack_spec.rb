@@ -19,8 +19,9 @@ RSpec.describe Rack::Attack, type: :request do
     end
   end
 
-  def request_for(path, method: "GET", session_token: nil, content_length: nil)
-    env = Rack::MockRequest.env_for(path, method:, "REMOTE_ADDR" => "203.0.113.7")
+  def request_for(path, method: "GET", session_token: nil, content_length: nil, params: nil, authorization: nil)
+    env = Rack::MockRequest.env_for(path, method:, params:, "REMOTE_ADDR" => "203.0.113.7")
+    env["HTTP_AUTHORIZATION"] = authorization if authorization
     env["HTTP_COOKIE"] = "session_token=#{session_token}" if session_token
     env["CONTENT_LENGTH"] = content_length.to_s if content_length
     Rack::Attack::Request.new(env)
@@ -67,6 +68,36 @@ RSpec.describe Rack::Attack, type: :request do
       expect(request.env["rack.attack.matched"]).not_to eq("spec office")
     ensure
       Rack::Attack.safelists.delete("spec office")
+    end
+  end
+
+  describe "marketing/inquiry" do
+    it "throttles both inquiry forms by IP, however the path is spelled" do
+      ["/for/ai-safety/inquiry", "/for/ai-safety/inquiry.html", "/for/ai-safety/inquiry/", "/for/funders/inquiry"].each do |path|
+        expect(discriminator("marketing/inquiry/ip", path, method: "POST")).to eq("203.0.113.7"), path
+        expect(discriminator("marketing/inquiry/email", path, method: "POST", params: { "email" => "a@b.co" })).to eq("a@b.co"), path
+      end
+    end
+
+    # MockRequest.env_for reads "//x" as protocol-relative, so set the path Rack would see.
+    it "covers a doubled leading slash" do
+      request = request_for("/for/funders/inquiry", method: "POST")
+      request.env["PATH_INFO"] = "//for/funders/inquiry"
+
+      expect(Rack::Attack.throttles.fetch("marketing/inquiry/ip").block.call(request)).to eq("203.0.113.7")
+    end
+
+    it "keys the email throttle on the normalized recipient" do
+      nested = discriminator("marketing/inquiry/email", "/for/ai-safety/inquiry", method: "POST",
+                                                                                  params: { "ai_safety_inquiry" => { "email" => "A.B+x@GMail.com" } })
+
+      expect(nested).to eq("ab@gmail.com")
+      expect(described_class.normalized_inquiry_email("ab@gmail.com")).to eq(nested)
+    end
+
+    it "ignores GETs and the pages themselves" do
+      expect(discriminator("marketing/inquiry/ip", "/for/ai-safety/inquiry")).to be_nil
+      expect(discriminator("marketing/inquiry/ip", "/for/funders", method: "POST")).to be_nil
     end
   end
 
@@ -218,6 +249,73 @@ RSpec.describe Rack::Attack, type: :request do
       request.env["PATH_INFO"] = "/#{path}"
 
       expect(Rack::Attack.blocklists.fetch("oversized csp reports").block.call(request)).to be_truthy
+    end
+  end
+
+  describe "mcp" do
+    let(:authorization) { "Bearer hcb_mcp_token" }
+
+    it "limits MCP requests per token instead of on the shared per-IP budget" do
+      expect(discriminator("mcp/token", "/mcp", method: "POST", authorization:)).to eq(Digest::SHA256.hexdigest(authorization))
+      expect(discriminator("mcp/ip", "/mcp", method: "POST", authorization:)).to eq("203.0.113.7")
+      expect(discriminator("req/ip", "/mcp", method: "POST", authorization:)).to be_nil
+    end
+
+    it "gives each token its own budget" do
+      expect(discriminator("mcp/token", "/mcp", method: "POST", authorization: "Bearer one"))
+        .not_to eq(discriminator("mcp/token", "/mcp", method: "POST", authorization: "Bearer two"))
+    end
+
+    it "covers the path variants that also route to the controller" do
+      ["/mcp/", "/mcp.json", "//mcp"].each do |path|
+        request = request_for("/mcp", method: "POST", authorization:)
+        request.env["PATH_INFO"] = path
+
+        expect(Rack::Attack.throttles.fetch("mcp/token").block.call(request)).to be_present, path
+      end
+    end
+
+    it "leaves requests without a token on the shared per-IP budget" do
+      expect(discriminator("mcp/token", "/mcp", method: "POST")).to be_nil
+      expect(discriminator("mcp/ip", "/mcp", method: "POST")).to be_nil
+      expect(discriminator("req/ip", "/mcp", method: "POST")).to eq("203.0.113.7")
+    end
+
+    it "ignores tokens sent to other paths" do
+      expect(discriminator("mcp/token", "/api/v4/user", authorization:)).to be_nil
+      expect(discriminator("req/ip", "/api/v4/user", authorization:)).to eq("203.0.113.7")
+    end
+
+    it "responds with 429 once a token passes its limit" do
+      limit = Rack::Attack.throttles.fetch("mcp/token").limit
+      headers = { "Authorization" => authorization, "Content-Type" => "application/json" }
+
+      freeze_time do
+        limit.times { post "/mcp", headers: }
+        expect(response).to have_http_status(:unauthorized)
+
+        post "/mcp", headers: headers
+        expect(response).to have_http_status(:too_many_requests)
+
+        post "/mcp", headers: headers.merge("Authorization" => "Bearer another_token")
+        expect(response).to have_http_status(:unauthorized)
+      end
+    end
+  end
+
+  describe "mcp/receipts/ip" do
+    it "throttles uploads to receipt upload URLs by IP, however the path is spelled" do
+      ["/mcp/receipts", "//mcp/receipts", "/mcp/receipts/", "/mcp//receipts"].each do |path|
+        # Set directly: env_for would read a leading // as a host.
+        request = request_for("/mcp/receipts?token=abc", method: "POST")
+        request.env["PATH_INFO"] = path
+
+        expect(Rack::Attack.throttles.fetch("mcp/receipts/ip").block.call(request)).to eq("203.0.113.7"), path
+      end
+    end
+
+    it "ignores the MCP server itself" do
+      expect(discriminator("mcp/receipts/ip", "/mcp", method: "POST")).to be_nil
     end
   end
 end

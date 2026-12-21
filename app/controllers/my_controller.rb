@@ -1,14 +1,17 @@
 # frozen_string_literal: true
 
 class MyController < ApplicationController
-  skip_after_action :verify_authorized, only: [:activities, :toggle_admin_activities, :cards, :missing_receipts_list, :missing_receipts_icon, :inbox, :reimbursements, :reimbursements_section, :reimbursements_icon, :tasks, :payroll, :pay, :feed] # do not force pundit
+  skip_verify_authorized only: [:activities, :toggle_admin_activities, :cards, :missing_receipts_list, :missing_receipts_icon, :inbox, :reimbursements, :reimbursements_section, :reimbursements_icon, :tasks, :payroll, :pay, :feed]
   skip_before_action :signed_in_user, only: [:cards, :reimbursements]
   before_action :signed_in_or_unverified_user, only: [:cards, :reimbursements]
   before_action :set_reimbursement_reports, only: [:reimbursements, :reimbursements_section, :reimbursements_icon]
 
   def activities
     @before = params[:before] || Time.now
-    if auditor_signed_in? && cookies[:admin_activities] == "everyone"
+    # The admin homepage's "See all" passes `scope=everyone` to show everyone's
+    # activity without changing the saved preference.
+    @activities_scope = "everyone" if allowed_to?(:view_everyones_activity?, :staff) && params[:scope] == "everyone"
+    if viewing_all_activities? || @activities_scope == "everyone"
       @activities = PublicActivity::Activity.all.before(@before).order(created_at: :desc).preloaded_for_feed.page(params[:page]).per(25)
     else
       @activities = PublicActivity::Activity.for_user(current_user).before(@before).order(created_at: :desc).preloaded_for_feed.page(params[:page]).per(25)
@@ -31,13 +34,14 @@ class MyController < ApplicationController
     cookies[:my_cards_view] = params[:view] if params[:view].in?(%w[grid list])
     @view = cookies[:my_cards_view] || "grid"
 
-    cards_by_event = @stripe_cards.includes(:card_grant, event: [:plan, { logo_attachment: :blob }]).group_by(&:event)
+    cards_by_event = @stripe_cards.includes(:card_grant, :user, :stripe_cardholder, personalization_design: { logo_attachment: :blob }, event: [:plan, { logo_attachment: :blob }]).group_by(&:event)
     # Organizations with the most active cards come first
     @cards_by_event = cards_by_event.sort_by { |event, cards| [-cards.count(&:active?), event.name.downcase] }.to_h
   end
 
   def tasks
     @tasks = current_user.tasks
+    @incomplete_tasks = @tasks.incomplete.includes(:taskable)
     respond_to do |format|
       format.html
       format.json { render json: { count: @tasks.count } }
@@ -45,7 +49,14 @@ class MyController < ApplicationController
   end
 
   def missing_receipts_list
-    @missing = current_user.transactions_missing_receipt
+    @missing = current_user.card_charges_missing_receipt
+                           .order(datetime: :desc)
+                           .preload(:tags, :hcb_code, linked_object: { stripe_card: { stripe_cardholder: :user } }, primary_ledger: [:event, { card_grant: :event }])
+
+    if params[:preview].present?
+      @missing_count = @missing.count
+      @missing = @missing.limit(10)
+    end
 
     if @missing.any?
       render :missing_receipts_list, layout: !request.xhr?
@@ -55,7 +66,7 @@ class MyController < ApplicationController
   end
 
   def missing_receipts_icon
-    count = current_user.transactions_missing_receipt.count
+    count = current_user.card_charges_missing_receipt.count
 
     emojis = {
       "🤡": 300,
@@ -69,25 +80,29 @@ class MyController < ApplicationController
     render :missing_receipts_icon, layout: false
   end
 
+  # Soonest deadline first, then charges still pending, then charges that never
+  # had a deadline; both undated groups newest first.
+  INBOX_DUE_DATE_ORDER = Arel.sql(<<~SQL.squish)
+    CASE WHEN ledger_items.receipt_due_at IS NOT NULL THEN 0 WHEN ledger_items.settled_at IS NULL THEN 1 ELSE 2 END,
+    ledger_items.receipt_due_at ASC,
+    ledger_items.datetime DESC
+  SQL
+
   def inbox
-    @count = current_user.transactions_missing_receipt.count
+    # The same pile card locking counts (its outstanding charges are the
+    # settled, enforcement-era part of it), so the counts and the rows agree.
+    pile = current_user.card_charges_missing_receipt
+    @count = pile.count
     if CardLocking.enabled?
       @locking_count = current_user.card_locking_overdue_charges.count
       @locking_next_due_at = current_user.card_locking_next_due_at
     end
     @now = Time.current
 
-    hcb_code_ids_missing_receipt = current_user.hcb_code_ids_missing_receipt
-
-    hcb_codes_missing_receipt = HcbCode.where(id: hcb_code_ids_missing_receipt)
-                                       .includes(:canonical_transactions, canonical_pending_transactions: :raw_pending_stripe_transaction) # HcbCode#card uses CT and PT
-                                       .index_by(&:id).slice(*hcb_code_ids_missing_receipt).values
-
     # Deadlines only exist (and are only explained elsewhere on this page) for
     # cardholders inside the card locking rollout, so don't group by them until
     # there's at least one to group.
-    @groupable_by_due_date = CardLocking.enabled? &&
-                             hcb_codes_missing_receipt.any? { |hcb_code| hcb_code.receipt_due_at.present? }
+    @groupable_by_due_date = CardLocking.enabled? && pile.where.not(receipt_due_at: nil).exists?
     @grouping =
       if @groupable_by_due_date
         params[:group].presence_in(["due_date", "card"]) || "due_date"
@@ -95,44 +110,33 @@ class MyController < ApplicationController
         "card"
       end
 
-    hcb_codes_missing_receipt =
-      if @grouping == "due_date"
-        # Soonest deadline first, then charges still pending, then charges that
-        # never had a deadline; both undated groups newest first.
-        hcb_codes_missing_receipt.sort_by do |hcb_code|
-          if hcb_code.receipt_due_at
-            [0, hcb_code.receipt_due_at.to_i]
-          else
-            [hcb_code.canonical_transactions.empty? ? 1 : 2, -hcb_code.created_at.to_i]
-          end
-        end
-      else
-        hcb_codes_missing_receipt.sort_by(&:created_at).reverse
-      end
-
     if @grouping == "due_date"
       # Counted over the whole pile, not the page, so a group spanning several
-      # pages still reports its real size.
-      @due_date_group_counts = hcb_codes_missing_receipt.group_by { |hcb_code| helpers.receipt_due_group(hcb_code, now: @now) }
-                                                        .transform_values(&:count)
+      # pages still reports its real size. Only the two columns the bucket reads.
+      @due_date_group_counts = pile.select(:id, :receipt_due_at, :settled_at)
+                                   .group_by { |item| helpers.receipt_due_group(item, now: @now) }
+                                   .transform_values(&:count)
     end
 
-    @hcb_codes = Kaminari.paginate_array(hcb_codes_missing_receipt)
-                         .page(params[:page]).per(safe_per(15))
+    # What the ledger row renders (see ledger/_item): the card charge for the
+    # merchant and the card (and its cardholder, for Ledger::ItemPolicy#cardholder?),
+    # the HCB code for the upload affordances, the primary ledger's event (or its
+    # card grant's) for the org name. Every item here is a card charge, so the
+    # polymorphic linked_object can be preloaded through to the card.
+    @items = pile.order(@grouping == "due_date" ? INBOX_DUE_DATE_ORDER : { datetime: :desc })
+                 .preload(:tags, :hcb_code, linked_object: { stripe_card: { stripe_cardholder: :user } }, primary_ledger: [:event, { card_grant: :event }])
+                 .page(params[:page]).per(safe_per(15))
 
     if @grouping == "due_date"
-      # @hcb_codes is already in due date order, so group_by preserves it.
-      @due_date_groups = @hcb_codes.group_by { |hcb_code| helpers.receipt_due_group(hcb_code, now: @now) }
+      # @items is already in due date order, so group_by preserves it.
+      @due_date_groups = @items.group_by { |item| helpers.receipt_due_group(item, now: @now) }
     else
-      @card_hcb_codes = @hcb_codes.group_by { |hcb| hcb.card.to_global_id.to_s }.transform_values { |v| v.sort_by(&:created_at).reverse }
-      @cards = GlobalID::Locator.locate_many(@card_hcb_codes.keys, includes: :event)
-                                # Order cards by created_at, newest first
-                                .sort_by(&:created_at).reverse!
+      @card_items = @items.group_by { |item| item.linked_object.stripe_card_id }
+      @cards = StripeCard.where(id: @card_items.keys).includes(:event).order(created_at: :desc)
     end
 
     @mailbox_address = current_user.active_mailbox_address
-    @receipts = Receipt.in_receipt_bin.with_attached_file.where(user: current_user)
-    @pairings = current_user.receipt_bin.suggested_receipt_pairings
+    @receipts = Receipt.in_receipt_bin.with_attached_file.preload(:user, :suggested_pairings).where(user: current_user)
 
     if flash[:popover]
       @popover = flash[:popover]
@@ -149,9 +153,11 @@ class MyController < ApplicationController
 
   def reimbursements_section
     @section = params[:section].to_sym
+    @date_column = @section == :mine ? :updated_at : :submitted_at
     @reports = reimbursement_sections.fetch(@section)
-                                     .order(created_at: :desc)
-                                     .includes(:user, :event, :payout_holding)
+                                     .order(@date_column => :desc)
+                                     .includes(:event, :payout_holding, user: { profile_picture_attachment: :blob })
+    @amounts = Reimbursement::Report.amount_cents_by_id(Reimbursement::Report.where(id: @reports.map(&:id)))
   end
 
   def reimbursements_icon
@@ -187,7 +193,7 @@ class MyController < ApplicationController
       canceled: all_payments.where(aasm_state: "rejected").sum(:amount_cents)
     }
 
-    @payments = all_payments.includes(:event, :payee, { payroll_invoice: { receipts: :file_attachment } }, attempts: :payout).order(created_at: :desc)
+    @payments = all_payments.includes(:event, :payee, { payroll_invoice: { receipts: { file_attachment: :blob } } }, attempts: { payout: { ledger_item: { primary_ledger: :event } } }).order(created_at: :desc)
     @payments = @payments.search_purpose_and_event(params[:q]) if params[:q].present?
     @payments = @payments.where(aasm_state: %w[pending_legal_entity under_review sent]) if params[:status] == "in_transit"
     @payments = @payments.where(aasm_state: "successful") if params[:status] == "deposited"
@@ -202,7 +208,7 @@ class MyController < ApplicationController
     @contractor_positions = Payroll::Position.joins(payee: { legal_entity: :legal_entity_users })
                                              .where(legal_entity_users: { user_id: current_user.id })
                                              .where(payees: { legal_entity_id: @legal_entity.id })
-                                             .includes(payee: :event)
+                                             .includes(:event, payee: [:event, :legal_entity])
                                              .order(created_at: :desc)
                                              .load
     @tax_form_required = @contractor_positions.any? && !@legal_entity.completed_tax_form?
@@ -216,9 +222,9 @@ class MyController < ApplicationController
   end
 
   def feed
-    @event_follows = current_user.event_follows
-    @all_announcements = Announcement.published.where(event: @event_follows.map(&:event)).order(published_at: :desc, created_at: :desc)
-    @announcements = @all_announcements.page(params[:page]).per(10)
+    @event_follows = current_user.event_follows.includes(event: { logo_attachment: :blob })
+    @all_announcements = Announcement.published.where(event_id: @event_follows.select(:event_id)).order(published_at: :desc, created_at: :desc)
+    @announcements = @all_announcements.includes(:event, author: { profile_picture_attachment: :blob }).page(params[:page]).per(10)
   end
 
   private

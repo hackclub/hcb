@@ -13,7 +13,7 @@ RSpec.describe Api::V4::DisbursementsController do
     create(:organizer_position, user:, event: source_event)
     create(:organizer_position, user:, event: destination_event)
     token = create(:api_token, user:)
-    request.headers["Authorization"] = "Bearer #{token.token}"
+    request.headers["Authorization"] = "Bearer #{token.plaintext_token}"
   end
 
   describe "#create" do
@@ -33,7 +33,7 @@ RSpec.describe Api::V4::DisbursementsController do
       public_event = create(:event)
 
       token = create(:api_token, user:)
-      request.headers["Authorization"] = "Bearer #{token.token}"
+      request.headers["Authorization"] = "Bearer #{token.plaintext_token}"
 
       post(:create, params: { event_id: source_event.public_id, to_organization_id: own_event.public_id, name: "Own", amount_cents: 40_00 }, as: :json)
       expect(response).to have_http_status(:created)

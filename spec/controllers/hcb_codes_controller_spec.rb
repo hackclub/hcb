@@ -6,6 +6,34 @@ RSpec.describe HcbCodesController, type: :controller do
   include SessionSupport
   render_views
 
+  describe "GET #attach_receipt" do
+    it "links to the lost receipt form on the signed upload page" do
+      cpt = create(:canonical_pending_transaction, amount_cents: -1234, raw_pending_stripe_transaction: create(:raw_pending_stripe_transaction))
+      create(:canonical_pending_event_mapping, canonical_pending_transaction: cpt, event: create(:event))
+      hcb_code = cpt.local_hcb_code
+
+      secret = hcb_code.signed_id(purpose: :receipt_upload, expires_in: 1.day)
+      get :attach_receipt, params: { id: hcb_code.hashid, s: secret }
+
+      expect(response).to be_successful
+      link = Nokogiri::HTML.fragment(response.body).at_css('a[href*="lost_receipt"]')
+      expect(link["href"]).to include("s=#{secret}")
+    end
+
+    it "lets a signed-in user the policy refuses upload with the secret" do
+      cpt = create(:canonical_pending_transaction, amount_cents: -1234, raw_pending_stripe_transaction: create(:raw_pending_stripe_transaction))
+      create(:canonical_pending_event_mapping, canonical_pending_transaction: cpt, event: create(:event))
+      hcb_code = cpt.local_hcb_code
+      create_session(create(:user), verified: true)
+
+      get :attach_receipt, params: { id: hcb_code.hashid, s: hcb_code.signed_id(purpose: :receipt_upload, expires_in: 1.day) }
+
+      expect(response).to be_successful
+      input = Nokogiri::HTML.fragment(response.body).at_css("input[type=file]")
+      expect(input["disabled"]).to be_nil
+    end
+  end
+
   describe "GET #show" do
     let(:event) {
       event = create(:event)
@@ -57,6 +85,18 @@ RSpec.describe HcbCodesController, type: :controller do
       expect(response.body).to include(%(href="#{canonical_pending_transaction_path(cpt)}">CPT #{cpt.id}</a>))
     end
 
+    it "posts comments to the code's ledger item" do
+      item_hcb_code = create(:canonical_pending_transaction, event:, amount_cents: -1000).local_hcb_code
+      ledger_item = item_hcb_code.ledger_item
+
+      get :show, params: { id: item_hcb_code.hashid }
+
+      form = Nokogiri::HTML5(response.body).at_css("form[action='#{ledger_item_comments_path(ledger_item)}']")
+      expect(form).to be_present
+      expect(form.at_css("input[name='comment[commentable_type]']")["value"]).to eq("Ledger::Item")
+      expect(form.at_css("input[name='comment[commentable_id]']")["value"]).to eq(ledger_item.id.to_s)
+    end
+
     # Posting a comment in the popover reloads it, which is when the ledger row
     # behind it picks up the new comment count.
     it "updates the counts on the item's ledger row when shown in a popover" do
@@ -81,6 +121,7 @@ RSpec.describe HcbCodesController, type: :controller do
           recipient_name: "Fiona Hackworth",
           recipient_email: "fiona@example.com",
           payment_for: "Speaker fee",
+          recipient_birthday: "01/15/1990",
           # Set so the after_create hook skips generate_quote!, which would
           # otherwise reach for a live exchange rate.
           quoted_usd_amount_cents: 130_00
@@ -138,9 +179,7 @@ RSpec.describe HcbCodesController, type: :controller do
 
       it "is hidden once the expense has been repaid" do
         disbursement = create(:disbursement, event:)
-        repayment = disbursement.build_repayment
-        repayment.allocations.build(repaid_ledger_item: expense.ledger_item, amount_cents: 100_00)
-        repayment.save!(validate: false)
+        disbursement.build_repayment(repaid_ledger_item: expense.ledger_item, amount_cents: 100_00).save!(validate: false)
 
         get :show, params: { id: expense.local_hcb_code.hashid }
 
@@ -188,8 +227,8 @@ RSpec.describe HcbCodesController, type: :controller do
         expect(response.body).to include("Mark as repaid")
       end
 
-      it "is hidden when nothing has the same amount" do
-        create(:canonical_transaction, event:, amount_cents: 50_00)
+      it "is hidden when nothing has an amount that fits" do
+        create(:canonical_transaction, event:, amount_cents: 150_00)
 
         get :show, params: { id: expense.local_hcb_code.hashid }
 
@@ -204,6 +243,54 @@ RSpec.describe HcbCodesController, type: :controller do
 
         expect(response.body).not_to include("Mark as repaid")
       end
+    end
+  end
+
+  describe "Reverse transfer button" do
+    let(:event) { create(:event, :with_positive_balance) }
+    let(:ach_transfer) { create(:ach_transfer, event:, column_id: "acht_original", aasm_state: :deposited) }
+
+    before { create(:canonical_pending_transaction, amount_cents: 1000, event:, fronted: true) }
+
+    it "is shown to an admin on a deposited transfer" do
+      create_session(create(:user, :make_admin), verified: true)
+
+      get :show, params: { id: ach_transfer.local_hcb_code.hashid }
+
+      expect(response).to be_successful
+      expect(response.body).to include(%(action="#{reverse_ach_transfer_path(ach_transfer)}"))
+      expect(response.body).to include("Duplicate of another transfer")
+    end
+
+    it "is hidden from an auditor" do
+      create_session(create(:user, :make_auditor), verified: true)
+
+      get :show, params: { id: ach_transfer.local_hcb_code.hashid }
+
+      expect(response).to be_successful
+      expect(response.body).not_to include(reverse_ach_transfer_path(ach_transfer))
+    end
+
+    it "is hidden while the transfer is in transit" do
+      ach_transfer.update!(aasm_state: :in_transit)
+      create_session(create(:user, :make_admin), verified: true)
+
+      get :show, params: { id: ach_transfer.local_hcb_code.hashid }
+
+      expect(response).to be_successful
+      expect(response.body).not_to include(reverse_ach_transfer_path(ach_transfer))
+    end
+
+    it "links to the reversal once one was sent" do
+      ach_transfer.update!(reversal_column_id: "acht_reversal")
+      create_session(create(:user, :make_admin), verified: true)
+
+      get :show, params: { id: ach_transfer.local_hcb_code.hashid }
+
+      expect(response).to be_successful
+      expect(response.body).not_to include(reverse_ach_transfer_path(ach_transfer))
+      expect(response.body).to include("https://dashboard.column.com/app/transfers/edit/ach/acht_reversal")
+      expect(response.body).to include("reversal sent to Column")
     end
   end
 
@@ -268,6 +355,65 @@ RSpec.describe HcbCodesController, type: :controller do
       let(:process_path) { paypal_transfer_process_admin_path(transfer) }
 
       it_behaves_like "a Process button for staff"
+    end
+  end
+
+  describe "wire tracking link" do
+    let(:event) { create(:event, :with_positive_balance) }
+    let(:member) { create(:user).tap { |user| create(:organizer_position, user:, event:, role: :reader) } }
+    let(:wire) do
+      stub_request(:get, "https://api.column.com/institutions/DEUTDEDB")
+        .to_return_json(status: 200, body: { country_code: "DE" })
+      create(:wire, :approved, event:, user: member, column_id: "iwire_123")
+    end
+
+    it "lets organizers copy a link that opens the tracking page" do
+      create_session(member, verified: true)
+
+      get :show, params: { id: wire.local_hcb_code.hashid }
+
+      expect(response).to be_successful
+      expect(response.body).to include("Tracking link")
+      link = Nokogiri::HTML(response.body).at_css("[data-clipboard-text-value*='/track?s=']")["data-clipboard-text-value"]
+      expect(Wire.find_signed(Rack::Utils.parse_query(URI(link).query)["s"], purpose: :tracking)).to eq(wire)
+    end
+
+    it "is hidden until the wire is sent" do
+      wire.update!(aasm_state: "pending", column_id: nil)
+      create_session(member, verified: true)
+
+      get :show, params: { id: wire.local_hcb_code.hashid }
+
+      expect(response).to be_successful
+      expect(response.body).not_to include("Tracking link")
+    end
+  end
+
+  describe "GET #dispute" do
+    let(:event) { create(:event) }
+    let(:member) { create(:user) }
+
+    before do
+      create(:organizer_position, event:, user: member, role: :member)
+      create_session(member, verified: true)
+    end
+
+    it "sends a disputable transaction to the dispute form with its code" do
+      hcb_code = create(:canonical_transaction, event:, amount_cents: -500, date: 10.days.ago).local_hcb_code
+
+      get :dispute, params: { id: hcb_code.hashid }
+
+      expect(response).to redirect_to(a_string_starting_with("https://forms.hackclub.com/"))
+      expect(response.location).to include("prefill_Transaction+Code=#{CGI.escape(hcb_code.hashid)}")
+    end
+
+    it "explains why a transaction can't be disputed" do
+      hcb_code = create(:canonical_transaction, event:, amount_cents: -500, date: 91.days.ago).local_hcb_code
+
+      get :dispute, params: { id: hcb_code.hashid }
+
+      expect(response).to redirect_to(hcb_code_path(hcb_code))
+      expect(flash[:error]).to eq("Bank account transactions older than 90 days can not be disputed.")
     end
   end
 end

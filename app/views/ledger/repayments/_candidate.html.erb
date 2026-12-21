@@ -7,29 +7,16 @@
              else
                "Mark this as repaying \"#{candidate.memo}\" (#{date})?"
              end %>
-<% confirm += " Neither will count toward #{expense.primary_ledger.event.name}'s income or spending." %>
+<% repaying = ledger_item.amount_cents.negative? ? candidate : ledger_item %>
+<% confirm += " The money in won't count as #{expense.primary_ledger.event.name}'s income, and #{repaying.amount.abs.format} of the expense won't count as its spending." %>
+<%# The money in, and both sides of a transfer, take the expense's category (see Repayment::Chain). %>
 <% transfer = [ledger_item, candidate].find { |item| item.linked_object_type == "Disbursement::Incoming" }&.linked_object %>
-<% if transfer %>
-  <% category = Repayment::Allocation.new(repaid_ledger_item: expense).repaid_category %>
-  <% confirm += " #{transfer.source_event.name}'s side of the transfer will be #{category ? "categorized as #{category.label}" : "left without a category"}." %>
-<% end %>
+<% category = Repayment.new(repaid_ledger_item: expense).repaid_category %>
+<% confirm += " #{transfer ? "Both sides of the transfer from #{transfer.source_event.name}" : "The money in"} will be #{category ? "categorized as #{category.label}" : "left without a category"}, like the expense." %>
 <% confirm += " This can't be undone." %>
 
-<tr class="transaction transaction--<%= candidate.sign %>">
-  <td class="transaction__icon">
-    <div class="tooltipped tooltipped--e" aria-label="<%= candidate.humanized_type %>">
-      <%= render "ledger/items/icon", ledger_item: candidate %>
-    </div>
-  </td>
-  <td><%= date %></td>
-  <td class="transaction__memo transaction__memo--fluid min-w-[12rem]">
-    <div>
-      <div class="flex-auto min-w-0 overflow-hidden text-ellipsis" title="<%= candidate.memo %>">
-        <%= render "ledger/items/memo/memo_text", item: candidate %>
-      </div>
-    </div>
-  </td>
-  <td class="nowrap text-right"><%= candidate.amount.format %></td>
+<%# The ledger's own row, so the picker reads like the ledger it was opened from; the block adds the Choose column. Rows here are picked, not worked on, so none takes dropped receipts. %>
+<%= render layout: "ledger/item", locals: { item: candidate, show_author: false, receipt_drop: false } do %>
   <td class="text-right">
     <%= button_to "Choose",
                   ledger_item_repayment_path(ledger_item),
@@ -38,4 +25,4 @@
                   aria: { label: "Choose #{candidate.memo}, #{candidate.amount.abs.format} on #{date}" },
                   form: { data: { turbo_frame: "_top", turbo_confirm: confirm, turbo_confirm_danger: true } } %>
   </td>
-</tr>
+<% end %>

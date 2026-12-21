@@ -3,7 +3,7 @@
 class ApiController < ApplicationController
   before_action :check_token, except: [:the_current_user, :flags]
   skip_before_action :verify_authenticity_token # do not use CSRF token checking for API routes
-  skip_after_action :verify_authorized # do not force pundit
+  skip_verify_authorized
   skip_before_action :signed_in_user
 
   rescue_from(ActiveRecord::RecordNotFound) { render json: { error: "Record not found" }, status: :not_found }

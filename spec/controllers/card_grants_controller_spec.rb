@@ -12,12 +12,14 @@ RSpec.describe CardGrantsController do
     it "renders the card, rules and transactions for the grantee" do
       card_grant = create(:card_grant, event:, merchant_lock: ["abc123"])
       card_grant.update_columns(user_id: card_grant.stripe_card.user.id)
+      card_grant.stripe_card.stripe_cardholder.update_columns(stripe_name: "Stripe Cardholder Name")
       create_session(card_grant.user.reload, verified: true)
 
       get(:show, params: { id: card_grant.hashid })
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("Billing address")
+      expect(response.body).to include("Stripe Cardholder Name")
       expect(response.body).to include("Show details")
       expect(response.body).to include("What you can spend it on")
       expect(response.body).to include("Upload a receipt for every purchase")
@@ -49,7 +51,7 @@ RSpec.describe CardGrantsController do
       expect(response.body).to include("Virtual card")
       expect(response.body).to include("Spending controls")
       expect(response.body).to include("Merchant IDs: abc123")
-      expect(response.body).to include("Name on card")
+      expect(response.body).to include("Card number")
       expect(response.body).to include(card_grant.stripe_card.hidden_card_number_with_last_four)
       expect(response.body).not_to include("Billing address")
       expect(response.body).not_to include("Show details")
@@ -127,7 +129,7 @@ RSpec.describe CardGrantsController do
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("canceled before the card was activated")
       expect(response.body).not_to include("Activate your grant card")
-      expect(response.body).not_to include("Name on card")
+      expect(response.body).not_to include("Card number")
     end
 
     it "explains an expired grant to an organizer" do
@@ -141,7 +143,8 @@ RSpec.describe CardGrantsController do
       get(:show, params: { id: card_grant.hashid })
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include("This grant expired on")
+      expect(response.body).to include("This grant expired on <time")
+      expect(response.body).not_to include("&lt;time")
       expect(response.body).to include("Expired on")
       expect(response.body).to include("Spending controls")
       expect(response.body).to include("status bg-muted")
@@ -159,7 +162,7 @@ RSpec.describe CardGrantsController do
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("converted into a reimbursement report")
       expect(response.body).to include("View reimbursement report")
-      expect(response.body).not_to include("Name on card")
+      expect(response.body).not_to include("Card number")
       expect(response.body).not_to include("This grant has been canceled")
     end
 
@@ -658,8 +661,6 @@ RSpec.describe CardGrantsController do
       item
     end
 
-    before { Flipper.enable(:new_ledger_everywhere_2026_07_13) }
-
     def page
       Nokogiri::HTML5(response.body)
     end
@@ -718,8 +719,8 @@ RSpec.describe CardGrantsController do
 
       link = page.at_css("tbody tr.transaction td.transaction__memo a[href='#{ledger_item_path(item)}']")
       expect(link).to be_present
-      expect(link["data-popover-src"]).to eq(item.hcb_code.popover_path)
-      expect(link["data-popover-frame-id"]).to eq(item.hcb_code.public_id)
+      expect(link["data-popover-src"]).to eq(item.popover_path)
+      expect(link["data-popover-frame-id"]).to eq(item.public_id)
     end
   end
 
@@ -746,7 +747,7 @@ RSpec.describe CardGrantsController do
         }
       )
 
-      expect(flash[:success]).to eq("Successfully topped up grant.")
+      expect(flash[:success]).to eq("Grant topped up.")
       expect(response).to redirect_to(card_grant_path(card_grant))
 
       expect(card_grant.reload.balance).to eq(Money.new(69_12, :usd))

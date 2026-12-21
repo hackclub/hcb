@@ -7,14 +7,14 @@ class DisbursementsController < ApplicationController
   before_action :set_disbursement, only: [:show, :transfer_confirmation_letter]
 
   def show
-    authorize @disbursement
+    authorize! @disbursement
 
     # Comments
     @hcb_code = HcbCode.find_or_create_by(hcb_code: @disbursement.outgoing_hcb_code)
   end
 
   def transfer_confirmation_letter
-    authorize @disbursement
+    authorize! @disbursement
 
     respond_to do |format|
       unless @disbursement.fulfilled?
@@ -26,7 +26,7 @@ class DisbursementsController < ApplicationController
       end
 
       format.pdf do
-        render_pdf "HCB Transfer ##{@disbursement.id} Confirmation Letter (#{@disbursement.source_event.name} to #{@disbursement.destination_event.name} on #{@disbursement.created_at})"
+        render_pdf "HCB Transfer ##{@disbursement.id} Confirmation Letter (#{@disbursement.source_event.name} to #{@disbursement.destination_event.name} on #{@disbursement.created_at})", fit_to_one_page: true
       end
 
       # not being used at the moment
@@ -49,13 +49,13 @@ class DisbursementsController < ApplicationController
       transfer_type: params[:transfer_type]
     )
 
-    authorize @disbursement
+    authorize! @disbursement
     prefill_repayment
     render layout: "transfer"
   end
 
   def event_search
-    authorize Disbursement.new
+    authorize! Disbursement.new
     q = params[:q].to_s.presence
     # Indicates whether we're searching for source or destination organizations
     sending = params[:sending] == "true"
@@ -70,7 +70,7 @@ class DisbursementsController < ApplicationController
     # Unlisted ones would otherwise only be reachable by typing the exact slug.
     own_destination_events = own_events.or(current_user.readable_events.accepting_public_transfers)
 
-    base = if admin_signed_in?
+    base = if allowed_to?(:choose_any_organization?, Disbursement)
              Event.select(:name, :id, :demo_mode, :slug, :is_public, :hidden_at, :financially_frozen).reorder(Event::CUSTOM_SORT).includes(:plan)
            elsif sending
              own_events
@@ -93,7 +93,7 @@ class DisbursementsController < ApplicationController
     # Apply fuzzy search if query present
     if q.present?
       sql = "name ILIKE :name OR slug ILIKE :slug"
-      sql += " OR CAST(id AS TEXT) ILIKE :id" if admin_signed_in?
+      sql += " OR CAST(id AS TEXT) ILIKE :id" if allowed_to?(:search_organizations_by_id?, Disbursement)
       base = base.where(sql, name: "%#{q}%", slug: "%#{q}%", id: "%#{q}%")
     end
 
@@ -122,14 +122,14 @@ class DisbursementsController < ApplicationController
     order_clauses.concat(base.order_values)
     order_clauses << Arel.sql("events.id ASC")
 
-    events = combobox_page(base.reorder(*order_clauses)).to_a
+    events = combobox_page(base.reorder(*order_clauses)).preload(:ledger, :plan).to_a
 
     options = events.map do |e|
       disabled_message = nil
-      disabled_message = "Insufficient balance" if sending && !admin_signed_in? && e.balance_available <= 0
-      disabled_message = "HCB transfers disabled" if sending && !policy(e).create_transfer?
+      disabled_message = "Insufficient balance" if sending && !allowed_to?(:skip_balance_check?, Disbursement) && e.balance_available <= 0
+      disabled_message = "HCB transfers disabled" if sending && !allowed_to?(:create_transfer?, e)
       # Balances are expensive to compute, so only show the user's own.
-      balance = helpers.render_money_short(e.balance_available) if admin_signed_in? || own_event_ids.include?(e.id)
+      balance = helpers.render_money_short(e.balance_available) if allowed_to?(:view_all_balances?, Disbursement) || own_event_ids.include?(e.id)
 
       option = {
         value: e.public_id,
@@ -140,7 +140,7 @@ class DisbursementsController < ApplicationController
       }
       # Lets the form hide the repayment option for recipients whose
       # transactions the user can't see.
-      option[:repayable] = policy(Disbursement.new(destination_event: e)).repay? unless sending
+      option[:repayable] = allowed_to?(:repay?, Disbursement.new(destination_event: e)) unless sending
       option
     end
 
@@ -152,10 +152,10 @@ class DisbursementsController < ApplicationController
   # Expenses of the destination organization that the source can repay, as
   # rows for the repayment picker.
   def repayable_transactions
-    authorize Disbursement.new, :event_search?
+    authorize! Disbursement.new, to: :event_search?
     @destination_event = Event.find_by_public_id(params[:destination_event_id])
 
-    @items = if @destination_event && policy(Disbursement.new(destination_event: @destination_event)).repay?
+    @items = if @destination_event && allowed_to?(:repay?, Disbursement.new(destination_event: @destination_event))
                repayable_transactions_query
                  .execute(ledgers: [@destination_event.ledger])
                  .where(id: Repayment.unrepaid_ledger_items(@destination_event).select(:id))
@@ -163,6 +163,7 @@ class DisbursementsController < ApplicationController
                Ledger::Item.none
              end
     @items = @items.page(params[:page]).per(REPAYABLE_TRANSACTIONS_PER_PAGE)
+    @unrepaid_cents = Repayment.unrepaid_cents_by_item(@items)
 
     render layout: false
   end
@@ -179,9 +180,9 @@ class DisbursementsController < ApplicationController
       transfer_type: disbursement_params[:transfer_type].presence
     )
 
-    authorize @disbursement
+    authorize! @disbursement
 
-    if admin_signed_in? && disbursement_params["scheduled_on(1i)"].present?
+    if allowed_to?(:set_scheduled_date?, @disbursement) && disbursement_params["scheduled_on(1i)"].present?
       scheduled_on = Date.new(disbursement_params["scheduled_on(1i)"].to_i,
                               disbursement_params["scheduled_on(2i)"].to_i,
                               disbursement_params["scheduled_on(3i)"].to_i)
@@ -190,9 +191,10 @@ class DisbursementsController < ApplicationController
     transfer_type = disbursement_params[:transfer_type].presence
 
     if transfer_type == "repayment"
-      authorize @disbursement, :repay?
+      authorize! @disbursement, to: :repay?
       hashids = Array(disbursement_params[:repaid_ledger_item_ids]).reject(&:blank?).uniq
-      @repaid_ledger_items = Repayment.unrepaid_ledger_items(@destination_event).where_hashid(hashids).to_a
+      # Sorted so transfers repaying overlapping transactions lock them in the same order.
+      @repaid_ledger_items = Repayment.unrepaid_ledger_items(@destination_event).where_hashid(hashids).order(:id).to_a
       if @repaid_ledger_items.size != hashids.size
         raise DisbursementService::Create::UserError, "One or more selected transactions can no longer be repaid."
       end
@@ -204,59 +206,64 @@ class DisbursementsController < ApplicationController
     # admin overrode, is manual.
     category_assignment_strategy = transfer_type == "transfer" && source_transaction_category_slug.nil? && destination_transaction_category_slug.nil? ? "automatic" : "manual"
 
-    # A transfer has one category, so each expense is repaid by a transfer of
-    # its own, which takes that expense's category.
-    repaid_groups = @repaid_ledger_items.to_a.map { |item| [item] }
-    repaid_groups = [[]] if repaid_groups.empty? # not a repayment
-    separated = repaid_groups.size > 1
+    # Each repayment repays one transaction, so each is repaid by a transfer
+    # of its own, which takes that transaction's category. With several, each
+    # transfer repays what's left of its transaction.
+    repaid_items = @repaid_ledger_items.presence || [nil] # nil: not a repayment
+    separated = repaid_items.size > 1
+    unrepaid_cents = Repayment.unrepaid_cents_by_item(@repaid_ledger_items.to_a)
     if separated
-      total_cents = -@repaid_ledger_items.sum(&:amount_cents)
+      total_cents = unrepaid_cents.values.sum
       if Monetize.parse(disbursement_params[:amount]).cents != total_cents
         raise DisbursementService::Create::UserError, "Amount must match the selected transaction total. Review your selection and try again."
       end
       # Each transfer checks the balance for itself, but the balance doesn't
       # go down until they're all committed, so the total is checked here.
-      unless Shared::AmpleBalance.ample_balance?(total_cents, @source_event) || admin_signed_in?
+      unless Shared::AmpleBalance.ample_balance?(total_cents, @source_event) || allowed_to?(:skip_balance_check?, @disbursement)
         raise DisbursementService::Create::UserError, "You don't have enough money to make this disbursement."
       end
     end
 
     # All or nothing: one of them failing (e.g. not enough money) undoes the rest.
     disbursements = ActiveRecord::Base.transaction do
-      repaid_groups.map do |items|
+      repaid_items.map do |item|
         DisbursementService::Create.new(
-          name: separated ? "Repaying #{items.first.memo}".truncate(60) : disbursement_params[:name], # the name field's limit
+          name: separated ? "Repaying #{item.memo}".truncate(60) : disbursement_params[:name], # the name field's limit
           destination_event_id: @destination_event.id,
           source_event_id: @source_event.id,
-          amount: separated ? format("%.2f", -items.sum(&:amount_cents) / 100.0) : disbursement_params[:amount],
+          amount: separated ? format("%.2f", unrepaid_cents[item.id] / 100.0) : disbursement_params[:amount],
           scheduled_on:,
           requested_by_id: current_user.id,
           should_charge_fee: disbursement_params[:should_charge_fee] == "1",
           fronted: Disbursement.frontable?(source_event: @source_event, destination_event: @destination_event, requested_by: current_user),
           source_transaction_category_slug:,
           destination_transaction_category_slug:,
+          payment_category_slug: disbursement_params[:payment_category_slug].presence,
           category_assignment_strategy:,
           transfer_type:,
-          repaid_ledger_item_ids: items.map(&:id)
+          repaid_ledger_item_id: item&.id
         ).run
       end
     end
 
     if disbursement_params[:file]
-      disbursements.each do |disbursement|
+      ledger_items = disbursements.flat_map do |disbursement|
+        [disbursement.outgoing_disbursement.reload_ledger_item, disbursement.incoming_disbursement.reload_ledger_item].compact
+      end
+      ledger_items.each do |ledger_item|
         Array(disbursement_params[:file]).each(&:rewind) # each transfer reads the upload again
         ::ReceiptService::Create.new(
           uploader: current_user,
           attachments: disbursement_params[:file],
           upload_method: :transfer_create_page,
-          receiptable: disbursement.outgoing_disbursement.reload_ledger_item # the association was cached as nil while the transfer's pending transaction was being created
+          receiptable: ledger_item
         ).run!
       end
     end
 
     flash[:success] = separated ? "#{disbursements.size} transfers requested, one for each transaction." : "Transfer successfully requested."
 
-    if admin_signed_in?
+    if allowed_to?(:return_to_admin_list?, @disbursement)
       redirect_to disbursements_admin_index_path
     else
       redirect_to event_transfers_path(@source_event)
@@ -266,21 +273,21 @@ class DisbursementsController < ApplicationController
     flash.now[:error] = e.message
     render :new, layout: "transfer", status: :unprocessable_content
   rescue ActiveRecord::RecordNotFound => e
-    skip_authorization
+    skip_verify_authorized!
     flash[:error] = "Organization not found: #{e.id}"
     redirect_to new_disbursement_path(source_event_id: @source_event)
   end
 
   def cancel
     @disbursement = Disbursement.find(params[:disbursement_id])
-    authorize @disbursement
+    authorize! @disbursement
     @disbursement.mark_rejected!
     redirect_to @disbursement.local_hcb_code
   end
 
   def set_transaction_categories
     @disbursement = Disbursement.find(params[:disbursement_id])
-    authorize @disbursement
+    authorize! @disbursement
 
     category_params =
       params
@@ -303,7 +310,18 @@ class DisbursementsController < ApplicationController
         end
     end
 
-    @disbursement.update!(updates)
+    if Repayment.repaying_transfers.exists?(@disbursement.id) && updates.present?
+      # A repayment's two sides share one category, so either side's param sets both.
+      slug = updates.values.first&.slug
+      ledger_item = @disbursement.incoming_disbursement&.ledger_item || @disbursement.outgoing_disbursement&.ledger_item
+      if ledger_item
+        Repayment::Chain.new(ledger_item).set_category!(slug:)
+      else
+        @disbursement.update!(source_transaction_category: updates.values.first, destination_transaction_category: updates.values.first)
+      end
+    else
+      @disbursement.update!(updates)
+    end
 
     message = "Transaction category was successfully updated."
 
@@ -323,7 +341,7 @@ class DisbursementsController < ApplicationController
 
   def mark_fulfilled
     @disbursement = Disbursement.find(params[:disbursement_id])
-    authorize @disbursement
+    authorize! @disbursement
 
     if @disbursement.mark_in_transit!
       flash[:success] = "Disbursement marked as fulfilled"
@@ -337,7 +355,7 @@ class DisbursementsController < ApplicationController
 
   def reject
     @disbursement = Disbursement.find(params[:disbursement_id])
-    authorize @disbursement
+    authorize! @disbursement
 
     begin
       @disbursement.mark_rejected!(current_user)
@@ -356,14 +374,14 @@ class DisbursementsController < ApplicationController
   # item that can't be repaid is dropped rather than raised on.
   def prefill_repayment
     return unless @destination_event && params[:repaid_ledger_item_id].present?
-    return unless policy(Disbursement.new(destination_event: @destination_event)).repay?
+    return unless allowed_to?(:repay?, Disbursement.new(destination_event: @destination_event))
 
     item = Repayment.unrepaid_ledger_items(@destination_event).find_by_hashid(params[:repaid_ledger_item_id])
     return unless item
 
     @repaid_ledger_items = [item]
     @disbursement.transfer_type = :repayment
-    @disbursement.amount = -item.amount_cents
+    @disbursement.amount = item.unrepaid_cents
     @disbursement.name = "Repaying 1 transaction" if @disbursement.name.blank?
   end
 
@@ -395,26 +413,7 @@ class DisbursementsController < ApplicationController
 
   # Only allow a trusted parameter "white list" through.
   def disbursement_params
-    attributes = [
-      :source_event_id,
-      :event_id,
-      :amount,
-      :name,
-      :scheduled_on,
-      :transfer_type,
-      { repaid_ledger_item_ids: [] },
-      { file: [] }
-    ]
-
-    if admin_signed_in?
-      attributes.push(
-        :should_charge_fee,
-        :source_transaction_category_slug,
-        :destination_transaction_category_slug
-      )
-    end
-
-    params.require(:disbursement).permit(attributes)
+    params.require(:disbursement).permit(policy_for(record: Disbursement).permitted_attributes)
   end
 
   # Use callbacks to share common setup or constraints between actions.

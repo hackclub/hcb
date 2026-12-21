@@ -5,17 +5,17 @@ class CardGrantsController < ApplicationController
   include SetLedgerFilters
 
   skip_before_action :signed_in_user, only: [:index, :card_index, :transaction_index, :show, :spending]
-  skip_after_action :verify_authorized, only: [:show, :spending]
+  skip_verify_authorized only: [:show, :spending]
 
   before_action :set_event, only: [:new, :create, :index, :card_index, :transaction_index, :bulk_upload_form, :bulk_upload, :bulk_upload_template]
   before_action :set_card_grant, except: [:new, :create, :index, :card_index, :transaction_index, :bulk_upload_form, :bulk_upload, :bulk_upload_template]
 
   def index
-    authorize @event, :card_grant_overview?
+    authorize! @event, to: :card_grant_overview?
   end
 
   def card_index
-    authorize @event, :card_grant_overview?
+    authorize! @event, to: :card_grant_overview?
 
     unless turbo_frame_request?
       redirect_to event_card_grant_overview_path(@event, request.query_parameters)
@@ -35,9 +35,9 @@ class CardGrantsController < ApplicationController
     ]
     @has_filter = CardGrant::FILTERABLE_STATES.key?(params[:status])
 
-    @card_grants = @event.card_grants.includes(:disbursement, :user, :stripe_card, :pre_authorization, :subledger, :ledger, :reimbursement_report).order(created_at: :desc)
+    @card_grants = @event.card_grants.includes(:disbursement, :user, :pre_authorization, :subledger, :ledger, :reimbursement_report, stripe_card: [:event, :user]).order(created_at: :desc)
     if params[:q].present?
-      @card_grants = if organizer_signed_in?
+      @card_grants = if allowed_to?(:search_by_email?, CardGrant.new(event: @event))
                        @card_grants.search(params[:q])
                      else
                        @card_grants.public_search(params[:q])
@@ -48,7 +48,7 @@ class CardGrantsController < ApplicationController
   end
 
   def transaction_index
-    authorize @event, :card_grant_overview?
+    authorize! @event, to: :card_grant_overview?
 
     @subledger = true
 
@@ -57,17 +57,14 @@ class CardGrantsController < ApplicationController
     return if performed?
 
     @per = safe_per(25)
-    @table_only = true
-    if Flipper.enabled?(:new_ledger_everywhere_2026_07_13, current_user)
-      @ledger = @event.ledger
-      @items = ledger_query.execute(ledgers: @ledgers).page(params[:page]).per(@per)
-    end
+    @ledger = @event.ledger
+    @items = ledger_query.execute(ledgers: @ledgers).page(params[:page]).per(@per)
   end
 
   def new
     @card_grant = @event.card_grants.build(email: params[:email])
 
-    authorize @card_grant
+    authorize! @card_grant
 
     @event.create_card_grant_setting! unless @event.card_grant_setting.present?
 
@@ -80,7 +77,7 @@ class CardGrantsController < ApplicationController
     params[:card_grant][:amount_cents] = Monetize.parse(params[:card_grant][:amount_cents]).cents
     @card_grant = @event.card_grants.build(params.require(:card_grant).permit(:email, :amount_cents, :expiration_at, :purpose, :one_time_use, :pre_authorization_required, :invite_message, :instructions).merge(sent_by: current_user))
 
-    authorize @card_grant
+    authorize! @card_grant
 
     begin
       # There's no way to save a card grant without potentially triggering an
@@ -105,16 +102,16 @@ class CardGrantsController < ApplicationController
       return
     end
 
-    flash[:success] = "Successfully sent a grant to #{@card_grant.email}!"
+    flash[:success] = "Grant sent to #{@card_grant.email}!"
     redirect_back_or_to event_transfers_path(@event)
   end
 
   def bulk_upload_form
-    authorize @event, :bulk_upload_card_grants?
+    authorize! @event, to: :bulk_upload_card_grants?
   end
 
   def bulk_upload
-    authorize @event, :bulk_upload_card_grants?
+    authorize! @event, to: :bulk_upload_card_grants?
 
     unless params[:csv_file].present?
       flash[:error] = "Please select a CSV file to upload"
@@ -129,7 +126,7 @@ class CardGrantsController < ApplicationController
     ).run
 
     if result.success?
-      flash[:success] = "Successfully sent #{result.card_grants.count} grants!"
+      flash[:success] = "#{result.card_grants.count} grants sent!"
       redirect_to event_card_grant_overview_path(@event)
     else
       flash.now[:error] = result.errors.join(". ")
@@ -141,7 +138,7 @@ class CardGrantsController < ApplicationController
   end
 
   def bulk_upload_template
-    authorize @event, :bulk_upload_card_grants?
+    authorize! @event, to: :bulk_upload_card_grants?
 
     csv_content = CSV.generate do |csv|
       csv << %w[email amount_cents purpose instructions one_time_use pre_authorization_required invite_message merchant_lock category_lock keyword_lock banned_merchants banned_categories]
@@ -155,35 +152,35 @@ class CardGrantsController < ApplicationController
   end
 
   def edit_purpose
-    authorize @card_grant
+    authorize! @card_grant
   end
 
   def edit_actions
-    authorize @card_grant
+    authorize! @card_grant
   end
 
   def edit_balance
-    authorize @card_grant
+    authorize! @card_grant
   end
 
   def edit_usage_restrictions
-    authorize @card_grant
+    authorize! @card_grant
   end
 
   def edit_expiration
-    authorize @card_grant
+    authorize! @card_grant
   end
 
   def edit_topup
-    authorize @card_grant
+    authorize! @card_grant
   end
 
   def edit_withdraw
-    authorize @card_grant
+    authorize! @card_grant
   end
 
   def permit_merchant
-    authorize @card_grant
+    authorize! @card_grant
 
     merchant_lock = @card_grant.merchant_lock
     if merchant_lock.include?(params[:merchant])
@@ -194,16 +191,16 @@ class CardGrantsController < ApplicationController
     merchant_lock << params[:merchant]
     @card_grant.save!
 
-    flash[:success] = "Merchant successfully permitted."
+    flash[:success] = "Merchant permitted."
     redirect_back fallback_location: card_grant_path(@card_grant)
   end
 
 
   def update
-    authorize @card_grant
+    authorize! @card_grant
 
     if @card_grant.update(params.require(:card_grant).permit(:purpose, :instructions, :merchant_lock, :category_lock, :keyword_lock, :expiration_at))
-      flash[:success] = "Card grant has been successfully updated!"
+      flash[:success] = "Card grant updated."
     else
       flash[:error] = @card_grant.errors.full_messages.to_sentence
     end
@@ -212,9 +209,9 @@ class CardGrantsController < ApplicationController
   end
 
   def clear_purpose
-    authorize @card_grant, :update?
+    authorize! @card_grant, to: :update?
     @card_grant.update!(purpose: nil)
-    flash[:success] = "Purpose has been successfully cleared!"
+    flash[:success] = "Purpose cleared."
     redirect_to card_grant_path(@card_grant)
   end
 
@@ -225,50 +222,48 @@ class CardGrantsController < ApplicationController
       return redirect_to auth_users_path(url_queries), flash: { info: "To continue, please sign in with the email you received the grant." }
     end
 
-    authorize @card_grant
+    authorize! @card_grant
 
-    if @card_grant.pre_authorization&.unauthorized? && !organizer_signed_in?
+    if @card_grant.pre_authorization&.unauthorized? && !allowed_to?(:view_as_team?, @card_grant)
       return redirect_to card_grant_pre_authorizations_path(@card_grant)
     end
 
     @event = @card_grant.event
     @card = @card_grant.stripe_card
-    @hcb_codes = @card_grant.visible_hcb_codes
 
-    if Flipper.enabled?(:new_ledger_everywhere_2026_07_13, current_user)
-      @per = safe_per(25)
-      @table_only = true
-      @ledger = @card_grant.ledger
-      @items = Ledger::Query.new({}).execute(ledgers: [@card_grant.ledger]).page(params[:page]).per(@per)
-    end
+    @per = safe_per(25)
+    @ledger = @card_grant.ledger
+    # Grantees aren't members of the event, so Ledger::ItemPolicy#show? checks
+    # every card charge's cardholder (and HcbCodePolicy#user_made_purchase? its
+    # pending transaction).
+    @items = Ledger::Query.new({}).execute(ledgers: [@card_grant.ledger], preloads: [{ hcb_code: { canonical_pending_transactions: :raw_pending_stripe_transaction }, linked_object: { stripe_card: { stripe_cardholder: :user } } }]).page(params[:page]).per(@per)
 
     @show_card_details = params[:show_details] == "true"
 
     @frame = params[:frame].present?
-    @force_no_popover = @frame
 
     render :show, layout: !@frame
 
-  rescue Pundit::NotAuthorizedError
+  rescue Authz::NotAuthorized
     redirect_to auth_users_path(return_to: card_grant_path(@card_grant), error: "unauthorised_card_grant")
   end
 
   def spending
-    authorize @card_grant
+    authorize! @card_grant
 
     @event = @card_grant.event
     @card = @card_grant.stripe_card
-    @hcb_codes = @card&.local_hcb_codes
 
     @per = safe_per(25)
-    @table_only = true
     @ledger = @card_grant.ledger
-    @items = Ledger::Query.new({}).execute(ledgers: [@card_grant.ledger]).page(params[:page]).per(@per)
+    # Grantees aren't members of the event, so Ledger::ItemPolicy#show? checks
+    # every card charge's cardholder (and HcbCodePolicy#user_made_purchase? its
+    # pending transaction).
+    @items = Ledger::Query.new({}).execute(ledgers: [@card_grant.ledger], preloads: [{ hcb_code: { canonical_pending_transactions: :raw_pending_stripe_transaction }, linked_object: { stripe_card: { stripe_cardholder: :user } } }]).page(params[:page]).per(@per)
 
     @frame = params[:frame].present?
-    @force_no_popover = @frame
 
-    if organizer_signed_in? && !@frame
+    if allowed_to?(:view_as_team?, @card_grant) && !@frame
       # If trying to view spending page outside a frame, redirect to the show page
       return redirect_to @card_grant
     end
@@ -277,7 +272,7 @@ class CardGrantsController < ApplicationController
   end
 
   def activate
-    authorize @card_grant
+    authorize! @card_grant
 
     unless @card_grant.user.phone_number_verified_or_bypassed?
       settings_path = current_user == @card_grant.user ? my_settings_path : edit_user_path(@card_grant.user)
@@ -294,29 +289,29 @@ class CardGrantsController < ApplicationController
   end
 
   def cancel
-    authorize @card_grant
+    authorize! @card_grant
 
     @card_grant.cancel!(current_user)
 
-    redirect_back_or_to event_transfers_path(@card_grant.event), flash: { success: "Successfully canceled grant." }
+    redirect_back_or_to event_transfers_path(@card_grant.event), flash: { success: "Grant canceled." }
   end
 
   def topup
-    authorize @card_grant
+    authorize! @card_grant
 
     @card_grant.topup!(amount_cents: Monetize.parse(params[:amount]).cents, topped_up_by: current_user)
 
-    redirect_to @card_grant, flash: { success: "Successfully topped up grant." }
+    redirect_to @card_grant, flash: { success: "Grant topped up." }
   rescue DisbursementService::Create::UserError => e
     redirect_to @card_grant, flash: { error: e.message }
   end
 
   def withdraw
-    authorize @card_grant
+    authorize! @card_grant
 
     @card_grant.withdraw!(amount_cents: Monetize.parse(params[:amount]).cents, withdrawn_by: current_user)
 
-    redirect_to @card_grant, flash: { success: "Successfully withdrew from grant." }
+    redirect_to @card_grant, flash: { success: "Funds withdrawn from grant." }
 
   rescue => e
     Rails.error.report(e) unless e.is_a?(ArgumentError)
@@ -325,15 +320,15 @@ class CardGrantsController < ApplicationController
   end
 
   def convert_to_reimbursement_report
-    authorize @card_grant
+    authorize! @card_grant
 
     report = @card_grant.convert_to_reimbursement_report!
 
-    redirect_to report, flash: { success: "Successfully converted grant into a reimbursement report." }
+    redirect_to report, flash: { success: "Grant converted into a reimbursement report." }
   end
 
   def toggle_one_time_use
-    authorize @card_grant
+    authorize! @card_grant
 
     @card_grant.update(one_time_use: !@card_grant.one_time_use)
 
@@ -341,12 +336,12 @@ class CardGrantsController < ApplicationController
   end
 
   def disable_pre_authorization
-    authorize @card_grant
+    authorize! @card_grant
 
     @card_grant.pre_authorization&.destroy!
     @card_grant.update(pre_authorization_required: false)
 
-    redirect_to @card_grant, flash: { success: "Successfully disabled pre-authorization for this card grant." }
+    redirect_to @card_grant, flash: { success: "Pre-authorization disabled for this card grant." }
   end
 
   private

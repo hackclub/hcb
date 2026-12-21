@@ -166,7 +166,7 @@
 
 <% if @hcb_code %>
   <h2>Receipts</h2>
-  <%= render "receipts/list_v2", hcb_code: @hcb_code %>
+  <%= render "receipts/list_v2", receipts: @hcb_code.receipts %>
   <% if @hcb_code.ledger_item %>
     <%= render partial: "receipts/form_v3", locals: {
           receiptable: @hcb_code.ledger_item,
@@ -178,6 +178,6 @@
   <% end %>
 
   <h2>Comments</h2>
-  <%= render "comments/list", comments: @hcb_code.comments %>
-  <%= render "comments/form", commentable: @hcb_code %>
+  <%= render "comments/list", comments: @hcb_code.all_comments %>
+  <%= render "comments/form", commentable: @hcb_code.ledger_item || @hcb_code %>
 <% end %>

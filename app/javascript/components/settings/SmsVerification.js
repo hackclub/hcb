@@ -15,11 +15,7 @@ function renderPhoneNumber(phoneNumber) {
   return `+1 (${areaCode}) ${middleThree}-${lastFour}`
 }
 
-const SmsVerification = ({
-  phoneNumber,
-  enrollSmsAuth = false,
-  turnstileSitekey = null,
-}) => {
+const SmsVerification = ({ phoneNumber, turnstileSitekey = null }) => {
   const [errors, setErrors] = useState([])
   const [validationSent, setValidationSent] = useState(false)
   const [validationSuccess, setValidationSuccess] = useState(false)
@@ -50,9 +46,9 @@ const SmsVerification = ({
 
     let removed = false
 
-    // Render a fresh widget on every open, not just the first: jquery-modal
-    // re-appends the modal element to its blocker each time it opens, and
-    // moving an iframe in the DOM reloads it, killing an existing widget.
+    // Render a fresh widget on every open, not just the first: a modal moves
+    // to <body> each time it opens (app/javascript/modal.js), and moving an
+    // iframe in the DOM reloads it, killing an existing widget.
     const observer = new IntersectionObserver(entries => {
       if (!entries.some(entry => entry.isIntersecting)) return
 
@@ -156,7 +152,7 @@ const SmsVerification = ({
     const resp = await fetch('/users/complete_sms_auth_verification', {
       method: 'POST',
       headers: { 'X-CSRF-Token': csrf(), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code, enroll_sms_auth: enrollSmsAuth }),
+      body: JSON.stringify({ code }),
     })
 
     if (resp.ok) {
@@ -195,11 +191,8 @@ const SmsVerification = ({
       {validationSuccess && (
         <>
           <p>
-            ✅ Verified!{' '}
-            {enrollSmsAuth &&
-              `Next time you sign in your login code will go to ${renderPhoneNumber(
-                phoneNumber
-              )}.`}
+            ✅ Verified! You can now sign in with login codes sent to{' '}
+            {renderPhoneNumber(phoneNumber)}.
           </p>
           <button className="btn btn-success" onClick={refresh}>
             Refresh to continue
@@ -236,40 +229,43 @@ const SmsVerification = ({
                   />
                 </form>
               </div>
-              <p>
-                <a
-                  href="#"
-                  onClick={handleClick}
-                  className={
-                    loading || awaitingTurnstile ? 'muted wait' : 'pointer'
-                  }
-                >
-                  Resend code
-                </a>{' '}
-                to {renderPhoneNumber(phoneNumber)}.
-              </p>
             </>
           ) : (
-            <>
-              <p>
-                To verify your phone number, we&apos;ll send a code to{' '}
-                {renderPhoneNumber(phoneNumber)}.
-              </p>
-              <button
+            <p>
+              To verify your phone number, we&apos;ll send a code to{' '}
+              {renderPhoneNumber(phoneNumber)}.
+            </p>
+          )}
+          {/* Sits between the two halves so it stays mounted across both
+              steps ("Resend code" reuses it) while rendering above the
+              send/resend control. */}
+          <div ref={turnstileContainer} className="mb1" />
+          {validationSent ? (
+            <p>
+              <a
+                href="#"
                 onClick={handleClick}
-                disabled={awaitingTurnstile}
                 className={
-                  loading || awaitingTurnstile
-                    ? 'bg-muted wait btn'
-                    : 'bg-info btn'
+                  loading || awaitingTurnstile ? 'muted wait' : 'pointer'
                 }
               >
-                Send verification code
-              </button>
-            </>
+                Resend code
+              </a>{' '}
+              to {renderPhoneNumber(phoneNumber)}.
+            </p>
+          ) : (
+            <button
+              onClick={handleClick}
+              disabled={awaitingTurnstile}
+              className={
+                loading || awaitingTurnstile
+                  ? 'bg-muted wait btn'
+                  : 'bg-info btn'
+              }
+            >
+              Send verification code
+            </button>
           )}
-          {/* Stays mounted across both steps so "Resend code" can reuse it. */}
-          <div ref={turnstileContainer} className="mt1" />
         </>
       )}
     </>
@@ -278,7 +274,6 @@ const SmsVerification = ({
 
 SmsVerification.propTypes = {
   phoneNumber: PropTypes.string.isRequired,
-  enrollSmsAuth: PropTypes.bool,
   turnstileSitekey: PropTypes.string,
 }
 
