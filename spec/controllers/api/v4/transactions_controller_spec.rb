@@ -115,6 +115,42 @@ RSpec.describe Api::V4::TransactionsController do
       expect(response.parsed_body["data"].map { |tx| tx["id"] }).to eq([charge.local_hcb_code.public_id])
       expect(response.parsed_body["data"].first["missing_receipt"]).to be(true)
     end
+
+    context "with a receipt deadline" do
+      let(:due_at) { 3.days.from_now.change(usec: 0) }
+      let!(:charge) do
+        stripe_cardholder = user.stripe_cardholder || create(:stripe_cardholder, user:)
+        create_card_authorization(stripe_card: create(:stripe_card, :with_stripe_id, event:, stripe_cardholder:))
+      end
+
+      def receipt_due_at
+        get :missing_receipt, format: :json
+        expect(response).to have_http_status(:ok)
+        response.parsed_body["data"].sole.fetch("receipt_due_at")
+      end
+
+      it "returns the deadline on both engines while card locking is on" do
+        Flipper.enable(:card_locking)
+        charge.ledger_item.update_columns(receipt_due_at: due_at)
+
+        [false, true].each do |enabled|
+          body = with_engine(enabled) { get :missing_receipt, format: :json }
+          expect(Time.zone.parse(body["data"].sole["receipt_due_at"])).to eq(due_at)
+        end
+      end
+
+      it "returns null when the charge has no deadline" do
+        Flipper.enable(:card_locking)
+
+        expect(receipt_due_at).to be_nil
+      end
+
+      it "returns null while card locking is off" do
+        charge.ledger_item.update_columns(receipt_due_at: due_at)
+
+        expect(receipt_due_at).to be_nil
+      end
+    end
   end
 
   describe "#show" do
