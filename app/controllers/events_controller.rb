@@ -1702,14 +1702,9 @@ class EventsController < ApplicationController
     result_params
   end
 
+  # Looks the plan up by name instead of constantizing a request param
   def allowed_plan_class(plan_type)
-    return nil unless plan_type.is_a?(String)
-
-    Plan.descendants.find { |plan_class| plan_class.name == plan_type }
-  end
-
-  def allowed_plan_type?(plan_type)
-    allowed_plan_class(plan_type).present?
+    Event::Plan.available_plans.find { |plan_class| plan_class.name == plan_type }
   end
 
   def user_event_params

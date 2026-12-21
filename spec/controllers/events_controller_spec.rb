@@ -904,6 +904,17 @@ RSpec.describe EventsController do
         expect(settings_activities(event)).to be_empty
       end
 
+      it "logs changes for an organization that has never had grant settings" do
+        event = create(:event, is_public: false)
+        event.card_grant_setting&.destroy!
+        sign_in_organizer_of(event)
+
+        patch(:update, params: { id: event.slug, event: { is_public: true } })
+
+        expect(response).to redirect_to(edit_event_path(event.slug))
+        expect(settings_activities(event).sole.parameters[:changes]).to eq("is_public" => [false, true])
+      end
+
       it "logs nothing for an autosave, which only moves the header image" do
         event = create(:event, aasm_state: "approved")
         sign_in_organizer_of(event)

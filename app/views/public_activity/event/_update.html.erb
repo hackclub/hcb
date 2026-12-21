@@ -2,7 +2,7 @@
 
 <% current_user ||= p[:current_user] %>
 <% changes = activity.parameters.with_indifferent_access[:changes] || {} %>
-<% plan_label = ->(type) { type&.safe_constantize&.new&.try(:label) || type&.demodulize&.titleize || "none" } %>
+<% plan_label = ->(type) { Event::Plan.available_plans.find { |plan| plan.name == type }&.new&.try(:label) || type&.demodulize&.titleize || "none" } %>
 
 <% phrases = changes.filter_map do |field, (before, after)|
      case field
