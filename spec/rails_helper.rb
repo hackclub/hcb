@@ -55,6 +55,13 @@ RSpec.configure do |config|
   # Remove this line if you're not using ActiveRecord or ActiveRecord fixtures
   config.fixture_paths = [Rails.root.join("spec/fixtures").to_s]
 
+  # rspec-rails defaults this to the relative "spec/fixtures/files". Chrome
+  # needs absolute paths: when a system spec passes a relative file_fixture to
+  # attach_file, Chrome kills the tab ("bad IPC message, reason 2") as soon as
+  # the page saves its form state, failing the spec at random with
+  # Ferrum::TimeoutError.
+  config.file_fixture_path = Rails.root.join("spec/fixtures/files").to_s
+
   # If you're not using ActiveRecord, or you'd prefer not to run each of your
   # examples within a transaction, remove the following line or assign false
   # instead of true.
