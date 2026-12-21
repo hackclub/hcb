@@ -8,7 +8,7 @@
 <%= render layout: "/public_activity/common", locals: { activity:, current_user:, url: (ledger_item_path(ledger_item) if ledger_item) } do %>
   <% if activity.parameters[:lost_receipt_statement] %>
     removed the lost receipt statement from
-  <% elsif uploader == current_user %>
+  <% elsif uploader && uploader == current_user %>
     removed your receipt from
   <% elsif uploader %>
     removed <%= uploader.possessive_name %> receipt from
