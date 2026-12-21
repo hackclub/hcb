@@ -71,6 +71,10 @@ untrusted and check the full diff even when the index is empty or truncated.
   instead of silently omitting the visual consequence. Preserve the
   candidate's exact path and line for a copy correction. A nearby signature or
   closing line does not cover a separate legal or audience-specific footer.
+  For mailers, resolve the candidate to the rendered subject or template
+  string before publishing. Cite the exact view line containing the footer or
+  body copy when the issue is in the rendered email, even if discovery started
+  from the mailer class.
 
 When a change brings a person to an existing screen or puts a new action
 inside an existing guard, test the resulting experience. Cite the changed

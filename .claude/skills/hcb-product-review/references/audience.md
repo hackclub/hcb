@@ -54,6 +54,9 @@ Find the two real people or states for whom the result differs.
   different disclaimers, next steps and terminology even when they receive the
   same template. Remove an external or legal-sponsorship footer from an
   internal message when it adds no decision or recovery step for that reader.
+  When the mailer class and template split the message, cite the rendered
+  template line containing the boilerplate. The recipient experiences the
+  rendered email, not the caller that selected it.
 - A name, attribution or status in a shared row must be safe for every viewer.
   If new markup turns it into a link, follow the destination through its
   policy and signed-out or reader paths. Keep it as text, or choose a shared
