@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_16_180000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_21_012233) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1192,8 +1192,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_180000) do
     t.text "donation_thank_you_message"
     t.boolean "donation_tiers_enabled", default: false, null: false
     t.string "emburse_department_id"
-    t.boolean "fee_waiver_applied", default: false, null: false
-    t.boolean "fee_waiver_eligible", default: false, null: false
     t.boolean "financially_frozen", default: false, null: false
     t.datetime "hidden_at", precision: nil
     t.boolean "holiday_features", default: true, null: false
