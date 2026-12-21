@@ -46,5 +46,14 @@ class StaffPolicy < ApplicationPolicy
   alias_rule :view_impersonated_logins?, to: :auditor?
   # Rows in admin tables open in popovers.
   alias_rule :open_admin_popovers?, to: :admin?
+  # The search API (SearchService::Engine) across every org, user, card,
+  # transaction and report, not only the viewer's orgs.
+  alias_rule :search_everything?, to: :auditor?
+  # Sidekiq, maintenance tasks, Flipper and PgHero (AdminConstraint).
+  alias_rule :open_admin_engines?, to: :admin?
+  # /console, Blazer and /schema (AuditorConstraint).
+  alias_rule :open_auditor_engines?, to: :auditor?
+  # Doorkeeper's pages for registering and editing OAuth applications.
+  alias_rule :manage_oauth_applications?, to: :admin?
 
 end
