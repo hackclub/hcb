@@ -20,12 +20,12 @@ RSpec.describe "MCP card tools", type: :request do
     mcp("tools/call", { name:, arguments: }, **options)["result"]
   end
 
-  def create_transaction(amount_cents: -1234, memo: "Test transaction", event: self.event)
+  def create_transaction(amount_cents: -1234, memo: "Test transaction", event: self.event, card_grant: nil)
     ct = create(:canonical_transaction, amount_cents:, memo:, date: Date.current)
-    create(:canonical_event_mapping, event:, canonical_transaction: ct)
+    create(:canonical_event_mapping, event:, canonical_transaction: ct, subledger: card_grant&.subledger)
     hcb_code = ct.reload.local_hcb_code
 
-    Ledger::Mapping.map_primary!(ledger: event.ledger, ledger_item: hcb_code.ledger_item, mapped_by: Ledger::Mapper::SYSTEM)
+    Ledger::Mapping.map_primary!(ledger: (card_grant || event).ledger, ledger_item: hcb_code.ledger_item, mapped_by: Ledger::Mapper::SYSTEM)
 
     hcb_code
   end
@@ -34,9 +34,9 @@ RSpec.describe "MCP card tools", type: :request do
     create(:stripe_card, :with_stripe_id, event:, stripe_cardholder: StripeCardholder.find_by(user: holder) || create(:stripe_cardholder, user: holder), initially_activated: true, **attributes)
   end
 
-  # A charge on `card`, on the organization's ledger.
+  # A charge on `card`, on its card grant's ledger if it has one, otherwise the organization's.
   def create_card_charge(card, memo: "Card charge")
-    hcb_code = create_transaction(memo:)
+    hcb_code = create_transaction(memo:, event: card.event, card_grant: card.card_grant)
     hcb_code.ledger_item.update_columns(linked_object_type: "CardCharge", linked_object_id: CardCharge.create!(stripe_card: card, merchant_network_id: "1").id)
     hcb_code.ledger_item
   end
@@ -155,6 +155,7 @@ RSpec.describe "MCP card tools", type: :request do
 
   describe "get_card" do
     it "gets a card with what it has spent and its transactions" do
+      create_transaction(amount_cents: 100_00, memo: "Funding")
       card = create_card
       charge = create_card_charge(card, memo: "Pizza")
       create_transaction(memo: "Not a card charge")
@@ -165,9 +166,9 @@ RSpec.describe "MCP card tools", type: :request do
       content = result["structuredContent"]
       expect(content).to include(
         "id" => card.public_id, "last4" => "9876", "status" => "active",
-        "total_spent_cents" => 1234, "transactions_has_more" => false
+        "total_spent_cents" => 1234, "transactions_has_more" => false,
+        "balance_available_cents" => 75_32 # $100 less the card charge and the other transaction, $12.34 each
       )
-      expect(content).to have_key("balance_available_cents")
       expect(content["transactions"]).to contain_exactly(hash_including("id" => charge.public_id, "type" => "card_charge", "amount_cents" => -1234))
       expect_no_secrets(content.except("transactions"))
     end
@@ -185,16 +186,35 @@ RSpec.describe "MCP card tools", type: :request do
       expect(content["transactions_has_more"]).to be(false)
     end
 
+    it "caps what a card can spend at the cardholder's spending control" do
+      create_transaction(amount_cents: 100_00, memo: "Funding")
+      card = create_card
+      control = OrganizerPosition::Spending::Control.create!(organizer_position: OrganizerPosition.find_by!(user:, event:))
+      control.allowances.create!(amount_cents: 25_00, authorized_by: create(:user))
+
+      expect(call_tool("get_card", { card_id: card.public_id }).dig("structuredContent", "balance_available_cents")).to eq(25_00)
+
+      # An allowance larger than the organization's balance doesn't raise it
+      control.allowances.create!(amount_cents: 200_00, authorized_by: create(:user))
+
+      expect(call_tool("get_card", { card_id: card.public_id }).dig("structuredContent", "balance_available_cents")).to eq(100_00)
+    end
+
     it "gets your card grant's card on an organization you're not on" do
       allow_any_instance_of(CardGrant).to receive(:transfer_money)
       grantor = create(:event)
       card = create_card(event: grantor)
-      create(:card_grant, event: grantor, user:, stripe_card: card)
+      card_grant = create(:card_grant, event: grantor, user:, stripe_card: card)
+      expect(card.reload.subledger).to eq(card_grant.subledger)
+      create_transaction(amount_cents: 500_00, memo: "Organization's money", event: grantor)
+      create_transaction(amount_cents: 50_00, memo: "Grant", event: grantor, card_grant:)
+      charge = create_card_charge(card)
 
       result = call_tool("get_card", { card_id: card.public_id })
 
       expect(result["isError"]).to be_falsey
-      expect(result["structuredContent"]).to include("id" => card.public_id, "grant_card" => true, "last4" => "9876", "transactions" => [])
+      expect(result["structuredContent"]).to include("id" => card.public_id, "grant_card" => true, "last4" => "9876", "total_spent_cents" => 1234, "balance_available_cents" => 37_66)
+      expect(result.dig("structuredContent", "transactions")).to contain_exactly(hash_including("id" => charge.public_id, "amount_cents" => -1234))
       expect(call_tool("list_cards").dig("structuredContent", "cards")).to contain_exactly(hash_including("id" => card.public_id, "grant_card" => true))
     end
 

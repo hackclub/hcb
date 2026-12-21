@@ -11,7 +11,7 @@ module McpService
       description <<~DESCRIPTION.squish
         Lists HCB cards, newest first: without organization_id, your own cards across all your organizations;
         with organization_id, every card on that organization (including card grant cards).
-        status is active, inactive (not activated yet), frozen, canceled, lost or stolen.
+        status is active, inactive (not activated yet), frozen, canceled or deleted.
         last4 is left out until the cardholder activates the card.
         Card numbers, CVCs and expiry dates are never shown.
         Use a card's id with get_card for how much it has spent, what it can still spend and its recent transactions.
