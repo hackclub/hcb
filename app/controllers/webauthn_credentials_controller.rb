@@ -4,7 +4,7 @@ class WebauthnCredentialsController < ApplicationController
   def register_options
     user = User.friendly.find(params[:user_id])
 
-    authorize user, :register_webauthn?
+    authorize! user, to: :register_webauthn?
 
     if !user.webauthn_id
       user.update!(webauthn_id: WebAuthn.generate_user_id)
@@ -24,7 +24,7 @@ class WebauthnCredentialsController < ApplicationController
   def create
     user = User.friendly.find(params[:user_id])
 
-    authorize user, :register_webauthn?
+    authorize! user, to: :register_webauthn?
 
     webauthn_credential = WebAuthn::Credential.from_create(JSON.parse(params[:credential]))
 
@@ -49,7 +49,7 @@ class WebauthnCredentialsController < ApplicationController
   def destroy
     credential = WebauthnCredential.find(params[:id])
 
-    authorize credential
+    authorize! credential
 
     credential.destroy
 

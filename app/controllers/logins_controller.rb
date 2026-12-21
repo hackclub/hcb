@@ -4,7 +4,7 @@ class LoginsController < ApplicationController
   PASSKEY_CHALLENGE_LIMIT = 5
 
   skip_before_action :signed_in_user, except: [:reauthenticate]
-  skip_after_action :verify_authorized
+  skip_verify_authorized
   before_action :set_login, except: [:new, :create, :reauthenticate, :passkey_options, :passkey]
   before_action :set_user, except: [:new, :create, :reauthenticate, :passkey_options, :passkey]
   invisible_captcha only: [:create, :complete], honeypot: :remember_me

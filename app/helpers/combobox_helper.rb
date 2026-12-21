@@ -68,12 +68,18 @@ module ComboboxHelper
     end
   end
 
+  # `choices:` for picking among the handful of organizations someone is on.
+  # Values are ids, which is what the forms that submit them look up.
+  def event_combobox_choices(events)
+    events.map { |event| { value: event.id.to_s, label: combobox_display(event) } }
+  end
+
   def combobox_display(record)
     record.to_combobox_display
   end
 
   def combobox_badge(record)
-    "ID: #{record.id}" if admin_signed_in?
+    "ID: #{record.id}" if allowed_to?(:view_record_ids?, :staff)
   end
 
   private

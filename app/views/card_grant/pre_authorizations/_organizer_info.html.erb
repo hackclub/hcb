@@ -1,7 +1,7 @@
 <%# locals: { pre_authorization:, link_to_pre_authorization: false } %>
 
-<% reader = OrganizerPosition.role_at_least?(current_user, pre_authorization.event, :reader) %>
-<% manager = OrganizerPosition.role_at_least?(current_user, pre_authorization.event, :manager) %>
+<% reader = allowed_to?(:view_pre_authorization_details?, pre_authorization) %>
+<% manager = allowed_to?(:organizer_approve?, pre_authorization) %>
 
 <% if reader %>
     <% no_data = capture do %>

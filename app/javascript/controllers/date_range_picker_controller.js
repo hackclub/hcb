@@ -9,6 +9,9 @@ export default class extends Controller {
     placeholderEnd: { type: String, default: 'YYYY-MM-DD' },
     nameStart: String,
     nameEnd: String,
+    // The id of an element inside the filter form this picker belongs to. The
+    // menu clones the picker out of the form, so it can't find the form itself.
+    formAnchor: String,
     idStart: String,
     idEnd: String,
     min: String,
@@ -27,6 +30,9 @@ export default class extends Controller {
     // Inline only: the picker's own Filter button, which navigates with the
     // range. Turn it off when a form submits the fields (see #keepsTyped).
     filterButton: { type: Boolean, default: true },
+    // Picks one day instead of a range, with no fields of its own (another
+    // field shows the date, like the segmented date of birth)
+    single: Boolean,
   }
 
   connect() {
@@ -764,7 +770,10 @@ export default class extends Controller {
     const hadFocus = this.$weeksGrid.contains(document.activeElement)
     let keptEnd = false
 
-    if (this.#isPopover) {
+    if (this.singleValue) {
+      this.start = day
+      this.end = day
+    } else if (this.#isPopover) {
       if (role === 'start') {
         // From the start field, an end that still works stays. From the end
         // field, an earlier day starts the range over.
@@ -819,6 +828,9 @@ export default class extends Controller {
     // The day picked as the start may not work as an end, and is disabled
     // now: keyboard focus moves to one that does
     else if (hadFocus && this.#isUnpickable(day)) this.#focusDay(day)
+
+    if (this.singleValue)
+      document.dispatchEvent(new CustomEvent('hcb:close-menus'))
   }
 
   #inRange(day) {
@@ -901,6 +913,16 @@ export default class extends Controller {
   }
 
   submitFilter() {
+    const form = this.#anchorForm()
+
+    // Inside a filter form, submit the whole form so the other filters'
+    // current (possibly unsaved) values go along with the dates.
+    if (form) {
+      this.#writeDatesTo(form)
+      form.requestSubmit()
+      return
+    }
+
     const params = new URLSearchParams()
 
     if (this.start)
@@ -920,6 +942,45 @@ export default class extends Controller {
     window.location.href = url.toString()
   }
 
+  // The menu works on a copy of this picker outside the filter form, so the
+  // form's own fields would still hold the old dates when its Search button
+  // submits. Keep them, and the copy the menu clones next time, in step.
+  #syncFormAnchor() {
+    const form = this.#anchorForm()
+    if (!form || form.contains(this.element)) return
+    const start = this.#formatDate(this.start)
+    const end = this.#formatDate(this.end)
+    this.#writeDatesTo(form)
+    form
+      .querySelectorAll(
+        `[data-date-range-picker-form-anchor-value="${CSS.escape(this.formAnchorValue)}"]`
+      )
+      .forEach(source => {
+        source.setAttribute('data-date-range-picker-initial-start-value', start)
+        source.setAttribute('data-date-range-picker-initial-end-value', end)
+      })
+  }
+
+  // The filter form this picker belongs to, found through its anchor element
+  // since the menu's copy of the picker sits outside the form.
+  #anchorForm() {
+    if (!this.hasFormAnchorValue) return null
+    return document.getElementById(this.formAnchorValue)?.closest('form')
+  }
+
+  // Writes the current range into every one of the form's start and end
+  // fields.
+  #writeDatesTo(form) {
+    for (const [name, value] of [
+      [this.nameStartValue, this.#formatDate(this.start)],
+      [this.nameEndValue, this.#formatDate(this.end)],
+    ]) {
+      form
+        .querySelectorAll(`[name="${CSS.escape(name)}"]`)
+        .forEach(input => (input.value = value))
+    }
+  }
+
   #rangeKey() {
     return `${this.#formatDate(this.start)}/${this.#formatDate(this.end)}`
   }
@@ -929,6 +990,7 @@ export default class extends Controller {
   // (`date-range-picker:change->form#submit`). Filter menus have no calendar
   // to close, so it's on every pick, including a range's first click.
   #emitChange() {
+    this.#syncFormAnchor()
     if (this.#isOpen) return
     const range = this.#rangeKey()
     if (range === this.emittedRange) return
@@ -990,7 +1052,7 @@ export default class extends Controller {
     const popover = this.#isPopover
     return `
       <div class="${popover ? 'w-fit max-w-full' : 'w-full max-w-xl'}">
-        <div data-role="inputs" class="${popover ? 'input input-group input-group--date-range' : 'flex items-center gap-2 mb-3'}">
+        <div data-role="inputs" class="${popover ? 'input input-group input-group--date-range' : 'flex items-center gap-2 mb-3'}" ${this.singleValue ? 'hidden' : ''}>
           ${popover ? this.#input('start') : `<div class="relative flex-1">${this.#input('start')}</div>`}
           <span class="text-gray-400 select-none ${popover ? 'text-sm' : ''}">to</span>
           ${popover ? this.#input('end') : `<div class="relative flex-1">${this.#input('end')}</div>`}
@@ -1010,7 +1072,7 @@ export default class extends Controller {
           </div>
 
           <div data-role="weeks" class="grid grid-cols-7 gap-0 py-2"></div>
-          ${!popover && this.filterButtonValue ? '<button type="button" data-action="click->date-range-picker#submitFilter" class="btn w-full">Filter</button>' : ''}
+          ${!popover && !this.singleValue && this.filterButtonValue ? '<button type="button" data-action="click->date-range-picker#submitFilter" class="btn w-full">Filter</button>' : ''}
         </div>
       </div>
     `

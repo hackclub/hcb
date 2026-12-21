@@ -1,0 +1,53 @@
+<% title "Link a bank account" %>
+
+<section class="card flex flex-col gap-3.5 overflow-visible max-w-xl">
+  <p class="m0 text-sm muted">Connects a bank account through Plaid, either as a new account or in place of an existing one.</p>
+
+  <%= form_for :auth, url: "/bank_accounts", html: { id: "authForm", class: "m0" } do |f| %>
+    <%= f.hidden_field :public_token %>
+    <%= f.hidden_field :account_id %>
+    <%= f.hidden_field :account_name %>
+
+    <div class="field mb-0">
+      <%= f.label :bank_account_id, "Bank account to replace" %>
+      <%= f.select :bank_account_id, BankAccount.order(id: :asc).all.collect { |b| ["#{b.id} - #{b.name}", b.id] }, include_blank: "Create new" %>
+    </div>
+  <% end %>
+
+  <div class="flex">
+    <button type="button" id="linkButton" class="btn bg-info m0">
+      <%= inline_icon "bank-account" %>
+      Begin
+    </button>
+  </div>
+</section>
+
+<script src="https://cdn.plaid.com/link/v2/stable/link-initialize.js"></script>
+<script nonce="<%= content_security_policy_script_nonce %>">
+var linkHandler = Plaid.create({
+  selectAccount: true,
+  env: <%= @link_env.to_json.html_safe %>,
+  clientName: <%= @client_name.to_json.html_safe %>,
+  key: <%= @public_key.to_json.html_safe %>,
+  product: <%= @product.to_json.html_safe %>,
+  onSuccess: function(public_token, metadata) {
+    var authForm = document.getElementById('authForm')
+
+    authForm.elements['auth_public_token'].value = public_token
+    authForm.elements['auth_account_id'].value = metadata.account.id
+    authForm.elements['auth_account_name'].value = metadata.account.name
+
+    authForm.submit()
+  },
+  onExit: function(err, metadata) {
+    if (err != null) {
+      swal('Authentication error', 'Ran into an error while authenticating! Please try again.', 'error')
+    }
+  },
+});
+
+// Trigger the standard Institution Select view
+document.getElementById('linkButton').onclick = function() {
+  linkHandler.open();
+};
+</script>

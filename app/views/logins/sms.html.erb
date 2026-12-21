@@ -1,11 +1,7 @@
 <% title "Enter login code" %>
 <% content_for(:page_class) { "bg-snow" } %>
 
-<% content_for :info_pane do %>
-  <%= render partial: "logins/apply_info_pane" %>
-<% end %>
-
-<div class="flex flex-col flex-1 justify-center w-full <%= @login.for_application? ? "card" : "max-w-md" %>">
+<div class="flex flex-col flex-1 justify-center w-full <%= @login.for_application? ? "card apply-login mx-auto" : "max-w-md" %>">
   <%= render "logins/header" do %>
     SMS code
   <% end %>
@@ -45,7 +41,7 @@
       <% if @login.available_factors.excluding(:sms).any? %>
         <%= link_to "Sign in another way", choose_login_preference_login_path(@login), class: "block mt-0 underline" %>
       <% end %>
-      <button type="submit" class="gap-2 btn ml-auto">
+      <button type="submit" class="gap-2 btn ml-auto <%= "bg-blue flex-1 justify-center" if @login.for_application? %>">
         Continue
       </button>
     </div>
@@ -57,10 +53,3 @@
 </div>
 
 <%= render partial: "logins/footer" %>
-
-<% content_for :footer do %>
-  <%= link_to "← Back", new_application_path, class: "btn bg-muted" %>
-  <button type="submit" class="btn" form="login">
-    Continue →
-  </button>
-<% end %>

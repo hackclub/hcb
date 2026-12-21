@@ -76,6 +76,14 @@ class Rack::Attack
     req.post? && req.path.sub(/\A\/+/, "/").chomp("/").sub(/\.[^.\/]*\z/, "") == csp_report_path
   end
 
+  # Requests to the MCP server (McpController) that carry a token. Assistants
+  # like Claude and ChatGPT call from their own servers, so one IP can carry
+  # every HCB user of that assistant: these are limited per token ("mcp/token")
+  # instead of on the shared per-IP budget.
+  mcp_with_token = lambda do |req|
+    req.path.sub(/\A\/+/, "/").chomp("/").sub(/\.[^.\/]*\z/, "") == "/mcp" && req.get_header("HTTP_AUTHORIZATION").present?
+  end
+
   # Reject oversized reports here rather than in the controller: Rails buffers
   # the whole body before any controller code runs.
   blocklist("oversized csp reports") do |req|
@@ -90,7 +98,8 @@ class Rack::Attack
     req.ip unless req.path.start_with?("/assets") ||
                   req.path.start_with?("/admin") ||
                   req.path.start_with?("/stats") ||
-                  csp_report.call(req)
+                  csp_report.call(req) ||
+                  mcp_with_token.call(req)
   end
 
   # Key: "rack::attack:#{Time.now.to_i/:period}:csp-reports/ip:#{req.ip}"
@@ -217,6 +226,49 @@ class Rack::Attack
     end
   end
 
+  # Inquiry forms on the /for/* marketing pages each send email to an address the
+  # visitor typed, so cap them per IP and per recipient. Normalise the path the way
+  # the CSP throttle does, or `.html` and trailing slashes skip the rule.
+  MARKETING_INQUIRY_PATH = /\A\/for\/[a-z0-9-]+\/inquiry\z/
+  marketing_inquiry = lambda do |req|
+    req.post? && MARKETING_INQUIRY_PATH.match?(req.path.sub(/\A\/+/, "/").chomp("/").sub(/\.[^.\/]*\z/, ""))
+  end
+
+  def self.normalized_inquiry_email(raw)
+    local, domain = raw.to_s.strip.downcase.gsub(/\s+/, "").split("@", 2)
+    return nil if local.blank? || domain.blank?
+
+    local = local.split("+", 2).first
+    local = local.delete(".") if %w[gmail.com googlemail.com].include?(domain)
+    "#{local}@#{domain}"
+  end
+
+  throttle("marketing/inquiry/ip", limit: 5, period: 10.minutes) do |req|
+    req.ip if marketing_inquiry.call(req)
+  end
+
+  throttle("marketing/inquiry/email", limit: 5, period: 1.day) do |req|
+    if marketing_inquiry.call(req)
+      inquiry = req.params["ai_safety_inquiry"]
+      normalized_inquiry_email((inquiry["email"] if inquiry.is_a?(Hash)) || req.params["email"])
+    end
+  end
+
+  ### MCP server (McpController) ###
+
+  # Per token, so each connected assistant gets its own budget, generous
+  # enough for a long run of matching receipts. Keyed on a hash so the token
+  # itself never reaches the cache.
+  throttle("mcp/token", limit: 300, period: 1.minute) do |req|
+    Digest::SHA256.hexdigest(req.get_header("HTTP_AUTHORIZATION")) if mcp_with_token.call(req)
+  end
+
+  # A backstop for made-up tokens, which each get a fresh "mcp/token" budget.
+  # High, since an assistant's servers send many users' requests from one IP.
+  throttle("mcp/ip", limit: 6_000, period: 5.minutes) do |req|
+    req.ip if mcp_with_token.call(req)
+  end
+
   ### Custom Throttle Response ###
 
   # By default, Rack::Attack returns an HTTP 429 for throttled responses,
@@ -291,6 +343,13 @@ class Rack::Attack
     if req.get? && (m = req.path.match(tax_form_download_path))
       m[:hashid]
     end
+  end
+
+  # Receipt files sent to upload_receipt's URLs (McpReceiptsController). They
+  # usually come from the user's own computer (curl in the assistant's shell)
+  # rather than an assistant's shared servers, so a per-IP limit fits.
+  throttle("mcp/receipts/ip", limit: 60, period: 10.minutes) do |req|
+    req.ip if req.post? && McpReceiptUploadSizeLimit.upload_path?(req.path)
   end
 
   # Lockout IP addresses that are hammering your donation page.

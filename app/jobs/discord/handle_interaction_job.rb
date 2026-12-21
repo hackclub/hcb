@@ -160,7 +160,7 @@ module Discord
     end
 
     def can_upload_receipt?(item)
-      ReceiptablePolicy.new(@user, item).upload?
+      Authz.for(@user).allowed_to?(:upload?, item, with: ReceiptablePolicy)
     end
 
     def reimburse_component
