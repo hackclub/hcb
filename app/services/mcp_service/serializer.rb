@@ -98,6 +98,28 @@ module McpService
       merchant(charge.merchant_network_id, name)
     end
 
+    # A StripeCard, without its number, CVC or expiry. Like the v4 API, the
+    # last four digits are left out until the cardholder activates the card
+    # (a physical card's last four digits are how they activate it), and
+    # `show_last4` keeps them from anyone else who can't see them on the web
+    # (StripeCardPolicy#view_card_number?).
+    def card(card, show_last4:)
+      {
+        id: card.public_id,
+        name: card.name.presence,
+        last4: (card.last4 if show_last4 && card.initially_activated?),
+        status: card.status_text.parameterize(separator: "_"),
+        type: card.card_type,
+        grant_card: card.card_grant.present?,
+        cardholder: user(card.user),
+        organization: { id: card.event.public_id, name: card.event.name },
+        spending_limit_cents: card.spending_limit_amount,
+        spending_limit_interval: (card.spending_limit_interval if card.spending_limit_amount),
+        created_at: card.created_at.iso8601,
+        url: url_helpers.stripe_card_url(card)
+      }.compact
+    end
+
     def receipt(receipt)
       {
         id: receipt.public_id,

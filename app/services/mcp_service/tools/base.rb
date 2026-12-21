@@ -45,6 +45,12 @@ module McpService
           item
         end
 
+        # A card's last four digits are the cardholder's, and on the web
+        # the card's team's too (StripeCardPolicy#view_card_number?).
+        def show_last4?(context, card)
+          card.user == context.user || context.allowed_to?(card, :view_card_number?)
+        end
+
         def serialize_transactions(items)
           Serializer.transactions(items)
         end
