@@ -779,6 +779,9 @@ Rails.application.routes.draw do
 
           get "transactions/missing_receipt", to: "transactions#missing_receipt"
           get :available_icons
+          resources :push_tokens, only: [:create] do
+            delete "/", to: "push_tokens#destroy", on: :collection
+          end
         end
 
         resources :users, only: [:show] do

@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_16_180000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_21_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -3010,6 +3010,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_180000) do
     t.text "wise_recipient_id"
   end
 
+  create_table "user_push_tokens", force: :cascade do |t|
+    t.bigint "application_id"
+    t.datetime "created_at", null: false
+    t.string "token_bidx", null: false
+    t.text "token_ciphertext", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["application_id"], name: "index_user_push_tokens_on_application_id"
+    t.index ["token_bidx"], name: "index_user_push_tokens_on_token_bidx", unique: true
+    t.index ["user_id"], name: "index_user_push_tokens_on_user_id"
+  end
+
   create_table "user_seen_at_histories", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.datetime "period_end_at", null: false
@@ -3434,6 +3446,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_180000) do
   add_foreign_key "user_backup_codes", "users"
   add_foreign_key "user_email_updates", "users"
   add_foreign_key "user_email_updates", "users", column: "updated_by_id"
+  add_foreign_key "user_push_tokens", "oauth_applications", column: "application_id", on_delete: :cascade
+  add_foreign_key "user_push_tokens", "users"
   add_foreign_key "user_seen_at_histories", "users"
   add_foreign_key "user_sessions", "users"
   add_foreign_key "user_sessions", "users", column: "impersonated_by_id"

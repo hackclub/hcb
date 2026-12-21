@@ -109,6 +109,7 @@ class User < ApplicationRecord
   has_many :webauthn_credentials
   has_many :mailbox_addresses
   has_many :api_tokens
+  has_many :push_tokens, class_name: "User::PushToken", inverse_of: :user, dependent: :destroy
   has_many :email_updates, class_name: "User::EmailUpdate", inverse_of: :user
   has_many :ledger_items, class_name: "Ledger::Item", inverse_of: :author
 
