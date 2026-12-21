@@ -156,7 +156,6 @@ module McpService
         amount: money(expense.amount_cents, expense.currency),
         category: category && self.category(category),
         status: expense.rejected? ? "rejected" : expense.aasm_state,
-        approved: expense.approved?,
         has_receipt: expense.receipts.any?,
         receipt_count: expense.receipts.size,
         created_at: expense.created_at.iso8601

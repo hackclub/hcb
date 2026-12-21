@@ -8,9 +8,10 @@ module McpService
       description <<~DESCRIPTION.squish
         Gets one reimbursement report by its ID (rmr_...), from list_reimbursement_reports, with its expenses.
         Amounts are in cents, in the report's currency (a fee expense is always in USD).
-        amount_cents is the total of the report's expenses, or once the organization has approved it, what will be (or was) paid;
-        amount_to_reimburse_cents is what the approved expenses come to, capped at maximum_amount_cents when there is one.
-        An expense's status is pending, approved, or rejected (not approved on a report that's been closed);
+        amount_cents is the total of the report's expenses, or on a reimbursement_requested, reimbursement_approved or reimbursed report,
+        amount_to_reimburse_cents: what the approved expenses come to, capped at maximum_amount_cents if there is one and the report is in USD.
+        Neither counts fee expenses.
+        An expense's status is pending, approved, or rejected (any expense on a rejected report, or one never approved on a report that's closed);
         miles is set for mileage expenses, whose amount is the miles at HCB's mileage rate.
       DESCRIPTION
       input_schema(
