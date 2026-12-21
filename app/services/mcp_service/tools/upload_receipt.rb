@@ -27,9 +27,8 @@ module McpService
           hcb_code = nil
           item = nil
           if transaction_id.present?
-            hcb_code = find_transaction!(transaction_id)
-            item = hcb_code.ledger_item
-            raise ActiveRecord::RecordNotFound if item.nil?
+            item = find_transaction!(transaction_id)
+            hcb_code = item.hcb_code
 
             ReceiptUpload.authorize!(context, item)
           end

@@ -18,11 +18,8 @@ module McpService
         private
 
         def perform(context, transaction_id:)
-          hcb_code = find_transaction!(transaction_id)
-          context.authorize!(hcb_code, :show?)
-
-          item = hcb_code.ledger_item
-          raise ActiveRecord::RecordNotFound if item.nil?
+          item = find_transaction!(transaction_id)
+          context.authorize!(item, :show?)
 
           Serializer.transaction(item).merge(
             receipts: item.receipts.with_attached_file.map { |receipt| Serializer.receipt(receipt) }

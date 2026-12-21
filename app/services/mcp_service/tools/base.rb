@@ -34,13 +34,15 @@ module McpService
           Event.find_by_public_id(id) || Event.find_by!(slug: id)
         end
 
-        # A transaction's ID is its ledger item's (lit_...). HcbCode IDs (txn_...)
-        # are deprecated but still accepted, for clients that stored them.
+        # A transaction is a ledger item, and its ID is the ledger item's (lit_...).
+        # HcbCode IDs (txn_...) are deprecated but still accepted, for clients
+        # that stored them. Only items with an HCB code are transactions here,
+        # as on a ledger (see Serializer.transaction).
         def find_transaction!(id)
-          item = Ledger::Item.find_by_public_id(id)
-          return HcbCode.find_by_public_id!(id) if item.nil?
+          item = Ledger::Item.find_by_public_id(id) || HcbCode.find_by_public_id(id)&.ledger_item
+          raise ActiveRecord::RecordNotFound if item&.hcb_code.nil?
 
-          item.hcb_code || raise(ActiveRecord::RecordNotFound)
+          item
         end
 
         def serialize_transactions(items)

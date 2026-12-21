@@ -455,6 +455,17 @@ RSpec.describe "MCP server", type: :request do
       )
     end
 
+    it "refuses a transaction on someone else's organization, whichever ID it's given" do
+      hcb_code = create_transaction(event: create(:event))
+
+      [hcb_code.ledger_item.public_id, hcb_code.public_id].each do |transaction_id|
+        result = call_tool("get_transaction", { transaction_id: })
+
+        expect(result["isError"]).to be(true)
+        expect(result.dig("content", 0, "text")).to include("permission")
+      end
+    end
+
     it "reports a missing transaction" do
       %w[lit_doesnotexist txn_doesnotexist].each do |transaction_id|
         result = call_tool("get_transaction", { transaction_id: })

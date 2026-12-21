@@ -53,9 +53,8 @@ module McpService
           item = nil
           # Checked before downloading anything, so a caller who can't upload can't make HCB fetch a link either.
           if transaction_id.present?
-            hcb_code = find_transaction!(transaction_id)
-            item = hcb_code.ledger_item
-            raise ActiveRecord::RecordNotFound if item.nil?
+            item = find_transaction!(transaction_id)
+            hcb_code = item.hcb_code
 
             ReceiptUpload.authorize!(context, item)
           end

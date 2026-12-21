@@ -170,9 +170,8 @@ module McpService
         def resolve_and_authorize_transaction!(context, transaction_id)
           return [nil, nil] if transaction_id.blank?
 
-          hcb_code = find_transaction!(transaction_id)
-          item = hcb_code.ledger_item
-          raise ActiveRecord::RecordNotFound if item.nil?
+          item = find_transaction!(transaction_id)
+          hcb_code = item.hcb_code
 
           ReceiptUpload.authorize!(context, item)
           [hcb_code, item]
