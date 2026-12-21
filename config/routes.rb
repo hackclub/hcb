@@ -835,7 +835,11 @@ Rails.application.routes.draw do
 
         resources :tags, only: [:index, :show, :create, :destroy]
 
-        resources :receipts, only: [:create, :index, :destroy]
+        resources :receipts, only: [:create, :index, :update, :destroy] do
+          member do
+            post "ignore_suggestion"
+          end
+        end
 
         get "cards/designs", to: "stripe_cards/personalization_designs#index"
 
