@@ -1486,7 +1486,7 @@ class EventsController < ApplicationController
     changes = @event.saved_changes.slice(*TRACKED_SETTINGS).to_h # YAML can only store a plain Hash
 
     # The lock lists can be long, so the activity only says they changed
-    lock_changes = @event.card_grant_setting&.saved_changes.to_h.slice(*TRACKED_CARD_GRANT_LOCKS)
+    lock_changes = (@event.card_grant_setting&.saved_changes || {}).slice(*TRACKED_CARD_GRANT_LOCKS)
     lock_changes.each do |field, (before, after)|
       changes[field] = "changed" unless before.presence == after.presence
     end
