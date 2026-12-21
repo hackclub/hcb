@@ -14,4 +14,15 @@ module LegalEntitiesHelper
     tag.code(masked.presence || "hidden", class: "whitespace-nowrap fs-exclude")
   end
 
+  # "your own tax information" or "Acme Inc.'s tax information".
+  def tax_information_label(legal_entity, viewer: nil)
+    if legal_entity.person?
+      return "your own tax information" if viewer.nil? || legal_entity.users.include?(viewer)
+
+      "#{legal_entity.name.presence || "the recipient"}'s personal tax information"
+    else
+      "#{legal_entity.name.presence || "your business"}'s tax information"
+    end
+  end
+
 end

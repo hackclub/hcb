@@ -1,37 +1,20 @@
 # frozen_string_literal: true
 
-class CardGrant
-  class PreAuthorizationPolicy < ApplicationPolicy
-    def show?
-      user&.auditor? || record.user == user || user_in_event?
-    end
+class CardGrant::PreAuthorizationPolicy < ApplicationPolicy
+  def show? = staff?(:read) || cardholder? || reader?
+  alias_rule :clear_screenshots?, to: :show?
+  # The fraud check's rating, reasoning and extracted prices.
+  alias_rule :view_pre_authorization_details?, to: :auditor_or_reader?
 
-    def update?
-      user&.admin? || record.user == user || user_in_event?
-    end
+  # staff?(:write) as well as reader?, which is false for everyone, admins
+  # included, once the org is deleted.
+  def update? = staff?(:write) || cardholder? || reader?
 
-    def clear_screenshots?
-      user&.auditor? || record.user == user || user_in_event?
-    end
+  def organizer_approve? = staff?(:write) || manager?
+  alias_rule :organizer_reject?, to: :organizer_approve?
 
-    def organizer_approve?
-      user&.admin? || manager_in_event?
-    end
+  private
 
-    def organizer_reject?
-      user&.admin? || manager_in_event?
-    end
-
-    private
-
-    def user_in_event?
-      OrganizerPosition.role_at_least?(user, record.event, :reader)
-    end
-
-    def manager_in_event?
-      OrganizerPosition.role_at_least?(user, record.event, :manager)
-    end
-
-  end
+  def cardholder? = record.user == user
 
 end

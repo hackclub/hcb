@@ -57,11 +57,6 @@ $(document).on('keyup', 'action', function (e) {
   }
 })
 
-$(document).on('submit', '[data-behavior~=login]', function () {
-  const val = $('input[name=email]').val()
-  return localStorage.setItem('login_email', val)
-})
-
 const updateAmountPreview = function () {
   const amount = $('[name="invoice[item_amount]"]').val().replace(/,/g, '')
   const previousAmount = BK.s('amount-preview').data('amount') || 0
@@ -89,19 +84,7 @@ $(document).on('input', '[name="invoice[item_amount]"]', () =>
   updateAmountPreview()
 )
 
-$(document).on(
-  'click',
-  '[data-behavior~=transaction_dedupe_info_trigger]',
-  e => {
-    const raw = $(e.target).closest('tr').data('json')
-    const json = JSON.stringify(raw, null, 2)
-    BK.s('transaction_dedupe_info_target').html(json)
-  }
-)
-
 $(document).on('click', function (e) {
-  if ($(e.target).data('behavior')?.includes('menu_input')) return
-
   const o = $(BK.openMenuSelector)
   const c = $(e.target).closest('[data-behavior~=menu_toggle]')
   if (o.length > 0 || c.length > 0) {
@@ -123,17 +106,22 @@ $(document).keydown(function (e) {
 // open.
 {
   let mutationObserver = null
+  let activeTrigger = null
   const tooltip = () => document.getElementById('tooltip-container')
 
   const removeTooltips = () => {
     const container = tooltip()
     if (!container || !container.className) return
     container.className = ''
+    activeTrigger = null
     // Stop observing when tooltip is closed
     mutationObserver?.disconnect()
     mutationObserver = null
   }
 
+  // The container is `position: fixed`, so these are viewport coordinates:
+  // a tooltip on the sticky nav stays put while the page scrolls under it,
+  // and one on anything else is re-placed from the scroll listener below.
   const updateTooltipPosition = trigger => {
     const container = tooltip()
     const triggerRect = trigger.getBoundingClientRect()
@@ -143,44 +131,55 @@ $(document).keydown(function (e) {
         ?.split('--')[1] || 'n'
     const offset = 5
     const centerX =
-      triggerRect.left +
-      window.scrollX +
-      (triggerRect.width - container.offsetWidth) / 2
+      triggerRect.left + (triggerRect.width - container.offsetWidth) / 2
     const centerY =
-      triggerRect.top +
-      window.scrollY +
-      (triggerRect.height - container.offsetHeight) / 2
+      triggerRect.top + (triggerRect.height - container.offsetHeight) / 2
 
     const positions = {
-      s: () => [centerX, triggerRect.bottom + window.scrollY + offset],
-      n: () => [
-        centerX,
-        triggerRect.top + window.scrollY - container.offsetHeight - offset,
-      ],
-      e: () => [triggerRect.right + window.scrollX + offset, centerY],
-      w: () => [
-        triggerRect.left + window.scrollX - container.offsetWidth - offset,
-        centerY,
-      ],
+      s: () => [centerX, triggerRect.bottom + offset],
+      n: () => [centerX, triggerRect.top - container.offsetHeight - offset],
+      e: () => [triggerRect.right + offset, centerY],
+      w: () => [triggerRect.left - container.offsetWidth - offset, centerY],
     }
 
     const [left, top] = (positions[placement] || positions.n)()
     Object.assign(container.style, { left: `${left}px`, top: `${top}px` })
   }
 
+  // The label, plus a keycap for the trigger's `aria-keyshortcuts`, if any.
+  const fillTooltip = (container, trigger, label) => {
+    container.textContent = label
+    const shortcut = trigger.getAttribute('aria-keyshortcuts')?.trim()
+    if (!shortcut) return
+    const key = document.createElement('kbd')
+    key.className = 'tooltip__key'
+    key.textContent = shortcut
+    container.append(key)
+  }
+
   const showTooltip = trigger => {
     const container = tooltip()
     if (!container) return
+    // local-time puts the full date on a <time>'s `title`; show it in our
+    // tooltip instead of the browser's
+    if (!trigger.hasAttribute('aria-label') && trigger.title) {
+      trigger.setAttribute('aria-label', trigger.title)
+      trigger.removeAttribute('title')
+    }
     const label = trigger.getAttribute('aria-label')?.trim()
     if (!label) return
 
     container.className = 'active'
-    container.textContent = label
+    activeTrigger = trigger
+    fillTooltip(container, trigger, label)
 
     // Sync size classes
     ;['tooltipped--lg', 'tooltipped--xl'].forEach(cls => {
       if (trigger.classList.contains(cls)) container.classList.add(cls)
     })
+
+    if (trigger.classList.contains('tooltipped--multiline'))
+      container.classList.add('whitespace-pre-wrap')
 
     updateTooltipPosition(trigger)
 
@@ -189,7 +188,7 @@ $(document).keydown(function (e) {
     mutationObserver = new MutationObserver(() => {
       const updatedLabel = trigger.getAttribute('aria-label')?.trim()
       if (updatedLabel) {
-        container.textContent = updatedLabel
+        fillTooltip(container, trigger, updatedLabel)
         updateTooltipPosition(trigger)
       }
     })
@@ -206,12 +205,22 @@ $(document).keydown(function (e) {
     return trigger && !trigger.contains(relatedTarget) ? trigger : null
   }
 
+  document.addEventListener('focusin', ({ target }) => {
+    if (target.matches('.tooltipped--tappable')) showTooltip(target)
+  })
+  document.addEventListener('focusout', ({ target }) => {
+    if (target === activeTrigger) removeTooltips()
+  })
+  document.addEventListener('keydown', ({ key }) => {
+    if (key === 'Escape' && activeTrigger) removeTooltips()
+  })
   document.addEventListener('mouseover', event => {
     if (window.innerWidth < 768) return
     const trigger = crossed(event)
     if (trigger) showTooltip(trigger)
   })
   document.addEventListener('mouseout', event => {
+    if (window.innerWidth < 768) return
     if (crossed(event)) removeTooltips()
   })
   document.addEventListener(
@@ -228,6 +237,15 @@ $(document).keydown(function (e) {
     if (!target.closest?.('.tooltipped--tappable, #tooltip-container'))
       removeTooltips()
   })
+  // Captured so scrolls inside a nested container (a sidebar, a modal)
+  // count too; they don't bubble.
+  document.addEventListener(
+    'scroll',
+    () => {
+      if (activeTrigger) updateTooltipPosition(activeTrigger)
+    },
+    { capture: true, passive: true }
+  )
   document.addEventListener('turbo:before-visit', removeTooltips)
   window.addEventListener('beforeunload', removeTooltips)
   document.addEventListener('turbo:frame-load', removeTooltips)
@@ -236,63 +254,20 @@ $(document).keydown(function (e) {
   window.attachTooltipListener = () => {}
 }
 
-// If you add the money behavior to an input, it'll add commas, only allow two
-// numbers for cents, and only permit numbers to be entered. Delegated, so it
-// covers inputs in menus, frames and popovers without watching the whole page
-// for changes. While it captures, so everything else sees the formatted value.
-document.addEventListener(
-  'input',
-  ({ target }) => {
-    if (!target.matches?.('input[data-behavior~="money"]')) return
-
-    let value = target.value
-      .replace(/,/g, '') // remove all commas
-      .replace(/[^0-9.]+/g, '') // remove non-numeric/non-dot characters
-      .replace(/\B(?=(\d{3})+(?!\d))/g, ',') // add commas for thousands
-
-    if (value.includes('.')) {
-      let parts = value.split('.')
-      value = parts[0] + '.' + (parts[1] ? parts[1].substring(0, 2) : '')
-    }
-
-    if (target.value !== value) target.value = value
-  },
-  true
-)
+// focus on the input when clicking on the input-group, but not when the
+// click was on a field (a group can have more than one, like a date range).
+// Delegated: groups in lazily loaded frames (a modal's form) come after turbo:load.
+$(document).on('click', '.input-group', e => {
+  if (e.target.closest('input, select, textarea, button')) return
+  e.currentTarget.querySelector('input')?.focus()
+})
 
 $(document).on('turbo:load', function () {
   if (window.location !== window.parent.location) {
     $('[data-behavior~=hide_iframe]').hide()
   }
 
-  $('[data-behavior~=select_content]').on('click', e => e.target.select())
   BK.s('autohide').hide()
-
-  if (BK.thereIs('login')) {
-    let email
-    const val = $('input[name=email]').val()
-
-    // auto-fill email address from local storage
-    if (val === '' || val === undefined) {
-      try {
-        if ((email = localStorage.getItem('login_email'))) {
-          BK.s('login').find('input[type=email]').val(email)
-        }
-      } catch (e) {
-        console.log(e)
-      }
-    }
-
-    // auto fill @hackclub.com email addresses on submit
-    BK.s('login').submit(() => {
-      const val = $('input[name=email]').val()
-      // input must end with '@h'
-      if (val.endsWith('@h')) {
-        const fullEmail = val.match(/^(.*)@h$/)[1] + '@hackclub.com'
-        BK.s('login').find('input[type=email]').val(fullEmail)
-      }
-    })
-  }
 
   // login code sanitization
   $(document).on('keyup change', "input[name='login_code']", function () {
@@ -328,12 +303,6 @@ $(document).on('turbo:load', function () {
     },
   })
 
-  $(document).on('input', '[data-behavior~=extract_slug]', function (event) {
-    try {
-      event.target.value = new URL(event.target.value).pathname.split('/')[1]
-    } catch {}
-  })
-
   $('textarea:not([data-behavior~=no_autosize])')
     .each(function () {
       $(this).css({
@@ -353,21 +322,6 @@ $(document).on('turbo:load', function () {
     $(m).siblings('[data-behavior~=menu_content]').slideToggle(100)
 
     const o = $(m).attr('aria-expanded') === 'true'
-    if (o) {
-      // The menu is closing
-      // Clear all inputs in the menu
-      $(m)
-        .siblings('[data-behavior~=menu_content]')
-        .find('input[data-behavior~=menu_input')
-        .val('')
-    } else {
-      // The menu is opening
-      // Autofocus any inputs that should be autofocused
-      $(m)
-        .siblings('[data-behavior~=menu_content]')
-        .find('input[data-behavior~=menu_input--autofocus')
-        .focus()
-    }
     return $(m).attr('aria-expanded', !o)
   }
 
@@ -522,16 +476,6 @@ $(document).on('turbo:load', function () {
     BK.s('comment')[0].scrollIntoView()
   })
 
-  $('.input-group').on('click', e => {
-    // focus on the input when clicking on the input-group
-    e.currentTarget.querySelector('input').focus()
-  })
-
-  // click events trigger weird behavior
-  $('[data-behavior~=clear').on('mouseup', e => {
-    e.currentTarget.parentElement.querySelector('input').value = ''
-  })
-
   document.body.addEventListener('keydown', e => {
     const el = document.querySelector('[data-behavior~=search]')
     if (el && e.key === '/') {
@@ -580,10 +524,6 @@ $(document).on(
     }
   }
 )
-
-$(document).on('click', '[data-behavior~=clear_input]', function (event) {
-  $(event.target).parent().find('input').get(0).value = ''
-})
 
 $(document).on('focus', '[data-behavior~=select_if_empty]', function (event) {
   if (event.target.value === '0.00') {
@@ -643,7 +583,10 @@ $(document).on('wheel', 'input[type=number]', e => {
   e.target.blur()
 })
 
-if (navigator.setAppBadge) {
+if (
+  navigator.setAppBadge &&
+  window.matchMedia('(display-mode: standalone)').matches
+) {
   window.addEventListener('load', async () => {
     const response = await fetch('/my/tasks.json')
     if (!response.redirected) {

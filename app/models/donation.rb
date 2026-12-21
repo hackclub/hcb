@@ -44,10 +44,13 @@
 #
 # Indexes
 #
-#  index_donations_on_event_id               (event_id)
-#  index_donations_on_fee_reimbursement_id   (fee_reimbursement_id)
-#  index_donations_on_payout_id              (payout_id)
-#  index_donations_on_recurring_donation_id  (recurring_donation_id)
+#  index_donations_on_event_id                  (event_id)
+#  index_donations_on_fee_reimbursement_id      (fee_reimbursement_id)
+#  index_donations_on_payout_id                 (payout_id)
+#  index_donations_on_recurring_donation_id     (recurring_donation_id)
+#  index_donations_on_stripe_payment_intent_id  (stripe_payment_intent_id)
+#  index_donations_on_updated_at                (updated_at)
+#  index_donations_on_url_hash                  (url_hash)
 #
 # Foreign Keys
 #
@@ -134,6 +137,12 @@ class Donation < ApplicationRecord
 
     event :mark_refunded do
       transitions from: [:in_transit, :deposited], to: :refunded
+      # `refunded_by` and `amount_cents` are nil when the refund came from
+      # Stripe's `charge.refunded` webhook (e.g. a refund made in the Stripe
+      # dashboard) rather than DonationService::Refund.
+      after do |refunded_by = nil, amount_cents = nil|
+        create_activity(key: "donation.refunded", owner: refunded_by, parameters: { amount_cents: }.compact)
+      end
     end
 
     event :mark_failed do
@@ -273,7 +282,8 @@ class Donation < ApplicationRecord
 
   def canonical_pending_transactions
     @canonical_pending_transactions ||= begin
-      return [] unless raw_pending_donation_transaction.present?
+      # A relation (not `[]`) so callers can `find_each` over it, e.g. when refunding.
+      return ::CanonicalPendingTransaction.none unless raw_pending_donation_transaction.present?
 
       ::CanonicalPendingTransaction.where(raw_pending_donation_transaction_id: raw_pending_donation_transaction.id)
     end
