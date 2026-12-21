@@ -3,9 +3,9 @@
 require "rails_helper"
 
 RSpec.describe "ledger/items/_repayments" do
-  let(:event) { create(:event) }
-  let(:expense) { create(:canonical_transaction, event:, amount_cents: -100_00) }
-  let(:income) { create(:canonical_transaction, event:, amount_cents: 100_00) }
+  let_it_be(:event) { create(:event) }
+  let_it_be(:expense) { create(:canonical_transaction, event:, amount_cents: -100_00) }
+  let_it_be(:income) { create(:canonical_transaction, event:, amount_cents: 100_00) }
 
   # View specs have no controller behind `allowed_to?`.
   before do
