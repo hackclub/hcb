@@ -4,17 +4,18 @@
 #
 # Table name: user_push_tokens
 #
-#  id             :bigint           not null, primary key
-#  token          :string           not null
-#  created_at     :datetime         not null
-#  updated_at     :datetime         not null
-#  application_id :bigint
-#  user_id        :bigint           not null
+#  id               :bigint           not null, primary key
+#  token_bidx       :string           not null
+#  token_ciphertext :text             not null
+#  created_at       :datetime         not null
+#  updated_at       :datetime         not null
+#  application_id   :bigint
+#  user_id          :bigint           not null
 #
 # Indexes
 #
 #  index_user_push_tokens_on_application_id  (application_id)
-#  index_user_push_tokens_on_token           (token) UNIQUE
+#  index_user_push_tokens_on_token_bidx      (token_bidx) UNIQUE
 #  index_user_push_tokens_on_user_id         (user_id)
 #
 # Foreign Keys
@@ -25,7 +26,8 @@
 class User
   # A device that gets push notifications through Expo's push service. Apps like HCB Mobile register one after sign in.
   class PushToken < ApplicationRecord
-    self.filter_attributes += [:token]
+    has_encrypted :token
+    blind_index :token
 
     include Hashid::Rails
     hashid_config salt: ""

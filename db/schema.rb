@@ -3013,11 +3013,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_120000) do
   create_table "user_push_tokens", force: :cascade do |t|
     t.bigint "application_id"
     t.datetime "created_at", null: false
-    t.string "token", null: false
+    t.string "token_bidx", null: false
+    t.text "token_ciphertext", null: false
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
     t.index ["application_id"], name: "index_user_push_tokens_on_application_id"
-    t.index ["token"], name: "index_user_push_tokens_on_token", unique: true
+    t.index ["token_bidx"], name: "index_user_push_tokens_on_token_bidx", unique: true
     t.index ["user_id"], name: "index_user_push_tokens_on_user_id"
   end
 
