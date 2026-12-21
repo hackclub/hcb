@@ -88,6 +88,18 @@ HCB is Hack Club's fiscal sponsorship and banking platform. Its voice is direct,
 - **Card grant recipients:** Often first-time users outside any org. Never say `"Stripe card"` (`#13687`) or `"ledger"` (`#15921`); explain blocks/freezes with the sponsoring org's name and direct support requests to that org (`#14696`).
 - **Hack Club operations staff (admins & auditors):** Prioritize density, copyable IDs/fields (`#15049`), consistent admin layout (`#16053`), and back-links (`#16497`). Remember `admin_tool` renders for auditors too (`users_helper.rb:291`)—hide or disable admin-only write actions for auditors (`#15519`).
 
+Before judging an audience change, build a small matrix from the changed entry
+point. List who could reach it before and after, how they arrive, and what they
+can do there. Include signed-out and Transparency Mode visitors, readers,
+members, managers, auditors, admins, parent and sub-organization members,
+organizer positions, linked legal-entity users, contractors, payees, donors,
+and card grant recipients when relevant. Trace membership and policy helpers
+instead of assuming that an organizer position is the same as organization
+membership. For navigation, compare every sibling link under each role and
+record a lost route as a finding when the PR changes the surrounding entry
+point. For mailers, compare the intended recipient set with the actual
+recipient set, including linked users and shared addresses.
+
 ## Copy checklist
 
 Run this on every string the PR adds or changes.
@@ -124,6 +136,20 @@ Run this on every screen, control and email the PR adds or changes.
 - **Where the eye is.** The action that resolves an empty or error state sits inside it; related controls sit together.
 - **Phone, dark, long.** Button rows wrap, the feature is reachable from the mobile nav, colours come from theme variables with a dark counterpart, and long names, large amounts and hundreds of rows do not break or bury the page.
 - **Repeated emphasis keeps hierarchy.** If every card, row, or status uses the same gradient, badge, size, or danger treatment, check whether the intended priority disappears. Compare the repeated treatment with the nearest sibling.
+
+**Prove visual findings from the available evidence**
+
+- Treat an omitted class or token, a missing dark-mode counterpart, a DOM
+  insertion that changes height or order, a responsive rule, a missing state
+  style, or a client-side replacement that skips lifecycle setup as
+  deterministic evidence. Name the exact class, selector, event, or sibling
+  rule and the state a person sees.
+- Compare repeated rows and state variants such as pending, reversed, declined,
+  selected, empty, and error. Check whether the same information remains
+  visible on mobile when a desktop row is shortened.
+- An icon preference, color preference, or spacing concern without a concrete
+  HCB sibling or code-proven consequence belongs in Could not verify. Do not
+  turn a screenshot request into a finding.
 
 **Right for each person**
 

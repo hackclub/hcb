@@ -34,6 +34,8 @@ checks = [
     (r"(?:pending|approved|rejected|failed|success|sent|complete)", "A status or outcome changed. Follow the actual state transition and make sure the copy matches the state after the action."),
     (r"(?:unless|if|elsif).{0,100}(?:approved|unapproved|pending|visible|signed_in|policy)|(?:approved|unapproved|pending).{0,100}(?:unless|if|elsif)", "A visibility or audience guard changed. Compare every sibling navigation item and lifecycle state, especially pending approval versus explicitly unapproved records."),
     (r"(?:link_to|button_to).{0,180}disabled\s*:\s*true|disabled\s*:\s*true.{0,180}(?:link_to|button_to)", "A disabled control changed. Verify the rendered element has real keyboard and assistive-technology semantics, not just pointer styling, and explain why it is unavailable."),
+    (r"(?:reader|member|manager|admin|auditor|organizer_signed_in|is_public|policy|organizer_position|legal_entity|contractor|payee)", "An audience or role path changed. Build a before/after matrix for signed-out visitors, Transparency Mode, readers, members, managers, auditors, admins, parent/sub-organization members, organizer positions, linked legal-entity users, contractors, payees, donors, and card grant recipients when relevant."),
+    (r"(?:tooltip|tooltipped|turbo[_-]stream|after-stream|data-dark|dark:|responsive|mobile|pending|reversed|declined|selected|empty|error|grid|flex|hidden)", "A visual state or client-side replacement may have changed. Compare the nearest sibling in light/dark, desktop/mobile, and the relevant state. Treat omitted classes, tokens, DOM height/order changes, and skipped lifecycle setup as findings only when the code proves the consequence."),
 ]
 for pattern, message in checks:
     if re.search(pattern, diff, re.I):
