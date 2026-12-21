@@ -7,7 +7,7 @@
 <%= render partial: "application/admin_viewer", locals: { record: @donation } %>
 <%= render partial: "application/admin_viewer", locals: { record: @donation.payout } unless @donation.payout.nil? %>
 
-<% admin_tool("mt1") do %>
+<% admin_tool("mt1 flex flex-wrap items-center gap-2") do %>
   <%= link_to "View on Stripe", @donation.stripe_dashboard_url, class: "btn bg-accent" %>
   <% unless @donation.refunded? %>
     <button class="btn bg-error" data-modal="refund_donation_<%= @donation.hashid %>">Issue refund</button>
