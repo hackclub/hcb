@@ -84,11 +84,6 @@ class Event < ApplicationRecord
   acts_as_paranoid
   validates_as_paranoid
 
-  # The teen fee waiver perk ended on November 1st, 2025; after that its nightly
-  # job only moved waived organizations back to the standard plan. Nothing reads
-  # these columns any more, so they are dropped once no running code expects them.
-  self.ignored_columns += ["fee_waiver_eligible", "fee_waiver_applied"]
-
   validates_email_format_of :donation_reply_to_email, allow_nil: true, allow_blank: true
   normalizes :donation_reply_to_email, with: ->(donation_reply_to_email) { donation_reply_to_email.strip.downcase }
   MAX_DONATION_THANK_YOU_MESSAGE_LENGTH = 500
