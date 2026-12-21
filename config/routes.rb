@@ -399,6 +399,7 @@ Rails.application.routes.draw do
     resources :tax1099_imports, only: [:new, :create] do
       get :legal_entities, on: :collection
     end
+    resources :taxbandits_imports, only: [:index, :new, :create]
     resources :column_statements, only: :index do
       get "bank_account_summary_report"
     end
