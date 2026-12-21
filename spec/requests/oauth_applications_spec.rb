@@ -43,6 +43,18 @@ RSpec.describe "OAuth applications", type: :request do
     expect(response.body).to include(poc.email)
   end
 
+  it "shows the secret once, with a warning, right after creation" do
+    create_application(owner_email: poc.email)
+    follow_redirect!
+
+    expect(response.body).to include("It won&#39;t be shown again.")
+
+    get "/api/v4/oauth/applications/#{Doorkeeper::Application.sole.id}"
+
+    expect(response.body).not_to include("It won&#39;t be shown again.")
+    expect(response.body).to include("the secret was only shown once")
+  end
+
   it "lists the point of contact" do
     Doorkeeper::Application.create!(name: "Test App", redirect_uri: "https://example.com/callback", owner: poc)
 
