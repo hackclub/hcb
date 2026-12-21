@@ -38,6 +38,7 @@ class Payee < ApplicationRecord
 
   validates_uniqueness_of :legal_entity_id, scope: [:event_id], allow_nil: true, conditions: -> { not_archived }, unless: :archived?
 
+  validates :email, presence: true, format: { with: URI::MailTo::EMAIL_REGEXP }, if: :email_changed?
   validate :managed_legal_entity_constraints
   validate :email_frozen, if: -> { email_frozen? }
 
