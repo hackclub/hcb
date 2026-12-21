@@ -41,6 +41,18 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
 
   before { helper.extend(DeletedRoleHelpers) }
 
+  # One org for the file, and one user for each persona on it, found again in
+  # each example. Each example still builds its own records, which roll back
+  # after it.
+  let_it_be(:shared_org) { authz_org }
+  AuthorizationMatrix::PERSONAS.excluding(:signed_out).each do |persona|
+    let_it_be(:"shared_#{persona}") { authz_user(persona, shared_org) }
+  end
+
+  def shared_user(persona)
+    public_send(:"shared_#{persona}") unless persona == :signed_out
+  end
+
   # Records on the org each row is asked about. A transaction's orgs come from
   # its mappings, so the code here is given its one org directly.
   hcb_code = ->(event) { HcbCode.new.tap { it.instance_variable_set(:@events, [event]) } }
@@ -201,8 +213,8 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
     describe rule do
       AuthorizationMatrix::PERSONAS.each do |persona|
         it "answers like the helper for #{persona.to_s.tr("_", " ")}" do
-          event = authz_org
-          user = authz_user(persona, event)
+          event = shared_org
+          user = shared_user(persona)
           allow(helper).to receive_messages(signed_in?: user.present?, current_user: user)
 
           expect(rule_answer.call(event, user)).to eq(helper.instance_exec(event, &helper_answer))
@@ -252,8 +264,8 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
 
         (AuthorizationMatrix::PERSONAS + %i[cardholder]).each do |persona|
           it "answers like the helper for #{persona.to_s.tr("_", " ")}" do
-            event = authz_org
-            user = persona == :cardholder ? create(:user) : authz_user(persona, event)
+            event = shared_org
+            user = persona == :cardholder ? create(:user) : shared_user(persona)
             holder = persona == :cardholder ? user : create(:user)
             record = build_record.call(event, holder)
             allow(helper).to receive_messages(signed_in?: user.present?, current_user: user)
@@ -298,8 +310,8 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
     describe rule do
       AuthorizationMatrix::PERSONAS.each do |persona|
         it "answers like the helper for #{persona.to_s.tr("_", " ")}" do
-          event = authz_org
-          user = authz_user(persona, event)
+          event = shared_org
+          user = shared_user(persona)
           allow(helper).to receive_messages(signed_in?: user.present?, current_user: user)
 
           expect(instance_exec(event, user, &rule_answer)).to eq(helper.instance_exec(event, &helper_answer))
@@ -315,7 +327,7 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
 
     AuthorizationMatrix::PERSONAS.each do |persona|
       it "answers like the helper for #{persona.to_s.tr("_", " ")}" do
-        user = authz_user(persona, authz_org)
+        user = shared_user(persona)
         allow(helper).to receive_messages(signed_in?: user.present?, current_user: user)
 
         [create(:user), user].compact.each do |account|
@@ -358,21 +370,31 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
     end
   end
 
-  # EventsController#promotions asked OrganizerPosition.role_at_least? for these.
+  # EventsController#promotions asked OrganizerPosition.role_at_least? for these,
+  # on the shared org and on two more built once for the file, with a user for
+  # each persona on each.
+  let_it_be(:demo_org) { authz_org(:demo_mode) }
+  let_it_be(:no_promotions_org) { authz_org(plan_type: Event::Plan::HackClubAffiliate) }
+  %i[demo no_promotions].each do |org|
+    AuthorizationMatrix::PERSONAS.excluding(:signed_out).each do |persona|
+      let_it_be(:"#{org}_#{persona}") { authz_user(persona, public_send(:"#{org}_org")) }
+    end
+  end
+
   {
     "EventPolicy#claim_manager_perks?" => [:claim_manager_perks?, :manager],
     "EventPolicy#claim_member_perks?"  => [:claim_member_perks?, :member],
   }.each do |rule, (rule_name, role)|
     describe rule do
       {
-        "an org with promotions"    => -> { authz_org },
-        "a demo org"                => -> { authz_org(:demo_mode) },
-        "a plan without promotions" => -> { authz_org(plan_type: Event::Plan::HackClubAffiliate) },
-      }.each do |org_name, build_org|
+        "an org with promotions"    => :shared,
+        "a demo org"                => :demo,
+        "a plan without promotions" => :no_promotions,
+      }.each do |org_name, org|
         AuthorizationMatrix::PERSONAS.each do |persona|
           it "answers like before for #{persona.to_s.tr("_", " ")} on #{org_name}" do
-            event = instance_exec(&build_org)
-            user = authz_user(persona, event)
+            event = public_send(:"#{org}_org")
+            user = public_send(:"#{org}_#{persona}") unless persona == :signed_out
             old_answer = role_at_least?(user, event, role) && !event.demo_mode? && event.plan.promotions_enabled?
 
             expect(EventPolicy.new(event, user:).apply(rule_name)).to eq(old_answer)
@@ -383,7 +405,7 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
   end
 
   it "has an org with promotions where managers get perks" do
-    event = authz_org
+    event = shared_org
     expect(EventPolicy.new(event, user: authz_user(:manager, event)).apply(:claim_manager_perks?)).to be(true)
   end
 
@@ -411,8 +433,8 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
     describe rule do
       AuthorizationMatrix::PERSONAS.each do |persona|
         it "answers like the helper for #{persona.to_s.tr("_", " ")}" do
-          event = authz_org
-          user = authz_user(persona, event)
+          event = shared_org
+          user = shared_user(persona)
           allow(helper).to receive_messages(signed_in?: user.present?, current_user: user)
 
           expect(instance_exec(event, user, &rule_answer)).to eq(helper.instance_exec(event, &helper_answer))
@@ -429,8 +451,8 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
     }.each do |case_name, backup_email|
       AuthorizationMatrix::PERSONAS.each do |persona|
         it "answers like before for #{persona.to_s.tr("_", " ")} with #{case_name}" do
-          event = authz_org
-          user = authz_user(persona, event)
+          event = shared_org
+          user = shared_user(persona)
           account = create(:g_suite_account, g_suite: create(:g_suite, event:))
           account.update_column(:backup_email, backup_email.call(user))
           allow(helper).to receive_messages(signed_in?: user.present?, current_user: user)
@@ -474,8 +496,8 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
     describe rule do
       AuthorizationMatrix::PERSONAS.each do |persona|
         it "answers like the helper for #{persona.to_s.tr("_", " ")}" do
-          event = authz_org
-          user = authz_user(persona, event)
+          event = shared_org
+          user = shared_user(persona)
           allow(helper).to receive_messages(signed_in?: user.present?, current_user: user)
 
           expect(instance_exec(event, user, &rule_answer)).to eq(helper.instance_exec(event, &helper_answer))
@@ -521,8 +543,8 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
       describe [policy_class.name, "##{rule}", (" #{context}" if context)].join do
         AuthorizationMatrix::PERSONAS.each do |persona|
           it "answers like the helper for #{persona.to_s.tr("_", " ")}" do
-            event = authz_org
-            user = authz_user(persona, event)
+            event = shared_org
+            user = shared_user(persona)
             record = build_record.call(event)
             allow(helper).to receive_messages(signed_in?: user.present?, current_user: user)
 
@@ -562,8 +584,8 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
     describe rule do
       AuthorizationMatrix::PERSONAS.each do |persona|
         it "answers like the helper for #{persona.to_s.tr("_", " ")}" do
-          event = authz_org
-          user = authz_user(persona, event)
+          event = shared_org
+          user = shared_user(persona)
           allow(helper).to receive_messages(signed_in?: user.present?, current_user: user)
 
           expect(instance_exec(event, user, &rule_answer)).to eq(helper.instance_exec(event, &helper_answer))
@@ -600,8 +622,8 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
       describe [policy_class.name, "##{rule}", (" #{context}" if context)].join do
         AuthorizationMatrix::PERSONAS.each do |persona|
           it "answers like the helper for #{persona.to_s.tr("_", " ")}" do
-            event = authz_org
-            user = authz_user(persona, event)
+            event = shared_org
+            user = shared_user(persona)
             record = build_record.call(event)
             allow(helper).to receive_messages(signed_in?: user.present?, current_user: user)
 
@@ -612,11 +634,12 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
     end
   end
 
+  # The session rows' users, shared like the personas: each example still
+  # builds its own session for them.
+  let_it_be(:shared_superadmin) { create(:user, access_level: :superadmin) }
+  let_it_be(:shared_superadmin_pretending) { create(:user, access_level: :superadmin, pretend_is_not_admin: true) }
+
   def authz_session_persona_user(persona)
-    case persona
-    when :superadmin then create(:user, access_level: :superadmin)
-    when :superadmin_pretending then create(:user, access_level: :superadmin, pretend_is_not_admin: true)
-    else authz_user(persona, authz_org)
-    end
+    shared_user(persona)
   end
 end
