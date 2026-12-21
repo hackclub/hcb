@@ -6,7 +6,13 @@
      { name: "Gates Foundation", src: "applications/funders/gates-foundation.svg", width: 128, url: "https://www.gatesfoundation.org" },
      { name: "BlueDot Impact", src: "applications/funders/bluedot-impact.svg", width: 118, url: "https://bluedot.org" },
      { name: "Ford Foundation", src: "applications/funders/ford-foundation.png", width: 112, url: "https://www.fordfoundation.org" },
-     { name: "Renaissance Philanthropy", src: "applications/funders/renaissance-philanthropy.png", width: 108, url: "https://www.renaissancephilanthropy.org" }
+     { name: "Renaissance Philanthropy", src: "applications/funders/renaissance-philanthropy.png", width: 108, url: "https://www.renaissancephilanthropy.org" },
+     { name: "Survival and Flourishing Fund", src: "applications/funders/sff.svg", width: 116, url: "https://survivalandflourishing.fund" },
+     { name: "Future of Life Institute", src: "applications/funders/future-of-life-institute.svg", width: 116, url: "https://futureoflife.org" },
+     { name: "Schmidt Sciences", src: "applications/funders/schmidt-sciences.svg", width: 116, url: "https://www.schmidtsciences.org" },
+     { name: "Alfred P. Sloan Foundation", src: "applications/funders/sloan-foundation.png", width: 116, url: "https://sloan.org" },
+     { name: "Omidyar Network", src: "applications/funders/omidyar-network.png", width: 116, url: "https://omidyar.com" },
+     { name: "Founders Pledge", src: "applications/funders/founders-pledge.svg", width: 116, url: "https://www.founderspledge.com" }
    ] %>
 <% projects = [
      { name: "Reboot", title: "Reboot on HCB", url: "https://hcb.hackclub.com/reboot", src: "applications/projects/reboot.webp", width: 1612, height: 786, alt: "Print copies of Kernel magazine", class: "app-begin__print--reboot" },
@@ -17,25 +23,7 @@
 <% submit_url = application ? application_path(application, return_to: project_info_application_path(application)) : applications_path %>
 
 <% content_for :apply_header do %>
-  <header class="app-begin__header app-begin__container flex flex-wrap items-center gap-2 text-sm muted">
-    <%= link_to root_path, class: "flex items-center gap-1 sm:gap-2 text-xl sm:text-2xl font-bold no-underline text-black dark:text-snow", aria: { label: "HCB home" } do %>
-      <%= image_tag "logo-production.svg", width: 34, height: 34, alt: "", class: "logo" %>
-      <%= image_tag "logo-production-dark.svg", width: 34, height: 34, alt: "", class: "logo-dark" %>
-      HCB
-    <% end %>
-    <span class="hidden md:inline">by Hack Club</span>
-    <div class="ml-auto flex items-center gap-3">
-      <% if current_user %>
-        <%= link_to "My applications", applications_path, class: "btn" %>
-      <% else %>
-        <span class="hidden lg:inline">Already started?</span>
-        <%= link_to "Sign in", auth_users_path(return_to: apply_path(ref: @referral_code), require_reload: true, purpose: "application"), class: "btn" %>
-      <% end %>
-    </div>
-  </header>
-  <div class="app-begin__container">
-    <%= render "application/flash" unless @hide_flash %>
-  </div>
+  <%= render "event/applications/apply_header" %>
 <% end %>
 
 <div class="app-begin__stage app-begin__container">
@@ -44,15 +32,25 @@
     <p class="mt-2 lg:mt-3 mb-0 text-slate dark:text-smoke">Teams on HCB raise <strong>$40M+ every year</strong>. Start accepting foundation grants in days, without waiting to form your own nonprofit.</p>
   </div>
 
-  <ul class="app-begin__funders grid justify-self-center grid-cols-3 gap-x-5 sm:gap-x-6 gap-y-1 sm:gap-y-2 list-none p-0" aria-label="Funders HCB works with">
-    <% funders.each do |funder| %>
-      <li>
-        <%= link_to funder[:url], target: "_blank", rel: "noopener noreferrer", title: funder[:name], class: "flex items-center justify-center h-9 sm:h-10 rounded" do %>
-          <%= image_tag funder[:src], alt: funder[:name], width: funder[:width], class: "max-w-full h-auto max-h-[26px] sm:max-h-none object-contain", decoding: "async" %>
+  <section class="app-begin__funders justify-self-center" aria-label="Funders HCB works with"
+           data-controller="funders" data-action="focusin->funders#pause pointerdown->funders#pause touchstart->funders#startSwipe touchend->funders#endSwipe">
+    <% funders.each_slice(3).with_index do |group, index| %>
+      <ul class="grid grid-cols-3 gap-x-5 sm:gap-x-6 list-none p-0 m-0" data-funders-target="group" data-active="<%= index.zero? %>">
+        <% group.each do |funder| %>
+          <li>
+            <%= link_to funder[:url], target: "_blank", rel: "noopener noreferrer", title: funder[:name], class: "flex items-center justify-center h-9 sm:h-10 rounded" do %>
+              <%= image_tag funder[:src], alt: funder[:name], width: funder[:width], class: "max-w-full h-auto max-h-[26px] sm:max-h-none object-contain", decoding: "async" %>
+            <% end %>
+          </li>
         <% end %>
-      </li>
+      </ul>
     <% end %>
-  </ul>
+    <div class="app-begin__dots">
+      <% funders.each_slice(3).size.times do |index| %>
+        <button type="button" aria-label="Show funder group <%= index + 1 %>" aria-pressed="<%= index.zero? %>" data-funders-target="dot" data-action="funders#select"></button>
+      <% end %>
+    </div>
+  </section>
 
   <ul class="app-begin__gallery relative isolate justify-self-center list-none p-0" aria-label="Teams on HCB">
     <% projects.each do |project| %>
@@ -74,7 +72,7 @@
     </div>
     <p class="mt-1 sm:mt-2 mb-0 text-balance">
       <% if application&.name.present? %>
-        <%= application.name %>
+        Confirm your age to keep working on <strong><%= application.name %></strong>.
       <% else %>
         Raise funds with Hack Club’s <span class="whitespace-nowrap">501(c)(3)</span> fiscal sponsorship.
       <% end %>

@@ -127,7 +127,7 @@ RSpec.describe "Transaction popovers", type: :system do
   end
 
   it "opens a comment's edit history from its edited link" do
-    comment = hcb_code.comments.create!(user:, content: "Was for snacks", has_untracked_edit: true)
+    comment = hcb_code.ledger_item.comments.create!(user:, content: "Was for snacks", has_untracked_edit: true)
     open_popover
 
     within(popover) { click_on "edited" }

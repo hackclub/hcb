@@ -35,9 +35,9 @@ class CardGrantsController < ApplicationController
     ]
     @has_filter = CardGrant::FILTERABLE_STATES.key?(params[:status])
 
-    @card_grants = @event.card_grants.includes(:disbursement, :user, :stripe_card, :pre_authorization, :subledger, :ledger, :reimbursement_report).order(created_at: :desc)
+    @card_grants = @event.card_grants.includes(:disbursement, :user, :pre_authorization, :subledger, :ledger, :reimbursement_report, stripe_card: [:event, :user]).order(created_at: :desc)
     if params[:q].present?
-      @card_grants = if organizer_signed_in?
+      @card_grants = if allowed_to?(:search_by_email?, CardGrant.new(event: @event))
                        @card_grants.search(params[:q])
                      else
                        @card_grants.public_search(params[:q])
@@ -224,7 +224,7 @@ class CardGrantsController < ApplicationController
 
     authorize! @card_grant
 
-    if @card_grant.pre_authorization&.unauthorized? && !organizer_signed_in?
+    if @card_grant.pre_authorization&.unauthorized? && !allowed_to?(:view_as_team?, @card_grant)
       return redirect_to card_grant_pre_authorizations_path(@card_grant)
     end
 
@@ -263,7 +263,7 @@ class CardGrantsController < ApplicationController
 
     @frame = params[:frame].present?
 
-    if organizer_signed_in? && !@frame
+    if allowed_to?(:view_as_team?, @card_grant) && !@frame
       # If trying to view spending page outside a frame, redirect to the show page
       return redirect_to @card_grant
     end
