@@ -718,4 +718,19 @@ RSpec.describe Event, type: :model do
       end
     end
   end
+
+  describe "#point_of_contact_history", versioning: true do
+    it "lists previous points of contact in the same order as the reified versions" do
+      first, second, third = create_list(:user, 3, access_level: :admin)
+      event = create(:event, point_of_contact: nil)
+      [first, second, nil, first, third].each { |poc| event.update!(point_of_contact: poc) }
+      event.update!(name: "Renamed")
+
+      expected = event.versions.filter_map { |v| v.changeset["point_of_contact_id"].presence }
+                      .filter_map { |(old_id, _new_id)| User.find_by(id: old_id) }
+
+      expect(Event.find(event.id).point_of_contact_history).to eq(expected)
+      expect(expected).to eq([first, second, first])
+    end
+  end
 end

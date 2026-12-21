@@ -85,7 +85,7 @@ module PopoverHelper
     # page for a grant card, and that page has no turbo frame to fill the
     # popover with (Turbo shows "Content missing"), so those links open the
     # grant as a full page instead.
-    return { turbo_frame: "_top" } if stripe_card.card_grant.present? && !auditor_signed_in?
+    return { turbo_frame: "_top" } if stripe_card.card_grant.present? && !allowed_to?(:open_grant_card_page?, stripe_card)
 
     popover_data(
       title: stripe_card.initially_activated ? "Card #{stripe_card.last_four}" : "Inactive card",
@@ -281,7 +281,7 @@ module PopoverHelper
   # Admin pages are only reachable by admins, so popovers are always available
   # there — no feature flag needed.
   def admin_popovers_enabled?
-    current_user&.admin?
+    allowed_to?(:open_admin_popovers?, :staff)
   end
 
   # Returns the popover data attributes for a record, or an empty hash when the

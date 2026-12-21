@@ -31,7 +31,7 @@ module Users
     end
 
     def set_data
-      if auditor_signed_in? && params[:user_email].present?
+      if allowed_to?(:view_anyones_wrapped?, User) && params[:user_email].present?
         @user = User.find_by(email: params[:user_email])
       end
       @user ||= current_user
@@ -64,7 +64,7 @@ module Users
           contractorEarnings: Metric::User::ContractorEarnings.from(@user).metric,
           contractorsPaid: Metric::User::ContractorsPaid.from(@user).metric
         },
-        organizations: @user.events.to_h do |event|
+        organizations: @user.events.with_attached_logo.to_h do |event|
           [
             event.name,
             {

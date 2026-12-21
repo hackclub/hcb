@@ -58,7 +58,7 @@ module Reimbursement
 
       # Managers can act on every report in their event, but an expense should
       # stay with the person who incurred it. Only admins may reassign it.
-      if @expense.report.user_id != original_report.user_id && !admin_signed_in?
+      if @expense.report.user_id != original_report.user_id && !allowed_to?(:admin_move?, @expense)
         return redirect_to original_report, flash: { error: "Expenses can only be moved to another report belonging to the same person." }
       end
 

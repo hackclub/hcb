@@ -175,10 +175,10 @@ RSpec.describe ReceiptablePolicy, type: :policy do
         expect(described_class.new(ledger_item, user: nil).apply(:upload?)).to be_falsey
       end
 
-      it "leaves the item to admins, as an item with no HCB code and no event of its own", :aggregate_failures do
+      it "authorizes members of the grant's organization and admins", :aggregate_failures do
         member = create(:organizer_position, event: card_grant.event, role: :member).user
 
-        expect(described_class.new(ledger_item, user: member).apply(:upload?)).to be_falsey
+        expect(described_class.new(ledger_item, user: member).apply(:upload?)).to be(true)
         expect(described_class.new(ledger_item, user: create(:user, :make_admin)).apply(:upload?)).to be(true)
       end
     end

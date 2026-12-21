@@ -5,7 +5,7 @@ class PayeePolicy < ApplicationPolicy
   # org of this policy.
   def index? = allowed_to?(:create_payment?, record, with: EventPolicy)
 
-  # `with:` so a deleted org (nil) is still asked, and refused, as Pundit did.
+  # `with:` so a deleted org (nil) is still asked, and refused.
   def create? = allowed_to?(:create_payment?, record.event, with: EventPolicy)
 
   def update? = staff?(:write) || manager?
@@ -13,5 +13,6 @@ class PayeePolicy < ApplicationPolicy
 
   def choose_legal_entity? = user.present? && (staff?(:read) || user.email == record.email)
   def set_legal_entity? = record.legal_entity.nil? && user.present? && (staff?(:write) || user.email == record.email)
+  def link_tax_legal_entity? = record.managed? && !record.legal_entity.linked_tax_legal_entity? && user.present? && user.email == record.email
 
 end

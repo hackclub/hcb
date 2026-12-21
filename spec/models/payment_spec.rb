@@ -15,7 +15,7 @@ RSpec.describe Payment, type: :model do
   end
 
   def stub_legal_entity(payment, payable:, payout_method:)
-    legal_entity = double("LegalEntity", payable?: payable, default_payout_method: payout_method).as_null_object
+    legal_entity = double("LegalEntity", payable?: payable, default_payout_method: payout_method, default_payout_method_ready?: payout_method&.ready_for_payout? || false).as_null_object
     # Stub directly on payment so the stub survives with_lock's reload (which
     # resets association caches). has_one :through issues SQL, not a Ruby
     # delegation, so stubbing payee.legal_entity won't intercept it.
@@ -79,6 +79,18 @@ RSpec.describe Payment, type: :model do
       it "does not send any mailer" do
         expect(PaymentMailer).not_to receive(:with)
         create_payment_with_legal_entity(payable: true, payout_method:)
+      end
+    end
+
+    context "when the legal entity is payable but its default payout method is incomplete" do
+      let(:payout_method) { create(:legal_entity_payout_method) }
+
+      before { allow(payout_method).to receive(:incomplete?).and_return(true) }
+
+      it "holds the payment without creating an attempt" do
+        payment = create_payment_with_legal_entity(payable: true, payout_method:)
+        expect(payment.attempts).to be_empty
+        expect(payment).to be_pending_legal_entity
       end
     end
 
@@ -160,9 +172,9 @@ RSpec.describe Payment, type: :model do
   describe "acceptance reminders" do
     let(:payee) { create(:payee) }
 
-    def create_payment(payable:, payout_method:, managed: false)
+    def create_payment(payable:, payout_method:)
       payment = build(:payment, payee:)
-      legal_entity = double("LegalEntity", payable?: payable, default_payout_method: payout_method, managed?: managed).as_null_object
+      legal_entity = double("LegalEntity", payable?: payable, default_payout_method: payout_method, managed?: false).as_null_object
       allow(payment).to receive(:legal_entity).and_return(legal_entity)
       allow_any_instance_of(Payment::Attempt).to receive(:create_transfer!)
       allow_any_instance_of(Payment::Attempt).to receive(:legal_entity_payable)
@@ -181,9 +193,48 @@ RSpec.describe Payment, type: :model do
         .not_to have_enqueued_job(Payment::AcceptanceReminderJob)
     end
 
-    it "does not schedule reminders for managed legal entities, which have nobody to email" do
-      expect { create_payment(payable: false, payout_method: nil, managed: true) }
-        .not_to have_enqueued_job(Payment::AcceptanceReminderJob)
+    context "for a managed legal entity" do
+      let(:user) { create(:user) }
+      let(:event) { create(:event) }
+      let(:managed) { create(:legal_entity, :person, managing_event: event) }
+      let(:payee) { create(:payee, event:, legal_entity: managed, email: user.email) }
+
+      before do
+        managed.payout_methods.create!(
+          details: LegalEntity::PayoutMethod::AchTransfer.create!(account_number: "87654321", routing_number: "021000021"),
+          default: true
+        )
+        allow_any_instance_of(Payment::Attempt).to receive(:create_transfer!)
+        allow_any_instance_of(Payment::Attempt).to receive(:legal_entity_payable)
+      end
+
+      it "schedules reminders while the recipient hasn't chosen who's being paid" do
+        expect { create(:payment, payee:) }
+          .to have_enqueued_job(Payment::AcceptanceReminderJob)
+          .exactly(Payment::ACCEPTANCE_REMINDER_DAYS.count).times
+      end
+
+      it "schedules reminders while the linked entity's tax information is outstanding" do
+        managed.link_tax_legal_entity!(user.personal_legal_entity)
+
+        expect { create(:payment, payee: payee.reload) }
+          .to have_enqueued_job(Payment::AcceptanceReminderJob)
+          .exactly(Payment::ACCEPTANCE_REMINDER_DAYS.count).times
+      end
+
+      it "does not schedule reminders once the linked entity is payable" do
+        personal = user.personal_legal_entity
+        create(:tax_form, :completed, legal_entity: personal, tin_hash: "abc", tin_verified: true)
+        managed.link_tax_legal_entity!(personal)
+
+        expect { create(:payment, payee: payee.reload) }
+          .not_to have_enqueued_job(Payment::AcceptanceReminderJob)
+      end
+
+      it "does not schedule reminders when nothing needs a tax form" do
+        expect { create(:payment, payee:, classification: :goods) }
+          .not_to have_enqueued_job(Payment::AcceptanceReminderJob)
+      end
     end
   end
 
@@ -311,7 +362,7 @@ RSpec.describe Payment, type: :model do
       end
 
       it "raises ArgumentError" do
-        expect { payment.retry! }.to raise_error(ArgumentError, /no default payout method/)
+        expect { payment.retry! }.to raise_error(ArgumentError, /default payout method is missing/)
       end
     end
   end
