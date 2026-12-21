@@ -18,18 +18,20 @@ RSpec.describe Ledger::RepaymentsController, type: :controller do
     describe "GET #candidates" do
       render_views
 
-      it "lists unused income of the same amount for an expense" do
+      it "lists unused income of up to the expense's amount for an expense" do
         income
         smaller = create(:canonical_transaction, event:, amount_cents: 50_00)
+        larger = create(:canonical_transaction, event:, amount_cents: 150_00)
 
         get :candidates, params: { item_id: expense.ledger_item.hashid }
 
         expect(response).to be_successful
         expect(response.body).to include(%(value="#{income.ledger_item.hashid}"))
-        expect(response.body).not_to include(%(value="#{smaller.ledger_item.hashid}"))
+        expect(response.body).to include(%(value="#{smaller.ledger_item.hashid}"))
+        expect(response.body).not_to include(%(value="#{larger.ledger_item.hashid}"))
       end
 
-      it "lists unrepaid expenses of the same amount for income" do
+      it "lists unrepaid expenses with at least that much left to repay for income" do
         expense
 
         get :candidates, params: { item_id: income.ledger_item.hashid }
@@ -69,7 +71,7 @@ RSpec.describe Ledger::RepaymentsController, type: :controller do
 
         expect(flash[:success]).to eq("Marked as a repayment.")
         expect(response).to redirect_to(hcb_code_path(income.ledger_item.hcb_code))
-        expect(income.ledger_item.reload.repaying_repayment.repaid_ledger_items).to contain_exactly(expense.ledger_item)
+        expect(income.ledger_item.reload.repaying_repayment.repaid_ledger_item).to eq(expense.ledger_item)
       end
 
       it "marks an expense as repaid by the chosen income" do

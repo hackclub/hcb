@@ -7,7 +7,7 @@ class PaypalTransfersController < ApplicationController
   before_action :set_paypal_transfer, only: %i[approve reject mark_failed]
 
   def approve
-    authorize @paypal_transfer
+    authorize! @paypal_transfer
 
     ensure_admin_may_approve!(@paypal_transfer, amount_cents: @paypal_transfer.amount_cents)
     @paypal_transfer.mark_approved!
@@ -19,17 +19,17 @@ class PaypalTransfersController < ApplicationController
   end
 
   def reject
-    authorize @paypal_transfer
+    authorize! @paypal_transfer
 
     @paypal_transfer.mark_rejected!
 
-    @paypal_transfer.local_hcb_code.comments.create(content: params[:comment], user: current_user, action: :rejected_transfer) if params[:comment]
+    @paypal_transfer.ledger_item.comments.create(content: params[:comment], user: current_user, action: :rejected_transfer) if params[:comment]
 
     redirect_back_or_to paypal_transfer_process_admin_path(@paypal_transfer), flash: { success: "PayPal transfer has been canceled." }
   end
 
   def mark_failed
-    authorize @paypal_transfer
+    authorize! @paypal_transfer
 
     @paypal_transfer.mark_failed!
 

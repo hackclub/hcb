@@ -39,7 +39,7 @@ RSpec.describe "Pasting an image into a comment", type: :system do
     click_on "Add comment"
 
     expect(page).to have_link("📎 attachment")
-    comment = hcb_code.comments.sole
+    comment = hcb_code.reload.ledger_item.comments.sole
     expect(comment.content).to eq("Here's the screenshot")
     expect(comment.file.filename.to_s).to eq("image.png")
   end

@@ -25,7 +25,7 @@ RSpec.describe Api::V4::CardGrantsController do
       create(:organizer_position, user:, event:)
 
       token = create(:api_token, user:)
-      request.headers["Authorization"] = "Bearer #{token.token}"
+      request.headers["Authorization"] = "Bearer #{token.plaintext_token}"
 
       # `UsersHelper#profile_picture_for` uses `gravatar_url` if the user
       # hasn't uploaded an image. The background colour for the Gravatar
@@ -123,7 +123,7 @@ RSpec.describe Api::V4::CardGrantsController do
       create(:organizer_position, user:, event:)
 
       token = create(:api_token, user:)
-      request.headers["Authorization"] = "Bearer #{token.token}"
+      request.headers["Authorization"] = "Bearer #{token.plaintext_token}"
 
       post(
         :create,
@@ -151,7 +151,7 @@ RSpec.describe Api::V4::CardGrantsController do
       create(:organizer_position, user:, event:)
 
       token = create(:api_token, user:)
-      request.headers["Authorization"] = "Bearer #{token.token}"
+      request.headers["Authorization"] = "Bearer #{token.plaintext_token}"
 
       post(
         :create,

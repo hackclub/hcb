@@ -44,8 +44,38 @@ RSpec.describe AdminController do
 
       expect(response).to have_http_status(:ok)
       card = Nokogiri::HTML(response.body).at_css("#fee-revenue-this-week")
-      expect(card.text).to include("Fee revenue this week")
+      expect(card.text).to include("Fee revenue")
       expect(card.text).to include("$13.35")
+      expect(card.text.squish).to include("Collects #{Date.current.next_occurring(:monday).strftime("%A, %b %-d")}", "Orgs 2")
+    end
+
+    it "shows the last weekly collection, the average and a trend of them" do
+      admin = create(:user, :make_admin)
+      Flipper.enable(Admin::SidebarLayout::FLAG, admin)
+      create_session(admin, verified: true)
+      FeeRevenue.create!(amount_cents: 100_00, created_at: 2.weeks.ago)
+      FeeRevenue.create!(amount_cents: 300_00, created_at: 1.week.ago)
+      # Not collected yet, so it has no amount to show.
+      FeeRevenue.create!(amount_cents: nil)
+
+      get :index
+
+      card = Nokogiri::HTML(response.body).at_css("#fee-revenue-this-week")
+      expect(card.text.squish).to include("#{1.week.ago.strftime("%b %-d")} $300", "Avg / wk $200")
+      series = JSON.parse(card.at_css("[data-controller='sparkline']")["data-sparkline-data-value"])
+      expect(series.map { |point| point["value"] }).to eq([100_00, 300_00])
+    end
+
+    it "leaves the trend out of the fee revenue card before any fees were collected" do
+      admin = create(:user, :make_admin)
+      Flipper.enable(Admin::SidebarLayout::FLAG, admin)
+      create_session(admin, verified: true)
+
+      get :index
+
+      card = Nokogiri::HTML(response.body).at_css("#fee-revenue-this-week")
+      expect(card.text.squish).to include("Orgs 0")
+      expect(card.at_css("[data-controller='sparkline']")).to be_nil
     end
 
     it "still redirects to the organizations list without the admin redesign" do
@@ -76,6 +106,7 @@ RSpec.describe AdminController do
         expect(canonical_transaction.reload.event).to eq(event)
         expect(response).to redirect_to(ledger_admin_index_url(exclude_top_ups: 1))
         expect(flash[:success]).to eq("Mapped transaction ##{canonical_transaction.id} to #{event.name}.")
+        expect(flash[:success_link]).to eq(hcb_code_path(canonical_transaction.local_hcb_code))
       end
 
       it "keeps a checked filter's repeated params when closing the popover" do
@@ -95,11 +126,10 @@ RSpec.describe AdminController do
         expect(canonical_transaction.reload.event).to be_nil
         expect(response).to redirect_to(ledger_with_popover)
         expect(flash[:error]).to eq("Mapping failed")
+        expect(flash[:success_link]).to be_nil
       end
 
       it "says the transaction was unmapped when no organization is picked" do
-        # As in production, where `safely` swallows the blank ledger lookup.
-        allow(Safely).to receive(:raise_envs).and_return([])
         request.headers["Referer"] = ledger_with_popover
 
         post :set_event, params: { id: canonical_transaction.id, event_id: "" }
@@ -122,6 +152,17 @@ RSpec.describe AdminController do
 
         expect(response).to redirect_to(transaction_admin_path(canonical_transaction))
       end
+    end
+
+    it "removes the ledger mapping when no organization is picked" do
+      post :set_event, params: { id: canonical_transaction.id, event_id: event.id }
+      ledger_item = canonical_transaction.reload.ledger_item
+      expect(ledger_item.reload.primary_ledger.event).to eq(event)
+
+      post :set_event, params: { id: canonical_transaction.id, event_id: "" }
+
+      expect(canonical_transaction.reload.event).to be_nil
+      expect(ledger_item.reload.primary_mapping).to be_nil
     end
 
     it "goes to the process page without the admin redesign" do
@@ -371,6 +412,28 @@ RSpec.describe AdminController do
     end
   end
 
+  describe "#reimbursements" do
+    it "shows pending reports oldest first, then closed reports newest first" do
+      admin = create(:user, :make_admin)
+      report = ->(state, requested_days_ago) do
+        create(:reimbursement_report, inviter: admin).tap do |r|
+          r.update_columns(aasm_state: state, reimbursement_requested_at: requested_days_ago.days.ago)
+        end
+      end
+
+      closed_old = report.call("reimbursed", 10)
+      open_new = report.call("submitted", 1)
+      closed_new = report.call("reimbursement_approved", 2)
+      open_old = report.call("submitted", 3)
+
+      create_session(admin, verified: true)
+
+      get :reimbursements
+
+      expect(controller.instance_variable_get(:@reports).to_a).to eq([open_old, open_new, closed_new, closed_old])
+    end
+  end
+
   describe "#fee_revenues" do
     render_views
 
@@ -406,6 +469,7 @@ RSpec.describe AdminController do
         recipient_name: "Fiona Hackworth",
         recipient_email: "fiona@example.com",
         payment_for: "Speaker fee",
+        recipient_birthday: "01/15/1990",
         # Both are required once the transfer has been sent.
         wise_id: "1234567",
         wise_recipient_id: "0199a1f0-7c3a-4a0b-9b2e-6d1f8a3c5e47",
@@ -441,6 +505,28 @@ RSpec.describe AdminController do
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("Money wiring mission statement")
+    end
+
+    it "shows an admin the account and routing numbers" do
+      ach_transfer = create(:ach_transfer, event: create(:event, :with_positive_balance), account_number: "86753091234", routing_number: "123456780")
+
+      create_session(create(:user, :make_admin), verified: true)
+
+      get :ach_start_approval, params: { id: ach_transfer.id }
+
+      expect(response.body).to include(ach_transfer.account_number, ach_transfer.routing_number)
+    end
+
+    it "renders for a non-admin auditor without the account and routing numbers" do
+      ach_transfer = create(:ach_transfer, event: create(:event, :with_positive_balance), account_number: "86753091234", routing_number: "123456780")
+
+      create_session(create(:user, :make_auditor), verified: true)
+
+      get :ach_start_approval, params: { id: ach_transfer.id }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include(ach_transfer.account_number)
+      expect(response.body).not_to include(ach_transfer.routing_number)
     end
   end
 
@@ -608,6 +694,82 @@ RSpec.describe AdminController do
 
       expect(page1.size).to eq(2)
       expect(page1 & page2).to be_empty
+    end
+  end
+
+  describe "quick searches" do
+    let(:admin) { create(:user, :make_admin) }
+
+    before { create_session(admin, verified: true) }
+
+    describe "#users" do
+      it "goes straight to the only user found" do
+        user = create(:user, email: "only-match@example.com")
+
+        get :users, params: { q: "only-match@example.com", quick: "true" }
+
+        expect(response).to redirect_to(admin_user_path(user))
+      end
+
+      it "shows the list when more than one user is found" do
+        create(:user, full_name: "Quickly Twin")
+        create(:user, full_name: "Quickly Twin")
+
+        get :users, params: { q: "Quickly Twin", quick: "true" }
+
+        expect(response).to have_http_status(:ok)
+      end
+
+      it "shows the list without quick, even for a single match" do
+        create(:user, email: "only-match@example.com")
+
+        get :users, params: { q: "only-match@example.com" }
+
+        expect(response).to have_http_status(:ok)
+      end
+    end
+
+    describe "#events" do
+      it "goes straight to the only organization found" do
+        event = create(:event, name: "Singular Quick Org")
+
+        get :events, params: { q: "Singular Quick Org", quick: "true" }
+
+        expect(response).to redirect_to(event_path(event))
+      end
+
+      it "shows the list when nothing is found" do
+        get :events, params: { q: "Nothing Matches This", quick: "true" }
+
+        expect(response).to have_http_status(:ok)
+      end
+
+      it "shows the list for a blank search, even with only one organization" do
+        create(:event, name: "Singular Quick Org")
+
+        get :events, params: { q: "", quick: "true" }
+
+        expect(response).to have_http_status(:ok)
+      end
+    end
+
+    describe "#stripe_cards" do
+      it "goes straight to the only card with those last four digits" do
+        card = create(:stripe_card, :with_stripe_id, last4: "4821")
+        create(:stripe_card, :with_stripe_id, last4: "1111")
+
+        get :stripe_cards, params: { q: "4821", quick: "true" }
+
+        expect(response).to redirect_to(stripe_card_path(card))
+      end
+
+      it "shows the list without quick, even for a single match" do
+        create(:stripe_card, :with_stripe_id, last4: "4821")
+
+        get :stripe_cards, params: { q: "4821" }
+
+        expect(response).to have_http_status(:ok)
+      end
     end
   end
 end

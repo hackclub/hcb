@@ -7,15 +7,17 @@
       <%= form.text_field :memo, placeholder: "Lunch during layover at SFO", required: true, data: { "expense-form-target": "field memoField", "action": "dblclick->expense-form#edit", "behavior": "ctrl_enter_submit" }, id: "reimbursement_expense_memo_#{expense.id}" %>
     </div>
 
-    <% if expense.is_standard? || expense.is_fee? %>
-      <span class="bold muted flex self-end items-center justify-center ml1" style="width: 1rem; height: 48px;"><%= expense.amount.currency.symbol %></span>
-    <% end %>
     <div class="ml1">
       <%= form.label :value, expense.value_label, class: "bold" %>
-      <% if expense.rate == 100 %>
-        <%= form.number_field :value, placeholder: "500.00", step: 0.01, min: 0.01, value: number_with_precision(expense.value, precision: 2), data: { controller: "truncate-decimal", action: "truncate-decimal#truncate blur->truncate-decimal#pad paste->truncate-decimal#paste", "expense-form-target": "field", "behavior": "ctrl_enter_submit select_if_empty" } %>
-      <% else %>
-        <%= form.number_field :value, placeholder: "500", step: 1, min: 1, value: number_with_precision(expense.value, precision: 0), data: { controller: "truncate-decimal", "truncate-decimal-places-value": "0", action: "truncate-decimal#truncate blur->truncate-decimal#pad paste->truncate-decimal#paste", "expense-form-target": "field", "behavior": "ctrl_enter_submit select_if_empty" } %>
+      <%= tag.div class: ("input input-group" if expense.is_standard? || expense.is_fee?) do %>
+        <% if expense.is_standard? || expense.is_fee? %>
+          <span class="bold muted shrink-0 select-none"><%= expense.amount.currency.symbol %></span>
+        <% end %>
+        <% if expense.rate == 100 %>
+          <%= form.number_field :value, placeholder: "500.00", step: 0.01, min: 0.01, value: number_with_precision(expense.value, precision: 2), data: { controller: "truncate-decimal", action: "truncate-decimal#truncate blur->truncate-decimal#pad paste->truncate-decimal#paste", "expense-form-target": "field", "behavior": "ctrl_enter_submit select_if_empty" } %>
+        <% else %>
+          <%= form.number_field :value, placeholder: "500", step: 1, min: 1, value: number_with_precision(expense.value, precision: 0), data: { controller: "truncate-decimal", "truncate-decimal-places-value": "0", action: "truncate-decimal#truncate blur->truncate-decimal#pad paste->truncate-decimal#paste", "expense-form-target": "field", "behavior": "ctrl_enter_submit select_if_empty" } %>
+        <% end %>
       <% end %>
     </div>
   </div>
@@ -36,7 +38,7 @@
       <%= form.text_area :description, placeholder: "This was for...", class: "w-100 fit flex-grow min-h-[96px]", data: { "expense-form-target": "field", behavior: "ctrl_enter_submit" } %>
     </div>
   <% end %>
-  <% if policy(expense).approve? %>
+  <% if allowed_to?(:approve?, expense) %>
     <% if !expense.approved? && expense.report.submitted? %>
       <%= link_to reimbursement_expense_approve_path(expense_id: expense.id), class: "btn bg-success", data: { turbo: true, "turbo-method": "post" } do %>
         <%= inline_icon "thumbsup" %>
@@ -50,7 +52,7 @@
     <% end %>
   <% end %>
 
-  <% if expense.receipts.any? { |r| r.extracted_incorrect_amount_cents? } %>
+  <% if expense.receipts_for_display.any? { |r| r.extracted_incorrect_amount_cents? } %>
     <% admin_tool do %>
       <div class="warning bold">
         ⚠️ Please check these receipts closely, we suspect that their amounts don't match

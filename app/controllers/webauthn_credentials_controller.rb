@@ -2,12 +2,12 @@
 
 class WebauthnCredentialsController < ApplicationController
   skip_before_action :signed_in_user, only: [:auth_options]
-  skip_after_action :verify_authorized, only: [:auth_options]
+  skip_verify_authorized only: [:auth_options]
 
   def register_options
     user = User.friendly.find(params[:user_id])
 
-    authorize user, :edit?
+    authorize! user, to: :edit?
 
     if !user.webauthn_id
       user.update!(webauthn_id: WebAuthn.generate_user_id)
@@ -26,7 +26,7 @@ class WebauthnCredentialsController < ApplicationController
   def create
     user = User.friendly.find(params[:user_id])
 
-    authorize user, :edit?
+    authorize! user, to: :edit?
 
     webauthn_credential = WebAuthn::Credential.from_create(JSON.parse(params[:credential]))
 
@@ -51,7 +51,7 @@ class WebauthnCredentialsController < ApplicationController
   def destroy
     credential = WebauthnCredential.find(params[:id])
 
-    authorize credential
+    authorize! credential
 
     credential.destroy
 
