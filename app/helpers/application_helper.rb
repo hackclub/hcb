@@ -5,8 +5,11 @@ module ApplicationHelper
   include LocalTimeHelper
 
   include ActivitiesHelper
+  include AdminReviewHelper
+  include AdminTablesHelper
   include AuditLogHelper
   include ComboboxHelper
+  include CommentsHelper
   include DateFormatHelper
   include DisputesHelper
   include DonationsHelper
@@ -36,7 +39,7 @@ module ApplicationHelper
 
   # Flash keys that aren't messages, and so are never rendered as one.
   def renderable_flash
-    flash.to_h.except("confetti", "confetti_emojis", "popover")
+    flash.to_h.except("confetti", "confetti_emojis", "popover", "success_link")
   end
 
   # Inline image for PDF templates; the renderer can't reach our asset host from dev.
@@ -52,7 +55,7 @@ module ApplicationHelper
   def sorted_relation(relation, columns, sort:, default_direction: :desc)
     default_column = columns.find { |c| c[:default] } || columns.first
 
-    sort_key, sort_direction = organizer_signed_in? && sort&.first ? sort : [default_column[:key], default_direction]
+    sort_key, sort_direction = allowed_to?(:sort_tables?, @event) && sort&.first ? sort : [default_column[:key], default_direction]
 
     sort_direction = sort_direction.to_s.in?(%w[asc desc]) ? sort_direction : default_direction.to_s
     column_def = columns.find { |c| c[:key] == sort_key.to_s } || default_column
@@ -294,14 +297,22 @@ module ApplicationHelper
     end
 
     if stripe_obj.nil?
-      record
+      admin_inspectable_fields(record)
     else
       result = {}
-      result[record.class] = record
+      result[record.class] = admin_inspectable_fields(record)
       result["stripe_obj"] = stripe_obj
 
       result
     end
+  end
+
+  # A record's fields for the staff inspector, without the ones Lockbox
+  # decrypts (its JSON already left them out). The pages made for those
+  # fields check who may see them.
+  def admin_inspectable_fields(record)
+    encrypted = record.class.try(:lockbox_attributes)&.keys&.map(&:to_s) || []
+    (record.attribute_names - encrypted).index_with { |name| record.read_attribute(name) }
   end
 
   def development_mode_flavor
@@ -390,6 +401,24 @@ module ApplicationHelper
 
     # The link is safe, render it like normal
     capture { link_to(name, uri.to_s, *options) }
+  end
+
+  # Sanitizes a URL that we've stored (or that a third party handed us) before
+  # it's used as an `href`. Returns nil for anything that isn't a plain http(s)
+  # URL, so a stored `javascript:` link can never make it into the page.
+  #
+  # Prefer `ugc_link_to` when you're linking user-generated content; this is for
+  # the block form of `link_to`, which `ugc_link_to` doesn't support.
+  def external_url(url)
+    uri = begin
+      URI.parse(url.to_s)
+    rescue URI::InvalidURIError
+      nil
+    end
+
+    return nil unless uri&.scheme&.downcase&.in?(%w[http https]) && uri.host.present?
+
+    ERB::Util.html_escape(uri.to_s)
   end
 
   def dropdown_button(button_class: "bg-success", template: ->(value) { value }, **options)

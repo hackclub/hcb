@@ -48,7 +48,7 @@ There are two ways to register an app. The examples below use the local dev host
 
 1. Go to [localhost:3000/api/v4/oauth/applications](http://localhost:3000/api/v4/oauth/applications) and press "New Application".
 2. Set the name to anything, the redirect URI to `http://localhost:3000/`, and scopes to `read write`. Leave "Confidential" checked (see [oauth.net/2/client-types](https://oauth.net/2/client-types) for context).
-3. Press "Submit", save the `client_id` and `client_secret` shown, then press "Authorize".
+3. Press "Submit", save the `client_id` and `client_secret` shown, then press "Authorize". The secret is only shown this once.
 
 **Option B — Rails console**
 
@@ -62,7 +62,16 @@ app = Doorkeeper::Application.create(
 )
 ```
 
-Save the `uid` and `secret` from the output.
+Save `app.uid` and `app.plaintext_secret`. Don't use `app.secret`: it holds the SHA256 digest, which `/oauth/token` rejects. `plaintext_secret` is only set on the object you just created; it's `nil` once the app is reloaded.
+
+> Application secrets, access tokens, refresh tokens and authorization codes are all stored as SHA256 digests, so none of them can be read back from the database. If a secret is lost, generate a new one (the old one stops working immediately):
+>
+> ```ruby
+> app = Doorkeeper::Application.find_by(uid: "<UID>")
+> app.renew_secret
+> app.save!
+> app.plaintext_secret
+> ```
 
 ### Getting an Access Token (Authorization Code flow)
 
@@ -549,5 +558,5 @@ Before opening a PR that adds or modifies a V4 API endpoint, verify:
 - [ ] Every partial declares strict locals (`# locals: (<resource>:)`)
 - [ ] Error responses use the standard shape
 - [ ] Money is in `_cents` as integers
-- [ ] Endpoint is authorized via Pundit policy
+- [ ] Endpoint is authorized via a policy (`authorize!`)
 - [ ] Admin-only behavior requires an explicit `admin:read` or `admin:write` scope (never inferred from user role)

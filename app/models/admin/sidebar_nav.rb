@@ -44,11 +44,12 @@ module Admin
     class Item
       attr_reader(:name, :path, :icon)
 
-      def initialize(name:, path:, count: nil, active: false, icon: nil)
+      def initialize(name:, path:, count: nil, total: nil, active: false, icon: nil)
         @name = name
         @path = path
         @icon = icon
         @count_lambda = count
+        @total_lambda = total
         @active = active
       end
 
@@ -56,8 +57,29 @@ module Admin
         @count ||= @count_lambda&.call
       end
 
+      # A size for reference (how many organizations there are), not work
+      # waiting on an admin, so it stays out of the section's task sum.
+      # Cached briefly: the nav loads on every admin page, and some of these
+      # count large tables.
+      def total
+        return @total if defined?(@total)
+
+        @total = @total_lambda && Rails.cache.fetch(["admin/nav/total", name, path], expires_in: 10.minutes) { @total_lambda.call }
+      end
+
+      # Whether this item shows a total (doesn't run the count query).
+      def total?
+        !@total_lambda.nil?
+      end
+
       def active?
         @active
+      end
+
+      # Which item a pin stored in the browser refers to. Matches the ids the
+      # old admin tools cards used, so pins made there carry over.
+      def pin_id
+        "card-#{name.parameterize}"
       end
 
       # Whether this item shows a task count (doesn't run the count query).
@@ -65,6 +87,20 @@ module Admin
         !@count_lambda.nil?
       end
 
+    end
+
+    # Cached briefly: the nav loads on every admin page, and these scan large
+    # tables. Also used by `Admin::Nav` and the old admin tools page.
+    def self.unmapped_canonical_transactions_count
+      Rails.cache.fetch("admin/nav/unmapped_canonical_transactions_count", expires_in: 5.minutes) do
+        CanonicalTransaction.not_stripe_top_up.unmapped.count
+      end
+    end
+
+    def self.unmapped_ledger_items_count
+      Rails.cache.fetch("admin/nav/unmapped_ledger_items_count", expires_in: 5.minutes) do
+        Ledger::Item.unmapped.count
+      end
     end
 
     # `current_path` marks Home as the current page, since the homepage has no
@@ -124,12 +160,19 @@ module Admin
     # nav frame since they have no counts.
     def resources
       [
-        make_item(name: "Feature Flags", path: flipper_path, icon: "flag"),
-        make_item(name: "Receipts", path: my_inbox_path, icon: "receipt")
+        make_item(name: "Flipper", path: flipper_path, icon: "flag"),
+        make_item(name: "Blazer", path: blazer_path, icon: "analytics")
       ]
     end
 
     memo_wise(:resources)
+
+    # Every sidebar link that can be pinned to the admin homepage.
+    def pinnable_items
+      sections.flat_map(&:items) + resources
+    end
+
+    memo_wise(:pinnable_items)
 
     def active_section
       sections.find(&:active?)
@@ -151,18 +194,18 @@ module Admin
 
     # `match_title` lets an item carry a short sidebar label while still
     # highlighting for a longer page title (e.g. "New Teenagers" under
-    # Leaderboards vs. "New Teenagers Leaderboard").
+    # Leaderboards vs. "New Teenagers Leaderboard"), or for several pages.
     def make_item(name:, match_title: name, **properties)
       Item.new(
         name:,
         **properties,
-        active: normalize_string(match_title) == normalized_page_title
+        active: Array(match_title).any? { |title| normalize_string(title) == normalized_page_title }
       )
     end
 
     def spending
       Section.new(
-        name: "Spending",
+        name: "Expenses",
         icon: "door-leave",
         items: [
           make_item(
@@ -221,20 +264,22 @@ module Admin
           make_item(
             name: "Ledger",
             path: ledger_admin_index_path,
-            count: ->{ CanonicalTransaction.not_stripe_top_up.unmapped.count }
+            count: ->{ self.class.unmapped_canonical_transactions_count }
           ),
           make_item(
             name: "Pending Ledger",
-            path: pending_ledger_admin_index_path
+            path: pending_ledger_admin_index_path,
+            total: ->{ CanonicalPendingTransaction.unsettled.count }
           ),
           make_item(
             name: "Ledger Items",
             path: ledger_items_admin_index_path,
-            count: ->{ Ledger::Item.unmapped.count }
+            count: ->{ self.class.unmapped_ledger_items_count }
           ),
           make_item(
             name: "Raw Transactions",
-            path: raw_transactions_admin_index_path
+            path: raw_transactions_admin_index_path,
+            count: ->{ RawCsvTransaction.unhashed.count }
           ),
           make_item(
             name: "Intrafi Transactions",
@@ -259,7 +304,7 @@ module Admin
 
     def incoming_money
       Section.new(
-        name: "Incoming",
+        name: "Revenue",
         icon: "door-enter",
         items: [
           make_item(
@@ -268,7 +313,8 @@ module Admin
           ),
           make_item(
             name: "Recurring Donations",
-            path: recurring_donations_admin_index_path
+            path: recurring_donations_admin_index_path,
+            total: ->{ RecurringDonation.active.count }
           ),
           make_item(
             name: "Invoices",
@@ -299,7 +345,8 @@ module Admin
           ),
           make_item(
             name: "Organizations",
-            path: events_admin_index_path
+            path: events_admin_index_path,
+            total: ->{ Event.approved.count }
           ),
           make_item(
             name: "Event Groups",
@@ -311,7 +358,9 @@ module Admin
           ),
           make_item(
             name: "OPDRs",
-            path: organizer_position_deletion_requests_path
+            match_title: ["OPDRs", "Deletion request"],
+            path: organizer_position_deletion_requests_path,
+            count: ->{ OrganizerPositionDeletionRequest.under_review.count }
           ),
           make_item(
             name: "Google Workspaces",
@@ -320,7 +369,8 @@ module Admin
           ),
           make_item(
             name: "Account Numbers",
-            path: account_numbers_admin_index_path
+            path: account_numbers_admin_index_path,
+            total: ->{ Column::AccountNumber.count }
           )
         ]
       )
@@ -346,6 +396,7 @@ module Admin
           ),
           make_item(
             name: "Tax1099 Import",
+            match_title: "Tax1099 → TaxBandits import",
             path: new_admin_tax1099_import_path
           )
         ]
@@ -380,7 +431,12 @@ module Admin
           ),
           make_item(
             name: "Contracts",
-            path: contracts_admin_index_path
+            path: contracts_admin_index_path,
+            total: ->{ Contract.count }
+          ),
+          make_item(
+            name: "Receipts",
+            path: receipts_admin_index_path
           )
         ]
       )
@@ -393,11 +449,13 @@ module Admin
         items: [
           make_item(
             name: "Bank Accounts",
-            path: bank_accounts_admin_index_path
+            path: bank_accounts_admin_index_path,
+            count: ->{ BankAccount.failing.count }
           ),
           make_item(
             name: "HCB Fees",
-            path: bank_fees_admin_index_path
+            path: bank_fees_admin_index_path,
+            count: ->{ BankFee.in_transit_or_pending.count }
           ),
           make_item(
             name: "Fee Revenues",
@@ -422,7 +480,8 @@ module Admin
           ),
           make_item(
             name: "Emails",
-            path: emails_admin_index_path
+            path: emails_admin_index_path,
+            total: ->{ Ahoy::Message.count }
           ),
           make_item(
             name: "Referral Programs",

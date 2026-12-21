@@ -1,4 +1,5 @@
 import { Controller } from '@hotwired/stimulus'
+import { isDesktop } from '../breakpoints'
 
 // Filters the admin sidebar's links as you type. Matching sections open, and
 // sections, groups and links with no match hide. A query that matches a
@@ -11,6 +12,23 @@ import { Controller } from '@hotwired/stimulus'
 // whenever that frame finishes loading.
 export default class extends Controller {
   static targets = ['input', 'nav', 'empty']
+  static values = { autofocus: Boolean }
+
+  // On desktop, the admin homepage loads with the search field focused so you
+  // can start typing straight away. Skipped when the sidebar is collapsed (focusing
+  // would have to peek it), when the page has its own autofocus field, or
+  // when something else already has focus.
+  connect() {
+    if (!this.autofocusValue) return
+    if (!window.matchMedia('(min-width: 1024px)').matches) return
+    if (this.element.closest('.admin-app--sidebar-collapsed')) return
+    if (document.querySelector('[autofocus]')) return
+    if (document.querySelector('dialog[open]')) return
+    const focused = document.activeElement
+    if (focused && focused !== document.body) return
+
+    this.inputTarget.focus({ preventScroll: true })
+  }
 
   filter() {
     const query = this.query
@@ -82,9 +100,11 @@ export default class extends Controller {
     // Leave open modals alone
     if (document.querySelector('dialog[open]')) return
     // Below desktop widths the sidebar is a drawer that's usually closed.
-    if (!window.matchMedia('(min-width: 1024px)').matches) return
+    if (!isDesktop()) return
 
     event.preventDefault()
+    // Lets a collapsed sidebar peek open so the field can take focus.
+    this.dispatch('reveal')
     this.inputTarget.focus()
     this.inputTarget.select()
   }

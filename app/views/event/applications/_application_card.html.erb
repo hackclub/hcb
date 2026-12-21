@@ -1,10 +1,10 @@
 <%# locals: (application:) %>
 
 <%= link_to application.respondent_url, class: "no-underline text-inherit" do %>
-  <div class="card p-0 card--hover">
-    <div class="p-4">
+  <div class="card p-0 card--hover flex flex-col justify-between h-full">
+    <div class="p-5">
       <div class="flex flex-row items-center justify-between">
-        <h3 class="heading h3 mb-2 mt-0">
+        <h3 class="text-xl m-0 break-words min-w-0">
           <%= application.name.presence || "Draft application" %>
         </h3>
         <span class="badge bg-<%= application.status_color %>">
@@ -12,7 +12,9 @@
         </span>
       </div>
       <div class="flex flex-row items-center justify-between mt-3">
-        <% if application.next_step.present? %>
+        <% if application.draft? %>
+          <p class="m-0">Continue application</p>
+        <% elsif application.next_step.present? %>
           <p class="m-0">Next step: <strong><%= application.next_step %></strong></p>
         <% elsif application.rejected? %>
           <p class="m-0">Your application was rejected</p>

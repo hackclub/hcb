@@ -530,6 +530,8 @@ RSpec.describe ReceiptsController do
                        .each do |klass|
         # A transaction's receipts go on its ledger item, not its HCB code (#14106).
         next if klass == HcbCode
+        # The v3 API's read-only HcbCode subclass, which inherits Receiptable.
+        next if klass == Api::Models::CardCharge
 
         expect(ReceiptsController::RECEIPTABLE_TYPE_MAP).to have_key(klass.to_s)
       end

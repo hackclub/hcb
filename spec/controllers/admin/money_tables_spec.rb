@@ -25,6 +25,7 @@ RSpec.describe AdminController, type: :controller do
       increase_checks: %w[exclude_reimbursements],
       invoices: %w[event_id missing_fee_reimbursement missing_payout number open paid past_due q voided],
       paypal_transfers: %w[event_id q],
+      receipts: %w[q user_id],
       recurring_donations: %w[active canceled event_id],
       reimbursements: %w[event_id failed pending q],
       sponsors: %w[event_id open q],
@@ -94,7 +95,7 @@ RSpec.describe AdminController, type: :controller do
 
     get :account_numbers
 
-    expect(page.at_css("table tbody tr").text).to include("GONE CLUB", "(deleted)")
+    expect(page.at_css("table tbody tr").text).to include("Gone Club", "(deleted)")
   end
 
   it "#stripe_card_personalization_designs puts \"New design\" in the page actions" do

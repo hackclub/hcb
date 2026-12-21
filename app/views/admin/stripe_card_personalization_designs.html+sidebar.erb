@@ -1,10 +1,7 @@
 <% title "Card Designs" %>
 
 <% content_for(:admin_actions) do %>
-  <%= link_to stripe_card_personalization_design_new_admin_index_path, class: "btn bg-primary" do %>
-    <%= inline_icon "plus" %>
-    New design
-  <% end %>
+  <%= render "admin/form_modal_link", label: "New design", title: "Create a card design", src: stripe_card_personalization_design_new_admin_index_path, frame_id: "stripe_card_personalization_design_new", klass: "btn bg-primary" %>
 <% end %>
 
 <h2>Common Designs</h2>
@@ -20,38 +17,41 @@
 <h2>All Designs</h2>
 
 <%= form_with local: true, class: "card filter-form", url: stripe_card_personalization_designs_admin_index_path, method: :get do |form| %>
-  <div class="flex flex-wrap items-center gap-2">
-    <%= render "events/filters/search", form: %>
+  <div class="filter-form__search">
+    <%= render "events/filters/search", form:, klass: nil %>
+  </div>
+  <div class="filter-form__filters">
     <%= render "admin/filters/event", event: @event %>
   </div>
-  <div class="flex flex-wrap items-center gap-2">
+  <div class="filter-form__filters filter-form__chips">
     <%= render "admin/filters/toggle", form:, name: :pending, label: "Awaiting Stripe approval", checked: @pending %>
     <%= render "admin/filters/toggle", form:, name: :unlisted, label: "Unlisted designs", checked: @unlisted %>
-    <%= render "admin/filters/actions", form:, collection: @designs %>
+    <%= render "admin/filters/actions", form: %>
   </div>
 <% end %>
 
 <div class="table-container">
-<table>
+<div class="table-scroll">
+<table class="table--sticky-actions">
   <thead>
     <tr>
       <th>ID</th>
       <th>Date</th>
       <th>Organization</th>
       <th>Name</th>
-      <th class="text-right">Stripe Status</th>
+      <th>Stripe Status</th>
       <th>Actions</th>
     </tr>
   </thead>
   <tbody>
     <% @designs.each do |design| %>
       <tr class="<%= "shade-yellow" if design.under_review? %>">
-        <td><%= design.id %></td>
+        <td class="muted"><%= design.id %></td>
         <td><%= design.created_at.strftime("%Y-%m-%d") %></td>
         <td>
           <% if design.event.present? %>
             <%= link_to event_path(design.event) do %>
-              <%= design.event.name.upcase %>
+              <%= design.event.name %>
             <% end %>
           <% elsif design.common? %>
             Common
@@ -63,17 +63,15 @@
         <td>
           <%= design.name_without_id %>
         </td>
-        <td class="text-right"><%= design.stripe_status&.titleize || "Unknown" %></td>
+        <td><%= admin_status_badge(design.stripe_status || "Unknown") %></td>
         <td>
           <%= link_to "Preview", stripe_cards_personalization_design_path(design), target: :_blank %>
-          |
           <% unless design.event&.present? %>
             <% if design.common? %>
               <%= link_to "Make Unlisted", make_unlisted_stripe_cards_personalization_design_path(design), data: { turbo_confirm: "Are you sure you want to make this design (#{design.name}) unlisted? It will hide it from the card creation menu for all users.", turbo_method: :post } %>
             <% else %>
               <%= link_to "Make Public", make_common_stripe_cards_personalization_design_path(design), data: { turbo_confirm: "Are you sure you want to make this design (#{design.name}) public? It will show it in the card creation menu for all users.", turbo_method: :post } %>
             <% end %>
-            |
           <% end %>
           <%= link_to "View on Stripe", design.stripe_dashboard_url, target: "_blank" %>
         </td>
@@ -81,12 +79,8 @@
     <% end %>
   </tbody>
 </table>
-
-<div class="table-footer">
-  <div class="flex-grow">
-    <%= page_entries_info @designs, entry_name: "event design" %>
-  </div>
-  <%= paginate @designs %>
 </div>
+
+<%= render "admin/table_footer", collection: @designs, entry_name: "event design" %>
 
 </div>

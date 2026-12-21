@@ -5,12 +5,13 @@ module PopoverHelper
   #
   # Usage in views:
   #   link_to "Label", href, data: popover_data(title: "...", src: "/path", ...)
-  def popover_data(title:, src:, frame_id:, state_url:, external_link: nil, state_title: nil, size: nil, subtitle: nil)
+  def popover_data(title:, src:, frame_id:, state_url:, external_link: nil, state_title: nil, size: nil, subtitle: nil, subtitle_url: nil)
     {
       turbo_frame: "_top",
       modal: "shared_popover",
       popover_title: title,
       popover_subtitle: subtitle,
+      popover_subtitle_url: subtitle_url,
       popover_src: src,
       popover_frame_id: frame_id,
       popover_state_url: state_url,
@@ -38,7 +39,7 @@ module PopoverHelper
     # Everyone else gets the HCB code popover instead — otherwise the injected
     # frame id (lit_…) wouldn't match the HCB page's frame (txn_…) and the
     # popover would render empty.
-    if policy(item).show?
+    if allowed_to?(:show?, item)
       popover_data(
         title: title || item.pretty_title,
         src: item.popover_path,
@@ -73,7 +74,7 @@ module PopoverHelper
     # page for a grant card, and that page has no turbo frame to fill the
     # popover with (Turbo shows "Content missing"), so those links open the
     # grant as a full page instead.
-    return { turbo_frame: "_top" } if stripe_card.card_grant.present? && !auditor_signed_in?
+    return { turbo_frame: "_top" } if stripe_card.card_grant.present? && !allowed_to?(:open_grant_card_page?, stripe_card)
 
     popover_data(
       title: stripe_card.initially_activated ? "Card #{stripe_card.last_four}" : "Inactive card",
@@ -116,6 +117,146 @@ module PopoverHelper
     )
   end
 
+  # Each record type an admin can review in a popover (transfers, transactions,
+  # Google Workspaces): what to call it, and the route helper for its "Process"
+  # screen. Add a type here to give its table rows a Process popover. Each
+  # screen renders itself as a bare turbo frame inside the popover (see
+  # `Admin::ReviewRedirect#render_process_screen`) and still works as a full
+  # page, which is what the pop-out link goes to.
+  ADMIN_PROCESS_SCREENS = {
+    "AchTransfer"          => { label: "ACH transfer", path: :ach_start_approval_admin_path },
+    "Wire"                 => { label: "Wire", path: :wire_process_admin_path },
+    "WiseTransfer"         => { label: "Wise transfer", path: :wise_transfer_process_admin_path },
+    "PaypalTransfer"       => { label: "PayPal transfer", path: :paypal_transfer_process_admin_path },
+    "IncreaseCheck"        => { label: "Check", path: :increase_check_process_admin_path },
+    "Disbursement"         => { label: "Disbursement", path: :disbursement_process_admin_path },
+    "Invoice"              => { label: "Invoice", path: :invoice_process_admin_path },
+    "CanonicalTransaction" => { label: "Transaction", path: :transaction_admin_path },
+    "GSuite"               => { label: "Google Workspace", path: :google_workspace_process_admin_path },
+  }.freeze
+  private_constant :ADMIN_PROCESS_SCREENS
+
+  def admin_process_popover_data(record)
+    return {} unless admin_popovers_enabled?
+
+    screen = ADMIN_PROCESS_SCREENS[record.class.name]
+    return {} if screen.nil?
+
+    path = admin_process_path(record)
+
+    popover_data(
+      title: "#{screen[:label]} ##{record.id} · #{admin_process_title_detail(record)}",
+      subtitle: admin_popover_subtitle(record),
+      subtitle_url: admin_popover_subtitle_url(record),
+      src: path,
+      frame_id: admin_process_frame_id(record),
+      state_url: path,
+      external_link: path,
+      size: "lg"
+    )
+  end
+
+  # What follows the label in the popover's title: the amount, or the domain for
+  # a Google Workspace, which has none. Wires and Wise transfers carry their own
+  # currency; everything else is USD. Mirrors how the index tables format these.
+  def admin_process_title_detail(record)
+    case record
+    when ::GSuite
+      record.domain
+    when ::Wire, ::WiseTransfer
+      Money.from_cents(record.amount_cents, record.currency).format
+    when ::Invoice
+      render_money(record.item_amount)
+    else
+      render_money(record.amount)
+    end
+  end
+
+  # Also used by the process views themselves, so the frame they render always
+  # matches the one the popover creates for it.
+  def admin_process_frame_id(record)
+    "#{record.class.name.underscore}_process_#{record.id}"
+  end
+
+  def admin_process_path(record)
+    screen = ADMIN_PROCESS_SCREENS[record.class.name]
+    return unless screen
+
+    # Invoices param to their friendly_id slug, but invoice_process looks them
+    # up with a plain find, so it needs the numeric id.
+    public_send(screen[:path], record.is_a?(::Invoice) ? record.id : record)
+  end
+
+  # A user's admin settings, from admin tables. Its two columns get the wide
+  # popover. Only the redesign's `+sidebar` settings page renders the frame.
+  def user_admin_popover_data(user)
+    return {} unless user && admin_popovers_enabled? && Admin::SidebarLayout.enabled_for?(current_user)
+
+    path = admin_user_path(user)
+    popover_data(
+      title: user.name,
+      subtitle: user.email,
+      src: path,
+      frame_id: user_admin_frame_id(user),
+      state_url: path,
+      external_link: path,
+      size: "lg"
+    )
+  end
+
+  def user_admin_frame_id(user)
+    "user_admin_#{user.id}"
+  end
+
+  def recurring_donation_popover_data(recurring_donation)
+    path = recurring_donation_path(recurring_donation.url_hash)
+    popover_data(
+      title: "#{recurring_donation.name(show_anonymous: true)} · #{render_money(recurring_donation.amount)}/month",
+      src: recurring_donation_path(recurring_donation.url_hash, frame: true),
+      frame_id: dom_id(recurring_donation),
+      state_url: path,
+      external_link: path
+    )
+  end
+
+  # A week's ledger audit, from the audits table. Its frame walks through the
+  # audit's pending tasks, one after another, without leaving the popover.
+  def ledger_audit_popover_data(ledger_audit)
+    path = admin_ledger_audit_path(ledger_audit)
+    popover_data(
+      title: "Ledger audit · #{ledger_audit.week_label}",
+      src: path,
+      frame_id: dom_id(ledger_audit),
+      state_url: path,
+      external_link: path,
+      size: "lg"
+    )
+  end
+
+  def organizer_position_deletion_request_popover_data(opdr)
+    path = organizer_position_deletion_request_path(opdr)
+    popover_data(
+      title: "Deletion request ##{opdr.id}",
+      subtitle: opdr.event.name,
+      subtitle_url: event_path(opdr.event),
+      src: path,
+      frame_id: dom_id(opdr),
+      state_url: path,
+      external_link: path
+    )
+  end
+
+  # A shared document, from the common documents grid.
+  def common_document_popover_data(document)
+    popover_data(
+      title: document.name,
+      src: document_path(document, frame: true),
+      frame_id: dom_id(document),
+      state_url: document_path(document),
+      external_link: document_path(document)
+    )
+  end
+
   def legal_entity_popover_data(legal_entity)
     popover_data(
       title: "Payment information for #{legal_entity.name.presence || legal_entity.display_name}",
@@ -129,7 +270,7 @@ module PopoverHelper
   # Admin pages are only reachable by admins, so popovers are always available
   # there — no feature flag needed.
   def admin_popovers_enabled?
-    current_user&.admin?
+    allowed_to?(:open_admin_popovers?, :staff)
   end
 
   # Returns the popover data attributes for a record, or an empty hash when the
@@ -160,6 +301,7 @@ module PopoverHelper
         when ::Payment then payment_popover_data(record)
         when ::Ledger::Item then record.hcb_code.present? ? ledger_item_popover_data(record) : {}
         when ::LegalEntity then legal_entity_popover_data(record)
+        when ::RecurringDonation then recurring_donation_popover_data(record)
         when ::HcbCode then hcb_code_popover_data(record, title:)
         else
           # These run once per table row, so take the title from the row's own
@@ -173,7 +315,10 @@ module PopoverHelper
     return data if data.empty?
 
     data = data.merge(popover_external_link: external_link) if external_link
-    data.merge(popover_subtitle: admin_popover_subtitle(record)).compact
+    data.merge(
+      popover_subtitle: admin_popover_subtitle(record),
+      popover_subtitle_url: admin_popover_subtitle_url(record)
+    ).compact
   end
 
   # The record's HcbCode if one exists, without `local_hcb_code`'s
@@ -209,9 +354,27 @@ module PopoverHelper
   # The user-facing titles leave the org out on purpose — you already know which
   # org you're looking at — and appending it there would just wrap.
   def admin_popover_subtitle(record)
-    event = record.try(:event)
+    event = admin_popover_event(record)
     return if event&.name.blank?
 
     event.name
+  end
+
+  # Links the subtitle to the organization, opened in a new tab so the table
+  # and popover stay put.
+  def admin_popover_subtitle_url(record)
+    event = admin_popover_event(record)
+    return if event&.name.blank?
+
+    event_path(event)
+  end
+
+  # HcbCode#event falls back to loading the events of every transaction when
+  # the code isn't mapped yet. A subtitle isn't worth that on every table row,
+  # so read only the (preloadable) association.
+  def admin_popover_event(record)
+    return record.association(:event).reader if record.is_a?(::HcbCode)
+
+    record.try(:event)
   end
 end

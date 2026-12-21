@@ -14,12 +14,13 @@ RSpec.describe AdminController, type: :controller do
   describe "the layout" do
     before { Flipper.enable(Admin::SidebarLayout::FLAG, admin) }
 
-    it "links to Flipper and the receipts inbox under Resources" do
+    it "links to Flipper and Blazer under Resources" do
       get :events
 
       group = page.css("#admin_nav_links > .dock").find { |dock| dock.at_css("[data-nav-group-header]")&.text == "Resources" }
-      resources = group.css("a.dock__item").map { |a| [a["href"], a.at_css(".dock__item-label").text] }
-      expect(resources).to eq([[flipper_path, "Feature Flags"], [my_inbox_path, "Receipts"]])
+      # Direct links only: the tool sections below them are collapsible <details>.
+      resources = group.xpath("./a[contains(@class, 'dock__item')]").map { |a| [a["href"], a.at_css(".dock__item-label").text] }
+      expect(resources).to eq([[flipper_path, "Flipper"], [blazer_path, "Blazer"]])
     end
 
     it "loads application.js without the admin bundle, which repeats it" do
@@ -46,6 +47,19 @@ RSpec.describe AdminController, type: :controller do
       frame = page.at_css("turbo-frame#admin_nav")
       expect(frame["target"]).to eq("_top")
       expect(frame.css("[data-nav-group-header]").map(&:text)).to eq(["Money", "Organizations & People"])
+    end
+
+    it "renders the sidebar expanded by default" do
+      get :events
+
+      expect(page.at_css("main.admin-app")["class"]).not_to include("admin-app--sidebar-collapsed")
+    end
+
+    it "renders the sidebar collapsed when the admin collapsed it" do
+      request.cookies[:admin_sidebar_collapsed] = "1"
+      get :events
+
+      expect(page.at_css("main.admin-app")["class"]).to include("admin-app--sidebar-collapsed")
     end
 
     it "has a search field that filters the sidebar links" do

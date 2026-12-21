@@ -2,6 +2,15 @@
 
 class UsersController < ApplicationController
   include TurnstileProtection
+  include Admin::SidebarShell
+
+  # A user's admin settings and the admin details frames on it.
+  admin_sidebar_shell only: [
+    :edit_admin, :admin_details, :admin_details_ach_transfers, :admin_details_check_deposits,
+    :admin_details_disbursements, :admin_details_emails, :admin_details_emburse_cards, :admin_details_increase_checks,
+    :admin_details_invoices, :admin_details_lob_checks, :admin_details_missing_receipts, :admin_details_payments,
+    :admin_details_reimbursement_reports, :admin_details_stripe_cards, :admin_details_stripe_transactions
+  ]
 
   # Sends a Twilio Verify message to whatever phone number the user typed in —
   # the surface spam signups abused to run up our Twilio bill. The token comes
@@ -13,22 +22,22 @@ class UsersController < ApplicationController
   # mirrors an unverified target — otherwise the admin is locked out.
   skip_before_action :signed_in_user, only: [:webauthn_options, :unimpersonate]
   skip_before_action :redirect_to_onboarding, only: [:edit, :update, :logout, :unimpersonate]
-  skip_after_action :verify_authorized, only: [:show,
-                                               :revoke_oauth_application,
-                                               :edit_address,
-                                               :edit_payout,
-                                               :impersonate,
-                                               :delete_profile_picture,
-                                               :webauthn_options,
-                                               :logout,
-                                               :unimpersonate,
-                                               :receipt_report,
-                                               :edit_featurepreviews,
-                                               :edit_security,
-                                               :edit_notifications,
-                                               :edit_admin,
-                                               :complete_sms_auth_verification,
-                                               :start_sms_auth_verification]
+  skip_verify_authorized only: [:show,
+                                :revoke_oauth_application,
+                                :edit_address,
+                                :edit_payout,
+                                :impersonate,
+                                :delete_profile_picture,
+                                :webauthn_options,
+                                :logout,
+                                :unimpersonate,
+                                :receipt_report,
+                                :edit_featurepreviews,
+                                :edit_security,
+                                :edit_notifications,
+                                :edit_admin,
+                                :complete_sms_auth_verification,
+                                :start_sms_auth_verification]
   before_action :set_shown_private_feature_previews, only: [:edit, :edit_featurepreviews, :edit_security, :edit_admin]
   before_action :set_user, only: [
     :show, :edit, :edit_address, :edit_payout, :edit_tax, :edit_featurepreviews,
@@ -49,7 +58,7 @@ class UsersController < ApplicationController
   end
 
   def impersonate
-    authorize current_user
+    authorize! current_user
 
     user = User.find(params[:id])
 
@@ -71,7 +80,7 @@ class UsersController < ApplicationController
   end
 
   def toggle_pretend_is_not_admin
-    authorize current_user
+    authorize! current_user
     current_user.update(pretend_is_not_admin: !current_user.pretend_is_not_admin)
     redirect_to params[:return_to] || root_path, flash: { info: "You're an admin again. Behave." }
   end
@@ -105,7 +114,7 @@ class UsersController < ApplicationController
 
   def logout_all
     user = User.friendly.find(params[:id])
-    authorize user
+    authorize! user
     sign_out_of_all_sessions(user)
     redirect_back_or_to security_user_path(user), flash: { success: "Success" }
   end
@@ -113,7 +122,7 @@ class UsersController < ApplicationController
   def logout_session
     begin
       session = User::Session.find(params[:id])
-      authorize session.user
+      authorize! session.user
 
       session.update(signed_out_at: Time.now, expiration_at: Time.now)
       flash[:success] = "Logged out of session!"
@@ -124,15 +133,27 @@ class UsersController < ApplicationController
   end
 
   def revoke_oauth_application
+    # Found before revoking: `revoke_tokens_and_grants_for` bulk-updates every
+    # token for the app, so the activity is logged once here, not per token.
+    # An app whose tokens are all revoked already (say, a second click) has
+    # nothing left to revoke, so nothing is logged. Expired tokens still count:
+    # they can't be used, but revoking them is still the user cutting off the app.
+    latest_token = current_user.api_tokens.not_revoked.where(application_id: params[:id]).order(created_at: :desc).first
+
     Doorkeeper::Application.revoke_tokens_and_grants_for(params[:id], current_user)
+    # Cutting off the app matters more than the log entry, so a failure to log
+    # is reported rather than raised, and never undoes the revoke.
+    Rails.error.handle { latest_token&.create_revoked_activity(owner: current_user) }
+
     redirect_back_or_to security_user_path(current_user)
   end
 
   def make_oauth_authorization_eternal
     token = ApiToken.find(params[:id])
-    authorize token, :make_eternal?
+    authorize! token, to: :make_eternal?
 
     if token.update(expires_in: nil)
+      token.create_made_eternal_activity(owner: current_user)
       flash[:success] = "Authorization made eternal."
     else
       flash[:error] = "Failed to make authorization eternal."
@@ -148,17 +169,17 @@ class UsersController < ApplicationController
 
   def edit
     set_onboarding
-    authorize @user
+    authorize! @user
   end
 
   def edit_address
     @states = ISO3166::Country.new("US").subdivisions.values.map { |s| [s.translations["en"], s.code] }
     redirect_to edit_user_path(@user) unless @user.stripe_cardholder
-    authorize @user
+    authorize! @user
   end
 
   def reset_billing_address
-    authorize @user
+    authorize! @user
 
     begin
       @user.stripe_cardholder&.reset_billing_address_to_default!
@@ -171,22 +192,21 @@ class UsersController < ApplicationController
   end
 
   def edit_payout
-    authorize @user
+    authorize! @user
   end
 
   def edit_tax
-    authorize @user
+    authorize! @user
 
     @completed_tax_form = @legal_entity.latest_completed_tax_form
   end
 
   def edit_featurepreviews
-    authorize @user
+    authorize! @user
   end
 
   def edit_security
-    show_impersonated_sessions = auditor_signed_in? || current_session.impersonated?
-    @sessions = show_impersonated_sessions ? @user.user_sessions : @user.user_sessions.not_impersonated
+    @sessions = allowed_to?(:view_impersonated_sessions?, @user) ? @user.user_sessions : @user.user_sessions.not_impersonated
     @sessions = @sessions.not_expired
     oauth_tokens_by_app = @user.api_tokens
                                .where.not(application_id: nil)
@@ -212,26 +232,31 @@ class UsersController < ApplicationController
                         .order(created_at: :desc)
                         .load
 
-    authorize @user
+    @last_reauthenticated_at = Login.complete.reauthentication
+                                    .where(user_session_id: @sessions.map(&:id) + @expired_sessions.map(&:id))
+                                    .group(:user_session_id)
+                                    .maximum(:created_at)
+
+    authorize! @user
   end
 
   def edit_notifications
-    authorize @user
+    authorize! @user
   end
 
   def edit_integrations
-    authorize @user
+    authorize! @user
   end
 
   def generate_totp
-    authorize @user
+    authorize! @user
     @user.totp&.mark_expired!
     @user.unverified_totp&.destroy!
     @totp = @user.create_unverified_totp
   end
 
   def enable_totp
-    authorize @user
+    authorize! @user
     @totp = @user.unverified_totp
     if @totp.may_mark_verified? && @totp.verify(params[:code], drift_behind: 15, after: @user.totp&.last_used_at)
       @user.totp&.mark_expired!
@@ -244,95 +269,100 @@ class UsersController < ApplicationController
   end
 
   def disable_totp
-    authorize @user
+    authorize! @user
     @user.totp&.mark_expired!
     redirect_to security_user_path(@user)
   end
 
   def generate_backup_codes
-    authorize @user
+    authorize! @user
     @previewed_backup_codes = @user.generate_backup_codes!
   end
 
   def activate_backup_codes
-    authorize @user
+    authorize! @user
     @user.activate_backup_codes!
     redirect_back_or_to security_user_path(@user)
   end
 
   def disable_backup_codes
-    authorize @user
+    authorize! @user
     @user.disable_backup_codes!
     redirect_back_or_to security_user_path(@user)
   end
 
   def edit_admin
-    authorize @user
+    authorize! @user
 
     @limit = Governance::Admin::Transfer::Limit.find_by(user_id: @user.id)
+    # The redesign shows permissions beside the settings, rather than in the details frame.
+    @permissions_overview = User::PermissionsOverview.new(user: @user) if admin_sidebar_shell?
+
+    # Admin tables open this in a popover, which only needs its frame.
+    render layout: false if admin_sidebar_shell? && turbo_frame_request?
   end
 
   def audit_log
-    authorize @user
+    authorize! @user
   end
 
   def admin_details
-    authorize @user
+    authorize! @user
 
     @permissions_overview = User::PermissionsOverview.new(user: @user)
     @applications = @user.applications.not_archived
   end
 
   def admin_details_ach_transfers
-    authorize @user
+    authorize! @user
 
     @ach_transfers = @user.ach_transfers.order(created_at: :desc).page(params[:page] || 1).per(safe_per(10))
   end
 
   def admin_details_check_deposits
-    authorize @user
+    authorize! @user
 
     @check_deposits = @user.check_deposits.order(created_at: :desc).page(params[:page] || 1).per(safe_per(10))
   end
 
   def admin_details_disbursements
-    authorize @user
+    authorize! @user
 
     @disbursements = @user.disbursements.order(created_at: :desc).includes([:destination_event]).page(params[:page] || 1).per(safe_per(10))
   end
 
   def admin_details_emails
-    authorize @user
+    authorize! @user
 
     @messages = @user.messages.order(sent_at: :desc, id: :desc).page(params[:page] || 1).per(safe_per(10))
   end
 
   def admin_details_emburse_cards
-    authorize @user
+    authorize! @user
 
     @emburse_cards = @user.emburse_cards.order(created_at: :desc).page(params[:page] || 1).per(safe_per(10))
   end
 
   def admin_details_increase_checks
-    authorize @user
+    authorize! @user
 
     @increase_checks = @user.increase_checks.order(created_at: :desc).page(params[:page] || 1).per(safe_per(10))
   end
 
   def admin_details_invoices
-    authorize @user
+    authorize! @user
 
     @invoices = @user.invoices.order(created_at: :desc).page(params[:page] || 1).per(safe_per(10))
   end
 
   def admin_details_lob_checks
-    authorize @user
+    authorize! @user
 
     @lob_checks = @user.checks.order(created_at: :desc).page(params[:page] || 1).per(safe_per(10))
   end
 
   def admin_details_missing_receipts
-    authorize @user
+    authorize! @user
 
     # What the ledger row renders (see ledger/_item and MyController#inbox)
     @items = @user.card_charges_missing_receipt
@@ -342,7 +372,7 @@ class UsersController < ApplicationController
   end
 
   def admin_details_payments
-    authorize @user
+    authorize! @user
 
     @payments = @user.payments_received
                      .order(created_at: :desc)
@@ -351,7 +381,7 @@ class UsersController < ApplicationController
   end
 
   def admin_details_reimbursement_reports
-    authorize @user
+    authorize! @user
 
     @reimbursement_reports = @user.reimbursement_reports
                                   .order(created_at: :desc)
@@ -360,13 +390,13 @@ class UsersController < ApplicationController
   end
 
   def admin_details_stripe_cards
-    authorize @user
+    authorize! @user
 
     @stripe_cards = @user.stripe_cards.order(created_at: :desc).page(params[:page] || 1).per(safe_per(10))
   end
 
   def admin_details_stripe_transactions
-    authorize @user
+    authorize! @user
 
     # A cardholder's charges span every organization they hold a card for, so
     # this is one of the few queries that legitimately crosses ledgers. The
@@ -379,7 +409,7 @@ class UsersController < ApplicationController
   end
 
   def suppress_card_locking
-    authorize @user
+    authorize! @user
 
     hours = params.fetch(:hours, 24).to_i.clamp(1, 720)
     @user.update!(card_locking_suppressed_until: hours.hours.from_now)
@@ -391,7 +421,7 @@ class UsersController < ApplicationController
   # Ends a suppression early. The job re-evaluates the lock, so a cardholder
   # whose receipts are still overdue is locked again straight away.
   def clear_card_locking_suppression
-    authorize @user
+    authorize! @user
 
     @user.update!(card_locking_suppressed_until: nil)
     User::UpdateCardLockingJob.perform_later(user: @user)
@@ -403,7 +433,7 @@ class UsersController < ApplicationController
     return_to = params[:return_to]
     @states = ISO3166::Country.new("US").subdivisions.values.map { |s| [s.translations["en"], s.code] }
     @user = User.friendly.find(params[:id])
-    authorize @user
+    authorize! @user
 
     @user.assign_attributes(user_params)
 
@@ -413,7 +443,7 @@ class UsersController < ApplicationController
       return unless enforce_sudo_mode # rubocop:disable Style/SoleNestedConditional
     end
 
-    if admin_signed_in?
+    if allowed_to?(:change_admin_settings?, @user)
       if @user.auditor? && params[:user][:running_balance_enabled].present?
         enable_running_balance = params[:user][:running_balance_enabled] == "1"
         if @user.running_balance_enabled? != enable_running_balance
@@ -426,7 +456,7 @@ class UsersController < ApplicationController
         if @user == current_user
           flash[:error] = "As much as you might desire to, you cannot lock yourself out."
           return redirect_to admin_user_path(@user)
-        elsif @user.admin? && !superadmin_signed_in?
+        elsif @user.admin? && !allowed_to?(:lock_admin_accounts?, @user)
           flash[:error] = "Only superadmins can lock or unlock admins."
           return redirect_to admin_user_path(@user)
         elsif locked && @user.superadmin?
@@ -455,7 +485,7 @@ class UsersController < ApplicationController
       end
     end
 
-    if @user.phone_number_changed? && @user.phone_number_update_count(since: 24.hours.ago) >= 2 && !admin_signed_in?
+    if @user.phone_number_changed? && @user.phone_number_update_count(since: 24.hours.ago) >= 2 && !allowed_to?(:skip_phone_change_limit?, @user)
       flash[:error] = "You're updating your phone number too quickly. Contact support at hcb@hackclub.com."
       Rails.error.report Errors::TwilioAbuseError.new("User #{@user.id} is updating their phone number too quickly.")
       return redirect_back_or_to edit_user_path(@user)
@@ -528,7 +558,7 @@ class UsersController < ApplicationController
 
   def delete_profile_picture
     @user = User.friendly.find(params[:user_id])
-    authorize @user
+    authorize! @user
 
     @user.profile_picture.purge_later
 
@@ -537,7 +567,7 @@ class UsersController < ApplicationController
   end
 
   def start_sms_auth_verification
-    authorize current_user
+    authorize! current_user
     svc = UserService::EnrollSmsAuth.new(current_user)
     svc.start_verification
     # flash[:info] = "Verifying phone number"
@@ -548,7 +578,7 @@ class UsersController < ApplicationController
   end
 
   def complete_sms_auth_verification
-    authorize current_user
+    authorize! current_user
     params.require(:code)
     svc = UserService::EnrollSmsAuth.new(current_user)
     svc.complete_verification(params[:code])
@@ -617,15 +647,15 @@ class UsersController < ApplicationController
       }
     end
 
-    if @user == current_user && current_user.admin_override_pretend?
+    if allowed_to?(:change_pretend_is_not_admin?, @user)
       attributes << :pretend_is_not_admin
     end
 
-    if admin_signed_in?
+    if allowed_to?(:change_admin_settings?, @user)
       attributes << :phone_number_verification_bypassed
     end
 
-    if superadmin_signed_in?
+    if allowed_to?(:change_access_level?, @user)
       attributes << :access_level
     end
 
