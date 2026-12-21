@@ -7,7 +7,8 @@ import { USDollar } from '../common/money'
 // checkbox is checked from here as it connects.
 export default class extends Controller {
   static targets = ['checkbox', 'summary', 'total', 'clear']
-  static values = { transactions: Array }
+  // max: the most that can be picked at once (0 for no limit).
+  static values = { transactions: Array, max: Number }
 
   connect() {
     this.refresh()
@@ -30,6 +31,16 @@ export default class extends Controller {
     const transactions = this.transactionsValue.filter(
       ({ id }) => id !== transaction.id
     )
+    if (
+      target.checked &&
+      this.maxValue &&
+      transactions.length >= this.maxValue
+    ) {
+      target.checked = false
+      if (this.hasSummaryTarget)
+        this.summaryTarget.textContent = `You can repay up to ${this.maxValue} expenses at a time.`
+      return
+    }
     if (target.checked) transactions.push(transaction)
     this.transactionsValue = transactions
     this.refresh()

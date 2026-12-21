@@ -45,16 +45,13 @@
               <%= render_money(cost_cents - repaid_cents) %> left to repay
             <% elsif repaid_cents == cost_cents %>
               Fully repaid
+            <% else %>
+              Repaid <%= render_money(repaid_cents - cost_cents) %> more than it <%= ledger_item.settled? ? "settled for" : "costs now" %>
             <% end %>
           </span>
           <span class="nowrap tabular-nums shrink-0">
             <span class="font-semibold"><%= render_money(repaid_cents) %></span>
             <span class="muted">of <%= render_money(cost_cents) %></span>
-            <% if repaid_cents > cost_cents %>
-              <span class="tooltipped tooltipped--e inline-flex align-middle ml-1 text-orange" tabindex="0" aria-label="This expense <%= ledger_item.settled? ? "settled for" : "is now" %> <%= render_money(repaid_cents - cost_cents) %> less than was repaid">
-                <%= inline_icon "info", size: 18 %>
-              </span>
-            <% end %>
           </span>
         </div>
       </div>

@@ -595,7 +595,7 @@ RSpec.describe DisbursementsController do
       snacks = create(:canonical_transaction, event: destination_event, amount_cents: -10_00, memo: "Snacks")
       post(:create, params: {
              disbursement: {
-               name: "Repaying 2 transactions",
+               name: "Repaying 2 expenses",
                source_event_id: source_event.public_id,
                event_id: destination_event.public_id,
                amount: "50.00",
@@ -612,7 +612,7 @@ RSpec.describe DisbursementsController do
       def repay(amounts, amount:)
         post(:create, params: {
                disbursement: {
-                 name: "Repaying 2 transactions",
+                 name: "Repaying 2 expenses",
                  source_event_id: source_event.public_id,
                  event_id: destination_event.public_id,
                  amount:,
@@ -668,7 +668,7 @@ RSpec.describe DisbursementsController do
       def repay(amount: "138.45", **options)
         post(:create, params: {
                disbursement: {
-                 name: "Repaying 4 transactions",
+                 name: "Repaying 4 expenses",
                  source_event_id: source_event.public_id,
                  event_id: destination_event.public_id,
                  amount:,
@@ -683,7 +683,7 @@ RSpec.describe DisbursementsController do
         expect { repay }.to change(Disbursement, :count).by(4)
 
         expect(response).to redirect_to(event_transfers_path(source_event))
-        expect(flash[:success]).to eq("4 transfers requested, one for each transaction.")
+        expect(flash[:success]).to eq("4 transfers requested, one for each expense.")
         expect(Disbursement.last(4).map { |d| [d.source_transaction_category&.slug, d.amount, d.name, d.repaid_ledger_item.id] }).to contain_exactly(
           *[[expense, "food-fun", 100_00], [snacks, "food-fun", 10_00], [venue, "venue", 23_45], [uncategorized, nil, 5_00]].map do |transaction, slug, cents|
             [slug, cents, "Repaying #{transaction.ledger_item.memo}", transaction.ledger_item.id]
@@ -702,7 +702,7 @@ RSpec.describe DisbursementsController do
       it "creates none of them when the amount doesn't match the total" do
         expect { repay(amount: "100.00") }.not_to change(Disbursement, :count)
 
-        expect(flash[:error]).to include("must match the selected transaction total")
+        expect(flash[:error]).to include("must match the selected expense total")
       end
 
       context "when the sender can afford some but not all of them" do
@@ -716,6 +716,26 @@ RSpec.describe DisbursementsController do
           expect(expense.reload.category.slug).to eq("food-fun")
         end
       end
+    end
+
+    it "rejects more expenses than one request may repay" do
+      hashids = Array.new(DisbursementsController::MAX_REPAID_EXPENSES_PER_REQUEST) { |i| "unknown#{i}" }.push(expense.ledger_item.hashid)
+
+      expect do
+        post(:create, params: {
+               disbursement: {
+                 name: "Paying back expenses",
+                 source_event_id: source_event.public_id,
+                 event_id: destination_event.public_id,
+                 amount: "100.00",
+                 transfer_type: "repayment",
+                 repaid_ledger_item_ids: hashids
+               }
+             })
+      end.not_to change(Disbursement, :count)
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(flash[:error]).to eq("You can repay up to 25 expenses at a time.")
     end
 
     it "rejects an invalid selection without dropping it or revealing another organization's expense" do

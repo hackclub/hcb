@@ -1,7 +1,7 @@
 <%# locals: (destination_event:, selected_transactions: []) %>
 
 <%# Rendered outside the transfer form, since the modal has a form of its own. %>
-<%= modal "What are you repaying?", id: "repayment_picker", size: :wide, data: { controller: "repayment-picker transaction-selection", transaction_selection_transactions_value: selected_transactions, action: "transaction-selection:change->repayment-picker#selectionChanged repayment-picker:reset->transaction-selection#clear repayment-picker:set->transaction-selection#set" } do %>
+<%= modal "What are you repaying?", id: "repayment_picker", size: :wide, data: { controller: "repayment-picker transaction-selection", transaction_selection_transactions_value: selected_transactions, transaction_selection_max_value: DisbursementsController::MAX_REPAID_EXPENSES_PER_REQUEST, action: "transaction-selection:change->repayment-picker#selectionChanged repayment-picker:reset->transaction-selection#clear repayment-picker:set->transaction-selection#set" } do %>
   <%= form_with url: repayable_transactions_disbursements_path, method: :get, class: "mb-3", data: { turbo_frame: "repayable_transactions", controller: "form", repayment_picker_target: "form" } do |form| %>
     <%= form.hidden_field :destination_event_id, value: destination_event&.public_id, data: { repayment_picker_target: "destination" } %>
 

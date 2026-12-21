@@ -28,14 +28,59 @@ RSpec.describe "ledger/items/_repayments" do
       expect(rendered).not_to include("of $100.00")
     end
 
-    it "flags an expense that settled for less than was repaid in a tooltip" do
+    it "says how much more than an expense settled for was repaid" do
       expense.ledger_item.update_columns(amount_cents: -80_00)
       render partial: "ledger/items/repayments", locals: { ledger_item: expense.ledger_item.reload }
 
       expect(rendered).to include("Repayments")
       expect(rendered).to include("$100.00")
       expect(rendered).to include("of $80.00")
-      expect(rendered).to include("This expense settled for $20.00 less than was repaid")
+      expect(rendered).to include("Repaid $20.00 more than it settled for")
+    end
+
+    context "when the viewer can't see the other transaction" do
+      let(:expense) { create(:canonical_transaction, event:, amount_cents: -100_00, memo: "Hidden pizza") }
+      let(:income) { create(:canonical_transaction, event:, amount_cents: 100_00, memo: "Hidden refund") }
+
+      before do
+        without_partial_double_verification do
+          allow(view).to receive(:allowed_to?).and_return(false)
+        end
+      end
+
+      it "doesn't link or name the income that repaid the expense" do
+        render partial: "ledger/items/repayments", locals: { ledger_item: expense.ledger_item.reload }
+
+        expect(rendered).to include("Repaid by")
+        expect(rendered).to include("A transaction in #{event.name}")
+        expect(rendered).not_to include(ledger_item_path(income.ledger_item))
+        expect(rendered).not_to match(/hidden refund/i)
+        expect(rendered).not_to include("<a")
+      end
+
+      it "doesn't link or name the income in the breakdown" do
+        expense.ledger_item.update_columns(amount_cents: -80_00)
+        render partial: "ledger/items/repayments", locals: { ledger_item: expense.ledger_item.reload }
+
+        expect(rendered).to include("Repayments")
+        expect(rendered).to include("A transaction in #{event.name}")
+        expect(rendered).not_to include(ledger_item_path(income.ledger_item))
+        expect(rendered).not_to match(/hidden refund/i)
+        expect(rendered).not_to include("<a")
+      end
+
+      it "doesn't link, name, or give the cost of the expense the income repays" do
+        expense.ledger_item.update_columns(amount_cents: -150_00)
+        render partial: "ledger/items/repayments", locals: { ledger_item: income.ledger_item.reload }
+
+        expect(rendered).to include("Repays")
+        expect(rendered).to include("A transaction in #{event.name}")
+        expect(rendered).to include("· $100.00 on")
+        expect(rendered).not_to include(ledger_item_path(expense.ledger_item))
+        expect(rendered).not_to match(/hidden pizza/i)
+        expect(rendered).not_to include("$150.00")
+        expect(rendered).not_to include("<a")
+      end
     end
 
     it "links the income to the expense it repays" do
