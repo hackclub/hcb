@@ -33,11 +33,9 @@ RSpec.describe "public_activity/invoice/_refunded" do
   end
 
   context "when the invoice repays a personal charge" do
-    let(:charge) { create(:ledger_item, custom_memo: "Amazon order") }
+    let!(:charge) { create(:personal_transaction, invoice:, reporter: admin).ledger_item }
 
-    before do
-      allow(invoice).to receive(:personal_transaction).and_return(PersonalTransaction.new(ledger_item: charge, invoice:, reporter: admin))
-    end
+    before { charge.update!(custom_memo: "Amazon order", memo: "Amazon order") }
 
     it "calls out the repayment when an admin refunded it" do
       activity = PublicActivity::Activity.create!(trackable: invoice, key: "invoice.refunded", owner: admin, parameters: { amount_cents: 25_00 })

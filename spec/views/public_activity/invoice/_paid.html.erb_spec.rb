@@ -25,8 +25,7 @@ RSpec.describe "public_activity/invoice/_paid" do
   end
 
   it "describes a paid personal-charge invoice as a repayment and links the charge" do
-    charge = create(:ledger_item)
-    allow(invoice).to receive(:personal_transaction).and_return(PersonalTransaction.new(ledger_item: charge, invoice:, reporter: user))
+    charge = create(:personal_transaction, invoice:, reporter: user).ledger_item
 
     render_activity
 

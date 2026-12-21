@@ -24,8 +24,8 @@ RSpec.describe "public_activity/invoice/_manually_marked_paid" do
   end
 
   it "calls out a personal-charge repayment invoice marked paid and links the charge" do
-    charge = create(:ledger_item, custom_memo: "Amazon order")
-    allow(invoice).to receive(:personal_transaction).and_return(PersonalTransaction.new(ledger_item: charge, invoice:, reporter: user))
+    charge = create(:personal_transaction, invoice:, reporter: user).ledger_item
+    charge.update!(custom_memo: "Amazon order", memo: "Amazon order")
     activity = PublicActivity::Activity.create!(trackable: invoice, key: "invoice.manually_marked_paid", owner: user, parameters: { reason: "Repaid by Venmo" })
 
     render partial: "public_activity/invoice/manually_marked_paid", locals: { activity:, p: {}, current_user: nil }

@@ -22,8 +22,8 @@ RSpec.describe "public_activity/invoice/_void" do
   end
 
   it "calls out a voided personal-charge repayment invoice and links the charge" do
-    charge = create(:ledger_item, custom_memo: "Amazon order")
-    allow(invoice).to receive(:personal_transaction).and_return(PersonalTransaction.new(ledger_item: charge, invoice:, reporter: user))
+    charge = create(:personal_transaction, invoice:, reporter: user).ledger_item
+    charge.update!(custom_memo: "Amazon order", memo: "Amazon order")
     activity = PublicActivity::Activity.create!(trackable: invoice, key: "invoice.void", owner: user)
 
     render partial: "public_activity/invoice/void", locals: { activity:, p: {}, current_user: nil }

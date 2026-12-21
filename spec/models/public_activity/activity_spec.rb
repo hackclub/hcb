@@ -30,6 +30,18 @@ RSpec.describe PublicActivity::Activity do
         .to_return(status: 200, body: '{"country_code": "DE"}', headers: { "Content-Type" => "application/json" })
     end
 
+    it "loads the personal charge behind a repayment invoice" do
+      allow_any_instance_of(Sponsor).to receive(:create_stripe_customer).and_return(true)
+      personal_transaction = create(:personal_transaction)
+      described_class.create!(trackable: personal_transaction.invoice, key: "invoice.create", owner: personal_transaction.reporter)
+
+      invoice = described_class.preloaded_for_feed.find_by!(trackable: personal_transaction.invoice).trackable
+
+      expect(invoice.association(:personal_transaction)).to be_loaded
+      expect(invoice.personal_transaction).to eq(personal_transaction)
+      expect(invoice.personal_transaction.association(:ledger_item)).to be_loaded
+    end
+
     it "loads a feed of trackables that do and don't define the preloaded associations" do
       user = create(:user)
       event = create(:event, :with_positive_balance)

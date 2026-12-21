@@ -6,10 +6,8 @@
 
 <%= render layout: "/public_activity/common", locals: { activity:, current_user: } do %>
   <% if personal_transaction %>
-    <% self_flagged = activity.owner.present? && (personal_transaction.ledger_item.author_id == activity.owner_id || invoice.sponsor.name == activity.owner.name) %>
-    <% recipient = self_flagged ? (activity.owner == current_user ? "yourself" : "themselves") : invoice.sponsor.name %>
     marked <%= render "public_activity/invoice/personal_charge", personal_transaction: %>
-    as a personal charge and sent <%= recipient %> a <%= render_money invoice.amount_due %>
+    as a personal charge and sent <%= repayment_invoice_recipient(activity, current_user:) %> a <%= render_money invoice.amount_due %>
     repayment invoice on <%= link_to invoice.event.name, invoice.event %>
   <% else %>
     sent a <%= render_money invoice.amount_due %>
