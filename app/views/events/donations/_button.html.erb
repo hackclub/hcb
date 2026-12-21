@@ -1,6 +1,6 @@
 <%# locals: (event:) %>
 
-<% if event.donation_page_available? && event.is_public && !organizer_signed_in? %>
+<% if event.donation_page_available? && event.is_public && !allowed_to?(:view_as_team?, @event) %>
   <%= link_to start_donation_donations_path(event), target: "_blank", class: "btn bg-blue flex items-center" do %>
     <%= inline_icon "support" %>
     Donate

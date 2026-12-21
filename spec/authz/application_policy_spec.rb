@@ -114,6 +114,46 @@ RSpec.describe ApplicationPolicy do
       expect(asks_about_event.new(position, user: admin, api: api.call("admin:write")).apply(:show?)).to be(true)
       expect(asks_about_event.new(position, user: nil, api: api.call("admin:write")).apply(:show?)).to be(false)
     end
+
+    it "hands the session on to the other policy" do
+      asks_about_event = policy_class { def show? = allowed_to?(:update?, record.event) }
+      stub_const("EventPolicy", Class.new(described_class) { def update? = superadmin? })
+      superadmin = create(:user, access_level: :superadmin)
+      position = build(:organizer_position)
+
+      expect(asks_about_event.new(position, user: superadmin, user_session: create(:user_session, user: superadmin)).apply(:show?)).to be(true)
+      expect(asks_about_event.new(position, user: superadmin).apply(:show?)).to be(false)
+    end
+  end
+
+  describe "superadmin?" do
+    let(:superadmin) { create(:user, access_level: :superadmin) }
+
+    def superadmin_answer(user, user_session) = policy_class.new(nil, user:, user_session:).apply(:superadmin?)
+
+    it "passes a superadmin on their own session, pretending or not" do
+      expect(superadmin_answer(superadmin, create(:user_session, user: superadmin))).to be(true)
+
+      superadmin.update!(pretend_is_not_admin: true)
+      expect(superadmin_answer(superadmin, create(:user_session, user: superadmin))).to be(true)
+    end
+
+    it "refuses an admin impersonating a superadmin" do
+      user_session = create(:user_session, user: superadmin, impersonated_by: create(:user, :make_admin))
+
+      expect(superadmin_answer(superadmin, user_session)).to be(false)
+    end
+
+    it "refuses a superadmin with no session, as in v4 and Authz.for" do
+      expect(superadmin_answer(superadmin, nil)).to be(false)
+    end
+
+    it "refuses admins and signed-out visitors" do
+      admin = create(:user, :make_admin)
+
+      expect(superadmin_answer(admin, create(:user_session, user: admin))).to be(false)
+      expect(superadmin_answer(nil, nil)).to be(false)
+    end
   end
 
   describe "staff and roles" do
@@ -140,14 +180,12 @@ RSpec.describe ApplicationPolicy do
         expect(answers(create(:user, :make_admin)).values).to all(be(true))
       end
 
-      # FOR NOW, like OrganizerPosition.role_at_least?; goes away when admins
-      # come out of role checks.
+      # FOR NOW; goes away when admins come out of role checks.
       it "gives nobody a role when there's no org, not even admins" do
         admin = create(:user, :make_admin)
         policy = klass.new(nil, user: admin)
 
         expect(%i[reader_role? member_role? manager_role?].map { policy.apply(it) }).to all(be(false))
-        expect(OrganizerPosition.role_at_least?(admin, nil, :reader)).to be(false)
       end
 
       it "gives auditors staff read only, and no role" do
@@ -201,8 +239,8 @@ RSpec.describe ApplicationPolicy do
         end
       end
 
-      # FOR NOW, like OrganizerPosition.role_at_least?: not even admins. Once
-      # admins come out of role checks, this stays true for everyone.
+      # FOR NOW, not even admins. Once admins come out of role checks, this
+      # stays true for everyone.
       it "gives nobody a role" do
         organizer = create(:organizer_position, role: :manager).user
         answers = ->(user) { %i[reader_role? member_role? manager_role?].map { klass.new(nil, user:).apply(it) } }

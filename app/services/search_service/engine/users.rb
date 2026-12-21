@@ -8,17 +8,17 @@ module SearchService
       def initialize(query, user, context)
         @query = query
         @user = user
-        @auditor = user.auditor?
+        @search_everything = Authz.for(user).allowed_to?(:search_everything?, :staff)
         @context = context
       end
 
       def run
         if @context[:event_id] && @query["types"].length == 1
           users = Event.find(@context[:event_id]).users.where.not(full_name: nil)
-        elsif @auditor
+        elsif @search_everything
           users = User.where.not(full_name: nil)
         else
-          users = User.where(id: @user.events.map { |e| e.users.pluck(:id) }.flatten)
+          users = User.where(id: OrganizerPosition.where(event_id: @user.events.select(:id)).select(:user_id))
         end
         @query["conditions"]&.each do |condition|
           case condition[:property]

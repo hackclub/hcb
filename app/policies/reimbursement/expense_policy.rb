@@ -7,9 +7,12 @@ class Reimbursement::ExpensePolicy < ApplicationPolicy
   def update? = create? && !record.is_fee?
   alias_rule :destroy?, to: :update?
 
-  # Moving an expense into any report by URL or ID, rather than one listed in
-  # the "Move expense" form.
+  # Moving an expense into any report, another person's included: by URL or
+  # ID, rather than one listed in the "Move expense" form.
   def admin_move? = staff?(:write)
+
+  # Managers edit the expenses on reports they review, as the creator can.
+  alias_rule :review_expense?, to: :admin_or_manager?
 
   def approve? = (staff?(:write) || (manager? && !creator?)) && record.report.submitted?
   alias_rule :unapprove?, to: :approve?
