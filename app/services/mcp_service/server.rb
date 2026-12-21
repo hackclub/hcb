@@ -12,6 +12,8 @@ module McpService
       Tools::ListFilterValues,
       Tools::GetTransaction,
       Tools::ListMissingReceipts,
+      Tools::ListInvoices,
+      Tools::ListDonations,
       Tools::UploadReceipt,
       Tools::UploadReceiptFromUrl,
     ].freeze
@@ -23,6 +25,8 @@ module McpService
       Tools::ListFilterValues,
       Tools::GetTransaction,
       Tools::ListMissingReceipts,
+      Tools::ListInvoices,
+      Tools::ListDonations,
       Tools::UploadReceiptFile,
       Tools::UploadReceiptFromUrl,
     ].freeze
