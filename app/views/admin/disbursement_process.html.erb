@@ -145,7 +145,7 @@
     <%= form_with(model: false, local: true, url: disbursement_reject_admin_path(@disbursement), method: :post) do |form| %>
       <div class="field">
         <%= form.label "Reject with a comment", class: "bold mb1" %> <br>
-        <%= form.text_area :comment, style: "width: 400px;", placeholder: "(Markdown supported)" %>
+        <%= form.text_area :comment, "data-behavior": "ctrl_enter_submit", style: "width: 400px;", placeholder: "(Markdown supported)" %>
       </div>
       <%= form.submit "Reject disbursement",
         class: "admin-bg-orange",
@@ -172,7 +172,7 @@
     <%= form_with(model: false, local: true, url: disbursement_reject_admin_path(@disbursement), method: :post) do |form| %>
       <div class="field">
         <%= form.label "Reject with a comment", class: "bold mb1" %> <br>
-        <%= form.text_area :comment, style: "width: 400px;", placeholder: "(Markdown supported)" %>
+        <%= form.text_area :comment, "data-behavior": "ctrl_enter_submit", style: "width: 400px;", placeholder: "(Markdown supported)" %>
       </div>
       <%= form.submit "Reject disbursement",
         class: "admin-bg-orange",

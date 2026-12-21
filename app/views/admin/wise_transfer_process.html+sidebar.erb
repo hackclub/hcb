@@ -136,7 +136,7 @@
           <div class="field">
             <%= form.label :reason, "Failure reason" %>
             <span class="block text-sm muted leading-snug">Markdown supported.</span>
-            <%= form.text_area :reason, rows: 3 %>
+            <%= form.text_area :reason, "data-behavior": "ctrl_enter_submit", rows: 3 %>
           </div>
 
           <div>
