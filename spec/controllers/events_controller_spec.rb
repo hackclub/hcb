@@ -1316,7 +1316,8 @@ RSpec.describe EventsController do
 
     let(:event) { create(:event, is_public: true) }
     # The slug is built at sign up, before the preferred name is set
-    let(:cardholder) { create(:user, full_name: "Legal Name").tap { |user| user.update!(preferred_name: "Chosen Name") } }
+    # slug: nil lets the model build the slug from the legal name, as it does for real users.
+    let(:cardholder) { create(:user, full_name: "Legal Name", slug: nil).tap { |user| user.update!(preferred_name: "Chosen Name") } }
     let!(:stripe_card) do
       create(:stripe_card, :with_stripe_id, event:, stripe_cardholder: create(:stripe_cardholder, user: cardholder), name: "Snacks")
     end

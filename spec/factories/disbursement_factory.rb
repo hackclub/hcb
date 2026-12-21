@@ -5,7 +5,7 @@ FactoryBot.define do
     association :event
     association :source_event, factory: :event
     amount { Faker::Number.positive.to_i }
-    name { Faker::Name.unique.name }
+    sequence(:name) { |n| "Factory transfer #{n} memo" }
     transfer_type { "transfer" }
 
     trait :pending do
