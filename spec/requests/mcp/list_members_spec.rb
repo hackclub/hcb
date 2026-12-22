@@ -54,7 +54,7 @@ RSpec.describe "MCP list_members", type: :request do
     expect(content).not_to have_key("next_offset")
 
     expect(content["pending_invitations"]).to contain_exactly(
-      { "id" => invitation.public_id, "invitee_name" => "Dino Saur", "invitee_email" => "dino@hackclub.com", "role" => "member", "signee" => false, "sent_at" => invitation.created_at.iso8601 },
+      { "id" => invitation.public_id, "invitee_name" => "Dino S", "invitee_email" => "dino@hackclub.com", "role" => "member", "signee" => false, "sent_at" => invitation.created_at.iso8601 },
       { "id" => unnamed.public_id, "invitee_email" => "secret.handle@example.com", "role" => "manager", "signee" => false, "sent_at" => anything }
     )
   end
@@ -72,7 +72,7 @@ RSpec.describe "MCP list_members", type: :request do
         { "slug" => user.slug, "name" => "Fiona Hack", "role" => "manager", "signee" => false, "joined_at" => anything }
       )
       expect(content["pending_invitations"]).to eq([
-                                                     { "id" => invitation.public_id, "invitee_name" => "Dino Saur", "role" => "member", "signee" => false, "sent_at" => invitation.created_at.iso8601 }
+                                                     { "id" => invitation.public_id, "invitee_name" => "Dino S", "role" => "member", "signee" => false, "sent_at" => invitation.created_at.iso8601 }
                                                    ])
       expect(response.body).not_to include("orpheus@hackclub.com", "dino@hackclub.com", user.email)
     end
@@ -90,7 +90,7 @@ RSpec.describe "MCP list_members", type: :request do
       hash_including("name" => "Reed Only", "email" => "reed@hackclub.com", "role" => "reader"),
       hash_including("name" => "Fiona Hack", "email" => user.email, "role" => "manager")
     )
-    expect(content["pending_invitations"]).to contain_exactly(hash_including("invitee_name" => "Dino Saur", "invitee_email" => "dino@hackclub.com"))
+    expect(content["pending_invitations"]).to contain_exactly(hash_including("invitee_name" => "Dino S", "invitee_email" => "dino@hackclub.com"))
   end
 
   it "pages through members, newest first, with pending invitations on the first page only" do
@@ -117,7 +117,7 @@ RSpec.describe "MCP list_members", type: :request do
     content = call_tool("list_members", { organization_id: child.public_id, include_emails: true })["structuredContent"]
 
     expect(content["members"]).to contain_exactly(hash_including("slug" => child_member.slug, "email" => "child@hackclub.com"))
-    expect(content["pending_invitations"]).to contain_exactly(hash_including("invitee_name" => "Ivy Tee"))
+    expect(content["pending_invitations"]).to contain_exactly(hash_including("invitee_name" => "Ivy T"))
     expect(content["pending_invitations"].first).not_to have_key("invitee_email")
   end
 
@@ -126,6 +126,15 @@ RSpec.describe "MCP list_members", type: :request do
     create(:organizer_position, user: create(:user), event: other_event)
 
     result = call_tool("list_members", { organization_id: other_event.public_id })
+
+    expect(result["isError"]).to be(true)
+    expect(result.dig("content", 0, "text")).to eq("You don't have permission to do that.")
+  end
+
+  it "refuses people who've been removed from the organization" do
+    OrganizerPosition.find_by!(user:, event:).destroy
+
+    result = call_tool("list_members", { organization_id: event.public_id })
 
     expect(result["isError"]).to be(true)
     expect(result.dig("content", 0, "text")).to eq("You don't have permission to do that.")

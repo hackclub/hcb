@@ -12,9 +12,10 @@ module McpService
         Lists an organization's team, newest first: each member's name, slug, role
         (manager, member or reader), whether they're a signee on the organization's
         fiscal sponsorship contract and when they joined. Also lists the invitations that haven't been accepted, rejected or
-        cancelled yet (pending_invitations), with the invitee's name when HCB knows it, their role and
+        cancelled yet (pending_invitations), with the invitee's first name and last initial when HCB knows them, their role and
         when the invitation was sent. Emails are left out unless you set `include_emails`; even then,
         invitees' emails are shown only to the organization's own members.
+        People who only have access through a parent organization aren't listed.
         A member's slug is what list_transactions' author filter takes.
         Page through members with `offset`; pending_invitations are all listed on the first page
         (offset 0) and left out of later ones.
@@ -78,8 +79,10 @@ module McpService
 
             {
               id: invitation.public_id,
-              # User#name falls back to the start of the email, so only a name the invitee set.
-              invitee_name: invitee.preferred_name.presence || invitee.full_name.presence,
+              # Shortened ("Fiona H"), as the v4 API has it: they haven't joined, so anyone
+              # can be invited to see it. It falls back to the start of the email, so only
+              # for invitees who've set a name.
+              invitee_name: (invitee.initial_name if invitee.preferred_name.present? || invitee.full_name.present?),
               invitee_email: (invitee.email if show_emails),
               role: invitation.role,
               signee: invitation.is_signee,
