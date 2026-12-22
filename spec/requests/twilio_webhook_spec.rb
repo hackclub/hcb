@@ -8,10 +8,13 @@ RSpec.describe "Twilio Webhook", type: :request do
   let(:webhook_url) { "http://www.example.com/twilio/webhook" }
   let(:params) do
     {
-      "From"     => "+1234567890",
-      "To"       => "+0987654321",
-      "Body"     => "Hello",
-      "NumMedia" => "0"
+      # Twilio signs every param, including ones the controller doesn't permit
+      "MessageSid" => "SM123",
+      "AccountSid" => "AC123",
+      "From"       => "+1234567890",
+      "To"         => "+0987654321",
+      "Body"       => "Hello",
+      "NumMedia"   => "0"
     }
   end
   let(:xml_headers) { { "Accept" => "application/xml" } }
@@ -40,6 +43,46 @@ RSpec.describe "Twilio Webhook", type: :request do
         post "/twilio/webhook",
              params:,
              headers: xml_headers.merge("X-Twilio-Signature" => "invalidsignature")
+
+        expect(response).to have_http_status(:forbidden)
+      end
+    end
+
+    context "with params that don't match the Twilio signature" do
+      it "returns 403 and does not process the webhook" do
+        signature = validator.build_signature_for(webhook_url, params)
+
+        expect {
+          post "/twilio/webhook",
+               params: params.merge("From" => "+1987654321"),
+               headers: xml_headers.merge("X-Twilio-Signature" => signature)
+        }.not_to have_enqueued_job(Twilio::ProcessWebhookJob)
+
+        expect(response).to have_http_status(:forbidden)
+      end
+    end
+
+    context "with a query string that isn't covered by the Twilio signature" do
+      it "returns 403 and does not process the webhook" do
+        signature = validator.build_signature_for(webhook_url, params)
+
+        expect {
+          post "/twilio/webhook?From=%2B1987654321",
+               params:,
+               headers: xml_headers.merge("X-Twilio-Signature" => signature)
+        }.not_to have_enqueued_job(Twilio::ProcessWebhookJob)
+
+        expect(response).to have_http_status(:forbidden)
+      end
+    end
+
+    context "with a malformed host" do
+      it "returns 403 and does not process the webhook" do
+        expect {
+          post "/twilio/webhook",
+               params:,
+               headers: xml_headers.merge("X-Forwarded-Host" => "not a host")
+        }.not_to have_enqueued_job(Twilio::ProcessWebhookJob)
 
         expect(response).to have_http_status(:forbidden)
       end
