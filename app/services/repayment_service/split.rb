@@ -33,7 +33,12 @@ module RepaymentService
     end
 
     def run
-      raise UserError, "Only a transfer from another organization can be split into repayments." unless splittable?
+      unless splittable?
+        # Most often this is a second attempt, e.g. from another tab.
+        raise UserError, "This transfer has already been split into repayments." if transfer_already_split?
+
+        raise UserError, "Only a transfer from another organization can be split into repayments."
+      end
       raise UserError, "A payment, or a transfer a fee was charged on, can only be marked as repaying one expense for its full amount." unless Repayment.splittable_transfer?(@ledger_item)
       raise UserError, "Pick at least one expense to repay." if @amounts_by_hashid.empty?
       raise UserError, "You can repay up to #{MAX_EXPENSES} expenses at a time." if @amounts_by_hashid.size > MAX_EXPENSES
@@ -78,6 +83,10 @@ module RepaymentService
       raise UserError, "This transfer has already been split into repayments." if e.message.include?(ACTIVE_SPLIT_INDEX)
 
       raise UserError, "Something changed while marking this as a repayment. Please try again."
+    rescue ActiveRecord::Deadlocked
+      # Another transfer between the same organizations was being made at the
+      # same moment. Nothing was saved.
+      raise UserError, "Something changed while marking this as a repayment. Please try again."
     rescue ActiveRecord::RecordInvalid => e
       raise UserError, e.record&.errors&.full_messages&.to_sentence.presence || e.message
     rescue DisbursementService::Create::UserError => e
@@ -92,6 +101,11 @@ module RepaymentService
 
     def transfer
       @transfer ||= @ledger_item.linked_object.disbursement
+    end
+
+    def transfer_already_split?
+      @ledger_item.linked_object_type == "Disbursement::Incoming" &&
+        Repayment::Split.active.exists?(original_disbursement_id: @ledger_item.linked_object_id)
     end
 
     # The same transfers "Mark as a repayment" offers, for the same people.

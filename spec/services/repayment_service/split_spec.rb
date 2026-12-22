@@ -373,6 +373,13 @@ RSpec.describe RepaymentService::Split do
     end
   end
 
+  it "asks to try again when it loses a deadlock to another transfer" do
+    allow(Repayment::Split).to receive(:create!).and_raise(ActiveRecord::Deadlocked)
+
+    expect { split }.to raise_error(described_class::UserError, "Something changed while marking this as a repayment. Please try again.")
+    expect(Disbursement.where.not(repayment_split_id: nil)).to be_empty
+  end
+
   it "won't allow amounts totaling more than the transfer" do
     expect { split({ pizza => "100.00", hall => "60.00" }) }.to raise_error(described_class::UserError, /add up to \$160\.00, which is more than the transfer's \$150\.00/)
     expect(Disbursement.where.not(repayment_split_id: nil)).to be_empty
@@ -413,6 +420,6 @@ RSpec.describe RepaymentService::Split do
 
     expect(Repayment.unused_repaying_ledger_items(event, user)).not_to include(income.ledger_item)
     expect(Repayment.markable?(income.ledger_item.reload, user)).to be(false)
-    expect { split }.to raise_error(described_class::UserError, /Only a transfer/)
+    expect { split }.to raise_error(described_class::UserError, "This transfer has already been split into repayments.")
   end
 end
