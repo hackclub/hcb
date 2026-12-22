@@ -1040,6 +1040,8 @@ Rails.application.routes.draw do
   end
   resources :affiliations, only: [:create, :update, :destroy], module: :event
 
+  resources :card_grant_settings, only: [:update]
+
   # Short link to the AI safety page. Must sit above the organization-slug catch-all below.
   # Keeps only known params so a crafted query string can't raise.
   get "ai-safety", to: redirect(status: 301) { |_params, req|
