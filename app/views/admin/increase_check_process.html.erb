@@ -25,17 +25,17 @@
           <td style="text-align: right;">Requested at:</td>
           <td><%= format_datetime @check.created_at %></td>
         </tr>
-        <tr>
+        <tr class="fs-exclude">
           <td style="text-align: right;">Sent To:</td>
           <td><%= @check.recipient_name %></td>
         </tr>
         <% if @check.recipient_company.present? %>
-          <tr>
+          <tr class="fs-exclude">
             <td style="text-align: right;">Company:</td>
             <td><%= @check.recipient_company %></td>
           </tr>
         <% end %>
-        <tr>
+        <tr class="fs-exclude">
           <td style="text-align: right;">Addressed To:</td>
           <td><%= @check.address %></td>
         </tr>
@@ -69,7 +69,7 @@
           </td>
         </tr>
         <% if @check.employee_payment.present? %>
-          <tr>
+          <tr class="fs-exclude">
             <td style="text-align: right;">Employee:</td>
             <td><%= @check.employee_payment.employee.user.name %></td>
           </tr>
