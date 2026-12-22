@@ -56,7 +56,7 @@ class LegalEntity < ApplicationRecord
   has_many :linked_managed_legal_entities, class_name: "LegalEntity", foreign_key: :tax_legal_entity_id, inverse_of: :tax_legal_entity
 
   # An archived entity points at the one that took over its payees and pending
-  # work. See MigratesLegalEntityPayees#replace_managed_legal_entity!.
+  # work. See LegalEntity::Linking#replace_managed_legal_entity!.
   belongs_to :replaced_by, class_name: "LegalEntity", optional: true, inverse_of: :replaced_legal_entities
   has_many :replaced_legal_entities, class_name: "LegalEntity", foreign_key: :replaced_by_id, inverse_of: :replaced_by
 
@@ -88,11 +88,17 @@ class LegalEntity < ApplicationRecord
   # admin can link them to. The bans are checked in Ruby, a few queries per
   # unlinked entity, so #tin_banned? stays the only definition of a ban.
   def self.needs_tax_link
-    unlinked = managed.not_archived.where(tax_legal_entity_id: nil)
-                      .where(id: Payee.where.not(imported_at: nil).select(:legal_entity_id))
-    linkable = unlinked.reject { |le| le.tin_banned? || le.managed_recipient_banned? }
+    # Called on a relation (the admin page's other filters), this runs inside
+    # that relation's scope, and so would every LegalEntity query the ban
+    # checks make: a recipient's own banned entity isn't "managed", say. So
+    # the entities are found outside it, and then narrow whatever was asked for.
+    linkable_ids = unscoped do
+      unlinked = managed.not_archived.where(tax_legal_entity_id: nil)
+                        .where(id: Payee.where.not(imported_at: nil).select(:legal_entity_id))
+      unlinked.reject { |le| le.tin_banned? || le.managed_recipient_banned? }.map(&:id)
+    end
 
-    where(id: linkable.map(&:id))
+    where(id: linkable_ids)
   end
 
   validate :managing_event_cannot_change, on: :update

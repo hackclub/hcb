@@ -8,7 +8,7 @@
 <% if candidates.empty? %>
   <p class="my-0 muted">The recipient<%= " (#{email})" if email.present? %> has no active, unbanned legal entities to link to.</p>
 <% else %>
-  <%= form_with url: link_url, method: :post, class: "flex items-center gap-2" do |form| %>
+  <%= form_with url: link_url, method: :post, class: "flex items-center gap-2", data: { turbo_confirm: "Link #{legal_entity.name} to the chosen legal entity? Payments from #{legal_entity.managing_event.name} will be reported under its tax information. This can't be undone." } do |form| %>
     <% options = candidates.map do |le|
          form_status = if le.completed_tax_form?
                          "tax form on file"
@@ -25,7 +25,7 @@
 <% end %>
 
 <% if legal_entity.managed_recipient.present? && !legal_entity.managed_recipient_banned?(recipient_les) %>
-  <%= form_with url: link_url, method: :post, class: "flex items-center gap-2 mt-1" do |form| %>
+  <%= form_with url: link_url, method: :post, class: "flex items-center gap-2 mt-1", data: { turbo_confirm: "Create this business for #{email} and link #{legal_entity.name} to it? This can't be undone." } do |form| %>
     <%= form.hidden_field :new_tax_legal_entity, value: "1" %>
     <%= form.text_field :name, value: legal_entity.name, required: true, placeholder: "Legal business name", aria: { label: "Legal name of the new business for #{email}" } %>
     <%= form.select :entity_type, LegalEntity::RECIPIENT_BUSINESS_TYPES.map { |type| [type.humanize, type] }, {}, aria: { label: "Type of the new business for #{email}" } %>

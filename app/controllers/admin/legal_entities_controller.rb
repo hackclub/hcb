@@ -44,7 +44,15 @@ module Admin
         link_managed_legal_entity!(@legal_entity, tax_legal_entity: target)
       end
 
-      redirect_back_or_to legal_entity_path(linked_le), flash: { success: "Linked #{linked_le.name} to #{target.name.presence || target.display_name}." }
+      linked_to = target.name.presence || target.display_name
+
+      if linked_le == @legal_entity
+        redirect_back_or_to legal_entity_path(linked_le), flash: { success: "Linked #{linked_le.name} to #{linked_to}." }
+      else
+        # Linking would have changed the type or TIN that sent payments went out
+        # under, so the entity was replaced instead. Show the one that's linked.
+        redirect_to legal_entity_path(linked_le), flash: { success: "Linked #{linked_le.name} to #{linked_to}. The old managed legal entity was archived and replaced by this one. Payments already sent stay on the old one." }
+      end
     rescue ActiveRecord::RecordInvalid => e
       redirect_back_or_to legal_entity_path(@legal_entity), flash: { error: e.record.errors.full_messages.to_sentence }
     end

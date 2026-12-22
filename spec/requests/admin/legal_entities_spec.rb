@@ -118,6 +118,75 @@ RSpec.describe "Admin::LegalEntities", type: :request do
         expect(LegalEntity.needs_tax_link).to be_empty
       end
 
+      it "leaves out managed entities that weren't imported, and archived ones" do
+        manual = create(:legal_entity, managing_event: create(:event), name: "Typed in by hand")
+        create(:payee, event: manual.managing_event, legal_entity: manual, email: recipient.email)
+
+        expect(LegalEntity.needs_tax_link).to contain_exactly(imported)
+
+        imported.archive!
+        expect(LegalEntity.needs_tax_link).to be_empty
+      end
+
+      # A class method called on a relation runs inside that relation's scope,
+      # which the ban lookups must not inherit.
+      it "checks bans the same way whatever else the page is filtered by" do
+        [personal, corporation].each { |le| le.update!(banned_reason: "fraud") }
+
+        expect(LegalEntity.managed.needs_tax_link).to be_empty
+        expect(LegalEntity.where(entity_type: imported.entity_type).needs_tax_link).to be_empty
+
+        [{ managed: "1" }, { q: "Acme" }, { entity_type: imported.entity_type }].each do |filter|
+          get admin_legal_entities_path(needs_tax_link: "1", **filter)
+
+          expect(response).to have_http_status(:ok)
+          expect(response.body).not_to include(legal_entity_path(imported))
+        end
+      end
+
+      it "still narrows by the page's other filters" do
+        get admin_legal_entities_path(needs_tax_link: "1", managed: "1", q: "Acme")
+        expect(response.body).to include(legal_entity_path(imported))
+
+        get admin_legal_entities_path(needs_tax_link: "1", q: "no such entity")
+        expect(response.body).not_to include(legal_entity_path(imported))
+      end
+
+      it "offers the same filter and link forms in the redesigned admin layout" do
+        Flipper.enable(Admin::SidebarLayout::FLAG, admin)
+
+        get admin_legal_entities_path(needs_tax_link: "1")
+
+        expect(response).to have_http_status(:ok)
+        page = Nokogiri::HTML(response.body)
+        expect(page.at_css("main.admin-app")).to be_present
+        expect(page.at_css("input[type=checkbox][name=needs_tax_link][checked]")).to be_present
+        expect(page.css("form[action='#{link_tax_legal_entity_admin_legal_entity_path(imported.hashid)}']").size).to eq(2)
+        expect(response.body).to include(recipient.email)
+      ensure
+        Flipper.disable(Admin::SidebarLayout::FLAG)
+      end
+
+      it "asks before linking, since a link can't be changed" do
+        get admin_legal_entities_path(needs_tax_link: "1")
+
+        forms = Nokogiri::HTML(response.body).css("form[action='#{link_tax_legal_entity_admin_legal_entity_path(imported.hashid)}']")
+        expect(forms.size).to eq(2)
+        expect(forms.map { |form| form["data-turbo-confirm"] }).to all(include("can't be undone"))
+      end
+
+      context "as an auditor" do
+        let(:signed_in_user) { create(:user, :make_auditor) }
+
+        it "lists them without the forms" do
+          get admin_legal_entities_path(needs_tax_link: "1")
+
+          expect(response).to have_http_status(:ok)
+          expect(response.body).to include(legal_entity_path(imported))
+          expect(response.body).not_to include(link_tax_legal_entity_admin_legal_entity_path(imported.hashid))
+        end
+      end
+
       it "lists imported managed entities that aren't linked, with the recipient's entities to choose from" do
         get admin_legal_entities_path(needs_tax_link: "1")
 
@@ -125,7 +194,8 @@ RSpec.describe "Admin::LegalEntities", type: :request do
         expect(response.body).to include(link_tax_legal_entity_admin_legal_entity_path(imported.hashid))
         expect(response.body).to include("Acme Inc. (Corporation, no tax form)")
         expect(response.body).to include("Create business and link")
-        expect(response.body).not_to include(relink_admin_legal_entity_path(managed.hashid))
+        # The linked, hand-made managed entity isn't in the queue.
+        expect(response.body).not_to include(legal_entity_path(managed))
       end
     end
 
@@ -156,6 +226,36 @@ RSpec.describe "Admin::LegalEntities", type: :request do
 
         expect(flash[:error]).to include("banned")
         expect(imported.reload.tax_legal_entity).to be_nil
+      end
+
+      it "refuses a managed entity that's banned itself" do
+        imported.update!(banned_reason: "fraud")
+
+        post link_tax_legal_entity_admin_legal_entity_path(imported.hashid), params: { tax_legal_entity_id: corporation.hashid }
+
+        expect(flash[:error]).to eq("This managed legal entity is banned.")
+        expect(imported.reload.tax_legal_entity).to be_nil
+      end
+
+      it "shows the replacement when linking has to replace the entity" do
+        create(:payment, payee: imported_payee).update_columns(aasm_state: "sent", sent_at: Time.current)
+
+        post link_tax_legal_entity_admin_legal_entity_path(imported.hashid), params: { tax_legal_entity_id: corporation.hashid }, headers: { "HTTP_REFERER" => legal_entity_url(imported) }
+
+        replacement = corporation.linked_managed_legal_entities.sole
+        expect(replacement).not_to eq(imported)
+        expect(imported.reload).to be_archived
+        expect(response).to redirect_to(legal_entity_path(replacement))
+        expect(flash[:success]).to include("archived and replaced")
+      end
+
+      it "doesn't create a business for a recipient with no HCB account" do
+        imported_payee.update!(email: "nobody-yet@example.com")
+
+        post link_tax_legal_entity_admin_legal_entity_path(imported.hashid), params: { new_tax_legal_entity: "1", name: "Hopper Consulting LLC", entity_type: "business" }
+
+        expect(flash[:error]).to eq("The recipient doesn't have an HCB account.")
+        expect(LegalEntity.where(name: "Hopper Consulting LLC")).to be_empty
       end
 
       it "refuses an entity that's already linked" do
