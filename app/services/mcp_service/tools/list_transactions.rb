@@ -39,8 +39,8 @@ module McpService
         group_by (#{TransactionSummary::GROUP_BYS.join(", ")}) also returns `groups`, the same totals per group,
         biggest first (months oldest first, as YYYY-MM in UTC), at most #{TransactionSummary::MAX_GROUPS} (the newest months).
         A group's `key` is the value the matching filter takes; for a month, filter `datetime` by range instead.
-        A null key means uncategorized, untagged, no author, no type or no merchant. Except for author,
-        filters don't take null, so don't filter on a null key: it errors or finds the wrong ones.
+        A null key means uncategorized, untagged, no author, no type or no merchant. Of these filters,
+        only author takes null; don't filter on another null key, which errors or finds the wrong ones.
         Category groups follow the category shown on each transaction, while the category filter also matches a category on any of
         its underlying settled or pending transactions, so filtering by a group's category can match more than the group's count.
         A transaction with several tags counts toward each of them, so tag groups can add up to more than the summary.
