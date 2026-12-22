@@ -379,7 +379,7 @@ RSpec.describe "Ways to give", type: :request do
     describe "who can get it" do
       role_matrix(interface: :web,
                   allowed: %i[reader member manager parent_reader parent_member parent_manager auditor admin],
-                  org: -> { authz_org.tap { Flipper.enable(:ways_to_give_2026_12_16, it) } },
+                  flags: %i[ways_to_give_2026_12_16],
                   authorizes: ->(event) { [:ways_to_give?, event] }) do |_user, event|
         get event_ways_to_give_path(event, format: :pdf)
       end

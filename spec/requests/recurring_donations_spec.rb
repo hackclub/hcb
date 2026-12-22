@@ -151,6 +151,33 @@ RSpec.describe "Recurring donations", type: :request do
     end
   end
 
+  describe "POST /recurring/:id/cancel" do
+    around { |example| PublicActivity.with_tracking { example.run } }
+
+    before do
+      allow(StripeService::Subscription).to receive(:cancel)
+      allow(StripeService::Subscription).to receive(:retrieve).and_return(
+        Stripe::Subscription.construct_from(
+          id: "sub_test",
+          status: "canceled",
+          customer: "cus_test",
+          current_period_end: 1.month.from_now.to_i,
+          canceled_at: Time.current.to_i,
+          latest_invoice: nil,
+          default_payment_method: nil
+        )
+      )
+    end
+
+    it "logs one ownerless cancellation when the donor cancels" do
+      post "/recurring/#{recurring_donation.url_hash}/cancel"
+
+      expect(recurring_donation.reload).to be_canceled
+      expect(PublicActivity::Activity.where(key: "recurring_donation.canceled").sole)
+        .to have_attributes(trackable: recurring_donation, owner: nil, event_id: recurring_donation.event_id)
+    end
+  end
+
   describe "GET finished" do
     def finish
       get finished_event_recurring_donation_path(recurring_donation.event, recurring_donation)
