@@ -6,11 +6,11 @@
     } %>
 
 <% if @cpt.hcb_decline_reason == :inadequate_balance %>
-  <% if @card.subledger.present? || @card.active_spending_control %>
+  <% if @card.card_grant.present? %>
     The balance available on this card is <%= render_money @card.balance_available %>.
-    <% if @card.active_spending_control %>
-      If you need additional funds, please contact a manager. They can <%= link_to "create an allowance", event_organizer_position_spending_controls_url(@card.event, @card.active_spending_control.organizer_position) %> for you.
-    <% end %>
+  <% elsif @card.active_spending_control %>
+    The balance available on this card is <%= render_money @card.balance_available %>.
+    If you need additional funds, please contact a manager. They can <%= link_to "create an allowance", event_organizer_position_spending_controls_url(@card.event, @card.active_spending_control.organizer_position) %> for you.
   <% else %>
     The account balance for <%= @event.name %> is <%= render_money @card.balance_available %>.
   <% end %>
