@@ -78,6 +78,15 @@ RSpec.describe "MCP list_members", type: :request do
     end
   end
 
+  it "lists invitees whose name has no first or last name to shorten" do
+    create(:organizer_position_invite, event:, sender: user, user: create(:user, full_name: "- -"))
+
+    result = call_tool("list_members", { organization_id: event.public_id })
+
+    expect(result["isError"]).to be_falsey
+    expect(result.dig("structuredContent", "pending_invitations").sole).to include("invitee_name" => "- -")
+  end
+
   it "shows readers the same as other members" do
     reader = create(:user, full_name: "Reed Only", email: "reed@hackclub.com")
     add_member(reader, event, role: :reader)
