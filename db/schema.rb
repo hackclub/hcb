@@ -1808,6 +1808,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_120200) do
 
   create_table "login_codes", force: :cascade do |t|
     t.text "code"
+    t.text "code_digest"
     t.datetime "created_at", null: false
     t.inet "ip_address"
     t.datetime "updated_at", null: false
