@@ -114,8 +114,6 @@
       <%= form.text_area :content, class: "card mb2 overflow-visible", placeholder: "Describe your requested changes…", "data-behavior": "ctrl_enter_submit", style: "min-height: 100px" %>
     </text-expander>
 
-    <%= form.hidden_field :action, value: :changes_requested %>
-
     <%= form.submit "Return this report to #{@report.user.first_name}" %>
   <% end %>
 <% end %>
