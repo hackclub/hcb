@@ -225,18 +225,19 @@ RSpec.describe CardChargeMailer, type: :mailer do
       cpt = approved_stripe_authorization(user:)
       ledger_item = capture_and_settle(cpt, amount_cents: -50_00)
 
-      mail = described_class.with(ledger_item:).settled
+      mail = described_class.with(ledger_item:, amount_cents: ledger_item.amount_cents).settled
 
       expect(mail.to).to eq([user.email])
       expect(mail.subject).to include("goBILDA settled at")
       expect(mail.body.encoded).to include("$50.00")
       expect(mail.body.encoded).to include("$45.00")
+      expect(mail.body.encoded).to include(ledger_item_url(ledger_item))
     end
 
     it "does not send when the charge settled at its hold's amount" do
       ledger_item = capture_and_settle(approved_stripe_authorization, amount_cents: -45_00)
 
-      mail = described_class.with(ledger_item:).settled
+      mail = described_class.with(ledger_item:, amount_cents: ledger_item.amount_cents).settled
 
       expect { mail.deliver_now }.not_to(change { ActionMailer::Base.deliveries.count })
     end
@@ -245,7 +246,7 @@ RSpec.describe CardChargeMailer, type: :mailer do
       cpt = approved_stripe_authorization(user: create(:user, charge_notifications: :nothing))
       ledger_item = capture_and_settle(cpt, amount_cents: -50_00)
 
-      mail = described_class.with(ledger_item:).settled
+      mail = described_class.with(ledger_item:, amount_cents: ledger_item.amount_cents).settled
 
       expect { mail.deliver_now }.not_to(change { ActionMailer::Base.deliveries.count })
     end

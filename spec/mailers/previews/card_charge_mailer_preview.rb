@@ -18,7 +18,7 @@ class CardChargeMailerPreview < ActionMailer::Preview
   end
 
   def settled
-    CardChargeMailer.with(ledger_item:).settled
+    CardChargeMailer.with(ledger_item:, amount_cents: ledger_item.amount_cents).settled
   end
 
   private

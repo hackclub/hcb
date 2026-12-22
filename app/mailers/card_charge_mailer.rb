@@ -83,16 +83,18 @@ class CardChargeMailer < ApplicationMailer
     return unless @user.email_charge_notifications_enabled?
 
     @cpt = @ledger_item.canonical_pending_transactions.stripe.first
-    @ct = @ledger_item.canonical_transactions.order(:id).last
-    return if @cpt.nil? || @ct.nil?
+    return if @cpt.nil?
+
+    # The amount when the email was enqueued, in case the item has changed since.
+    @amount_cents = params[:amount_cents]
 
     # compare against the hold rather than the items previous amount
-    return if @ledger_item.amount_cents >= 0 || @ledger_item.amount_cents == @cpt.amount_cents
+    return if @amount_cents >= 0 || @amount_cents == @cpt.amount_cents
 
     @upload_url = attach_receipt_url(@cpt.local_hcb_code)
     reply_to = HcbCode.find_or_create_by(hcb_code: @cpt.hcb_code).receipt_upload_email
 
-    mail to: @user.email_address_with_name, reply_to:, subject: "#{@cpt.smart_memo} settled at #{ApplicationController.helpers.render_money(@ct.amount)}."
+    mail to: @user.email_address_with_name, reply_to:, subject: "#{@cpt.smart_memo} settled at #{ApplicationController.helpers.render_money(@amount_cents)}."
   end
 
 end
