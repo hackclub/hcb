@@ -114,6 +114,10 @@ class WiresController < ApplicationController
   def reject
     authorize! @wire
 
+    unless @wire.may_mark_rejected?
+      return redirect_back_or_to wire_process_admin_path(@wire), flash: { error: "This wire can't be rejected because it's already #{@wire.aasm_state}." }
+    end
+
     @wire.mark_rejected!
 
     @wire.ledger_item.comments.create(content: params[:comment], user: current_user, action: :rejected_transfer) if params[:comment]

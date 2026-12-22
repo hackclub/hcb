@@ -172,6 +172,63 @@ RSpec.describe WiresController do
     end
   end
 
+  describe "reject" do
+    let(:event) { create(:event, :with_positive_balance) }
+    let(:manager) { create(:user) }
+
+    before do
+      create(:organizer_position, user: manager, event:, role: :manager)
+      stub_request(:get, "https://api.column.com/institutions/DEUTDEDB")
+        .to_return_json(status: 200, body: { country_code: "DE" })
+    end
+
+    it "lets a manager reject a pending wire" do
+      wire = create(:wire, :pending, event:)
+      create_session(manager, verified: true)
+
+      post(:reject, params: { id: wire.id })
+
+      expect(flash[:success]).to eq("Wire has been canceled.")
+      expect(wire.reload).to be_rejected
+      expect(wire.canonical_pending_transaction).to be_declined
+    end
+
+    it "doesn't let a manager reject a wire that was already sent" do
+      wire = create(:wire, :approved, event:)
+      create_session(manager, verified: true)
+
+      expect { post(:reject, params: { id: wire.id }) }
+        .not_to(change { Event.find(event.id).balance_available_v2_cents })
+
+      expect(response).to have_http_status(:redirect)
+      expect(flash[:error]).to eq("You are not authorized to perform this action.")
+      expect(wire.reload).to be_approved
+      expect(wire.canonical_pending_transaction).not_to be_declined
+    end
+
+    it "lets an admin reject a wire that was already sent" do
+      wire = create(:wire, :approved, event:)
+      create_session(create(:user, :make_admin), verified: true)
+
+      post(:reject, params: { id: wire.id })
+
+      expect(wire.reload).to be_rejected
+      expect(wire.canonical_pending_transaction).to be_declined
+    end
+
+    it "tells an admin when a wire can no longer be rejected" do
+      wire = create(:wire, :deposited, event:)
+      create_session(create(:user, :make_admin), verified: true)
+
+      post(:reject, params: { id: wire.id, comment: "Nope" })
+
+      expect(response).to redirect_to(wire_process_admin_path(wire))
+      expect(flash[:error]).to eq("This wire can't be rejected because it's already deposited.")
+      expect(wire.reload).to be_deposited
+      expect(wire.ledger_item.comments).to be_empty
+    end
+  end
+
   describe "track" do
     render_views
 
