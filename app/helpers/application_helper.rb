@@ -103,11 +103,10 @@ module ApplicationHelper
   end
 
   def render_address(obj)
-    content = []
-    content << [obj.address_line1, tag.br].join("")
-    content << [obj.address_line2 + tag.br].join("") if obj.address_line2.present?
-    content << [obj.address_city, obj.address_state, obj.address_postal_code].join(", ")
-    content_tag(:span, sanitize(content.join))
+    lines = [obj.address_line1]
+    lines << obj.address_line2 if obj.address_line2.present?
+    lines << [obj.address_city, obj.address_state, obj.address_postal_code].join(", ")
+    content_tag(:span, safe_join(lines, tag.br))
   end
 
   def blankslate(text, **options)
