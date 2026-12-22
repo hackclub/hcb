@@ -46,7 +46,7 @@ module McpService
     end
 
     # Groups ordered by the money they moved, biggest first (months oldest first),
-    # with at most MAX_GROUPS of them.
+    # with at most MAX_GROUPS of them (the newest months).
     def groups(group_by)
       groups = grouped_rows(group_by).map { |raw, *aggregates| [raw, row(aggregates)] }
       groups = merge_types(groups) if group_by == "type"
@@ -54,7 +54,7 @@ module McpService
 
       # Only the groups returned are named, so an organization that has charged
       # at thousands of merchants doesn't load a charge for each one.
-      shown = groups.first(MAX_GROUPS)
+      shown = group_by == "month" ? groups.last(MAX_GROUPS) : groups.first(MAX_GROUPS)
       keys = keys_for(group_by, shown.map(&:first))
 
       { groups: shown.map { |raw, totals| keys.fetch(raw).merge(totals) }, has_more_groups: groups.size > MAX_GROUPS }

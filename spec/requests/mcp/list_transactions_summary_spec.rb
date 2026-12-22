@@ -82,6 +82,12 @@ RSpec.describe "MCP list_transactions summary and group_by", type: :request do
     expect(content["groups"]).to eq([{ "key" => Date.current.strftime("%Y-%m"), "label" => Date.current.strftime("%Y-%m"), "count" => 1, "total_cents" => -1234, "incoming_cents" => 0, "outgoing_cents" => -1234 }])
   end
 
+  it "returns the totals with a limit of 0 whatever the offset" do
+    create_transaction
+
+    expect(list(limit: 0, offset: 5)["summary"]).to include("count" => 1, "total_cents" => -1234)
+  end
+
   it "totals only the first page, unless grouping" do
     create_transaction(amount_cents: -100)
     create_transaction(amount_cents: -200)
@@ -223,7 +229,7 @@ RSpec.describe "MCP list_transactions summary and group_by", type: :request do
 
     content = list(group_by: "month")
 
-    expect(content["groups"].size).to eq(1)
+    expect(content["groups"].pluck("key")).to eq(["2026-03"]) # the newest
     expect(content["has_more_groups"]).to be(true)
   end
 
