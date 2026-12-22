@@ -148,6 +148,9 @@ class DisbursementsController < ApplicationController
   end
 
   REPAYABLE_TRANSACTIONS_PER_PAGE = 25
+  # Each repaid expense gets a transfer of its own, so this is also the most
+  # transfers one request creates.
+  MAX_REPAID_EXPENSES_PER_REQUEST = 25
 
   # Expenses of the destination organization that the source can repay, as
   # rows for the repayment picker.
@@ -193,9 +196,21 @@ class DisbursementsController < ApplicationController
     if transfer_type == "repayment"
       authorize! @disbursement, to: :repay?
       hashids = Array(disbursement_params[:repaid_ledger_item_ids]).reject(&:blank?).uniq
+      if hashids.size > MAX_REPAID_EXPENSES_PER_REQUEST
+        raise DisbursementService::Create::UserError, "You can repay up to #{MAX_REPAID_EXPENSES_PER_REQUEST} expenses at a time."
+      end
+
       @repaid_ledger_items = Repayment.unrepaid_ledger_items(@destination_event).where_hashid(hashids).to_a
+      unrepaid_cents = Repayment.unrepaid_cents_by_item(@repaid_ledger_items)
+      @repaid_cents = repaid_cents_by_item(unrepaid_cents)
       if @repaid_ledger_items.size != hashids.size
-        raise DisbursementService::Create::UserError, "One or more selected transactions can no longer be repaid."
+        raise DisbursementService::Create::UserError, "One or more selected expenses can no longer be repaid."
+      end
+
+      @repaid_ledger_items.each do |item|
+        unless @repaid_cents[item.id].between?(1, unrepaid_cents[item.id])
+          raise DisbursementService::Create::UserError, "Repay between $0.01 and the #{Money.from_cents(unrepaid_cents[item.id]).format} left to repay on #{item.memo}."
+        end
       end
     end
 
@@ -223,6 +238,7 @@ class DisbursementsController < ApplicationController
     disbursements = if transfer_type == "repayment"
                       DisbursementService::CreateRepayments.new(
                         repaid_ledger_items: @repaid_ledger_items,
+                        repaid_cents: @repaid_cents,
                         skip_balance_check: allowed_to?(:skip_balance_check?, @disbursement),
                         **create_args
                       ).run
@@ -246,7 +262,7 @@ class DisbursementsController < ApplicationController
       end
     end
 
-    flash[:success] = separated ? "#{disbursements.size} transfers requested, one for each transaction." : "Transfer successfully requested."
+    flash[:success] = separated ? "#{disbursements.size} transfers requested, one for each expense." : "Transfer successfully requested."
 
     if allowed_to?(:return_to_admin_list?, @disbursement)
       redirect_to disbursements_admin_index_path
@@ -367,7 +383,16 @@ class DisbursementsController < ApplicationController
     @repaid_ledger_items = [item]
     @disbursement.transfer_type = :repayment
     @disbursement.amount = item.unrepaid_cents
-    @disbursement.name = "Repaying 1 transaction" if @disbursement.name.blank?
+    @disbursement.name = "Repaying #{item.memo}".truncate(60) if @disbursement.name.blank?
+  end
+
+  def repaid_cents_by_item(unrepaid_cents)
+    amounts = disbursement_params[:repaid_amounts].to_h
+    @repaid_ledger_items.to_h do |item|
+      amount = amounts[item.hashid]
+      amount = disbursement_params[:amount] if amount.nil? && @repaid_ledger_items.one?
+      [item.id, amount.nil? ? unrepaid_cents[item.id] : Monetize.parse(amount)&.cents.to_i]
+    end
   end
 
   def repayable_transactions_query

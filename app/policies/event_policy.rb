@@ -209,6 +209,9 @@ class EventPolicy < ApplicationPolicy
   # The org's own team gets a blank donation form rather than one filled in
   # with their name and email.
   alias_rule :skip_donor_prefill?, to: :auditor_or_reader?
+  # Public on transparent orgs: the tab lists each invoice's status, date,
+  # contact name and amount. Contact emails and addresses are in the invoice
+  # form, which InvoicePolicy#new? keeps to the team.
   def invoices? = show? && record.approved? && (record.plan.invoices_enabled? || record.invoices.any?)
   def export_invoices? = invoices? && auditor_or_reader?
   def sponsors? = invoices? && auditor_or_reader?

@@ -222,7 +222,7 @@ RSpec.describe Api::V4::DisbursementsController do
       repay_all(repaid_transaction_ids: [pizza.local_hcb_code.public_id, soda.local_hcb_code.public_id], amount_cents: 50_00)
 
       expect(response).to have_http_status(:bad_request)
-      expect(response.parsed_body["messages"]).to eq(["Amount must match the selected transaction total. Review your selection and try again."])
+      expect(response.parsed_body["messages"]).to eq(["Amount must match the selected expense total. Review your selection and try again."])
       expect(Disbursement.count).to eq(0)
     end
 
