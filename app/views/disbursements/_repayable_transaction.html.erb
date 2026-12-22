@@ -42,7 +42,9 @@
   <td class="nowrap text-right">
     <span class="flex items-center justify-end tabular-nums"><%= item.amount.format %></span>
     <% if partially_repaid %>
-      <span class="block muted text-sm font-normal"><%= render_money(unrepaid_cents) %> left to repay</span>
+      <%# Shortened on a phone, where this would otherwise take the column's width from the memo. %>
+      <span class="hidden sm:block muted text-sm font-normal"><%= render_money(unrepaid_cents) %> left to repay</span>
+      <span class="block sm:hidden muted text-sm font-normal"><%= render_money(unrepaid_cents) %> left</span>
     <% end %>
   </td>
 </tr>

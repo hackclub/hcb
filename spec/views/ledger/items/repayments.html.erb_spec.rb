@@ -52,7 +52,7 @@ RSpec.describe "ledger/items/_repayments" do
         render partial: "ledger/items/repayments", locals: { ledger_item: expense.ledger_item.reload }
 
         expect(rendered).to include("Repaid by")
-        expect(rendered).to include("A transaction in #{event.name}")
+        expect(rendered).to include("A transaction in #{ERB::Util.html_escape(event.name)}")
         expect(rendered).not_to include(ledger_item_path(income.ledger_item))
         expect(rendered).not_to match(/hidden refund/i)
         expect(rendered).not_to include("<a")
@@ -63,7 +63,7 @@ RSpec.describe "ledger/items/_repayments" do
         render partial: "ledger/items/repayments", locals: { ledger_item: expense.ledger_item.reload }
 
         expect(rendered).to include("Repayments")
-        expect(rendered).to include("A transaction in #{event.name}")
+        expect(rendered).to include("A transaction in #{ERB::Util.html_escape(event.name)}")
         expect(rendered).not_to include(ledger_item_path(income.ledger_item))
         expect(rendered).not_to match(/hidden refund/i)
         expect(rendered).not_to include("<a")
@@ -74,7 +74,7 @@ RSpec.describe "ledger/items/_repayments" do
         render partial: "ledger/items/repayments", locals: { ledger_item: income.ledger_item.reload }
 
         expect(rendered).to include("Repays")
-        expect(rendered).to include("A transaction in #{event.name}")
+        expect(rendered).to include("A transaction in #{ERB::Util.html_escape(event.name)}")
         expect(rendered).to include("· $100.00 on")
         expect(rendered).not_to include(ledger_item_path(expense.ledger_item))
         expect(rendered).not_to match(/hidden pizza/i)
