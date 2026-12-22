@@ -9,7 +9,7 @@ RSpec.describe Api::V4::UsersController do
 
     def get_show(viewer:, scopes:)
       token = create(:api_token, user: viewer, scopes:)
-      request.headers["Authorization"] = "Bearer #{token.token}"
+      request.headers["Authorization"] = "Bearer #{token.plaintext_token}"
       get(:show, params: { id: target.public_id }, as: :json)
     end
 
@@ -41,7 +41,7 @@ RSpec.describe Api::V4::UsersController do
 
     def get_me
       token = create(:api_token, user:)
-      request.headers["Authorization"] = "Bearer #{token.token}"
+      request.headers["Authorization"] = "Bearer #{token.plaintext_token}"
       get(:me, as: :json)
     end
 

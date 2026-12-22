@@ -184,7 +184,7 @@
         <% end %>
       </fieldset>
     <% else %>
-      <p>This wire <%= @wire.failed? ? "" : "is " %><b><%= @wire.aasm.current_state.to_s.humanize(capitalize: false) %></b><%= @wire.failed? ? @wire.return_reason.present? ? " with the following failure reason: #{@wire.return_reason}" : " for an unknown reason" : "" %>. This wire was processed by <%= @approver.present? ? user_mention(@approver) : "an unknown user" %>.</p>
+      <p>This wire <%= @wire.failed? ? "" : "is " %><b><%= @wire.aasm.current_state.to_s.humanize(capitalize: false) %></b><%= @wire.failed? ? @wire.return_reason.present? ? " with the following failure reason: #{@wire.return_reason}" : " for an unknown reason" : "" %>. This wire was processed by <%= @approver.present? ? user_mention(@approver) : "an unknown user" %>.<% if (invoice_approver = admin_invoice_approver(@wire)) %> The invoice was approved by <%= user_mention(invoice_approver) %>.<% end %></p>
       <% unless @wire.failed? %>
         <%= button_to "Reject as failed", reject_wire_path(@wire) %>
       <% end %>

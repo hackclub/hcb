@@ -64,6 +64,9 @@
       <%= render layout: "admin/review_card" do %>
         <p class="m0">
           This check has been <strong><%= check.aasm.current_state.to_s.humanize(capitalize: false) %></strong> by <%= @approver.present? ? user_mention(@approver) : "an unknown user" %> — there's nothing to process.
+          <% if (invoice_approver = admin_invoice_approver(check)) %>
+            Invoice approved by <%= user_mention(invoice_approver) %>.
+          <% end %>
         </p>
       <% end %>
     <% end %>

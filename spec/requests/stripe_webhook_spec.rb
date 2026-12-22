@@ -336,6 +336,79 @@ RSpec.describe "Stripe Webhook", type: :request do
       end
     end
 
+    context "with a customer.subscription event for a recurring donation" do
+      around { |example| PublicActivity.with_tracking { example.run } }
+
+      let!(:recurring_donation) do
+        RecurringDonation.create!(
+          event: create(:event),
+          name: "Jane Smith",
+          email: "jane@example.com",
+          amount: 10_00,
+          stripe_subscription_id: "sub_test",
+          stripe_customer_id: "cus_test",
+          stripe_status: "active"
+        )
+      end
+      let(:stripe_status) { "canceled" }
+
+      before do
+        allow(StripeService::Subscription).to receive(:retrieve) do
+          Stripe::Subscription.construct_from(
+            id: "sub_test",
+            status: stripe_status,
+            customer: "cus_test",
+            current_period_end: 1.month.from_now.to_i,
+            canceled_at: Time.current.to_i,
+            latest_invoice: nil,
+            default_payment_method: nil
+          )
+        end
+      end
+
+      def post_subscription_event(type)
+        body = { id: "evt_test", object: "event", type:, data: { object: { id: "sub_test", object: "subscription" } } }.to_json
+
+        post "/stripe/webhook",
+             params: body,
+             headers: { "Stripe-Signature" => stripe_signature(body), "Content-Type" => "application/json" }
+      end
+
+      def cancellations = PublicActivity::Activity.where(trackable: recurring_donation, key: "recurring_donation.canceled")
+
+      it "logs one ownerless cancellation when Stripe ends the subscription" do
+        post_subscription_event("customer.subscription.deleted")
+
+        expect(recurring_donation.reload).to be_canceled
+        expect(cancellations.sole).to have_attributes(owner: nil, event_id: recurring_donation.event_id)
+      end
+
+      it "logs one cancellation when staff cancel it in the Stripe dashboard" do
+        post_subscription_event("customer.subscription.updated")
+
+        expect(cancellations.count).to eq(1)
+      end
+
+      it "doesn't log again when Stripe repeats the event" do
+        post_subscription_event("customer.subscription.updated")
+        post_subscription_event("customer.subscription.deleted")
+        post_subscription_event("customer.subscription.deleted")
+
+        expect(cancellations.count).to eq(1)
+      end
+
+      context "when the first payment never went through" do
+        before { recurring_donation.update!(stripe_status: "incomplete") }
+
+        it "doesn't log the cancellation" do
+          post_subscription_event("customer.subscription.deleted")
+
+          expect(recurring_donation.reload).to be_canceled
+          expect(PublicActivity::Activity.where(trackable: recurring_donation)).to be_empty
+        end
+      end
+    end
+
     context "with no Stripe signature" do
       it "returns 400 and does not process the webhook" do
         expect(StripeController.private_method_defined?(:handle_charge_updated)).to be(true)
