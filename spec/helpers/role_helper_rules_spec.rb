@@ -372,13 +372,12 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
     describe rule do
       {
         "an org with promotions"    => -> { authz_org },
-        "a demo org"                => -> { authz_org(:demo_mode) },
         "a plan without promotions" => -> { authz_org(plan_type: Event::Plan::HackClubAffiliate) },
       }.each do |org_name, build_org|
         AuthorizationMatrix::PERSONAS.each do |persona|
           it "answers like before for #{persona.to_s.tr("_", " ")} on #{org_name}", **authz_world_metadata(persona, build_org) do
             event, user = authz_world
-            old_answer = role_at_least?(user, event, role) && !event.demo_mode? && event.plan.promotions_enabled?
+            old_answer = role_at_least?(user, event, role) && event.plan.promotions_enabled?
 
             expect(EventPolicy.new(event, user:).apply(rule_name)).to eq(old_answer)
           end

@@ -715,20 +715,20 @@ class User < ApplicationRecord
 
   # Organizations this user can send an HCB transfer from.
   def disbursement_source_events
-    manageable_events.not_hidden.not_demo_mode
+    manageable_events.not_hidden
   end
 
   # Organizations this user can start a reimbursement report for themselves on:
   # the ones they're on, plus ones with a public reimbursement page that they've
   # filed a report with before.
   def reimbursement_report_events
-    Event.where(id: events.not_demo_mode.select(:id))
+    Event.where(id: events.select(:id))
          .or(Event.where(id: reimbursement_events.where(public_reimbursement_page_enabled: true).select(:id)))
   end
 
   # Organizations this user can issue themselves a card on. Readers can't.
   def stripe_card_events
-    events.not_demo_mode.where.not(id: reader_events.select(:id))
+    events.where.not(id: reader_events.select(:id))
   end
 
   def show_first_dashboard?
