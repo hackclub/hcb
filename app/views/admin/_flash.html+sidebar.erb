@@ -1,7 +1,7 @@
 <%# locals: () %>
 <%# herb:slots client %>
 
-<div id="flash-container" class="fixed bottom-0 right-0 z-[999999] flex w-[50ch] max-w-full flex-col overflow-hidden">
+<div id="flash-container" class="fs-mask fixed bottom-0 right-0 z-[999999] flex w-[50ch] max-w-full flex-col overflow-hidden">
   <% flash.to_h.except("imported_transactions", "file", "success_link").each do |key, value| %>
     <%# herb:key key %>
     <%# herb:state (dismissed: false) %>
