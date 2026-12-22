@@ -52,7 +52,6 @@ RSpec.describe "event pickers" do
         join(create(:event, name: "Managed Org"), role: :manager)
         join(create(:event, name: "Member Org"))
         join(create(:event, name: "Read-only Org"), role: :reader)
-        join(create(:event, :demo_mode, name: "Demo Org"))
         create(:organizer_position_invite, user:, event: create(:event, name: "Invited Org"))
         create(:event, name: "Stranger Org")
 
@@ -104,7 +103,6 @@ RSpec.describe "event pickers" do
         join(create(:event, name: "Managed Org"), role: :manager)
         join(create(:event, name: "Member Org"))
         join(create(:event, name: "Read-only Org"), role: :reader)
-        join(create(:event, :demo_mode, name: "Demo Org"))
 
         filed_with = create(:event, name: "Public Page Org", public_reimbursement_page_enabled: true)
         create(:reimbursement_report, user:, event: filed_with)
@@ -139,7 +137,6 @@ RSpec.describe "event pickers" do
       before do
         join(create(:event, name: "Member Org"))
         join(create(:event, name: "Hidden Org", hidden_at: 1.day.ago))
-        join(create(:event, :demo_mode, name: "Demo Org"))
         create(:event, name: "Stranger Org")
 
         create_session(user, verified: true)
@@ -151,7 +148,7 @@ RSpec.describe "event pickers" do
                 .map { |hidden| hidden.ancestors(".combobox").first }
       end
 
-      it "offers only the user's visible, non-demo organizations" do
+      it "offers only the user's visible organizations" do
         expect(pickers.map { |p| choice_labels(p) }).to all(eq(["Member Org", "Report Org"]))
       end
 

@@ -10,10 +10,6 @@
         choices: [["Both", "both"], ["Not omitted", "not_omitted"], ["Omitted", "omitted"]],
         options: { selected: filters[:omitted] } %>
 
-  <%= render "admin/filters/select", form:, name: :demo_mode, label: "Demo",
-        choices: [["Both", "both"], ["Full", "full"], ["Demo", "demo"]],
-        options: { selected: filters[:demo_mode] } %>
-
   <%= render "admin/filters/select", form:, name: :active, label: "Active",
         choices: [["Both", "both"], ["Inactive", "inactive"], ["Active", "active"]],
         options: { selected: filters[:active] } %>

@@ -5,7 +5,7 @@ class AchTransferPolicy < ApplicationPolicy
 
   def index? = staff?(:read)
   def new? = staff?(:read) || reader?
-  def create? = can_transfer? && !record.event.demo_mode
+  def create? = can_transfer?
   def show? = staff?(:read)
   def view_account_routing_numbers? = staff?(:write) || manager?
   # The recipient's phone number and bank name.

@@ -3,7 +3,7 @@
 class CheckDepositPolicy < ApplicationPolicy
   def show? = staff?(:read) || reader?
   def index? = show? && check_deposits_enabled?
-  def create? = member? && !record.event.demo_mode? && check_deposits_enabled?
+  def create? = member? && check_deposits_enabled?
 
   # You can view the check deposit images (front & back) as long as you meet
   # at least one of the following conditions:

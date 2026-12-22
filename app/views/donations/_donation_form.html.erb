@@ -178,12 +178,8 @@
         <%# Goes away with the summary once the inputs are showing. %>
         <button type="button" class="btn bg-muted shrink-0" data-donation-confirm-target="summary" data-action="donation-confirm#edit">Edit</button>
       <% end %>
-      <% if @event.demo_mode? %>
-        <%= form.submit "Continue →", class: "w-100 bg-success", disabled: "true" %>
-      <% else %>
         <%# The Turnstile controller keeps this disabled until the challenge is solved. %>
         <%= form.submit "Continue →", class: "w-100 bg-success", disabled: turnstile_sitekey.present?, data: turnstile_sitekey ? { turnstile_target: "submit" } : {} %>
-      <% end %>
     </div>
   <% end %>
 <% end %>

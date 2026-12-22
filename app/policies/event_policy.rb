@@ -64,8 +64,6 @@ class EventPolicy < ApplicationPolicy
 
   # The admin tab in the org's settings.
   alias_rule :view_admin_settings?, to: :auditor?
-
-  def destroy? = staff?(:write) && record.demo_mode?
   def team? = is_public || auditor_or_reader?
   # The team page: the mailto link to every member, and searching members by email.
   alias_rule :view_member_emails?, :search_by_email?, to: :auditor_or_reader?
@@ -92,7 +90,7 @@ class EventPolicy < ApplicationPolicy
   alias_rule :view_card_number?, :open_card_page?, :view_card_ordering?, :view_your_cards_link?, to: :auditor_or_reader?
 
   def new_stripe_card? = create_stripe_card?
-  def create_stripe_card? = admin_or_member? && is_not_demo_mode?
+  def create_stripe_card? = admin_or_member?
   # The "Order a card" buttons on the cards tab.
   alias_rule :view_order_card_button?, to: :admin_or_member?
   def documentation? = auditor_or_reader? && record.plan.documentation_enabled?
@@ -117,11 +115,11 @@ class EventPolicy < ApplicationPolicy
     user.present? && Flipper.enabled?(:view_hq_income_and_expenses, user)
   end
 
-  def create_transfer? = admin_or_manager? && !record.demo_mode?
-  def new_transfer? = auditor_or_reader? && !record.demo_mode?
-  def g_suite_overview? = auditor_or_reader? && is_not_demo_mode? && record.plan.google_workspace_enabled?
-  def g_suite_create? = admin_or_manager? && is_not_demo_mode? && record.plan.google_workspace_enabled?
-  def g_suite_verify? = auditor_or_reader? && is_not_demo_mode? && record.plan.google_workspace_enabled?
+  def create_transfer? = admin_or_manager?
+  def new_transfer? = auditor_or_reader?
+  def g_suite_overview? = auditor_or_reader? && record.plan.google_workspace_enabled?
+  def g_suite_create? = admin_or_manager? && record.plan.google_workspace_enabled?
+  def g_suite_verify? = auditor_or_reader? && record.plan.google_workspace_enabled?
   def transfers? = show? && record.plan.transfers_enabled?
 
   # The "get started" guide an empty tab shows its team instead of an empty list.
@@ -158,8 +156,8 @@ class EventPolicy < ApplicationPolicy
   alias_rule :view_send_grant_button?, to: :admin_or_member?
   def promotions? = auditor_or_reader?
   # Which perks this viewer can claim on the promotions page.
-  def claim_manager_perks? = admin_or_manager? && is_not_demo_mode? && record.plan.promotions_enabled?
-  def claim_member_perks? = admin_or_member? && is_not_demo_mode? && record.plan.promotions_enabled?
+  def claim_manager_perks? = admin_or_manager? && record.plan.promotions_enabled?
+  def claim_member_perks? = admin_or_member? && record.plan.promotions_enabled?
   def reimbursements_pending_review_icon? = show?
   def contractors_pending_review_icon? = show?
   # The team filing a report for someone: the public form leaves the email
@@ -231,8 +229,6 @@ class EventPolicy < ApplicationPolicy
   def termination? = staff?(:read)
   def can_invite_user? = admin_or_manager?
   def claim_point_of_contact? = staff?(:write)
-  def activation_flow? = staff?(:write) && record.demo_mode?
-  def activate? = staff?(:write) && record.demo_mode?
   def toggle_scoped_tag? = admin_or_manager?
   # The viewer's own name above the comment box. Asked about the page's org
   # with `with: EventPolicy`, so a page without one asks about nil and only
@@ -253,7 +249,6 @@ class EventPolicy < ApplicationPolicy
   def membership_event = record
 
   def signee? = OrganizerPosition.find_by(event: record, user:)&.is_signee? || false
-  def is_not_demo_mode? = !record.demo_mode?
   def is_public = record.is_public?
 
 end
