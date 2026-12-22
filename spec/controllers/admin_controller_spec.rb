@@ -1472,4 +1472,80 @@ RSpec.describe AdminController do
       expect(page1 & page2).to be_empty
     end
   end
+
+  describe "quick searches" do
+    let(:admin) { create(:user, :make_admin) }
+
+    before { create_session(admin, verified: true) }
+
+    describe "#users" do
+      it "goes straight to the only user found" do
+        user = create(:user, email: "only-match@example.com")
+
+        get :users, params: { q: "only-match@example.com", quick: "true" }
+
+        expect(response).to redirect_to(admin_user_path(user))
+      end
+
+      it "shows the list when more than one user is found" do
+        create(:user, full_name: "Quickly Twin")
+        create(:user, full_name: "Quickly Twin")
+
+        get :users, params: { q: "Quickly Twin", quick: "true" }
+
+        expect(response).to have_http_status(:ok)
+      end
+
+      it "shows the list without quick, even for a single match" do
+        create(:user, email: "only-match@example.com")
+
+        get :users, params: { q: "only-match@example.com" }
+
+        expect(response).to have_http_status(:ok)
+      end
+    end
+
+    describe "#events" do
+      it "goes straight to the only organization found" do
+        event = create(:event, name: "Singular Quick Org")
+
+        get :events, params: { q: "Singular Quick Org", quick: "true" }
+
+        expect(response).to redirect_to(event_path(event))
+      end
+
+      it "shows the list when nothing is found" do
+        get :events, params: { q: "Nothing Matches This", quick: "true" }
+
+        expect(response).to have_http_status(:ok)
+      end
+
+      it "shows the list for a blank search, even with only one organization" do
+        create(:event, name: "Singular Quick Org")
+
+        get :events, params: { q: "", quick: "true" }
+
+        expect(response).to have_http_status(:ok)
+      end
+    end
+
+    describe "#stripe_cards" do
+      it "goes straight to the only card with those last four digits" do
+        card = create(:stripe_card, :with_stripe_id, last4: "4821")
+        create(:stripe_card, :with_stripe_id, last4: "1111")
+
+        get :stripe_cards, params: { q: "4821", quick: "true" }
+
+        expect(response).to redirect_to(stripe_card_path(card))
+      end
+
+      it "shows the list without quick, even for a single match" do
+        create(:stripe_card, :with_stripe_id, last4: "4821")
+
+        get :stripe_cards, params: { q: "4821" }
+
+        expect(response).to have_http_status(:ok)
+      end
+    end
+  end
 end

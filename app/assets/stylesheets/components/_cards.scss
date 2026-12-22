@@ -169,8 +169,7 @@
   }
 }
 
-.hcb-code--heading .badge,
-.ledger-item--heading .badge {
+.hcb-code--heading .badge {
   margin: 0px;
 }
 
@@ -365,16 +364,6 @@ a.card {
   to {
     translate: 0 0;
   }
-}
-
-.card--promo {
-  background-size: cover;
-  background-position: center center;
-  color: white !important;
-}
-
-.card--sunset {
-  background-image: url('https://cdn.hackclub.com/019c2570-fc3b-7b34-835b-918b11af02ef/image.png');
 }
 
 #card-pin {

@@ -6,8 +6,8 @@
 <% turbo_refreshes_with method: :morph, scroll: :preserve %>
 
 <div class="md:mt-12">
-  <h3 class="mt2 mb1 muted flex items-center" style="font-weight: 400; gap: 8px;">
-    <span style="flex-grow: 1;">
+  <h3 class="mt2 mb1 muted flex flex-col-reverse md:flex-row md:items-center gap-2 font-normal">
+    <span class="grow">
       <%= user_mention @user, class: "tooltipped--s" %>
       <%= "will be reimbursed " if @report.reimbursement_approved? || @report.reimbursed? && !@report.payout_holding.sent? %>
       <%= "was reimbursed " if @report.reimbursed? && @report.payout_holding.sent? %>
@@ -19,64 +19,68 @@
       <% end %>
       <%= "from #{@event.name}" if @event && @use_user_nav %> for
     </span>
-    <% if (wire = @report.payout_holding&.wire)&.column_id.present? && allowed_to?(:track?, wire) %>
-      <%= link_to "Track wire", track_wire_path(wire), class: "btn btn-small bg-info" %>
-    <% end %>
-    <% if @report.reviewer.present? && @report.submitted? %>
-      <span class="ml0 badge bg-<%= @report.status_color %>">Review requested from <%= @report.reviewer.initial_name %></span>
-    <% else %>
-      <span class="ml0 badge bg-<%= @report.status_color %>"><%= @report.status_text %></span>
-    <% end %>
-    <% admin_tool "w-fit p0", style: "border-radius: 999px; height: 32px; width: 32px; flex-shrink: 0;padding:0" do %>
-      <%= link_to reimbursements_admin_index_path, class: "flex items-center justify-center", style: "transform: translateY(1px);" do %>
-        <%= inline_icon "list", size: 28, color: "#ff8c37" %>
-      <% end %>
-    <% end %>
-    <% if @report.payout_holding&.failed? %>
-      <% admin_tool "w-fit p0 tooltipped tooltipped--w overflow-visible", style: "border-radius: 999px; height: 32px; width: 32px; flex-shrink: 0;padding:0", 'aria-label': "Cancel this reimbursement" do %>
-        <%= link_to reimbursement_report_reverse_path(@report), class: "flex items-center justify-center", style: "transform: translateY(1px);", data: { turbo_method: :post, turbo_confirm: "After canceling a reimbursement report, the user will NOT BE REIMBURSED. Only do this if we are no longer going to reimburse them.", turbo_confirm_danger: true } do %>
-          <%= inline_icon "forbidden", size: 28, color: "#ff8c37" %>
+    <span class="flex flex-wrap items-center gap-2 shrink-0">
+      <span class="flex flex-wrap items-center gap-2 mr-auto md:mr-0">
+        <% if (wire = @report.payout_holding&.wire)&.column_id.present? && allowed_to?(:track?, wire) %>
+          <%= link_to "Track wire", track_wire_path(wire), class: "btn btn-small bg-info whitespace-nowrap" %>
+        <% end %>
+        <% if @report.reviewer.present? && @report.submitted? %>
+          <span class="ml0 badge bg-<%= @report.status_color %> whitespace-nowrap shrink-0">Review requested from <%= @report.reviewer.initial_name %></span>
+        <% else %>
+          <span class="ml0 badge bg-<%= @report.status_color %> whitespace-nowrap shrink-0"><%= @report.status_text %></span>
+        <% end %>
+      </span>
+      <% admin_tool "w-fit p0", "span", style: "border-radius: 999px; height: 32px; width: 32px; flex-shrink: 0;padding:0" do %>
+        <%= link_to reimbursements_admin_index_path, class: "flex items-center justify-center", style: "transform: translateY(1px);" do %>
+          <%= inline_icon "list", size: 28, color: "#ff8c37" %>
         <% end %>
       <% end %>
-    <% end %>
+      <% if @report.payout_holding&.failed? %>
+        <% admin_tool "w-fit p0 tooltipped tooltipped--w overflow-visible", "span", style: "border-radius: 999px; height: 32px; width: 32px; flex-shrink: 0;padding:0", 'aria-label': "Cancel this reimbursement" do %>
+          <%= link_to reimbursement_report_reverse_path(@report), class: "flex items-center justify-center", style: "transform: translateY(1px);", data: { turbo_method: :post, turbo_confirm: "After canceling a reimbursement report, the user will NOT BE REIMBURSED. Only do this if we are no longer going to reimburse them.", turbo_confirm_danger: true } do %>
+            <%= inline_icon "forbidden", size: 28, color: "#ff8c37" %>
+          <% end %>
+        <% end %>
+      <% end %>
 
-    <% if @report.draft? && (allowed_to?(:view_destroy_button?, @report) || @report.user == current_user) %>
-      <%= pop_icon_to "delete",
-                      reimbursement_report_path(@report),
-                      data: { turbo_confirm: "Are you sure?", turbo_method: :delete, turbo_confirm_danger: true },
-                      icon_size: 26,
-                      class: "tooltipped tooltipped--w",
-                      style: "height: 32px; width: 32px; background: #ec375020; color: #ec3750",
-                      'aria-label': "Delete this report.",
-                      disabled: !allowed_to?(:destroy?, @report) %>
-    <% end %>
-    <% if @report.card_grant.present? %>
-      <%= pop_icon_to "card",
-                      @report.card_grant,
-                      icon_size: 26,
-                      class: "tooltipped tooltipped--w bg-info",
-                      style: "height: 32px; width: 32px; background: #338eda20; color: #338eda",
-                      'aria-label': "View the associated card grant." %>
-    <% end %>
-    <% if @report.closed? %>
-      <%# Closed reports keep their settings viewable (read-only) by anyone who can see the report. %>
-      <%= pop_icon_to "settings",
-                      "#",
-                      data: { modal: "edit" },
-                      icon_size: 28,
-                      class: "tooltipped tooltipped--w",
-                      style: "height: 32px; width: 32px;",
-                      'aria-label': "View this report's properties." %>
-    <% elsif allowed_to?(:view_settings_button?, @report) || allowed_to?(:change_event?, @report) || (@report.reviewer_assignable_by_creator? && allowed_to?(:edit?, @report)) %>
-      <%= pop_icon_to "settings",
-                      "#",
-                      data: { modal: "edit" },
-                      icon_size: 28,
-                      class: "tooltipped tooltipped--w",
-                      style: "height: 32px; width: 32px;",
-                      'aria-label': "Edit this report's properties.",
-                      disabled: !allowed_to?(:edit?, @report) %>
-    <% end %>
+      <% if @report.draft? && (allowed_to?(:view_destroy_button?, @report) || @report.user == current_user) %>
+        <%= pop_icon_to "delete",
+                        reimbursement_report_path(@report),
+                        data: { turbo_confirm: "Are you sure?", turbo_method: :delete, turbo_confirm_danger: true },
+                        icon_size: 26,
+                        class: "tooltipped tooltipped--w",
+                        style: "height: 32px; width: 32px; background: #ec375020; color: #ec3750",
+                        'aria-label': "Delete this report.",
+                        disabled: !allowed_to?(:destroy?, @report) %>
+      <% end %>
+      <% if @report.card_grant.present? %>
+        <%= pop_icon_to "card",
+                        @report.card_grant,
+                        icon_size: 26,
+                        class: "tooltipped tooltipped--w bg-info",
+                        style: "height: 32px; width: 32px; background: #338eda20; color: #338eda",
+                        'aria-label': "View the associated card grant." %>
+      <% end %>
+      <% if @report.closed? %>
+        <%# Closed reports keep their settings viewable (read-only) by anyone who can see the report. %>
+        <%= pop_icon_to "settings",
+                        "#",
+                        data: { modal: "edit" },
+                        icon_size: 28,
+                        class: "tooltipped tooltipped--w",
+                        style: "height: 32px; width: 32px;",
+                        'aria-label': "View this report's properties." %>
+      <% elsif allowed_to?(:view_settings_button?, @report) || allowed_to?(:change_event?, @report) || (@report.reviewer_assignable_by_creator? && allowed_to?(:edit?, @report)) %>
+        <%= pop_icon_to "settings",
+                        "#",
+                        data: { modal: "edit" },
+                        icon_size: 28,
+                        class: "tooltipped tooltipped--w",
+                        style: "height: 32px; width: 32px;",
+                        'aria-label': "Edit this report's properties.",
+                        disabled: !allowed_to?(:edit?, @report) %>
+      <% end %>
+    </span>
   </h3>
   <h2 class="heading mt0 mb1 flex justify-start flex-row" style="gap: 0px">
     <span><%= @report.name %></span>

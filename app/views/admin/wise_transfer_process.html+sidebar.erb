@@ -46,6 +46,9 @@
         <% if approver.present? %>
           <%= render "admin/review_fact", label: "Approved by", value: user_mention(approver) %>
         <% end %>
+        <% if (invoice_approver = admin_invoice_approver(transfer)) %>
+          <%= render "admin/review_fact", label: "Invoice approved by", value: user_mention(invoice_approver) %>
+        <% end %>
         <% if transfer.wise_id.present? %>
           <%= render "admin/review_fact", label: "Wise ID", value: link_to(transfer.wise_id, transfer.wise_url, target: "_blank"), copy: transfer.wise_id %>
         <% end %>
