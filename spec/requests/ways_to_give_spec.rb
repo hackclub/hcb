@@ -24,9 +24,11 @@ RSpec.describe "Ways to give", type: :request do
       get start_donation_donations_path(event)
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include("More ways to give")
+      expect(response.body).to include("Other ways to give")
       expect(response.body).to include("The Hack Foundation")
       expect(response.body).to include("Benevity")
+      # Which bank the account is at, but not the account itself
+      expect(response.body).to include("own account at Column N.A., one of HCB&#39;s banking partners")
       expect(response.body).not_to include("111122223333")
       expect(response.body).not_to include("121145349")
     end
@@ -37,7 +39,7 @@ RSpec.describe "Ways to give", type: :request do
       get start_donation_donations_path(event)
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).not_to include("More ways to give")
+      expect(response.body).not_to include("Other ways to give")
     end
 
     it "leaves them out for an organization the flag isn't enabled for" do
@@ -46,7 +48,7 @@ RSpec.describe "Ways to give", type: :request do
       get start_donation_donations_path(other_event)
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).not_to include("More ways to give")
+      expect(response.body).not_to include("Other ways to give")
     end
 
     it "leaves them out for a Playground Mode organization" do
@@ -55,7 +57,7 @@ RSpec.describe "Ways to give", type: :request do
       get start_donation_donations_path(event)
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).not_to include("More ways to give")
+      expect(response.body).not_to include("Other ways to give")
     end
 
     %w[rejected pending unapproved].each do |state|
@@ -65,16 +67,32 @@ RSpec.describe "Ways to give", type: :request do
         get start_donation_donations_path(event)
 
         expect(response).to have_http_status(:ok)
-        expect(response.body).not_to include("More ways to give")
+        expect(response.body).not_to include("Other ways to give")
       end
     end
 
-    it "links the organization's website as the contact" do
+    it "says, on the page itself, to contact the organization, linking its website" do
       event.update!(website: "https://example.com/")
 
       get start_donation_donations_path(event)
 
       expect(response.body).to include('<a href="https://example.com/">example.com</a>')
+      # Outside the modal, so it's read without opening anything
+      page = Nokogiri::HTML5(response.body)
+      page.at_css("dialog#ways_to_give").remove
+      expect(page.text.squish).to include("Other ways to give Contact #{event.name} at example.com to get started.")
+      expect(page.at_css("a[href='https://example.com/']")).to be_present
+    end
+
+    it "says what each way is, not only who to ask" do
+      get start_donation_donations_path(event)
+
+      panels = Nokogiri::HTML5(response.body).css("dialog#ways_to_give [role=tabpanel] > h3 + p").map { |body| body.text.squish }
+      expect(panels.size).to eq(5)
+      expect(panels).to all(satisfy { |body| !body.match?(/\A(Ask|Contact|Give|Send|Request|Please)\b/) })
+      expect(response.body).to include("issues it through HCB with Stripe Invoicing")
+      expect(response.body).to include("by email with a link to pay online by card or bank transfer")
+      expect(response.body).to include("https://help.hcb.hackclub.com/en/articles/15409995-what-are-invoices-and-how-do-i-send-one")
     end
 
     it "doesn't show the reply-to email for donation receipts" do
@@ -84,6 +102,7 @@ RSpec.describe "Ways to give", type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(response.body).not_to include("receipts@example.com")
+      expect(response.body).to match(/Contact .+ directly to get started\./)
       expect(response.body).to match(/Questions\? Contact .+ directly\./)
     end
 
@@ -94,23 +113,24 @@ RSpec.describe "Ways to give", type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(response.body).not_to include("javascript:alert(1)")
+      expect(response.body).to match(/Contact .+ directly to get started\./)
       expect(response.body).to match(/Questions\? Contact .+ directly\./)
     end
   end
 
   describe "donor-advised funds and employer matching" do
-    it "sends the gift to The Hack Foundation, naming the organization, and asks donors to email HCB" do
+    it "says the gift goes to The Hack Foundation, naming the organization, and asks donors to email HCB" do
       get start_donation_donations_path(event)
 
       expect(response.body).to include("Donor-advised funds and employer matching")
       expect(response.body).not_to include("workplace giving")
-      expect(response.body).to include("Give to The Hack Foundation (EIN 81-2908499)")
+      expect(response.body).to include("Your gift goes to The Hack Foundation (EIN 81-2908499)")
       expect(response.body).to include("Through platforms such as:")
       expect(response.body).to include("Fidelity Charitable")
       expect(response.body).to include("CyberGrants")
       expect(response.body).to include("Additional comments")
       expect(response.body).to include("(##{event.id})")
-      expect(response.body).to include('Please email the HCB Operations team (<a href="mailto:hcb@hackclub.com">hcb@hackclub.com</a>) so they know to expect it.')
+      expect(response.body).to include('Email the HCB Operations team (<a href="mailto:hcb@hackclub.com">hcb@hackclub.com</a>) so they know to expect it.')
       # In the text, not in boxes of their own
       details = Nokogiri::HTML5(response.body).css("#ways_to_give_panel_daf dt").map(&:text)
       expect(details).to eq(["Recipient", "Additional comments"])
@@ -222,7 +242,7 @@ RSpec.describe "Ways to give", type: :request do
       get event_ways_to_give_path(event, format: :pdf)
 
       expect(response).to have_http_status(:ok)
-      expect(pdf_html.last).to include("for bank details")
+      expect(pdf_html.last).to include("can share the account and routing numbers with you.")
       expect(pdf_html.last).not_to include("111122223333")
       expect(pdf_html.last).not_to include("Contains bank details")
       expect(response.headers["Content-Disposition"]).to include('filename="Ways to Give to ')

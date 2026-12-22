@@ -88,6 +88,8 @@ module DonationsHelper
   end
 
   # Every way to give to an organization, for the donation page and the "Ways to Give" PDF.
+  # Each `body` speaks to the donor and says what the way is, not only who to ask: the donation page says once, above them all, to contact the organization.
+  # They're kept short enough for the PDF to stay one page.
   # `tint` is written out in full so Tailwind picks the classes up; `hex` is the same color for the PDF, which has no app CSS.
   def ways_to_give(event, bank_details: false)
     reference = "#{event.name} (##{event.id})"
@@ -108,7 +110,7 @@ module DonationsHelper
         key: :bank_transfer, icon: "bank-account", tint: "bg-cyan/10 text-cyan", hex: "#5bc0de",
         label: "Bank transfer",
         title: "Bank transfer (ACH or wire)",
-        body: "Ask #{event.name} for bank details to send an ACH transfer or wire.",
+        body: "You can send an ACH transfer or wire to #{possessive(event.name)} own account at Column N.A., one of HCB's banking partners. #{event.name} can share the account and routing numbers with you.",
         help: { label: "More about bank transfers", url: "https://help.hcb.hackclub.com/en/articles/15409993-what-is-my-account-and-routing-number-and-how-do-i-use-it" },
       }
 
@@ -134,7 +136,7 @@ module DonationsHelper
         key: :check, icon: "cheque", tint: "bg-green/10 text-green", hex: "#33d6a6",
         label: "Check",
         title: "Check",
-        body: "Give the check to #{event.name}, or mail it to the address below. Checks must be from a U.S. bank, in U.S. dollars.",
+        body: "Make your check out to The Hack Foundation, then hand it to #{event.name} or mail it to the address below. It must be from a U.S. bank, in U.S. dollars.",
         details: { "Pay to the order of" => "The Hack Foundation", "Memo" => reference, "Mail to" => CHECK_MAILING_ADDRESS },
         help: { label: "More about checks", url: "https://help.hcb.hackclub.com/en/articles/15409994-how-do-i-receive-and-deposit-checks" },
       }
@@ -143,9 +145,9 @@ module DonationsHelper
     if event.plan.invoices_enabled?
       ways << {
         key: :invoice, icon: "payment-docs", tint: "bg-blue/10 text-blue", hex: "#338eda",
-        label: "Request invoice",
-        title: "Request an invoice",
-        body: "For companies and sponsors. Ask #{event.name} to send you an invoice, which can be paid by card, ACH, or wire.",
+        label: "Invoice",
+        title: "Invoice",
+        body: "A payment request for a set amount, used for companies and sponsors. #{event.name} issues it through HCB with Stripe Invoicing, and you'll get it by email with a link to pay online by card or bank transfer.",
         help: { label: "More about invoices", url: "https://help.hcb.hackclub.com/en/articles/15409995-what-are-invoices-and-how-do-i-send-one" },
       }
     end
@@ -154,7 +156,7 @@ module DonationsHelper
       key: :daf, icon: "purse", tint: "bg-orange/10 text-orange", hex: "#ff8c37",
       label: "DAF & matching",
       title: "Donor-advised funds and employer matching",
-      body: safe_join(["Give to The Hack Foundation (EIN #{EIN}), with #{event.name} in any additional comments. Please email the HCB Operations team (", mail_to(HCB_EMAIL), ") so they know to expect it."]),
+      body: safe_join(["Your gift goes to The Hack Foundation (EIN #{EIN}), with #{event.name} in any additional comments. Email the HCB Operations team (", mail_to(HCB_EMAIL), ") so they know to expect it."]),
       details: { "Recipient" => "The Hack Foundation", "Additional comments" => reference },
       items_label: "Through platforms such as", items: GIVING_PLATFORMS,
       help: { label: "More about employer matching", url: "https://help.hcb.hackclub.com/en/articles/15409997-how-does-corporate-donation-matching-work" },
@@ -164,7 +166,7 @@ module DonationsHelper
       key: :arranged, icon: "briefcase", tint: "bg-purple/10 text-purple", hex: "#a633d6",
       label: "Stock & others",
       title: "Stock, crypto, and others",
-      body: "Contact #{event.name}. They'll work with the HCB Operations team to set it up.",
+      body: "Get in touch with #{event.name} and they'll see what they can do.",
     }
 
     ways
