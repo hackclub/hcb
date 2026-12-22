@@ -1,6 +1,6 @@
-<%# locals: () %>
+<%# locals: (fs_mask: false) %>
 
-<%= modal id: "shared_popover", class: "modal--popover", aria: { labelledby: "shared_popover_title" },
+<%= modal id: "shared_popover", class: "modal--popover#{" fs-mask" if fs_mask}", aria: { labelledby: "shared_popover_title" },
           data: { controller: "popover", action: "modal:open->popover#populate close->popover#closed popover:popstate->popover#popstate turbo:frame-load@document->popover#openFromUrl turbo:morph@document->popover#openFromUrl turbo:before-visit@document->popover#beforeVisit" } do %>
   <header class="pb2">
     <%= modal_close %>
