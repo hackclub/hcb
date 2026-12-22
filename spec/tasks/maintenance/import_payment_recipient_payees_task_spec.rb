@@ -113,8 +113,8 @@ RSpec.describe Maintenance::ImportPaymentRecipientPayeesTask, type: :model do
       ach_to(recipient)
     end
 
-    allow(Rails.logger).to receive(:warn).and_call_original
-    expect(Rails.logger).to receive(:warn).with(/AchTransfer #{bobs.id} .* left behind: sent to bob@hackclub.com, not carol@hackclub.com/)
+    logged = []
+    allow(Rails.logger).to receive(:warn) { |message| logged << message }
     expect(Rails.error).not_to receive(:report)
 
     run_task
@@ -122,6 +122,10 @@ RSpec.describe Maintenance::ImportPaymentRecipientPayeesTask, type: :model do
     payee = event.payees.sole
     expect(payee.email).to eq("carol@hackclub.com")
     expect(payee.legal_entity.payout_methods.sole.details.account_number).to eq("222222222")
+
+    # Logged by id, without either address.
+    expect(logged).to include(a_string_matching(/AchTransfer #{bobs.id} \(PaymentRecipient #{recipient.id}\) left behind: sent to a different email/))
+    expect(logged.join).not_to include("@")
   end
 
   it "doesn't import details no money ever went out on" do
@@ -241,6 +245,16 @@ RSpec.describe Maintenance::ImportPaymentRecipientPayeesTask, type: :model do
     expect(legal_entity.default_payout_method.details.address_line1).to eq("4 Cashed St")
   end
 
+  it "doesn't count a check whose delivery failed as money that went out" do
+    recipient = check_recipient
+    check_to(recipient, address_line1: "1 Undelivered St", column_status: "issued", column_delivery_status: "failed", created_at: 1.day.from_now)
+    check_to(recipient, address_line1: "2 Cashed St")
+
+    run_task
+
+    expect(legal_entity.payout_methods.sole.details.address_line1).to eq("2 Cashed St")
+  end
+
   it "doesn't count a reversed ACH transfer as money that went out, even as the newest" do
     recipient = paid_ach(account_number: "111111111")
     travel_to(1.day.from_now) do
@@ -339,6 +353,32 @@ RSpec.describe Maintenance::ImportPaymentRecipientPayeesTask, type: :model do
     expect { run_task }.not_to change(Payee, :count)
   end
 
+  it "skips a recipient written behind a contractor payment whose attempt was since deleted" do
+    recipient = ach_recipient(email: "old-address@hackclub.com")
+    create(:payment_attempt, payout: ach_to(recipient)).update_columns(deleted_at: Time.current)
+    expect(Payment::Attempt.count).to eq(0)
+
+    expect { run_task }.not_to change(Payee, :count)
+  end
+
+  it "skips a recipient written behind a payroll payment" do
+    recipient = ach_recipient(email: "employee@hackclub.com")
+    now = Time.current
+    employee_id = Employee.insert!({ event_id: event.id, entity_type: "User", entity_id: create(:user).id, aasm_state: "onboarded", created_at: now, updated_at: now }).rows.first.first
+    Employee::Payment.insert!({ employee_id:, aasm_state: "paid", title: "Invoice", payout_type: "AchTransfer", payout_id: ach_to(recipient).id, created_at: now, updated_at: now })
+
+    expect { run_task }.not_to change(Payee, :count)
+  end
+
+  it "skips a recipient written behind a reimbursement payout, whichever event it's on" do
+    recipient = ach_recipient(email: "reimbursed@hackclub.com")
+    now = Time.current
+    report = create(:reimbursement_report, event:)
+    Reimbursement::PayoutHolding.insert!({ reimbursement_reports_id: report.id, aasm_state: "sent", amount_cents: 100, ach_transfer_id: ach_to(recipient).id, created_at: now, updated_at: now })
+
+    expect { run_task }.not_to change(Payee, :count)
+  end
+
   it "skips the reimbursement clearinghouse, whose every transfer is a payout HCB sends itself" do
     # A retried reimbursement repoints its holding to the new transfer, so the
     # failed one's recipient no longer looks system-generated on its own.
@@ -382,7 +422,10 @@ RSpec.describe Maintenance::ImportPaymentRecipientPayeesTask, type: :model do
     unreadable.update_columns(account_number_ciphertext: "not a ciphertext")
     travel_to(1.day.ago) { ach_to(recipient, account_number: "222222222") }
 
-    expect(Rails.error).to receive(:report).with(an_instance_of(Lockbox::DecryptionError), hash_including(context: hash_including(transfer_id: unreadable.id)))
+    expect(Rails.error).to receive(:report).with(
+      having_attributes(class: described_class::PayoutMethodLeftBehind, message: "Lockbox::DecryptionError"),
+      hash_including(context: hash_including(transfer_id: unreadable.id))
+    )
 
     run_task
 
@@ -413,11 +456,50 @@ RSpec.describe Maintenance::ImportPaymentRecipientPayeesTask, type: :model do
       ActiveRecord::Base.connection.execute("SELECT 1/0")
     end
 
-    expect(Rails.error).to receive(:report).with(an_instance_of(ActiveRecord::StatementInvalid), hash_including(handled: true))
+    expect(Rails.error).to receive(:report).with(
+      having_attributes(class: described_class::PayoutMethodLeftBehind, message: "ActiveRecord::StatementInvalid"),
+      hash_including(handled: true)
+    )
 
     expect { run_task }.not_to change(LegalEntity, :count)
 
     expect(event.payees.sole.legal_entity).to be_nil
+  end
+
+  it "logs and reports a database error by its class alone, since its message can quote the row" do
+    recipient = check_recipient
+    check_to(recipient, address_line1: "8605 Santa Monica Blvd")
+    # Postgres answers a NOT NULL violation with "Failing row contains (...)".
+    ActiveRecord::Base.connection.execute("ALTER TABLE user_payout_method_checks ADD COLUMN required_by_this_spec text NOT NULL")
+    LegalEntity::PayoutMethod::Check.reset_column_information
+
+    logged = []
+    reported = []
+    allow(Rails.logger).to receive(:warn) { |message| logged << message }
+    allow(Rails.error).to receive(:report) { |error, **| reported << error }
+
+    run_task
+
+    expect(reported.sole).to have_attributes(class: described_class::PayoutMethodLeftBehind, message: "ActiveRecord::NotNullViolation")
+    expect(logged.sole).to end_with("left behind: ActiveRecord::NotNullViolation")
+    expect(event.payees.sole.legal_entity).to be_nil
+  ensure
+    LegalEntity::PayoutMethod::Check.reset_column_information
+  end
+
+  it "looks for the payee again under the event's lock, so two runs can't both import an email" do
+    paid_ach
+    task = described_class.new
+
+    # What another run does between this run's first look and its import.
+    allow(task).to receive(:lock_import_of).and_wrap_original do |original, locked_event|
+      original.call(locked_event)
+      create(:payee, event:, email: "orpheus@hackclub.com", legal_entity: nil)
+    end
+
+    expect { task.process(event) }.not_to change(LegalEntity, :count)
+
+    expect(event.payees.sole).not_to be_imported
   end
 
   describe "linking to the recipient's own legal entity" do

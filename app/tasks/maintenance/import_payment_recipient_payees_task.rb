@@ -77,7 +77,8 @@ module Maintenance
     def sent_to?(transfer, email)
       return true if transfer.recipient_email.present? && normalize(transfer.recipient_email) == email
 
-      skipped(transfer, "sent to #{transfer.recipient_email.presence || 'no email'}, not #{email}")
+      # No addresses in the log: the ids on the line are enough to look them up.
+      skipped(transfer, transfer.recipient_email.present? ? "sent to a different email than its recipient has now" : "sent with no email")
     end
 
     def recipients_to_import(event)
@@ -146,6 +147,12 @@ module Maintenance
       name = latest_name(recipients) || email
 
       ActiveRecord::Base.transaction do
+        # recipients_to_import looked for existing payees before this
+        # transaction, so a second run of this task on the same event could
+        # have imported this email since. One event at a time, then look again.
+        lock_import_of(event)
+        next if event.payees.where("lower(btrim(email)) = ?", email).exists?
+
         legal_entity = nil
 
         # Rolled back as a whole if nothing imports, so no empty legal entity
@@ -203,6 +210,13 @@ module Maintenance
       left_unlinked(legal_entity, e.message)
     end
 
+    # Held until the surrounding transaction ends. Only this task takes it, so
+    # it never waits on (or blocks) anything else that touches the event.
+    def lock_import_of(event)
+      key = Zlib.crc32("import_payment_recipient_payees:#{event.id}")
+      ActiveRecord::Base.connection.execute(ActiveRecord::Base.sanitize_sql(["SELECT pg_advisory_xact_lock(?)", key]))
+    end
+
     def left_unlinked(legal_entity, reason)
       Rails.logger.info("[ImportPaymentRecipientPayees] #{legal_entity.public_id} left for an admin to link: #{reason}")
     end
@@ -235,7 +249,7 @@ module Maintenance
 
       payout_method_left_behind(transfer, PayoutMethodLeftBehind.new(service.error_messages.to_sentence))
     rescue *RECORD_ERRORS => e
-      payout_method_left_behind(transfer, e)
+      payout_method_left_behind(transfer, unreadable_record(e))
     end
 
     # The transfer's details, or nil (logged and reported) when they can't be
@@ -249,8 +263,15 @@ module Maintenance
 
       detail_attributes(transfer)
     rescue *RECORD_ERRORS => e
-      payout_method_left_behind(transfer, e)
+      payout_method_left_behind(transfer, unreadable_record(e))
       nil
+    end
+
+    # Only the error's class is logged and reported. A database error's message
+    # can quote the row it failed on, which here is someone's address or bank
+    # details.
+    def unreadable_record(error)
+      PayoutMethodLeftBehind.new(error.class.name)
     end
 
     def payout_method_left_behind(transfer, error)
