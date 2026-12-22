@@ -27,6 +27,11 @@ RSpec.describe Maintenance::ImportPaymentRecipientPayeesTask, type: :model do
     ach_recipient(email:, account_number:, **attrs).tap { |recipient| ach_to(recipient) }
   end
 
+  def paid_by_payroll(payout)
+    worker = Employee.create!(event:, entity: create(:user))
+    worker.payments.create!(title: "Invoice", amount_cents: 100, reviewed_by: create(:user), aasm_state: "paid", payout:)
+  end
+
   def check_recipient
     create(:payment_recipient, event:, email: "orpheus@hackclub.com", name: "Orpheus", payment_model: "IncreaseCheck",
                                address_line1: "8605 Santa Monica Blvd", address_city: "West Hollywood",
@@ -363,9 +368,7 @@ RSpec.describe Maintenance::ImportPaymentRecipientPayeesTask, type: :model do
 
   it "skips a recipient written behind a payroll payment" do
     recipient = ach_recipient(email: "employee@hackclub.com")
-    now = Time.current
-    employee_id = Employee.insert!({ event_id: event.id, entity_type: "User", entity_id: create(:user).id, aasm_state: "onboarded", created_at: now, updated_at: now }).rows.first.first
-    Employee::Payment.insert!({ employee_id:, aasm_state: "paid", title: "Invoice", payout_type: "AchTransfer", payout_id: ach_to(recipient).id, created_at: now, updated_at: now })
+    paid_by_payroll(ach_to(recipient))
 
     expect { run_task }.not_to change(Payee, :count)
   end
@@ -373,9 +376,7 @@ RSpec.describe Maintenance::ImportPaymentRecipientPayeesTask, type: :model do
   it "skips a recipient written behind a payroll payment sent by check" do
     recipient = check_recipient
     check_id = check_to(recipient, address_line1: "8605 Santa Monica Blvd").rows.first.first
-    now = Time.current
-    employee_id = Employee.insert!({ event_id: event.id, entity_type: "User", entity_id: create(:user).id, aasm_state: "onboarded", created_at: now, updated_at: now }).rows.first.first
-    Employee::Payment.insert!({ employee_id:, aasm_state: "paid", title: "Invoice", payout_type: "IncreaseCheck", payout_id: check_id, created_at: now, updated_at: now })
+    paid_by_payroll(IncreaseCheck.find(check_id))
 
     expect { run_task }.not_to change(Payee, :count)
   end
