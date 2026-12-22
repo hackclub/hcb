@@ -41,4 +41,15 @@ RSpec.describe HasAttachments do
 
     mailbox.new(Mail.new(raw)).run
   end
+
+  it "skips a forwarded .eml with an empty body" do
+    eml = "Subject: Forwarded\r\nMIME-Version: 1.0\r\nContent-Type: multipart/alternative; boundary=YY\r\n\r\n" \
+          "--YY\r\nContent-Type: text/html; charset=UTF-8\r\n\r\n\r\n--YY--\r\n"
+    raw = "Subject: Receipt\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=XX\r\n\r\n" \
+          "--XX\r\nContent-Type: message/rfc822\r\n\r\n#{eml}\r\n--XX--\r\n"
+
+    expect(CloudflareBrowserRun).not_to receive(:pdf)
+
+    expect(mailbox.new(Mail.new(raw)).run).to be_nil
+  end
 end

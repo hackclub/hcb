@@ -44,6 +44,26 @@ RSpec.describe HcbCodeMailbox, type: :mailbox do
     expect(Receipt.sole).to have_attributes(user:, receiptable: hcb.reload.ledger_item, upload_method: "email_hcb_code")
   end
 
+  describe "when parts of the email are empty" do
+    def process_email(text:, html:)
+      mail = Mail.new(from: user.email, to: "receipts+hcb-#{hcb.hashid}@example.com", subject: "Receipt")
+      mail.text_part = Mail::Part.new { content_type "text/plain; charset=UTF-8"; body text }
+      mail.html_part = Mail::Part.new { content_type "text/html; charset=UTF-8"; body html }
+
+      create_inbound_email_from_source(mail.to_s, status: :processing).tap(&:route)
+    end
+
+    it "bounces an email with no content instead of rendering a blank page" do
+      expect(process_email(text: "", html: "")).to have_bounced
+      expect(CloudflareBrowserRun).not_to have_received(:pdf)
+    end
+
+    it "uses the text part when the HTML part is empty" do
+      expect(process_email(text: "Total: $5", html: "")).to have_been_delivered
+      expect(CloudflareBrowserRun).to have_received(:pdf).with(a_string_including("Total: $5"))
+    end
+  end
+
   it "marks email as bounced if sent by non-user" do
     mail = Mail.new do |m|
       m.from "non-user@example.com"

@@ -24,12 +24,13 @@ class ApplicationMailbox < ActionMailbox::Base
   private
 
   # Part#decoded converts the part's charset to UTF-8; body.decoded returns raw bytes.
+  # Some clients send empty parts, which should count as missing.
   def html
-    mail.html_part&.decoded
+    mail.html_part&.decoded.presence
   end
 
   def text
-    mail.text_part&.decoded
+    mail.text_part&.decoded.presence
   end
 
   def body
