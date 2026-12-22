@@ -9,7 +9,7 @@ module McpService
         Gets one card grant by its ID (cdg_...), from list_card_grants: what was granted and what's left
         (in cents), its status and state, purpose, recipient, card, spending limits and expiry.
         See list_card_grants for what the fields mean. An invited grant (state) has no card yet.
-        list_transactions can't filter by card grant or card yet, so a grant's spending can't be listed on its own.
+        list_transactions doesn't include or filter by a grant's purchases; if there's a get_card tool, give it card's id to see them.
       DESCRIPTION
       input_schema(
         properties: {

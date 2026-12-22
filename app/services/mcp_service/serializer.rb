@@ -70,7 +70,8 @@ module McpService
     # `balance_cents` is the grant's ledger balance (see card_grant_balances),
     # and `card_last4` the last 4 digits of its card when the caller may see them.
     # Mirrors api/v4/card_grants/_card_grant, minus the address the grant was sent to.
-    def card_grant(grant, balance_cents:, card_last4: nil)
+    # A slug can be the start of that address, so `show_slug` is whether the caller may see it.
+    def card_grant(grant, balance_cents:, show_slug:, card_last4: nil)
       {
         id: grant.public_id,
         amount_cents: grant.amount_cents,
@@ -81,8 +82,8 @@ module McpService
         # What the web calls the grant's status, e.g. "Converted to reimbursement"
         state: grant.state_text.parameterize(separator: "_"),
         purpose: grant.purpose,
-        recipient: grant.user && user(grant.user),
-        organization: { id: grant.event.public_id, name: grant.event.name },
+        recipient: grant.user && (show_slug ? user(grant.user) : user(grant.user).except(:slug)),
+        organization: grant.event && { id: grant.event.public_id, name: grant.event.name },
         card: grant.stripe_card && { id: grant.stripe_card.public_id, last4: card_last4 }.compact,
         one_time_use: !!grant.one_time_use,
         pre_authorization_required: grant.pre_authorization_required,

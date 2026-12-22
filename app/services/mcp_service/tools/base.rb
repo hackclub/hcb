@@ -45,6 +45,10 @@ module McpService
           item
         end
 
+        def serialize_transactions(items)
+          Serializer.transactions(items)
+        end
+
         # A card's last 4 digits are shown as the v4 API shows them: once it's
         # been activated, to whoever can see the card (StripeCardPolicy#show?).
         def serialize_card_grants(context, grants)
@@ -55,12 +59,10 @@ module McpService
             card = grant.stripe_card
             card_last4 = card.last4 if card&.initially_activated? && context.allowed_to?(card, :show?)
 
-            Serializer.card_grant(grant, balance_cents: balances.fetch(grant), card_last4:)
-          end
-        end
+            show_slug = grant.user == context.user || context.allowed_to?(grant, :view_email?)
 
-        def serialize_transactions(items)
-          Serializer.transactions(items)
+            Serializer.card_grant(grant, balance_cents: balances.fetch(grant), show_slug:, card_last4:)
+          end
         end
 
       end

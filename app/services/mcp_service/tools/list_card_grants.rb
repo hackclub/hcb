@@ -11,9 +11,10 @@ module McpService
       description <<~DESCRIPTION.squish
         Lists card grants, newest first: without organization_id, the grants you've been given;
         with organization_id, the grants that organization has sent (if you can see its transfers).
-        A card grant is money an organization gives someone to spend on an HCB card, optionally limited
-        to some merchants (allowed_merchants), merchant categories (allowed_categories) or purchases whose
-        description contains keyword_lock. Amounts are in cents: amount_cents is what was granted
+        A card grant is money an organization gives someone to spend on an HCB card. If any of
+        allowed_merchants, allowed_categories (merchant categories) or keyword_lock (a regular expression for
+        the merchant's name) are set, a purchase has to match at least one of them. A grant can also block
+        merchants and categories, which aren't shown, so don't promise that a purchase will go through. Amounts are in cents: amount_cents is what was granted
         (plus top-ups, minus withdrawals), balance_cents what's left to spend.
         status is active, canceled (returned to the organization) or expired. state is the more specific
         status HCB's website shows: invited (active, but the recipient hasn't activated it, so there's no
@@ -21,7 +22,7 @@ module McpService
         flagged as suspected fraud), converted_to_reimbursement (canceled, and turned into a reimbursement
         report), returned (canceled otherwise) or expired.
         card is the grant's card, left out until the recipient activates the grant.
-        list_transactions can't filter by card grant or card yet, so a grant's spending can't be listed on its own.
+        list_transactions doesn't include or filter by a grant's purchases; if there's a get_card tool, give it card's id to see them.
         Page through results with `offset`. Get one grant with get_card_grant.
       DESCRIPTION
       input_schema(

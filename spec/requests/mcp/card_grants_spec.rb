@@ -206,6 +206,10 @@ RSpec.describe "MCP card grant tools", type: :request do
       expect(get_card_grant(other.public_id)["structuredContent"]).to include("amount_cents" => 60_00, "balance_cents" => 35_00)
     end
 
+    def list_grants_recipient
+      call_tool("list_card_grants", { organization_id: event.public_id }).dig("structuredContent", "card_grants", 0, "recipient")
+    end
+
     it "says when a grant is still only an invitation" do
       grant = create(:card_grant, event:, user:, stripe_card: nil)
 
@@ -222,8 +226,15 @@ RSpec.describe "MCP card grant tools", type: :request do
       result = get_card_grant(grant.public_id)
 
       expect(result["isError"]).to be_falsey
-      expect(result["structuredContent"]["recipient"]).to eq("slug" => grant.user.slug, "name" => grant.user.name)
+      # Nor their slug, which can be the start of that address
+      expect(result["structuredContent"]["recipient"]).to eq("name" => grant.user.name)
       expect(result.to_json).not_to include("grantee@example.com")
+      expect(list_grants_recipient).to eq("name" => grant.user.name)
+
+      # Members can see the address on the web
+      OrganizerPosition.find_by!(user:, event:).update!(role: :member)
+      expect(get_card_grant(grant.public_id)["structuredContent"]["recipient"]).to eq("slug" => grant.user.slug, "name" => grant.user.name)
+      expect(list_grants_recipient).to include("slug" => grant.user.slug)
     end
 
     it "refuses everyone else, admins included" do
