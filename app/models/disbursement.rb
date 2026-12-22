@@ -108,7 +108,7 @@ class Disbursement < ApplicationRecord
     event :mark_rejected do
       # A split's transfers are rejected together (see Repayment::Split).
       before do
-        repayment_split&.ensure_rejectable!
+        repayment_split&.ensure_rejectable!(self)
       end
       after do |fulfilled_by|
         update(fulfilled_by:)

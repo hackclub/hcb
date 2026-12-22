@@ -111,7 +111,7 @@
         <% reversal_item = reversal_side.ledger_item %>
         <% reversal_visible = reversal_item.present? && allowed_to?(:show?, reversal_item) %>
         <span class="muted text-sm">
-          Original transfer undone by
+          Original transfer reversed by
           <% if reversal_visible %>
             <%= link_to reversal.name, ledger_item_path(reversal_item), target: "_top" %>
           <% else %>

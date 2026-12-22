@@ -285,7 +285,7 @@ RSpec.describe Ledger::RepaymentsController, type: :controller do
       it "is told the limit, however many are sent" do
         post :create, params: { item_id: income.ledger_item.reload.hashid, repaid_amounts: Array.new(1_001) { |i| ["expense#{i}", "0.01"] }.to_h }
 
-        expect(flash[:error]).to eq("You can repay up to 25 expenses at a time.")
+        expect(flash[:error]).to eq("You can repay up to 15 expenses at a time.")
         expect(nothing_created).to eq([0, 0, 0])
       end
     end

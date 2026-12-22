@@ -552,6 +552,32 @@ RSpec.describe DisbursementsController do
     end
   end
 
+  describe "#mark_fulfilled" do
+    let(:admin) { create(:user, :make_admin) }
+
+    before { create_session(admin, verified: true) }
+
+    it "marks a pending transfer as in transit" do
+      disbursement = create(:disbursement, :pending)
+
+      post :mark_fulfilled, params: { disbursement_id: disbursement.id }
+
+      expect(flash[:success]).to eq("Disbursement marked as fulfilled")
+      expect(response).to redirect_to(disbursements_admin_index_path)
+      expect(disbursement.reload).to be_in_transit
+    end
+
+    it "explains why a transfer that's no longer pending can't be" do
+      disbursement = create(:disbursement, :rejected)
+
+      post :mark_fulfilled, params: { disbursement_id: disbursement.id }
+
+      expect(flash[:error]).to eq("This transfer can't be marked as fulfilled: it is rejected.")
+      expect(response).to redirect_to(disbursement_path(disbursement))
+      expect(disbursement.reload).to be_rejected
+    end
+  end
+
   describe "one of a repayment split's transfers" do
     let(:event) { create(:event) }
     let(:sender) { create(:event) }
@@ -589,6 +615,41 @@ RSpec.describe DisbursementsController do
       expect(flash[:error]).to eq("These transfers are rejected together, and some of them have already been sent.")
       expect(states).to contain_exactly("in_transit", "pending", "pending")
       expect(split.reload).not_to be_canceled
+    end
+
+    it "can be marked as fulfilled while pending" do
+      post :mark_fulfilled, params: { disbursement_id: split.remainder.id }
+
+      expect(flash[:success]).to eq("Disbursement marked as fulfilled")
+      expect(response).to redirect_to(disbursements_admin_index_path(pending: 1))
+      expect(states).to contain_exactly("in_transit", "pending", "pending")
+    end
+
+    it "isn't marked as fulfilled from a page loaded before the split was rejected" do
+      stale = Disbursement.find(split.remainder.id)
+      allow(Disbursement).to receive(:find).and_call_original
+      allow(Disbursement).to receive(:find).with(stale.id.to_s).and_return(stale)
+      Disbursement.find(split.reversal.id).mark_rejected!(admin)
+      expect(stale).to be_pending
+
+      post :mark_fulfilled, params: { disbursement_id: stale.id }
+
+      expect(flash[:success]).to be_nil
+      expect(flash[:error]).to eq("This transfer can't be marked as fulfilled: it is rejected.")
+      expect(response).to redirect_to(disbursement_path(stale))
+      expect(states).to all(eq("rejected"))
+    end
+
+    it "takes the split's lock and then the transfer's before marking it as fulfilled" do
+      locked = []
+      callback = ->(*, payload) { locked << payload[:sql] if payload[:sql].include?("FOR UPDATE") }
+
+      ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
+        post :mark_fulfilled, params: { disbursement_id: split.remainder.id }
+      end
+
+      expect(locked.first).to include(%("repayment_splits"))
+      expect(locked.second).to include(%("disbursements"))
     end
 
     it "rejects them all together" do

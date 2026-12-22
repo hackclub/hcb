@@ -82,11 +82,17 @@ class Repayment
     # together, so it can only go ahead if all of them can. Locks the split and
     # then its transfers (the same order approve! and DisbursementService::Nightly
     # use), so none of them can be sent while the rest are being rejected.
-    def ensure_rejectable!
+    def ensure_rejectable!(member)
       lock!
-      return if canceled?
+      members = disbursements.order(:id).lock.to_a
+      return ensure_all_rejectable!(members) unless canceled?
 
-      ensure_all_rejectable!(disbursements.order(:id).lock.to_a)
+      # A canceled split is still rejecting the rest of its transfers (see
+      # reject_with!), which are yet to be rejected. Any other one already has
+      # been, however the copy being rejected reads.
+      return if members.find { |disbursement| disbursement.id == member.id }&.may_mark_rejected?
+
+      raise NotRejectableError, "These transfers have already been rejected."
     end
 
     # Called after one of the split's transfers was rejected, in the same
@@ -102,9 +108,23 @@ class Repayment
 
       update!(canceled_at: Time.current)
       others.each { |disbursement| disbursement.mark_rejected!(user) }
+      remap_ledger_items!
     end
 
     private
+
+    # A rejected transfer's ledger items otherwise only stop counting toward
+    # balances after the rejection commits, one item at a time, and partway
+    # through an organization's balance would be missing the money it sent
+    # back but not the money that came to it. Mapping them here commits the
+    # rejection as one state. Money in goes first so that no step along the way
+    # puts a balance above where it ends up.
+    def remap_ledger_items!
+      members = disbursements.reload.to_a
+      incoming = members.filter_map { |disbursement| disbursement.incoming_disbursement.ledger_item }
+      outgoing = members.filter_map { |disbursement| disbursement.outgoing_disbursement.ledger_item }
+      (incoming + outgoing).each(&:map!)
+    end
 
     def ensure_all_rejectable!(members)
       return if members.all?(&:may_mark_rejected?)

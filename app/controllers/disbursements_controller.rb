@@ -364,13 +364,25 @@ class DisbursementsController < ApplicationController
     @disbursement = Disbursement.find(params[:disbursement_id])
     authorize! @disbursement
 
-    if @disbursement.mark_in_transit!
+    # It may have been rejected or sent since the page was loaded, so lock it
+    # and look again. A split's transfers are rejected together under the
+    # split's lock (see Repayment::Split), so take that first.
+    fulfilled = Disbursement.transaction do
+      @disbursement.repayment_split&.lock!
+      @disbursement.lock!
+      @disbursement.may_mark_in_transit? && @disbursement.mark_in_transit!
+    end
+
+    if fulfilled
       flash[:success] = "Disbursement marked as fulfilled"
       if Disbursement.pending.any?
         redirect_to disbursements_admin_index_path(pending: 1)
       else
         redirect_to disbursements_admin_index_path
       end
+    else
+      flash[:error] = "This transfer can't be marked as fulfilled: it is #{@disbursement.aasm_state.humanize.downcase}."
+      redirect_to disbursement_path(@disbursement)
     end
   end
 

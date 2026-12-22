@@ -152,6 +152,40 @@ RSpec.describe Repayment::Split do
       expect(pizza.ledger_item.reload.unrepaid_cents + hall.ledger_item.reload.unrepaid_cents).to eq(30_00)
     end
 
+    it "won't reject a second time from a copy loaded before the first rejection" do
+      stale = split.repayments.last
+      other_admin = create(:user, :make_admin)
+      Disbursement.find(split.reversal.id).mark_rejected!(admin)
+
+
+      expect { stale.mark_rejected!(other_admin) }.to raise_error(described_class::NotRejectableError, "These transfers have already been rejected.")
+      expect(states).to all(eq("rejected"))
+      expect(split.disbursements.reload.map(&:fulfilled_by)).to all(eq(admin))
+    end
+
+    # A transfer's ledger items count toward balances as they're mapped.
+    it "never puts either organization's balance above where it ends up, at any step, and changes nothing after it commits" do
+      balances = -> { [event, sender].map { |e| Event.find(e.id).balance_available_v2_cents } }
+      before = balances.call
+      outside = ActiveRecord::Base.connection.open_transactions
+      steps = []
+      allow_any_instance_of(Ledger::Item).to receive(:map!).and_wrap_original do |original, *args|
+        was = balances.call
+        original.call(*args)
+        steps << [ActiveRecord::Base.connection.open_transactions, was, balances.call]
+      end
+
+      split.repayments.first.mark_rejected!(admin)
+
+      changing = steps.reject { |_, was, now| was == now }
+      # Partway through, balances were lower: the steps really were observed.
+      expect(changing.size).to be >= split.disbursements.size
+      expect(changing.map(&:first)).to all(be > outside)
+      expect(steps.map { |_, _, now| now.first }).to all(be <= before.first)
+      expect(steps.map { |_, _, now| now.last }).to all(be <= before.last)
+      expect(balances.call).to eq(before)
+    end
+
     it "locks the split and then its transfers in id order, as approving and sending do" do
       locked = []
       callback = ->(*, payload) { locked << payload[:sql] if payload[:sql].include?("FOR UPDATE") }

@@ -20,7 +20,7 @@ export default class extends Controller {
     'limit',
   ]
   // max: the most expenses one transfer can repay, which the server enforces.
-  static values = { total: String, max: { type: Number, default: 25 } }
+  static values = { total: String, max: { type: Number, default: 15 } }
 
   initialize() {
     this.transactions = []
@@ -53,6 +53,7 @@ export default class extends Controller {
         tr.classList.toggle('muted', Boolean(transaction.pending))
         const memo = row.querySelector('[data-memo]')
         memo.textContent = transaction.memo
+        memo.title = transaction.memo
         row.querySelector('[data-date]').textContent = transaction.date
         const input = row.querySelector('[data-amount]')
         input.value = transaction.amount
@@ -75,16 +76,18 @@ export default class extends Controller {
 
   setAmount({ target }) {
     if (this.cents(target.value) < 0) target.value = ''
-    this.updateAmount(target)
+    this.updateAmount(target, { typing: true })
   }
 
+  // Once done: a blank or zero amount is kept, with an error asking for an
+  // amount (see validateRow), rather than quietly becoming everything left.
   settleAmount({ target }) {
     const cents = this.cents(target.value)
-    target.value = cents > 0 ? (cents / 100).toFixed(2) : target.max
+    if (cents > 0) target.value = (cents / 100).toFixed(2)
     this.updateAmount(target)
   }
 
-  updateAmount(input) {
+  updateAmount(input, { typing = false } = {}) {
     const { id } = input.dataset
     this.transactions = this.transactions.map(transaction =>
       transaction.id === id
@@ -92,7 +95,8 @@ export default class extends Controller {
         : transaction
     )
     const transaction = this.transactions.find(t => t.id === id)
-    if (transaction) this.validateRow(input.closest('tr'), transaction)
+    if (transaction)
+      this.validateRow(input.closest('tr'), transaction, { typing })
     this.updateForm()
     this.dispatch('set', { detail: this.transactions })
   }
@@ -115,15 +119,17 @@ export default class extends Controller {
     )?.focus()
   }
 
-  validateRow(row, transaction) {
+  validateRow(row, transaction, { typing = false } = {}) {
     const input = row.querySelector('[data-amount]')
     const error = row.querySelector('[data-amount-error]')
     const amount = this.cents(transaction.amount)
     const max = this.cents(transaction.max)
+    // A blank or zero amount is only an error once typing is done.
     let message = ''
-    if (amount > max) {
+    if (amount > max)
       message = `Can't exceed ${this.format(max)} left to repay.`
-    }
+    else if (!typing && amount <= 0)
+      message = 'Enter an amount, or remove this expense.'
     input.setCustomValidity(message)
     error.textContent = message
     error.hidden = !message
@@ -150,10 +156,15 @@ export default class extends Controller {
       (sum, transaction) => sum + this.cents(transaction.amount),
       0
     )
-    const hasInvalidAmount = transactions.some(transaction => {
-      const amount = this.cents(transaction.amount)
-      return amount <= 0 || amount > this.cents(transaction.max)
-    })
+    const hasBlankAmount = transactions.some(
+      transaction => this.cents(transaction.amount) <= 0
+    )
+    const hasInvalidAmount =
+      hasBlankAmount ||
+      transactions.some(
+        transaction =>
+          this.cents(transaction.amount) > this.cents(transaction.max)
+      )
     const ready =
       transactions.length > 0 &&
       !hasInvalidAmount &&
@@ -166,6 +177,9 @@ export default class extends Controller {
     const remainder = total - picked
     if (!count) {
       this.statusTarget.textContent = `Pick expenses totaling up to ${this.format(total)}.`
+    } else if (hasBlankAmount) {
+      this.statusTarget.textContent =
+        'Enter an amount for each expense, or remove it.'
     } else if (hasInvalidAmount) {
       this.statusTarget.textContent =
         "Enter an amount up to what's left to repay on each expense."
@@ -181,7 +195,9 @@ export default class extends Controller {
       this.statusTarget.textContent = `Puts all ${this.format(total)} toward ${transactions[0].memo}`
     }
 
-    if (count === 1 && remainder === 0) {
+    if (!ready) {
+      delete this.formTarget.dataset.turboConfirm
+    } else if (count === 1 && remainder === 0) {
       this.formTarget.dataset.turboConfirm = `Mark this transfer as repaying "${transactions[0].memo}"? Both sides of the transfer will take that expense's category, and it won't count as income or spending. This can't be undone.`
     } else {
       const expenses = `${count} expense${count === 1 ? '' : 's'}`

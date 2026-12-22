@@ -134,22 +134,38 @@ RSpec.describe RepaymentService::Split do
       expect(balances).to eq(before)
     end
 
-    it "registers every ledger item before the split's database transaction commits, leaving nothing for after" do
+    it "commits every ledger item complete: mapped once, linked to its transfer, and settled, with nothing left for after" do
       outside = ActiveRecord::Base.connection.open_transactions
       depths = []
       allow_any_instance_of(Ledger::Item).to receive(:map!).and_wrap_original do |original, *args|
         depths << ActiveRecord::Base.connection.open_transactions
         original.call(*args)
       end
+      # What the items look like in the database before the transaction commits.
+      items = -> { Ledger::Item.where(linked_object_type: ["Disbursement::Outgoing", "Disbursement::Incoming"]).where.not(id: [income, outgoing].map { |original| original.ledger_item.id }).order(:id) }
+      state = -> { items.call.map { |item| [item.id, item.linked_object_type, item.linked_object_id, item.status, item.amount_cents, item.cpt_count, item.primary_ledger&.id] } }
+      at_commit = nil
+      allow_any_instance_of(described_class).to receive(:assign_ledger_items!).and_wrap_original do |original, *args|
+        original.call(*args)
+        expect(ActiveRecord::Base.connection.open_transactions).to be > outside
+        at_commit = state.call
+      end
 
       result = split({ pizza => "100.00" })
 
-      expect(depths).not_to be_empty
+      # One mapping per item, all before the commit.
+      expect(depths.size).to eq(6)
       expect(depths).to all(be > outside)
-      sides = result.disbursements.flat_map { |d| [d.outgoing_disbursement, d.incoming_disbursement] }
-      expect(sides.map { |side| side.ledger_item.canonical_pending_transactions.count }).to all(eq(1))
-      expect(sides.map { |side| side.ledger_item.amount_cents }).to eq(result.disbursements.flat_map { |d| [-d.amount, d.amount] })
-      expect(sides.map { |side| side.ledger_item.status }).to all(eq("settled"))
+
+      sides = result.disbursements.order(:id).flat_map { |d| [d.outgoing_disbursement, d.incoming_disbursement] }
+      expect(at_commit.size).to eq(6)
+      expect(at_commit).to match_array(sides.map do |side|
+        transfer = side.disbursement
+        outgoing = side.is_a?(Disbursement::Outgoing)
+        [side.ledger_item.id, side.class.name, transfer.id, "settled", outgoing ? -transfer.amount : transfer.amount, 1, (outgoing ? transfer.source_event : transfer.destination_event).ledger.id]
+      end)
+      # The hooks that follow the commit changed nothing.
+      expect(state.call).to eq(at_commit)
     end
 
     it "leaves both organizations where they were while pending, in transit, and once deposited" do
@@ -202,10 +218,10 @@ RSpec.describe RepaymentService::Split do
     it "creates nothing when a ledger item can't be registered" do
       before = nothing_created
       calls = 0
-      allow_any_instance_of(CanonicalPendingTransaction).to receive(:assign_ledger_item!).and_wrap_original do |original, *args|
+      allow_any_instance_of(CanonicalPendingTransaction).to receive(:assign_ledger_item!).and_wrap_original do |original, **options|
         raise "The ledger is unavailable." if (calls += 1) == 4
 
-        original.call(*args)
+        original.call(**options)
       end
 
       expect { split }.to raise_error(RuntimeError, "The ledger is unavailable.")
@@ -258,11 +274,11 @@ RSpec.describe RepaymentService::Split do
     end
 
     it "is capped" do
-      expect { split_keys(amounts_for(described_class::MAX_EXPENSES + 1)) }.to raise_error(described_class::UserError, "You can repay up to 25 expenses at a time.")
+      expect { split_keys(amounts_for(described_class::MAX_EXPENSES + 1)) }.to raise_error(described_class::UserError, "You can repay up to 15 expenses at a time.")
     end
 
     it "is checked before the expenses are looked up, however many are sent" do
-      expect { split_keys(amounts_for(1_001)) }.to raise_error(described_class::UserError, "You can repay up to 25 expenses at a time.")
+      expect { split_keys(amounts_for(1_001)) }.to raise_error(described_class::UserError, "You can repay up to 15 expenses at a time.")
     end
 
     it "allows as many as the cap" do
@@ -270,8 +286,8 @@ RSpec.describe RepaymentService::Split do
 
       result = split(expenses.index_with { "5.00" })
 
-      expect(result.repayments.size).to eq(25)
-      expect(result.remainder.amount).to eq(25_00)
+      expect(result.repayments.size).to eq(15)
+      expect(result.remainder.amount).to eq(75_00)
     end
   end
 
@@ -341,10 +357,19 @@ RSpec.describe RepaymentService::Split do
       expect(Disbursement.where.not(repayment_split_id: nil)).to be_empty
     end
 
-    it "doesn't report some other duplicate as an already-split transfer" do
-      allow(Repayment::Split).to receive(:create!).and_raise(ActiveRecord::RecordNotUnique, 'duplicate key value violates unique constraint "index_transaction_categories_on_slug"')
+    it "asks to try again, without calling it already split, when some other duplicate gets in the way partway" do
+      before = nothing_created
+      calls = 0
+      allow(DisbursementService::Create).to receive(:new).and_wrap_original do |original, **options|
+        original.call(**options).tap do |service|
+          next unless (calls += 1) == 2
 
-      expect { split }.to raise_error(ActiveRecord::RecordNotUnique, /index_transaction_categories_on_slug/)
+          allow(service).to receive(:run).and_raise(ActiveRecord::RecordNotUnique, 'duplicate key value violates unique constraint "index_transaction_categories_on_slug"')
+        end
+      end
+
+      expect { split }.to raise_error(described_class::UserError, "Something changed while marking this as a repayment. Please try again.")
+      expect(nothing_created).to eq(before)
     end
   end
 

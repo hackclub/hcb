@@ -22,7 +22,7 @@ module RepaymentService
     ACTIVE_SPLIT_INDEX = "index_repayment_splits_on_original_disbursement_id_active"
 
     # Each expense adds a transfer, all created in one request.
-    MAX_EXPENSES = 25
+    MAX_EXPENSES = 15
 
     # amounts_by_hashid: each expense's hashid => the amount it was repaid, as
     # typed in the picker ("12.50"). Together they must not exceed the transfer.
@@ -58,7 +58,7 @@ module RepaymentService
         split = Repayment::Split.create!(original_disbursement: transfer, requested_by: @created_by)
         pending_transactions = []
         pending_transactions.concat create_transfer!(split, source: transfer.destination_event, destination: transfer.source_event, cents: transfer.amount,
-                                name: "Reversing #{transfer.name}", transfer_type: "transfer", category_assignment_strategy: "automatic")
+                                                            name: "Reversing #{transfer.name}", transfer_type: "transfer", category_assignment_strategy: "automatic")
         expenses.each do |expense|
           pending_transactions.concat create_transfer!(split, source: transfer.source_event, destination: transfer.destination_event, cents: amounts[expense.id],
                                                               name: "Repaying #{expense.memo}", transfer_type: "repayment", repaid_ledger_item_id: expense.id)
@@ -73,10 +73,11 @@ module RepaymentService
         split
       end
     rescue ActiveRecord::RecordNotUnique => e
-      # Only the one-active-split-per-transfer index means this.
-      raise unless e.message.include?(ACTIVE_SPLIT_INDEX)
+      # Only the one-active-split-per-transfer index means it was split;
+      # anything else is some other request getting there first.
+      raise UserError, "This transfer has already been split into repayments." if e.message.include?(ACTIVE_SPLIT_INDEX)
 
-      raise UserError, "This transfer has already been split into repayments."
+      raise UserError, "Something changed while marking this as a repayment. Please try again."
     rescue ActiveRecord::RecordInvalid => e
       raise UserError, e.record&.errors&.full_messages&.to_sentence.presence || e.message
     rescue DisbursementService::Create::UserError => e
@@ -149,9 +150,19 @@ module RepaymentService
     # would include the money coming back to it without the money going out
     # again. Assigning the items here commits them all together. Money out goes
     # first so that no step along the way puts a balance above where it started.
+    #
+    # Each item is also linked to its transfer and mapped onto its ledger here,
+    # rather than by the hooks that follow a commit, so it's committed complete.
+    # Otherwise each item would be mapped three times: when created (still
+    # empty), here, and again just before the commit because assigning it
+    # touches it.
     def assign_ledger_items!(pending_transactions)
       outgoing, incoming = pending_transactions.partition { |cpt| cpt.amount_cents.negative? }
-      (outgoing + incoming).each(&:assign_ledger_item!)
+      (outgoing + incoming).each do |pending_transaction|
+        Ledger::Item.no_touching { pending_transaction.assign_ledger_item!(map_on_create: false) }
+        pending_transaction.ledger_item.assign_linked_object!
+        pending_transaction.ledger_item.map!
+      end
     end
 
   end

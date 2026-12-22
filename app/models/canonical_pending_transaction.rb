@@ -460,13 +460,14 @@ class CanonicalPendingTransaction < ApplicationRecord
   # and so in a balance. That normally happens once the transaction has been
   # committed (see assign_ledger_item). Calling this inside a database
   # transaction instead commits the item together with everything else in it,
-  # for transactions that only add up when they're counted together.
-  def assign_ledger_item!
+  # for transactions that only add up when they're counted together. A caller
+  # that maps the item itself afterwards passes map_on_create: false.
+  def assign_ledger_item!(map_on_create: true)
     return if ledger_item.present?
 
     reload_local_hcb_code
     ActiveRecord::Base.transaction do
-      li = calculated_ledger_item || create_ledger_item!(memo:, amount_cents: 0, datetime:, short_code: local_hcb_code.short_code, hcb_code: local_hcb_code)
+      li = calculated_ledger_item || create_ledger_item!(memo:, amount_cents: 0, datetime:, short_code: local_hcb_code.short_code, hcb_code: local_hcb_code, skip_map_on_create: !map_on_create)
       update!(ledger_item: li)
     end
   end
