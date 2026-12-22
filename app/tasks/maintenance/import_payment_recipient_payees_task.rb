@@ -208,9 +208,11 @@ module Maintenance
     # later). Only when the name on every transfer the event sent to the email
     # confirms the one candidate: a link can't be changed, so anything less
     # certain (several candidates, a business paid under a person's name,
-    # transfers sent under different names, a user with no name yet) is left
-    # for an admin to link from the "Needs tax link" queue on
-    # /admin/legal_entities.
+    # transfers sent under different names) is left for an admin to link from
+    # the "Needs tax link" queue on /admin/legal_entities. A recipient whose
+    # only entity is a personal one with no name (often an account created
+    # here) gives an admin nothing to confirm, so it's left out of the queue
+    # and the recipient chooses when they're next paid.
     #
     # The names come from the sent transfers themselves, not the saved
     # recipient: every new transfer overwrites the recipient's name and email,

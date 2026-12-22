@@ -104,12 +104,41 @@ RSpec.describe "Admin::LegalEntities", type: :request do
     before { corporation }
 
     describe "GET /admin/legal_entities?needs_tax_link=1" do
-      it "keeps a recipient with one unbanned legal entity, and one with none at all" do
+      it "keeps a recipient with one unbanned legal entity" do
         personal.update!(banned_reason: "fraud")
-        expect(LegalEntity.needs_tax_link).to contain_exactly(imported)
 
-        imported_payee.update!(email: "nobody-yet@example.com")
         expect(LegalEntity.needs_tax_link).to contain_exactly(imported)
+      end
+
+      it "leaves out a recipient with no HCB account, and one whose legal entities are all banned" do
+        imported_payee.update!(email: "nobody-yet@example.com")
+        expect(LegalEntity.needs_tax_link).to be_empty
+
+        imported_payee.update!(email: recipient.email)
+        [personal, corporation].each { |le| le.update!(banned_reason: "fraud") }
+        expect(LegalEntity.needs_tax_link).to be_empty
+      end
+
+      # An account the import created has only that, and nothing for an admin
+      # to check the link against. The recipient chooses when they're paid.
+      it "leaves out a recipient whose only candidate is a personal legal entity with no name" do
+        corporation.archive!
+        personal.update_columns(name: " ")
+
+        expect(LegalEntity.needs_tax_link).to be_empty
+      end
+
+      it "keeps a recipient with a nameless personal legal entity and a business" do
+        personal.update_columns(name: nil)
+
+        expect(LegalEntity.needs_tax_link).to contain_exactly(imported)
+      end
+
+      it "leaves out a recipient whose only confirmable candidate is banned" do
+        personal.update_columns(name: nil)
+        corporation.update!(banned_reason: "fraud")
+
+        expect(LegalEntity.needs_tax_link).to be_empty
       end
 
       it "leaves out a managed entity that's banned itself, since it can't be linked" do

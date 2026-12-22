@@ -761,7 +761,7 @@ RSpec.describe Maintenance::ImportPaymentRecipientPayeesTask, type: :model do
   end
 
   describe "a recipient with no HCB account" do
-    it "creates their account and leaves the managed entity for an admin, since there's no name to confirm" do
+    it "creates their account and leaves the managed entity unlinked, and out of the admin queue, since there's no name to confirm" do
       paid_ach
 
       expect { run_task }.to change(User, :count).by(1)
@@ -769,7 +769,7 @@ RSpec.describe Maintenance::ImportPaymentRecipientPayeesTask, type: :model do
       user = User.find_by!(email: "orpheus@hackclub.com")
       expect(user.personal_legal_entity).to be_present
       expect(legal_entity.tax_legal_entity).to be_nil
-      expect(LegalEntity.needs_tax_link).to contain_exactly(legal_entity)
+      expect(LegalEntity.needs_tax_link).to be_empty
     end
 
     it "keeps the payee when the account can't be created" do

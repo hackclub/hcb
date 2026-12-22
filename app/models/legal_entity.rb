@@ -84,18 +84,29 @@ class LegalEntity < ApplicationRecord
   # Imported managed entities the import couldn't link with certainty, for an
   # admin to link. See Maintenance::ImportPaymentRecipientPayeesTask. Leaves
   # out those that are banned themselves, which can't be linked, and those
-  # whose recipient's legal entities are all banned, since there's nothing an
-  # admin can link them to. The bans are checked in Ruby, a few queries per
-  # unlinked entity, so #tin_banned? stays the only definition of a ban.
+  # with no candidate an admin could confirm (see #confirmable_tax_link?):
+  # the recipient is asked to choose when they're next paid instead. That's
+  # most recipients who had no HCB account, whose only entity is the nameless
+  # personal one the import created.
+  #
+  # Recipients with nothing confirmable are mostly ruled out in SQL. The bans
+  # are then checked in Ruby, a few queries per entity left, so #tin_banned?
+  # stays the only definition of a ban.
   def self.needs_tax_link
     # Called on a relation (the admin page's other filters), this runs inside
     # that relation's scope, and so would every LegalEntity query the ban
     # checks make: a recipient's own banned entity isn't "managed", say. So
     # the entities are found outside it, and then narrow whatever was asked for.
     linkable_ids = unscoped do
+      # Unbanned or not, in SQL: a superset of what #confirmable_tax_link? accepts.
+      confirmable = where(archived_at: nil, managing_event_id: nil)
+                    .where("legal_entities.entity_type IS DISTINCT FROM 'person' OR btrim(legal_entities.name) <> ''")
+      recipients = User.where(id: LegalEntityUser.where(legal_entity_id: confirmable.select(:id)).select(:user_id))
+
       unlinked = managed.not_archived.where(tax_legal_entity_id: nil)
                         .where(id: Payee.where.not(imported_at: nil).select(:legal_entity_id))
-      unlinked.reject { |le| le.tin_banned? || le.managed_recipient_banned? }.map(&:id)
+                        .where(id: Payee.where(email: recipients.select(:email)).select(:legal_entity_id))
+      unlinked.reject { |le| le.tin_banned? || le.tax_link_candidates.none?(&:confirmable_tax_link?) }.map(&:id)
     end
 
     where(id: linkable_ids)
@@ -188,6 +199,13 @@ class LegalEntity < ApplicationRecord
   # them preloaded, to share one load with #managed_recipient_banned?.
   def tax_link_candidates(recipient_les = managed_recipient_legal_entities.to_a)
     recipient_les.reject(&:tin_banned?)
+  end
+
+  # Whether, as a tax link candidate, an admin has something to check it
+  # against: a business, or a person with a name. A personal entity with no
+  # name belongs to an account the recipient never set up.
+  def confirmable_tax_link?
+    !person? || name.present?
   end
 
   # Whether the recipient has legal entities of their own and every one is
