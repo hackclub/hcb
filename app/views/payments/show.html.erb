@@ -1,6 +1,6 @@
 <% title "Payment of #{render_money @payment.amount}" %>
 <% page_sm %>
-<%= render "events/nav", selected: :payments if policy(@event).show? %>
+<%= render "events/nav", selected: :payments if allowed_to?(:show?, @event) %>
 
 <%= turbo_frame_tag "payment_#{@payment.id}", target: "_top" do %>
   <article class="hcb-code">
@@ -87,8 +87,8 @@
 
     <% if @payment.may_mark_canceled? %>
       <div class="card__banner card__darker border-top overflow-hidden flex items-center g2">
-        <% cancel_button = button_to "Cancel payment", cancel_payment_path(@payment), class: "btn bg-error #{"disabled" unless policy(@payment).cancel?}" %>
-        <% if policy(@payment).cancel? %>
+        <% cancel_button = button_to "Cancel payment", cancel_payment_path(@payment), class: "btn bg-error #{"disabled" unless allowed_to?(:cancel?, @payment)}" %>
+        <% if allowed_to?(:cancel?, @payment) %>
           <%= cancel_button %>
         <% else %>
           <div class="tooltipped tooltipped--e w-fit" aria-label="Only managers can cancel payments!">

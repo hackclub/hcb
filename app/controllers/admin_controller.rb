@@ -139,6 +139,8 @@ class AdminController < Admin::BaseController
     @csv_export = params[:format] == "csv"
 
     @events = filtered_events
+    return if redirect_to_sole_quick_result(@events) { |event| event_path(event) }
+
     @count = @events.count
 
     respond_to do |format|
@@ -303,6 +305,7 @@ class AdminController < Admin::BaseController
     relation = relation.search_name(@q) if @q
     relation = relation.where(access_level: @access_level) if @access_level.present?
     relation = relation.where.not(locked_at: nil) if @locked
+    return if redirect_to_sole_quick_result(relation) { |user| admin_user_path(user) }
 
     @count = relation.count
 
@@ -323,9 +326,12 @@ class AdminController < Admin::BaseController
 
     @q = params[:q].presence
 
-    @cards = StripeCard.includes(:event, :card_grant, stripe_cardholder: :user).page(@page).per(@per).order("stripe_cards.created_at desc")
+    @cards = StripeCard.includes(:event, :card_grant, stripe_cardholder: :user).order("stripe_cards.created_at desc")
 
     @cards = @cards.joins(stripe_cardholder: :user).where("users.full_name ILIKE :query OR users.email ILIKE :query OR stripe_cards.last4 ILIKE :query", query: "%#{User.sanitize_sql_like(@q)}%") if @q
+    return if redirect_to_sole_quick_result(@cards) { |card| stripe_card_path(card) }
+
+    @cards = @cards.page(@page).per(@per)
   end
 
   def bank_accounts
@@ -768,7 +774,7 @@ class AdminController < Admin::BaseController
   def ach_reject
     ach_transfer = AchTransfer.find(params[:id])
     ach_transfer.mark_rejected!(current_user)
-    ach_transfer.local_hcb_code.comments.create(content: params[:comment], user: current_user, action: :rejected_transfer) if params[:comment]
+    ach_transfer.ledger_item.comments.create(content: params[:comment], user: current_user, action: :rejected_transfer) if params[:comment]
 
     redirect_after_review ach_start_approval_admin_path(ach_transfer), flash: { success: "Success" }
   rescue => e
@@ -783,7 +789,7 @@ class AdminController < Admin::BaseController
 
   def disbursement_approve
     disbursement = Disbursement.find(params[:id])
-    authorize disbursement, :approve?
+    authorize! disbursement, to: :approve?
     return unless enforce_sudo_mode
 
     disbursement.approve_by_admin(current_user)
@@ -798,11 +804,12 @@ class AdminController < Admin::BaseController
 
   def disbursement_reject
     disbursement = Disbursement.find(params[:id])
-    authorize disbursement, :reject?
+    authorize! disbursement, to: :reject?
 
     disbursement.mark_rejected!(current_user)
 
-    disbursement.local_hcb_code.comments.create(content: params[:comment], user: current_user, action: :rejected_transfer) if params[:comment]
+    hcb_code = disbursement.local_hcb_code
+    (hcb_code.ledger_item || hcb_code).comments.create(content: params[:comment], user: current_user, action: :rejected_transfer) if params[:comment]
 
     redirect_after_review disbursement_process_admin_path(disbursement), flash: { success: "Success" }
   rescue Authz::NotAuthorized
@@ -1376,10 +1383,12 @@ class AdminController < Admin::BaseController
   end
 
   def set_event
-    @canonical_transaction = ::CanonicalTransactionService::SetEvent.new(canonical_transaction_id: params[:id], event_id: params[:event_id], user: current_user).run
+    ActiveRecord::Base.transaction do
+      @canonical_transaction = ::CanonicalTransactionService::SetEvent.new(canonical_transaction_id: params[:id], event_id: params[:event_id], user: current_user).run
 
-    safely do
-      ledger = Ledger.find_or_create_by!(primary: true, event_id: params[:event_id])
+      # No organization picked means unmap: a nil ledger removes the primary mapping.
+      event = Event.find_by(id: params[:event_id])
+      ledger = Ledger.find_or_create_by!(primary: true, event:) if event
 
       Ledger::Mapping.map_primary!(ledger:, ledger_item: @canonical_transaction.ledger_item, mapped_by: current_user)
     end
@@ -1401,11 +1410,10 @@ class AdminController < Admin::BaseController
             user: current_user
           ).run
 
-          safely do
-            ledger = Ledger.find_or_create_by!(primary: true, event_id: params[:event_id])
+          event = Event.find_by(id: params[:event_id])
+          ledger = Ledger.find_or_create_by!(primary: true, event:) if event
 
-            Ledger::Mapping.map_primary!(ledger:, ledger_item: @canonical_transaction.ledger_item, mapped_by: current_user)
-          end
+          Ledger::Mapping.map_primary!(ledger:, ledger_item: @canonical_transaction.ledger_item, mapped_by: current_user)
         rescue => e
           return redirect_to ledger_admin_index_path, flash: { error: e.message }
         end
@@ -1607,6 +1615,7 @@ class AdminController < Admin::BaseController
         "receipts.extracted_merchant_name ILIKE :pattern",
         "receipts.extracted_merchant_url ILIKE :pattern",
         "receipts.extracted_merchant_zip_code ILIKE :pattern",
+        "receipts.extracted_invoice_number ILIKE :pattern",
         "receipts.suggested_memo ILIKE :pattern",
       ]
 
@@ -1790,10 +1799,25 @@ class AdminController < Admin::BaseController
 
   private
 
+  # A search opened from outside HCB (e.g. a browser search engine pointed at
+  # /admin/users?q=%s&quick=true) wants the record, not the list: when it finds
+  # exactly one, go straight to it.
+  def redirect_to_sole_quick_result(relation)
+    return false unless params[:quick] == "true" && params[:q].present? && request.format.html?
+
+    results = relation.first(2)
+    return false unless results.one?
+
+    redirect_to yield(results.first)
+    true
+  end
+
   # In the redesign a transaction is mapped from a popover over the ledger (or
   # whichever list opened it), so go back to that list, ready for the next
-  # one, instead of leaving it for the full process page. Without the redesign,
-  # or when mapping from the process page itself, stay on the process page.
+  # one, instead of leaving it for the full process page. The toast links to
+  # that page, since the list (unmapped by default) drops the row. Without the
+  # redesign, or when mapping from the process page itself, stay on the process
+  # page.
   def redirect_after_mapping(canonical_transaction, error: nil)
     flash[:error] = error if error
 
@@ -1806,6 +1830,8 @@ class AdminController < Admin::BaseController
     list.query = Rack::Utils.build_query(Rack::Utils.parse_query(list.query).except("popover")).presence
     event = canonical_transaction.event
     flash[:success] = event ? "Mapped transaction ##{canonical_transaction.id} to #{event.name}." : "Unmapped transaction ##{canonical_transaction.id}."
+    # Once mapped, lead to the transaction on the organization's dashboard.
+    flash[:success_link] = event ? hcb_code_path(canonical_transaction.local_hcb_code) : process_path
     redirect_to list.to_s
   end
 

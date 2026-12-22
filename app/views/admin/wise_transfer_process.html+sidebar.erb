@@ -13,7 +13,7 @@
     <% transaction_popover = admin_popover_data_for(transfer) %>
     <%= link_to ledger_item_path(transfer.ledger_item), class: "btn btn-small bg-muted flex-shrink-0", target: ("_blank" if transaction_popover.empty?), data: transaction_popover do %>
       <%= inline_icon "payment-transfer" %>
-      Transaction (<%= pluralize(hcb_code.comments.count, "comment") %>)
+      Transaction (<%= pluralize(hcb_code.all_comments.count, "comment") %>)
     <% end %>
   <% end %>
 
@@ -46,6 +46,9 @@
         <% if approver.present? %>
           <%= render "admin/review_fact", label: "Approved by", value: user_mention(approver) %>
         <% end %>
+        <% if (invoice_approver = admin_invoice_approver(transfer)) %>
+          <%= render "admin/review_fact", label: "Invoice approved by", value: user_mention(invoice_approver) %>
+        <% end %>
         <% if transfer.wise_id.present? %>
           <%= render "admin/review_fact", label: "Wise ID", value: link_to(transfer.wise_id, transfer.wise_url, target: "_blank"), copy: transfer.wise_id %>
         <% end %>
@@ -60,11 +63,11 @@
       <div class="details m0">
         <% payee = transfer.recipient_name %>
         <% payee = safe_join([payee, link_to("view on Wise", transfer.wise_recipient_url, target: "_blank")], " · ") if transfer.wise_recipient_url %>
-        <%= render "admin/review_fact", label: "Payee", value: payee, copy: transfer.recipient_name %>
-        <%= render "admin/review_fact", label: "Email", value: transfer.recipient_email, copy: transfer.recipient_email %>
+        <%= render "admin/review_fact", label: "Payee", value: payee, copy: transfer.recipient_name, fs_exclude: true %>
+        <%= render "admin/review_fact", label: "Email", value: transfer.recipient_email, copy: transfer.recipient_email, fs_exclude: true %>
 
         <% address = admin_recipient_address(transfer) %>
-        <%= render "admin/review_fact", label: "Address", value: address, copy: address %>
+        <%= render "admin/review_fact", label: "Address", value: address, copy: address, fs_exclude: true %>
 
         <% WiseTransfer.recipient_information_accessors&.each do |key| %>
           <% value = transfer.recipient_information[key].presence || transfer.read_attribute(key.to_sym).presence %>
@@ -108,6 +111,7 @@
           <div class="field">
             <%= form.label :wise_recipient_id, "Wise recipient ID" %>
             <%= form.text_field :wise_recipient_id,
+                  class: "fs-exclude",
                   placeholder: "https://wise.com/recipients/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
                   data: { controller: "strip-prefix", action: "paste->strip-prefix#paste", strip_prefix_prefix_value: "https://wise.com/recipients/" } %>
           </div>

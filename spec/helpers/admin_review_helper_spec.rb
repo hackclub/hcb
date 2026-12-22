@@ -38,6 +38,33 @@ RSpec.describe AdminReviewHelper, type: :helper do
     end
   end
 
+  describe "#admin_invoice_approver" do
+    let(:manager) { User.new(full_name: "Manager") }
+
+    def payout_paying(invoice)
+      transfer = AchTransfer.new
+      allow(transfer).to receive(:payment).and_return(invoice && Payment.new(payroll_invoice: invoice))
+      transfer
+    end
+
+    it "returns the manager who approved the invoice the payout pays" do
+      invoice = Payroll::Invoice.new(aasm_state: "approved", reviewed_by: manager)
+
+      expect(helper.admin_invoice_approver(payout_paying(invoice))).to eq(manager)
+    end
+
+    it "returns nil when the invoice isn't approved" do
+      invoice = Payroll::Invoice.new(aasm_state: "rejected", reviewed_by: manager)
+
+      expect(helper.admin_invoice_approver(payout_paying(invoice))).to be_nil
+    end
+
+    it "returns nil when the payout pays no invoice" do
+      expect(helper.admin_invoice_approver(payout_paying(nil))).to be_nil
+      expect(helper.admin_invoice_approver(AchTransfer.new)).to be_nil
+    end
+  end
+
   describe "#admin_recipient_address" do
     it "joins the address parts that are present" do
       wire = Wire.new(address_line1: "123 Main St", address_line2: "", address_city: "Berlin", address_state: "Berlin", address_postal_code: "10115", recipient_country: :DE)

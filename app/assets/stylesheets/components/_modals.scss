@@ -194,6 +194,12 @@
     border-bottom: 0.5px solid rgba(48, 48, 48, 0.125);
   }
 
+  // Menus opened from inside a modal (see openFloating in floating.js) are
+  // appended to the dialog itself, so they'd sit under its sticky footer.
+  > .menu__content {
+    z-index: 1013;
+  }
+
   &:not(.modal--popover) > footer,
   &:not(.modal--popover) > * > footer {
     background-color: $white;
@@ -298,6 +304,18 @@
 
     header:has(&) h2 {
       padding-right: 112px;
+    }
+  }
+}
+
+.modal__external.modal__external--copy {
+  transform: translateX(-71px);
+
+  @media screen and (max-width: 32em) {
+    transform: translateX(-36px);
+
+    header:has(&) h2 {
+      padding-right: 152px;
     }
   }
 }

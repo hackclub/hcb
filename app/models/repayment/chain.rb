@@ -24,7 +24,7 @@ class Repayment
 
     # Repayments that paid this item back.
     def self.repayments_of(item)
-      Repayment.not_failed.where(id: item.repayment_allocations.select(:repayment_id))
+      Repayment.not_failed.where(ledger_item_id: item.id)
     end
 
     # Repayments this item paid for: as the money in marked as a repayment, or
@@ -96,7 +96,7 @@ class Repayment
     end
 
     def members_of(repayment)
-      members = repayment.repaid_ledger_items.to_a
+      members = [repayment.repaid_ledger_item].compact
       members << repayment.repaying_ledger_item if repayment.repaying_ledger_item
       transfer = repayment.disbursement || repayment.repaying_transfer
       members.concat(Ledger::Item.where(linked_object_type: TRANSFER_SIDES, linked_object_id: transfer.id).to_a) if transfer

@@ -6,7 +6,7 @@
 
   <%= link_to ledger_item_path(@ach_transfer.ledger_item), class: "btn btn-small bg-muted flex-shrink-0", target: "_blank" do %>
     <%= inline_icon "payment-transfer" %>
-    View transaction (<%= pluralize(@ach_transfer.local_hcb_code.comments.count, "comment") %>)
+    View transaction (<%= pluralize(@ach_transfer.local_hcb_code.all_comments.count, "comment") %>)
   <% end %>
 
   <div class="flex-grow"></div>
@@ -63,7 +63,7 @@
               </td>
             </tr>
           <% end %>
-          <tr>
+          <tr class="fs-exclude">
             <td style="text-align: right;">Payee Name</td>
             <td><%= @ach_transfer.recipient_name %></td>
             <td>
@@ -73,7 +73,7 @@
             </td>
           </tr>
           <% if @ach_transfer.recipient_tel.present? %>
-            <tr>
+            <tr class="fs-exclude">
               <td style="text-align: right;">Payee Phone Number</td>
               <td><%= @ach_transfer.recipient_tel %></td>
               <td>
@@ -101,11 +101,11 @@
               <td><%= @ach_transfer.invoiced_at.strftime("%B %-d, %Y") %></td>
             </tr>
           <% end %>
-          <tr>
+          <tr class="fs-exclude">
             <td style="text-align: right;">Bank Name:</td>
             <td><%= @ach_transfer.bank_name %></td>
           </tr>
-          <% if policy(@ach_transfer).view_account_routing_numbers? %>
+          <% if allowed_to?(:view_account_routing_numbers?, @ach_transfer) %>
             <tr class="fs-exclude">
               <td style="text-align: right;">Account Number:</td>
               <td><%= @ach_transfer.account_number %></td>
@@ -144,7 +144,7 @@
             </td>
           </tr>
           <% if @ach_transfer.employee_payment.present? %>
-            <tr>
+            <tr class="fs-exclude">
               <td style="text-align: right;">Employee:</td>
               <td><%= @ach_transfer.employee_payment.employee.user.full_name %></td>
             </tr>
@@ -176,8 +176,6 @@
 
   <div>
     <h3>Process</h3>
-
-    <%= render "governance/admin/transfer/approval_attempts/history", transfer: @ach_transfer %>
 
     <% if @ach_transfer.pending? %>
       <fieldset class="px-6 py-3">
@@ -247,5 +245,10 @@
       </p>
     <% end %>
 
+    <% if (invoice_approver = admin_invoice_approver(@ach_transfer)) %>
+      <p>Invoice approved by <%= user_mention invoice_approver %></p>
+    <% end %>
+
+    <%= render "governance/admin/transfer/approval_attempts/history", transfer: @ach_transfer %>
   </div>
 </div>
