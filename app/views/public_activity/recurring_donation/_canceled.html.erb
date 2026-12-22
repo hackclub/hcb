@@ -1,0 +1,9 @@
+<%# locals: (activity:, p:, current_user: nil, **) %>
+
+<% current_user ||= p[:current_user] %>
+<% recurring_donation = activity.trackable %>
+<% event = recurring_donation.event %>
+
+<%= render layout: "/public_activity/common", locals: { activity:, current_user:, icon: "support", color: "purple", hide_owner: true, url: event_donation_overview_path(event) } do %>
+  <%= recurring_donation.name(show_anonymous: current_user&.events&.include?(event)) %>'s monthly donation of <%= render_money recurring_donation.amount %> to <%= link_to event.name, event %> was canceled
+<% end %>

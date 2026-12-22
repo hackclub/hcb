@@ -884,7 +884,7 @@ RSpec.describe Reimbursement::ReportsController do
 
       expect(response).to redirect_to(reimbursement_report_path(report))
       expect(report.reload.currency).to eq("GBP")
-      expect(flash[:success]).to eq("Report successfully updated to GBP.")
+      expect(flash[:success]).to eq("Report updated to GBP.")
     end
   end
 
