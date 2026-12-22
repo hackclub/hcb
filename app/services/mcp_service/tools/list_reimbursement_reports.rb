@@ -18,8 +18,9 @@ module McpService
         mine and to_review cover all organizations, or only organization_id when it's given.
         A report moves through these statuses: draft (being written), submitted (waiting for the organization's review),
         reimbursement_requested (approved by the organization, waiting for HCB's review), reimbursement_approved
-        (approved by HCB), reimbursed (paid out), rejected, and reversed (a payout that was sent back).
-        status_label is how HCB shows the status. Amounts are in cents, in the report's currency: amount_cents is
+        (approved by HCB), reimbursed (HCB has started the payout), rejected, and reversed (a payout that was sent back).
+        status_label is how HCB shows the status. A reimbursed report's money has only been sent once its status_label is Reimbursed:
+        In Transit means it hasn't been yet, and ⚠️ Processing that the payout failed. reimbursed_at is when the payout started. Amounts are in cents, in the report's currency: amount_cents is
         the total of the report's expenses, not counting fees, or on a reimbursement_requested, reimbursement_approved
         or reimbursed report, what its approved expenses come to, capped at maximum_amount_cents if there is one and the report is in USD.
         Use get_reimbursement_report for a report's expenses. Page through results with `offset`.
