@@ -60,7 +60,7 @@
       <% if @donation.tax_deductible %>
         <p>
           Please consider this letter an acknowledgment of your <%= "monthly " if @donation.recurring? %>gift of <%= render_money @donation.amount %><%= period %>
-          to <%= @donation.event.name %> (fiscally sponsored by The Hack Foundation).
+          to <%= @donation.event.name %> (fiscally sponsored by Hack Club).
           You can share this with your accountant for tax purposes. Thank you for your generosity.
         </p>
         <p>
@@ -71,7 +71,7 @@
       <% else %>
         <p>
           Please consider this letter a receipt for your <%= "monthly " if @donation.recurring? %>payment of <%= render_money @donation.amount %><%= period %>
-          to <%= @donation.event.name %> (fiscally sponsored by The Hack Foundation). Thank you.
+          to <%= @donation.event.name %> (fiscally sponsored by Hack Club). Thank you.
         </p>
       <% end %>
       <p>
@@ -100,7 +100,7 @@
       By the students, for the students.
     </p>
     <p style="font-size: 10pt; color: #999999; position: fixed; bottom: 0px; width: 100%; white-space: nowrap;">
-      Hack Club is a 501(c)(3) charity. Our nonprofit EIN is 81-2908499.
+      Hack Club is a 501(c)(3) nonprofit. Our EIN is 81-2908499.
     </p>
   </div>
 </body>
