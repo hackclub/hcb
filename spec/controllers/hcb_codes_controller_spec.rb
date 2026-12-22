@@ -441,6 +441,60 @@ RSpec.describe HcbCodesController, type: :controller do
     end
   end
 
+  describe "GET #edit" do
+    let(:event) { create(:event) }
+    let(:other_event) { create(:event) }
+    let(:user) { create(:user) }
+
+    def create_transaction(event:, **)
+      ct = create(:canonical_transaction, amount_cents: -1234, memo: "Test transaction", date: Date.current, **)
+      create(:canonical_event_mapping, event:, canonical_transaction: ct)
+      ct
+    end
+
+    # A transaction on both orgs, whose HcbCode#event is `event`
+    def create_shared_transaction
+      hcb_code = create_transaction(event:).reload.local_hcb_code
+      create_transaction(event: other_event).update_column(:hcb_code, hcb_code.hcb_code) # after mapping, which writes the code
+      hcb_code.update_column(:event_id, event.id)
+
+      shared = HcbCode.find(hcb_code.id)
+      expect(shared.event).to eq(event)
+      expect(shared.events).to contain_exactly(event, other_event)
+      shared
+    end
+
+    before do
+      # Only who sees suggestions is under test, not how they're ranked
+      stub_const("HcbCodeService::SuggestedMemos", Class.new(HcbCodeService::SuggestedMemos) do
+        def initialize(**) = super(**, confidence: 0)
+      end)
+      create_transaction(event:, custom_memo: "Private memo")
+      create_session(user, verified: true)
+    end
+
+    it "suggests memos from the org's other transactions to its members" do
+      create(:organizer_position, user:, event:, role: :member)
+
+      get :edit, params: { id: create_shared_transaction.id }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("<option>Private memo</option>")
+    end
+
+    it "doesn't suggest them to someone who's only on another of the transaction's orgs" do
+      create(:organizer_position, user:, event: other_event, role: :member)
+      hcb_code = create_shared_transaction
+      Receipt.insert!({ receiptable_type: "Ledger::Item", receiptable_id: hcb_code.ledger_item.id, suggested_memo: "Memo from the receipt", created_at: Time.current, updated_at: Time.current }) # skips needing a file
+
+      get :edit, params: { id: hcb_code.id }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include("Private memo")
+      expect(response.body).to include("<option>Memo from the receipt</option>")
+    end
+  end
+
   describe "GET #dispute" do
     let(:event) { create(:event) }
     let(:member) { create(:user) }

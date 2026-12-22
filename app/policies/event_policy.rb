@@ -51,6 +51,9 @@ class EventPolicy < ApplicationPolicy
   # unpin button shows to the same viewers; unpin? decides whether it works.
   alias_rule :link_transactions?, :view_unpin_button?, to: :auditor_or_reader?
 
+  # Memos from the org's other transactions, suggested when renaming one.
+  alias_rule :view_memo_suggestions?, to: :admin_or_member?
+
   def permit_merchant? = admin_or_member?
 
   def update? = admin_or_manager?
