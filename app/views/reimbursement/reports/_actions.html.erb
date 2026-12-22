@@ -499,7 +499,7 @@
           <% if report.draft? && report.maximum_amount_cents %>
             <p class="mt-2 mb-0">
               <span class="bold warning">This report is capped at <%= render_money report.maximum_amount_cents %> USD, including Wise fees.</span>
-              If fees or exchange rates push the total above the cap, the payment will be lowered to fit, and <%= user == current_user ? "you" : user.first_name %> may receive less than the amount requested.
+              If fees or exchange rates push the total above the cap, the amount may need to be lowered before the report can be approved, and <%= user == current_user ? "you" : user.first_name %> may receive less than requested.
             </p>
           <% end %>
         </div>
