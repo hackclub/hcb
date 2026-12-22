@@ -13,7 +13,7 @@ RSpec.describe Payroll::Position::ExpireJob, type: :job do
     described_class.perform_now(position)
 
     expect(position.reload).to be_expired
-    expect(PublicActivity::Activity.where(trackable: position).sole)
+    expect(PublicActivity::Activity.where(trackable: position).where.not(key: "payroll_position.create").sole)
       .to have_attributes(key: "payroll_position.expired", owner: nil, event_id: position.event.id)
   end
 
@@ -23,6 +23,6 @@ RSpec.describe Payroll::Position::ExpireJob, type: :job do
     described_class.perform_now(position)
 
     expect(position.reload).to be_onboarding
-    expect(PublicActivity::Activity.where(trackable: position)).to be_empty
+    expect(PublicActivity::Activity.where(trackable: position).where.not(key: "payroll_position.create")).to be_empty
   end
 end

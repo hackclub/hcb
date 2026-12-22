@@ -43,9 +43,10 @@ module Payroll
 
     has_paper_trail
 
-    # Logged by hand: most transitions come from contract webhooks, jobs and
+    # Only create is tracked automatically. The other transitions are logged by
+    # hand (see record_activity): most come from contract webhooks, jobs and
     # payee callbacks, where there's no controller to take an owner from.
-    tracked only: []
+    tracked owner: proc { |controller, record| controller&.current_user }, event_id: proc { |controller, record| record.event.id }, only: [:create]
 
     belongs_to :payee
     belongs_to :manager, optional: true, class_name: "User"

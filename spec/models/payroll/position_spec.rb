@@ -290,9 +290,17 @@ RSpec.describe Payroll::Position, type: :model do
     let(:payee) { create(:payee) }
     let(:organizer) { create(:user) }
 
+    # Leaves out the create row the model tracks itself, so these specs see only the transition.
     def activities(position, key = nil)
-      scope = PublicActivity::Activity.where(trackable: position)
+      scope = PublicActivity::Activity.where(trackable: position).where.not(key: "payroll_position.create")
       key ? scope.where(key: "payroll_position.#{key}") : scope
+    end
+
+    it "logs creation itself, with no owner outside a request" do
+      position = create(:payroll_position, payee:)
+
+      expect(PublicActivity::Activity.where(trackable: position).sole)
+        .to have_attributes(key: "payroll_position.create", owner: nil, event_id: payee.event.id)
     end
 
     around do |example|

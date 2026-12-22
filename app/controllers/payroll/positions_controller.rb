@@ -76,8 +76,6 @@ module Payroll
       end
 
       if @position.save
-        @position.record_activity(:create, owner: current_user)
-
         if send_contract_for_position!
           redirect_to contract_payroll_position_path(@position)
         else
