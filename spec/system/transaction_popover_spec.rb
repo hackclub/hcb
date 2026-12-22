@@ -5,7 +5,7 @@ require "rails_helper"
 RSpec.describe "Transaction popovers", type: :system do
   let(:user) { create(:user, phone_number: "+18556254225") }
   let(:event) { create(:event, :with_positive_balance) }
-  let(:hcb_code) { event.canonical_transactions.sole.local_hcb_code }
+  let(:hcb_code) { event.canonical_transactions.strict_loading(false).sole.local_hcb_code }
   let(:popover) { "#shared_popover" }
 
   def press_escape = page.driver.browser.keyboard.type(:escape)

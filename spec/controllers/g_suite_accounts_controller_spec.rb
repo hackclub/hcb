@@ -15,7 +15,7 @@ RSpec.describe GSuiteAccountsController do
 
     context "as a non-admin manager" do
       it "is not authorized" do
-        user = g_suite.event.users.first
+        user = g_suite.event.users.strict_loading(false).first
         create_session(user, verified: true)
 
         unmanage!
@@ -75,7 +75,7 @@ RSpec.describe GSuiteAccountsController do
 
     context "as a non-admin manager" do
       it "is not authorized" do
-        create_session(event.users.first, verified: true)
+        create_session(event.users.strict_loading(false).first, verified: true)
 
         expect { upload! }.not_to have_enqueued_job(GSuite::BulkCreateAccountsJob)
         expect(flash[:error]).to eq("You are not authorized to perform this action.")

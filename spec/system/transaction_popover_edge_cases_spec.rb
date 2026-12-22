@@ -5,7 +5,7 @@ require "rails_helper"
 RSpec.describe "Transaction popover edge cases", type: :system do
   let(:user) { create(:user, phone_number: "+18556254225") }
   let(:event) { create(:event, :with_positive_balance) }
-  let(:hcb_code) { event.canonical_transactions.sole.local_hcb_code }
+  let(:hcb_code) { event.canonical_transactions.strict_loading(false).sole.local_hcb_code }
   let(:popover) { "#shared_popover" }
   let(:ledger_path) { event_transactions_path(event) }
   let(:popover_path) { event_transactions_path(event, popover: hcb_code_path(hcb_code)) }
