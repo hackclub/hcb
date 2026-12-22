@@ -4,6 +4,30 @@ require "rails_helper"
 
 RSpec.describe LegalEntityUser, type: :model do
   describe "validations" do
+    describe "one link per user and legal entity" do
+      let(:user) { create(:user) }
+      let(:business) { create(:legal_entity, :business) }
+
+      before { create(:legal_entity_user, legal_entity: business, user:) }
+
+      it "is invalid when the user is already linked to the legal entity" do
+        duplicate = build(:legal_entity_user, legal_entity: business, user:)
+
+        expect(duplicate).not_to be_valid
+        expect(duplicate.errors[:user_id]).to include("is already linked to this legal entity")
+      end
+
+      it "is enforced by the database" do
+        duplicate = build(:legal_entity_user, legal_entity: business, user:)
+
+        expect { duplicate.save!(validate: false) }.to raise_error(ActiveRecord::RecordNotUnique)
+      end
+
+      it "allows the user to be linked to another legal entity" do
+        expect(build(:legal_entity_user, legal_entity: create(:legal_entity, :business), user:)).to be_valid
+      end
+    end
+
     describe "#person_entities_have_one_user" do
       context "when the legal entity is a person" do
         let(:user) { create(:user) }
