@@ -11,6 +11,7 @@ module McpService
         amount_cents is the total of the report's expenses, or on a reimbursement_requested, reimbursement_approved or reimbursed report,
         amount_to_reimburse_cents: what the approved expenses come to, capped at maximum_amount_cents if there is one and the report is in USD.
         Neither counts fee expenses.
+        See list_reimbursement_reports for what status and status_label mean; a reimbursed report's money may not have been sent yet.
         An expense's status is pending, approved, or rejected (any expense on a rejected report, or one never approved on a report that's closed);
         miles is set for mileage expenses, whose amount is the miles at HCB's mileage rate.
       DESCRIPTION
