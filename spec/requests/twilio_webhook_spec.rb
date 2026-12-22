@@ -57,5 +57,16 @@ RSpec.describe "Twilio Webhook", type: :request do
         expect(response).to have_http_status(:forbidden)
       end
     end
+
+    ["/twilio//webhook", "/twilio///webhook", "//twilio//webhook", "/twilio//webhook/", "/twilio//webhook.xml", "/twilio//webhook.json"].each do |path|
+      it "rejects an unsigned request to #{path}" do
+        expect {
+          # A full URL, since a leading // would otherwise be read as a host
+          post "http://www.example.com#{path}", params:, headers: xml_headers
+        }.not_to have_enqueued_job(Twilio::ProcessWebhookJob)
+
+        expect(response).to have_http_status(:forbidden)
+      end
+    end
   end
 end
