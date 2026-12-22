@@ -50,6 +50,65 @@ RSpec.describe "Documents", type: :request do
     end
   end
 
+  describe "GET /documents/:id/download" do
+    let(:event) { create(:event) }
+    let(:user) { create(:user) }
+
+    def create_document(event:)
+      Document.create!(name: "Fiscal sponsorship agreement", user: create(:user), event:,
+                       file: Rack::Test::UploadedFile.new(Rails.root.join("spec/fixtures/files/receipt.png"), "image/png"))
+    end
+
+    before do
+      session = create(:user_session, user:, verified: true, expiration_at: 1.hour.from_now)
+      allow_any_instance_of(SessionsHelper).to receive(:find_current_session).and_return(session)
+    end
+
+    it "lets any signed-in user download a common document" do
+      document = create_document(event: nil)
+
+      expect { get document_download_path(document) }.to change { document.downloads.count }.by(1)
+      expect(response.location).to include("/rails/active_storage/")
+    end
+
+    it "lets a reader of the organization download its document" do
+      create(:organizer_position, event:, user:, role: :reader)
+      document = create_document(event:)
+
+      expect { get document_download_path(document) }.to change { document.downloads.count }.by(1)
+      expect(response.location).to include("/rails/active_storage/")
+    end
+
+    it "refuses someone outside the organization" do
+      document = create_document(event:)
+
+      expect { get document_download_path(document) }.not_to(change { document.downloads.count })
+      expect(response.location.to_s).not_to include("/rails/active_storage/")
+    end
+
+    context "when the organization has been deleted" do
+      let!(:document) { create_document(event:) }
+
+      before { event.destroy! }
+
+      it "refuses someone outside the organization, by slug or by ID" do
+        [document.slug, document.id].each do |id|
+          expect { get document_download_path(id) }.not_to(change { document.downloads.count })
+          expect(response.location.to_s).not_to include("/rails/active_storage/")
+        end
+      end
+
+      context "as an auditor" do
+        let(:user) { create(:user, :make_auditor) }
+
+        it "still allows the download" do
+          expect { get document_download_path(document) }.to change { document.downloads.count }.by(1)
+          expect(response.location).to include("/rails/active_storage/")
+        end
+      end
+    end
+  end
+
   describe "letter previews" do
     let(:admin) { create(:user, :make_admin) }
     let(:event) { create(:event) }
