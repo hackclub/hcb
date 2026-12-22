@@ -162,7 +162,7 @@ RSpec.describe "Admin::LegalEntities", type: :request do
         expect(page.at_css("main.admin-app")).to be_present
         expect(page.at_css("input[type=checkbox][name=needs_tax_link][checked]")).to be_present
         expect(page.css("form[action='#{link_tax_legal_entity_admin_legal_entity_path(imported.hashid)}']").size).to eq(2)
-        expect(response.body).to include(recipient.email)
+        expect(page.at_css("a[href='mailto:#{recipient.email}']")).to be_present
       ensure
         Flipper.disable(Admin::SidebarLayout::FLAG)
       end
@@ -175,6 +175,17 @@ RSpec.describe "Admin::LegalEntities", type: :request do
         expect(forms.map { |form| form["data-turbo-confirm"] }).to all(include("can't be undone"))
       end
 
+      it "keeps the forms off the unfiltered list, in either layout" do
+        get admin_legal_entities_path(q: imported.name)
+        expect(response.body).to include(legal_entity_path(imported))
+        expect(response.body).not_to include(link_tax_legal_entity_admin_legal_entity_path(imported.hashid))
+
+        Flipper.enable(Admin::SidebarLayout::FLAG, admin)
+        get admin_legal_entities_path(q: imported.name)
+        expect(response.body).to include(legal_entity_path(imported))
+        expect(response.body).not_to include(link_tax_legal_entity_admin_legal_entity_path(imported.hashid))
+      end
+
       context "as an auditor" do
         let(:signed_in_user) { create(:user, :make_auditor) }
 
@@ -182,6 +193,16 @@ RSpec.describe "Admin::LegalEntities", type: :request do
           get admin_legal_entities_path(needs_tax_link: "1")
 
           expect(response).to have_http_status(:ok)
+          expect(response.body).to include(legal_entity_path(imported))
+          expect(response.body).not_to include(link_tax_legal_entity_admin_legal_entity_path(imported.hashid))
+        end
+
+        it "lists them without the forms in the redesigned admin layout too" do
+          Flipper.enable(Admin::SidebarLayout::FLAG, signed_in_user)
+
+          get admin_legal_entities_path(needs_tax_link: "1")
+
+          expect(Nokogiri::HTML(response.body).at_css("main.admin-app")).to be_present
           expect(response.body).to include(legal_entity_path(imported))
           expect(response.body).not_to include(link_tax_legal_entity_admin_legal_entity_path(imported.hashid))
         end
