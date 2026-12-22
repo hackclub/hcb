@@ -20,6 +20,9 @@ class TwilioController < ActionController::Base
     signature = request.headers["X-Twilio-Signature"].to_s
 
     head :forbidden unless validator.validate(request.original_url, request.request_parameters, signature)
+  rescue URI::InvalidURIError
+    # The validator parses the URL, which fails on a malformed Host header
+    head :forbidden
   end
 
   def webhook_params
