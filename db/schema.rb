@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_19_120200) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_22_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1774,6 +1774,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_120200) do
     t.bigint "legal_entity_id", null: false
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
+    t.index ["legal_entity_id", "user_id"], name: "index_legal_entity_users_on_legal_entity_id_and_user_id", unique: true
     t.index ["legal_entity_id"], name: "index_legal_entity_users_on_legal_entity_id"
     t.index ["user_id"], name: "index_legal_entity_users_on_user_id"
   end

@@ -12,13 +12,15 @@
 #
 # Indexes
 #
-#  index_legal_entity_users_on_legal_entity_id  (legal_entity_id)
-#  index_legal_entity_users_on_user_id          (user_id)
+#  index_legal_entity_users_on_legal_entity_id              (legal_entity_id)
+#  index_legal_entity_users_on_legal_entity_id_and_user_id  (legal_entity_id,user_id) UNIQUE
+#  index_legal_entity_users_on_user_id                      (user_id)
 #
 class LegalEntityUser < ApplicationRecord
   belongs_to :legal_entity
   belongs_to :user
 
+  validates :user_id, uniqueness: { scope: :legal_entity_id, message: "is already linked to this legal entity" }
   validate :person_entities_have_one_user
   validate :user_only_has_one_person_entity
 
