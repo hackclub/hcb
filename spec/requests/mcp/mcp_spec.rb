@@ -531,6 +531,23 @@ RSpec.describe "MCP server", type: :request do
       )
     end
 
+    it "gives the last four digits of the card a charge was made on" do
+      stripe_card = create(:stripe_card, :with_stripe_id, event:, stripe_cardholder: create(:stripe_cardholder), initially_activated: true)
+      charge = create(:raw_pending_stripe_transaction).card_charge
+      charge.update_columns(stripe_card_id: stripe_card.id)
+      hcb_code = create_transaction
+      hcb_code.ledger_item.update_columns(linked_object_type: "CardCharge", linked_object_id: charge.id)
+
+      result = call_tool("get_transaction", { transaction_id: hcb_code.ledger_item.public_id })
+      expect(result.dig("structuredContent", "card")).to eq("last4" => stripe_card.last4)
+
+      stripe_card.update_columns(initially_activated: false)
+      result = call_tool("get_transaction", { transaction_id: hcb_code.ledger_item.public_id })
+      expect(result.dig("structuredContent", "card")).to eq("last4" => nil)
+
+      expect(call_tool("get_transaction", { transaction_id: create_transaction.ledger_item.public_id })["structuredContent"]).to include("card" => nil)
+    end
+
     it "refuses a transaction on someone else's organization, whichever ID it's given" do
       hcb_code = create_transaction(event: create(:event))
 
@@ -589,7 +606,7 @@ RSpec.describe "MCP server", type: :request do
 
     it "says who made each charge, where, and how it's categorized" do
       stripe_cardholder = user.stripe_cardholder || create(:stripe_cardholder, user:)
-      stripe_card = create(:stripe_card, :with_stripe_id, event:, stripe_cardholder:)
+      stripe_card = create(:stripe_card, :with_stripe_id, event:, stripe_cardholder:, initially_activated: true)
       charge = create_card_authorization(stripe_card)
 
       result = call_tool("list_missing_receipts")
@@ -599,7 +616,8 @@ RSpec.describe "MCP server", type: :request do
         "id"       => charge.local_hcb_code.ledger_item.public_id,
         "author"   => { "slug" => user.slug, "name" => user.name },
         "category" => { "slug" => "food-fun", "label" => "Food / fun" },
-        "merchant" => { "id" => "GOBILDA1", "name" => "Go Bilda" }
+        "merchant" => { "id" => "GOBILDA1", "name" => "Go Bilda" },
+        "card"     => { "last4" => stripe_card.last4 }
       )
     end
   end

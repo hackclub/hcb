@@ -3,20 +3,21 @@
 <% flaggable = (hcb_code.stripe_card? || hcb_code.stripe_force_capture?) && hcb_code.stripe_card.present? && hcb_code.ledger_item.present? && !hcb_code.ledger_item.personal_transaction.present? %>
 <% open_invoice = hcb_code.invoice? && hcb_code.invoice.open_v2? %>
 <% disputable = can_dispute?(hcb_code:) %>
-<% reversible_disbursement = hcb_code.incoming_disbursement? && hcb_code.incoming_disbursement.present? && allowed_to?(:create_transfer?, hcb_code.incoming_disbursement.destination_event) && hcb_code.ledger_item&.repaying_repayment.nil? %>
+<% reversible_disbursement = hcb_code.incoming_disbursement? && hcb_code.incoming_disbursement.present? && allowed_to?(:create_transfer?, hcb_code.incoming_disbursement.destination_event) && hcb_code.ledger_item&.repaying_repayment.nil? && hcb_code.incoming_disbursement.disbursement.active_repayment_split.nil? %>
 <% repayable = hcb_code.ledger_item.present? && hcb_code.event.present? && allowed_to?(:repay?, Disbursement.new(destination_event: hcb_code.event)) && Repayment.unrepaid_ledger_items(hcb_code.event).exists?(id: hcb_code.ledger_item.id) %>
 <%# Only offered when there's something whose amount fits to match it with. A transfer's sender links it through the incoming side. %>
 <% repayment_item = Repayment.markable_item(hcb_code.ledger_item) if hcb_code.ledger_item.present? %>
-<% markable_repayment = repayment_item.present? && allowed_to?(:mark_repayment?, repayment_item) && Repayment.match_candidates(repayment_item, current_user).exists? %>
+<% markable_repayment = repayment_item.present? && allowed_to?(:mark_repayment?, repayment_item) && Repayment.markable?(repayment_item, current_user) %>
+<% needs_both_orgs = !markable_repayment && repayment_item.present? && Repayment.needs_both_orgs_to_mark?(repayment_item, current_user) %>
 
 <% merchant_not_allowed = hcb_code.stripe_card? && hcb_code.pt.hcb_decline_reason == :merchant_not_allowed && hcb_code.stripe_card&.card_grant.present? %>
 <% allowable_on_card = merchant_not_allowed && Authz.for(current_user).allowed_to?(:permit_merchant?, hcb_code.stripe_card.card_grant, with: CardGrantPolicy) && !hcb_code.stripe_card.card_grant.merchant_lock.include?(hcb_code.stripe_merchant["network_id"]) %>
 <% allowable_on_event = merchant_not_allowed && Authz.for(current_user).allowed_to?(:permit_merchant?, hcb_code.stripe_card.card_grant.event, with: EventPolicy) && !hcb_code.stripe_card.card_grant.event.card_grant_setting.merchant_lock.include?(hcb_code.stripe_merchant["network_id"]) %>
 
-<%# A transfer's sender can link it as a repayment without being a member here; everything else is for members. %>
+<%# Someone on only one side of a transfer still sees "Mark as a repayment" to learn why both organizations are required; everything else is for members. %>
 <% disputable = flaggable = pinnable = open_invoice = reversible_disbursement = repayable = allowable_on_card = allowable_on_event = false unless allowed_to?(:use_transaction_menu?, hcb_code) %>
 
-<% if disputable || flaggable || pinnable || open_invoice || reversible_disbursement || repayable || markable_repayment || allowable_on_card || allowable_on_event %>
+<% if disputable || flaggable || pinnable || open_invoice || reversible_disbursement || repayable || markable_repayment || needs_both_orgs || allowable_on_card || allowable_on_event %>
   <div data-controller="menu" data-menu-placement-value="bottom-end">
     <%= pop_icon_to "more",
         "#",
@@ -46,7 +47,7 @@
           Repay this
         <% end %>
       <% end %>
-      <% if markable_repayment %>
+      <% if markable_repayment || needs_both_orgs %>
         <%= link_to "#", data: { modal: "mark_repayment_#{repayment_item.hashid}" }, class: "flex items-center" do %>
           <%= inline_icon "link", size: 24 %>
           <%= repayment_item.amount_cents.negative? ? "Mark as repaid" : "Mark as a repayment" %>
@@ -93,7 +94,10 @@
 <% end %>
 
 <% if markable_repayment %>
-  <%= render "ledger/repayments/picker", ledger_item: repayment_item %>
+  <%# A transfer can repay several expenses (or part of itself), so it gets a picker of its own. %>
+  <%= render Repayment.splittable_transfer?(repayment_item) ? "ledger/repayments/transfer_picker" : "ledger/repayments/picker", ledger_item: repayment_item %>
+<% elsif needs_both_orgs %>
+  <%= render "ledger/repayments/membership_required", ledger_item: repayment_item %>
 <% end %>
 
 <% if open_invoice %>

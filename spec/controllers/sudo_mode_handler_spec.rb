@@ -406,6 +406,72 @@ RSpec.describe SudoModeHandler do
       expect(user_session.reload).to be_sudo_mode
     end
 
+    context "with a passkey that has no signature counter" do
+      def submit_webauthn(user:, credential:)
+        login = create(:login, user:, is_reauthentication: true)
+
+        post(
+          :create,
+          params: {
+            _sudo: {
+              login_id: login.hashid,
+              submit_method: "webauthn",
+              webauthn_response: JSON.dump(credential),
+            }
+          }
+        )
+      end
+
+      it "doesn't accept the same webauthn response twice" do
+        logged_in_context => { user:, user_session: }
+        create_webauthn_credential(user:)
+
+        session[:webauthn_challenge] = generate_webauthn_challenge(user:)
+        credential = get_webauthn_credential(challenge: session[:webauthn_challenge], sign_count: 0)
+
+        submit_webauthn(user:, credential:)
+        expect(response).to have_http_status(:created)
+
+        travel(User::Session::SUDO_MODE_TTL + 1.minute)
+
+        submit_webauthn(user:, credential:)
+        expect(response).to have_http_status(:unauthorized)
+        expect(flash[:error]).to eq("Failed to verify security key")
+        expect(user_session.reload).not_to be_sudo_mode
+      end
+
+      it "uses up the challenge on a failed attempt, and accepts a retry with a new one" do
+        logged_in_context => { user:, user_session: }
+        create_webauthn_credential(user:)
+
+        session[:webauthn_challenge] = generate_webauthn_challenge(user:)
+        wrong_credential = get_webauthn_credential(challenge: generate_webauthn_challenge(user:), sign_count: 0)
+
+        submit_webauthn(user:, credential: wrong_credential)
+        expect(response).to have_http_status(:unauthorized)
+        expect(session[:webauthn_challenge]).to be_nil
+
+        # The reauthentication page fetches new options each time it renders
+        session[:webauthn_challenge] = generate_webauthn_challenge(user:)
+        credential = get_webauthn_credential(challenge: session[:webauthn_challenge], sign_count: 0)
+
+        submit_webauthn(user:, credential:)
+        expect(response).to have_http_status(:created)
+        expect(user_session.reload).to be_sudo_mode
+      end
+
+      it "keeps the challenge when the request isn't a webauthn submission" do
+        logged_in_context => { user: }
+        create_webauthn_credential(user:)
+        session[:webauthn_challenge] = "WEBAUTHN_CHALLENGE"
+
+        post(:create)
+
+        expect(response).to have_http_status(:unauthorized)
+        expect(session[:webauthn_challenge]).to eq("WEBAUTHN_CHALLENGE")
+      end
+    end
+
     it "rejects invalid methods" do
       logged_in_context => { user:, user_session: }
       login = create(:login, user:, is_reauthentication: true)

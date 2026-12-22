@@ -110,7 +110,7 @@
       </tbody>
     </table>
 
-    <table class="w-full table-fixed border-box max-w-[500px] min-w-0">
+    <table class="w-full table-fixed border-box max-w-[500px] min-w-0 fs-exclude">
       <tbody>
         <tr>
           <td>Sent To:</td>
@@ -211,7 +211,7 @@
             <%= form.label(:wise_recipient_id, "Wise recipient ID", class: "bold mb1") %> <br>
             <%= form.text_field(
                   :wise_recipient_id,
-                  class: "w-[400px]",
+                  class: "w-[400px] fs-exclude",
                   placeholder: "https://wise.com/recipients/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
                   data: {
                     controller: "strip-prefix",

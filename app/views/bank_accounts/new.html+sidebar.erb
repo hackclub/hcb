@@ -3,7 +3,7 @@
 <section class="card flex flex-col gap-3.5 overflow-visible max-w-xl">
   <p class="m0 text-sm muted">Connects a bank account through Plaid, either as a new account or in place of an existing one.</p>
 
-  <%= form_for :auth, url: "/bank_accounts", html: { id: "authForm", class: "m0" } do |f| %>
+  <%= form_for :auth, url: "/bank_accounts", html: { id: "authForm", class: "m0 fs-exclude" } do |f| %>
     <%= f.hidden_field :public_token %>
     <%= f.hidden_field :account_id %>
     <%= f.hidden_field :account_name %>
