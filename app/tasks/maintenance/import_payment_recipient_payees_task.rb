@@ -209,10 +209,10 @@ module Maintenance
     # confirms the one candidate: a link can't be changed, so anything less
     # certain (several candidates, a business paid under a person's name,
     # transfers sent under different names) is left for an admin to link from
-    # the "Needs tax link" queue on /admin/legal_entities. A recipient whose
-    # only entity is a personal one with no name (often an account created
-    # here) gives an admin nothing to confirm, so it's left out of the queue
-    # and the recipient chooses when they're next paid.
+    # the "Needs tax link" queue on /admin/legal_entities when one of the
+    # recipient's entities has a completed tax form to share. Otherwise the
+    # recipient has to fill one in on HCB anyway, and chooses who's being paid
+    # then.
     #
     # The names come from the sent transfers themselves, not the saved
     # recipient: every new transfer overwrites the recipient's name and email,
