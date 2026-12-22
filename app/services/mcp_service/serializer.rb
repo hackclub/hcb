@@ -43,7 +43,9 @@ module McpService
       transaction_category = [*item.canonical_transactions.sort_by(&:id), *item.canonical_pending_transactions.sort_by(&:id)].filter_map(&:category).first
 
       {
-        id: hcb_code.public_id,
+        id: item.public_id,
+        # Deprecated: the HcbCode ID (txn_...) that `id` used to be.
+        legacy_id: hcb_code.public_id,
         date: item.datetime&.to_date&.iso8601,
         amount_cents: item.amount_cents,
         amount: money(item.amount_cents),
