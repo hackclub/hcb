@@ -103,7 +103,7 @@ module McpService
     # (a physical card's last four digits are how they activate it), and
     # `show_last4` keeps them from anyone else who can't see them on the web
     # (StripeCardPolicy#view_card_number?). `show_slug` is whether to include the
-    # cardholder's slug (see Tools::Base#show_cardholder_slug?).
+    # cardholder's slug (see Tools::Base#show_grant_recipient_slug?).
     def card(card, show_last4:, show_slug:)
       {
         id: card.public_id,

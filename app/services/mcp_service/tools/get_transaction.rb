@@ -21,7 +21,11 @@ module McpService
           item = find_transaction!(transaction_id)
           context.authorize!(item, :show?)
 
-          Serializer.transaction(item).merge(
+          transaction = Serializer.transaction(item)
+          # A charge on a card grant's card is authored by the grant's recipient
+          transaction[:author]&.delete(:slug) unless show_grant_recipient_slug?(context, item.primary_ledger&.card_grant)
+
+          transaction.merge(
             receipts: item.receipts.with_attached_file.map { |receipt| Serializer.receipt(receipt) }
           )
         end

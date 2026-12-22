@@ -121,7 +121,13 @@ RSpec.describe "MCP card tools", type: :request do
     end
 
     it "doesn't load each card's associations one by one" do
-      3.times { create_card(holder: create(:user)) }
+      allow_any_instance_of(CardGrant).to receive(:transfer_money)
+      create_cards = lambda do
+        3.times { create_card(holder: create(:user)) }
+        3.times { create_card(holder: create(:user)).then { |card| create(:card_grant, event:, user: card.user, stripe_card: card) } }
+      end
+
+      create_cards.call
       call_tool("list_cards", { organization_id: event.public_id }) # warm up
 
       queries = []
@@ -129,7 +135,7 @@ RSpec.describe "MCP card tools", type: :request do
       ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { call_tool("list_cards", { organization_id: event.public_id }) }
       count = queries.size
 
-      3.times { create_card(holder: create(:user)) }
+      create_cards.call
       queries = []
       ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { call_tool("list_cards", { organization_id: event.public_id }) }
 
@@ -235,7 +241,9 @@ RSpec.describe "MCP card tools", type: :request do
       card = create_card(holder: recipient)
       card_grant = create(:card_grant, event:, user: recipient, stripe_card: card)
       create_transaction(amount_cents: 50_00, memo: "Grant", card_grant:)
-      create_card_charge(card.reload).update_columns(author_id: recipient.id)
+      charge = create_card_charge(card.reload)
+      charge.update_columns(author_id: recipient.id)
+      author = -> { call_tool("get_transaction", { transaction_id: charge.public_id }).dig("structuredContent", "author") }
       cardholders = lambda do
         [call_tool("get_card", { card_id: card.public_id }).dig("structuredContent", "cardholder"),
          call_tool("list_cards", { organization_id: event.public_id }).dig("structuredContent", "cards", 0, "cardholder")]
@@ -243,9 +251,11 @@ RSpec.describe "MCP card tools", type: :request do
 
       OrganizerPosition.find_by!(user:, event:).update!(role: :member)
       expect(cardholders.call).to all(eq("slug" => recipient.slug, "name" => "Dino Saur"))
+      expect(author.call).to eq("slug" => recipient.slug, "name" => "Dino Saur")
 
       OrganizerPosition.find_by!(user:, event:).update!(role: :reader)
       expect(cardholders.call).to all(eq("name" => "Dino Saur"))
+      expect(author.call).to eq("name" => "Dino Saur")
       expect(call_tool("get_card", { card_id: card.public_id }).to_json).not_to include(recipient.slug)
     end
 

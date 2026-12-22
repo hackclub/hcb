@@ -14,8 +14,8 @@ module McpService
         status is active, inactive (not activated yet), frozen, canceled or deleted.
         last4 is left out until the cardholder activates the card.
         Card numbers, CVCs and expiry dates are never shown.
-        Your own cards include ones from organizations you've left, which get_card refuses.
-        Use a card's id with get_card for how much it has spent, what it can still spend and its recent transactions.
+        Your own cards include ones from organizations you've left, which get_card refuses unless they're a card grant's.
+        Use a card's id with get_card for how much it has spent, the balance behind it and its recent transactions.
         Page through results with `offset`.
       DESCRIPTION
       input_schema(
@@ -41,7 +41,7 @@ module McpService
             cards = context.user.stripe_cards
           end
 
-          page = cards.includes(:event, :user, card_grant: :event)
+          page = cards.includes(:event, :user, card_grant: [:event, :user])
                       .order(created_at: :desc, id: :desc)
                       .offset(offset).limit(limit + 1).to_a
           has_more = page.size > limit
