@@ -38,6 +38,13 @@ module Maintenance
       Wire          => :wire_id,
     }.freeze
 
+    # payment_model => its column for who created the transfer
+    CREATOR_COLUMNS = {
+      AchTransfer   => :creator_id,
+      IncreaseCheck => :user_id,
+      Wire          => :user_id,
+    }.freeze
+
     # A payee is skipped on every later run, so a payout method left behind
     # isn't retried. Reported so a temporary failure (a Column outage shows up
     # as a validation error, via HasWireRecipient#bank_country) gets noticed.
@@ -60,11 +67,12 @@ module Maintenance
       recipients_by_email = recipients_to_import(event)
       return if recipients_by_email.empty?
 
-      sent = sent_transfers(recipients_by_email.values.flatten)
+      sent = sent_transfers(event, recipients_by_email.values.flatten)
+      names_paid = names_paid_by_email(event)
       recipients_by_email.each do |email, recipients|
         transfers = recipients.flat_map { |recipient| sent.fetch(recipient.id, []) }
                               .select { |transfer| sent_to?(transfer, email) }
-        import(event, email, recipients, transfers.sort_by(&:created_at).reverse)
+        import(event, email, recipients, transfers.sort_by(&:created_at).reverse, names_paid.fetch(email, []))
       end
     end
 
@@ -101,29 +109,55 @@ module Maintenance
 
     # Recipients written behind payouts HCB sends itself (contractor payments,
     # reimbursements, payroll), which were never in the org's address book.
+    # One such transfer rules out the whole recipient, whatever else used it.
+    #
+    # Every kind of transfer is checked for every recipient. A recipient's
+    # payment_model only names the last kind of transfer that used it (and
+    # older recipients have none), so it can't say where to look. A transfer
+    # the system user made counts even with nothing pointing at it: that's a
+    # payout whose record of what it paid was lost.
     def system_generated_ids(recipients)
-      ids_by_model(recipients).flat_map do |model, recipient_ids|
+      recipient_ids = recipients.map(&:id)
+
+      SENT_STATES.keys.flat_map do |model|
         transfers = model.where(payment_recipient_id: recipient_ids)
         transfers.where(id: Payment::Attempt.with_deleted.where(payout_type: model.name).select(:payout_id))
                  .or(transfers.where(id: Employee::Payment.where(payout_type: model.name).select(:payout_id)))
                  .or(transfers.where(id: Reimbursement::PayoutHolding.select(REIMBURSEMENT_PAYOUT_COLUMNS[model])))
+                 .or(transfers.where(CREATOR_COLUMNS[model] => User::SYSTEM_USER_ID))
                  .distinct
                  .pluck(:payment_recipient_id)
       end.to_set
     end
 
+    # The event's transfers of one kind that money successfully went out on.
+    def sent(model, event)
+      sent = model.where(event_id: event.id, aasm_state: SENT_STATES[model])
+      sent = sent.where.not(id: unsent_checks) if model == IncreaseCheck
+      # A reversed ACH stays deposited, whatever the reason it was pulled back
+      # for (an incorrect account among them).
+      sent = sent.where(reversal_column_id: nil) if model == AchTransfer
+      sent
+    end
+
     # Transfers money successfully went out on, by recipient id.
     # A recipient's saved details are overwritten by every new transfer, even
     # one that later bounces, so each transfer's own details are what was paid.
-    def sent_transfers(recipients)
-      ids_by_model(recipients).flat_map do |model, recipient_ids|
-        sent = model.where(payment_recipient_id: recipient_ids, aasm_state: SENT_STATES[model])
-        sent = sent.where.not(id: unsent_checks) if model == IncreaseCheck
-        # A reversed ACH stays deposited, whatever the reason it was pulled back
-        # for (an incorrect account among them).
-        sent = sent.where(reversal_column_id: nil) if model == AchTransfer
-        sent.to_a
-      end.group_by(&:payment_recipient_id)
+    def sent_transfers(event, recipients)
+      recipient_ids = recipients.map(&:id)
+
+      SENT_STATES.keys.flat_map { |model| sent(model, event).where(payment_recipient_id: recipient_ids).to_a }
+                 .group_by(&:payment_recipient_id)
+    end
+
+    # The name on every transfer the event successfully sent, by the email it
+    # was sent to. Not only the transfers being imported: a saved recipient
+    # that was since given another email, and a transfer with no saved
+    # recipient at all, still say what name the email was paid under.
+    def names_paid_by_email(event)
+      SENT_STATES.keys.flat_map { |model| sent(model, event).where.not(recipient_email: [nil, ""]).pluck(:recipient_email, :recipient_name) }
+                 .group_by { |email, _name| normalize(email) }
+                 .transform_values { |paid| paid.map(&:last) }
     end
 
     # A stopped, returned or undelivered check stays approved. Subqueries, so a
@@ -135,14 +169,7 @@ module Maintenance
                    .select(:id)
     end
 
-    def ids_by_model(recipients)
-      SENT_STATES.keys.filter_map do |model|
-        ids = recipients.select { |recipient| recipient.payment_model == model.name }.map(&:id)
-        [model, ids] if ids.any?
-      end
-    end
-
-    def import(event, email, recipients, transfers)
+    def import(event, email, recipients, transfers, names_paid)
       # The legal entity's name is sent to TaxBandits, so it can't be empty.
       name = latest_name(recipients) || email
 
@@ -172,22 +199,23 @@ module Maintenance
 
         event.payees.create!(display_name: name, email:, legal_entity:, imported_at: Time.current)
 
-        link_to_recipient_legal_entity(legal_entity, email, transfers) if legal_entity
+        link_to_recipient_legal_entity(legal_entity, email, names_paid) if legal_entity
       end
     end
 
     # Links the managed entity to the recipient's own legal entity, so that it
     # shares the tax form the Tax1099 backfill put there (or one they fill in
-    # later). Only when the name on every sent transfer confirms the one
-    # candidate: a link can't be changed, so anything less certain (several
-    # candidates, a business paid under a person's name, transfers sent under
-    # different names, a user with no name yet) is left for an admin to link
-    # from the "Needs tax link" queue on /admin/legal_entities.
+    # later). Only when the name on every transfer the event sent to the email
+    # confirms the one candidate: a link can't be changed, so anything less
+    # certain (several candidates, a business paid under a person's name,
+    # transfers sent under different names, a user with no name yet) is left
+    # for an admin to link from the "Needs tax link" queue on
+    # /admin/legal_entities.
     #
     # The names come from the sent transfers themselves, not the saved
-    # recipient: every new transfer overwrites the recipient's name, including
-    # one that was never sent, which mustn't decide whose TIN this is.
-    def link_to_recipient_legal_entity(legal_entity, email, transfers)
+    # recipient: every new transfer overwrites the recipient's name and email,
+    # including one that was never sent, which mustn't decide whose TIN this is.
+    def link_to_recipient_legal_entity(legal_entity, email, names_paid)
       # A savepoint, so neither a user that can't be created nor a refused link
       # loses the payee and payout methods.
       ActiveRecord::Base.transaction(requires_new: true) do
@@ -196,7 +224,7 @@ module Maintenance
 
         reason = if candidates.size != 1
                    "#{candidates.size} candidate legal entities"
-                 elsif !transfers.all? { |transfer| LegalEntity.names_match?(transfer.recipient_name, candidates.sole.name) }
+                 elsif names_paid.empty? || !names_paid.all? { |name| LegalEntity.names_match?(name, candidates.sole.name) }
                    "sent transfers' names don't all match #{candidates.sole.public_id}"
                  end
 
@@ -207,7 +235,11 @@ module Maintenance
         end
       end
     rescue ActiveRecord::RecordInvalid => e
-      left_unlinked(legal_entity, e.message)
+      # A refused link's reason is one of a few fixed sentences. Another
+      # record's message can quote what was typed (a user's email, say), so
+      # only what was invalid is logged.
+      reason = e.record.is_a?(LegalEntity) ? e.message : "#{e.record.class.name} is invalid (#{e.record.errors.attribute_names.join(', ')})"
+      left_unlinked(legal_entity, reason)
     end
 
     # Held until the surrounding transaction ends. Only this task takes it, so

@@ -370,6 +370,44 @@ RSpec.describe Maintenance::ImportPaymentRecipientPayeesTask, type: :model do
     expect { run_task }.not_to change(Payee, :count)
   end
 
+  it "skips a recipient written behind a payroll payment sent by check" do
+    recipient = check_recipient
+    check_id = check_to(recipient, address_line1: "8605 Santa Monica Blvd").rows.first.first
+    now = Time.current
+    employee_id = Employee.insert!({ event_id: event.id, entity_type: "User", entity_id: create(:user).id, aasm_state: "onboarded", created_at: now, updated_at: now }).rows.first.first
+    Employee::Payment.insert!({ employee_id:, aasm_state: "paid", title: "Invoice", payout_type: "IncreaseCheck", payout_id: check_id, created_at: now, updated_at: now })
+
+    expect { run_task }.not_to change(Payee, :count)
+  end
+
+  it "leaves a transfer sent with no email behind, without logging the recipient's address" do
+    recipient = ach_recipient
+    ach_to(recipient).update_columns(recipient_email: nil)
+
+    logged = []
+    allow(Rails.logger).to receive(:warn) { |message| logged << message }
+
+    run_task
+
+    expect(event.payees.sole.legal_entity).to be_nil
+    expect(logged.sole).to end_with("sent with no email")
+    expect(logged.sole).not_to include("@")
+  end
+
+  it "takes a lock on the event's import before importing an email" do
+    paid_ach
+    statements = []
+    subscription = ActiveSupport::Notifications.subscribe("sql.active_record") { |*, payload| statements << payload[:sql] }
+
+    run_task
+
+    lock = statements.index { |sql| sql.include?("pg_advisory_xact_lock(#{Zlib.crc32("import_payment_recipient_payees:#{event.id}")})") }
+    expect(lock).to be_present
+    expect(lock).to be < statements.index { |sql| sql.start_with?('INSERT INTO "payees"') }
+  ensure
+    ActiveSupport::Notifications.unsubscribe(subscription)
+  end
+
   it "skips a recipient written behind a reimbursement payout, whichever event it's on" do
     recipient = ach_recipient(email: "reimbursed@hackclub.com")
     now = Time.current
@@ -377,6 +415,53 @@ RSpec.describe Maintenance::ImportPaymentRecipientPayeesTask, type: :model do
     Reimbursement::PayoutHolding.insert!({ reimbursement_reports_id: report.id, aasm_state: "sent", amount_cents: 100, ach_transfer_id: ach_to(recipient).id, created_at: now, updated_at: now })
 
     expect { run_task }.not_to change(Payee, :count)
+  end
+
+  it "still skips a recipient behind a payout HCB sent after another kind of transfer used it" do
+    # Using a saved recipient for a check makes it a check recipient, which
+    # mustn't hide the contractor payment's ACH behind it.
+    recipient = ach_recipient
+    create(:payment_attempt, payout: ach_to(recipient))
+    check_to(recipient, address_line1: "8605 Santa Monica Blvd")
+    recipient.update_columns(payment_model: "IncreaseCheck")
+
+    expect { run_task }.not_to change(Payee, :count)
+  end
+
+  it "skips a recipient behind a transfer the system user made, even with nothing pointing at the transfer" do
+    system_user = create(:user, id: User::SYSTEM_USER_ID)
+    recipient = ach_recipient(email: "employee@hackclub.com")
+    ach_to(recipient).update_columns(creator_id: system_user.id)
+
+    expect { run_task }.not_to change(Payee, :count)
+  end
+
+  it "imports what a recipient was paid by every kind of transfer, whichever used it last" do
+    recipient = paid_ach(account_number: "111111111")
+    check_to(recipient, address_line1: "8605 Santa Monica Blvd", created_at: 1.day.from_now)
+    recipient.update_columns(payment_model: "IncreaseCheck")
+
+    run_task
+
+    expect(legal_entity.payout_methods.map { |method| method.details.class }).to contain_exactly(LegalEntity::PayoutMethod::AchTransfer, LegalEntity::PayoutMethod::Check)
+  end
+
+  it "imports a recipient saved before recipients recorded a kind of transfer" do
+    paid_ach(account_number: "111111111").update_columns(payment_model: nil)
+
+    run_task
+
+    expect(legal_entity.payout_methods.sole.details.account_number).to eq("111111111")
+  end
+
+  it "doesn't import a transfer another event sent through the recipient" do
+    recipient = ach_recipient(account_number: "111111111")
+    elsewhere = ach_to(ach_recipient(on: create(:event, :with_positive_balance), account_number: "999999999"))
+    elsewhere.update_columns(payment_recipient_id: recipient.id)
+
+    described_class.new.process(event)
+
+    expect(event.payees.sole.legal_entity).to be_nil
   end
 
   it "skips the reimbursement clearinghouse, whose every transfer is a payout HCB sends itself" do
@@ -559,6 +644,58 @@ RSpec.describe Maintenance::ImportPaymentRecipientPayeesTask, type: :model do
         expect(legal_entity.tax_legal_entity).to be_nil
         expect(LegalEntity.needs_tax_link).to contain_exactly(legal_entity)
       end
+    end
+
+    it "counts a transfer of another kind sent through the same recipient under another name" do
+      recipient = paid_ach(name: "Acme Plumbing LLC")
+      check_to(recipient, address_line1: "8605 Santa Monica Blvd", recipient_name: "Orpheus Dinosaur", created_at: 1.day.from_now)
+      recipient.update_columns(payment_model: "IncreaseCheck", name: "Orpheus Dinosaur")
+
+      run_task
+
+      expect(legal_entity.payout_methods.count).to eq(2)
+      expect(legal_entity.tax_legal_entity).to be_nil
+    end
+
+    it "counts a transfer sent to the email through a recipient that has since been given another email" do
+      business = paid_ach(name: "Acme Plumbing LLC", account_number: "111111111")
+      paid_ach(name: "Orpheus Dinosaur", account_number: "222222222")
+      travel_to(1.day.from_now) do
+        business.update!(email: "bob@hackclub.com", name: "Bob")
+        create(:ach_transfer, event:, payment_recipient: business, recipient_email: "bob@hackclub.com", recipient_name: "Bob",
+                              account_number: "333333333", routing_number: "021000021", bank_name: "Chase", aasm_state: "pending")
+      end
+
+      run_task
+
+      orpheus = event.payees.find_by!(email: "orpheus@hackclub.com").legal_entity
+      expect(orpheus.payout_methods.sole.details.account_number).to eq("222222222")
+      expect(orpheus.tax_legal_entity).to be_nil
+    end
+
+    it "counts a transfer sent to the email with no saved recipient" do
+      paid_ach(name: "Orpheus Dinosaur", account_number: "111111111")
+      unsaved = ach_to(ach_recipient(name: "Acme Plumbing LLC", account_number: "222222222"))
+      PaymentRecipient.unscoped.where(id: unsaved.payment_recipient_id).delete_all
+      unsaved.update_columns(payment_recipient_id: nil)
+
+      run_task
+
+      expect(legal_entity.payout_methods.sole.details.account_number).to eq("111111111")
+      expect(legal_entity.tax_legal_entity).to be_nil
+    end
+
+    it "logs why an account couldn't be created without the address" do
+      # The validation's message suggests the corrected address.
+      paid_ach(email: "jane.doe@gmial.com", name: "Jane Doe")
+
+      logged = []
+      allow(Rails.logger).to receive(:info) { |message| logged << message }
+
+      run_task
+
+      expect(event.payees.sole.legal_entity.payout_methods.count).to eq(1)
+      expect(logged.grep(/left for an admin to link/).sole).to end_with("User is invalid (email)")
     end
 
     it "leaves a recipient paid under more than one name for an admin, even when the latest matches" do
