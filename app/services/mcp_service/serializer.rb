@@ -5,6 +5,11 @@ module McpService
   # than the v4 API's views: tool results end up in a model's context window,
   # so we only include what's useful for reasoning about a transaction.
   module Serializer
+    EXPENSE_TYPES = {
+      "Reimbursement::Expense::Mileage" => "mileage",
+      "Reimbursement::Expense::Fee"     => "fee"
+    }.freeze
+
     module_function
 
     def organization(event, role: nil, include_balance: false)
@@ -107,7 +112,59 @@ module McpService
       }
     end
 
-    def money(cents)
+    # `amount_cents` is Reimbursement::Report#amount_cents, passed in so a list
+    # can work it out for every report at once (Report.amount_cents_by_id).
+    # Payout details (the reimbursee's payout method, bank details, address)
+    # are left out: Reimbursement::ReportPolicy#payout_methods? guards them.
+    def reimbursement_report(report, amount_cents:)
+      event = report.event
+
+      {
+        id: report.public_id,
+        name: report.name,
+        status: report.aasm_state,
+        status_label: report.status_text,
+        currency: report.currency,
+        amount_cents:,
+        amount: money(amount_cents, report.currency),
+        maximum_amount_cents: report.maximum_amount_cents,
+        creator: user(report.user),
+        reviewer: report.reviewer && user(report.reviewer),
+        organization: event && { id: event.public_id, name: event.name },
+        created_at: report.created_at.iso8601,
+        submitted_at: report.submitted_at&.iso8601,
+        reimbursement_requested_at: report.reimbursement_requested_at&.iso8601,
+        reimbursement_approved_at: report.reimbursement_approved_at&.iso8601,
+        reimbursed_at: report.reimbursed_at&.iso8601,
+        rejected_at: report.rejected_at&.iso8601,
+        url: url_helpers.reimbursement_report_url(report)
+      }.compact
+    end
+
+    # `expense` is a Reimbursement::Expense with its report and receipts loaded.
+    def reimbursement_expense(expense)
+      category = TransactionCategory::Definition::ALL[expense.transaction_category_slug]
+
+      {
+        id: expense.public_id,
+        memo: expense.memo,
+        description: expense.description.presence,
+        type: EXPENSE_TYPES.fetch(expense.type, "standard"),
+        miles: (expense.value.to_f if expense.type == "Reimbursement::Expense::Mileage"),
+        currency: expense.currency,
+        amount_cents: expense.amount_cents,
+        amount: money(expense.amount_cents, expense.currency),
+        category: category && self.category(category),
+        status: expense.rejected? ? "rejected" : expense.aasm_state,
+        has_receipt: expense.receipts.any?,
+        receipt_count: expense.receipts.size,
+        created_at: expense.created_at.iso8601
+      }.compact
+    end
+
+    def money(cents, currency = "USD")
+      return Money.from_cents(cents, currency).format unless currency == "USD"
+
       ApplicationController.helpers.render_money(cents)
     end
 
