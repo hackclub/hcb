@@ -25,6 +25,14 @@ class Employee
     def review
       @payment = Employee::Payment.find(params[:payment_id])
       authorize! @payment
+
+      # Checked before saving anything, so a refused review leaves no trace.
+      unless params[:approved] ? @payment.may_mark_approved? : @payment.may_mark_rejected?
+        # The only thing that stops a submitted payment is a frozen organization.
+        error = @payment.submitted? ? "This payment can't be approved, #{@payment.employee.event.name} is currently frozen." : "This payment has already been reviewed."
+        return redirect_to event_employees_path(@payment.employee.event), flash: { error: }
+      end
+
       @payment.update(review_message: params[:review_message]) if params[:review_message]
       @payment.update(reviewed_by: current_user)
       if params[:approved]

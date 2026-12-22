@@ -25,4 +25,22 @@ RSpec.describe Employee::Payment, type: :model do
       expect(payment.reload).to be_rejected
     end
   end
+
+  describe "#mark_approved!" do
+    let(:payment) { employee.payments.create!(title: "Hours", amount_cents: 50_00, reviewed_by: create(:user)) }
+
+    it "approves a submitted payment" do
+      payment.mark_approved!
+
+      expect(payment.reload).to be_approved
+      expect(payment.approved_at).to be_present
+    end
+
+    it "is refused while the organization is frozen" do
+      employee.event.update!(financially_frozen: true)
+
+      expect { payment.mark_approved! }.to raise_error(AASM::InvalidTransition)
+      expect(payment.reload).to be_submitted
+    end
+  end
 end

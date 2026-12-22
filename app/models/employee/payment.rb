@@ -59,7 +59,7 @@ class Employee
       event :mark_approved do
         transitions from: :submitted, to: :approved do
           guard do
-            !event.financially_frozen?
+            !employee.event.financially_frozen?
           end
         end
         after do
