@@ -6,7 +6,7 @@
 
   <%= link_to ledger_item_path(@check.ledger_item), class: "btn btn-small bg-muted flex-shrink-0", target: "_blank" do %>
     <%= inline_icon "payment-transfer" %>
-    View transaction (<%= pluralize(@check.local_hcb_code.comments.count, "comment") %>)
+    View transaction (<%= pluralize(@check.local_hcb_code.all_comments.count, "comment") %>)
   <% end %>
 </div>
 
@@ -25,17 +25,17 @@
           <td style="text-align: right;">Requested at:</td>
           <td><%= format_datetime @check.created_at %></td>
         </tr>
-        <tr>
+        <tr class="fs-exclude">
           <td style="text-align: right;">Sent To:</td>
           <td><%= @check.recipient_name %></td>
         </tr>
         <% if @check.recipient_company.present? %>
-          <tr>
+          <tr class="fs-exclude">
             <td style="text-align: right;">Company:</td>
             <td><%= @check.recipient_company %></td>
           </tr>
         <% end %>
-        <tr>
+        <tr class="fs-exclude">
           <td style="text-align: right;">Addressed To:</td>
           <td><%= @check.address %></td>
         </tr>
@@ -69,7 +69,7 @@
           </td>
         </tr>
         <% if @check.employee_payment.present? %>
-          <tr>
+          <tr class="fs-exclude">
             <td style="text-align: right;">Employee:</td>
             <td><%= @check.employee_payment.employee.user.name %></td>
           </tr>
@@ -134,7 +134,7 @@
         <% end %>
       </fieldset>
     <% else %>
-      <p>This check has been <b><%= @check.aasm.current_state.to_s.humanize(capitalize: false) %></b>. This check was processed by <%= @approver.present? ? user_mention(@approver) : "an unknown user" %>.</p>
+      <p>This check has been <b><%= @check.aasm.current_state.to_s.humanize(capitalize: false) %></b>. This check was processed by <%= @approver.present? ? user_mention(@approver) : "an unknown user" %>.<% if (invoice_approver = admin_invoice_approver(@check)) %> The invoice was approved by <%= user_mention(invoice_approver) %>.<% end %></p>
     <% end %>
 
     <%= render "governance/admin/transfer/approval_attempts/history", transfer: @check %>

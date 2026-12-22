@@ -11,6 +11,10 @@
 
       <%# Already inside the my_missing_receipts_list frame, and @missing isn't paginated. %>
       <%= render "ledgers/ledger", items: @missing, frame_id: nil, show_pagination: false, show_author: false, receipt_upload_button: true %>
+
+      <% if @missing_count.to_i > @missing.size %>
+        <p class="muted center mt1 mb1">Showing <%= @missing.size %> of <%= @missing_count %></p>
+      <% end %>
     </section>
   <% end %>
 <% end %>

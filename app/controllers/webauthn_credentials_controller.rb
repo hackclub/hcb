@@ -28,7 +28,7 @@ class WebauthnCredentialsController < ApplicationController
     webauthn_credential = WebAuthn::Credential.from_create(JSON.parse(params[:credential]))
 
     begin
-      webauthn_credential.verify(session[:webauthn_challenge])
+      webauthn_credential.verify(session.delete(:webauthn_challenge))
 
       user.webauthn_credentials.create!(
         webauthn_id: webauthn_credential.id,

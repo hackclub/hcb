@@ -9,7 +9,7 @@
 
   <%= link_to ledger_item_path(@wise_transfer.ledger_item), class: "btn btn-small bg-muted flex-shrink-0", target: "_blank" do %>
     <%= inline_icon "payment-transfer" %>
-    View transaction (<%= pluralize(@wise_transfer.local_hcb_code.comments.count, "comment") %>)
+    View transaction (<%= pluralize(@wise_transfer.local_hcb_code.all_comments.count, "comment") %>)
   <% end %>
 
   <div class="flex-grow"></div>
@@ -28,6 +28,12 @@
   <p class="mt-3">
     Approved by
     <%= user_mention @wise_transfer.last_user_change_to(aasm_state: :approved) %>
+  </p>
+<% end %>
+<% if (invoice_approver = admin_invoice_approver(@wise_transfer)) %>
+  <p class="mt-3">
+    Invoice approved by
+    <%= user_mention invoice_approver %>
   </p>
 <% end %>
 <hr>
@@ -104,7 +110,7 @@
       </tbody>
     </table>
 
-    <table class="w-full table-fixed border-box max-w-[500px] min-w-0">
+    <table class="w-full table-fixed border-box max-w-[500px] min-w-0 fs-exclude">
       <tbody>
         <tr>
           <td>Sent To:</td>
@@ -205,7 +211,7 @@
             <%= form.label(:wise_recipient_id, "Wise recipient ID", class: "bold mb1") %> <br>
             <%= form.text_field(
                   :wise_recipient_id,
-                  class: "w-[400px]",
+                  class: "w-[400px] fs-exclude",
                   placeholder: "https://wise.com/recipients/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
                   data: {
                     controller: "strip-prefix",

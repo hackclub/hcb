@@ -11,7 +11,7 @@ class ReceiptPolicy < ApplicationPolicy
     end
 
     # the receipt is on a reimbursement report. people making reports may not be in the organization.
-    if record.receiptable.instance_of?(Reimbursement::Expense)
+    if record.receiptable.is_a?(Reimbursement::Expense)
       return (record.receiptable.report.user == user || manager?(record.receiptable.event)) && unlocked?
     end
 
@@ -26,6 +26,9 @@ class ReceiptPolicy < ApplicationPolicy
 
   def link? = record.receiptable.nil? && record.user == user
   def reverse? = record.user == user && unlocked?
+  # Asked with Receipt: picking CSV files on the upload form. Receipt checks
+  # on create that a CSV comes from an auditor.
+  alias_rule :attach_csv?, to: :auditor?
 
   private
 
@@ -41,6 +44,7 @@ class ReceiptPolicy < ApplicationPolicy
     end
   end
 
-  def unlocked? = !record&.receiptable.try(:locked)
+  # Only expenses can be locked: once their report has been submitted.
+  def unlocked? = !record&.receiptable.try(:locked?)
 
 end
