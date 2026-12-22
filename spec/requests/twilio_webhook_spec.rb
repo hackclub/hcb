@@ -45,6 +45,20 @@ RSpec.describe "Twilio Webhook", type: :request do
       end
     end
 
+    context "with params that don't match the Twilio signature" do
+      it "returns 403 and does not process the webhook" do
+        signature = validator.build_signature_for(webhook_url, params)
+
+        expect {
+          post "/twilio/webhook",
+               params: params.merge("From" => "+1987654321"),
+               headers: xml_headers.merge("X-Twilio-Signature" => signature)
+        }.not_to have_enqueued_job(Twilio::ProcessWebhookJob)
+
+        expect(response).to have_http_status(:forbidden)
+      end
+    end
+
     context "with no Twilio signature" do
       it "returns 403 and does not process the webhook" do
         expect(TwilioController.method_defined?(:webhook)).to be(true)

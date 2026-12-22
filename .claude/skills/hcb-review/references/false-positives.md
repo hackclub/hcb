@@ -10,7 +10,7 @@ Always load this reference. Verify every candidate `P0`/`P1` against these codeb
 
 ## Webhook Authentication (Middleware & IP Allowlists)
 A webhook controller without an inline auth filter is **not** automatically an auth bypass. Verify the provider's actual boundary first:
-- **Twilio:** Authenticated in middleware via `Rack::TwilioWebhookAuthentication` (`config/initializers/twilio.rb`).
+- **Twilio:** Signature verified in a `before_action` (`TwilioController#verify_signature`).
 - **Stripe:** Signature verification + IP allowlist (`config/initializers/rack_attack.rb`).
 - **Column:** HMAC of raw body + IP allowlist (`rack_attack.rb`). Handler errors are reported and acknowledged with `200`, so a handler change must not rely on provider retries; verify new handlers are idempotent and that failures are surfaced and recoverable.
 - **DocuSeal:** Static shared-secret header.
