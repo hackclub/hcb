@@ -118,7 +118,9 @@ RSpec.describe "MCP server", type: :request do
   it "lists the tools" do
     names = mcp("tools/list").dig("result", "tools").map { |tool| tool["name"] }
 
-    expect(names).to contain_exactly("list_organizations", "get_organization", "list_transactions", "list_filter_values", "get_transaction", "list_missing_receipts", "list_invoices", "list_donations", "upload_receipt", "upload_receipt_from_url")
+    # The same tools whichever way the client uploads files. Each one has its own specs.
+    expect(names).to eq(McpService::Server::TOOLS.map(&:name_value))
+    expect(names).to match_array(McpService::Server::TOOLS_WITH_FILE_UPLOAD.map(&:name_value))
   end
 
   describe "list_organizations" do

@@ -37,6 +37,7 @@ module McpService
         while the invoice is unpaid or overdue, and 0 once it's paid, voided, refunded or archived.
         status is paid, unpaid (not due yet), overdue, voided, refunded or archived (set aside without being paid);
         filter on it with `status`, where unpaid includes overdue invoices too.
+        A refunded invoice may only have been refunded in part: amount_cents is always the original amount.
         status_label is what HCB shows: Deposited (paid through Stripe) or Paid (marked as paid by hand) for paid,
         Sent or Due soon for unpaid, and otherwise the same as status.
         transaction_id is the invoice's transaction (lit_...), for get_transaction.
