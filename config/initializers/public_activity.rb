@@ -19,7 +19,7 @@ class PublicActivity::Activity
       :recipient,
       owner: { profile_picture_attachment: :blob },
       trackable: [
-        :event, :ledger_item, :user, :report, :source_event, :destination_event,
+        :event, :ledger_item, :user, :report, :source_event, :destination_event, :recurring_donation,
         { commentable: :ledger_item },
         { card_grant: :user },
         { personal_transaction: :ledger_item },

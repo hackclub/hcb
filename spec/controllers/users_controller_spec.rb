@@ -332,6 +332,23 @@ RSpec.describe UsersController do
       expect(response.body).to include(emails_admin_index_path(user_id: user.id))
     end
 
+    [false, true].each do |redesign|
+      it "escapes the user's name in the modal title with the redesign #{redesign ? "on" : "off"}" do
+        auditor = create(:user, :make_auditor)
+        redesign ? Flipper.enable(Admin::SidebarLayout::FLAG, auditor) : Flipper.disable(Admin::SidebarLayout::FLAG)
+        user = create(:user, full_name: nil, email: %("<img src=//example.com/t.gif>"@example.org))
+        message = Ahoy::Message.create!(user:, to: user.email, subject: "Login code", sent_at: 1.hour.ago)
+        create_session(auditor, verified: true)
+
+        get(:admin_details_emails, params: { id: user.id })
+
+        expect(response).to have_http_status(:ok)
+        page = Nokogiri::HTML5(response.body)
+        expect(page.at_css("#message_#{message.id}_title").text).to eq(%(Email to "<img src=//example.com/t.gif>"))
+        expect(page.css("img[src*='example.com/t.gif']")).to be_empty
+      end
+    end
+
     it "shows a blank slate when no emails have been sent" do
       auditor = create(:user, :make_auditor)
       user = create(:user)

@@ -307,7 +307,7 @@
 <% end %>
 
 <% if invoice.payment_method_type == 'card' %>
-  <%= modal "Payment details" + content_tag(:span, "", class: "pl2") + invoice_payment_method_mention(invoice, class: "h3 font-sans slate dark:text-white regular"), id: "payment_details_#{ledger_item.hashid}" do %>
+  <%= modal safe_join(["Payment details", content_tag(:span, "", class: "pl2"), invoice_payment_method_mention(invoice, class: "h3 font-sans slate dark:text-white regular")]), id: "payment_details_#{ledger_item.hashid}" do %>
 
     <article class="details-horiz">
       <div class="details">
