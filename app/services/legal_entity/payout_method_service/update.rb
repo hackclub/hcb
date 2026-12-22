@@ -104,7 +104,8 @@ class LegalEntity
         reports = Reimbursement::Report.where(user: @legal_entity.users)
         reports = reports.where(legal_entity_payout_method: @replacing) unless @make_default
 
-        failed = reports.joins(:payout_holding).where(reimbursement_payout_holdings: { aasm_state: :failed })
+        # A failed payout via Wise transfer isn't retried; its report is cancelled instead
+        failed = reports.joins(:payout_holding).where(reimbursement_payout_holdings: { aasm_state: :failed, wise_transfer_id: nil })
         draft = reports.where(aasm_state: :draft)
 
         # update! runs validations and records the change in paper_trail; each

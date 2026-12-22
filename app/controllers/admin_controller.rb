@@ -13,6 +13,10 @@ class AdminController < Admin::BaseController
   # high, so the ops team notices and reports it.
   TASK_SIZE_UNAVAILABLE = 9999
 
+  WISE_MAPPING_ERRORS = [ArgumentError, ActiveRecord::RecordInvalid, ActiveRecord::RecordNotFound].freeze
+
+  before_action :require_admin, only: [:set_wise_transfer, :set_wise_transfer_return]
+
   def index
     # /admin used to redirect here; keep that for admins without the redesign.
     return redirect_to events_admin_index_path unless admin_sidebar_layout?
@@ -115,12 +119,24 @@ class AdminController < Admin::BaseController
     @ahoy_events = Ahoy::Event.where("name in (?) and (properties->'canonical_transaction'->>'id')::int = ?", [::SystemEventService::Write::SettledTransactionMapped::NAME, ::SystemEventService::Write::SettledTransactionCreated::NAME], @canonical_transaction.id).order("time desc")
     @sent_wise_transfers = WiseTransfer.sent # for the Wise transfer mapping dropdown
 
-    if @canonical_transaction.memo.include?("WISE INC") || @canonical_transaction.memo.include?("WISE LTD") || @canonical_transaction.memo.include?("WISE US")
+    if @canonical_transaction.amount_cents.negative? && WiseTransfer.wise_ach?(@canonical_transaction)
       potential_wise_transfers = WiseTransfer.sent.where(usd_amount_cents: -@canonical_transaction.amount_cents)
 
       if potential_wise_transfers.one?
         @suggested_wise_mapping = potential_wise_transfers.first
       end
+    end
+
+    already_mapped_to_wise = @canonical_transaction.local_hcb_code&.wise_transfer?
+
+    wise_id_suffix = WiseTransfer.refunded_wise_id_suffix(@canonical_transaction) if @canonical_transaction.amount_cents.positive? && !already_mapped_to_wise
+
+    if wise_id_suffix
+      amount = @canonical_transaction.amount_cents
+      by_wise_id = returnable_wise_transfers(amount_cents: amount).where("wise_transfers.wise_id LIKE ?", "%#{wise_id_suffix}")
+      narrowed = by_wise_id.one? ? by_wise_id : by_wise_id.where(usd_amount_cents: WiseTransfer.return_amount_range(amount))
+
+      @suggested_wise_return = narrowed.first if narrowed.one?
     end
 
     # Mapping confirm message
@@ -537,6 +553,34 @@ class AdminController < Admin::BaseController
     # A nameless user is already labelled by their email.
     render json: users.map { |user|
       { value: user.id.to_s, label: helpers.combobox_display(user), sublabel: (user.email if user.full_name.present?), badge: helpers.combobox_badge(user) }
+    }
+  end
+
+  def wise_transfer_return_search
+    @q = params[:q].presence&.strip&.delete_prefix("#")
+    canonical_transaction = CanonicalTransaction.find(params[:canonical_transaction_id])
+
+    wise_transfers = if @q.present?
+                       like = "%#{WiseTransfer.sanitize_sql_like(@q)}%"
+                       returnable_wise_transfers(amount_cents: canonical_transaction.amount_cents).left_joins(:event).where(
+                         "wise_transfers.id::text = :q OR wise_transfers.wise_id ILIKE :like OR " \
+                         "wise_transfers.recipient_name ILIKE :like OR wise_transfers.recipient_email ILIKE :like OR " \
+                         "events.name ILIKE :like",
+                         q: @q, like:
+                       )
+                     else
+                       recommended_wise_returns(canonical_transaction)
+                     end
+
+    render json: combobox_page(wise_transfers).map { |wise_transfer|
+      {
+        value: wise_transfer.id.to_s,
+        label: helpers.combobox_display(wise_transfer),
+        sublabel: [wise_transfer.combobox_sublabel, ("⚠️ refund already mapped" if wise_transfer.refund_received?)].compact.join(" · "),
+        badge: helpers.combobox_badge(wise_transfer),
+        return_reason: wise_transfer.return_reason,
+        warning: wise_transfer.return_mapping_warnings(canonical_transaction).join("\n\n").presence
+      }
     }
   end
 
@@ -1424,10 +1468,20 @@ class AdminController < Admin::BaseController
 
   def set_wise_transfer
     ActiveRecord::Base.transaction do
-      wise_transfer = WiseTransfer.find(params[:wise_transfer_id])
+      # Locked so a double submit can't settle the transfer twice.
+      wise_transfer = WiseTransfer.lock.find(params[:wise_transfer_id])
+      canonical_transaction = CanonicalTransaction.lock.find(params[:id])
+
+      raise ArgumentError, "Only outgoing transactions can be mapped to a Wise transfer." unless canonical_transaction.amount_cents.negative?
+
+      if canonical_transaction.transaction_source_type == WiseTransfer.name
+        raise ArgumentError, "This transaction is already mapped to Wise transfer ##{canonical_transaction.transaction_source_id}."
+      end
+
+      raise ArgumentError, "Wise transfer ##{wise_transfer.id} is #{wise_transfer.aasm_state}, so it isn't waiting for its outgoing transaction." unless wise_transfer.sent?
 
       canonical_transaction = CanonicalTransactionService::SetEvent.new(
-        canonical_transaction_id: params[:id],
+        canonical_transaction_id: canonical_transaction.id,
         event_id: wise_transfer.event.id,
         user: current_user
       ).run
@@ -1454,7 +1508,68 @@ class AdminController < Admin::BaseController
 
       redirect_after_mapping(canonical_transaction)
     end
-  rescue => e
+  rescue *WISE_MAPPING_ERRORS => e
+    redirect_after_mapping(params[:id], error: e.message)
+  end
+
+  def set_wise_transfer_return
+    ActiveRecord::Base.transaction do
+      # Locked so a double submit can't fail the transfer, and email about it, twice.
+      wise_transfer = WiseTransfer.lock.find(params[:wise_transfer_id])
+      canonical_transaction = CanonicalTransaction.lock.find(params[:id])
+      ledger_item = wise_transfer.settled_ledger_item
+
+      raise ArgumentError, "Only incoming transactions can be mapped as a Wise return." unless canonical_transaction.amount_cents.positive?
+
+      if canonical_transaction.transaction_source_type == WiseTransfer.name
+        raise ArgumentError, "This transaction is already mapped as the return of Wise transfer ##{canonical_transaction.transaction_source_id}."
+      end
+
+      # Prevents us from refunding the org twice
+      unless wise_transfer.debit_mapped?
+        raise ArgumentError, "Wise transfer ##{wise_transfer.id} was marked failed without being debited, so #{wise_transfer.event.name} already has its money back." if wise_transfer.failed?
+
+        raise ArgumentError, "Map the outgoing transaction to Wise transfer ##{wise_transfer.id} first."
+      end
+      raise ArgumentError, "Wise transfer ##{wise_transfer.id} has no ledger item." if ledger_item.nil?
+      raise ArgumentError, "Enter a failure reason." if params[:reason].blank? && wise_transfer.return_reason.blank?
+
+      canonical_transaction.update!(
+        hcb_code: wise_transfer.hcb_code,
+        transaction_source_type: "WiseTransfer",
+        transaction_source_id: wise_transfer.id,
+        ledger_item:
+      )
+
+      CanonicalTransactionService::SetEvent.new(
+        canonical_transaction_id: canonical_transaction.id,
+        event_id: wise_transfer.event.id,
+        user: current_user
+      ).run
+
+      safely do
+        ledger = Ledger.find_or_create_by!(primary: true, event_id: wise_transfer.event.id)
+
+        Ledger::Mapping.map_primary!(ledger:, ledger_item:, mapped_by: current_user)
+      end
+
+      # A transfer that had already failed, from its process page or an earlier
+      # refund, has emailed the report's user about it.
+      already_notified = wise_transfer.failed?
+
+      # A reason entered here replaces the one given when the transfer was marked failed.
+      reason = params[:reason].presence || wise_transfer.return_reason
+      if wise_transfer.may_mark_failed?
+        wise_transfer.mark_failed!(reason, refunded: true)
+      elsif reason != wise_transfer.return_reason
+        wise_transfer.update!(return_reason: reason)
+      end
+
+      wise_transfer.cancel_reimbursement(reason, returned: true, already_notified:)
+
+      redirect_after_mapping(canonical_transaction)
+    end
+  rescue *WISE_MAPPING_ERRORS => e
     redirect_after_mapping(params[:id], error: e.message)
   end
 
@@ -1852,6 +1967,36 @@ class AdminController < Admin::BaseController
   rescue Date::Error
     flash.now[:error] = "Invalid date."
     [nil, nil]
+  end
+
+  def require_admin
+    return if admin_signed_in?
+
+    redirect_to transaction_admin_path(params[:id]), flash: { error: "Only admins can map Wise transfers." }
+  end
+
+  def returnable_wise_transfers(amount_cents: nil)
+    # A refund has nothing to net against until the transfer's debit is mapped.
+    debit_mapped = CanonicalPendingTransaction.joins(:canonical_pending_settled_mappings).where.not(wise_transfer_id: nil).select(:wise_transfer_id)
+    wise_transfers = WiseTransfer.where(aasm_state: [:deposited, :failed], id: debit_mapped).where.not(usd_amount_cents: nil).includes(:event)
+    wise_transfers = wise_transfers.order(Arel.sql("ABS(wise_transfers.usd_amount_cents - #{amount_cents.to_i})")) if amount_cents
+    wise_transfers.order(sent_at: :desc, id: :desc)
+  end
+
+  def recommended_wise_returns(canonical_transaction)
+    amount = canonical_transaction.amount_cents
+    wise_id_suffix = WiseTransfer.refunded_wise_id_suffix(canonical_transaction)
+    by_amount = WiseTransfer.where(sent_at: 6.months.ago..).where(usd_amount_cents: WiseTransfer.return_amount_range(amount))
+
+    recommended = returnable_wise_transfers(amount_cents: amount)
+    if wise_id_suffix
+      by_wise_id = WiseTransfer.where("wise_transfers.wise_id LIKE ?", "%#{wise_id_suffix}")
+      recommended.merge(by_wise_id.or(by_amount))
+                 .reorder(Arel.sql(WiseTransfer.sanitize_sql_array(["CASE WHEN wise_transfers.wise_id LIKE ? THEN 0 ELSE 1 END", "%#{wise_id_suffix}"])))
+                 .order(Arel.sql("ABS(wise_transfers.usd_amount_cents - #{amount.to_i})"), sent_at: :desc, id: :desc)
+    else
+      recommended.merge(by_amount)
+    end
   end
 
   # The page's HcbCodes in one query, for `admin_popover_data_for(record,

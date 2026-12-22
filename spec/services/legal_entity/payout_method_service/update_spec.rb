@@ -199,7 +199,7 @@ RSpec.describe LegalEntity::PayoutMethodService::Update do
       expect(payout_holding.reload).to be_failed
     end
 
-    it "still re-points a failed Wise payout to updated Wise details" do
+    it "saves updated Wise details but leaves a failed Wise payout alone, since its report is cancelled rather than sent again" do
       create(:event, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING)
       old_pm = seed_default(LegalEntity::PayoutMethod::WiseTransfer.new(valid_wise_attrs))
       report = create(:reimbursement_report, user:, event: create(:event), aasm_state: :reimbursed, currency: "CAD")
@@ -218,8 +218,9 @@ RSpec.describe LegalEntity::PayoutMethodService::Update do
       )
 
       expect(service.run).to be(true)
-      expect(report.reload.legal_entity_payout_method).to eq(user.reload.default_payout_method)
-      expect(payout_holding.reload).to be_settled
+      expect(user.reload.default_payout_method.details.address_line1).to eq("2 Main St")
+      expect(report.reload.legal_entity_payout_method).to eq(old_pm)
+      expect(payout_holding.reload).to be_failed
     end
 
     it "lets a non-default Wise method be edited alongside a failed non-Wise payout, since that payout stays where it is" do
