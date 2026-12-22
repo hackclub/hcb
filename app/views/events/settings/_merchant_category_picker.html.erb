@@ -1,0 +1,24 @@
+<%# locals: (form:, attribute:, disabled:) %>
+
+<% selected = form.object.public_send(attribute) %>
+
+<div id="<%= attribute %>_picker" data-controller="multi-select" data-multi-select-combobox-outlet="#<%= attribute %>_picker .combobox">
+  <%# Submitted even when nothing is picked, so removing every category clears them %>
+  <%= hidden_field_tag form.field_name(attribute, multiple: true), "", id: nil %>
+
+  <div class="flex gap-1 flex-wrap mb-2" data-multi-select-target="picked">
+    <% selected.each do |key| %>
+      <%= render "events/settings/merchant_category_badge", form:, attribute:, disabled:, key:, name: YellowPages::Category.lookup(key:).name || key %>
+    <% end %>
+  </div>
+  <template data-multi-select-target="badge">
+    <%= render "events/settings/merchant_category_badge", form:, attribute:, disabled: %>
+  </template>
+
+  <%= combobox_tag nil,
+                   choices: YellowPages::Category.categories_by_key.values.map { |category| { value: category[:key], label: category[:name], keywords: [category[:key]] } },
+                   id: form.field_id(attribute),
+                   placeholder: "Add a merchant category…",
+                   disabled:,
+                   data: { action: "combobox:change->multi-select#pick" } %>
+</div>

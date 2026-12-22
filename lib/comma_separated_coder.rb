@@ -7,7 +7,7 @@ class CommaSeparatedCoder
 
   def self.dump(value)
     if value.is_a?(Array)
-      value.join(",")
+      value.compact_blank.join(",")
     elsif value.is_a?(String)
       value
     end.strip

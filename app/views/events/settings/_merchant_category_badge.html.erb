@@ -1,0 +1,13 @@
+<%# locals: (form:, attribute:, disabled:, key: nil, name: nil) %>
+
+<span class="badge bg-muted m0 w-fit" data-value="<%= key %>">
+  <%= hidden_field_tag form.field_name(attribute, multiple: true), key, id: nil %>
+  <span data-label><%= name %></span>
+  <% unless disabled %>
+    <button
+      type="button" class="p0 line-height-0 bg-transparent border-none cursor-pointer link-reset"
+      aria-label="Remove" data-action="multi-select#remove">
+      <%= inline_icon "view-close", size: 16 %>
+    </button>
+  <% end %>
+</span>
