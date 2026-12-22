@@ -12,7 +12,7 @@ class HcbCodePolicy < ApplicationPolicy
   # `user` is nil for signed out requests, and a charge whose cardholder can't
   # be resolved has a nil owner, so without the first clause the two compare
   # equal and an anonymous request is treated as the purchaser.
-  def user_made_purchase? = user.present? && record.stripe_card? && record.stripe_cardholder&.user == user
+  def user_made_purchase? = user.present? && record.stripe_card? && StripeCardholder.where(user:).exists? && record.stripe_cardholder&.user == user
   alias_rule :receiptable_upload?, to: :user_made_purchase?
 
   # These two ask about every org the transaction is on.
