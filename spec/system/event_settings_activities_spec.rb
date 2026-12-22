@@ -27,12 +27,17 @@ RSpec.describe "Organization settings activities", type: :system do
   # Settings tabs hold several forms, each with its own "Update" buttons.
   # Submits the form that holds `field`, and waits for the save.
   def submit_form_with(field, flash: true)
+    # Cleared by a full page load, so the wait below can tell the reload happened
+    page.execute_script("window.beforeSave = true") unless flash
     within(find_field(field, visible: :all).find(:xpath, "ancestor::form[1]")) do
       click_on "Update", match: :first
     end
     return expect(page).to have_text("Organization successfully updated.") if flash
 
-    Timeout.timeout(Capybara.default_max_wait_time) { sleep 0.05 until settings_activities.exists? }
+    # Without the flash, wait for the full reload that follows the save, so
+    # a `visit` straight after doesn't race it
+    Timeout.timeout(Capybara.default_max_wait_time) { sleep 0.05 while page.evaluate_script("window.beforeSave") }
+    expect(page).to have_no_css("turbo-frame[busy]", visible: :all)
   end
 
   def visit_audit_log
