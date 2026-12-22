@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_16_180000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_21_210000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -226,6 +226,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_180000) do
     t.integer "expires_in"
     t.inet "ip_address"
     t.datetime "last_used_at"
+    t.string "previous_refresh_token", default: "", null: false
     t.text "refresh_token_bidx"
     t.text "refresh_token_ciphertext"
     t.datetime "revoked_at"

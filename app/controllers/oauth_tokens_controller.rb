@@ -17,6 +17,10 @@ class OauthTokensController < Doorkeeper::TokensController
 
     super
 
+    # An app can sign out before using the token it last refreshed to. The token
+    # that one replaced still works then, so revoke it too.
+    revoked_token.revoke_previous_refresh_token! if revoked_token&.revoked?
+
     revoked_token.create_signed_out_activity if revoked_token && !was_revoked && revoked_token.revoked?
   end
 

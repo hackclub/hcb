@@ -405,6 +405,10 @@ Doorkeeper.configure do
     case request
     when Doorkeeper::OAuth::AuthorizationCodeRequest, Doorkeeper::DeviceAuthorizationGrant::OAuth::DeviceCodeRequest
       Rails.error.handle { response.token&.create_authorized_activity }
+    when Doorkeeper::OAuth::RefreshTokenRequest
+      # Refreshing again proves the app received the token it's refreshing with,
+      # even if it never made an API request with it.
+      request.refresh_token.revoke_previous_refresh_token!
     end
   end
 
