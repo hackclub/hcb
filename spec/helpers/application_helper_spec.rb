@@ -71,4 +71,42 @@ RSpec.describe ApplicationHelper, type: :helper do
       expect(fields).to include("id" => ach_transfer.id, "bank_name" => "Orpheus Savings")
     end
   end
+
+  describe "#dropdown_button" do
+    def render_dropdown_button(name)
+      html = helper.form_with(url: "/comments") do |form|
+        helper.dropdown_button(
+          form:,
+          name: "comment_target",
+          button_icon: "send",
+          options: [
+            ["Share with #{name}", "shared", "Only visible to #{name}"],
+            ["Add comment", "private", "Only visible to you"]
+          ],
+          template: ->(value) { value == "shared" ? "Share with #{name}" : "Add comment" }
+        )
+      end
+
+      Nokogiri::HTML5.fragment(html)
+    end
+
+    it "shows names as text, not HTML" do
+      name = %(Seas <img src="https://example.com/t.gif"> <b class="fixed">& Orpheus's</b>)
+      fragment = render_dropdown_button(name)
+
+      expect(fragment.css("img, b")).to be_empty
+      expect(fragment.at_css(".dropdown-button__menu strong").text).to eq("Share with #{name}")
+      expect(fragment.at_css(".dropdown-button__menu p").text).to eq("Only visible to #{name}")
+      expect(fragment.at_css("[data-dropdown-button-target='text']").text).to eq("Share with #{name}")
+      expect(fragment.at_css("input[type='radio']")["data-label"]).to eq("Share with #{name}")
+    end
+
+    it "keeps each label tied to its radio button" do
+      fragment = render_dropdown_button("Orpheus")
+
+      radios = fragment.css("input[type='radio']")
+      expect(radios.map { |radio| [radio["name"], radio["value"]] }).to eq([["comment_target", "shared"], ["comment_target", "private"]])
+      expect(fragment.css(".dropdown-button__menu label").map { |label| label["for"] }).to eq(radios.map { |radio| radio["id"] })
+    end
+  end
 end
