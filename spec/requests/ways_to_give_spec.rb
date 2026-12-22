@@ -156,26 +156,6 @@ RSpec.describe "Ways to give", type: :request do
     end
   end
 
-  describe "opening the modal from a link" do
-    def dialog
-      Nokogiri::HTML5(response.body).at_css("dialog#ways_to_give")
-    end
-
-    it "is opened by its own controller, so it stays in the page Back restores" do
-      get start_donation_donations_path(event, ways_to_give: true)
-
-      expect(dialog["data-ways-to-give-open-value"]).to eq("true")
-      expect(dialog["data-controller"]).to eq("tabs ways-to-give")
-      expect(dialog["data-turbo-temporary"]).to be_nil
-    end
-
-    it "stays closed without the param" do
-      get start_donation_donations_path(event)
-
-      expect(dialog["data-ways-to-give-open-value"]).to eq("false")
-    end
-  end
-
   describe "GET /:event_id/ways_to_give.pdf" do
     let(:pdf_html) { [] }
 

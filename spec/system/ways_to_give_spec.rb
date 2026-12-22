@@ -44,12 +44,11 @@ RSpec.describe "Other ways to give", type: :system do
       expect(page).to have_css("#ways_to_give_panel_invoice")
     end
 
-    it "opens from a link, and still opens after leaving and coming back" do
-      visit start_donation_donations_path(event, ways_to_give: true)
+    it "still opens after leaving and coming back" do
+      visit start_donation_donations_path(event)
 
+      click_on "Check"
       expect(page).to have_css("dialog#ways_to_give[open]")
-      # Without the param, so a refresh doesn't open it again
-      expect(page).to have_current_path(start_donation_donations_path(event))
 
       find("#ways_to_give [data-modal-close]").click
       expect(page).to have_no_css("dialog#ways_to_give[open]")
@@ -62,17 +61,14 @@ RSpec.describe "Other ways to give", type: :system do
       click_on "Bank transfer"
       expect(page).to have_css("dialog#ways_to_give[open]")
       expect(page).to have_css(selected_tab, text: "Bank transfer", count: 1)
-
-      refresh
-      expect(page).to have_button("Bank transfer")
-      expect(page).to have_no_css("dialog#ways_to_give[open]")
     end
 
     it "wraps a long organization name with no spaces rather than running off a phone screen" do
       event.update!(name: "Supercalifragilisticexpialidocious_Robotics_Team_International")
       page.driver.resize(360, 900)
 
-      visit start_donation_donations_path(event, ways_to_give: true)
+      visit start_donation_donations_path(event)
+      click_on "Check"
 
       expect(page).to have_css("dialog#ways_to_give[open]")
       # The panel, and the Copy label at the end of each of its details

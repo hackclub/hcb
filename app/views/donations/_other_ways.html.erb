@@ -35,12 +35,10 @@
     </div>
   </div>
 
-  <%# Opened by its own controller for `?ways_to_give=true`, not `open:`, which would leave it out of the page Back restores %>
   <%# The panels are stacked in one grid cell and only made `invisible`, so the modal stays as tall as the tallest and the tabs don't move when switching %>
   <% data = {
        controller: "tabs ways-to-give", action: "modal:open->ways-to-give#open",
        tabs_default_tab_value: "ways_to_give_panel_#{others.first[:key]}", tabs_hidden_class: "invisible",
-       ways_to_give_open_value: params[:ways_to_give].present?,
      } %>
   <%= modal "Other ways to give", id: "ways_to_give", size: :wide, data: do %>
     <div class="sm:grid sm:grid-cols-[13rem_minmax(0,1fr)] sm:gap-4">
