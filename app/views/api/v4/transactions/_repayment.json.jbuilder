@@ -8,7 +8,7 @@
 # transaction's own repayment.
 side = lambda do |pairs|
   json.array! pairs do |(item, repayment)|
-    visible = item.hcb_code.present? && allowed_to?(:show?, item)
+    visible = repayment_item_visible?(item)
     json.id(visible ? item.hcb_code.public_id : nil)
     json.ledger_item_id(visible ? item.public_id : nil)
     json.transfer item.linked_object_type.in?(["Disbursement::Outgoing", "Disbursement::Incoming"])
