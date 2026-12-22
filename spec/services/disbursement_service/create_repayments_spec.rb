@@ -36,7 +36,7 @@ RSpec.describe DisbursementService::CreateRepayments do
   end
 
   it "requires the amount to be the total of several" do
-    expect { repay([pizza, soda], amount: "100.00") }.to raise_error(DisbursementService::Create::UserError, /must match the selected transaction total/)
+    expect { repay([pizza, soda], amount: "100.00") }.to raise_error(DisbursementService::Create::UserError, /must match the selected expense total/)
     expect(Disbursement.count).to eq(0)
   end
 

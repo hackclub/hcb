@@ -74,7 +74,7 @@ class SudoModeHandler
       when "webauthn"
         service.process_webauthn(
           raw_credential: sudo_params.webauthn_response,
-          challenge: session[:webauthn_challenge]
+          challenge: session.delete(:webauthn_challenge)
         )
       else
         raise ActionController::ParameterMissing.new(:submit_method)

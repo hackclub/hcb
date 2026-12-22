@@ -118,7 +118,7 @@ RSpec.describe "MCP server", type: :request do
   it "lists the tools" do
     names = mcp("tools/list").dig("result", "tools").map { |tool| tool["name"] }
 
-    expect(names).to contain_exactly("list_organizations", "list_transactions", "list_filter_values", "get_transaction", "list_missing_receipts", "upload_receipt", "upload_receipt_from_url")
+    expect(names).to contain_exactly("list_organizations", "get_organization", "list_transactions", "list_filter_values", "get_transaction", "list_missing_receipts", "upload_receipt", "upload_receipt_from_url")
   end
 
   describe "list_organizations" do
@@ -134,6 +134,80 @@ RSpec.describe "MCP server", type: :request do
     end
   end
 
+  describe "get_organization" do
+    def get_organization(organization_id = event.public_id, **options)
+      call_tool("get_organization", { organization_id: }, **options)
+    end
+
+    it "returns the organization's details and balances" do
+      create_transaction(amount_cents: 5000)
+      create(:organizer_position, event:, role: :reader)
+
+      result = get_organization
+
+      expect(result["isError"]).to be_falsey
+      expect(result["structuredContent"]).to include(
+        "id"                     => event.public_id,
+        "name"                   => "Hack Club HQ",
+        "slug"                   => event.slug,
+        "role"                   => "manager",
+        "balance_cents"          => event.balance_available,
+        "ledger_balance_cents"   => event.ledger.balance_cents,
+        "fees_owed_cents"        => [event.ledger.fronted_fee_balance_cents, 0].max,
+        "pending_incoming_cents" => 0,
+        "pending_outgoing_cents" => 0,
+        "plan"                   => event.plan.label,
+        "fee_percentage"         => (event.revenue_fee * 100).to_f,
+        "member_count"           => 2,
+        "created_at"             => event.created_at.iso8601
+      )
+    end
+
+    it "finds the organization by its slug" do
+      expect(get_organization(event.slug).dig("structuredContent", "id")).to eq(event.public_id)
+    end
+
+    it "shows the parent's ID, without listing sub-organizations to someone who can't see them" do
+      parent = create(:event)
+      event.update!(parent:)
+
+      content = get_organization["structuredContent"]
+
+      expect(content["parent_id"]).to eq(parent.public_id)
+      expect(content).not_to have_key("sub_organizations")
+    end
+
+    it "lists the sub-organizations it isn't hiding" do
+      allow_any_instance_of(Event).to receive(:subevents_enabled?).and_return(true)
+      visible = create(:event, parent: event, name: "Team A")
+      create(:event, parent: event, name: "Hidden team", hidden_at: Time.current)
+
+      subs = get_organization.dig("structuredContent", "sub_organizations")
+
+      expect(subs).to contain_exactly(hash_including("id" => visible.public_id, "name" => "Team A", "parent_id" => event.public_id))
+    end
+
+    it "refuses organizations the user isn't in" do
+      result = get_organization(create(:event).public_id)
+
+      expect(result["isError"]).to be(true)
+      expect(result.dig("content", 0, "text")).to include("permission")
+    end
+
+    it "doesn't give admins their admin access" do
+      user.update!(access_level: :admin)
+
+      expect(get_organization(create(:event).public_id)["isError"]).to be(true)
+    end
+
+    it "says when the organization doesn't exist" do
+      result = get_organization("org_nope")
+
+      expect(result["isError"]).to be(true)
+      expect(result.dig("content", 0, "text")).to include("Not found")
+    end
+  end
+
   describe "list_transactions" do
     it "lists the organization's transactions" do
       hcb_code = create_transaction(memo: "Pizza for the hackathon")
@@ -142,7 +216,7 @@ RSpec.describe "MCP server", type: :request do
 
       expect(result["isError"]).to be_falsey
       expect(result.dig("structuredContent", "transactions")).to contain_exactly(
-        hash_including("id" => hcb_code.public_id, "amount_cents" => -1234, "memo" => "PIZZA FOR THE HACKATHON")
+        hash_including("id" => hcb_code.ledger_item.public_id, "amount_cents" => -1234, "memo" => "PIZZA FOR THE HACKATHON")
       )
     end
 
@@ -165,7 +239,7 @@ RSpec.describe "MCP server", type: :request do
 
       result = call_tool("list_transactions", { organization_id: event.public_id, query: { datetime: { "$gte": 1.week.ago.to_date.iso8601 } } })
 
-      expect(result.dig("structuredContent", "transactions").map { |tx| tx["id"] }).to eq([recent.public_id])
+      expect(result.dig("structuredContent", "transactions").map { |tx| tx["id"] }).to eq([recent.ledger_item.public_id])
     end
 
     it "lists transactions from all of the user's organizations without organization_id" do
@@ -177,7 +251,7 @@ RSpec.describe "MCP server", type: :request do
       result = call_tool("list_transactions")
 
       expect(result["isError"]).to be_falsey
-      expect(result.dig("structuredContent", "transactions").map { |tx| tx["id"] }).to match_array(ours.map(&:public_id))
+      expect(result.dig("structuredContent", "transactions").map { |tx| tx["id"] }).to match_array(ours.map { |hcb_code| hcb_code.ledger_item.public_id })
       expect(result["structuredContent"]).not_to have_key("organization")
     end
 
@@ -190,7 +264,7 @@ RSpec.describe "MCP server", type: :request do
 
       result = call_tool("list_transactions", { query: { receipt_required: true, receipt_count: 0, marked_no_or_lost_receipt_at: nil } })
 
-      expect(result.dig("structuredContent", "transactions").map { |tx| tx["id"] }).to eq([missing.public_id])
+      expect(result.dig("structuredContent", "transactions").map { |tx| tx["id"] }).to eq([missing.ledger_item.public_id])
     end
 
     it "filters by a tag's ID" do
@@ -202,7 +276,7 @@ RSpec.describe "MCP server", type: :request do
       result = call_tool("list_transactions", { organization_id: event.public_id, query: { tag: tag.public_id } })
 
       expect(result["isError"]).to be_falsey
-      expect(result.dig("structuredContent", "transactions").map { |tx| tx["id"] }).to eq([tagged.public_id])
+      expect(result.dig("structuredContent", "transactions").map { |tx| tx["id"] }).to eq([tagged.ledger_item.public_id])
     end
 
     it "finds tags inside $or" do
@@ -214,7 +288,7 @@ RSpec.describe "MCP server", type: :request do
 
       result = call_tool("list_transactions", { query: { "$or": [{ tag: travel.public_id }, { tag: { "$eq": food.public_id } }] } })
 
-      expect(result.dig("structuredContent", "transactions").map { |tx| tx["id"] }).to match_array(ours.map(&:public_id))
+      expect(result.dig("structuredContent", "transactions").map { |tx| tx["id"] }).to match_array(ours.map { |hcb_code| hcb_code.ledger_item.public_id })
     end
 
     it "reads another organization's tag like one that doesn't exist" do
@@ -240,8 +314,8 @@ RSpec.describe "MCP server", type: :request do
       mailed_checks = call_tool("list_transactions", { query: { type: "mailed_check" } })
       checks_and_donations = call_tool("list_transactions", { query: { type: { "$in": %w[mailed_check donation] } } })
 
-      expect(mailed_checks.dig("structuredContent", "transactions").map { |tx| tx["id"] }).to match_array(checks.map(&:public_id))
-      expect(checks_and_donations.dig("structuredContent", "transactions").map { |tx| tx["id"] }).to match_array([*checks, donation].map(&:public_id))
+      expect(mailed_checks.dig("structuredContent", "transactions").map { |tx| tx["id"] }).to match_array(checks.map { |hcb_code| hcb_code.ledger_item.public_id })
+      expect(checks_and_donations.dig("structuredContent", "transactions").map { |tx| tx["id"] }).to match_array([*checks, donation].map { |hcb_code| hcb_code.ledger_item.public_id })
     end
 
     it "gives each transaction the type its type filter takes" do
@@ -251,11 +325,11 @@ RSpec.describe "MCP server", type: :request do
 
       transactions = call_tool("list_transactions", { organization_id: event.public_id }).dig("structuredContent", "transactions").index_by { |tx| tx["id"] }
 
-      expect(transactions[check.public_id]).to include("type" => "mailed_check", "type_label" => "Mailed check")
-      expect(transactions[bank.public_id]).to include("type" => nil, "type_label" => "Bank account transaction")
+      expect(transactions[check.ledger_item.public_id]).to include("type" => "mailed_check", "type_label" => "Mailed check")
+      expect(transactions[bank.ledger_item.public_id]).to include("type" => nil, "type_label" => "Bank account transaction")
 
-      by_type = call_tool("list_transactions", { query: { type: transactions[check.public_id]["type"] } }).dig("structuredContent", "transactions")
-      expect(by_type.map { |tx| tx["id"] }).to eq([check.public_id])
+      by_type = call_tool("list_transactions", { query: { type: transactions[check.ledger_item.public_id]["type"] } }).dig("structuredContent", "transactions")
+      expect(by_type.map { |tx| tx["id"] }).to eq([check.ledger_item.public_id])
     end
 
     it "lists the types for an unknown one" do
@@ -275,17 +349,17 @@ RSpec.describe "MCP server", type: :request do
 
       transactions = call_tool("list_transactions", { organization_id: event.public_id }).dig("structuredContent", "transactions").index_by { |tx| tx["id"] }
 
-      expect(transactions[hcb_code.public_id]).to include(
+      expect(transactions[hcb_code.ledger_item.public_id]).to include(
         "author"   => { "slug" => user.slug, "name" => user.name },
         "category" => { "slug" => "food-fun", "label" => "Food / fun" },
         "tags"     => [{ "id" => tag.public_id, "label" => "Snacks" }]
       )
-      expect(transactions[bare.public_id]).to include("author" => nil, "category" => nil, "tags" => [], "merchant" => nil)
+      expect(transactions[bare.ledger_item.public_id]).to include("author" => nil, "category" => nil, "tags" => [], "merchant" => nil)
 
       by_author = call_tool("list_transactions", { query: { author: user.slug } }).dig("structuredContent", "transactions")
       by_category = call_tool("list_transactions", { query: { category: "food-fun" } }).dig("structuredContent", "transactions")
-      expect(by_author.map { |tx| tx["id"] }).to eq([hcb_code.public_id])
-      expect(by_category.map { |tx| tx["id"] }).to eq([hcb_code.public_id])
+      expect(by_author.map { |tx| tx["id"] }).to eq([hcb_code.ledger_item.public_id])
+      expect(by_category.map { |tx| tx["id"] }).to eq([hcb_code.ledger_item.public_id])
     end
 
     it "gives a settled transaction's category over its pending one's" do
@@ -297,8 +371,8 @@ RSpec.describe "MCP server", type: :request do
 
       transactions = call_tool("list_transactions", { organization_id: event.public_id }).dig("structuredContent", "transactions").index_by { |tx| tx["id"] }
 
-      expect(transactions[both.public_id]["category"]).to eq("slug" => "food-fun", "label" => "Food / fun")
-      expect(transactions[pending_only.public_id]["category"]).to eq("slug" => "benefits", "label" => "Benefits")
+      expect(transactions[both.ledger_item.public_id]["category"]).to eq("slug" => "food-fun", "label" => "Food / fun")
+      expect(transactions[pending_only.ledger_item.public_id]["category"]).to eq("slug" => "benefits", "label" => "Benefits")
     end
 
     it "names a card charge's merchant from YellowPages, or else as Stripe did" do
@@ -312,11 +386,11 @@ RSpec.describe "MCP server", type: :request do
 
       transactions = call_tool("list_transactions", { organization_id: event.public_id }).dig("structuredContent", "transactions").index_by { |tx| tx["id"] }
 
-      expect(transactions[known.public_id]["merchant"]).to eq("id" => "1234567890", "name" => "Rocket Rides")
-      expect(transactions[unknown.public_id]["merchant"]).to eq("id" => "UNKNOWN1", "name" => "Merchant 1")
+      expect(transactions[known.ledger_item.public_id]["merchant"]).to eq("id" => "1234567890", "name" => "Rocket Rides")
+      expect(transactions[unknown.ledger_item.public_id]["merchant"]).to eq("id" => "UNKNOWN1", "name" => "Merchant 1")
 
       by_merchant = call_tool("list_transactions", { query: { merchant: "UNKNOWN1" } }).dig("structuredContent", "transactions")
-      expect(by_merchant.map { |tx| tx["id"] }).to eq([unknown.public_id])
+      expect(by_merchant.map { |tx| tx["id"] }).to eq([unknown.ledger_item.public_id])
     end
 
     it "explains an invalid query" do
@@ -414,17 +488,26 @@ RSpec.describe "MCP server", type: :request do
     it "returns the transaction" do
       hcb_code = create_transaction
 
+      result = call_tool("get_transaction", { transaction_id: hcb_code.ledger_item.public_id })
+
+      expect(result["isError"]).to be_falsey
+      expect(result["structuredContent"]).to include("id" => hcb_code.ledger_item.public_id, "has_receipt" => false, "receipts" => [])
+    end
+
+    it "still takes a deprecated HCB code ID, and gives it back as legacy_id" do
+      hcb_code = create_transaction
+
       result = call_tool("get_transaction", { transaction_id: hcb_code.public_id })
 
       expect(result["isError"]).to be_falsey
-      expect(result["structuredContent"]).to include("id" => hcb_code.public_id, "has_receipt" => false, "receipts" => [])
+      expect(result["structuredContent"]).to include("id" => hcb_code.ledger_item.public_id, "legacy_id" => hcb_code.public_id)
     end
 
     it "says whether the transaction has a receipt" do
       hcb_code = create_transaction
-      upload(call_tool("upload_receipt", { transaction_id: hcb_code.public_id }).dig("structuredContent", "upload_url"))
+      upload(call_tool("upload_receipt", { transaction_id: hcb_code.ledger_item.public_id }).dig("structuredContent", "upload_url"))
 
-      result = call_tool("get_transaction", { transaction_id: hcb_code.public_id })
+      result = call_tool("get_transaction", { transaction_id: hcb_code.ledger_item.public_id })
 
       expect(result["structuredContent"]).to include("has_receipt" => true, "missing_receipt" => false, "receipt_count" => 1)
       expect(result.dig("structuredContent", "receipts").sole).to include("filename" => "receipt.png")
@@ -437,7 +520,7 @@ RSpec.describe "MCP server", type: :request do
       TransactionCategoryService.new(model: hcb_code.canonical_transactions.sole).set!(slug: "food-fun")
       hcb_code.ledger_item.update_columns(linked_object_type: "CardCharge", linked_object_id: charge.id, author_id: user.id)
 
-      result = call_tool("get_transaction", { transaction_id: hcb_code.public_id })
+      result = call_tool("get_transaction", { transaction_id: hcb_code.ledger_item.public_id })
 
       expect(result["structuredContent"]).to include(
         "author"   => { "slug" => user.slug, "name" => user.name },
@@ -446,11 +529,24 @@ RSpec.describe "MCP server", type: :request do
       )
     end
 
-    it "reports a missing transaction" do
-      result = call_tool("get_transaction", { transaction_id: "txn_doesnotexist" })
+    it "refuses a transaction on someone else's organization, whichever ID it's given" do
+      hcb_code = create_transaction(event: create(:event))
 
-      expect(result["isError"]).to be(true)
-      expect(result.dig("content", 0, "text")).to include("Not found")
+      [hcb_code.ledger_item.public_id, hcb_code.public_id].each do |transaction_id|
+        result = call_tool("get_transaction", { transaction_id: })
+
+        expect(result["isError"]).to be(true)
+        expect(result.dig("content", 0, "text")).to include("permission")
+      end
+    end
+
+    it "reports a missing transaction" do
+      %w[lit_doesnotexist txn_doesnotexist].each do |transaction_id|
+        result = call_tool("get_transaction", { transaction_id: })
+
+        expect(result["isError"]).to be(true)
+        expect(result.dig("content", 0, "text")).to include("Not found")
+      end
     end
   end
 
@@ -485,7 +581,7 @@ RSpec.describe "MCP server", type: :request do
       result = call_tool("list_missing_receipts")
 
       expect(result["isError"]).to be_falsey
-      expect(result.dig("structuredContent", "transactions").map { |tx| tx["id"] }).to eq([charge.local_hcb_code.public_id])
+      expect(result.dig("structuredContent", "transactions").map { |tx| tx["id"] }).to eq([charge.local_hcb_code.ledger_item.public_id])
       expect(result.dig("structuredContent", "transactions", 0, "missing_receipt")).to be(true)
     end
 
@@ -498,7 +594,7 @@ RSpec.describe "MCP server", type: :request do
 
       # Stripe's "bakeries" is in Food / fun, and YellowPages doesn't know goBILDA
       expect(result.dig("structuredContent", "transactions").sole).to include(
-        "id"       => charge.local_hcb_code.public_id,
+        "id"       => charge.local_hcb_code.ledger_item.public_id,
         "author"   => { "slug" => user.slug, "name" => user.name },
         "category" => { "slug" => "food-fun", "label" => "Food / fun" },
         "merchant" => { "id" => "GOBILDA1", "name" => "Go Bilda" }
@@ -514,10 +610,10 @@ RSpec.describe "MCP server", type: :request do
     it "attaches a receipt POSTed to its URL to the transaction" do
       hcb_code = create_transaction
 
-      result = call_tool("upload_receipt", { transaction_id: hcb_code.public_id })
+      result = call_tool("upload_receipt", { transaction_id: hcb_code.ledger_item.public_id })
 
       expect(result["isError"]).to be_falsey
-      expect(result.dig("structuredContent", "attaches_to", "transaction_id")).to eq(hcb_code.public_id)
+      expect(result.dig("structuredContent", "attaches_to", "transaction_id")).to eq(hcb_code.ledger_item.public_id)
       expect(Receipt.count).to eq(0)
 
       body = upload(result.dig("structuredContent", "upload_url"))
@@ -525,13 +621,22 @@ RSpec.describe "MCP server", type: :request do
       expect(response).to have_http_status(:created)
       expect(Receipt.sole).to have_attributes(user:, receiptable: hcb_code.ledger_item, upload_method: "mcp")
       expect(Receipt.sole.file.content_type).to eq("image/png")
-      expect(body.dig("attached_to", "transaction_id")).to eq(hcb_code.public_id)
+      expect(body.dig("attached_to", "transaction_id")).to eq(hcb_code.ledger_item.public_id)
       expect(body.dig("receipt", "id")).to eq(Receipt.sole.public_id)
+    end
+
+    it "still takes a deprecated HCB code ID, and answers with the ledger item's" do
+      hcb_code = create_transaction
+
+      result = call_tool("upload_receipt", { transaction_id: hcb_code.public_id })
+
+      expect(result["isError"]).to be_falsey
+      expect(result.dig("structuredContent", "attaches_to", "transaction_id")).to eq(hcb_code.ledger_item.public_id)
     end
 
     it "takes more than one file on the same URL" do
       hcb_code = create_transaction
-      url = upload_url(hcb_code.public_id)
+      url = upload_url(hcb_code.ledger_item.public_id)
 
       2.times { upload(url) }
 
@@ -589,7 +694,7 @@ RSpec.describe "MCP server", type: :request do
 
     it "checks again that the user can upload when the file arrives" do
       hcb_code = create_transaction
-      url = upload_url(hcb_code.public_id)
+      url = upload_url(hcb_code.ledger_item.public_id)
       user.organizer_positions.find_by!(event:).update!(role: :reader)
 
       upload(url)
@@ -633,7 +738,7 @@ RSpec.describe "MCP server", type: :request do
       create(:canonical_event_mapping, event: other_event, canonical_transaction: ct)
       hcb_code = ct.reload.local_hcb_code
 
-      result = call_tool("upload_receipt", { transaction_id: hcb_code.public_id })
+      result = call_tool("upload_receipt", { transaction_id: hcb_code.ledger_item.public_id })
 
       expect(result["isError"]).to be(true)
       expect(result["structuredContent"]).to be_nil
@@ -644,7 +749,7 @@ RSpec.describe "MCP server", type: :request do
       create(:organizer_position, user:, event: readable_event, role: :reader)
       hcb_code = create_transaction(event: readable_event)
 
-      result = call_tool("upload_receipt", { transaction_id: hcb_code.public_id })
+      result = call_tool("upload_receipt", { transaction_id: hcb_code.ledger_item.public_id })
 
       expect(result["isError"]).to be(true)
       expect(result.dig("content", 0, "text")).to include("permission")
@@ -677,12 +782,12 @@ RSpec.describe "MCP server", type: :request do
       stub_file
       expect(Net::HTTP).to receive(:start).with("files.example.com", 443, hash_including(ipaddr: "93.184.215.14", ignore_eof: false)).and_call_original
 
-      result = upload_receipt(transaction_id: hcb_code.public_id)
+      result = upload_receipt(transaction_id: hcb_code.ledger_item.public_id)
 
       expect(result["isError"]).to be_falsey
       expect(Receipt.sole).to have_attributes(user:, receiptable: hcb_code.ledger_item, upload_method: "mcp")
       expect(Receipt.sole.file.blob).to have_attributes(filename: "receipt.png", content_type: "image/png", byte_size: file_fixture("receipt.png").size)
-      expect(result.dig("structuredContent", "attached_to", "transaction_id")).to eq(hcb_code.public_id)
+      expect(result.dig("structuredContent", "attached_to", "transaction_id")).to eq(hcb_code.ledger_item.public_id)
       expect(result.dig("structuredContent", "receipt", "id")).to eq(Receipt.sole.public_id)
     end
 
@@ -877,7 +982,7 @@ RSpec.describe "MCP server", type: :request do
       url = "https://files.oaiusercontent.com/file-abc123?se=2026-12-16&sig=xyz"
       stub_file(url, content_type: "application/octet-stream")
 
-      result = call_tool("upload_receipt_from_url", { transaction_id: hcb_code.public_id, file: { download_url: url, file_id: "file_abc123", mime_type: "image/png", file_name: "lunch receipt.png" } })
+      result = call_tool("upload_receipt_from_url", { transaction_id: hcb_code.ledger_item.public_id, file: { download_url: url, file_id: "file_abc123", mime_type: "image/png", file_name: "lunch receipt.png" } })
 
       expect(result["isError"]).to be_falsey
       expect(Receipt.sole).to have_attributes(receiptable: hcb_code.ledger_item, upload_method: "mcp")
@@ -895,7 +1000,7 @@ RSpec.describe "MCP server", type: :request do
       hcb_code = ct.reload.local_hcb_code
       stub_file
 
-      result = upload_receipt(transaction_id: hcb_code.public_id)
+      result = upload_receipt(transaction_id: hcb_code.ledger_item.public_id)
 
       expect(result["isError"]).to be(true)
       expect(result["structuredContent"]).to be_nil
@@ -908,7 +1013,7 @@ RSpec.describe "MCP server", type: :request do
       hcb_code = create_transaction(event: readable_event)
       stub_file
 
-      expect(error_text(upload_receipt(transaction_id: hcb_code.public_id))).to include("permission")
+      expect(error_text(upload_receipt(transaction_id: hcb_code.ledger_item.public_id))).to include("permission")
       expect(a_request(:get, file_url)).not_to have_been_made
     end
   end
