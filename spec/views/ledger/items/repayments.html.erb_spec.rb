@@ -135,4 +135,48 @@ RSpec.describe "ledger/items/_repayments" do
       expect(rendered).to include("of $100.00")
     end
   end
+
+  context "when a transfer from another organization was split into repayments" do
+    let(:sender) { create(:event) }
+    let(:user) { create(:user) }
+    let(:transfer) { create(:disbursement, :deposited, source_event: sender, event:, amount: 150_00, name: "Covering supplies") }
+    let(:transfer_income) { create(:canonical_transaction, event:, amount_cents: 150_00, hcb_code: transfer.incoming_hcb_code) }
+    let(:split) do
+      RepaymentService::Split.new(ledger_item: transfer_income.ledger_item.reload, amounts_by_hashid: { expense.ledger_item.reload.hashid => "100.00" }, created_by: user).run
+    end
+
+    before do
+      create(:organizer_position, event: sender, user:, role: :member)
+      create(:organizer_position, event:, user:, role: :member)
+      transfer_income.ledger_item.update_columns(linked_object_type: "Disbursement::Incoming", linked_object_id: transfer.id)
+    end
+
+    # A transaction on the organization's ledger standing in for the transfer's side there.
+    def item_for(disbursement)
+      create(:canonical_transaction, event:, amount_cents: disbursement.amount).ledger_item.reload.tap do |item|
+        item.update_columns(linked_object_type: "Disbursement::Incoming", linked_object_id: disbursement.id)
+      end
+    end
+
+    it "labels the transfer that sent the original back as reversing it" do
+      reversal = split.disbursements.find { |d| d.transfer_type_transfer? && d.source_event_id == event.id }
+      render partial: "ledger/items/repayments", locals: { ledger_item: item_for(reversal) }
+
+      expect(rendered).to include("Reverses")
+      expect(rendered).to include("Covering supplies")
+      expect(rendered).not_to include("Split from")
+    end
+
+    it "labels the transfers it was split into as split from the original" do
+      members = split.disbursements.reject { |d| d.source_event_id == event.id }
+      expect(members.size).to eq(2)
+
+      members.each do |member|
+        html = view.render(partial: "ledger/items/repayments", locals: { ledger_item: item_for(member) })
+
+        expect(html).to include("Split from")
+        expect(html).not_to include("Reverses")
+      end
+    end
+  end
 end

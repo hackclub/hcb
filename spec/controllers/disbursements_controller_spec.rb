@@ -552,6 +552,125 @@ RSpec.describe DisbursementsController do
     end
   end
 
+  describe "#mark_fulfilled" do
+    let(:admin) { create(:user, :make_admin) }
+
+    before { create_session(admin, verified: true) }
+
+    it "marks a pending transfer as in transit" do
+      disbursement = create(:disbursement, :pending)
+
+      post :mark_fulfilled, params: { disbursement_id: disbursement.id }
+
+      expect(flash[:success]).to eq("Disbursement marked as fulfilled")
+      expect(response).to redirect_to(disbursements_admin_index_path)
+      expect(disbursement.reload).to be_in_transit
+    end
+
+    it "explains why a transfer that's no longer pending can't be" do
+      disbursement = create(:disbursement, :rejected)
+
+      post :mark_fulfilled, params: { disbursement_id: disbursement.id }
+
+      expect(flash[:error]).to eq("This transfer can't be marked as fulfilled: it is rejected.")
+      expect(response).to redirect_to(disbursement_path(disbursement))
+      expect(disbursement.reload).to be_rejected
+    end
+  end
+
+  describe "one of a repayment split's transfers" do
+    let(:event) { create(:event) }
+    let(:sender) { create(:event) }
+    let(:member) { create(:user) }
+    let(:admin) { create(:user, :make_admin) }
+    let(:transfer) { create(:disbursement, :deposited, source_event: sender, event:, amount: 150_00) }
+    let!(:split) do
+      create(:organizer_position, user: member, event:, role: :member)
+      create(:organizer_position, user: member, event: sender, role: :member)
+      income = create(:canonical_transaction, event:, amount_cents: 150_00).ledger_item
+      income.update_columns(linked_object_type: "Disbursement::Incoming", linked_object_id: transfer.id)
+      expense = create(:canonical_transaction, event:, amount_cents: -100_00).ledger_item
+      RepaymentService::Split.new(ledger_item: income.reload, amounts_by_hashid: { expense.reload.hashid => "100.00" }, created_by: member).run
+    end
+
+    def states = split.disbursements.reload.map(&:aasm_state)
+
+    before { create_session(admin, verified: true) }
+
+    it "cancels them all together" do
+      post :cancel, params: { disbursement_id: split.repayments.sole.id }
+
+      expect(response).to redirect_to(hcb_code_path(split.repayments.sole.local_hcb_code))
+      expect(flash[:error]).to be_nil
+      expect(states).to all(eq("rejected"))
+      expect(split.reload).to be_canceled
+    end
+
+    it "explains why it can't be canceled once another has been sent" do
+      split.reversal.mark_in_transit!
+
+      post :cancel, params: { disbursement_id: split.repayments.sole.id }
+
+      expect(response).to redirect_to(hcb_code_path(split.repayments.sole.local_hcb_code))
+      expect(flash[:error]).to eq("These transfers are rejected together, and some of them have already been sent.")
+      expect(states).to contain_exactly("in_transit", "pending", "pending")
+      expect(split.reload).not_to be_canceled
+    end
+
+    it "can be marked as fulfilled while pending" do
+      post :mark_fulfilled, params: { disbursement_id: split.remainder.id }
+
+      expect(flash[:success]).to eq("Disbursement marked as fulfilled")
+      expect(response).to redirect_to(disbursements_admin_index_path(pending: 1))
+      expect(states).to contain_exactly("in_transit", "pending", "pending")
+    end
+
+    it "isn't marked as fulfilled from a page loaded before the split was rejected" do
+      stale = Disbursement.find(split.remainder.id)
+      allow(Disbursement).to receive(:find).and_call_original
+      allow(Disbursement).to receive(:find).with(stale.id.to_s).and_return(stale)
+      Disbursement.find(split.reversal.id).mark_rejected!(admin)
+      expect(stale).to be_pending
+
+      post :mark_fulfilled, params: { disbursement_id: stale.id }
+
+      expect(flash[:success]).to be_nil
+      expect(flash[:error]).to eq("This transfer can't be marked as fulfilled: it is rejected.")
+      expect(response).to redirect_to(disbursement_path(stale))
+      expect(states).to all(eq("rejected"))
+    end
+
+    it "takes the split's lock and then the transfer's before marking it as fulfilled" do
+      locked = []
+      callback = ->(*, payload) { locked << payload[:sql] if payload[:sql].include?("FOR UPDATE") }
+
+      ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
+        post :mark_fulfilled, params: { disbursement_id: split.remainder.id }
+      end
+
+      expect(locked.first).to include(%("repayment_splits"))
+      expect(locked.second).to include(%("disbursements"))
+    end
+
+    it "rejects them all together" do
+      post :reject, params: { disbursement_id: split.remainder.id }
+
+      expect(flash[:success]).to eq("Disbursement rejected")
+      expect(states).to all(eq("rejected"))
+      expect(split.disbursements.reload.map(&:fulfilled_by)).to all(eq(admin))
+    end
+
+    it "explains why it can't be rejected once another has been sent" do
+      split.reversal.mark_in_transit!
+
+      post :reject, params: { disbursement_id: split.remainder.id }
+
+      expect(response).to redirect_to(disbursement_path(split.remainder))
+      expect(flash[:error]).to eq("These transfers are rejected together, and some of them have already been sent.")
+      expect(states).to contain_exactly("in_transit", "pending", "pending")
+    end
+  end
+
   describe "repayments" do
     let(:sender) { create(:user) }
     let(:source_event) { create(:event, :with_positive_balance) }

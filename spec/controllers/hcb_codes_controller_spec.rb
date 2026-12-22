@@ -243,6 +243,58 @@ RSpec.describe HcbCodesController, type: :controller do
 
         expect(response.body).not_to include("Mark as repaid")
       end
+
+      context "on a transfer from another organization" do
+        let(:sender) { create(:event, name: "Sender Org") }
+        let(:transfer) { create(:disbursement, :deposited, source_event: sender, event:, amount: 150_00, name: "Covering supplies") }
+        let!(:transfer_income) do
+          create(:canonical_transaction, event:, amount_cents: 150_00, hcb_code: transfer.incoming_hcb_code).tap do |ct|
+            ct.ledger_item.update_columns(linked_object_type: "Disbursement::Incoming", linked_object_id: transfer.id)
+          end
+        end
+
+        it "shows an explanatory modal when the user is only a member of one organization" do
+          expense
+
+          get :show, params: { id: transfer_income.local_hcb_code.hashid }
+
+          expect(response).to be_successful
+          expect(response.body).to include("Mark as a repayment")
+          expect(response.body).to include("You need to be a member or manager of both organizations")
+          expect(response.body).to include("Sender Org")
+          expect(response.body).not_to include("Which expenses did this transfer repay?")
+        end
+
+        it "shows the transfer picker when the user is a member of both organizations" do
+          create(:organizer_position, event: sender, user:, role: :member)
+          expense
+
+          get :show, params: { id: transfer_income.local_hcb_code.hashid }
+
+          expect(response).to be_successful
+          expect(response.body).to include("Mark as a repayment")
+          expect(response.body).to include("Which expenses did this transfer repay?")
+        end
+
+        it "hides Reverse HCB transfer and shows split links once the transfer has been split" do
+          create(:organizer_position, event: sender, user:, role: :member)
+          expense
+          RepaymentService::Split.new(
+            ledger_item: transfer_income.ledger_item.reload,
+            amounts_by_hashid: { expense.ledger_item.reload.hashid => "100.00" },
+            created_by: user
+          ).run
+
+          get :show, params: { id: transfer_income.local_hcb_code.hashid }
+
+          expect(response).to be_successful
+          expect(response.body).not_to include("Reverse HCB transfer")
+          expect(response.body).to include("Split into")
+          expect(response.body).to include("Repaying PIZZA")
+          expect(response.body).to include("Remaining transfer")
+          expect(response.body).to include("Reversing Covering supplies")
+        end
+      end
     end
   end
 
