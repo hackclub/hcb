@@ -32,6 +32,21 @@ RSpec.describe HcbCodesController, type: :controller do
       input = Nokogiri::HTML.fragment(response.body).at_css("input[type=file]")
       expect(input["disabled"]).to be_nil
     end
+
+    it "keeps the secret in the referrer out of AppSignal's tags" do
+      hcb_code = create(:canonical_pending_transaction).local_hcb_code
+      secret = hcb_code.signed_id(purpose: :receipt_upload, expires_in: 1.day)
+      allow(Appsignal).to receive(:active?).and_return(true)
+      allow(Appsignal).to receive(:add_tags)
+      allow(Appsignal).to receive(:tag_request)
+
+      request.headers["Referer"] = attach_receipt_hcb_code_url(hcb_code, s: secret)
+      get :attach_receipt, params: { id: hcb_code.hashid, s: secret }
+
+      filtered = "#{attach_receipt_hcb_code_url(hcb_code)}?s=[FILTERED]"
+      expect(Appsignal).to have_received(:add_tags).with(hash_including(referrer: filtered))
+      expect(Appsignal).to have_received(:tag_request).with(hash_including(referrer: filtered))
+    end
   end
 
   describe "GET #show" do
