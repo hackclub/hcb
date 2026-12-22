@@ -573,6 +573,17 @@ RSpec.describe EventsController do
       expect(link.parent.text).to include("header image")
     end
 
+    it "labels the donation goal amount" do
+      event = create(:event)
+      sign_in_organizer_of(event)
+
+      get(:edit, params: { id: event.slug, tab: "donations" })
+      page = Nokogiri::HTML5(response.body)
+
+      input = page.at_css("input[name='amount_cents']")
+      expect(page.at_css("label[for='#{input["id"]}']").text).to include("Goal amount")
+    end
+
     it "shows the organization's API ID on the integrations tab" do
       event = create(:event)
       sign_in_organizer_of(event)
