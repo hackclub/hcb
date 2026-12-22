@@ -102,8 +102,9 @@ module McpService
     # last four digits are left out until the cardholder activates the card
     # (a physical card's last four digits are how they activate it), and
     # `show_last4` keeps them from anyone else who can't see them on the web
-    # (StripeCardPolicy#view_card_number?).
-    def card(card, show_last4:)
+    # (StripeCardPolicy#view_card_number?). `show_slug` is whether to include the
+    # cardholder's slug (see Tools::Base#show_cardholder_slug?).
+    def card(card, show_last4:, show_slug:)
       {
         id: card.public_id,
         name: card.name.presence,
@@ -111,8 +112,9 @@ module McpService
         status: card.status_text.parameterize(separator: "_"),
         type: card.card_type,
         grant_card: card.card_grant.present?,
-        cardholder: user(card.user),
-        organization: { id: card.event.public_id, name: card.event.name },
+        cardholder: show_slug ? user(card.user) : user(card.user).except(:slug),
+        # Cards outlive a deleted organization
+        organization: card.event && { id: card.event.public_id, name: card.event.name },
         spending_limit_cents: card.spending_limit_amount,
         spending_limit_interval: (card.spending_limit_interval if card.spending_limit_amount),
         created_at: card.created_at.iso8601,

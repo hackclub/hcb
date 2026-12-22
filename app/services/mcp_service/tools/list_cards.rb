@@ -14,6 +14,7 @@ module McpService
         status is active, inactive (not activated yet), frozen, canceled or deleted.
         last4 is left out until the cardholder activates the card.
         Card numbers, CVCs and expiry dates are never shown.
+        Your own cards include ones from organizations you've left, which get_card refuses.
         Use a card's id with get_card for how much it has spent, what it can still spend and its recent transactions.
         Page through results with `offset`.
       DESCRIPTION
@@ -40,14 +41,14 @@ module McpService
             cards = context.user.stripe_cards
           end
 
-          page = cards.includes(:card_grant, :event, :user)
+          page = cards.includes(:event, :user, card_grant: :event)
                       .order(created_at: :desc, id: :desc)
                       .offset(offset).limit(limit + 1).to_a
           has_more = page.size > limit
 
           {
             organization: (Serializer.organization(event) if event),
-            cards: page.first(limit).map { |card| Serializer.card(card, show_last4: show_last4?(context, card)) },
+            cards: page.first(limit).map { |card| serialize_card(context, card) },
             has_more:,
             next_offset: (offset + limit if has_more)
           }.compact

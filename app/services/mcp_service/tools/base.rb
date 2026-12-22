@@ -51,6 +51,17 @@ module McpService
           card.user == context.user || context.allowed_to?(card, :view_card_number?)
         end
 
+        # A slug can be the start of its user's email, which a card grant's
+        # recipient usually signed up with, so theirs is only for whoever may
+        # see that email.
+        def show_cardholder_slug?(context, card)
+          card.card_grant.nil? || card.user == context.user || context.allowed_to?(card.card_grant, :view_email?)
+        end
+
+        def serialize_card(context, card)
+          Serializer.card(card, show_last4: show_last4?(context, card), show_slug: show_cardholder_slug?(context, card))
+        end
+
         def serialize_transactions(items)
           Serializer.transactions(items)
         end

@@ -96,6 +96,17 @@ RSpec.describe "MCP card tools", type: :request do
                                                                 ])
     end
 
+    it "lists your cards from organizations that have been deleted" do
+      card = create_card
+      card.event.update_columns(deleted_at: Time.current)
+
+      result = call_tool("list_cards")
+
+      expect(result["isError"]).to be_falsey
+      expect(result.dig("structuredContent", "cards").sole).to include("id" => card.public_id)
+      expect(result.dig("structuredContent", "cards").sole).not_to have_key("organization")
+    end
+
     it "pages" do
       cards = Array.new(3) { create_card }
 
@@ -216,6 +227,40 @@ RSpec.describe "MCP card tools", type: :request do
       expect(result["structuredContent"]).to include("id" => card.public_id, "grant_card" => true, "last4" => "9876", "total_spent_cents" => 1234, "balance_available_cents" => 37_66)
       expect(result.dig("structuredContent", "transactions")).to contain_exactly(hash_including("id" => charge.public_id, "amount_cents" => -1234))
       expect(call_tool("list_cards").dig("structuredContent", "cards")).to contain_exactly(hash_including("id" => card.public_id, "grant_card" => true))
+    end
+
+    it "shows a grant recipient's slug only to those who can see their email" do
+      allow_any_instance_of(CardGrant).to receive(:transfer_money)
+      recipient = create(:user, full_name: "Dino Saur")
+      card = create_card(holder: recipient)
+      card_grant = create(:card_grant, event:, user: recipient, stripe_card: card)
+      create_transaction(amount_cents: 50_00, memo: "Grant", card_grant:)
+      create_card_charge(card.reload).update_columns(author_id: recipient.id)
+      cardholders = lambda do
+        [call_tool("get_card", { card_id: card.public_id }).dig("structuredContent", "cardholder"),
+         call_tool("list_cards", { organization_id: event.public_id }).dig("structuredContent", "cards", 0, "cardholder")]
+      end
+
+      OrganizerPosition.find_by!(user:, event:).update!(role: :member)
+      expect(cardholders.call).to all(eq("slug" => recipient.slug, "name" => "Dino Saur"))
+
+      OrganizerPosition.find_by!(user:, event:).update!(role: :reader)
+      expect(cardholders.call).to all(eq("name" => "Dino Saur"))
+      expect(call_tool("get_card", { card_id: card.public_id }).to_json).not_to include(recipient.slug)
+    end
+
+    it "refuses your own card on an organization you've left" do
+      card = create_card
+      OrganizerPosition.find_by!(user:, event:).destroy
+
+      expect(call_tool("get_card", { card_id: card.public_id })).to include("isError" => true)
+      expect(call_tool("list_cards").dig("structuredContent", "cards", 0, "id")).to eq(card.public_id)
+    end
+
+    it "leaves out a teammate's last four digits until the card is activated" do
+      card = create_card(holder: create(:user), stripe_status: "inactive", initially_activated: false)
+
+      expect(call_tool("get_card", { card_id: card.public_id })["structuredContent"]).not_to have_key("last4")
     end
 
     it "gets a teammate's card" do

@@ -10,10 +10,12 @@ module McpService
       title "Get card"
       description <<~DESCRIPTION.squish
         Gets one HCB card by its ID (crd_..., from list_cards): its status, cardholder and organization,
-        how much it has spent in total (total_spent_cents, all time), how much it can still spend
+        how much it has spent in total (total_spent_cents, all time), the money behind it
         (balance_available_cents: its card grant's balance, or the organization's balance capped by the
         cardholder's spending control) and its transactions, newest first (pending ones on top),
         including declined charges. Amounts are in cents.
+        Only a card whose status is active can spend, whatever balance_available_cents says,
+        and spending_limit_cents, when there is one, limits it further.
         Page through the card's transactions with `transactions_offset`; list_transactions can't filter by card.
         Card numbers, CVCs and expiry dates are never shown.
       DESCRIPTION
@@ -34,7 +36,7 @@ module McpService
           card = StripeCard.includes(:card_grant, :event, :user).find_by_public_id!(card_id)
           context.authorize!(card, :show?)
 
-          Serializer.card(card, show_last4: show_last4?(context, card)).merge(
+          serialize_card(context, card).merge(
             total_spent_cents: card.total_spent,
             balance_available_cents: card.balance_available,
             **(transactions(card, limit: transactions_limit, offset: transactions_offset) if context.allowed_to?(card, :transactions?)).to_h
@@ -51,7 +53,8 @@ module McpService
           has_more = page.size > limit
 
           {
-            transactions: serialize_transactions(page.first(limit)),
+            # Each one's author is the cardholder, who's already named above
+            transactions: serialize_transactions(page.first(limit)).map { |transaction| transaction.except(:author) },
             transactions_has_more: has_more,
             transactions_next_offset: (offset + limit if has_more)
           }.compact
