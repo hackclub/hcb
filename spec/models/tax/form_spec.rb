@@ -299,10 +299,10 @@ RSpec.describe Tax::Form, type: :model do
       expect(form.taxbandits_payee_ref).to eq("PAYEE-42")
     end
 
-    it "is the form's public_id while the form still holds a SubmissionId" do
+    it "is used as is, even when TaxBandits assigned it and it looks like a SubmissionId" do
       form = create(:tax_form, :completed, legal_entity:, external_id: "b2a54c3a-37de-4cd7-912c-fad5e8ac713b")
 
-      expect(form.taxbandits_payee_ref).to eq(form.public_id)
+      expect(form.taxbandits_payee_ref).to eq("b2a54c3a-37de-4cd7-912c-fad5e8ac713b")
     end
 
     it "is nil for a manually entered form" do
