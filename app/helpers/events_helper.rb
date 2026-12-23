@@ -351,7 +351,7 @@ module EventsHelper
 
   def dock_item(name, url = nil, icon: nil, tooltip: nil, async_badge: nil, disabled: false, selected: false, admin: false, beta: false, **options)
     icon_tag = icon.present? ? inline_icon(icon, size: 32) : nil
-    badge_tag = async_badge.present? ? turbo_frame_tag(async_badge, src: async_badge, data: { controller: "cached-frame", action: "turbo:frame-render->cached-frame#cache" }) : nil
+    badge_tag = async_badge.present? ? turbo_frame_tag(async_badge, src: async_badge, refresh: :morph, data: { controller: "cached-frame", action: "turbo:frame-render->cached-frame#cache" }) : nil
 
     icon_wrapper =
       if icon_tag || badge_tag

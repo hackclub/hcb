@@ -47,6 +47,7 @@ RSpec.describe "Adding a receipt to a transaction opened over the Receipt Bin", 
     JS
 
     expect(page).to have_css("#{popover} .receipt:not(.receipt--uploading)", wait: 20)
+    expect(page).to have_css("#shared_popover_flash [data-behavior='flash']", text: "Receipt added!")
     expect(item.receipts.count).to eq(1)
     expect(Receipt.where(receiptable: nil).count).to eq(0)
   end

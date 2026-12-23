@@ -455,6 +455,22 @@ class ReceiptsController < ApplicationController
           locals: { item: ledger_item.reload, updated: true }
         )
       )
+
+      # Destroying or reversing one of several receipts leaves the count positive too
+      added = action_name.in?(%w[create link]) && ledger_item.receipt_count.positive?
+
+      if @frame
+        # A popover gets its flash from frame responses (see ui.js), which this
+        # isn't, so stream it in
+        if added
+          streams.append(turbo_stream.update("shared_popover_flash", partial: "application/flash_messages", locals: { messages: { "success" => "Receipt added!" } }))
+        end
+      elsif on_inbox_page?
+        # The inbox only lists charges missing a receipt, so reload it rather than
+        # leave the row (and the counts above it) looking like nothing happened
+        flash[:success] = "Receipt added!" if added
+        streams.append(turbo_stream.refresh(request_id: nil))
+      end
     end
 
     # The ledger item show page lists the item's own receipts (see
@@ -529,6 +545,11 @@ class ReceiptsController < ApplicationController
   def on_ledger_item_page?
     route = Rails.application.routes.recognize_path(request.referrer)
     return route[:controller].classify == "Ledger::Item"
+  end
+
+  def on_inbox_page?
+    route = Rails.application.routes.recognize_path(request.referrer)
+    route[:controller] == "my" && route[:action] == "inbox"
   end
 
   def set_transaction_display_data
