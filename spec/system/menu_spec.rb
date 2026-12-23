@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "Menus", type: :system do
-  let(:user) { create(:user, phone_number: "+18556254225") }
+  let_it_be(:user) { create(:user, phone_number: "+18556254225") }
   let(:toggle) { find(".user-menu-trigger") }
 
   # Sends Escape to the focused element without clicking anything first

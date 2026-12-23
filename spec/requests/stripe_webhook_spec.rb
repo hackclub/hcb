@@ -186,7 +186,7 @@ RSpec.describe "Stripe Webhook", type: :request do
     end
 
     context "with a setup_intent.succeeded event for a recurring donation" do
-      let(:recurring_donation) do
+      let_it_be(:recurring_donation) do
         RecurringDonation.create!(
           event: create(:event),
           name: "Jane Smith",

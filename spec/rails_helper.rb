@@ -18,6 +18,14 @@ require "paper_trail/frameworks/rspec"
 abort("The Rails environment is running in production mode!") if Rails.env.production?
 require "rspec/rails"
 # Add additional requires below this line. Rails is not loaded until this point!
+require "test_prof/recipes/rspec/let_it_be"
+
+# Records shared with let_it_be are found again in each example, so a change
+# one example makes to the Ruby object, or an association it loads, never
+# reaches the next.
+TestProf::LetItBe.configure do |config|
+  config.default_modifiers[:refind] = true
+end
 Dir[Rails.root.join("spec/support/**/*.rb")].sort.each { |f| require f }
 
 # see https://github.com/public-activity/public_activity#testing
