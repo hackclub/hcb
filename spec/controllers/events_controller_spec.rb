@@ -1651,6 +1651,19 @@ RSpec.describe EventsController do
         expect(tags).to match_array(%w[alpha beta])
       end
 
+      # Tag names are only unique within a parent organization. The other
+      # organization's tag is created first, so an unscoped lookup would find it.
+      it "filters the grid by this organization's tag, not another organization's with the same name" do
+        Event::ScopedTag.create!(name: "alpha", parent_event: create(:event))
+        transparent_sub.scoped_tags << Event::ScopedTag.create!(name: "alpha", parent_event: parent)
+        sign_in_organizer_of(parent)
+
+        get(:sub_organizations, params: { event_id: parent.slug, view: "grid", tag: "alpha" })
+
+        titles = Nokogiri::HTML5(response.body).css("ul#sub_organizations [id$='-title']").map { |title| title.text.strip }
+        expect(titles).to eq(["Transparent Sub-organization"])
+      end
+
       it "deletes a tag from a card through the parent organization, which owns it" do
         tag = Event::ScopedTag.create!(name: "alpha", parent_event: parent)
         sign_in_organizer_of(parent)
