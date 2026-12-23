@@ -87,6 +87,18 @@ RSpec.describe WiseTransfersController do
       expect(quote).to have_been_requested.once
     end
 
+    it "quotes a currency without cents at the amount entered" do
+      quote = stub_quote(400).with(body: hash_including(targetCurrency: "JPY", targetAmount: "60000.0"))
+
+      create_wise_transfer(amount: "60000", currency: "JPY")
+
+      wise_transfer = event.wise_transfers.sole
+      expect(wise_transfer.amount_cents).to eq(60_000)
+      expect(wise_transfer.quoted_usd_amount_cents).to eq(400_68)
+      expect(wise_transfer.canonical_pending_transaction.amount_cents).to eq(-400_68)
+      expect(quote).to have_been_requested.once
+    end
+
     it "requires sudo mode when Wise can't be reached" do
       stub_request(:post, "https://api.wise.com/v3/quotes").to_timeout
 

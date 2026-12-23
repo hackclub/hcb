@@ -153,6 +153,24 @@ RSpec.describe WiresController do
         expect(response).to redirect_to(hcb_code_path(event.wires.sole.local_hcb_code))
       end
 
+      it "converts a currency without cents at the amount entered" do
+        Flipper.enable(:exempt_from_wire_minimum, event)
+        expect(MoneyService).to receive(:convert_to_usd).with(60_000, "JPY").once.and_return(400_00)
+
+        create_wire(amount: "60000", currency: "JPY")
+
+        expect(event.wires.sole.amount_cents).to eq(60_000)
+      end
+
+      it "requires sudo mode for a currency with three decimal places worth more than the threshold" do
+        allow(MoneyService).to receive(:convert_to_usd) { |amount_cents, currency| Money.from_cents(amount_cents, currency).amount * 32 } # 1 TND = $0.32
+
+        create_wire(amount: "2000", currency: "TND") # $640
+
+        expect(response).to have_http_status(:unauthorized)
+        expect(event.wires).to be_empty
+      end
+
       it "requires sudo mode when the exchange rate can't be fetched" do
         allow(MoneyService).to receive(:convert_to_usd).and_raise(Faraday::ConnectionFailed, "down")
 
@@ -160,6 +178,30 @@ RSpec.describe WiresController do
 
         expect(response).to have_http_status(:unauthorized)
         expect(event.wires).to be_empty
+      end
+    end
+  end
+
+  describe "update" do
+    let(:wire) { create(:wire, :pending, event: create(:event, :with_positive_balance), amount_cents: 60_000, currency: "JPY") }
+
+    before do
+      stub_request(:get, "https://api.column.com/institutions/DEUTDEDB")
+        .to_return_json(status: 200, body: { country_code: "DE" })
+      allow(MoneyService).to receive(:convert_to_usd).and_return(500_00)
+      create_session(create(:user, :make_admin), verified: true)
+    end
+
+    {
+      "the amount"                  => [{ amount: "70000" }, 70_000, "JPY"],
+      "the amount and the currency" => [{ amount: "700", currency: "USD" }, 700_00, "USD"],
+      "only the currency"           => [{ currency: "USD" }, 60_000, "USD"], # the stored cents don't change
+    }.each do |change, (attributes, amount_cents, currency)|
+      it "changes #{change}" do
+        patch(:update, params: { id: wire.id, wire: attributes })
+
+        expect(flash[:success]).to eq("Edited the wire.")
+        expect(wire.reload).to have_attributes(amount_cents:, currency:)
       end
     end
   end

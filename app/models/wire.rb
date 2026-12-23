@@ -82,6 +82,7 @@ class Wire < ApplicationRecord
   set_public_id_prefix :wir
 
   include HasWireRecipient
+  include AssignsCurrencyFirst
 
   def payment_recipient_attributes
     %i[address_line1 address_line2 address_city address_state address_postal_code recipient_country account_number bic_code recipient_information]
