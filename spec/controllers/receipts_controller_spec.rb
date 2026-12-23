@@ -261,6 +261,46 @@ RSpec.describe ReceiptsController do
       expect(stream.inner_html).to include("Uploaded!")
     end
 
+    describe "moving a receipt back to the Receipt Bin" do
+      def upload
+        request.headers["Referer"] = hcb_code_url(hcb_code)
+        post(:create, params: {
+               receiptable_type: "Ledger::Item",
+               receiptable_id: ledger_item.id,
+               upload_method: "receipts_page",
+               file: [fixture_file_upload("receipt.png", "image/png")]
+             }, format: :turbo_stream)
+
+        Nokogiri::HTML5.fragment(response.body).at_css("turbo-stream[target='_receipts_list'] template")
+      end
+
+      it "is offered in the receipt's menu to its uploader, and unlinks the receipt" do
+        list = upload
+        receipt = Receipt.last
+
+        link = list.at_css("#receipt_#{receipt.id} .menu__content a[href^='#{reverse_receipt_path(receipt)}']")
+        expect(link.text).to include("Move to Receipt Bin")
+        expect(link["data-turbo-method"]).to eq("post")
+        expect(list.at_css("#receipt_#{receipt.id} .menu__content a[target='_blank']").text).to include("Open in new tab")
+
+        post(:reverse, params: { id: receipt.id }, format: :turbo_stream)
+
+        expect(receipt.reload.receiptable).to be_nil
+        expect(Receipt.in_receipt_bin.where(user: receipt.user)).to include(receipt)
+      end
+
+      it "isn't offered for a receipt someone else uploaded" do
+        upload
+        receipt = Receipt.last
+        receipt.update!(user: create(:user))
+
+        list = upload
+
+        expect(list.at_css("#receipt_#{receipt.id} .menu__content").text).to include("Open in new tab")
+        expect(list.at_css("#receipt_#{receipt.id} a[href^='#{reverse_receipt_path(receipt)}']")).to be_nil
+      end
+    end
+
     # A transaction's page lists the earlier charges of its subscription, and a
     # receipt can be dropped on any of those rows.
     describe "#create from an HCB code page" do
