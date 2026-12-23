@@ -238,6 +238,26 @@ RSpec.describe LoginsController do
         expect(current_session!).to eq(login.user_session)
         expect(login.user_session.user_agent).to eq("fake firefox")
       end
+
+      it "doesn't accept the same response for a second login" do
+        user = create(:user, phone_number: "+18556254225")
+        create_webauthn_credential(user:)
+
+        session[:webauthn_challenge] = generate_webauthn_challenge(user:)
+        # Synced passkeys always report a signature counter of 0
+        credential = JSON.dump(get_webauthn_credential(challenge: session[:webauthn_challenge], sign_count: 0))
+
+        first_login = create(:login, user:)
+        post(:complete, params: { id: first_login.hashid, method: "webauthn", credential: })
+        expect(first_login.reload).to be_complete
+
+        second_login = create(:login, user:)
+        post(:complete, params: { id: second_login.hashid, method: "webauthn", credential: })
+
+        expect(response).to redirect_to(auth_users_path)
+        expect(flash[:error]).to eq("Failed to verify security key")
+        expect(second_login.reload).not_to be_complete
+      end
     end
 
     context "when return_to points at a route guarded by a constraint that reads cookies" do
@@ -644,7 +664,7 @@ RSpec.describe LoginsController do
           return_to: "/test",
           _sudo: {
             submit_method: "email",
-            login_code: user.login_codes.last.code,
+            login_code: last_emailed_login_code,
             login_id: user.logins.last.hashid,
           }
         }

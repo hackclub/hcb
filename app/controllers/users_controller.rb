@@ -451,8 +451,10 @@ class UsersController < ApplicationController
         end
       end
 
+      # Only the staff page sends `locked`. Other settings forms leave it out, and
+      # saving one of them must not unlock the account.
       locked = params[:user][:locked] == "1"
-      if @user.locked? != locked
+      if params[:user].key?(:locked) && @user.locked? != locked
         if @user == current_user
           flash[:error] = "As much as you might desire to, you cannot lock yourself out."
           return redirect_to admin_user_path(@user)

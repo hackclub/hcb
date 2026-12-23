@@ -102,6 +102,20 @@ RSpec.describe AdminController, type: :controller do
       expect(form_fields("get", edit_wire_path(wire))).to eq([])
     end
 
+    [true, false].each do |sidebar|
+      it "wire (sent): rejectable until it's deposited, #{sidebar ? "with" : "without"} the sidebar flag" do
+        Flipper.disable(Admin::SidebarLayout::FLAG) unless sidebar
+        wire = build_wire(aasm_state: "approved")
+
+        get :wire_process, params: { id: wire.id }
+        expect(response.body).to include("Reject as failed")
+
+        wire.update_column(:aasm_state, "deposited")
+        get :wire_process, params: { id: wire.id }
+        expect(response.body).not_to include("Reject as failed")
+      end
+    end
+
     it "wise transfer (pending): approve, reject, mark failed" do
       transfer = build_wise_transfer
 

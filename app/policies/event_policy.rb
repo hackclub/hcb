@@ -26,6 +26,8 @@ class EventPolicy < ApplicationPolicy
   # updates, and quick actions.
   alias_rule :view_as_team?, :link_to_team_pages?, :subscribe_to_updates?, to: :auditor_or_reader?
   alias_rule :view_quick_actions?, to: :admin_or_member?
+  # Rejected transfers and card grants in the homepage's recent activity.
+  alias_rule :view_rejected_transfers?, to: :auditor_or_reader?
 
   def toggle_hidden? = staff?(:write)
   def new? = staff?(:write)
@@ -51,7 +53,10 @@ class EventPolicy < ApplicationPolicy
   # unpin button shows to the same viewers; unpin? decides whether it works.
   alias_rule :link_transactions?, :view_unpin_button?, to: :auditor_or_reader?
 
-  def permit_merchant? = admin_or_member?
+  # Memos from the org's other transactions, suggested when renaming one.
+  alias_rule :view_memo_suggestions?, to: :admin_or_member?
+
+  def permit_merchant? = admin_or_manager?
 
   def update? = admin_or_manager?
   alias_rule :remove_header_image?, :remove_background_image?, :remove_logo?, :enable_feature?,
@@ -245,8 +250,6 @@ class EventPolicy < ApplicationPolicy
   alias_rule :sort_tables?, :filter_by_tag?, to: :auditor_or_reader?
   # Linking this organization's name in a sub-organization's breadcrumb.
   alias_rule :link_from_breadcrumb?, to: :auditor_or_reader?
-  # The team's ledger has links and tag controls the cached public one doesn't.
-  alias_rule :view_team_ledger?, to: :auditor_or_reader?
 
   private
 

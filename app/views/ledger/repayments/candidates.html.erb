@@ -13,7 +13,7 @@
           </tr>
         </thead>
         <tbody>
-          <%= render partial: "ledger/repayments/candidate", collection: @candidates, locals: { ledger_item: @item } %>
+          <%= render partial: "ledger/repayments/candidate", collection: @candidates, locals: { ledger_item: @item, unrepaid_cents_by_item: @unrepaid_cents } %>
         </tbody>
       </table>
     </div>

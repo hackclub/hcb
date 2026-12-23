@@ -190,4 +190,45 @@ RSpec.describe TagsController, "#destroy" do
     expect(response.body).to include(conference.label)
     expect(response.body).not_to include("Drag tags to reorder them")
   end
+
+  it "does not delete a tag through another organization's URL or show that organization's tags", :aggregate_failures do
+    other_event = create(:event)
+    create(:tag, event: other_event, label: "Secret project")
+    tag = create(:tag, event:, label: "Conference")
+
+    expect {
+      delete(:destroy, params: { event_id: other_event.slug, id: tag.hashid }, format: :turbo_stream)
+    }.to raise_error(ActiveRecord::RecordNotFound)
+
+    expect(response.body).not_to include("Secret project")
+    expect(Tag.exists?(tag.id)).to be(true)
+  end
+end
+
+RSpec.describe TagsController, "#update" do
+  include SessionSupport
+
+  let(:user) { create(:user) }
+  let(:event) { create(:event) }
+  let(:tag) { create(:tag, event:, label: "Conference") }
+
+  before do
+    create(:organizer_position, user:, event:, role: :member)
+    create_session(user, verified: true)
+  end
+
+  def update(event)
+    patch(:update, params: { event_id: event.slug, id: tag.hashid, label: "Travel", color: "blue", emoji: "🚆" })
+  end
+
+  it "updates the organization's tag" do
+    update(event)
+
+    expect(tag.reload).to have_attributes(label: "Travel", color: "blue", emoji: "🚆")
+  end
+
+  it "does not find the tag through another organization's URL", :aggregate_failures do
+    expect { update(create(:event)) }.to raise_error(ActiveRecord::RecordNotFound)
+    expect(tag.reload.label).to eq("Conference")
+  end
 end

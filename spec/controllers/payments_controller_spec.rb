@@ -182,5 +182,33 @@ RSpec.describe PaymentsController do
         expect(response.body).not_to include("wire ledger item comment")
       end
     end
+
+    context "with an edited comment on the payout", versioning: true do
+      let!(:comment) do
+        payout_commentable.comments.create!(content: "hold future invoices", user: create(:user)).tap do |comment|
+          comment.update!(content: "all clear")
+        end
+      end
+
+      def page_text = Nokogiri::HTML5(response.body).text
+
+      it "shows its edit history to the organization" do
+        create_session(organizer, verified: true)
+
+        get :show, params: { id: payment.hashid }
+
+        expect(response.body).to include("comment-modal-#{comment.hashid}")
+        expect(page_text).to include("hold future invoices", "all clear")
+      end
+
+      it "does not show its edit history to the payee" do
+        get :show, params: { id: payment.hashid }
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).not_to include("comment-modal-#{comment.hashid}")
+        expect(page_text).not_to include("hold future invoices")
+        expect(page_text).not_to include("all clear")
+      end
+    end
   end
 end

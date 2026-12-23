@@ -360,6 +360,82 @@ RSpec.describe Event::StatementOfActivity do
     end
   end
 
+  describe "#xlsx" do
+    def xlsx_entry(data, entry)
+      Zip::File.open_buffer(StringIO.new(data)).read(entry)
+    end
+
+    # Maps each cell reference to its value: a String for text, a Float for a number
+    def cell_values(data)
+      strings = Nokogiri::XML(xlsx_entry(data, "xl/sharedStrings.xml")).css("si").map(&:text)
+
+      Nokogiri::XML(xlsx_entry(data, "xl/worksheets/sheet1.xml")).css("c").to_h do |cell|
+        value = cell.at_css("v").text
+        [cell["r"], cell["t"] == "s" ? strings[value.to_i] : value.to_f]
+      end
+    end
+
+    # Maps each linked cell's reference to the URL it opens
+    def cell_links(data)
+      targets = Nokogiri::XML(xlsx_entry(data, "xl/worksheets/_rels/sheet1.xml.rels")).css("Relationship").to_h { |rel| [rel["Id"], rel["Target"]] }
+
+      Nokogiri::XML(xlsx_entry(data, "xl/worksheets/sheet1.xml")).css("hyperlink").to_h { |link| [link["ref"], targets[link["r:id"]]] }
+    end
+
+    it "stores memos exactly as typed, never as formulas, links or numbers", :aggregate_failures do
+      event = create(:event, name: "=2+2")
+      memos = ["=1+1", "{=1+1}", "https://example.com", "mailto:a@example.com", "00123"]
+      memos.each do |memo|
+        transaction = create(:canonical_transaction, memo:, amount_cents: -12_34)
+        create(:canonical_event_mapping, event:, canonical_transaction: transaction)
+      end
+
+      data = described_class.new(event, start_date_param: "1970-01-01").xlsx
+      sheet = Nokogiri::XML(xlsx_entry(data, "xl/worksheets/sheet1.xml"))
+      cells = cell_values(data)
+
+      expect(sheet.css("f")).to be_empty
+      expect(cell_links(data).keys).to match_array(%w[C4 C5 C6 C7 C8]) # only the URL column
+      expect(cells["A1"]).to eq("=2+2's Statement of Activity")
+      expect((4..8).map { |row| cells["A#{row}"] }).to match_array(memos)
+      expect((4..8).map { |row| cells["B#{row}"] }).to all(eq(-12.34))
+      expect(cells.values_at("A9", "B9")).to eq(["Uncategorized", -61.7])
+
+      # Transactions are grouped under their category's bold total
+      expect(sheet.css("row[outlineLevel='1']").pluck("r")).to eq(%w[4 5 6 7 8])
+      expect(sheet.css("c[s='1']").pluck("r")).to eq(%w[A1 A3 B3 C3 A9 B9])
+    end
+
+    it "links each transaction to its page on HCB, up to Excel's limit on links", :aggregate_failures do
+      stub_const("#{described_class}::MAX_XLSX_LINKS", 1)
+      event = create(:event)
+      2.times { create(:canonical_event_mapping, event:, canonical_transaction: create(:canonical_transaction, amount_cents: 5_00)) }
+      urls = event.canonical_transactions.map { |ct| Rails.application.routes.url_helpers.hcb_code_url(ct.local_hcb_code) }
+
+      data = described_class.new(event, start_date_param: "1970-01-01").xlsx
+      cells = cell_values(data)
+
+      expect(cells.values_at("C4", "C5")).to match_array(urls)
+      expect(urls).to all(match(/\Ahttps?:\/\/[^\/]+\/hcb\/\w+\z/))
+      expect(cell_links(data)).to eq("C4" => cells["C4"])
+    end
+
+    it "stores organization names in a group's statement as text", :aggregate_failures do
+      group = create(:event_group, name: "=3+3")
+      event = create(:event, name: "=2+2")
+      group.memberships.create!(event:)
+      create(:canonical_event_mapping, event:, canonical_transaction: create(:canonical_transaction, memo: "Snacks", amount_cents: 5_00))
+
+      data = described_class.new(group, start_date_param: "1970-01-01").xlsx
+      cells = cell_values(data)
+
+      expect(Nokogiri::XML(xlsx_entry(data, "xl/worksheets/sheet1.xml")).css("f")).to be_empty
+      expect(cells.values_at("A1", "A4", "B5")).to eq(["=3+3's Statement of Activity", "=2+2", 1.0])
+      expect(cells.values_at("A9", "B9", "C9")).to eq(["Snacks", 5.0, "=2+2"])
+      expect(cell_links(data)).to eq("D9" => cells["D9"])
+    end
+  end
+
   describe "internal transfer splitting" do
     def create_disbursement_transaction(disbursement:, event:, hcb_code:, amount_cents:, category_slug: "internal-transfer")
       ct = create(:canonical_transaction, amount_cents:, category_slug:)

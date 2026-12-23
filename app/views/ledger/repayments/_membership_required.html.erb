@@ -1,0 +1,13 @@
+<%# locals: (ledger_item:) %>
+
+<%# Shown when someone on only one side of a transfer clicks "Mark as a repayment". %>
+<% transfer = ledger_item.linked_object.disbursement %>
+<% missing_event = current_user.member_events.exists?(transfer.source_event_id) ? transfer.destination_event : transfer.source_event %>
+<%= modal "Mark as a repayment", id: "mark_repayment_#{ledger_item.hashid}" do %>
+  <p class="mt-0">
+    You need to be a member or manager of both organizations to mark this as a repayment. You don't have that access to <strong><%= missing_event.name %></strong>.
+  </p>
+  <p class="muted mb-0">
+    Marking it updates the books of both <%= transfer.source_event.name %> and <%= transfer.destination_event.name %>. Ask someone who's on both teams to mark this transfer, or reach out to HCB for help.
+  </p>
+<% end %>

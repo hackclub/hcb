@@ -46,7 +46,9 @@ class OrganizerPositionInvitesController < ApplicationController
     # If the user's not signed in, redirect them to the login page
     unless signed_in?
       skip_verify_authorized!
-      return redirect_to auth_users_path(return_to: organizer_position_invite_path(@invite)), flash: { info: "Please sign in to accept this invitation." }
+      # Return to the URL as requested. The invite's own path has the invitee's
+      # email in its slug, and invites can also be looked up by numeric id.
+      return redirect_to auth_users_path(return_to: request.fullpath), flash: { info: "Please sign in to accept this invitation." }
     end
 
     authorize! @invite
@@ -61,7 +63,7 @@ class OrganizerPositionInvitesController < ApplicationController
     end
   rescue Authz::NotAuthorized
     if @invite.user != current_user
-      flash[:error] = "This invitation was sent to #{@invite.user.redacted_email}, but you are currently logged in as #{current_user.email }."
+      flash[:error] = "This invitation was sent to a different email address. You are currently logged in as #{current_user.email}. To view it, log in with the email address that received the invitation."
       redirect_to root_path and return
     end
 

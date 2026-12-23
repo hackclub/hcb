@@ -121,6 +121,14 @@ RSpec.describe GSuiteAccountService::BulkCreate do
                     "Row 2: address can't be longer than 64 characters before the @")
     end
 
+    it "when a username isn't one Google allows, with one error for the row" do
+      ["jane..doe", ".jane", "jane+doe"].each do |username|
+        result = run(csv("Jane,Doe,#{username},jane@example.org"))
+
+        expect(result.errors).to contain_exactly(start_with("Row 2: '#{username}' is not a valid address"))
+      end
+    end
+
     it "when the backup email is on the same domain" do
       expect_errors(csv("Jane,Doe,jane,jane2@event.example.com"), "Row 2: backup_email can't be on the event.example.com domain")
     end

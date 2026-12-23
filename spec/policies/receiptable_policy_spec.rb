@@ -102,6 +102,25 @@ RSpec.describe ReceiptablePolicy, type: :policy do
       end
     end
 
+    context "when the record is a reimbursement expense" do
+      let(:expense) { create(:reimbursement_expense) }
+      let(:report) { expense.report }
+      let(:manager) { create(:organizer_position, event: report.event, role: :manager).user }
+
+      %i[upload? link?].each do |rule|
+        it "authorizes #{rule} for the creator and managers only until the report is submitted" do
+          expect(described_class.new(expense, user: report.user).apply(rule)).to be(true)
+          expect(described_class.new(expense, user: manager).apply(rule)).to be(true)
+
+          report.update!(aasm_state: "submitted")
+
+          expect(described_class.new(expense, user: report.user).apply(rule)).to be(false)
+          expect(described_class.new(expense, user: manager).apply(rule)).to be(false)
+          expect(described_class.new(expense, user: create(:user, :make_admin)).apply(rule)).to be(true)
+        end
+      end
+    end
+
     context "when the record is nil" do
       it "does not raise and is not authorized" do
         expect { described_class.new(nil, user: create(:user)).apply(:upload?) }.not_to raise_error

@@ -133,6 +133,12 @@ RSpec.describe Api::V4::TransactionsController do
       expect(shape(ledger).except("ledger_item_id")).to eq(shape(legacy).except("ledger_item_id"))
     end
 
+    it "answers 404 when the transaction isn't on the org in the URL" do
+      get :show, params: { event_id: create(:event).public_id, id: create_transaction.public_id }, format: :json
+
+      expect(response).to have_http_status(:not_found)
+    end
+
     context "when the transaction didn't go through" do
       def show_on_both_engines(hcb_code)
         fields = %w[pending declined reversed]
@@ -207,6 +213,92 @@ RSpec.describe Api::V4::TransactionsController do
       expect(response).to have_http_status(:forbidden)
       expect(response.parsed_body).to eq("error" => "not_authorized")
       expect(hcb_code.ledger_item.reload.tags).to be_empty
+    end
+
+    it "renames a transaction on the org in the URL" do
+      hcb_code = create_transaction
+
+      patch :update, params: { event_id: event.public_id, id: hcb_code.public_id, memo: "New memo" }, format: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(HcbCode.find(hcb_code.id).custom_memo).to eq("New memo")
+    end
+
+    it "answers 404 without renaming when the transaction isn't on the org in the URL" do
+      hcb_code = create_transaction
+
+      patch :update, params: { event_id: create(:event).public_id, id: hcb_code.public_id, memo: "New memo" }, format: :json
+
+      expect(response).to have_http_status(:not_found)
+      expect(HcbCode.find(hcb_code.id).custom_memo).to be_nil
+    end
+  end
+
+  describe "#memo_suggestions" do
+    let(:other_event) { create(:event) }
+
+    # A renamed transaction whose bank memo matches create_transaction's
+    def create_renamed_transaction(event:, custom_memo:)
+      ct = create(:canonical_transaction, amount_cents: -1234, memo: "Test transaction", custom_memo:, date: Date.current)
+      create(:canonical_event_mapping, event:, canonical_transaction: ct)
+    end
+
+    # A transaction on both the user's org and other_event
+    def create_shared_transaction
+      hcb_code = create_transaction
+      ct = create(:canonical_transaction, amount_cents: 1234, memo: "Test transaction", date: Date.current)
+      create(:canonical_event_mapping, event: other_event, canonical_transaction: ct)
+      ct.update_column(:hcb_code, hcb_code.hcb_code) # after mapping, which writes the code
+
+      shared = HcbCode.find(hcb_code.id)
+      expect(shared.events).to contain_exactly(event, other_event)
+      shared
+    end
+
+    before do
+      # Only the org check is under test, not how suggestions are ranked
+      stub_const("HcbCodeService::SuggestedMemos", Class.new(HcbCodeService::SuggestedMemos) do
+        def initialize(**) = super(**, confidence: 0)
+      end)
+      create_renamed_transaction(event:, custom_memo: "Our own memo")
+      create_renamed_transaction(event: other_event, custom_memo: "Their private memo")
+    end
+
+    it "suggests memos from the transaction's org" do
+      get :memo_suggestions, params: { event_id: event.public_id, id: create_transaction.public_id }, format: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to eq(["Our own memo"])
+    end
+
+    it "answers 404 for an org the transaction isn't on" do
+      get :memo_suggestions, params: { event_id: other_event.public_id, id: create_transaction.public_id }, format: :json
+
+      expect(response).to have_http_status(:not_found)
+      expect(response.body).not_to include("Their private memo")
+    end
+
+    it "refuses the other org on a shared transaction to someone who isn't on it" do
+      get :memo_suggestions, params: { event_id: other_event.public_id, id: create_shared_transaction.public_id }, format: :json
+
+      expect(response).to have_http_status(:forbidden)
+      expect(response.body).not_to include("Their private memo")
+    end
+
+    it "refuses a reader of the other org on a shared transaction" do
+      create(:organizer_position, user:, event: other_event, role: :reader)
+
+      get :memo_suggestions, params: { event_id: other_event.public_id, id: create_shared_transaction.public_id }, format: :json
+
+      expect(response).to have_http_status(:forbidden)
+      expect(response.body).not_to include("Their private memo")
+    end
+
+    it "suggests memos on a shared transaction from the user's own org" do
+      get :memo_suggestions, params: { event_id: event.public_id, id: create_shared_transaction.public_id }, format: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to eq(["Our own memo"])
     end
   end
 

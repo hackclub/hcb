@@ -564,4 +564,56 @@ RSpec.describe Ledger::ItemsController, type: :controller do
       end
     end
   end
+
+  describe "the count of comments on the other side of a transfer" do
+    let(:sender) { create(:event, name: "Sender Org") }
+    let(:recipient) { create(:event, name: "Recipient Org") }
+    let(:transfer) { create(:disbursement, :deposited, source_event: sender, event: recipient, amount: 150_00) }
+    let!(:outgoing) { transfer_item(sender, -150_00, transfer.outgoing_hcb_code, "Disbursement::Outgoing") }
+    let!(:incoming) { transfer_item(recipient, 150_00, transfer.incoming_hcb_code, "Disbursement::Incoming") }
+    let(:member) { create(:user) }
+
+    before do
+      [sender, recipient].each { |org| create(:organizer_position, event: org, user: member, role: :member) }
+      create(:comment, commentable: incoming, admin_only: true)
+    end
+
+    def transfer_item(org, amount_cents, hcb_code, linked_object_type)
+      ct = create(:canonical_transaction, event: org, amount_cents:)
+      item = ct.ledger_item
+      # The transaction gets an HCB code of its own on create, so move it to the transfer's
+      item.hcb_code.update!(ledger_item: nil)
+      ct.update_columns(hcb_code:)
+      HcbCode.find_or_create_by!(hcb_code:).update!(ledger_item: item)
+      item.update_columns(linked_object_type:, linked_object_id: transfer.id)
+      item.reload
+    end
+
+    it "is hidden from a member when every comment is admin-only" do
+      create_session(member, verified: true)
+
+      get :show, params: { id: outgoing.hashid }
+
+      expect(response).to be_successful
+      expect(response.body).not_to match(/other comments? from/)
+    end
+
+    it "leaves admin-only comments out for a member" do
+      create(:comment, commentable: incoming)
+      create_session(member, verified: true)
+
+      get :show, params: { id: outgoing.hashid }
+
+      expect(response.body).to match(/View 1 other comment\s+from Recipient Org/)
+    end
+
+    it "includes admin-only comments for an auditor" do
+      create(:comment, commentable: incoming)
+      create_session(create(:user, :make_auditor), verified: true)
+
+      get :show, params: { id: outgoing.hashid }
+
+      expect(response.body).to match(/View 2 other comments\s+from Recipient Org/)
+    end
+  end
 end

@@ -100,7 +100,7 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
     "EmburseCardRequestPolicy#show?"                                   => [->(_event) { auditor_signed_in? }, ->(event, user) { EmburseCardRequestPolicy.new(EmburseCardRequest.new(event:), user:).apply(:show?) }],
   }.merge(
     %i[view_org_nav? link_transactions? view_unpin_button? view_announcement_drafts? view_followers? view_get_started_guides?
-       view_scoped_tags? view_private_sub_organizations? view_team_ledger?].to_h do |rule_name|
+       view_scoped_tags? view_private_sub_organizations?].to_h do |rule_name|
       ["EventPolicy##{rule_name}", [->(event) { organizer_signed_in?(event) }, ->(event, user) { EventPolicy.new(event, user:).apply(rule_name) }]]
     end,
     "EventPolicy#manage_reimbursements?"              => [->(event) { organizer_signed_in?(event, as: :member) }, ->(event, user) { EventPolicy.new(event, user:).apply(:manage_reimbursements?) }],
@@ -554,7 +554,7 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
     "DisbursementPolicy#permitted_attributes"          => [
       # DisbursementsController#disbursement_params before it asked the policy.
       lambda do |_event|
-        [:source_event_id, :event_id, :amount, :name, :scheduled_on, :transfer_type, :payment_category_slug, { repaid_ledger_item_ids: [] }, { file: [] }] +
+        [:source_event_id, :event_id, :amount, :name, :scheduled_on, :transfer_type, :payment_category_slug, { repaid_ledger_item_ids: [] }, { repaid_amounts: {} }, { file: [] }] +
           (admin_signed_in? ? [:should_charge_fee, :source_transaction_category_slug, :destination_transaction_category_slug] : [])
       end,
       ->(_event, user) { DisbursementPolicy.new(Disbursement, user:).permitted_attributes },
