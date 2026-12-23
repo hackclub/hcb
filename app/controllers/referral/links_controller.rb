@@ -39,7 +39,7 @@ module Referral
       authorize!(@link)
 
       if @link.save
-        flash[:success] = "Referral link created successfully."
+        flash[:success] = "Referral link created."
       else
         flash[:error] = @link.errors.full_messages.to_sentence
       end
