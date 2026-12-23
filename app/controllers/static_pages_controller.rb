@@ -7,10 +7,8 @@ class StaticPagesController < ApplicationController
   skip_before_action :signed_in_user, only: [:index, :mobile, :branding, :roles, :security]
   skip_before_action :redirect_to_onboarding, only: [:mobile, :branding, :roles, :security]
 
-  after_action only: [:index, :branding, :security] do
-    # Allow indexing home and branding pages
-    response.delete_header("X-Robots-Tag")
-  end
+  # Home and public information pages
+  after_action :allow_indexing, only: [:index, :branding, :roles, :security]
 
   def index
     return redirect_to first_index_path if current_user(allow_unverified: true)&.redirect_to_first_dashboard?

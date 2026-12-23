@@ -7,6 +7,27 @@ RSpec.describe "LoginsController", type: :request do
   let(:program) { Referral::Program.create!(name: "Referral test program", creator:) }
   let(:link)    { program.links.create!(name: "Primary", creator:) }
 
+  describe "GET /users/auth" do
+    it "gives search engines one canonical URL and its own description" do
+      get "/users/auth", params: { require_reload: true, return_to: "/my/inbox" }
+
+      page = Nokogiri::HTML(response.body)
+      expect(page.css("link[rel=canonical]").map { |link| link["href"] }).to eq([auth_users_url])
+      expect(page.css("meta[name=description]").map { |meta| meta["content"] }).to contain_exactly(start_with("Sign in or sign up for HCB"))
+    end
+
+    # Signed-out visitors to "/" land here, so this page tells search engines what the site is.
+    it "describes the site, HCB, and Hack Club once" do
+      get "/users/auth"
+
+      scripts = Nokogiri::HTML(response.body).css("script[type='application/ld+json']")
+      expect(scripts.size).to eq(1)
+      graph = JSON.parse(scripts.first.text)["@graph"].index_by { |node| node["@type"] }
+      expect(graph["WebSite"]).to include("name" => "HCB", "url" => "https://hcb.hackclub.com")
+      expect(graph.keys).to contain_exactly("Organization", "Service", "WebSite")
+    end
+  end
+
   describe "POST /logins" do
     it "binds a prior referral click to the user signing in" do
       get "/referrals/#{link.slug}"

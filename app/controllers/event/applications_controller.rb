@@ -13,6 +13,9 @@ class Event
 
     layout "apply"
 
+    # The public start page, and /apply so crawlers follow it there
+    after_action :allow_indexing, only: [:new, :apply]
+
     def index
       skip_verify_authorized!
 

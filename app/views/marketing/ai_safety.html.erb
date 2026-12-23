@@ -16,7 +16,7 @@
   <% description = if grantmaker
                      "Fund AI safety research through The Hack Foundation, a 501(c)(3) public charity. Request our due-diligence packet and review how we oversee grants."
                    else
-                     "Model A fiscal sponsorship for AI safety research under The Hack Foundation’s 501(c)(3). Set up in days with US payroll, UK hiring, global payouts, and live books. $0 setup, 7% of incoming grants."
+                     "Fiscal sponsorship for AI safety teams under Hack Club’s 501(c)(3). Set up in days with US payroll, UK hiring, global payouts. 7% of incoming grants, $0 setup."
                    end %>
   <% share_title = grantmaker ? "HCB for AI safety grantmakers" : "HCB for AI Safety" %>
   <% image_name = grantmaker ? "ai-safety-grantmakers-og.png" : "ai-safety-og.png" %>
@@ -43,36 +43,19 @@
   <link rel="preconnect" href="https://cdn.hackclub.com">
 
   <%# Static helper data only, never params or flash. The FAQPage matches the visible Q&A below. %>
-  <script type="application/ld+json"> <%# erb_lint:disable AllowedScriptType %>
-    <%= raw({
-          "@context": "https://schema.org",
-          "@graph": [
-            {
-              "@type": "Organization",
-              "name": "HCB",
-              "legalName": "The Hack Foundation",
-              "url": "https://hcb.hackclub.com",
-              "logo": "https://hcb.hackclub.com/brand/hcb-icon-icon-original.png",
-              "taxID": "81-2908499",
-              "identifier": { "@type": "PropertyValue", "propertyID": "EIN", "value": "81-2908499" },
-              "sameAs": ["https://github.com/hackclub/hcb", "https://hackclub.com", "https://en.wikipedia.org/wiki/Hack_Club", "https://projects.propublica.org/nonprofits/organizations/812908499"]
-            },
-            {
-              "@type": "WebPage",
-              "@id": @canonical_url,
-              "url": @canonical_url,
-              "name": title,
-              "about": [{ "@type": "Thing", "name": "Fiscal sponsorship" }, { "@type": "Thing", "name": "AI safety" }]
-            },
-            {
-              "@type": "FAQPage",
-              "mainEntity": questions.map { |faq|
-                { "@type": "Question", "name": faq[:q], "acceptedAnswer": { "@type": "Answer", "text": faq[:a] } }
-              }
-            }
-          ]
-        }.to_json) %>
-  </script>
+  <%= json_ld_tag(
+        web_page_json_ld(
+          url: @canonical_url, name: title, description:,
+          about: [{ "@id": SeoHelper::HCB_SERVICE_ID }, { "@type": "Thing", name: "Fiscal sponsorship", sameAs: "https://en.wikipedia.org/wiki/Fiscal_sponsorship" }, { "@type": "Thing", name: "AI safety", sameAs: "https://en.wikipedia.org/wiki/AI_safety" }],
+          audience: { "@type": "Audience", audienceType: grantmaker ? "AI safety grantmakers" : "AI safety research, policy, and event teams" }
+        ),
+        {
+          "@type": "FAQPage",
+          mainEntity: questions.map { |faq|
+            { "@type": "Question", name: faq[:q], acceptedAnswer: { "@type": "Answer", text: faq[:a] } }
+          }
+        }
+      ) %>
 <% end %>
 
 <div class="mk-ais"<% if grantmaker %> data-controller="diligence-modal" data-diligence-modal-open-value="<%= flash[:ai_safety_modal_error].present? %>"<% end %>>

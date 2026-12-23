@@ -1,15 +1,23 @@
 <%# locals: () %>
 
+<%# Public pages set :canonical_url (and usually :meta_description). Everything else
+    is sent with `X-Robots-Tag: none` and keeps the general HCB tags. %>
 <% img = "https://hcb.hackclub.com/brand/hcb-icon-icon-original.png" %>
-<% description = "HCB is fiscal sponsorship by Hack Club for adult-led, student, and AI safety projects. Accept grants and donations through our 501(c)(3) for a flat 7% fee." %>
+<% description = content_for(:meta_description).presence || "HCB is fiscal sponsorship by Hack Club for adult-led, student, and AI safety projects. Accept grants and donations through our 501(c)(3) for a flat 7% fee." %>
+<% canonical_url = content_for(:canonical_url).presence %>
+<% share_title = canonical_url && content_for?(:title) ? "#{content_for(:title)} – HCB" : "HCB by Hack Club" %>
 <meta name="description" content="<%= description %>">
+<% if canonical_url %>
+  <link rel="canonical" href="<%= canonical_url %>">
+<% end %>
+<meta property="og:type" content="website">
 <meta property="og:site_name" content="HCB">
-<meta property="og:url" content="https://hcb.hackclub.com">
-<meta property="og:title" content="HCB by Hack Club">
+<meta property="og:url" content="<%= canonical_url || "https://hcb.hackclub.com" %>">
+<meta property="og:title" content="<%= share_title %>">
 <meta property="og:description" content="<%= description %>">
 <meta property="og:image" content="<%= img %>">
 <meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="HCB by Hack Club">
+<meta name="twitter:title" content="<%= share_title %>">
 <meta name="twitter:description" content="<%= description %>">
 <meta name="twitter:image" content="<%= img %>">
 <link rel="help" href="https://help.hcb.hackclub.com/">

@@ -95,6 +95,57 @@ RSpec.describe "Funders landing page", type: :request do
       expect(response.headers["X-Robots-Tag"]).to be_blank
     end
 
+    # Hack Club is the 501(c)(3) and HCB is the service it runs. The `@id`s match
+    # hackclub.com/fiscal-sponsorship, so both sites describe the same two things.
+    it "describes the page, HCB, and Hack Club as linked structured data" do
+      Flipper.enable(MarketingController::COMPARISON_FAQ_FLAG)
+      get funders_path
+
+      page = Nokogiri::HTML(response.body)
+      scripts = page.css("script[type='application/ld+json']")
+      expect(scripts.size).to eq(1)
+      graph = JSON.parse(scripts.first.text)["@graph"].index_by { |node| node["@type"] }
+
+      expect(graph["Organization"]).to include("@id" => "https://hackclub.com/#organization", "name" => "Hack Club", "legalName" => "The Hack Foundation")
+      expect(graph["Service"]).to include("@id" => "https://hackclub.com/fiscal-sponsorship#hcb", "name" => "HCB", "provider" => { "@id" => "https://hackclub.com/#organization" })
+      expect(graph["Service"]["audience"].map { |audience| audience["audienceType"] }).to include("Adult-led charitable projects and nonprofits")
+      expect(graph["WebPage"]).to include("@id" => funders_url, "about" => { "@id" => "https://hackclub.com/fiscal-sponsorship#hcb" })
+      expect(graph["FAQPage"]["mainEntity"].map { |question| question["name"] }).to eq(page.css("#questions .ais-faq > summary").map { |summary| summary.text.squish })
+    end
+
+    it "tells agents where the Markdown version, llms.txt, and the help center are" do
+      get funders_path
+
+      expect(response.headers["Link"]).to include(
+        %(<#{funders_url}.md>; rel="alternate"; type="text/markdown"),
+        '<https://hcb.hackclub.com/llms.txt>; rel="index"; type="text/plain"',
+        '<https://help.hcb.hackclub.com/>; rel="help"',
+        "rel=preload" # Rails' own preload links are kept
+      )
+      expect(Nokogiri::HTML(response.body).at_css("link[rel=alternate][type='text/markdown']")["href"]).to eq("#{funders_url}.md")
+    end
+  end
+
+  # The Markdown version is the page itself, converted, minus navigation, the planner, and the form.
+  describe "GET /for/funders.md" do
+    it "returns the page as Markdown that points search engines back to the HTML page" do
+      get funders_path(format: :md)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.media_type).to eq("text/markdown")
+      expect(response.headers["X-Robots-Tag"]).to be_nil
+      expect(response.headers["Link"]).to include(%(<#{funders_url}>; rel="canonical"))
+      expect(response.body).to include(
+        "Source: #{funders_url}",
+        "# Fund one project or an entire program.",
+        "## Making a grant",
+        "#### Reboot: Publication & community on tech and society",
+        "| Capability | HCB | Private foundation | Donor-advised fund |",
+        "## The foundation"
+      )
+      expect(response.body).not_to include("Grant planner", "Discuss your grants")
+    end
+
     # Already-authenticated visitors get a direct path back to their dashboard instead of the
     # signed-out login link.
     it "shows a dashboard link for signed-in users instead of login" do

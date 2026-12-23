@@ -9,10 +9,7 @@ class LoginsController < ApplicationController
 
   layout ->{ @login&.for_application? ? "apply" : "login" }
 
-  after_action only: [:new] do
-    # Allow indexing login page
-    response.delete_header("X-Robots-Tag")
-  end
+  after_action :allow_indexing, only: [:new]
 
   # view to log in
   def new

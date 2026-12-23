@@ -1,6 +1,12 @@
 <% turbo_page_requires_reload if params[:require_reload].present? %>
 <% title_text = @login.for_application? ? "Verify your email" : @signup ? "Sign up for HCB" : "Sign in to HCB" %>
 <% title title_text %>
+<% content_for :meta_description, "Sign in or sign up for HCB to manage your organization’s balance, donations, cards, transfers, and receipts." %>
+<%# "/" and every signed-out page redirect here with different params, so point search engines at one URL. %>
+<% content_for :canonical_url, auth_users_url %>
+<% content_for :head do %>
+  <%= json_ld_tag %>
+<% end %>
 
 <div class="flex flex-col flex-1 justify-center w-full <%= @login.for_application? ? "card apply-login mx-auto" : "max-w-md" %>">
   <div class="my-auto">
