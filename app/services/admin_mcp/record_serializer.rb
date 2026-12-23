@@ -4,7 +4,7 @@ module AdminMcp
   module RecordSerializer
     UNTRUSTED_FIELDS = %i[
       name mission description memo purpose message recipient_name public_message instructions spending_controls merchant_name
-      item_description suggested_memo accessibility_notes bank_name recipient_email payee_name expenses
+      item_description suggested_memo accessibility_notes bank_name recipient_email payee_name expenses funding_source payment_for
       comments tags organizers organizations event source_event destination_event transfer_history recent_transactions recent_activity
       creator requested_by fulfilled_by processor recipient sender reviewer author collected_by approval_attempts
     ].freeze
@@ -74,7 +74,8 @@ module AdminMcp
         {
           event: event_activity(record.event, context:), creator: visible_summary(record.creator, context:),
           bank_name: (record.bank_name if context.authz.allowed_to?(:view_recipient_details?, record)), recipient_email: record.recipient_email,
-          processor: visible_summary(record.processor, context:), approval_attempts: approval_attempts(record, context:), comments: comments(record, context:),
+          sent_at: record.created_at, processor: visible_summary(record.processor, context:),
+          approval_attempts: approval_attempts(record, context:), comments: comments(record, context:),
         }
       when CanonicalTransaction
         code = record.ledger_item || record.local_hcb_code
@@ -86,7 +87,7 @@ module AdminMcp
       when Reimbursement::Report
         payout = record.payout_holding&.ach_transfer || record.payout_holding&.wise_transfer
         {
-          event: visible_summary(record.event, context:), creator: visible_summary(record.user, context:),
+          event: event_activity(record.event, context:), creator: visible_summary(record.user, context:),
           reviewer: visible_summary(record.reviewer, context:), comments: comments(record, context:),
           tags: tags(payout&.ledger_item, context:), submitted_at: record.submitted_at, reimbursed_at: record.reimbursed_at,
           expenses: record.expenses.order(:expense_number, :id).map do |expense|
@@ -102,14 +103,16 @@ module AdminMcp
           event: visible_summary(record.event, context:), collected_by: visible_summary(record.collected_by, context:),
           comments: comments(code, context:), tags: tags(code, context:),
         }
-      when Invoice, Event::Application, Receipt, Contract, Check, Tax::Form
+      when Check, IncreaseCheck
+        { event: event_activity(record.event, context:), creator: visible_summary(record.try(:creator) || record.try(:user), context:), payment_for: record.payment_for }
+      when Invoice, Event::Application, Receipt, Contract, Tax::Form
         actor = record.try(:creator) || record.try(:user)
         fields = { event: visible_summary(Records.event_for(record), context:), creator: visible_summary(actor, context:) }
         case record
         when Invoice then fields.merge!(item_description: record.item_description, due_date: record.due_date)
         when Event::Application
           fields.merge!(accessibility_notes: record.accessibility_notes, annual_budget_cents: record.annual_budget_cents,
-                        committed_amount_cents: record.committed_amount_cents, team_size: record.team_size)
+                        committed_amount_cents: record.committed_amount_cents, team_size: record.team_size, funding_source: record.funding_source)
         when Receipt then fields.merge!(suggested_memo: record.suggested_memo)
         when Contract then fields.merge!(comments: comments(record, context:))
         end

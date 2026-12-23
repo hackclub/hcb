@@ -227,6 +227,12 @@ module AdminMcp
           review_target!(batch, item, batch.connection.user)
           item.update!(status: :succeeded, executed_at: Time.current)
           batch.update!(status: :approved, approved_by_user: user, decided_at: Time.current)
+          AuditLog.create!(
+            connection: batch.connection, user: batch.requested_by_user, approved_by_user: user,
+            approval_item: item, action_name: "approve_sensitive_data_access", needed_approval: true,
+            target_type: item.target_type, target_id: item.target_id, agent_reason: batch.agent_reason,
+            metadata: { fields: item.parameters.fetch("fields") }
+          )
         else
           level, reasons = review_risk(batch, user)
           batch.update!(risk_level: level, risk_reasons: reasons)

@@ -26,7 +26,8 @@ module AdminMcp
                            type: "object", required: ["action_name"], additionalProperties: false,
                            properties: {
                              action_name: { type: "string", enum: ActionRegistry.action_names }, target_type: { type: ["string", "null"] },
-                             target_id: { type: ["integer", "string", "null"] }, parameters: { type: "object" },
+                             target_id: { type: ["integer", "string", "null"] },
+                             parameters: { type: "object", description: ActionRegistry.parameter_reference },
                              depends_on_index: { type: ["integer", "null"], minimum: 0 },
                            },
                          },

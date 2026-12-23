@@ -41,7 +41,9 @@ class AdminMcpController < ActionController::API
     )
 
     accept = request.get_header("HTTP_ACCEPT")
-    if accept.blank? || (request.post? && accept.strip == "text/event-stream")
+    @frame_post_as_sse = request.post? && sse_requested? &&
+                         Rack::Utils.q_values(accept.to_s).none? { |type, quality| type.casecmp?("application/json") && quality.positive? }
+    if accept.blank? || @frame_post_as_sse
       request.env["HTTP_ACCEPT"] = "application/json, text/event-stream"
     end
     return dispatch_post(transport) if request.post?
@@ -127,7 +129,7 @@ class AdminMcpController < ActionController::API
       add_session_header(entry, [status, headers, body])
       JSON.parse(body.join) if status != 202
     end
-    replies.empty? ? head(:accepted) : render(json: replies)
+    replies.empty? ? head(:accepted) : write_transport_response([200, { "content-type" => "application/json" }, [replies.to_json]])
   end
 
   def parse_message(raw)
@@ -148,11 +150,16 @@ class AdminMcpController < ActionController::API
   end
 
   def rpc_error(message, status:)
-    render json: { jsonrpc: "2.0", id: nil, error: { code: -32600, message: } }, status:
+    payload = { jsonrpc: "2.0", id: nil, error: { code: -32600, message: } }
+    write_transport_response([status, { "content-type" => "application/json" }, [payload.to_json]])
   end
 
   def write_transport_response(reply)
     status, headers, body = reply
+    if @frame_post_as_sse && headers["content-type"]&.start_with?("application/json")
+      headers = headers.except("content-length").merge("content-type" => "text/event-stream")
+      body = ["event: message\ndata: #{body.join}\n\n"]
+    end
     self.status = status
     response.headers.merge!(headers)
     self.response_body = body

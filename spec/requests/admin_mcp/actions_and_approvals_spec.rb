@@ -80,6 +80,12 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
       result = request_actions([{ action_name: name, target_type: target.class.name, target_id: target.id }], key: name)
       expect(result).to include("status" => "pending")
       id = result.fetch("batch_id")
+      if name == "cancel_check"
+        get admin_mcp_approval_path(id)
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include("Cancel check $45.00 USD to Example Supplier")
+        expect(run_tool("get_record", record_type: "increase_check", id: check.id)).to include("payment_for" => "Workshop")
+      end
       post approve_admin_mcp_approval_path(id)
       item = connection.approval_batches.find(id).items.sole
       expect(item).to be_succeeded, "#{name}: #{item.error_message}"
@@ -276,6 +282,35 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     sign_in(user)
     post approve_admin_mcp_approval_path(result.fetch("batch_id"))
     expect(invoice.reload).to have_attributes(aasm_state: "open_v2", manually_marked_as_paid_at: nil)
+    expect(connection.audit_logs.pluck(:after_state).pluck("outcome")).to eq(%w[deferred_external_provider deferred_external_provider])
+  end
+
+  it "rejects a disbursement only after browser approval" do
+    disbursement = create(:disbursement, aasm_state: "reviewing")
+    result = request_actions([{ action_name: "reject_disbursement", target_type: "disbursement", target_id: disbursement.id }])
+    expect(disbursement.reload).to be_reviewing
+    sign_in(user)
+    post approve_admin_mcp_approval_path(result.fetch("batch_id"))
+    expect(disbursement.reload).to be_rejected
+    expect(connection.audit_logs.sole).to have_attributes(action_name: "reject_disbursement", approved_by_user: user)
+  end
+
+  it "approves the existing Workspace and check deposit workflows without pretending to run unavailable providers" do
+    organization = create(:event)
+    workspace = GSuite.create!(event: organization, domain: "workshops.example.org")
+    deposit_attributes = { event_id: organization.id, created_by_id: user.id, amount_cents: 5_000, increase_status: "manual_submission_required" }
+    deposit_id = CheckDeposit.insert_all!([deposit_attributes]).rows.sole.sole
+    workspace_action = { action_name: "approve_workspace", target_type: "GSuite", target_id: workspace.id }
+    deposit_action = { action_name: "submit_check_deposit", target_type: "CheckDeposit", target_id: deposit_id }
+    tool("request_actions", actions: [deposit_action], idempotency_key: "missing-id", reason: "Match the check")
+    expect(response.parsed_body.dig("result", "isError")).to be(true)
+    result = request_actions([workspace_action, deposit_action.merge(parameters: { column_id: "chk_example" })])
+    expect(result.fetch("status")).to eq("pending")
+    sign_in(user)
+    expect(GSuite::SetVerificationKeyJob).not_to receive(:perform_later)
+    expect(ColumnService).not_to receive(:get)
+    post approve_admin_mcp_approval_path(result.fetch("batch_id"))
+    expect(CheckDeposit.find(deposit_id)).to be_manual_submission_required
     expect(connection.audit_logs.pluck(:after_state).pluck("outcome")).to eq(%w[deferred_external_provider deferred_external_provider])
   end
 
@@ -501,7 +536,12 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     expect(Nokogiri::HTML(response.body).at_css("#action-0 h3").text).to include("Read birthday")
     expect(response.body).not_to include("2000-02-01")
     post approve_admin_mcp_approval_path(result.fetch("batch_id"))
+    audit = connection.audit_logs.find_by!(action_name: "approve_sensitive_data_access")
+    expect(audit).to have_attributes(approved_by_user: user, needed_approval: true, target_id: user.id, metadata: { "fields" => ["birthday"] })
+    expect(audit.to_json).not_to include("2000-02-01")
+    expect(connection.audit_logs.exists?(action_name: "get_sensitive_data")).to be(false)
     expect(run_tool("get_sensitive_data", batch_id: result.fetch("batch_id")).fetch("fields")).to eq("birthday" => "2000-02-01")
+    expect(connection.audit_logs.exists?(action_name: "get_sensitive_data")).to be(true)
   end
 
   it "undoes a comment deletion, edit, and creation in reverse order" do

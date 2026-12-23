@@ -9,7 +9,7 @@ module AdminMcp
       remove_user_from_organization send_wire approve_event_application reject_event_application lock_user_cards
       unlock_user_cards update_event_public_message update_transfer_limit archive_organization unarchive_organization
       lock_card unlock_card cancel_check refund_donation add_contract_comment unfreeze_organization update_event_name
-      toggle_event_transparency void_invoice mark_invoice_paid
+      toggle_event_transparency void_invoice mark_invoice_paid reject_disbursement approve_workspace submit_check_deposit
     ].freeze
     PROHIBITED = %w[
       impersonate_user change_user_email change_user_password reset_user_2fa issue_login_code bypass_sign_in
@@ -28,6 +28,7 @@ module AdminMcp
       "reject_ach_transfer"           => %w[AchTransfer],
       "create_disbursement"           => %w[Event],
       "approve_disbursement"          => %w[Disbursement],
+      "reject_disbursement"           => %w[Disbursement],
       "create_organization"           => [],
       "approve_reimbursement_report"  => %w[Reimbursement::Report],
       "reject_reimbursement_report"   => %w[Reimbursement::Report],
@@ -54,6 +55,8 @@ module AdminMcp
       "toggle_event_transparency"     => %w[Event],
       "void_invoice"                  => %w[Invoice],
       "mark_invoice_paid"             => %w[Invoice],
+      "approve_workspace"             => %w[GSuite],
+      "submit_check_deposit"          => %w[CheckDeposit],
     }.freeze
     PARAMETERS = {
       "add_internal_comment"        => %w[content],
@@ -71,6 +74,11 @@ module AdminMcp
       "update_event_name"           => %w[name],
       "toggle_event_transparency"   => %w[is_public],
       "mark_invoice_paid"           => %w[reason],
+      "submit_check_deposit"        => %w[column_id],
+    }.freeze
+    PARAMETER_TYPES = {
+      "amount_cents" => "integer", "tag_id" => "integer or string", "unfreeze" => "boolean", "is_public" => "boolean",
+      "event_id" => "integer or string", "source_event_id" => "integer or string", "destination_event_id" => "integer or string",
     }.freeze
     REVIEW_RULES = {
       "archive_organization" => :toggle_hidden?, "unarchive_organization" => :toggle_hidden?,
@@ -87,6 +95,14 @@ module AdminMcp
     module_function
 
     def action_names = TARGETS.keys
+
+    def parameter_reference
+      action_names.map do |name|
+        keys = PARAMETERS.fetch(name, [])
+        fields = keys.map { |key| "#{key}: #{PARAMETER_TYPES.fetch(key, 'string')}" }
+        "#{name}: #{fields.presence&.join(', ') || 'none'}"
+      end.join("; ")
+    end
 
     def classify(action_name)
       return :internal_reversible if INTERNAL.include?(action_name)
@@ -148,6 +164,10 @@ module AdminMcp
         raise Authz::Forbidden unless user.admin?
 
         checker.authorize!(target, to: :reject?)
+      when "approve_workspace"
+        checker.authorize!(target, to: :update?)
+      when "submit_check_deposit"
+        raise Authz::Forbidden unless user.admin?
       when "add_internal_comment"
         raise Authz::Forbidden unless user.admin?
 
@@ -180,7 +200,7 @@ module AdminMcp
       else
         rule = REVIEW_RULES.fetch(action_name) { action_name == "approve_reimbursement_report" ? :admin_approve? : :"#{action_name.split('_').first}?" }
         checker.authorize!(target, to: rule)
-        if action_name == "approve_disbursement" && target.repayment_split_id?
+        if action_name.in?(%w[approve_disbursement reject_disbursement]) && target.repayment_split_id?
           raise ArgumentError, "Review repayment splits on the HCB transfer dashboard"
         end
       end
@@ -190,6 +210,9 @@ module AdminMcp
       case action_name
       when "create_disbursement" then "Creates a disbursement in reviewing state; does not release external funds immediately."
       when "approve_disbursement" then "Approves or schedules the existing disbursement for processing."
+      when "reject_disbursement" then "Rejects the disbursement without releasing funds. Review repayment splits in the HCB dashboard."
+      when "approve_workspace" then "Queues retrieval of the Google Workspace verification key, as in the staff dashboard."
+      when "submit_check_deposit" then "Verifies the existing Column check and marks a manually submitted deposit as submitted."
       when "approve_ach_transfer" then "Approves the ACH for sending or schedules it for its existing date."
       when "reject_ach_transfer" then "Rejects the ACH without sending it."
       when "cancel_check" then "Rejects a pending check without printing or sending it. Read-only legacy checks cannot be canceled."
@@ -238,8 +261,15 @@ module AdminMcp
         { "amount_cents" => transfer.amount, "recipient" => transfer.event.name, "recipient_id" => transfer.event_id, "source" => target.name }
       when "approve_ach_transfer", "reject_ach_transfer"
         { "amount_cents" => target.amount, "recipient" => target.recipient_name, "source" => target.event.name, "record_version" => target.updated_at.iso8601(6) }
-      when "approve_disbursement"
+      when "approve_disbursement", "reject_disbursement"
         { "amount_cents" => target.amount, "recipient" => target.event.name, "recipient_id" => target.event_id, "source" => target.source_event.name }
+      when "approve_workspace"
+        { "recipient" => target.domain, "source" => target.event.name, "record_version" => target.updated_at.iso8601(6) }
+      when "submit_check_deposit"
+        column_id = parameters.fetch("column_id")
+        raise ArgumentError, "Invalid Column check ID" unless column_id.is_a?(String) && column_id.match?(/\A[a-z]+_[A-Za-z0-9]+\z/)
+
+        { "amount_cents" => target.amount_cents, "source" => target.event.name, "record" => column_id, "record_version" => target.updated_at.iso8601(6) }
       when "approve_reimbursement_report", "reject_reimbursement_report"
         { "amount_cents" => target.amount_to_reimburse_cents, "currency" => target.currency, "recipient" => target.user.name, "recipient_id" => target.user_id, "source" => target.event&.name }
       when "freeze_card_grant", "unfreeze_card_grant"
@@ -575,6 +605,20 @@ module AdminMcp
         raise ArgumentError, "Card status change was not confirmed" unless locking ? target.frozen? : target.active?
       when "cancel_check"
         target.mark_rejected!(actor)
+      when "reject_disbursement"
+        target.mark_rejected!(actor)
+      when "approve_workspace"
+        return [target, "deferred_external_provider"] unless provider_available?(Credentials.fetch(:GVERIFY))
+
+        GSuite::SetVerificationKeyJob.perform_later(target.id)
+        return [target, "queued"]
+      when "submit_check_deposit"
+        raise ArgumentError, "Check deposit is not awaiting manual submission" unless target.manual_submission_required? && target.column_id.nil? && target.increase_id.nil?
+        return [target, "deferred_external_provider"] unless provider_available?(Credentials.fetch(:COLUMN, ColumnService::ENVIRONMENT, :API_KEY))
+
+        column_id = parameters.fetch("column_id")
+        ColumnService.get("/transfers/checks/#{column_id}")
+        target.update!(column_id:, status: :submitted)
       when "refund_donation"
         raise ArgumentError, "Only settled, unrefunded donations can be refunded" unless !target.refunded? && target.canonical_transactions.any?
         return [target, "deferred_external_provider"] unless provider_available?(Stripe.api_key)

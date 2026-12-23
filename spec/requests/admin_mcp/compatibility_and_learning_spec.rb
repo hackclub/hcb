@@ -66,7 +66,9 @@ RSpec.describe "Admin MCP compatibility and learning", type: :request do
     mcp(rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "spec", version: "1" } }),
         "Accept" => "text/event-stream", "Origin" => "https://inspector.example")
     expect(response).to have_http_status(:ok)
-    expect(response.media_type).to eq("application/json")
+    expect(response.media_type).to eq("text/event-stream")
+    expect(response.body).to match(/\Aevent: message\ndata: \{.*\}\n\n\z/)
+    expect(JSON.parse(response.body.lines.second.delete_prefix("data: ")).dig("result", "serverInfo", "name")).to eq("hcb-admin")
     expect(response.headers["Mcp-Session-Id"]).to be_present
     expect(response.headers["Access-Control-Expose-Headers"]).to match(/mcp-session-id/i)
   end
@@ -77,6 +79,9 @@ RSpec.describe "Admin MCP compatibility and learning", type: :request do
     names = actions.dig("inputSchema", "properties", "actions", "items", "properties", "action_name", "enum")
     expect(names).to match_array(AdminMcp::ActionRegistry::INTERNAL + AdminMcp::ActionRegistry::APPROVAL)
     expect(names).to include(*%w[lock_card unlock_card cancel_check refund_donation add_contract_comment unfreeze_organization update_event_name toggle_event_transparency void_invoice mark_invoice_paid])
+    reference = actions.dig("inputSchema", "properties", "actions", "items", "properties", "parameters", "description")
+    expect(reference).to include("approve_workspace: none", "reject_disbursement: none", "submit_check_deposit: column_id: string",
+                                 "create_organization: name: string, unfreeze: boolean", "refund_donation: amount_cents: integer")
   end
 
   it "dispatches a legacy batch in order, drops notifications, and rejects empty batches" do
@@ -132,10 +137,11 @@ RSpec.describe "Admin MCP compatibility and learning", type: :request do
     expect(tool("get_usage_logs")).to include("isError" => true)
   end
 
-  it "does not count a terminal error as abandoned when the same connection later succeeds at that tool" do
+  it "uses only the same sequence to determine whether an error was abandoned" do
     now = Time.current
     connection.tool_call_logs.create!(user:, sequence_id: "first", tool_name: "get_record", status: "error", created_at: now - 55.seconds)
     connection.tool_call_logs.create!(user:, sequence_id: "retry", tool_name: "get_record", status: "ok", created_at: now - 30.seconds)
+    connection.tool_call_logs.create!(user:, sequence_id: "retry", tool_name: "get_record", status: "error", created_at: now - 32.seconds)
     connection.tool_call_logs.create!(user:, sequence_id: "later", tool_name: "get_record", status: "error", created_at: now - 15.seconds)
     connection.tool_call_logs.create!(user:, sequence_id: "old", tool_name: "ping", status: "error", created_at: now - 2.minutes)
     connection.tool_call_logs.create!(user:, tool_name: "ping", status: "ok", created_at: now)
@@ -143,7 +149,7 @@ RSpec.describe "Admin MCP compatibility and learning", type: :request do
     other.tool_call_logs.create!(user:, tool_name: "get_record", status: "ok", created_at: now)
 
     summary = AdminMcp::FrictionAnalyzer.analyze(AdminMcp::ToolCallLog.where(user:))
-    expect(summary).to include(retries: 2, abandoned_attempts: 1)
+    expect(summary).to include(retries: 3, abandoned_attempts: 3)
   end
 
   it "only records the human's review of a proposal citing this connection's logs" do

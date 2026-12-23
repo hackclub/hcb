@@ -18,10 +18,8 @@ module AdminMcp
       errors = calls.select(&:error?)
       codes = errors.filter_map(&:error_code).tally
       previous = {}
-      latest_success = {}
       retries = calls.count do |call|
         tool = [call.connection_id, call.tool_name]
-        latest_success[tool] = call if call.ok?
         key = [*tool, call.arguments_redacted]
         last = previous[key]
         previous[key] = call.created_at
@@ -32,11 +30,7 @@ module AdminMcp
         error_rate_pct: calls.empty? ? 0.0 : (100.0 * errors.size / calls.size).round(1),
         top_error_codes: codes.sort_by { |code, count| [-count, code] }.first(5).to_h,
         retries:,
-        abandoned_attempts: sequences.values.count do |sequence|
-          last = sequence.last
-          success = latest_success[[last.connection_id, last.tool_name]]
-          last.error? && (!success || (call_order(success) <=> call_order(last)).negative?)
-        end,
+        abandoned_attempts: sequences.values.count { |sequence| sequence.last.error? },
         long_chains: sequences.filter_map do |(connection_id, sequence_id), sequence|
           { connection_id:, sequence_id:, call_count: sequence.size } if sequence.size >= 10
         end,

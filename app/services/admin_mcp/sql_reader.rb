@@ -2,7 +2,9 @@
 
 module AdminMcp
   module SqlReader
-    class UnsupportedRelation < ArgumentError; end
+    class InvalidQuery < ArgumentError; end
+
+    QUERY_HINT = "Use one read-only SELECT (optionally with non-recursive CTEs). Check list_sql_schema for supported tables and columns."
 
     TABLES = {
       "events"                     => %w[id name slug description public_message aasm_state created_at updated_at activated_at is_public],
@@ -16,7 +18,8 @@ module AdminMcp
       "reimbursement_reports"      => %w[id event_id user_id aasm_state currency created_at updated_at submitted_at reimbursed_at],
       "donations"                  => %w[id event_id amount aasm_state anonymous created_at],
       "users"                      => %w[id access_level teenager cards_locked created_at updated_at],
-      "checks"                     => %w[id amount aasm_state send_date exported_at approved_at created_at updated_at],
+      "checks"                     => %w[id amount payment_for aasm_state send_date exported_at approved_at created_at updated_at],
+      "increase_checks"            => %w[id event_id amount payment_for aasm_state approved_at created_at updated_at],
       "ledger_items"               => %w[id amount_cents status datetime pending_at settled_at receipt_count receipt_required
                                          receipt_due_at marked_no_or_lost_receipt_at linked_object_type created_at updated_at],
       "hcb_codes"                  => %w[id hcb_code event_id ledger_item_id receipt_due_at receipt_resolved_at created_at updated_at],
@@ -24,12 +27,18 @@ module AdminMcp
                                          spending_limit_interval created_at updated_at],
       "versions"                   => %w[id item_id item_type event whodunnit created_at changed_fields object_changes],
       "activities"                 => %w[id event_id key owner_id owner_type trackable_id trackable_type created_at updated_at],
-      "event_applications"         => %w[id event_id user_id aasm_state name description teen_led submitted_at approved_at created_at updated_at],
+      "event_applications"         => %w[id event_id user_id aasm_state name description funding_source teen_led submitted_at approved_at created_at updated_at],
+      "tags"                       => %w[id event_id label emoji color sort_index created_at updated_at],
+      "hcb_codes_tags"             => %w[hcb_code_id tag_id created_at updated_at],
+      "ledger_items_tags"          => %w[ledger_item_id tag_id created_at updated_at],
+      "event_groups"               => %w[id name user_id created_at updated_at],
+      "event_group_memberships"    => %w[id event_group_id event_id created_at updated_at],
+      "referral_programs"          => %w[id name creator_id created_at updated_at],
       "invoices"                   => %w[id sponsor_id status subtotal total memo created_at updated_at],
       "contracts"                  => %w[id contractable_id contractable_type type aasm_state signed_at void_at created_at updated_at],
       "receipts"                   => %w[id user_id receiptable_id receiptable_type upload_method data_extracted created_at updated_at],
       "tax_forms"                  => %w[id legal_entity_id aasm_state form_type entity_type source sent_at completed_at created_at updated_at],
-      "session_activity"           => %w[id user_id created_at updated_at expiration_at last_seen_at],
+      "session_activity"           => %w[id user_id created_at updated_at expiration_at last_seen_at platform],
       "api_authorizations"         => %w[id user_id application_id last_used_at created_at scopes],
       "oauth_application_metadata" => %w[id name uid created_at],
     }.freeze
@@ -38,13 +47,13 @@ module AdminMcp
       "api_authorizations"         => "api_tokens",
       "oauth_application_metadata" => "oauth_applications",
     }.freeze
-    UNTRUSTED_COLUMNS = %w[name description memo purpose instructions content public_message title reason slug
+    UNTRUSTED_COLUMNS = %w[name description memo purpose instructions content public_message title reason slug label emoji color funding_source payment_for
                            category_lock merchant_lock banned_categories banned_merchants keyword_lock].freeze
     SIMPLE_NODES = %w[
       RawStmt Node String Integer Float Boolean A_Const A_Star Alias BoolExpr BooleanTest CaseExpr CaseWhen
-      CoalesceExpr JoinExpr List NullTest RangeSubselect ResTarget RowExpr SQLValueFunction
+      CoalesceExpr JoinExpr List NullTest RangeSubselect ResTarget RowExpr SQLValueFunction WithClause CommonTableExpr
     ].freeze
-    FUNCTIONS = %w[abs avg count date_part date_trunc extract greatest least lower max min nullif round sum upper].freeze
+    FUNCTIONS = %w[abs avg count date_part date_trunc extract greatest least lower max min now nullif round sum upper].freeze
     NON_TEXT_AGGREGATES = %w[avg count sum].freeze
     OPERATORS = %w[= <> != < <= > >= + - * / % ~~ !~~ ~~* !~~*].freeze
     SAFE_TYPES = %w[bool date float4 float8 int2 int4 int8 numeric text timestamp timestamptz varchar].freeze
@@ -74,8 +83,10 @@ module AdminMcp
         _untrusted_content_columns: untrusted_content_columns(parsed, result, keep),
         how_to_get_rest: ("Refine the query or page with an ORDER BY and OFFSET." if truncated)
       }
-    rescue PgQuery::ParseError, ActiveRecord::StatementInvalid
-      raise ArgumentError, "Unsupported read-only SQL"
+    rescue InvalidQuery
+      raise
+    rescue ArgumentError, PgQuery::ParseError, ActiveRecord::StatementInvalid
+      raise InvalidQuery, QUERY_HINT
     end
 
     def untrusted_content_columns(parsed, result, keep)
@@ -103,7 +114,7 @@ module AdminMcp
         break if size == labels.size
       end
 
-      projections = targets.reject { |path, _target| path.include?(:from_clause) || path.count(:target_list) > 1 }
+      projections = targets.reject { |path, _target| path.include?(:from_clause) || path.include?(:with_clause) || path.count(:target_list) > 1 }
       output_positions = unless projections.values.any? { |target| target.val.column_ref&.fields&.last&.a_star }
                            projections.filter_map { |path, _target| path[-2] if dependencies[path].any? { |name| labels.include?(name) } }.to_set
                          end
@@ -116,17 +127,29 @@ module AdminMcp
 
     def validate_nodes!(parsed)
       tables = Set.new
-      parsed.walk! do |node|
+      root = parsed.tree.stmts.first.stmt.select_stmt
+      cte_names = root.with_clause&.ctes&.map { |entry| entry.common_table_expr&.ctename } || []
+      raise ArgumentError if cte_names.any?(&:nil?) || root.with_clause&.recursive
+
+      parsed.walk! do |_parent, _field, node, location|
         next if node.is_a?(Google::Protobuf::RepeatedField)
 
         case node
         when PgQuery::SelectStmt
-          raise ArgumentError if node.into_clause || node.with_clause || node.locking_clause.any? || node.values_lists.any?
+          raise ArgumentError if node.into_clause || node.locking_clause.any? || node.values_lists.any?
+          raise ArgumentError if node.with_clause && location != [:stmts, 0, :stmt, :select_stmt]
+        when PgQuery::CommonTableExpr
+          raise ArgumentError unless node.ctequery.select_stmt
         when PgQuery::RangeVar
           raise ArgumentError unless node.schemaname.empty? && node.catalogname.empty?
 
           alternative = METADATA_SOURCES.key(node.relname)
-          raise UnsupportedRelation, "Use #{alternative} for permitted reporting metadata." if alternative
+          raise InvalidQuery, "Use #{alternative} for permitted reporting metadata." if alternative
+
+          cte_index = location.index(:ctes)
+          visible_count = cte_index ? location.fetch(cte_index + 1) : cte_names.size
+          next if cte_names.take(visible_count).include?(node.relname)
+
           raise ArgumentError unless TABLES.key?(node.relname)
 
           tables << node.relname
@@ -186,9 +209,15 @@ module AdminMcp
         source = connection.quote_table_name(METADATA_SOURCES.fetch(table, table))
         projection = columns.map do |column|
           if table == "versions" && column == "changed_fields"
-            "ARRAY(SELECT field FROM unnest(ARRAY['name', 'description', 'status', 'aasm_state', 'amount_cents', 'cards_locked']) AS field WHERE jsonb_exists(CASE WHEN jsonb_typeof(object_changes) = 'object' THEN object_changes END, field)) AS changed_fields"
+            "ARRAY(SELECT field FROM unnest(ARRAY['name', 'description', 'status', 'aasm_state', 'amount_cents', 'cards_locked', 'financially_frozen', 'transparent', 'demo_mode']) AS field WHERE jsonb_exists(CASE WHEN jsonb_typeof(object_changes) = 'object' THEN object_changes END, field)) AS changed_fields"
           elsif table == "versions" && column == "object_changes"
             safe_version_changes_projection
+          elsif table == "session_activity" && column == "platform"
+            <<~SQL.squish
+              CASE WHEN os_info ~* '^(Android|iOS|iPadOS)( |$)' THEN 'mobile'
+                   WHEN os_info ~* '^(Windows|macOS|Mac OS|Linux|Chrome OS)( |$)' THEN 'desktop'
+                   ELSE 'unknown' END AS platform
+            SQL
           else
             connection.quote_column_name(column)
           end
@@ -209,7 +238,11 @@ module AdminMcp
       <<~SQL.squish
         COALESCE((
           SELECT jsonb_object_agg(field, change)
-          FROM (VALUES ('amount_cents', 'number'), ('cards_locked', 'boolean')) AS allowed(field, value_type)
+          FROM (VALUES
+            ('amount_cents', 'number'), ('cards_locked', 'boolean'), ('financially_frozen', 'boolean'),
+            ('transparent', 'boolean'), ('demo_mode', 'boolean'), ('aasm_state', 'string'),
+            ('status', 'string'), ('name', 'string')
+          ) AS allowed(field, value_type)
           CROSS JOIN LATERAL (SELECT object_changes -> field AS change) AS version_change
           WHERE CASE WHEN jsonb_typeof(change) = 'array' THEN jsonb_array_length(change) = 2 ELSE false END
             AND jsonb_typeof(change -> 0) IN (value_type, 'null')

@@ -91,7 +91,7 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     detail = run_tool("get_record", record_type: "ach_transfer", id: transfer.id)
     expect(detail).to include("url" => "http://www.example.com#{ach_transfer_path(transfer)}", "approval_attempts" => [])
     expect(detail.fetch("creator")).to include("id" => user.id)
-    expect(detail).to include("bank_name" => transfer.bank_name, "recipient_email" => transfer.recipient_email)
+    expect(detail).to include("bank_name" => transfer.bank_name, "recipient_email" => transfer.recipient_email, "sent_at" => transfer.created_at.as_json)
     expect(detail.fetch("_untrusted_content_fields")).to include("bank_name", "recipient_email")
     expect(detail.dig("event", "recent_activity").sole).to include("date" => be_present)
     expect(detail.fetch("comments").pluck("id")).to eq([comment.id])
@@ -138,11 +138,12 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
   it "lists and reads invoices, applications, receipts, contracts, checks, and tax forms" do
     allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL))
     allow(StripeService::Customer).to receive(:create).and_return(Stripe::Customer.construct_from(id: "cus_admin_mcp_spec"))
-    application = create(:event_application, user:, accessibility_notes: "Step-free venue", annual_budget_cents: 250_000, committed_amount_cents: 50_000, team_size: 5)
+    application = create(:event_application, user:, accessibility_notes: "Step-free venue", annual_budget_cents: 250_000,
+                         committed_amount_cents: 50_000, team_size: 5, funding_source: "Community sponsorships")
     contract = Contract::FiscalSponsorship.create!(contractable: application, include_videos: false)
     receipt_id = Receipt.insert_all!([{ user_id: user.id, extracted_merchant_name: "Example", suggested_memo: "Soldering supplies" }]).rows.sole.sole
     address_id = LobAddress.insert_all!([{ name: "Workshop supplier" }]).rows.sole.sole
-    check_id = Check.insert_all!([{ aasm_state: "scheduled", amount: 100, lob_address_id: address_id }]).rows.sole.sole
+    check_id = Check.insert_all!([{ aasm_state: "scheduled", amount: 100, lob_address_id: address_id, payment_for: "Workshop materials" }]).rows.sole.sole
     invoice = create(:invoice)
     ids = {
       "invoice" => invoice.id, "event_application" => application.id, "receipt" => receipt_id,
@@ -168,12 +169,12 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     expect(response).to have_http_status(:ok)
     expect(run_tool("get_record", record_type: "event_application", id: application.id)).to include(
       "accessibility_notes" => "Step-free venue", "annual_budget_cents" => 250_000, "committed_amount_cents" => 50_000, "team_size" => 5,
-      "_untrusted_content_fields" => include("accessibility_notes")
+      "funding_source" => "Community sponsorships", "_untrusted_content_fields" => include("accessibility_notes", "funding_source")
     )
     expect(run_tool("get_record", record_type: "receipt", id: receipt_id)).to include(
       "suggested_memo" => "Soldering supplies", "_untrusted_content_fields" => include("suggested_memo")
     )
-    expect(run_tool("get_record", record_type: "check", id: check_id)).to include("payee_name" => "Workshop supplier")
+    expect(run_tool("get_record", record_type: "check", id: check_id)).to include("payee_name" => "Workshop supplier", "payment_for" => "Workshop materials", "event" => nil)
 
     connection.update!(scoped_records: { contract_ids: [contract.id] })
     expect(run_tool("get_record", record_type: "contract", id: contract.id)).to include("id" => contract.id)
@@ -204,6 +205,7 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     expect(records.count { |record| record["record_type"] == "check" }).to eq(1)
     expect(run_tool("get_record", record_type: "reimbursement_report", id: report.id)).to include("submitted_at" => be_present, "reimbursed_at" => nil)
     detail = run_tool("get_record", record_type: "reimbursement_report", id: report.id)
+    expect(detail.fetch("event").fetch("recent_activity")).to be_an(Array)
     expect(detail.fetch("expenses").sole).to include("id" => expense.id, "memo" => "Workshop materials", "date" => expense.created_at.to_date.iso8601)
     expect(detail.fetch("_untrusted_content_fields")).to include("expenses")
   end
@@ -361,16 +363,26 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     end
   end
 
+  it "supports read-only reporting CTEs, clock expressions and curated relations" do
+    data = run_tool("query_sql", sql: "WITH recent AS (SELECT name FROM events WHERE created_at <= NOW()), labels AS (SELECT name AS label FROM recent) SELECT label, CURRENT_TIMESTAMP AS as_of, CURRENT_DATE AS today FROM labels")
+    expect(data).to include("columns" => %w[label as_of today], "_untrusted_content_columns" => ["label"])
+    schema = run_tool("list_sql_schema").fetch("tables")
+    expect(schema).to include("tags", "hcb_codes_tags", "ledger_items_tags", "event_groups", "event_group_memberships", "referral_programs")
+    expect(schema.fetch("session_activity")).to include("platform")
+    expect(run_tool("query_sql", sql: "SELECT platform FROM session_activity").fetch("columns")).to eq(["platform"])
+    expect(tool("query_sql", sql: "SELECT missing_column FROM events").fetch("content").sole.fetch("text")).to include("list_sql_schema")
+  end
+
   it "projects typed version diffs before any query can read the underlying history" do
     expect(run_tool("query_sql", sql: "SELECT item_type, item_id, event, object_changes FROM versions").fetch("columns")).to include("object_changes")
     connection = ActiveRecord::Base.connection
     changes = {
       amount_cents: [100, 200], cards_locked: [nil, true], api_key: ["secret", "another"], address_line1: ["private", "another"],
-      description: ["old", "new"],
+      description: ["old", "new"], aasm_state: ["pending", "approved"], financially_frozen: [true, false],
     }
     projection = AdminMcp::SqlReader.safe_version_changes_projection
     [changes, { amount_cents: [100, { api_key: "secret" }], cards_locked: ["private", false] }, nil].zip(
-      [{ "amount_cents" => [100, 200], "cards_locked" => [nil, true] }, {}, {}]
+      [{ "amount_cents" => [100, 200], "cards_locked" => [nil, true], "aasm_state" => ["pending", "approved"], "financially_frozen" => [true, false] }, {}, {}]
     ).each do |raw, expected|
       quoted = connection.quote(raw.to_json)
       result = connection.select_value("SELECT #{projection} FROM (SELECT #{quoted}::jsonb AS object_changes) AS versions")

@@ -99,9 +99,10 @@ namespace :admin_mcp do
         unless Check.exists?(lob_address_id: address_id, memo:)
           Check.insert_all!([{
             lob_address_id: address_id, creator_id: owner.id, aasm_state: "scheduled", memo:,
-            amount: number * 4_500, send_date: now + number.days,
+            payment_for: memo, amount: number * 4_500, send_date: now + number.days,
           }])
         end
+        Check.where(lob_address_id: address_id, memo:, payment_for: nil).update_all(payment_for: memo)
         unless IncreaseCheck.exists?(event_id: event.id, memo:)
           IncreaseCheck.create!(event:, user: owner, memo:, payment_for: memo, amount: number * 4_500,
                                 recipient_name: "#{prefix} Workshop", recipient_email: "vendor@example.com",
@@ -112,17 +113,25 @@ namespace :admin_mcp do
         unless Event::Application.exists?(user_id: owner.id, name:)
           Event::Application.insert_all!([{
             user_id: owner.id, name:, description: "Student-led community technology workshops",
-            accessibility_notes: "Step-free venue", annual_budget_cents: number * 200_000, team_size: 4 + number,
+            accessibility_notes: "Step-free venue", annual_budget_cents: number * 200_000, team_size: 4 + number, funding_source: "Community sponsorships",
             aasm_state: "under_review", submitted_at: now - number.days,
           }])
         end
         application = Event::Application.find_by!(user_id: owner.id, name:)
+        application.update_columns(funding_source: "Community sponsorships") if application.funding_source.blank?
         application.update!(aasm_state: "under_review") if application.submitted?
         unless application.contract
           Contract::FiscalSponsorship.insert_all!([{
             contractable_id: application.id, contractable_type: application.class.name, aasm_state: "pending", include_videos: false,
           }])
         end
+      end
+
+      scheduled_memo = "#{prefix} scheduled vendor bill"
+      unless AchTransfer.exists?(event_id: source.id, payment_for: scheduled_memo)
+        AchTransfer.create!(event: source, creator: owner, recipient_name: "Example Workshop Vendor", recipient_email: "vendor@example.com",
+                            payment_for: scheduled_memo, amount: 5_000, scheduled_on: 30.days.from_now.to_date,
+                            bank_name: "Synthetic Bank", routing_number: "000000000", account_number: "000000000")
       end
       sponsor_id = Sponsor.find_by(slug: "admin-mcp-demo-sponsor")&.id ||
                    Sponsor.insert_all!([{ name: "#{prefix} Sponsor", event_id: source.id, slug: "admin-mcp-demo-sponsor", contact_email: "sponsor@example.com" }]).rows.sole.sole
@@ -135,12 +144,52 @@ namespace :admin_mcp do
       end
 
       grant_purpose = "#{prefix} equipment card"
+      CardGrantSetting.find_or_create_by!(event: source)
+      cardholder_id = StripeCardholder.find_by(stripe_id: "ich_admin_mcp_demo")&.id ||
+                      StripeCardholder.insert_all!([{ user_id: owner.id, stripe_id: "ich_admin_mcp_demo", stripe_name: owner.name }]).rows.sole.sole
       unless CardGrant.exists?(event_id: source.id, purpose: grant_purpose)
         grant_id = CardGrant.insert_all!([{
           event_id: source.id, user_id: owner.id, sent_by_id: owner.id, email: owner.email, purpose: grant_purpose,
           instructions: "Use only for classroom equipment", amount_cents: 25_000, expiration_at: Date.current + 45.days,
         }]).rows.sole.sole
         Ledger.insert_all!([{ card_grant_id: grant_id, primary: true }])
+      end
+      grant = CardGrant.find_by!(event_id: source.id, purpose: grant_purpose)
+      %w[grant standalone].each do |kind|
+        card_id = "ic_admin_mcp_demo_#{kind}"
+        card = StripeCard.find_by(stripe_id: card_id) ||
+               StripeCard.find(StripeCard.insert_all!([{
+                 stripe_id: card_id, stripe_cardholder_id: cardholder_id, event_id: source.id, stripe_status: "active",
+                 initially_activated: true, last4: "0000", name: "#{prefix} #{kind} card",
+               }]).rows.sole.sole)
+        grant.update_columns(stripe_card_id: card.id) if kind == "grant" && grant.stripe_card_id.nil?
+      end
+
+      donation_memo = "#{prefix} community equipment donation"
+      unless Donation.exists?(event_id: source.id, message: donation_memo)
+        donation_id = Donation.insert_all!([{
+          event_id: source.id, name: "Example Donor", message: donation_memo, email: "donor@example.com",
+          aasm_state: "deposited", amount: 12_500, amount_received: 12_500, stripe_payment_intent_id: "pi_admin_mcp_demo",
+        }]).rows.sole.sole
+        donation = Donation.find(donation_id)
+        item_id = Ledger::Item.insert_all!([{
+          memo: donation_memo, datetime: now, amount_cents: donation.amount, status: "settled", settled_at: now,
+          ct_count: 1, linked_object_type: donation.class.name, linked_object_id: donation.id,
+        }]).rows.sole.sole
+        Ledger::Mapping.insert_all!([{ ledger_id: source.ledger.id, ledger_item_id: item_id, on_primary_ledger: true }])
+        transaction_id = CanonicalTransaction.insert_all!([{
+          hcb_code: donation.hcb_code, memo: donation_memo, date: now.to_date, amount_cents: donation.amount, ledger_item_id: item_id,
+        }]).rows.sole.sole
+        CanonicalEventMapping.insert_all!([{ canonical_transaction_id: transaction_id, event_id: source.id }])
+      end
+
+      wire_memo = "#{prefix} international equipment vendor"
+      unless Wire.exists?(event: source, memo: wire_memo)
+        wire = Wire.new(event: source, ledger: source.ledger, user: contact, memo: wire_memo, payment_for: wire_memo, amount_cents: 24_500,
+                        recipient_name: "Example Equipment Vendor", recipient_email: "wire@example.com", recipient_country: "CA",
+                        bic_code: "DEMOCA00", account_number: "000000000", address_line1: "123 Example Avenue",
+                        address_city: "Toronto", address_state: "ON", address_postal_code: "M5V 1A1", recipient_information: {})
+        wire.save!(validate: false)
       end
 
       suggested_memo = "#{prefix} soldering supplies receipt"

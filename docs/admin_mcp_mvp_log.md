@@ -230,6 +230,22 @@ Three fresh graders used the working seed and tested `e89499e0d` live: **17 of 3
 | How much context is enough? | Show a short, job-specific summary first and include counts and clear continuation paths for everything omitted. Keep one-call context for the two sides of a transfer; validate relevance and size on real review tasks. |
 | What translates poorly to an agent? | Work requiring judgment from receipts or other attachments, live state across external systems, and reporting questions spanning multiple histories. Keep dashboard deep links and curated analytics in the next iteration; expand coverage based on observed gaps rather than exposing raw tables or every controller action. |
 
+### Iteration 5B — Follow-up on independent Iteration 4 grades
+
+Three fresh graders evaluated `27614d3ed`: **24 of 32 at A**, up from 17. A: R2, R3, R6, R8, content labeling, A2–A5, A7–A17, W2, L1, L3, L4. B: R1, R4, R5, R7, A6, W1, L2. C: A1. Core jobs: triage A; reviewing money, investigating and reporting B. These results predate 5A's OAuth and live subscriptions; there is no independent regrade of 5A yet.
+
+| Finding | Iteration 5B decision |
+| --- | --- |
+| R1 / reviewing money: missing application funding source, check payment purpose, ACH sent time and dated activity on checks and reimbursements; grant page returned 500 | Match the dashboard fields, including ACH “Sent at” (the dashboard shows the record creation time), and include recent visible transactions on related organizations. Seed the grant's organization settings. |
+| R4 / investigating: clock expressions and CTEs failed without guidance; tag, group and referral data missing; Event state diff returned `{}`; no mobile signal | Allow reporting time expressions and non-recursive top-level CTEs without relaxing the SQL projection allowlist. Expose curated relations, more typed version diffs, and coarse mobile/desktop/unknown session platform rather than device strings. Return a schema hint for invalid queries. |
+| R5 / W1: subscription/discovery findings were on the pre-5A commit; SSE-only POST returned unframed JSON | Keep 5A's authenticated GET subscriptions and OAuth discovery. Frame SSE-only POST responses; ordinary JSON responses and notification-only acknowledgements are unchanged. |
+| R7: review had no audit row until first retrieval | Record approval in the approval transaction, with field names only, and keep the separate retrieval audit. |
+| A1: provider-backed approvals deferred, several targets were absent, and rejection/Workspace/check-deposit actions were missing | Add the real dashboard paths for disbursement rejection, queuing Workspace domain verification, and confirming a manually submitted Column check deposit. Keep external deferrals explicit rather than writing local success states for bank or Stripe actions that did not execute. Seed a schedulable ACH plus synthetic cards, a settled donation and a pending wire. |
+| A6: cancel-check approval page returned 500 | Serialize both check models explicitly, including the cancellable Increase check. |
+| L2 / reporting: a different sequence cleared a failed lookup; tools/list lacked parameter types | Determine abandonment from the last call within each separate connection/sequence, and publish a parameter reference derived from the action registry. |
+
+**Local verification:** Admin MCP, customer MCP and related OAuth specs: 269 examples, zero failures. RuboCop, Herb, ERB lint and Zeitwerk passed. The seed ran twice; an authenticated Rails request returned HTTP 200 for the seeded grant. A rollback-only approval run scheduled the demo ACH and reached explicit provider deferral for the demo wire, donation refund, grant freeze, and card lock. No external financial operations, browser visual check, named-client checks, or independent regrade were performed.
+
 ## How to Run & Test
 
 From the repository root with the usual HCB local services and dependencies running:
@@ -282,3 +298,5 @@ unset HCB_ADMIN_MCP_TOKEN
 ```
 
 For an approval smoke test, set `{"add_internal_comment":"require_approval"}` in the connection's action permissions before requesting an internal comment on a local event. Open the returned `approval_url` while signed in, inspect the claim and the live record, approve or reject, and use `get_request_status` to see the outcome. Avoid live financial operations when testing this MVP.
+
+For a provider-free ACH approval, use the demo transfer whose payment purpose is `Admin MCP Demo scheduled vendor bill`: approval transitions it to scheduled, not sent. Use placeholders for Stripe and Column in local grading: demo cards, donations, wires and invoices are not real provider transactions and should defer. To check POST framing, use the same JSON-RPC curl request with `Accept: text/event-stream` only; the response is one SSE `message` frame containing the JSON-RPC payload.

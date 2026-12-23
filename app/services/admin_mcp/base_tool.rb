@@ -20,7 +20,7 @@ module AdminMcp
                      else "internal_error"
                      end
         details = { error: error_code }
-        details[:hint] = error.message if error.is_a?(SqlReader::UnsupportedRelation)
+        details[:hint] = error.message if error.is_a?(SqlReader::InvalidQuery)
         response = MCP::Tool::Response.new([{ type: "text", text: details.to_json }], error: true)
       end
 
