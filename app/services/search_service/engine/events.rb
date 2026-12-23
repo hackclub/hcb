@@ -24,7 +24,7 @@ module SearchService
           case condition[:property]
           when "date"
             value = Chronic.parse(condition[:value], context: :past)
-            filter_by_column(events, :created_at, condition[:operator], value)
+            events = filter_by_column(events, :created_at, condition[:operator], value)
           end
         end
         events = events.search_name(@query["query"])
