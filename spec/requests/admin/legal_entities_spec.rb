@@ -101,15 +101,42 @@ RSpec.describe "Admin::LegalEntities", type: :request do
     let(:imported) { create(:legal_entity, managing_event: event, name: "Acme LLC") }
     let!(:imported_payee) { create(:payee, event:, legal_entity: imported, email: recipient.email, display_name: "Acme LLC", imported_at: Time.current) }
 
+    # The queue is only for links that would share a completed tax form.
+    let!(:personal_form) { create(:tax_form, :completed, legal_entity: personal) }
+
     before { corporation }
 
     describe "GET /admin/legal_entities?needs_tax_link=1" do
-      it "keeps a recipient with one unbanned legal entity, and one with none at all" do
-        personal.update!(banned_reason: "fraud")
+      it "keeps a recipient with a completed tax form on any candidate" do
         expect(LegalEntity.needs_tax_link).to contain_exactly(imported)
 
-        imported_payee.update!(email: "nobody-yet@example.com")
+        personal_form.destroy!
+        create(:tax_form, :completed, legal_entity: corporation)
         expect(LegalEntity.needs_tax_link).to contain_exactly(imported)
+      end
+
+      # The recipient has to fill in a form on HCB anyway, and chooses who's
+      # being paid then.
+      it "leaves out a recipient with no completed tax form" do
+        personal_form.destroy!
+        create(:tax_form, :sent, legal_entity: corporation)
+
+        expect(LegalEntity.needs_tax_link).to be_empty
+      end
+
+      it "leaves out a recipient whose only completed tax form is on a banned or archived legal entity" do
+        personal.update!(banned_reason: "fraud")
+        expect(LegalEntity.needs_tax_link).to be_empty
+
+        personal.update!(banned_reason: nil)
+        personal.archive!
+        expect(LegalEntity.needs_tax_link).to be_empty
+      end
+
+      it "leaves out a recipient with no HCB account" do
+        imported_payee.update!(email: "nobody-yet@example.com")
+
+        expect(LegalEntity.needs_tax_link).to be_empty
       end
 
       it "leaves out a managed entity that's banned itself, since it can't be linked" do
@@ -161,7 +188,7 @@ RSpec.describe "Admin::LegalEntities", type: :request do
         page = Nokogiri::HTML(response.body)
         expect(page.at_css("main.admin-app")).to be_present
         expect(page.at_css("input[type=checkbox][name=needs_tax_link][checked]")).to be_present
-        expect(page.css("form[action='#{link_tax_legal_entity_admin_legal_entity_path(imported.hashid)}']").size).to eq(2)
+        expect(page.css("form[action='#{link_tax_legal_entity_admin_legal_entity_path(imported.hashid)}']").size).to eq(1)
         expect(page.at_css("a[href='mailto:#{recipient.email}']")).to be_present
       ensure
         Flipper.disable(Admin::SidebarLayout::FLAG)
@@ -171,8 +198,8 @@ RSpec.describe "Admin::LegalEntities", type: :request do
         get admin_legal_entities_path(needs_tax_link: "1")
 
         forms = Nokogiri::HTML(response.body).css("form[action='#{link_tax_legal_entity_admin_legal_entity_path(imported.hashid)}']")
-        expect(forms.size).to eq(2)
-        expect(forms.map { |form| form["data-turbo-confirm"] }).to all(include("can't be undone"))
+        expect(forms.size).to eq(1)
+        expect(forms.sole["data-turbo-confirm"]).to include("can't be undone")
       end
 
       it "keeps the forms off the unfiltered list, in either layout" do
@@ -214,7 +241,6 @@ RSpec.describe "Admin::LegalEntities", type: :request do
         expect(response).to have_http_status(:ok)
         expect(response.body).to include(link_tax_legal_entity_admin_legal_entity_path(imported.hashid))
         expect(response.body).to include("Acme Inc. (Corporation, no tax form)")
-        expect(response.body).to include("Create business and link")
         # The linked, hand-made managed entity isn't in the queue.
         expect(response.body).not_to include(legal_entity_path(managed))
       end
@@ -270,60 +296,11 @@ RSpec.describe "Admin::LegalEntities", type: :request do
         expect(flash[:success]).to include("archived and replaced")
       end
 
-      it "doesn't create a business for a recipient with no HCB account" do
-        imported_payee.update!(email: "nobody-yet@example.com")
-
-        post link_tax_legal_entity_admin_legal_entity_path(imported.hashid), params: { new_tax_legal_entity: "1", name: "Hopper Consulting LLC", entity_type: "business" }
-
-        expect(flash[:error]).to eq("The recipient doesn't have an HCB account.")
-        expect(LegalEntity.where(name: "Hopper Consulting LLC")).to be_empty
-      end
-
       it "refuses an entity that's already linked" do
         post link_tax_legal_entity_admin_legal_entity_path(managed.hashid), params: { tax_legal_entity_id: corporation.hashid }
 
         expect(flash[:error]).to include("isn't linked yet")
         expect(managed.reload.tax_legal_entity).to eq(personal)
-      end
-
-      it "creates a business for the recipient and links to it" do
-        post link_tax_legal_entity_admin_legal_entity_path(imported.hashid), params: { new_tax_legal_entity: "1", name: " Hopper  Consulting LLC ", entity_type: "business" }
-
-        business = recipient.legal_entities.find_by!(name: "Hopper Consulting LLC")
-        expect(business).to have_attributes(entity_type: "business", managing_event: nil)
-        expect(imported.reload).to have_attributes(tax_legal_entity: business, entity_type: "business")
-      end
-
-      it "doesn't create a business for a recipient whose legal entities are all banned" do
-        [personal, corporation].each { |le| le.update!(banned_reason: "fraud") }
-
-        expect(LegalEntity.needs_tax_link).to be_empty
-
-        get legal_entity_path(imported.hashid)
-        expect(response.body).not_to include("Create business and link")
-
-        post link_tax_legal_entity_admin_legal_entity_path(imported.hashid), params: { new_tax_legal_entity: "1", name: "Hopper Consulting LLC", entity_type: "business" }
-
-        expect(flash[:error]).to eq("The recipient is banned.")
-        expect(LegalEntity.where(name: "Hopper Consulting LLC")).to be_empty
-      end
-
-      it "doesn't create a business without a name or type, or when the link is refused" do
-        post link_tax_legal_entity_admin_legal_entity_path(imported.hashid), params: { new_tax_legal_entity: "1", name: "", entity_type: "business" }
-        expect(flash[:error]).to include("legal name")
-
-        post link_tax_legal_entity_admin_legal_entity_path(imported.hashid), params: { new_tax_legal_entity: "1", name: "Hopper Consulting LLC", entity_type: "person" }
-        expect(flash[:error]).to include("business type")
-
-        allow_any_instance_of(LegalEntity).to receive(:link_tax_legal_entity!) do |le|
-          le.errors.add(:base, "nope")
-          raise ActiveRecord::RecordInvalid, le
-        end
-        post link_tax_legal_entity_admin_legal_entity_path(imported.hashid), params: { new_tax_legal_entity: "1", name: "Hopper Consulting LLC", entity_type: "business" }
-        expect(flash[:error]).to eq("nope")
-
-        expect(LegalEntity.where(name: "Hopper Consulting LLC")).to be_empty
-        expect(imported.reload.tax_legal_entity).to be_nil
       end
 
       context "as an auditor" do
