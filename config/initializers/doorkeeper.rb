@@ -197,8 +197,7 @@ Doorkeeper.configure do
   # https://doorkeeper.gitbook.io/guides/ruby-on-rails/scopes
   #
   # default_scopes  :public
-  # :mcp is for the MCP server (McpController) only; the v4 API refuses tokens with it.
-  optional_scopes :read, :write, :"admin:read", :"admin:write", :"admin:comments:read", :"admin:comments:write", :mcp
+  optional_scopes :read, :write, :"admin:read", :"admin:write", :"admin:comments:read", :"admin:comments:write", :mcp, :admin_mcp
 
   # Allows to restrict only certain scopes for grant_type.
   # By default, all the scopes will be available for all the grant types.
@@ -435,29 +434,38 @@ Doorkeeper.configure do
   # token itself isn't revoked, so a refresh token that outlived `User#lock!`
   # could keep minting access tokens for a locked user. Refuse those outright.
   before_successful_authorization do |controller, _context|
-    # MCP clients name the server they want a token for (RFC 8707), on token
-    # requests as well as authorization requests (checked in PreAuthorization below).
-    if controller.is_a?(Doorkeeper::TokensController) &&
-       controller.params[:client_id] == McpService::OauthApplication::UID &&
-       !McpService::OauthApplication.resource_allowed?(controller.params[:resource])
-      raise Doorkeeper::Errors::InvalidTarget, Doorkeeper::OAuth::ErrorResponse.new(name: :invalid_target)
-    end
-
     case controller.params[:grant_type]
     when "refresh_token"
       refresh_token = controller.params[:refresh_token]
       next if refresh_token.blank?
 
-      if ApiToken.by_refresh_token(refresh_token)&.user&.locked?
+      token = ApiToken.by_refresh_token(refresh_token)
+      if token&.user&.locked?
         raise Doorkeeper::Errors::InvalidGrant, Doorkeeper::OAuth::ErrorResponse.new(name: :invalid_grant)
       end
+
+      credential = token
     when "authorization_code"
       # Every MCP client shares one public application (McpService::OauthApplication),
       # so each code must be bound with PKCE to the client that asked for it.
       grant = Doorkeeper::AccessGrant.by_token(controller.params[:code].to_s)
-      if grant&.scopes&.include?("mcp") && grant.code_challenge.blank?
+      if grant && McpService::OauthApplication::SCOPES.any? { |scope| grant.scopes.include?(scope) } && grant.code_challenge.blank?
         raise Doorkeeper::Errors::InvalidGrant, Doorkeeper::OAuth::ErrorResponse.new(name: :invalid_grant)
       end
+
+      credential = grant
+    end
+
+    if controller.is_a?(Doorkeeper::TokensController) &&
+       Doorkeeper::OAuth::Scopes.from_string(controller.params[:scope].to_s).include?(AdminMcpController::SCOPE) &&
+       !credential&.scopes&.include?(AdminMcpController::SCOPE)
+      raise Doorkeeper::Errors::InvalidGrant, Doorkeeper::OAuth::ErrorResponse.new(name: :invalid_grant)
+    end
+
+    if controller.is_a?(Doorkeeper::TokensController) &&
+       controller.params[:client_id] == McpService::OauthApplication::UID &&
+       !McpService::OauthApplication.resource_allowed?(controller.params[:resource], scopes: credential&.scopes)
+      raise Doorkeeper::Errors::InvalidTarget, Doorkeeper::OAuth::ErrorResponse.new(name: :invalid_target)
     end
   end
 
@@ -543,6 +551,10 @@ Doorkeeper::OAuth::PreAuthorization.prepend(Module.new do
     @resource = parameters[:resource]
   end
 
+  def scope
+    super.presence || (McpController::SCOPE if mcp_client?)
+  end
+
   private
 
   def mcp_client?
@@ -571,8 +583,8 @@ Doorkeeper::OAuth::PreAuthorization.prepend(Module.new do
   # Tokens only for HCB's own MCP server, so a malicious server that points
   # clients at HCB to sign in can't be handed a token that also works here.
   def validate_resource
-    return true unless mcp_client?
+    return !scopes.include?(AdminMcpController::SCOPE) unless mcp_client?
 
-    McpService::OauthApplication.resource_allowed?(@resource)
+    McpService::OauthApplication.resource_allowed?(@resource, scopes:)
   end
 end)

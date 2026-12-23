@@ -16,13 +16,20 @@ module AdminMcp
     module_function
 
     def read(uri, context:)
-      snapshot = case uri
-                 when TRIAGE_URI then Tools::TriageQueue.snapshot(context)
-                 when METRICS_URI then metrics(context)
-                 when /\Ahcb:\/\/events\/([a-zA-Z0-9_-]+)\z/ then event(Regexp.last_match(1), context:)
-                 else raise ActiveRecord::RecordNotFound
-                 end
-      [{ uri:, mimeType: MIME_TYPE, text: snapshot.merge(snapshot_at: Time.current).to_json }]
+      [{ uri:, mimeType: MIME_TYPE, text: snapshot(uri, context:).merge(snapshot_at: Time.current).to_json }]
+    end
+
+    def fingerprint(uri, context:)
+      Digest::SHA256.hexdigest(snapshot(uri, context:).to_json)
+    end
+
+    def snapshot(uri, context:)
+      case uri
+      when TRIAGE_URI then Tools::TriageQueue.snapshot(context)
+      when METRICS_URI then metrics(context)
+      when /\Ahcb:\/\/events\/([a-zA-Z0-9_-]+)\z/ then event(Regexp.last_match(1), context:)
+      else raise ActiveRecord::RecordNotFound
+      end
     rescue ActiveRecord::RecordNotFound
       raise MCP::Server::ResourceNotFoundError, uri
     end

@@ -34,7 +34,8 @@ RSpec.describe "Admin MCP compatibility and learning", type: :request do
       get path
       expect(response).to have_http_status(:ok)
       expect(response.parsed_body).to include(
-        "resource" => "http://www.example.com/admin/mcp", "bearer_methods_supported" => ["header"], "scopes_supported" => ["admin_mcp"]
+        "resource" => "http://www.example.com/admin/mcp", "bearer_methods_supported" => ["header"], "scopes_supported" => ["admin_mcp"],
+        "authorization_servers" => ["http://www.example.com"]
       )
     end
     post "/admin/mcp"
@@ -57,7 +58,10 @@ RSpec.describe "Admin MCP compatibility and learning", type: :request do
     expect(response).to have_http_status(:method_not_allowed)
     expect(response.headers["Allow"]).to eq("POST, DELETE")
     options "/admin/mcp", headers: { "Origin" => "https://inspector.example", "Access-Control-Request-Method" => "POST" }
-    expect(response.headers.fetch("Access-Control-Allow-Methods").split(/,\s*/).map(&:upcase)).to eq(%w[POST DELETE OPTIONS])
+    expect(response.headers.fetch("Access-Control-Allow-Methods").split(/,\s*/).map(&:upcase)).to eq(%w[GET POST DELETE OPTIONS])
+
+    get "/admin/mcp", headers: { "Accept" => "text/event-stream;q=0" }
+    expect(response).to have_http_status(:method_not_allowed)
 
     mcp(rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "spec", version: "1" } }),
         "Accept" => "text/event-stream", "Origin" => "https://inspector.example")

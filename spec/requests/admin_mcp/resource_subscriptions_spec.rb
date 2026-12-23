@@ -1,0 +1,90 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+RSpec.describe "Admin MCP resource subscriptions", type: :request do
+  let(:user) { create(:user, :make_admin) }
+  let(:credentials) { AdminMcp::Connection.generate_for(user:, name: "Resource subscriber") }
+  let(:connection) { credentials.first }
+  let(:bearer) { "Bearer #{credentials.last}" }
+  let(:metrics) { "hcb://metrics/summary" }
+
+  before { stub_const("AdminMcpController::POLL_COUNT", 1) }
+
+  def rpc(method, params = {}, session: nil)
+    headers = { "Content-Type" => "application/json", "Authorization" => bearer }
+    headers["Mcp-Session-Id"] = session if session
+    post "/admin/mcp", params: { jsonrpc: "2.0", id: 1, method:, params: }.to_json, headers: headers
+    expect(response).to have_http_status(:ok)
+    response.parsed_body
+  end
+
+  def read_stream(authorization: bearer, session: nil)
+    headers = { "Accept" => "text/event-stream", "Origin" => "https://inspector.example", "Authorization" => authorization }
+    headers["Mcp-Session-Id"] = session if session
+    get "/admin/mcp", headers:
+  end
+
+  def notifications
+    response.body.lines.grep(/^data: /).map { |line| JSON.parse(line.delete_prefix("data: ")) }
+  end
+
+  it "advertises subscriptions and emits one update only on a changed snapshot in the matching session" do
+    params = { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "spec", version: "1" } }
+    expect(rpc("initialize", params).dig("result", "capabilities", "resources", "subscribe")).to eq(true)
+    session = response.headers.fetch("Mcp-Session-Id")
+    expect(rpc("resources/subscribe", { uri: metrics }, session:)).to include("result" => {})
+    read_stream(session:)
+    expect(response).to have_http_status(:ok)
+    expect(response.media_type).to eq("text/event-stream")
+    expect(response.headers["Access-Control-Allow-Origin"]).to eq("*")
+    expect(notifications).to be_empty
+
+    create(:event)
+    read_stream(session: SecureRandom.uuid)
+    expect(notifications).to be_empty
+    read_stream(session:)
+    expect(notifications).to eq([{ "jsonrpc" => "2.0", "method" => "notifications/resources/updated", "params" => { "uri" => metrics } }])
+    read_stream(session:)
+    expect(notifications).to be_empty
+
+    expect(rpc("resources/unsubscribe", { uri: metrics }, session:)).to include("result" => {})
+    create(:event)
+    read_stream(session:)
+    expect(notifications).to be_empty
+  end
+
+  it "rejects unknown or unauthorized resources and drops subscriptions whose authorization changes" do
+    organization = create(:event)
+    other = create(:event)
+    connection.update!(scoped_records: { event_ids: [organization.id] })
+    uri = "hcb://events/#{organization.id}"
+    %w[resources/subscribe resources/unsubscribe].each do |method|
+      ["hcb://unknown", "hcb://events/#{other.id}"].each do |blocked_uri|
+        expect(rpc(method, { uri: blocked_uri })).to include("error")
+      end
+    end
+    expect(rpc("resources/subscribe", { uri: })["result"]).to eq({})
+    organization.update!(name: "Changed workshop")
+    connection.update!(scoped_records: { event_ids: [] })
+    read_stream
+    expect(notifications).to be_empty
+    expect(connection.resource_subscriptions).to be_empty
+  end
+
+  it "requires a bearer for SSE and isolates subscriptions between connections" do
+    expect(rpc("resources/subscribe", { uri: "hcb://triage" })["result"]).to eq({})
+    expect(rpc("resources/subscribe", { uri: metrics })["result"]).to eq({})
+    create(:event)
+    other_token = AdminMcp::Connection.generate_for(user:, name: "Other subscriber").last
+    read_stream(authorization: "Bearer #{other_token}")
+    expect(notifications).to be_empty
+    read_stream(authorization: nil)
+    expect(response).to have_http_status(:unauthorized)
+    expect(response.headers["WWW-Authenticate"]).to include('scope="admin_mcp"')
+
+    delete "/admin/mcp", headers: { "Authorization" => bearer }
+    expect(response).to have_http_status(:ok)
+    expect(connection.resource_subscriptions).to be_empty
+  end
+end

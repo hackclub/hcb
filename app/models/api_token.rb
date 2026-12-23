@@ -50,6 +50,7 @@ class ApiToken < ApplicationRecord
   scope :not_revoked, -> { where(revoked_at: nil).or(where(revoked_at: Time.now..)) }
 
   scope :accessible, -> { not_expired.and(not_revoked) }
+  scope :with_admin_mcp_scope, -> { where("? = ANY(string_to_array(scopes, ' '))", AdminMcpController::SCOPE) }
   scope :from_trusted_application, -> { joins(:application).where(oauth_applications: { trusted: true }) }
 
   LAST_USED_AT_COOLDOWN = 5.minutes
@@ -74,6 +75,7 @@ class ApiToken < ApplicationRecord
 
   # Tokens for the MCP server (/mcp). They only work there, not on the v4 API.
   def mcp? = scopes.include?(McpController::SCOPE)
+  def admin_mcp? = scopes.include?(AdminMcpController::SCOPE)
 
   def geocode_result
     return nil unless ip_address.present?

@@ -41,7 +41,7 @@ module AdminMcp
       Tools::ProposeServerImprovement,
     ].freeze
 
-    def self.build(connection:, base_url: nil)
+    def self.build(connection:, base_url: nil, session_key: "")
       context = Context.new(connection:, base_url:)
       MCP::Server.new(
         name: "hcb-admin",
@@ -50,10 +50,16 @@ module AdminMcp
         tools: TOOLS,
         resources: Resources::STATIC.dup,
         resource_templates: Resources::TEMPLATES.dup,
+        capabilities: MCP::Server::Capabilities.new.tap do |capabilities|
+          capabilities.support_tools
+          capabilities.support_resources_subscribe
+        end,
         server_context: { admin_mcp: context },
         input_required_legacy_shim: false
       ).tap do |server|
         server.resources_read_handler { |params| Resources.read(params.fetch(:uri), context:) }
+        server.resources_subscribe_handler { |params| ResourceSubscription.subscribe!(params.fetch(:uri), context:, session_key:) }
+        server.resources_unsubscribe_handler { |params| ResourceSubscription.unsubscribe!(params.fetch(:uri), context:, session_key:) }
       end
     end
 

@@ -15,6 +15,7 @@ module McpService
   module OauthApplication
     UID = "hcb-mcp"
     NAME = "HCB MCP"
+    SCOPES = [McpController::SCOPE, AdminMcpController::SCOPE].freeze
 
     # Hosts to refuse callbacks to, to shut out a client that's being abused.
     BLOCKED_REDIRECT_HOSTS = %w[].freeze
@@ -27,14 +28,16 @@ module McpService
     module_function
 
     def find_or_create!
-      Doorkeeper::Application.create_with(
+      application = Doorkeeper::Application.create_with(
         name: NAME,
         # Doorkeeper requires one; allowed_redirect_uri? decides which callbacks work.
         redirect_uri: "http://localhost/",
-        scopes: McpController::SCOPE,
+        scopes: SCOPES.join(" "),
         confidential: false,
         owner: User.system_user
       ).find_or_create_by!(uid: UID)
+      application.update!(scopes: SCOPES.join(" ")) unless application.scopes.to_a == SCOPES
+      application
     rescue ActiveRecord::RecordNotUnique
       retry
     end
@@ -57,13 +60,16 @@ module McpService
 
     # Whether `resource` (RFC 8707), the server an MCP client asked for a token
     # for, is HCB's MCP server: the same address the protected resource
-    # metadata gives, on the host this request came in on. Clients from before
-    # the spec required it may leave it out, which is fine, since these tokens
-    # only work on /mcp anyway.
-    def resource_allowed?(resource)
+    # metadata gives, on the host this request came in on.
+    def resource_allowed?(resource, scopes:)
+      path = case scopes.to_a
+             when [McpController::SCOPE] then "/mcp"
+             when [AdminMcpController::SCOPE] then "/admin/mcp"
+             else return false
+             end
       return true if resource.blank?
 
-      expected = normalize_resource("#{Current.request_base_url}/mcp")
+      expected = normalize_resource("#{Current.request_base_url}#{path}")
       Array(resource).all? { |value| value.is_a?(String) && normalize_resource(value) == expected }
     end
 

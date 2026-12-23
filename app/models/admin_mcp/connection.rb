@@ -11,15 +11,17 @@
 #  pretend_is_not_admin :boolean          default(FALSE), not null
 #  revoked_at           :datetime
 #  scoped_records       :jsonb            not null
-#  token_digest         :string           not null
+#  token_digest         :string
 #  created_at           :datetime         not null
 #  updated_at           :datetime         not null
+#  oauth_application_id :bigint
 #  user_id              :bigint           not null
 #
 # Indexes
 #
-#  index_admin_mcp_connections_on_token_digest  (token_digest) UNIQUE
-#  index_admin_mcp_connections_on_user_id       (user_id)
+#  idx_on_user_id_oauth_application_id_8b2c8ea192  (user_id,oauth_application_id) UNIQUE WHERE (oauth_application_id IS NOT NULL)
+#  index_admin_mcp_connections_on_token_digest     (token_digest) UNIQUE
+#  index_admin_mcp_connections_on_user_id          (user_id)
 #
 # Foreign Keys
 #
@@ -28,11 +30,14 @@
 module AdminMcp
   class Connection < ApplicationRecord
     belongs_to :user
+    belongs_to :oauth_application, class_name: "Doorkeeper::Application", optional: true
     has_many :approval_batches, inverse_of: :connection
     has_many :audit_logs, inverse_of: :connection
     has_many :tool_call_logs, inverse_of: :connection
+    has_many :resource_subscriptions, inverse_of: :connection, dependent: :delete_all
 
-    validates :name, :token_digest, presence: true
+    validates :name, presence: true
+    validates :token_digest, presence: true, unless: :oauth_application_id?
     validate :validate_settings
 
     scope :active, -> { where(revoked_at: nil) }
@@ -51,10 +56,21 @@ module AdminMcp
       connection unless connection.nil? || connection.user.locked?
     end
 
+    def self.for_oauth_token(token)
+      return unless token&.accessible? && token.admin_mcp? && token.user && !token.user.locked? && token.application
+
+      connection = create_with(name: token.application.name).find_or_create_by!(user_id: token.user_id, oauth_application_id: token.application_id)
+      connection unless connection.revoked_at?
+    end
+
     def disconnect!
       with_lock do
         now = Time.current
         update!(revoked_at: now) unless revoked_at?
+        if oauth_application_id?
+          user.api_tokens.where(application_id: oauth_application_id).with_admin_mcp_scope.not_revoked.update_all(revoked_at: now)
+        end
+        resource_subscriptions.delete_all
 
         approval_batches.pending.lock.find_each do |batch|
           batch.items.pending.update_all(status: "canceled", error_message: "Agent connection disconnected", updated_at: now)

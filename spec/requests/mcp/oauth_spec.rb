@@ -47,7 +47,7 @@ RSpec.describe "MCP sign-in", type: :request do
       expect(response).to have_http_status(:created)
       expect([first["client_id"], second["client_id"]]).to all(eq("hcb-mcp"))
       expect(Doorkeeper::Application.count).to eq(1)
-      expect(Doorkeeper::Application.sole).to have_attributes(confidential: false, scopes: Doorkeeper::OAuth::Scopes.from_string("mcp"))
+      expect(Doorkeeper::Application.sole).to have_attributes(confidential: false, scopes: Doorkeeper::OAuth::Scopes.from_string("mcp admin_mcp"))
     end
 
     it "refuses callbacks that aren't https, loopback, or an app's own scheme" do

@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_23_202359) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_010200) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -210,14 +210,25 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_202359) do
     t.datetime "created_at", null: false
     t.datetime "last_used_at"
     t.string "name", null: false
+    t.bigint "oauth_application_id"
     t.boolean "pretend_is_not_admin", default: false, null: false
     t.datetime "revoked_at"
     t.jsonb "scoped_records", default: {}, null: false
-    t.string "token_digest", null: false
+    t.string "token_digest"
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
     t.index ["token_digest"], name: "index_admin_mcp_connections_on_token_digest", unique: true
+    t.index ["user_id", "oauth_application_id"], name: "idx_on_user_id_oauth_application_id_8b2c8ea192", unique: true, where: "(oauth_application_id IS NOT NULL)"
     t.index ["user_id"], name: "index_admin_mcp_connections_on_user_id"
+  end
+
+  create_table "admin_mcp_resource_subscriptions", force: :cascade do |t|
+    t.bigint "connection_id", null: false
+    t.datetime "expires_at", null: false
+    t.string "fingerprint", null: false
+    t.string "session_key", null: false
+    t.string "uri", null: false
+    t.index ["connection_id", "session_key", "uri"], name: "idx_on_connection_id_session_key_uri_d277100a94", unique: true
   end
 
   create_table "admin_mcp_tool_call_logs", force: :cascade do |t|
@@ -3339,6 +3350,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_202359) do
   add_foreign_key "admin_mcp_audit_logs", "users", column: "approved_by_user_id"
   add_foreign_key "admin_mcp_audit_logs", "users", column: "undone_by_user_id"
   add_foreign_key "admin_mcp_connections", "users"
+  add_foreign_key "admin_mcp_resource_subscriptions", "admin_mcp_connections", column: "connection_id"
   add_foreign_key "admin_mcp_tool_call_logs", "admin_mcp_connections", column: "connection_id"
   add_foreign_key "admin_mcp_tool_call_logs", "users"
   add_foreign_key "announcement_blocks", "announcements"

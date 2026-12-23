@@ -1,27 +1,38 @@
 # frozen_string_literal: true
 
 class AdminMcpController < ActionController::API
-  TRANSPORT = MCP::Server::Transports::StreamableHTTPTransport
-  MAX_BATCH_ITEMS = 25
+  class Transport < MCP::Server::Transports::StreamableHTTPTransport
+    # Standalone GET streams deliver the legacy resource notifications.
+    def delivers_notifications? = true
 
-  before_action :authenticate!, only: :handle, unless: -> { request.get? || request.head? }
+  end
+
+  MAX_BATCH_ITEMS = 25
+  SCOPE = "admin_mcp"
+  POLL_INTERVAL = 2
+  POLL_COUNT = 15
+
+  before_action :authenticate!, only: :handle, unless: -> { request.head? || (request.get? && !sse_requested?) }
 
   def protected_resource
     render json: {
       resource: "#{request.base_url}/admin/mcp",
+      authorization_servers: [request.base_url],
       bearer_methods_supported: ["header"],
-      scopes_supported: ["admin_mcp"],
+      scopes_supported: [SCOPE],
     }
   end
 
   def handle
+    return stream_updates if request.get? && !request.head? && sse_requested?
+
     if request.get? || request.head?
       response.headers["Allow"] = "POST, DELETE"
       return head :method_not_allowed
     end
 
-    server = AdminMcp::Server.build(connection: @connection, base_url: request.base_url)
-    transport = TRANSPORT.new(
+    server = AdminMcp::Server.build(connection: @connection, base_url: request.base_url, session_key:)
+    transport = Transport.new(
       server,
       stateless: true,
       enable_json_response: true,
@@ -35,13 +46,65 @@ class AdminMcpController < ActionController::API
     end
     return dispatch_post(transport) if request.post?
 
-    write_transport_response(transport.handle_request(request))
+    reply = transport.handle_request(request)
+    @connection.resource_subscriptions.where(session_key:).delete_all if request.delete? && reply.first == 200
+    write_transport_response(reply)
   end
 
   private
 
+  def sse_requested?
+    Rack::Utils.q_values(request.get_header("HTTP_ACCEPT").to_s).any? do |media_type, quality|
+      media_type.casecmp?("text/event-stream") && quality.positive?
+    end
+  end
+
+  def session_key
+    request.get_header("HTTP_MCP_SESSION_ID").presence || ""
+  end
+
+  def stream_updates
+    self.content_type = "text/event-stream"
+    response.headers["Cache-Control"] = "no-cache, no-store"
+    response.headers["X-Accel-Buffering"] = "no"
+    response.headers["Last-Modified"] = Time.current.httpdate
+
+    key = session_key
+    base_url = request.base_url
+    self.response_body = Enumerator.new do |stream|
+      stream << "retry: 1000\n\n"
+      POLL_COUNT.times do |index|
+        sleep(POLL_INTERVAL) if index.positive?
+        changes = resource_updates(key, base_url)
+        break unless changes
+
+        stream << ": keep-alive\n\n" if changes.empty?
+        changes.each do |uri|
+          event = { jsonrpc: "2.0", method: "notifications/resources/updated", params: { uri: } }
+          stream << "event: message\ndata: #{event.to_json}\n\n"
+        end
+      end
+    end
+  end
+
+  def resource_updates(session_key, base_url)
+    ActiveRecord::Base.connection_pool.with_connection(prevent_permanent_checkout: true) do
+      ActiveRecord::Base.uncached do
+        @connection.reload
+        next if @connection.revoked_at? || @connection.user.locked? || (@oauth_token && !@oauth_token.reload.accessible?)
+
+        context = AdminMcp::Context.new(connection: @connection, base_url:)
+        @connection.resource_subscriptions.unexpired.where(session_key:).filter_map do |subscription|
+          subscription.uri if subscription.changed?(context)
+        end
+      end
+    end
+  rescue ActiveRecord::RecordNotFound
+    nil
+  end
+
   def dispatch_post(transport)
-    limit = TRANSPORT::DEFAULT_MAX_REQUEST_BYTES
+    limit = Transport::DEFAULT_MAX_REQUEST_BYTES
     raw = request.body.read(limit + 1).to_s
     return rpc_error("Request body exceeds the size limit", status: 413) if raw.bytesize > limit
 
@@ -96,15 +159,22 @@ class AdminMcpController < ActionController::API
   end
 
   def authenticate!
+    return head :bad_request if session_key.bytesize > 128
+
     raw_token = request.authorization&.match(/\ABearer +([^\s]+)\z/i)&.[](1)
     @connection = AdminMcp::Connection.authenticate(raw_token)
+    if !@connection && raw_token.present?
+      @oauth_token = ApiToken.by_token(raw_token)
+      @connection = AdminMcp::Connection.for_oauth_token(@oauth_token)
+    end
 
     unless @connection
-      response.headers["WWW-Authenticate"] = %(Bearer resource_metadata="#{admin_mcp_protected_resource_metadata_url}", scope="admin_mcp")
+      response.headers["WWW-Authenticate"] = %(Bearer resource_metadata="#{admin_mcp_protected_resource_metadata_url}", scope="#{SCOPE}")
       return render json: { error: "invalid_token" }, status: :unauthorized
     end
 
     @connection.touch(:last_used_at)
+    @oauth_token&.touch_last_used_at
   end
 
 end
