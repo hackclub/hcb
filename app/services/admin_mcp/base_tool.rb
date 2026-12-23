@@ -31,7 +31,7 @@ module AdminMcp
         user: context.user,
         tool_name: name_value,
         arguments_redacted: redacted,
-        intent: redacted[:intent],
+        intent: redacted[:intent].presence || inferred_intent(redacted),
         sequence_id: redacted[:sequence_id],
         status: error_code ? :error : :ok,
         error_code:,
@@ -41,6 +41,26 @@ module AdminMcp
 
       response
     end
+
+    def self.inferred_intent(arguments)
+      case name_value
+      when "whoami" then "Check agent identity and permissions"
+      when "request_actions"
+        names = Array.wrap(arguments[:actions]).grep(Hash).filter_map { |action| action["action_name"] }
+        actions = ActionRegistry.action_names & names
+        actions.empty? ? "Request actions" : "Request actions: #{actions.join(', ')}"
+      when "get_record", "list_records"
+        type = arguments[:record_type]
+        type = "record" unless Records::TYPES.key?(type)
+        return "List #{type} records" if name_value == "list_records"
+
+        id = arguments[:id].to_s
+        id.match?(/\A[0-9]{1,20}\z/) ? "Read #{type} ##{id}" : "Read #{type} details"
+      when "query_sql" then "Run SQL query"
+      else name_value.humanize
+      end
+    end
+    private_class_method :inferred_intent
 
   end
 end

@@ -142,6 +142,22 @@
   <% end %>
 </section>
 
+<% if @pending_proposals %>
+  <section aria-labelledby="proposals-title">
+    <h2 id="proposals-title">Pending server improvement proposals</h2>
+    <% if @pending_proposals.empty? %>
+      <p>No pending proposals.</p>
+    <% else %>
+      <ul>
+        <% @pending_proposals.each do |proposal| %>
+          <li><%= link_to proposal.items.sole.parameters.fetch("title"), admin_mcp_approval_path(proposal) %> (untrusted title)</li>
+        <% end %>
+      </ul>
+      <%= paginate @pending_proposals, param_name: :proposals_page %>
+    <% end %>
+  </section>
+<% end %>
+
 <section aria-labelledby="calls-title">
   <h2 id="calls-title">Recent tool calls</h2>
   <% if @tool_calls.empty? %>

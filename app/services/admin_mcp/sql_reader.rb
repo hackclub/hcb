@@ -33,7 +33,9 @@ module AdminMcp
       "ledger_items_tags"          => %w[ledger_item_id tag_id created_at updated_at],
       "event_groups"               => %w[id name user_id created_at updated_at],
       "event_group_memberships"    => %w[id event_group_id event_id created_at updated_at],
+      "event_affiliations"         => %w[id affiliable_type affiliable_id name created_at updated_at],
       "referral_programs"          => %w[id name creator_id created_at updated_at],
+      "referral_attributions"      => %w[id referral_link_id referral_program_id user_id user_session_id created_at updated_at],
       "invoices"                   => %w[id sponsor_id status subtotal total memo created_at updated_at],
       "contracts"                  => %w[id contractable_id contractable_type type aasm_state signed_at void_at created_at updated_at],
       "receipts"                   => %w[id user_id receiptable_id receiptable_type upload_method data_extracted created_at updated_at],
@@ -101,8 +103,13 @@ module AdminMcp
         targets[target] = node if node.is_a?(PgQuery::ResTarget) && location == target
         if node.is_a?(PgQuery::FuncCall) && NON_TEXT_AGGREGATES.include?(builtin_name(node.funcname))
           aggregate_paths << location
-        elsif node.is_a?(PgQuery::ColumnRef) && aggregate_paths.none? { |path| location.take(path.length) == path }
-          dependencies[target] << node.fields.last.string&.sval
+        elsif node.is_a?(PgQuery::ColumnRef) && !location.drop(target.length).include?(:subselect) &&
+              aggregate_paths.none? { |path| location.take(path.length) == path }
+          location.each_index do |position|
+            next unless location[position] == :target_list
+
+            dependencies[location.take(position + 3)] << node.fields.last.string&.sval
+          end
         end
       end
       labels = UNTRUSTED_COLUMNS.to_set
@@ -140,6 +147,8 @@ module AdminMcp
           raise ArgumentError if node.with_clause && location != [:stmts, 0, :stmt, :select_stmt]
         when PgQuery::CommonTableExpr
           raise ArgumentError unless node.ctequery.select_stmt
+        when PgQuery::SubLink
+          raise ArgumentError unless node.sub_link_type == :EXPR_SUBLINK && node.subselect.select_stmt
         when PgQuery::RangeVar
           raise ArgumentError unless node.schemaname.empty? && node.catalogname.empty?
 

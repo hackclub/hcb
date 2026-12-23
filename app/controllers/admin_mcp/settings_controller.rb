@@ -57,6 +57,10 @@ module AdminMcp
       @tool_calls = calls.includes(:connection).order(id: :desc).limit(50)
       @friction = FrictionAnalyzer.analyze(FrictionAnalyzer.recent(calls))
       @capability_gaps = calls.where("metadata @> ?", { capability_gap: true }.to_json).order(id: :desc).page(params[:gaps_page]).per(25)
+      @pending_proposals = if current_user.admin?
+                             ApprovalBatch.server_improvement.pending.where(requested_by_user: current_user)
+                                          .includes(:items).order(id: :desc).page(params[:proposals_page]).per(25)
+                           end
     end
 
     def connection_settings

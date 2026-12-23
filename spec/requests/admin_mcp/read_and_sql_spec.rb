@@ -373,6 +373,34 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     expect(tool("query_sql", sql: "SELECT missing_column FROM events").fetch("content").sole.fetch("text")).to include("list_sql_schema")
   end
 
+  it "supports correlated scalar subqueries and labels untrusted scalar results" do
+    data = run_tool("query_sql", sql: <<~SQL)
+      SELECT id,
+             (SELECT COUNT(*) FROM disbursements WHERE event_id = events.id) AS disb_count,
+             (SELECT name) AS organization
+      FROM events ORDER BY id LIMIT 5
+    SQL
+    expect(data).to include("columns" => %w[id disb_count organization], "_untrusted_content_columns" => ["organization"])
+    expect(run_tool("query_sql", sql: "SELECT (SELECT 1 WHERE false) AS empty_result").fetch("rows")).to eq([[nil]])
+  end
+
+  it "applies the same read-only and allowlist rules inside scalar subqueries" do
+    [
+      "SELECT (SELECT COUNT(*) FROM api_tokens)",
+      "SELECT (SELECT birthday_ciphertext FROM users LIMIT 1)",
+      "SELECT (SELECT id FROM events LIMIT 1 FOR UPDATE)",
+    ].each do |sql|
+      expect(tool("query_sql", sql:)).to include("isError" => true)
+    end
+  end
+
+  it "queries curated affiliation and referral attribution fields" do
+    affiliations = run_tool("query_sql", sql: "SELECT * FROM event_affiliations WHERE id = 0")
+    expect(affiliations).to include("columns" => %w[id affiliable_type affiliable_id name created_at updated_at], "rows" => [])
+    referrals = run_tool("query_sql", sql: "SELECT a.referral_program_id, COUNT(*) AS attributions FROM referral_attributions a JOIN referral_programs p ON p.id = a.referral_program_id GROUP BY a.referral_program_id")
+    expect(referrals.fetch("columns")).to eq(%w[referral_program_id attributions])
+  end
+
   it "projects typed version diffs before any query can read the underlying history" do
     expect(run_tool("query_sql", sql: "SELECT item_type, item_id, event, object_changes FROM versions").fetch("columns")).to include("object_changes")
     connection = ActiveRecord::Base.connection

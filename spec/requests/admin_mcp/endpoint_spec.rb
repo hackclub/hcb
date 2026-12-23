@@ -66,7 +66,7 @@ RSpec.describe "Admin MCP endpoint", type: :request do
     connection.update!(pretend_is_not_admin: true)
     expect(whoami["structuredContent"]).to include("staff_read" => false, "staff_write" => false)
     expect(user.reload).not_to be_pretend_is_not_admin
-    expect(connection.tool_call_logs.first).to have_attributes(arguments_redacted: {}, intent: nil, sequence_id: nil)
+    expect(connection.tool_call_logs.first).to have_attributes(arguments_redacted: {}, intent: "Check agent identity and permissions", sequence_id: nil)
   end
 
   it "allows connection preferences to tighten but never loosen HCB action classifications" do

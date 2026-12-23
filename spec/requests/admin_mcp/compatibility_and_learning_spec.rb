@@ -117,7 +117,7 @@ RSpec.describe "Admin MCP compatibility and learning", type: :request do
     other.tool_call_logs.create!(user:, tool_name: "private_call", status: "ok")
 
     usage = tool("get_usage_logs").fetch("structuredContent")
-    expect(usage.fetch("friction")).to include("total_calls" => 12, "error_count" => 1, "error_rate_pct" => 8.3, "retries" => 9, "abandoned_attempts" => 1)
+    expect(usage.fetch("friction")).to include("total_calls" => 12, "error_count" => 1, "error_rate_pct" => 8.3, "retries" => 0, "abandoned_attempts" => 1)
     expect(usage.dig("friction", "long_chains").sole).to include("sequence_id" => "long", "call_count" => 10)
     expect(usage.fetch("calls").pluck("tool_name")).not_to include("private_call")
     expect(usage.fetch("_untrusted_content_fields")).to include(*%w[intent goal missing_capability workaround_attempted arguments_redacted])
@@ -149,7 +149,31 @@ RSpec.describe "Admin MCP compatibility and learning", type: :request do
     other.tool_call_logs.create!(user:, tool_name: "get_record", status: "ok", created_at: now)
 
     summary = AdminMcp::FrictionAnalyzer.analyze(AdminMcp::ToolCallLog.where(user:))
-    expect(summary).to include(retries: 3, abandoned_attempts: 3)
+    expect(summary).to include(retries: 1, abandoned_attempts: 3)
+  end
+
+  it "counts a quick retry after an error rather than repeated successful calls" do
+    now = Time.current
+    connection.tool_call_logs.create!(user:, sequence_id: "review", tool_name: "get_record", status: "error", error_code: "not_found",
+                                      arguments_redacted: { record_type: "event", id: "missing" }, created_at: now - 0.088.seconds)
+    3.times do |index|
+      connection.tool_call_logs.create!(user:, sequence_id: "review", tool_name: "get_record", status: "ok",
+                                        arguments_redacted: { record_type: "event", id: 123 }, created_at: now + index.seconds)
+    end
+    expect(AdminMcp::FrictionAnalyzer.analyze(connection.tool_call_logs)).to include(retries: 1)
+  end
+
+  it "logs inferred intents for omitted or blank intents and preserves a supplied intent" do
+    tool("whoami")
+    tool("whoami", intent: "   ")
+    tool("whoami", intent: "Verify access before review")
+    event = create(:event)
+    tool("request_actions", actions: [{ action_name: "add_internal_comment", target_type: "event", target_id: event.id, parameters: { content: "Review" } }],
+                            reason: "Test intent", idempotency_key: "infer-intent")
+
+    expect(connection.tool_call_logs.order(:id).pluck(:intent)).to eq(
+      ["Check agent identity and permissions", "Check agent identity and permissions", "Verify access before review", "Request actions: add_internal_comment"]
+    )
   end
 
   it "only records the human's review of a proposal citing this connection's logs" do
@@ -163,6 +187,13 @@ RSpec.describe "Admin MCP compatibility and learning", type: :request do
     expect(connection.audit_logs).to be_empty
     expect(tool("propose_server_improvement", **proposal, evidence_log_ids: [evidence.id]).dig("structuredContent", "batch_id")).to eq(batch.id)
 
+    sign_in(user)
+    get admin_mcp_settings_path
+    link = Nokogiri::HTML(response.body).at_css("#proposals-title + ul a")
+    expect(link["href"]).to eq(admin_mcp_approval_path(batch))
+    expect(link.text).to eq(proposal.fetch(:title))
+    expect(link.at_css("strong")).to be_nil
+
     sign_in(create(:user))
     get admin_mcp_approval_path(batch)
     expect(response).not_to have_http_status(:ok)
@@ -174,5 +205,8 @@ RSpec.describe "Admin MCP compatibility and learning", type: :request do
     expect(batch.reload).to have_attributes(status: "approved", approved_by_user: reviewer)
     expect(batch.items.sole.result).to include("outcome" => "reviewed_not_applied")
     expect(connection.audit_logs.sole).to have_attributes(action_name: "review_server_improvement", approved_by_user: reviewer, reversible: false)
+    sign_in(user)
+    get admin_mcp_settings_path
+    expect(Nokogiri::HTML(response.body).at_css("#proposals-title").parent.text).to include("No pending proposals.")
   end
 end

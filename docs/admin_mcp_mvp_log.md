@@ -254,6 +254,16 @@ The Iteration 5 graders were pinned to `df0ad69ea`. Before their grades arrived,
 - Seed two providerless invoices so the mutually exclusive transitions can be reviewed independently. Keep the existing pending ACH fixture with a future scheduled date: approval puts it in **Scheduled** without sending it. Unscheduled ACHs still require Column; we do not add a date or mark a transfer sent just to make the local action succeed.
 - **Local verification:** 292 examples passed across Admin MCP, customer MCP, related OAuth, and invoice specs. RuboCop, Herb, ERB lint and Zeitwerk passed. A rollback-only run against the actual demo fixtures recorded both invoice transitions and the ACH scheduling as executed and verified the manual payment display state. No live Stripe or Column operation or visual check was performed.
 
+### Iteration 6B — Retry and intent logging, scalar SQL, and proposal navigation
+
+The first independent Iteration 5 report against `df0ad69ea` graded W1, W2, L1, L4 and all four core jobs A. It graded L2, L3 and R4 B; other reads and actions were still being graded.
+
+- Count a retry only when the immediately preceding call in the same connection and sequence used the same tool and failed at most 60 seconds earlier. Calls without a sequence are grouped by connection. Arguments may change between attempts; two successful calls are not a retry.
+- Preserve explicit client intent. Infer a description for new calls with omitted or blank intent, using known action names and record types rather than copying caller-supplied free text. Historical nulls remain as recorded.
+- Accept scalar subqueries under the same SELECT-only checks and curated projections as the outer query. Preserve untrusted-content labels for scalar text results. Add affiliation and referral attribution IDs, types and timestamps (plus affiliation name); raw affiliation metadata is not exposed.
+- Admin settings links to the signed-in admin's pending improvement proposals, with titles marked as untrusted. The per-action parameter description in `tools/list` remains unchanged.
+- **Local verification:** 276 Admin MCP, customer MCP and related OAuth examples passed, along with RuboCop, Herb, ERB lint and Zeitwerk. The settings links were request-tested, not visually checked.
+
 ## How to Run & Test
 
 From the repository root with the usual HCB local services and dependencies running:

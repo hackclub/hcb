@@ -19,11 +19,10 @@ module AdminMcp
       codes = errors.filter_map(&:error_code).tally
       previous = {}
       retries = calls.count do |call|
-        tool = [call.connection_id, call.tool_name]
-        key = [*tool, call.arguments_redacted]
+        key = [call.connection_id, call.sequence_id.presence]
         last = previous[key]
-        previous[key] = call.created_at
-        last && call.created_at - last <= 60
+        previous[key] = call
+        last&.error? && last.tool_name == call.tool_name && call.created_at - last.created_at <= 60
       end
       {
         total_calls: calls.size, error_count: errors.size,
