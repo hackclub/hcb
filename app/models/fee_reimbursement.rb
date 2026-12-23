@@ -18,6 +18,7 @@
 #  index_fee_reimbursements_on_fee_reimbursement_group_id  (fee_reimbursement_group_id)
 #  index_fee_reimbursements_on_stripe_topup_id             (stripe_topup_id)
 #  index_fee_reimbursements_on_transaction_memo            (transaction_memo) UNIQUE
+#  index_fee_reimbursements_on_transaction_memo_trigram    (transaction_memo) USING gin
 #
 # Foreign Keys
 #

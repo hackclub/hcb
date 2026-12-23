@@ -12,11 +12,12 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_19_120200) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_23_045611) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
+  enable_extension "pg_trgm"
 
   create_table "ach_transfers", force: :cascade do |t|
     t.string "aasm_state", null: false
@@ -1255,6 +1256,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_120200) do
     t.index ["fee_reimbursement_group_id"], name: "index_fee_reimbursements_on_fee_reimbursement_group_id"
     t.index ["stripe_topup_id"], name: "index_fee_reimbursements_on_stripe_topup_id"
     t.index ["transaction_memo"], name: "index_fee_reimbursements_on_transaction_memo", unique: true
+    t.index ["transaction_memo"], name: "index_fee_reimbursements_on_transaction_memo_trigram", opclass: :gin_trgm_ops, using: :gin
   end
 
   create_table "fee_relationships", force: :cascade do |t|
