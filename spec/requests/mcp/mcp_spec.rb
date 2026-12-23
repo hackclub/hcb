@@ -3,11 +3,12 @@
 require "rails_helper"
 
 RSpec.describe "MCP server", type: :request do
-  let(:user) { create(:user) }
-  let(:event) { create(:event, name: "Hack Club HQ") }
+  let_it_be(:user) { create(:user) }
+  let_it_be(:event) { create(:event, name: "Hack Club HQ") }
+  # Per example: the plaintext token exists only on the object that created it.
   let(:token) { create(:api_token, user:, scopes: "mcp") }
 
-  before { create(:organizer_position, user:, event:) }
+  before_all { create(:organizer_position, user:, event:) }
 
   def mcp(method, params = {}, token: self.token)
     headers = { "Content-Type" => "application/json", "Accept" => "application/json, text/event-stream" }
@@ -118,7 +119,9 @@ RSpec.describe "MCP server", type: :request do
   it "lists the tools" do
     names = mcp("tools/list").dig("result", "tools").map { |tool| tool["name"] }
 
-    expect(names).to contain_exactly("list_organizations", "get_organization", "list_transactions", "list_filter_values", "get_transaction", "list_missing_receipts", "upload_receipt", "upload_receipt_from_url")
+    # The same tools whichever way the client uploads files. Each one has its own specs.
+    expect(names).to eq(McpService::Server::TOOLS.map(&:name_value))
+    expect(names).to match_array(McpService::Server::TOOLS_WITH_FILE_UPLOAD.map(&:name_value))
   end
 
   describe "list_organizations" do

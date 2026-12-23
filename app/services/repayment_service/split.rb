@@ -52,7 +52,9 @@ module RepaymentService
       ActiveRecord::Base.transaction do
         # Lock both events in id order so concurrent opposite-direction splits
         # don't deadlock when DisbursementService::Create locks source_event.
-        Event.where(id: [transfer.source_event_id, transfer.event_id]).order(:id).lock.load
+        # FOR NO KEY UPDATE for the same reason as there: a plain FOR UPDATE
+        # would also deadlock with a transfer being made between the two.
+        Event.where(id: [transfer.source_event_id, transfer.event_id]).order(:id).lock("FOR NO KEY UPDATE").load
         # Splitting or marking the same transfer at once would both get past
         # the checks above without this. Marking locks the same rows, and both
         # lock in id order, so they wait on each other instead of deadlocking.

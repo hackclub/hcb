@@ -3,12 +3,12 @@
 require "rails_helper"
 
 RSpec.describe HasPaymentRecipient do
-  let(:attacker_event) do
+  let_it_be(:attacker_event) do
     e = create(:event)
     create(:canonical_pending_transaction, amount_cents: 100_000, event: e, fronted: true)
     e
   end
-  let(:victim_event) { create(:event) }
+  let_it_be(:victim_event) { create(:event) }
 
   describe "same-event payment recipient validation" do
     context "AchTransfer" do

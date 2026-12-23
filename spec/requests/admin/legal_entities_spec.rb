@@ -3,15 +3,15 @@
 require "rails_helper"
 
 RSpec.describe "Admin::LegalEntities", type: :request do
-  let(:admin) { create(:user, :make_admin) }
+  let_it_be(:admin) { create(:user, :make_admin) }
   let(:signed_in_user) { admin }
 
-  let(:recipient) { create(:user) }
+  let_it_be(:recipient) { create(:user) }
   let(:personal) { recipient.personal_legal_entity }
-  let(:corporation) { create(:legal_entity, :business, entity_type: :corporation, name: "Acme Inc.", users: [recipient]) }
-  let(:event) { create(:event) }
-  let(:managed) { create(:legal_entity, :person, managing_event: event, name: "Orpheus") }
-  let!(:payee) { create(:payee, event:, legal_entity: managed, email: recipient.email, display_name: "Orpheus") }
+  let_it_be(:corporation) { create(:legal_entity, :business, entity_type: :corporation, name: "Acme Inc.", users: [recipient]) }
+  let_it_be(:event) { create(:event) }
+  let_it_be(:managed) { create(:legal_entity, :person, managing_event: event, name: "Orpheus") }
+  let_it_be(:payee) { create(:payee, event:, legal_entity: managed, email: recipient.email, display_name: "Orpheus") }
   let!(:payout_method) do
     managed.payout_methods.create!(
       details: LegalEntity::PayoutMethod::AchTransfer.create!(account_number: "87654321", routing_number: "021000021"),

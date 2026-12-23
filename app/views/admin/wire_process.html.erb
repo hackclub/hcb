@@ -178,14 +178,14 @@
           <small class="mb-5 mt-0 block">This requires you to communicate to the organizer about the reason why.</small>
           <div class="field">
             <%= form.label "Reject with a comment", class: "bold mb1" %> <br>
-            <%= form.text_area :comment, style: "width: 400px;", placeholder: "(Markdown supported)" %>
+            <%= form.text_area :comment, "data-behavior": "ctrl_enter_submit", style: "width: 400px;", placeholder: "(Markdown supported)" %>
           </div>
           <%= form.submit "Reject", data: { turbo_confirm: "Mark as rejected? This requires you to communicate to the organizer about the reason why.", turbo_confirm_danger: true } %>
         <% end %>
       </fieldset>
     <% else %>
       <p>This wire <%= @wire.failed? ? "" : "is " %><b><%= @wire.aasm.current_state.to_s.humanize(capitalize: false) %></b><%= @wire.failed? ? @wire.return_reason.present? ? " with the following failure reason: #{@wire.return_reason}" : " for an unknown reason" : "" %>. This wire was processed by <%= @approver.present? ? user_mention(@approver) : "an unknown user" %>.<% if (invoice_approver = admin_invoice_approver(@wire)) %> The invoice was approved by <%= user_mention(invoice_approver) %>.<% end %></p>
-      <% unless @wire.failed? %>
+      <% if @wire.may_mark_rejected? && allowed_to?(:reject?, @wire) %>
         <%= button_to "Reject as failed", reject_wire_path(@wire) %>
       <% end %>
     <% end %>

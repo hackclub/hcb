@@ -425,7 +425,10 @@ class CanonicalPendingTransaction < ApplicationRecord
     @stripe_cardholder ||= begin
       return nil unless raw_pending_stripe_transaction
 
-      ::StripeCardholder.find_by(stripe_id: raw_pending_stripe_transaction.stripe_transaction["cardholder"])
+      # Prefer the card's cardholder: a card always has one, while the id in
+      # Stripe's JSON may belong to a cardholder we never synced.
+      stripe_card&.stripe_cardholder ||
+        ::StripeCardholder.find_by(stripe_id: raw_pending_stripe_transaction.stripe_transaction["cardholder"])
     end
   end
 

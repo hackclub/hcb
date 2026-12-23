@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_19_120200) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_23_045519) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1654,6 +1654,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_120200) do
     t.index ["slug"], name: "index_invoices_on_slug", unique: true
     t.index ["sponsor_id"], name: "index_invoices_on_sponsor_id"
     t.index ["status"], name: "index_invoices_on_status"
+    t.index ["stripe_charge_id"], name: "index_invoices_on_stripe_charge_id"
     t.index ["stripe_invoice_id"], name: "index_invoices_on_stripe_invoice_id", unique: true
     t.index ["voided_by_id"], name: "index_invoices_on_voided_by_id"
   end
@@ -1808,6 +1809,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_120200) do
 
   create_table "login_codes", force: :cascade do |t|
     t.text "code"
+    t.text "code_digest"
     t.datetime "created_at", null: false
     t.inet "ip_address"
     t.datetime "updated_at", null: false
