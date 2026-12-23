@@ -12,6 +12,9 @@ html[data-dark='true'] {
     color: map-get($palette, smoke);
     color-scheme: dark;
     --bg-color: var(--dark);
+    --muted-text: #{map-get($palette, muted)};
+    --muted-text-hover: #{darken(map-get($palette, muted), 10%)};
+    --table-border: rgba(255, 255, 255, 0.125);
     --shadow-border: inset 0 0 0 0.5px rgba(255, 255, 255, 0.25);
     --shadow-sm: 0 2px 2px rgba(0, 0, 0, 0.04);
     --shadow-border-sm: var(--shadow-border), var(--shadow-sm);
@@ -52,6 +55,7 @@ html[data-dark='true'] {
   .details > p,
   .details > div,
   .details__row,
+  .dock__section[data-nav-group-header],
   .border,
   .border-color,
   .border-top,
@@ -60,7 +64,6 @@ html[data-dark='true'] {
   .border-left,
   .details-horiz > p:not(:last-of-type),
   .details-horiz > div:not(:last-of-type),
-  .details-horiz > .details-horiz__col,
   tr {
     border-color: rgba(255, 255, 255, 0.125);
   }
@@ -133,14 +136,14 @@ html[data-dark='true'] {
     .input,
     select,
     textarea {
-      background: $dark;
+      background-color: $dark;
       border-color: $dark;
     }
   }
 
-  .retrofees,
   .card,
   .menu__content,
+  .table-footer,
   .modal {
     --card-bg: #252429;
     background-color: $darkless;
@@ -158,13 +161,10 @@ html[data-dark='true'] {
   .modal--scroll:not(.modal--popover) > * > footer {
     background-color: $darkless;
   }
-  .mini-calendar strong {
-    background-color: map-get($palette, smoke);
-    color: map-get($palette, black);
-  }
 
   .modal,
-  .menu__content {
+  .menu__content,
+  .swal-modal {
     box-shadow:
       -2px -4px 8px rgba(0, 0, 0, 0.125),
       4px 8px 16px rgba(0, 0, 0, 0.25);
@@ -191,7 +191,7 @@ html[data-dark='true'] {
     .input,
     select,
     textarea {
-      background: $dark;
+      background-color: $dark;
       border-color: $dark;
       &:focus-within {
         border-color: map-get($palette, info);
@@ -295,10 +295,6 @@ html[data-dark='true'] {
     background-color: rgba(map-get($palette, pending), 0.125);
   }
 
-  .card--sunset {
-    background-image: url('https://cdn.hackclub.com/019c256a-b6b7-7765-94b8-edec148ffa72/image.png');
-  }
-
   .badge {
     color: map-get($palette, muted);
   }
@@ -338,12 +334,12 @@ html[data-dark='true'] {
     }
   }
   .filterbar__item:hover,
-  .filterbar__item:focus {
-    outline: none;
+  .filterbar__item:focus-visible {
     background-color: $darkless;
     color: map-get($palette, muted);
   }
 
+  .filterbar__item[aria-current='page'],
   .filterbar__item[aria-selected='true'] {
     background-color: $darkless;
     color: map-get($palette, smoke);

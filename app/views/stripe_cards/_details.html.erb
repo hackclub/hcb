@@ -3,7 +3,7 @@
 <article class="card w-full mt-2">
   <h2 class="mt0 heading">
     <span class="flex-auto">
-      <%= user_mention stripe_card.user, class: "align-bottom tooltipped--s" %><span class="medium muted">'s</span>
+      <%= user_mention stripe_card.user, class: "tooltipped--s" %><span class="medium muted">'s</span>
       <%= stripe_card.name %> <span class="medium muted">Card</span>
     </span>
   </h2>
@@ -54,7 +54,7 @@
       <div class="flex justify-between font-mono items-center">
         <% if stripe_card.user == current_user && stripe_card.virtual? %>
           <% if @show_card_details %>
-            <%= copy_to_clipboard(stripe_card.full_card_number, class: "w-fit", tooltip_direction: "e") do %>
+            <%= copy_to_clipboard(stripe_card.full_card_number, class: "w-fit fs-exclude", tooltip_direction: "e") do %>
               <%= stripe_card.formatted_card_number %>
             <% end %>
           <% else %>
@@ -74,7 +74,7 @@
 
     <div class="fs-mask">
       <strong>Expiration date</strong>
-      <%= copy_to_clipboard(render_short_exp_date(stripe_card), class: "w-fit", tooltip_direction: "e") { render_exp_date stripe_card } %>
+      <%= copy_to_clipboard(render_short_exp_date(stripe_card), class: "w-fit fs-exclude", tooltip_direction: "e") { render_exp_date stripe_card } %>
     </div>
 
     <div class="fs-mask">
@@ -82,7 +82,7 @@
       <div class="flex justify-between font-mono items-center">
         <% if stripe_card.user == current_user && stripe_card.virtual? %>
           <% if @show_card_details %>
-            <%= copy_to_clipboard(stripe_card.cvc, class: "w-fit", tooltip_direction: "e") do %>
+            <%= copy_to_clipboard(stripe_card.cvc, class: "w-fit fs-exclude", tooltip_direction: "e") do %>
               <%= stripe_card.cvc %>
             <% end %>
           <% else %>
@@ -107,7 +107,14 @@
       </div>
     <% end %>
 
-    <% if stripe_card.user == current_user || auditor_signed_in? %>
+    <% if allowed_to?(:view_cardholder_address?, stripe_card) %>
+      <% if stripe_card.cardholder.stripe_name.present? %>
+        <div class="fs-mask">
+          <strong>Name</strong>
+          <%= copy_to_clipboard(stripe_card.cardholder.stripe_name, class: "w-fit", tooltip_direction: "e") %>
+        </div>
+      <% end %>
+
       <div class="fs-mask">
         <strong class="inline-flex items-center" style="gap: 4px">
           Address
@@ -174,7 +181,7 @@
     </div>
   <% end %>
 
-  <section class="flex flex-wrap gap-4 items-end pt2">
+  <section class="flex flex-wrap max-[56em]:flex-col gap-4 items-end pt2">
     <div class="stat tooltipped tooltipped--s" aria-label="This is your account balance">
       <strong class="stat__label">Spending limit</strong>
       <span class="stat__value"><%= render_money_amount stripe_card.balance_available %></span>

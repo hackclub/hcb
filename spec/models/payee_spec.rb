@@ -4,9 +4,29 @@ require "rails_helper"
 
 RSpec.describe Payee, type: :model do
   describe "validations" do
+    describe "email format" do
+      it "is valid with a well-formed email" do
+        expect(build(:payee, email: "orpheus@hackclub.com")).to be_valid
+      end
+
+      it "is invalid with a malformed email" do
+        payee = build(:payee, email: "not an email")
+
+        expect(payee).not_to be_valid
+        expect(payee.errors[:email]).to include("is invalid")
+      end
+
+      it "does not block updates to existing payees whose email is unchanged" do
+        payee = create(:payee)
+        payee.update_column(:email, "legacy-bad-email")
+
+        expect(payee.reload).to be_valid
+      end
+    end
+
     describe "uniqueness of legal_entity_id scoped to event_id" do
-      let(:event) { create(:event) }
-      let(:legal_entity) { create(:legal_entity) }
+      let_it_be(:event) { create(:event) }
+      let_it_be(:legal_entity) { create(:legal_entity) }
 
       it "is valid when the legal entity is not yet linked to the event" do
         payee = build(:payee, event:, legal_entity:)
@@ -61,7 +81,7 @@ RSpec.describe Payee, type: :model do
 
     let(:payee) { create(:payee, legal_entity: nil) }
     let(:position) { create(:payroll_position, payee:) }
-    let(:organizer) { create(:user) }
+    let_it_be(:organizer) { create(:user) }
 
     before do
       allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL))
@@ -89,7 +109,66 @@ RSpec.describe Payee, type: :model do
 
       mail = Contract::PartyMailer.with(party: new_contract.party(:organizer), message: +"hi").reissued
       expect(mail.to).to eq([organizer.email])
-      expect(mail.body.encoded).to include("sign a new agreement")
+      expect(mail.body.encoded).to include("Sign a new agreement")
+    end
+  end
+
+  describe "#assign_legal_entity!" do
+    let_it_be(:event) { create(:event) }
+    let_it_be(:legal_entity) { create(:legal_entity) }
+    let_it_be(:payee) { create(:payee, event:, legal_entity: nil) }
+
+    it "assigns the legal entity when no other payee on the event has it" do
+      expect(payee.assign_legal_entity!(legal_entity)).to eq(payee)
+      expect(payee.reload.legal_entity).to eq(legal_entity)
+    end
+
+    context "when another payee on the event already has the legal entity" do
+      let_it_be(:existing) { create(:payee, event:, legal_entity:, email: payee.email) }
+
+      it "moves payments and payroll positions to the existing payee and archives the duplicate" do
+        payment = create(:payment, payee:)
+        position = create(:payroll_position, payee:)
+
+        expect(payee.assign_legal_entity!(legal_entity)).to eq(existing)
+
+        expect(payment.reload.payee).to eq(existing)
+        expect(position.reload.payee).to eq(existing)
+        expect(payee.reload).to be_archived
+        expect(payee.legal_entity).to be_nil
+      end
+
+      it "does not duplicate or delete any payments or payroll positions" do
+        payments = create_list(:payment, 2, payee:) + [create(:payment, payee: existing)]
+        positions = create_list(:payroll_position, 2, payee:) + [create(:payroll_position, payee: existing)]
+
+        payment_count = Payment.count
+        position_count = Payroll::Position.count
+
+        payee.assign_legal_entity!(legal_entity)
+
+        expect(Payment.count).to eq(payment_count)
+        expect(Payroll::Position.count).to eq(position_count)
+
+        expect(existing.payments.reload).to match_array(payments)
+        expect(existing.payroll_positions.reload).to match_array(positions)
+        expect(payee.payments.reload).to be_empty
+        expect(payee.payroll_positions.reload).to be_empty
+      end
+    end
+
+    it "does not merge into a payee with a different email" do
+      create(:payee, event:, legal_entity:, email: "other@example.com")
+
+      expect { payee.assign_legal_entity!(legal_entity) }.to raise_error(ActiveRecord::RecordInvalid, /has already been taken/)
+      expect(payee.reload).not_to be_archived
+    end
+
+    it "ignores archived payees with the legal entity" do
+      create(:payee, event:, legal_entity:).archive!
+
+      expect(payee.assign_legal_entity!(legal_entity)).to eq(payee)
+      expect(payee.reload.legal_entity).to eq(legal_entity)
     end
   end
 end

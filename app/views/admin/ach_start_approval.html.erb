@@ -4,9 +4,9 @@
     Back to ACHs
   <% end %>
 
-  <%= link_to hcb_code_path(@ach_transfer.hcb_code), class: "btn btn-small bg-muted flex-shrink-0", target: "_blank" do %>
+  <%= link_to ledger_item_path(@ach_transfer.ledger_item), class: "btn btn-small bg-muted flex-shrink-0", target: "_blank" do %>
     <%= inline_icon "payment-transfer" %>
-    View transaction (<%= pluralize(@ach_transfer.local_hcb_code.comments.count, "comment") %>)
+    View transaction (<%= pluralize(@ach_transfer.local_hcb_code.all_comments.count, "comment") %>)
   <% end %>
 
   <div class="flex-grow"></div>
@@ -44,7 +44,7 @@
           <tr>
             <td style="text-align: right;">Organization</td>
             <td colspan="2" style="width: 300px">
-              <%= link_to @ach_transfer.event.name, @ach_transfer.event %>
+              <%= link_to @ach_transfer.event.name, @ach_transfer.event, data: { turbo_frame: "_top" } %>
             </td>
           </tr>
           <tr>
@@ -63,7 +63,7 @@
               </td>
             </tr>
           <% end %>
-          <tr>
+          <tr class="fs-exclude">
             <td style="text-align: right;">Payee Name</td>
             <td><%= @ach_transfer.recipient_name %></td>
             <td>
@@ -73,7 +73,7 @@
             </td>
           </tr>
           <% if @ach_transfer.recipient_tel.present? %>
-            <tr>
+            <tr class="fs-exclude">
               <td style="text-align: right;">Payee Phone Number</td>
               <td><%= @ach_transfer.recipient_tel %></td>
               <td>
@@ -101,28 +101,30 @@
               <td><%= @ach_transfer.invoiced_at.strftime("%B %-d, %Y") %></td>
             </tr>
           <% end %>
-          <tr>
+          <tr class="fs-exclude">
             <td style="text-align: right;">Bank Name:</td>
             <td><%= @ach_transfer.bank_name %></td>
           </tr>
-          <tr class="fs-exclude">
-            <td style="text-align: right;">Account Number:</td>
-            <td><%= @ach_transfer.account_number %></td>
-            <td>
-              <span class="m0 badge pointer" onClick="navigator.clipboard.writeText(<%= @ach_transfer.account_number.to_json %>);">
-                copy
-              </span>
-            </td>
-          </tr>
-          <tr class="fs-exclude">
-            <td style="text-align: right;">Routing Number:</td>
-            <td><%= @ach_transfer.routing_number %></td>
-            <td>
-              <span class="m0 badge pointer" onClick="navigator.clipboard.writeText(<%= @ach_transfer.routing_number.to_json %>);">
-                copy
-              </span>
-            </td>
-          </tr>
+          <% if allowed_to?(:view_account_routing_numbers?, @ach_transfer) %>
+            <tr class="fs-exclude">
+              <td style="text-align: right;">Account Number:</td>
+              <td><%= @ach_transfer.account_number %></td>
+              <td>
+                <span class="m0 badge pointer" onClick="navigator.clipboard.writeText(<%= @ach_transfer.account_number.to_json %>);">
+                  copy
+                </span>
+              </td>
+            </tr>
+            <tr class="fs-exclude">
+              <td style="text-align: right;">Routing Number:</td>
+              <td><%= @ach_transfer.routing_number %></td>
+              <td>
+                <span class="m0 badge pointer" onClick="navigator.clipboard.writeText(<%= @ach_transfer.routing_number.to_json %>);">
+                  copy
+                </span>
+              </td>
+            </tr>
+          <% end %>
           <tr>
             <td style="text-align: right;">Amount</td>
             <td><%= render_money_amount @ach_transfer.amount %></td>
@@ -142,7 +144,7 @@
             </td>
           </tr>
           <% if @ach_transfer.employee_payment.present? %>
-            <tr>
+            <tr class="fs-exclude">
               <td style="text-align: right;">Employee:</td>
               <td><%= @ach_transfer.employee_payment.employee.user.full_name %></td>
             </tr>
@@ -167,7 +169,9 @@
       </div>
     <% end %>
 
-    <%= render partial: "receipts/receipt", collection: @ach_transfer.local_hcb_code.receipts.order(created_at: :asc), as: :receipt, locals: { link_to_file: true } %>
+    <div class="grid receipts_list text-left mt2 mb2">
+      <%= render partial: "receipts/receipt", collection: @ach_transfer.local_hcb_code.receipts.order(created_at: :asc), as: :receipt, locals: { link_to_file: true } %>
+    </div>
   </div>
 
   <div>
@@ -218,7 +222,7 @@
 
           <div class="field">
             <%= form.label "Reject with a comment", class: "bold mb1" %> <br>
-            <%= form.text_area :comment, style: "width: 400px;", placeholder: "(Markdown supported)" %>
+            <%= form.text_area :comment, "data-behavior": "ctrl_enter_submit", style: "width: 400px;", placeholder: "(Markdown supported)" %>
           </div>
 
           <%= form.submit "Reject", data: { turbo_confirm: "Mark as rejected? This requires you to communicate to the organizer about the reason why.", turbo_confirm_danger: true } %>
@@ -241,5 +245,10 @@
       </p>
     <% end %>
 
+    <% if (invoice_approver = admin_invoice_approver(@ach_transfer)) %>
+      <p>Invoice approved by <%= user_mention invoice_approver %></p>
+    <% end %>
+
+    <%= render "governance/admin/transfer/approval_attempts/history", transfer: @ach_transfer %>
   </div>
 </div>

@@ -29,7 +29,7 @@
     <%= render partial: "hcb_codes/rich_metadata" %>
   </div>
   <div class="receipts_wrapper_mobile">
-    <%= render "receipts/list_v2", hcb_code: @hcb_code %>
+    <%= render "receipts/list_v2", receipts: @hcb_code.receipts %>
   </div>
   <div class="event_wrapper">
     <%= link_to event, style: "max-width: 90vw", class: "draggable text-decoration-none" do %>
@@ -121,7 +121,7 @@
     <% end %>
   </div>
   <div class="receipts_wrapper_desktop">
-    <%= render "receipts/list_v2", hcb_code: @hcb_code %>
+    <%= render "receipts/list_v2", receipts: @hcb_code.receipts %>
   </div>
 </div>
 
@@ -132,8 +132,8 @@
 
 <div style="max-width: 600px; margin-left: auto; margin-right: auto;" class="mt4">
   <h3>HCB Code Comments</h3>
-  <%= render "comments/list", comments: @hcb_code.comments %>
-  <%= render "comments/form", commentable: @hcb_code %>
+  <%= render "comments/list", comments: @hcb_code.all_comments %>
+  <%= render "comments/form", commentable: @hcb_code.ledger_item || @hcb_code %>
 </div>
 
 <style>
@@ -226,5 +226,15 @@
   }
   .hcb_code_actions {
     display: none;
+  }
+  /* The receipts share the row with two other columns: fit as many cards as have room, not three */
+  .receipts_wrapper_desktop,
+  .receipts_wrapper_mobile {
+    flex: 1;
+    min-width: 0;
+  }
+  .receipts_wrapper_desktop .grid.receipts_list,
+  .receipts_wrapper_mobile .grid.receipts_list {
+    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
   }
 </style>

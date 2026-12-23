@@ -68,6 +68,25 @@ class Payment
         transitions from: :under_review, to: :sent
         after do
           payment.mark_sent!
+
+          fee = if payout.is_a?(WiseTransfer)
+                  # Use the transfer's own USD amount rather than its ledger
+                  # item: the ledger item is only re-mapped after the
+                  # transaction commits, so here it still holds the quote
+                  # from when the transfer was created, not the amount the
+                  # admin just entered.
+                  payout.usd_amount_cents_or_quoted - MoneyService.convert_to_usd_wise(payment.amount_cents, payment.currency)
+                elsif payout.is_a?(Wire) && payout.usd_amount_cents < payment.event.minimum_wire_amount_cents
+                  Wire::SMALL_WIRE_FEE_AMOUNT_CENTS
+                else
+                  0
+                end
+
+          if fee.positive?
+            Payment::AttemptMailer.with(attempt: self, fee:).sent_with_fee.deliver_later
+          elsif fee.negative?
+            Rails.error.unexpected "Negative fee (#{fee}) calculated for payment attempt #{id} (payment #{payment_id})"
+          end
         end
       end
 
@@ -104,8 +123,8 @@ class Payment
 
       event :mark_canceled do
         transitions from: [:pending, :under_review, :sent], to: :canceled, if: -> { payout.nil? || payout&.can_cancel? }
-        after do
-          payout&.cancel!
+        after do |canceled_by = nil|
+          payout&.cancel!(canceled_by)
         end
       end
     end
@@ -145,7 +164,9 @@ class Payment
               amount: payment.amount_cents,
               memo: "Payment for \"#{payment.purpose}\".",
               payment_for: "Payment for \"#{payment.purpose}\".",
-              recipient_name: payment.payee.display_name,
+              # The payee's display name is only what the organizer typed;
+              # payouts go out under the legal entity's (legal) name.
+              recipient_name: legal_entity.name.presence || payment.payee.display_name,
               recipient_email: payment.payee.email,
               currency: payment.currency,
               user: payment.creator,
@@ -159,7 +180,14 @@ class Payment
             transfer.save!
             save!
 
-            Receipt.reupload(old_receiptable: payment, new_receiptable: transfer.local_hcb_code)
+            # The payment's receipts belong on the transfer's ledger item, which
+            # only exists once its pending transaction commits. Attempts are
+            # created inside their callers' transactions (the payment's lock,
+            # a payee reassignment), so wait for the outermost one. A
+            # rolled-back savepoint drops the block.
+            ActiveRecord.after_all_transactions_commit do
+              Receipt.reupload(old_receiptable: payment, new_receiptable: transfer.reload_ledger_item) # the association was cached as nil while the transfer's pending transaction was being created
+            end
 
             mark_under_review!
           end
