@@ -36,6 +36,16 @@ RSpec.describe "Transaction filter menu", type: :system do
     expect(page).to have_button("Filter transactions")
   end
 
+  it "opens a tab instead of a blank pane on a subledger filtered by type" do
+    visit event_transactions_path(event, subledger: "true", type: "card_charge")
+    open_filter_menu
+
+    # The event has no tags, so the User tab opens
+    expect(page).to have_css("button#user.active")
+    expect(page).to have_no_css("button#type", visible: :all)
+    expect(page).to have_no_css("[data-tabs-target='tab']#type", visible: :all)
+  end
+
   it "filters the ledger by a minimum amount entered in the menu" do
     expect(page).to have_text("SMALL COFFEE")
     click_on "Amount"
