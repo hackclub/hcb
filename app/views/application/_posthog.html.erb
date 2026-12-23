@@ -1,0 +1,24 @@
+<%# locals: () %>
+
+<% if PosthogService.enabled? &&
+      !current_session&.impersonated? &&
+      (current_user&.sessions_reported || @force_posthog.present?) &&
+      !(current_user&.sessions_reported == false) %>
+  <% posthog_config = {
+       apiKey: PosthogService.api_key,
+       apiHost: PosthogService.proxy_path,
+       uiHost: PosthogService.ui_host,
+       user: (
+         if current_user
+           {
+             id: current_user.id.to_s,
+             name: current_user.full_name,
+             email: current_user.email,
+             admin: current_user.admin?,
+             auditor: current_user.auditor?,
+           }
+         end
+       ),
+     } %>
+  <meta name="posthog-config" content="<%= posthog_config.to_json %>">
+<% end %>

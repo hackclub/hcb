@@ -25,7 +25,7 @@
           <span class="badge bg-warning tooltipped tooltipped--n" style="font-size: 11px;" aria-label="<%= attention[:reason] %>"><%= attention[:status_badge] %></span>
         <% end %>
       </div>
-      <div class="muted fs-mask" style="font-size: 13px; margin-top: 2px;">
+      <div class="muted ph-mask" style="font-size: 13px; margin-top: 2px;">
         <%= payout_method.name.present? ? "#{payout_method.title_kind} · #{payout_method.detail_summary}" : payout_method.detail_summary %>
       </div>
       <% if attention %>

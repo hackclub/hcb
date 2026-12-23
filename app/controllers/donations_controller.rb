@@ -19,7 +19,7 @@ class DonationsController < ApplicationController
   skip_before_action :redirect_to_onboarding
 
   before_action do
-    @force_fullstory = true
+    @force_posthog = true
     if (request&.env&.[]("HTTP_ACCEPT_LANGUAGE") && !request&.env&.[]("HTTP_ACCEPT_LANGUAGE")&.include?("-US")) || !@event&.country_US?
       @international = true
     end

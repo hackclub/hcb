@@ -230,7 +230,7 @@
             <% button_hint = capture do %>
               <span class="bold">Your next step:</span> after adding all of your expenses, submit the report to request a review.
               <% if payout_method.present? && user == current_user %>
-                <br>You will be reimbursed via <strong class="fs-mask"><%= payout_method.payout_summary %></strong>.
+                <br>You will be reimbursed via <strong class="ph-mask"><%= payout_method.payout_summary %></strong>.
               <% end %>
             <% end %>
           <% end %>
@@ -269,7 +269,7 @@
               <% button_hint = capture do %>
                 <span class="bold">Your next step:</span> after adding all of your expenses, submit the report to request a review.
                 <% if payout_method.present? && user == current_user %>
-                  <br>You will be reimbursed via <strong class="fs-mask"><%= payout_method.payout_summary %></strong>.
+                  <br>You will be reimbursed via <strong class="ph-mask"><%= payout_method.payout_summary %></strong>.
                 <% end %>
               <% end %>
             <% end %>
@@ -281,7 +281,7 @@
             <% button_hint = capture do %>
               <span class="bold">Your next step:</span> after adding all of your expenses, submit the report to request a review.
               <% if payout_method.present? && user == current_user %>
-                <br>You will be reimbursed via <strong class="fs-mask"><%= payout_method.payout_summary %></strong>.
+                <br>You will be reimbursed via <strong class="ph-mask"><%= payout_method.payout_summary %></strong>.
               <% end %>
             <% end %>
           </button>

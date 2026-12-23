@@ -3,7 +3,7 @@
 <%= render "users/nav", selected: :settings_admin %>
 
 <%= render "users/settings_header", active: "admin" %>
-<turbo-frame id="settings" autoscroll data-autoscroll-behavior="smooth" class="flex flex-col gap-4 fs-mask">
+<turbo-frame id="settings" autoscroll data-autoscroll-behavior="smooth" class="flex flex-col gap-4 ph-mask">
   <%= render partial: "application/admin_viewer", locals: { record: @user } %>
 
   <% admin_tool "p-3" do %>
@@ -28,7 +28,7 @@
       <p>
         <strong>User ID:</strong> <%= @user.id %> (<%= @user.public_id %>)
       </p>
-      <p class="fs-exclude">
+      <p class="ph-no-capture">
         <strong>Email:</strong> <%= mail_to @user.email %>
       </p>
       <% if @user.stripe_cardholder.present? %>

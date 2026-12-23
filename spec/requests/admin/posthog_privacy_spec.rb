@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe "Admin FullStory privacy masking", type: :request do
+RSpec.describe "Admin PostHog privacy masking", type: :request do
   let(:admin) { create(:user, :make_admin) }
 
   before do
@@ -27,10 +27,10 @@ RSpec.describe "Admin FullStory privacy masking", type: :request do
     end
     raise ArgumentError, "#{value} isn't on the page" if showing.empty?
 
-    showing.reject { |element| excluded?(element) || element.matches?(".fs-mask, .fs-mask *") }
+    showing.reject { |element| excluded?(element) || element.matches?(".ph-mask, .ph-mask *") }
   end
 
-  def excluded?(element) = element.matches?(".fs-exclude, .fs-exclude *")
+  def excluded?(element) = element.matches?(".ph-no-capture, .ph-no-capture *")
 
   def with_sidebar_layout(enabled)
     enabled ? Flipper.enable(Admin::SidebarLayout::FLAG, admin) : Flipper.disable(Admin::SidebarLayout::FLAG)
@@ -43,12 +43,12 @@ RSpec.describe "Admin FullStory privacy masking", type: :request do
       get users_admin_index_path
 
       expect(response).to have_http_status(:ok)
-      expect(doc.at_css("article.admin-app__content.fs-mask #main")).to be_present
-      expect(doc.at_css("#tooltip-container.fs-mask")).to be_present
-      expect(doc.at_css("#flash-container.fs-mask")).to be_present
-      expect(doc.at_css("#shared_popover.fs-mask")).to be_present
-      expect(doc.at_css("aside#sidebar")["class"]).not_to include("fs-mask")
-      expect(doc.at_css("aside#sidebar").ancestors(".fs-mask, .fs-exclude")).to be_empty
+      expect(doc.at_css("article.admin-app__content.ph-mask #main")).to be_present
+      expect(doc.at_css("#tooltip-container.ph-mask")).to be_present
+      expect(doc.at_css("#flash-container.ph-mask")).to be_present
+      expect(doc.at_css("#shared_popover.ph-mask")).to be_present
+      expect(doc.at_css("aside#sidebar")["class"]).not_to include("ph-mask")
+      expect(doc.at_css("aside#sidebar").ancestors(".ph-mask, .ph-no-capture")).to be_empty
     end
 
     it "masks main content, flash, and tooltips on the legacy admin layout" do
@@ -57,9 +57,9 @@ RSpec.describe "Admin FullStory privacy masking", type: :request do
       get users_admin_index_path
 
       expect(response).to have_http_status(:ok)
-      expect(doc.at_css("#main.fs-mask")).to be_present
-      expect(doc.at_css("#tooltip-container.fs-mask")).to be_present
-      expect(doc.at_css("#flash-container.fs-mask")).to be_present
+      expect(doc.at_css("#main.ph-mask")).to be_present
+      expect(doc.at_css("#tooltip-container.ph-mask")).to be_present
+      expect(doc.at_css("#flash-container.ph-mask")).to be_present
     end
   end
 
@@ -74,7 +74,7 @@ RSpec.describe "Admin FullStory privacy masking", type: :request do
           get users_admin_index_path, params: { q: target.email }
 
           expect(response).to have_http_status(:ok)
-          excluded_text = doc.css("td.fs-exclude").map(&:text).join(" ")
+          excluded_text = doc.css("td.ph-no-capture").map(&:text).join(" ")
           expect(excluded_text).to include("ada@example.com")
           expect(excluded_text).to include("14155550100")
         end
@@ -93,7 +93,7 @@ RSpec.describe "Admin FullStory privacy masking", type: :request do
           get account_numbers_admin_index_path
 
           expect(response).to have_http_status(:ok)
-          excluded_cells = doc.css("td.fs-exclude").map { |td| td.text.strip }
+          excluded_cells = doc.css("td.ph-no-capture").map { |td| td.text.strip }
           expect(excluded_cells).to include("987654321098", "121145433")
         end
 
@@ -101,27 +101,27 @@ RSpec.describe "Admin FullStory privacy masking", type: :request do
           get new_admin_tax1099_import_path
 
           expect(response).to have_http_status(:ok)
-          expect(doc.at_css("[data-controller='tax1099-import'].fs-exclude")).to be_present
+          expect(doc.at_css("[data-controller='tax1099-import'].ph-no-capture")).to be_present
         end
 
         it "excludes W9 list rows and upload form" do
           get admin_w9s_path
           expect(response).to have_http_status(:ok)
-          expect(doc.at_css("tbody.fs-exclude")).to be_present
+          expect(doc.at_css("tbody.ph-no-capture")).to be_present
 
           get new_admin_w9_path
           expect(response).to have_http_status(:ok)
-          expect(doc.at_css("form.fs-exclude")).to be_present
+          expect(doc.at_css("form.ph-no-capture")).to be_present
         end
 
         it "excludes tax forms and legal entities tables" do
           get admin_tax_forms_path
           expect(response).to have_http_status(:ok)
-          expect(doc.at_css("tbody.fs-exclude")).to be_present
+          expect(doc.at_css("tbody.ph-no-capture")).to be_present
 
           get admin_legal_entities_path
           expect(response).to have_http_status(:ok)
-          expect(doc.at_css("tbody.fs-exclude")).to be_present
+          expect(doc.at_css("tbody.ph-no-capture")).to be_present
         end
 
         it "excludes payee, address, email, and bank details on wire review" do
@@ -151,7 +151,7 @@ RSpec.describe "Admin FullStory privacy masking", type: :request do
           get wire_process_admin_path(wire)
 
           expect(response).to have_http_status(:ok)
-          excluded_text = doc.css(".fs-exclude").map(&:text).join(" ")
+          excluded_text = doc.css(".ph-no-capture").map(&:text).join(" ")
           expect(excluded_text).to include("Grace Hopper", "grace@example.com", "HIBKUS44", "111122223333", "42 Main St", "NATIONAL-ID-99", "LOCAL-ACCT-77")
         end
 
@@ -167,7 +167,7 @@ RSpec.describe "Admin FullStory privacy masking", type: :request do
           get url_for(controller: "admin", action: "email", message_id: message.id)
 
           expect(response).to have_http_status(:ok)
-          expect(doc.at_css("iframe.fs-exclude")).to be_present
+          expect(doc.at_css("iframe.ph-no-capture")).to be_present
           expect(doc.at_css("title")&.text.to_s).not_to include("Your private login code 123456")
         end
 
@@ -178,15 +178,15 @@ RSpec.describe "Admin FullStory privacy masking", type: :request do
 
           expect(response).to have_http_status(:ok)
           expect(doc.at_css("title").text).not_to include("Katherine Johnson")
-          excluded_text = doc.css(".fs-exclude").map(&:text).join(" ")
+          excluded_text = doc.css(".ph-no-capture").map(&:text).join(" ")
           expect(excluded_text).to include("katherine@example.com")
 
           if sidebar
             expect(doc.at_css("#main h2").text.squish).to eq("Katherine Johnson")
-            expect(doc.at_css("details.fs-exclude")).to be_present
+            expect(doc.at_css("details.ph-no-capture")).to be_present
           else
-            expect(doc.at_css("turbo-frame#settings.fs-mask")).to be_present
-            expect(doc.at_css(".admin-tools.fs-exclude")).to be_present
+            expect(doc.at_css("turbo-frame#settings.ph-mask")).to be_present
+            expect(doc.at_css(".admin-tools.ph-no-capture")).to be_present
           end
         end
       end
@@ -216,7 +216,7 @@ RSpec.describe "Admin FullStory privacy masking", type: :request do
       expect(response).to have_http_status(:ok)
       expect(unmasked("998877665544")).to be_empty
       expect(unmasked("021000021")).to be_empty
-      expect(doc.css("[data-controller='menu'] .fs-mask").map(&:text).join).to include("••••5544")
+      expect(doc.css("[data-controller='menu'] .ph-mask").map(&:text).join).to include("••••5544")
       expect(unmasked("••••5544")).to be_empty
     end
 
@@ -241,7 +241,7 @@ RSpec.describe "Admin FullStory privacy masking", type: :request do
     it "keeps the Wise approval details out of replay" do
       html = ApplicationController.render(partial: "reimbursement/reports/wise_information", locals: { report: report_paid_by(wise_details) })
 
-      expect(Nokogiri::HTML5.fragment(html).at_css("table.fs-exclude").text).to include("WISE-ACCT-4455", "Ada L. Holder")
+      expect(Nokogiri::HTML5.fragment(html).at_css("table.ph-no-capture").text).to include("WISE-ACCT-4455", "Ada L. Holder")
     end
   end
 
@@ -260,7 +260,7 @@ RSpec.describe "Admin FullStory privacy masking", type: :request do
         expect(unmasked(value)).to be_empty
       end
       # The menu controller moves this out of the form when it opens.
-      expect(doc.css("[data-controller='date-range-picker']").map(&:parent)).to all(satisfy { |menu| menu.matches?(".fs-exclude") })
+      expect(doc.css("[data-controller='date-range-picker']").map(&:parent)).to all(satisfy { |menu| menu.matches?(".ph-no-capture") })
     end
 
     it "excludes saved recipients and bank fields on the ACH form" do
@@ -272,7 +272,7 @@ RSpec.describe "Admin FullStory privacy masking", type: :request do
       expect(response).to have_http_status(:ok)
       expect(unmasked("021000021")).to be_empty
       expect(unmasked("5544")).to be_empty
-      expect(doc.css("label:contains('Routing number') + input, label:contains('Account number') + input").map { |input| input["class"] }).to all(match(/fs-(exclude|mask)/))
+      expect(doc.css("label:contains('Routing number') + input, label:contains('Account number') + input").map { |input| input["class"] }).to all(match(/ph-(no-capture|mask)/))
     end
 
     it "excludes saved recipients and bank fields on the wire form" do
@@ -362,7 +362,7 @@ RSpec.describe "Admin FullStory privacy masking", type: :request do
       expect(response).to have_http_status(:ok)
       copies = doc.css("template").flat_map { |template| Nokogiri::HTML5.fragment(template.inner_html).css("[data-clipboard-text-value='987654321098']").to_a }
       expect(copies.size).to eq(2)
-      expect(copies.map { |copy| copy["class"] }).to all(include("fs-exclude"))
+      expect(copies.map { |copy| copy["class"] }).to all(include("ph-no-capture"))
     end
 
     it "excludes a card's number, expiration date and CVC, which their copy buttons hold" do
@@ -374,21 +374,21 @@ RSpec.describe "Admin FullStory privacy masking", type: :request do
 
       expect(response).to have_http_status(:ok)
       ["4242424242424242", "02/30", "123"].each do |value|
-        expect(doc.css("[data-clipboard-text-value='#{value}']").map { |copy| copy["class"] }).to contain_exactly(include("fs-exclude"))
+        expect(doc.css("[data-clipboard-text-value='#{value}']").map { |copy| copy["class"] }).to contain_exactly(include("ph-no-capture"))
       end
     end
 
     it "excludes the bank line printed on a paper check" do
       html = ApplicationController.render(partial: "increase_checks/paper_check", locals: { check_number: "1024", date: "", recipient_name: "", amount: 0, memo: "", account_details: OpenStruct.new(routing_number: "121145433", account_number: "987654321098") })
 
-      expect(Nokogiri::HTML5.fragment(html).at_css("p.fs-exclude").text).to include("121145433")
+      expect(Nokogiri::HTML5.fragment(html).at_css("p.ph-no-capture").text).to include("121145433")
     end
 
     it "excludes an Emburse transaction's raw record" do
       get emburse_transaction_path(create(:emburse_transaction, state: "completed"))
 
       expect(response).to have_http_status(:ok)
-      expect(doc.at_css(".admin-tools.fs-exclude pre")).to be_present
+      expect(doc.at_css(".admin-tools.ph-no-capture pre")).to be_present
     end
   end
 end

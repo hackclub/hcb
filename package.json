@@ -51,6 +51,7 @@
     "postcss": "^8.5.18",
     "postcss-cli": "^11.0.1",
     "postcss-scss": "^4.0.9",
+    "posthog-js": "^1.467.11",
     "prop-types": "^15.8.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
