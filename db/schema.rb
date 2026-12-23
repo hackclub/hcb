@@ -2197,6 +2197,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045519) do
     t.string "currency", default: "USD", null: false
     t.text "description", null: false
     t.date "end_date", null: false
+    t.datetime "expired_at"
     t.bigint "manager_id"
     t.datetime "onboarded_at"
     t.datetime "onboarding_at"
