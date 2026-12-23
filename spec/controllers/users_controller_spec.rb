@@ -133,6 +133,33 @@ RSpec.describe UsersController do
     end
   end
 
+  describe "#edit phone number label" do
+    render_views
+
+    it "points the label at the visible phone input in settings" do
+      user = create(:user)
+      create_session(user, verified: true)
+
+      get(:edit)
+
+      body = Nokogiri::HTML5(response.body)
+      expect(body.at_css("label[for='phone_raw']").text.squish).to eq("Mobile phone number")
+      expect(body.at_css("input#phone_raw[type='tel']")).to be_present
+    end
+
+    it "points the label at the visible phone input during onboarding" do
+      user = create(:user)
+      user.update_column(:full_name, nil)
+      create_session(user, verified: true)
+
+      get(:edit)
+
+      body = Nokogiri::HTML5(response.body)
+      expect(body.at_css("label[for='phone_raw']").text.squish).to eq("Mobile phone number")
+      expect(body.at_css("input#phone_raw[type='tel']")).to be_present
+    end
+  end
+
   describe "#clear_card_locking_suppression" do
     it "lets an admin clear a suppression early" do
       admin_user = create(:user, :make_admin)

@@ -61,6 +61,28 @@ RSpec.describe "Event::ApplicationsController", type: :request do
     end
   end
 
+  describe "phone number label" do
+    it "points at the visible phone input on the personal info and edit pages" do
+      application = create(:event_application)
+      admin = create(:user, :make_admin)
+
+      [
+        [application.user, personal_info_application_path(application)],
+        [admin, edit_application_path(application)]
+      ].each do |user, path|
+        session = create(:user_session, user:, verified: true, expiration_at: 1.hour.from_now)
+        allow_any_instance_of(SessionsHelper).to receive(:find_current_session).and_return(session)
+
+        get path
+
+        expect(response).to have_http_status(:ok)
+        page = Nokogiri::HTML(response.body)
+        expect(page.at_css("label[for='phone_raw']").text.squish).to eq("Mobile phone number *")
+        expect(page.at_css("input#phone_raw[type='tel']")).to be_present
+      end
+    end
+  end
+
   describe "budget labels" do
     it "points at the budget and committed amount inputs on the project info and edit pages" do
       application = create(:event_application, teen_led: false)
