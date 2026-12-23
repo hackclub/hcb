@@ -44,7 +44,7 @@ RSpec.describe Payroll::Position, type: :model do
   end
 
   describe "date validations" do
-    let(:payee) { create(:payee) }
+    let_it_be(:payee) { create(:payee) }
 
     def build_position(**attrs)
       build(:payroll_position, payee:, **attrs)
@@ -80,7 +80,7 @@ RSpec.describe Payroll::Position, type: :model do
   end
 
   describe "onboarding" do
-    let(:position) { create(:payroll_position, aasm_state: :onboarding) }
+    let_it_be(:position) { create(:payroll_position, aasm_state: :onboarding) }
 
     describe "#onboarding_checklist" do
       it "lists the steps in the order they happen" do
@@ -101,7 +101,7 @@ RSpec.describe Payroll::Position, type: :model do
     end
 
     describe "the payout method step" do
-      let!(:payout_method) do
+      let_it_be(:payout_method) do
         position.legal_entity.payout_methods.create!(default: true, details: create(:wise_transfer_payout_method_details))
       end
 
@@ -179,9 +179,9 @@ RSpec.describe Payroll::Position, type: :model do
   end
 
   describe "#send_contract" do
-    let(:payee) { create(:payee) }
-    let(:position) { create(:payroll_position, payee:) }
-    let(:organizer) { create(:user) }
+    let_it_be(:payee) { create(:payee) }
+    let_it_be(:position) { create(:payroll_position, payee:) }
+    let_it_be(:organizer) { create(:user) }
 
     before do
       allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL))
@@ -234,9 +234,9 @@ RSpec.describe Payroll::Position, type: :model do
   end
 
   describe "#on_contract_party_signed" do
-    let(:payee) { create(:payee) }
-    let(:position) { create(:payroll_position, payee:) }
-    let(:organizer) { create(:user) }
+    let_it_be(:payee) { create(:payee) }
+    let_it_be(:position) { create(:payroll_position, payee:) }
+    let_it_be(:organizer) { create(:user) }
 
     before do
       allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL))

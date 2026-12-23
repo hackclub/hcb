@@ -3,9 +3,9 @@
 require "rails_helper"
 
 RSpec.describe "public_activity/user_email_update/_requested" do
-  let(:user) { create(:user, full_name: "Jane Doe", email: "jane@old.example") }
-  let(:admin) { create(:user, :make_admin, full_name: "Admin Person") }
-  let(:email_update) { User::EmailUpdate.create!(user:, original: user.email, replacement: "jane@new.example", updated_by: user) }
+  let_it_be(:user) { create(:user, full_name: "Jane Doe", email: "jane@old.example") }
+  let_it_be(:admin) { create(:user, :make_admin, full_name: "Admin Person") }
+  let_it_be(:email_update) { User::EmailUpdate.create!(user:, original: user.email, replacement: "jane@new.example", updated_by: user) }
   let(:activity) do
     PublicActivity::Activity.create!(
       trackable: email_update, key: "user_email_update.requested", owner: user, recipient: user

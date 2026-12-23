@@ -149,7 +149,7 @@ RSpec.describe LegalEntity, type: :model do
   end
 
   describe "#tax_form_required?" do
-    let(:entity) { create(:legal_entity, :person) }
+    let_it_be(:entity) { create(:legal_entity, :person) }
     let(:payee) { create(:payee, legal_entity: entity) }
 
     # A fresh legal entity has no default payout method, so a payment that
@@ -182,8 +182,8 @@ RSpec.describe LegalEntity, type: :model do
     end
 
     context "with linked managed entities" do
-      let(:event) { create(:event) }
-      let(:managed) { create(:legal_entity, :person, managing_event: event) }
+      let_it_be(:event) { create(:event) }
+      let_it_be(:managed) { create(:legal_entity, :person, managing_event: event) }
       let(:managed_payee) { create(:payee, event:, legal_entity: managed) }
 
       before { managed.link_tax_legal_entity!(entity) }
@@ -265,10 +265,10 @@ RSpec.describe LegalEntity, type: :model do
   end
 
   describe "linking a managed legal entity to a tax legal entity" do
-    let(:user) { create(:user) }
+    let_it_be(:user) { create(:user) }
     let(:target) { user.personal_legal_entity }
-    let(:event) { create(:event) }
-    let(:managed) { create(:legal_entity, :business, managing_event: event, name: "Orpheus") }
+    let_it_be(:event) { create(:event) }
+    let_it_be(:managed) { create(:legal_entity, :business, managing_event: event, name: "Orpheus") }
     let!(:payee) { create(:payee, event:, legal_entity: managed, email: user.email) }
 
     it "takes the linked entity's type and TIN" do

@@ -18,7 +18,7 @@ describe PendingTransactionEngine::CanonicalPendingTransactionService::Import::I
   end
 
   context "when there are previously processed raw pending incoming_disbursement transactions" do
-    let(:raw_pending_incoming_disbursement_transaction) { create(:raw_pending_incoming_disbursement_transaction) }
+    let_it_be(:raw_pending_incoming_disbursement_transaction) { create(:raw_pending_incoming_disbursement_transaction) }
 
     before do
       _processed_incoming_disbursement_canonical_pending_transaction = create(:canonical_pending_transaction,
