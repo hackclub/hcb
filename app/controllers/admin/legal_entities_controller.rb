@@ -36,13 +36,8 @@ module Admin
     # Links an unlinked managed entity, typically one the payee import couldn't
     # link with certainty (see LegalEntity.needs_tax_link).
     def link_tax_legal_entity
-      target = nil
-
-      # A new entity is rolled back with the link if linking is refused.
-      linked_le = ActiveRecord::Base.transaction do
-        target = params[:new_tax_legal_entity] == "1" ? create_recipient_business! : chosen_recipient_legal_entity
-        link_managed_legal_entity!(@legal_entity, tax_legal_entity: target)
-      end
+      target = chosen_recipient_legal_entity
+      linked_le = link_managed_legal_entity!(@legal_entity, tax_legal_entity: target)
 
       linked_to = target.name.presence || target.display_name
 
@@ -132,20 +127,6 @@ module Admin
 
     def set_legal_entity
       @legal_entity = LegalEntity.find_by_hashid!(params[:id])
-    end
-
-    # A business the recipient is paid as but doesn't have on HCB yet. Its tax
-    # information comes from a form the recipient fills in on it later.
-    def create_recipient_business!
-      recipient = @legal_entity.managed_recipient
-      name = params[:name].to_s.squish
-
-      refuse_link!(@legal_entity, "The recipient doesn't have an HCB account.") if recipient.nil?
-      refuse_link!(@legal_entity, "The recipient is banned.") if @legal_entity.managed_recipient_banned?
-      refuse_link!(@legal_entity, "Enter the business's legal name.") if name.blank?
-      refuse_link!(@legal_entity, "Choose a business type.") unless params[:entity_type].in?(LegalEntity::RECIPIENT_BUSINESS_TYPES)
-
-      LegalEntity.create!(name:, entity_type: params[:entity_type], users: [recipient])
     end
 
     def chosen_recipient_legal_entity
