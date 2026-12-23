@@ -1,0 +1,9 @@
+<%# locals: (activity:, current_user:, **options) %>
+
+<%# The domain can be deleted, so the link only shows while it's around. %>
+<% g_suite = activity.trackable %>
+<% url = event_g_suite_overview_path(event_id: g_suite.event.slug) if g_suite %>
+
+<%= render layout: "/public_activity/common", locals: { activity:, current_user:, url:, **options } do %>
+  <%= yield %>
+<% end %>
