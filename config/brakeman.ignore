@@ -190,7 +190,7 @@
       "cwe_id": [
         601
       ],
-      "note": "only admins can set this"
+      "note": "only admins (including auditors) can set this"
     },
     {
       "warning_type": "Cross-Site Scripting",

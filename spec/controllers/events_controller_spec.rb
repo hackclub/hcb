@@ -545,6 +545,17 @@ RSpec.describe EventsController do
       expect(response.body).to match(/was removed .* ago\s*by Departed Organizer/m)
     end
 
+    it "shows a removal request as pending, not a remove button, while it's assigned to an admin" do
+      position = create(:organizer_position, event:, role: :member)
+      OrganizerPositionDeletionRequest.create!(organizer_position: position, submitted_by: position.user, reason: "Leaving", assignee: admin)
+      create_session(position.user, verified: true)
+
+      get(:team, params: { event_id: event.slug })
+
+      expect(response.body).to include("Pending removal request")
+      expect(response.body).not_to include("Remove user from organization")
+    end
+
     it "prefers the deletion request's context when there is one" do
       removed = create(:user, full_name: "Requested Organizer")
       submitter = create(:user, full_name: "Requesting Manager")
@@ -735,6 +746,50 @@ RSpec.describe EventsController do
       get(:edit, params: { id: event.slug, tab: "donations" })
 
       expect(response).to redirect_to(edit_event_path(event.slug, tab: "details"))
+    end
+
+    describe "heading ids" do
+      # Returns each repeated id and its count, so a failure names the id.
+      def repeated_heading_ids(event, tab)
+        get(:edit, params: { id: event.slug, tab: })
+        # A redirect to another tab would pass without checking this one.
+        expect(response).to have_http_status(:ok)
+        Nokogiri::HTML5(response.body).css("h3[id]").map { it["id"] }.tally.select { _2 > 1 }
+      end
+
+      it "doesn't repeat one on the organization tab" do
+        event = create(:event)
+        sign_in_organizer_of(event)
+
+        expect(repeated_heading_ids(event, "details")).to be_empty
+      end
+
+      it "doesn't repeat one on the tags tab" do
+        event = create(:event)
+        # The tag list's heading only renders once there's a tag.
+        event.tags.create!(label: "Snacks", color: "muted", emoji: "🍕")
+        sign_in_organizer_of(event)
+
+        expect(repeated_heading_ids(event, "tags")).to be_empty
+      end
+
+      it "doesn't repeat one on the card grants tab" do
+        # Standard plans don't get card grants.
+        event = create(:event, plan_type: Event::Plan::HackClubAffiliate)
+        # The grant settings form only renders once there's a setting.
+        create(:card_grant_setting, event:)
+        sign_in_organizer_of(event)
+
+        expect(repeated_heading_ids(event, "card_grants")).to be_empty
+      end
+
+      it "doesn't repeat one on the admin tab" do
+        event = create(:event)
+        allow_any_instance_of(Event).to receive(:airtable_record).and_return(nil)
+        create_session(create(:user, :make_admin), verified: true)
+
+        expect(repeated_heading_ids(event, "admin")).to be_empty
+      end
     end
   end
 

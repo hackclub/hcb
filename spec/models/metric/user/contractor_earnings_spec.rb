@@ -19,7 +19,7 @@ RSpec.describe Metric::User::ContractorEarnings do
   it "totals this year's payments per organization, with the contractor's roles" do
     design = create(:event, name: "Orpheus Hacks")
     robotics = create(:event, name: "Team 1234")
-    position = create(:payroll_position, payee: create(:payee, event: design, legal_entity:), title: "Lead Designer")
+    position = create(:payroll_position, payee: create(:payee, event: design, legal_entity:), title: "Lead Designer", aasm_state: :onboarded)
     first = payment(event: design, amount_cents: 30_000)
     position.invoices.create!(name: "June", amount_cents: 30_000, start_date: position.start_date, end_date: position.start_date, payment: first)
     payment(event: design, amount_cents: 20_000, state: :sent)

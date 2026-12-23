@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_23_045519) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_23_045530) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -2197,6 +2197,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045519) do
     t.string "currency", default: "USD", null: false
     t.text "description", null: false
     t.date "end_date", null: false
+    t.datetime "expired_at"
     t.bigint "manager_id"
     t.datetime "onboarded_at"
     t.datetime "onboarding_at"
@@ -2246,6 +2247,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045519) do
     t.text "description"
     t.integer "transaction_index"
     t.datetime "updated_at", null: false
+    t.index "((column_transaction ->> 'account_number_id'::text))", name: "index_raw_column_transactions_on_account_number_id"
     t.index ["column_report_id", "transaction_index"], name: "index_raw_column_txs_on_report_and_index"
   end
 
@@ -2428,6 +2430,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045519) do
     t.datetime "updated_at", null: false
     t.index "(((stripe_transaction -> 'card'::text) ->> 'id'::text))", name: "index_raw_stripe_transactions_on_card_id_text", using: :hash
     t.index "((stripe_transaction ->> 'card'::text))", name: "index_raw_stripe_transactions_on_card"
+    t.index "((stripe_transaction ->> 'cardholder'::text))", name: "index_raw_stripe_transactions_on_cardholder"
     t.index ["stripe_authorization_id"], name: "index_raw_stripe_transactions_on_stripe_authorization_id"
     t.index ["stripe_transaction_id"], name: "index_raw_stripe_transactions_on_stripe_transaction_id"
     t.index ["updated_at"], name: "index_raw_stripe_transactions_on_updated_at"
@@ -2843,6 +2846,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045519) do
     t.string "tin_type"
     t.boolean "tin_verified", default: false, null: false
     t.datetime "updated_at", null: false
+    t.index ["external_id"], name: "index_tax_forms_unique_live_taxbandits_external_id", unique: true, where: "(((external_service)::text = 'taxbandits'::text) AND ((aasm_state)::text <> 'discarded'::text) AND (deleted_at IS NULL))"
     t.index ["legal_entity_id"], name: "index_tax_forms_on_legal_entity_id"
     t.index ["tin_hash"], name: "index_tax_forms_on_tin_hash"
     t.index ["tin_hash"], name: "index_tax_forms_unique_live_tax1099_tin_hash", unique: true, where: "(((source)::text = 'tax1099'::text) AND ((aasm_state)::text <> 'discarded'::text) AND (deleted_at IS NULL))"
@@ -3187,6 +3191,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045519) do
     t.index ["event_id"], name: "index_wires_on_event_id"
     t.index ["ledger_id"], name: "index_wires_on_ledger_id"
     t.index ["payment_recipient_id"], name: "index_wires_on_payment_recipient_id"
+    t.index ["uetr"], name: "index_wires_on_uetr"
     t.index ["user_id"], name: "index_wires_on_user_id"
   end
 
