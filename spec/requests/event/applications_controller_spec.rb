@@ -3,6 +3,33 @@
 require "rails_helper"
 
 RSpec.describe "Event::ApplicationsController", type: :request do
+  describe "search indexing" do
+    it "lets search engines index the start page under one URL" do
+      get new_application_path(ref: "campaign")
+
+      expect(response.headers["X-Robots-Tag"]).to be_nil
+      canonical = Nokogiri::HTML(response.body).css("link[rel=canonical]").map { |link| link["href"] }
+      expect(canonical).to eq([new_application_url])
+    end
+
+    it "lets search engines follow /apply" do
+      get apply_path
+
+      expect(response).to redirect_to(new_application_path)
+      expect(response.headers["X-Robots-Tag"]).to be_nil
+    end
+
+    it "keeps the rest of the application flow out of search" do
+      session = create(:user_session, user: create(:user, verified: true), verified: true, expiration_at: 1.hour.from_now)
+      allow_any_instance_of(SessionsHelper).to receive(:find_current_session).and_return(session)
+
+      get applications_path
+
+      expect(response).to have_http_status(:ok)
+      expect(response.headers["X-Robots-Tag"]).to eq("none")
+    end
+  end
+
   describe "GET /applications/new" do
     it "asks for an age before starting and keeps the referral for either sign-in path" do
       get new_application_path(ref: "arts&tech")
