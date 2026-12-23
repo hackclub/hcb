@@ -135,11 +135,13 @@ namespace :admin_mcp do
       end
       sponsor_id = Sponsor.find_by(slug: "admin-mcp-demo-sponsor")&.id ||
                    Sponsor.insert_all!([{ name: "#{prefix} Sponsor", event_id: source.id, slug: "admin-mcp-demo-sponsor", contact_email: "sponsor@example.com" }]).rows.sole.sole
-      item_description = "#{prefix} workshop sponsorship"
-      unless Invoice.exists?(sponsor_id:, item_description:)
+      ["workshop sponsorship", "workshop reimbursement sponsorship"].each do |purpose|
+        item_description = "#{prefix} #{purpose}"
+        next if Invoice.exists?(sponsor_id:, item_description:)
+
         Invoice.insert_all!([{
           sponsor_id:, creator_id: owner.id, item_description:, memo: "Community workshop season", due_date: now + 30.days,
-          item_amount: 75_000, subtotal: 75_000, total: 75_000, aasm_state: "open_v2",
+          item_amount: 75_000, subtotal: 75_000, total: 75_000, aasm_state: "open_v2", status: "open",
         }])
       end
 

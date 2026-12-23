@@ -273,9 +273,9 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     expect(run_tool("get_record", record_type: "contract", id:).fetch("comments").sole).to include("added_by_mcp" => true)
   end
 
-  it "defers invoice mutations without changing invoice state when Stripe is unavailable" do
+  it "defers Stripe-linked invoice mutations without changing invoice state when Stripe is unavailable" do
     allow(StripeService::Customer).to receive(:create).and_return(Stripe::Customer.construct_from(id: "cus_admin_mcp_spec"))
-    invoice = create(:invoice, total: 500)
+    invoice = create(:invoice, total: 500, stripe_invoice_id: "in_linked_example")
     actions = %w[void_invoice mark_invoice_paid].map { |name| { action_name: name, target_type: "invoice", target_id: invoice.id } }
     result = request_actions(actions)
     expect(result.fetch("status")).to eq("pending")
@@ -283,6 +283,36 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     post approve_admin_mcp_approval_path(result.fetch("batch_id"))
     expect(invoice.reload).to have_attributes(aasm_state: "open_v2", manually_marked_as_paid_at: nil)
     expect(connection.audit_logs.pluck(:after_state).pluck("outcome")).to eq(%w[deferred_external_provider deferred_external_provider])
+  end
+
+  it "voids and records payment on separate unlinked invoices only after browser approval" do
+    allow(StripeService::Customer).to receive(:create).and_return(Stripe::Customer.construct_from(id: "cus_admin_mcp_spec"))
+    unpaid = create(:invoice, total: 500, status: :open)
+    paid_outside_stripe = create(:invoice, total: 700, status: :open)
+    actions = [
+      { action_name: "void_invoice", target_type: "invoice", target_id: unpaid.id },
+      { action_name: "mark_invoice_paid", target_type: "invoice", target_id: paid_outside_stripe.id, parameters: { reason: "Received by check" } },
+    ]
+    result = request_actions(actions)
+    expect(result.fetch("status")).to eq("pending")
+    expect([unpaid.reload.aasm_state, paid_outside_stripe.reload.aasm_state]).to eq(%w[open_v2 open_v2])
+    expect(Partners::Stripe::Invoices::Show).not_to receive(:new)
+    sign_in(user)
+    post approve_admin_mcp_approval_path(result.fetch("batch_id"))
+
+    expect(unpaid.reload).to have_attributes(aasm_state: "void_v2", status: "void", voided_by: user, manually_marked_as_paid_at: nil)
+    expect(paid_outside_stripe.reload).to have_attributes(aasm_state: "void_v2", status: "void", manually_marked_as_paid_user: user,
+                                                          manually_marked_as_paid_reason: "Received by check")
+    expect(paid_outside_stripe.state_text).to eq("Paid")
+    expect(connection.approval_batches.find(result.fetch("batch_id")).items.map { |item| item.result.fetch("outcome") }).to eq(%w[executed executed])
+    expect(connection.audit_logs.find_by!(action_name: "void_invoice")).to have_attributes(
+      before_state: { "status" => "open_v2", "manually_marked_as_paid_at" => nil },
+      after_state: { "status" => "void_v2", "manually_marked_as_paid_at" => nil }
+    )
+    expect(connection.audit_logs.find_by!(action_name: "mark_invoice_paid")).to have_attributes(
+      before_state: { "status" => "open_v2", "manually_marked_as_paid_at" => nil },
+      after_state: { "status" => "void_v2", "manually_marked_as_paid_at" => paid_outside_stripe.manually_marked_as_paid_at.iso8601 }
+    )
   end
 
   it "rejects a disbursement only after browser approval" do
@@ -381,6 +411,20 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     sign_in(create(:user, :make_admin))
     get admin_mcp_approval_path(result.fetch("batch_id"))
     expect(response.body).to include("High risk", "ACH transfer approval", "First time approving this action type")
+  end
+
+  it "schedules a pending ACH on its specified date after browser approval without sending it" do
+    create(:governance_admin_transfer_limit, user:)
+    ach = create(:ach_transfer, event:, scheduled_on: 30.days.from_now.to_date)
+    result = request_actions([{ action_name: "approve_ach_transfer", target_type: "ach_transfer", target_id: ach.id }])
+    expect(ach.reload).to be_pending
+    sign_in(user)
+    expect(ColumnService).not_to receive(:post)
+    post approve_admin_mcp_approval_path(result.fetch("batch_id")), params: { high_risk_confirmation: "1" }
+
+    expect(ach.reload).to have_attributes(aasm_state: "scheduled", processor: user)
+    expect(connection.approval_batches.find(result.fetch("batch_id")).items.sole.result).to include("outcome" => "executed")
+    expect(connection.audit_logs.sole).to have_attributes(before_state: { "status" => "pending" }, after_state: { "status" => "scheduled" })
   end
 
   it "records the recipient and role when the invitation is approved" do

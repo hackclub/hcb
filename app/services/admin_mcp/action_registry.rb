@@ -226,7 +226,7 @@ module AdminMcp
       when "unfreeze_organization" then "Removes the financial freeze using the same organization validations as the dashboard."
       when "toggle_event_transparency" then "Changes whether the organization's finances are public."
       when "refund_donation" then "Refunds the specified amount of a settled donation through Stripe."
-      when "mark_invoice_paid" then "Voids the Stripe invoice and records an out-of-band payment in HCB."
+      when "mark_invoice_paid" then "Closes the invoice (including on Stripe if linked) and records an out-of-band payment in HCB."
       end
     end
 
@@ -627,7 +627,7 @@ module AdminMcp
         target.reload
       when "void_invoice", "mark_invoice_paid"
         raise ArgumentError, "Invoice is no longer open" unless target.open_v2? && !target.manually_marked_as_paid_at?
-        return [target, "deferred_external_provider"] unless provider_available?(Stripe.api_key)
+        return [target, "deferred_external_provider"] if target.stripe_invoice_id.present? && !provider_available?(Stripe.api_key)
 
         marking_paid = action_name == "mark_invoice_paid"
         InvoiceService::MarkVoid.new(invoice_id: target.id, user: actor, log_void: !marking_paid).run

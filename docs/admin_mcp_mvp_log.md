@@ -246,6 +246,14 @@ Three fresh graders evaluated `27614d3ed`: **24 of 32 at A**, up from 17. A: R2,
 
 **Local verification:** Admin MCP, customer MCP and related OAuth specs: 269 examples, zero failures. RuboCop, Herb, ERB lint and Zeitwerk passed. The seed ran twice; an authenticated Rails request returned HTTP 200 for the seeded grant. A rollback-only approval run scheduled the demo ACH and reached explicit provider deferral for the demo wire, donation refund, grant freeze, and card lock. No external financial operations, browser visual check, named-client checks, or independent regrade were performed.
 
+### Iteration 6A — Execute A1 invoice and ACH approvals without synthetic provider success
+
+The Iteration 5 graders were pinned to `df0ad69ea`. Before their grades arrived, we revisited the A1 deferrals. At that commit only ACHs with an existing schedule could execute without a provider; both invoice actions deferred even for invoices never issued through Stripe.
+
+- Use HCB's normal void transition and audit for invoices that have no Stripe invoice ID. For an out-of-band payment, HCB voids the invoice and records the manual payment timestamp, approver, and reason; the dashboard then shows **Paid**. It does not create a Stripe payment or a ledger deposit. A Stripe-linked invoice must still be closed on Stripe and safely defers without usable credentials.
+- Seed two providerless invoices so the mutually exclusive transitions can be reviewed independently. Keep the existing pending ACH fixture with a future scheduled date: approval puts it in **Scheduled** without sending it. Unscheduled ACHs still require Column; we do not add a date or mark a transfer sent just to make the local action succeed.
+- **Local verification:** 292 examples passed across Admin MCP, customer MCP, related OAuth, and invoice specs. RuboCop, Herb, ERB lint and Zeitwerk passed. A rollback-only run against the actual demo fixtures recorded both invoice transitions and the ACH scheduling as executed and verified the manual payment display state. No live Stripe or Column operation or visual check was performed.
+
 ## How to Run & Test
 
 From the repository root with the usual HCB local services and dependencies running:
@@ -299,4 +307,4 @@ unset HCB_ADMIN_MCP_TOKEN
 
 For an approval smoke test, set `{"add_internal_comment":"require_approval"}` in the connection's action permissions before requesting an internal comment on a local event. Open the returned `approval_url` while signed in, inspect the claim and the live record, approve or reject, and use `get_request_status` to see the outcome. Avoid live financial operations when testing this MVP.
 
-For a provider-free ACH approval, use the demo transfer whose payment purpose is `Admin MCP Demo scheduled vendor bill`: approval transitions it to scheduled, not sent. Use placeholders for Stripe and Column in local grading: demo cards, donations, wires and invoices are not real provider transactions and should defer. To check POST framing, use the same JSON-RPC curl request with `Accept: text/event-stream` only; the response is one SSE `message` frame containing the JSON-RPC payload.
+For a provider-free ACH approval, use the demo transfer whose payment purpose is `Admin MCP Demo scheduled vendor bill`: approval transitions it to scheduled, not sent. For `void_invoice` and `mark_invoice_paid`, use separate open invoices from the demo sponsor: `Admin MCP Demo workshop sponsorship` and `Admin MCP Demo workshop reimbursement sponsorship`. These invoices have no Stripe invoice ID. Use placeholders for Stripe and Column in local grading: the other demo provider targets (cards, donations and wires) are not real provider transactions and should defer. To check POST framing, use the same JSON-RPC curl request with `Accept: text/event-stream` only; the response is one SSE `message` frame containing the JSON-RPC payload.
