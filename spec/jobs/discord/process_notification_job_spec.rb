@@ -90,7 +90,7 @@ RSpec.describe Discord::ProcessNotificationJob do
   end
 
   context "with a transfer from another organization" do
-    let(:event) { create(:event, name: "Hack The Seas", is_public: false, discord_guild_id: "222222222222222222", discord_channel_id: "333333333333333333") }
+    let(:event) { create(:event, name: "Hack The Seas", is_public: false, discord_guild_id: "555555555555555555", discord_channel_id: "666666666666666666") }
     let(:disbursement) { PublicActivity.with_tracking { create(:disbursement, source_event:, event:, amount: 12_34) } }
     let(:activity) { disbursement.activities.find_by!(key: "disbursement.create") }
 
