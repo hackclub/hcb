@@ -7,7 +7,7 @@ require "rails_helper"
 # list scopes of policies that never declared one.
 RSpec.describe "Policies on unusual records and tokens", type: :policy do
   describe LedgerPolicy do
-    let(:event) { authz_org(:with_positive_balance) }
+    let_it_be(:event) { authz_org(:with_positive_balance) }
 
     it "keeps only auditors and admins on a legal entity's ledger" do
       ledger = create(:legal_entity).ledger
@@ -55,7 +55,7 @@ RSpec.describe "Policies on unusual records and tokens", type: :policy do
   end
 
   describe PaymentRecipientPolicy do
-    let(:event) { authz_org }
+    let_it_be(:event) { authz_org }
 
     it "lets nobody delete a deleted org's recipient" do
       recipient = create(:payment_recipient, event:)

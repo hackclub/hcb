@@ -36,7 +36,7 @@
 <div class="flex flex-col gap-4 -mt-3">
   <% if allowed_to?(:view_quick_actions?, @event) %>
     <div class="flex max-w-full overflow-auto whitespace-nowrap scrollbar-hidden mt-3">
-      <% if Flipper.enabled?(:payments_contractors_refresh_2026_06_26, @event) %>
+      <% if @event.payments_and_contractors_enabled? %>
         <%= link_to new_event_payment_path(event_id: @event.slug), class: "list-badge quick-action ml-0" do %>
           <%= inline_icon "payment-transfer", size: 20 %>
           Send a payment

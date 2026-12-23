@@ -126,7 +126,7 @@
     </div>
   <% end %>
 
-  <% if @payment.attempts.any? && !@payment.attempts.any?(&:active?) %>
+  <% if @payment.attempts.any? && !@payment.attempts.any?(&:active?) && allowed_to?(:retry?, @payment) %>
     <%= button_to "Retry payment", retry_payment_path(@payment), class: "btn mt-2" %>
   <% end %>
 

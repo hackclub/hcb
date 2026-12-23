@@ -239,7 +239,7 @@ RSpec.describe ReceiptsController do
   describe "with a Ledger::Item receiptable" do
     render_views
 
-    let(:hcb_code) { create(:canonical_pending_transaction).local_hcb_code.reload }
+    let_it_be(:hcb_code) { create(:canonical_pending_transaction).local_hcb_code.reload }
     let(:ledger_item) { hcb_code.ledger_item }
 
     before { create_session(create(:user, :make_admin), verified: true) }

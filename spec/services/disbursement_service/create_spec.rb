@@ -494,11 +494,11 @@ RSpec.describe DisbursementService::Create do
 end
 
 RSpec.describe DisbursementService::Create, "transfer types" do
-  let(:requestor) { create(:user) }
-  let(:source_event) { create(:event, :with_positive_balance) }
-  let(:destination_event) { create(:event) }
+  let_it_be(:requestor) { create(:user) }
+  let_it_be(:source_event) { create(:event, :with_positive_balance) }
+  let_it_be(:destination_event) { create(:event) }
 
-  before { create(:organizer_position, event: source_event, user: requestor) }
+  before_all { create(:organizer_position, event: source_event, user: requestor) }
 
   def create_disbursement(amount: "100.00", **options)
     described_class.new(
@@ -555,7 +555,7 @@ RSpec.describe DisbursementService::Create, "transfer types" do
   end
 
   describe "repayments" do
-    let!(:expense) { create(:canonical_transaction, event: destination_event, amount_cents: -100_00, category_slug: "food-fun") }
+    let_it_be(:expense) { create(:canonical_transaction, event: destination_event, amount_cents: -100_00, category_slug: "food-fun") }
 
     it "repays an expense in parts, each transfer taking its category" do
       first = create_disbursement(amount: "60.00", transfer_type: "repayment", repaid_ledger_item_id: expense.ledger_item.id)
