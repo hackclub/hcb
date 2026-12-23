@@ -4,7 +4,7 @@ require "rails_helper"
 
 RSpec.describe HcbCodePolicy, type: :policy do
   describe "#user_made_purchase?" do
-    let(:hcb_code) { create(:canonical_pending_transaction).local_hcb_code }
+    let_it_be(:hcb_code) { create(:canonical_pending_transaction).local_hcb_code }
 
     context "when the charge's cardholder can't be resolved" do
       before do
