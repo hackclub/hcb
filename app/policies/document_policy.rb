@@ -16,8 +16,9 @@ class DocumentPolicy < ApplicationPolicy
   def update? = staff?(:write)
   def destroy? = staff?(:write)
 
-  # Signed-out visitors can't, even for a document with no org.
-  def download? = user.present? && (staff?(:read) || record.event.nil? || reader?)
+  # Signed-out visitors can't, even for a common document. Ask common?, not
+  # event.nil?: event is also nil when the document's org has been deleted.
+  def download? = user.present? && (staff?(:read) || record.common? || reader?)
 
   def fiscal_sponsorship_letter? = letter?
   def verification_letter? = letter? && record.account_number.present?

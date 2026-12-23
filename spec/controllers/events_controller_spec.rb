@@ -206,6 +206,45 @@ RSpec.describe EventsController do
     end
   end
 
+  describe "choosing an organization for a page (/org/...)" do
+    render_views
+
+    let(:user) { create(:user) }
+    let(:markup_name) { "Seas <img src=https://example.com/t.gif> <b class=fixed>BOLD</b>" }
+
+    # Members can't see account numbers, so these organizations are unavailable.
+    def join_organization(name, role: :member)
+      create(:event, name:).tap { |event| create(:organizer_position, user:, event:, role:) }
+    end
+
+    def expect_unavailable_organizations(events)
+      get(:account_number, params: { id: "org" })
+
+      expect(response).to have_http_status(:ok)
+      paragraph = Nokogiri::HTML5(response.body).css("p").find { |p| p.text.include?("not have access to this page") }
+      links = paragraph.css("a")
+      expect(links.map { |link| [link.text, link["href"]] }).to match_array(events.map { |event| [event.name, event_path(event)] })
+      expect(paragraph.css("*").size).to eq(links.size)
+      expect(paragraph.text.squish).to end_with("not have access to this page: #{links.map(&:text).to_sentence}")
+    end
+
+    before { create_session(user, verified: true) }
+
+    it "shows the names of unavailable organizations as text when none are available" do
+      events = [join_organization(markup_name), join_organization("Salt & Pepper")]
+
+      expect_unavailable_organizations(events)
+    end
+
+    it "shows the names of unavailable organizations as text next to available ones" do
+      join_organization("Available Organization", role: :manager)
+      events = [join_organization(markup_name), join_organization("Salt & Pepper")]
+
+      expect_unavailable_organizations(events)
+      expect(response.body).to include("You are also in 2 other organizations")
+    end
+  end
+
   describe "#transfers" do
     render_views
 

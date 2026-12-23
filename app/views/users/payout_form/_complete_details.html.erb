@@ -8,7 +8,9 @@
     <div class="field">
       <%= form.label field[:key], field[:label], for: field[:type] == :segmented_date ? "#{id}_month" : id %>
       <% if field[:type] == :segmented_date %>
-        <%= render "wise_transfers/segmented_date_field", form:, field:, input_options: { required: true, id: } %>
+        <div class="max-w-[14rem]">
+          <%= render "wise_transfers/segmented_date_field", form:, field:, input_options: { required: true, id: } %>
+        </div>
       <% else %>
         <%= form.public_send(field[:type], field[:key], placeholder: field[:placeholder], pattern: field[:pattern], required: true, id:) %>
       <% end %>

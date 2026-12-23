@@ -283,6 +283,49 @@ RSpec.describe AdminController do
     end
   end
 
+  describe "#disbursement_reject, for one of a repayment split's transfers" do
+    let(:event) { create(:event) }
+    let(:sender) { create(:event) }
+    let(:member) { create(:user) }
+    let(:admin) { create(:user, :make_admin) }
+    let(:transfer) { create(:disbursement, :deposited, source_event: sender, event:, amount: 150_00) }
+    let!(:split) do
+      create(:organizer_position, user: member, event:, role: :member)
+      create(:organizer_position, user: member, event: sender, role: :member)
+      income = create(:canonical_transaction, event:, amount_cents: 150_00).ledger_item
+      income.update_columns(linked_object_type: "Disbursement::Incoming", linked_object_id: transfer.id)
+      expense = create(:canonical_transaction, event:, amount_cents: -100_00).ledger_item
+      RepaymentService::Split.new(ledger_item: income.reload, amounts_by_hashid: { expense.reload.hashid => "100.00" }, created_by: member).run
+    end
+
+    def states = split.disbursements.reload.map(&:aasm_state)
+
+    before { create_session(admin, verified: true) }
+
+    it "rejects them all together and cancels the split" do
+      post :disbursement_reject, params: { id: split.repayments.sole.id, comment: "Wrong expense" }
+
+      expect(flash[:success]).to eq("Success")
+      expect(states).to all(eq("rejected"))
+      expect(split.disbursements.reload.map(&:fulfilled_by)).to all(eq(admin))
+      expect(split.reload).to be_canceled
+    end
+
+    it "explains why it can't be once another has been sent, without reporting an error" do
+      split.reversal.mark_in_transit!
+      expect(Rails.error).not_to receive(:report)
+
+      expect do
+        post :disbursement_reject, params: { id: split.repayments.sole.id, comment: "Wrong expense" }
+      end.not_to change(Comment, :count)
+
+      expect(response).to redirect_to(disbursement_process_admin_path(split.repayments.sole.id))
+      expect(flash[:error]).to eq("These transfers are rejected together, and some of them have already been sent.")
+      expect(states).to contain_exactly("in_transit", "pending", "pending")
+      expect(split.reload).not_to be_canceled
+    end
+  end
+
   describe "#ach_approve" do
     it "records a single approval attempt" do
       limit = create(:governance_admin_transfer_limit)
@@ -694,6 +737,82 @@ RSpec.describe AdminController do
 
       expect(page1.size).to eq(2)
       expect(page1 & page2).to be_empty
+    end
+  end
+
+  describe "quick searches" do
+    let(:admin) { create(:user, :make_admin) }
+
+    before { create_session(admin, verified: true) }
+
+    describe "#users" do
+      it "goes straight to the only user found" do
+        user = create(:user, email: "only-match@example.com")
+
+        get :users, params: { q: "only-match@example.com", quick: "true" }
+
+        expect(response).to redirect_to(admin_user_path(user))
+      end
+
+      it "shows the list when more than one user is found" do
+        create(:user, full_name: "Quickly Twin")
+        create(:user, full_name: "Quickly Twin")
+
+        get :users, params: { q: "Quickly Twin", quick: "true" }
+
+        expect(response).to have_http_status(:ok)
+      end
+
+      it "shows the list without quick, even for a single match" do
+        create(:user, email: "only-match@example.com")
+
+        get :users, params: { q: "only-match@example.com" }
+
+        expect(response).to have_http_status(:ok)
+      end
+    end
+
+    describe "#events" do
+      it "goes straight to the only organization found" do
+        event = create(:event, name: "Singular Quick Org")
+
+        get :events, params: { q: "Singular Quick Org", quick: "true" }
+
+        expect(response).to redirect_to(event_path(event))
+      end
+
+      it "shows the list when nothing is found" do
+        get :events, params: { q: "Nothing Matches This", quick: "true" }
+
+        expect(response).to have_http_status(:ok)
+      end
+
+      it "shows the list for a blank search, even with only one organization" do
+        create(:event, name: "Singular Quick Org")
+
+        get :events, params: { q: "", quick: "true" }
+
+        expect(response).to have_http_status(:ok)
+      end
+    end
+
+    describe "#stripe_cards" do
+      it "goes straight to the only card with those last four digits" do
+        card = create(:stripe_card, :with_stripe_id, last4: "4821")
+        create(:stripe_card, :with_stripe_id, last4: "1111")
+
+        get :stripe_cards, params: { q: "4821", quick: "true" }
+
+        expect(response).to redirect_to(stripe_card_path(card))
+      end
+
+      it "shows the list without quick, even for a single match" do
+        create(:stripe_card, :with_stripe_id, last4: "4821")
+
+        get :stripe_cards, params: { q: "4821" }
+
+        expect(response).to have_http_status(:ok)
+      end
     end
   end
 end

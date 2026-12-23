@@ -217,6 +217,38 @@ RSpec.describe ReceiptService::Extract do
     end
   end
 
+  describe "the extracted details shown in the receipt bin" do
+    let(:extracted_data) do
+      { total_amount_cents: 500, merchant_name: "Ace Hardware", merchant_url: }
+    end
+
+    def broadcast_html
+      html = nil
+      allow(ActionCable.server).to receive(:broadcast) { |_stream, content| html = content }
+      described_class.new(receipt: build_receipt).run!
+      html
+    end
+
+    context "when the merchant's URL is safe" do
+      let(:merchant_url) { "https://acehardware.com" }
+
+      it "broadcasts a link to it" do
+        expect(broadcast_html).to include("Ace Hardware</a>").and include(%(href="https://acehardware.com"))
+      end
+    end
+
+    context "when the merchant's URL is a javascript: URL" do
+      let(:merchant_url) { "javascript:alert(1)" }
+
+      it "broadcasts the merchant's name without the URL" do
+        html = broadcast_html
+
+        expect(html).to include("Ace Hardware")
+        expect(html).not_to include("javascript:")
+      end
+    end
+  end
+
   # The OpenAI request above is slow enough that a user can delete the
   # receipt (or its file) from under the job while it's in flight. Before the
   # fix, the final `@receipt.update!` would re-validate `attached: true`

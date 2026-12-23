@@ -41,7 +41,7 @@ module Reimbursement
         if current_user && user == current_user
           redirect_to @report
         elsif allowed_to?(:return_to_org_reimbursements?, @event)
-          redirect_to event_reimbursements_path(@event), flash: { success: "Report successfully created." }
+          redirect_to event_reimbursements_path(@event), flash: { success: "Report created." }
         else
           # User not signed in (creating via public page)
           redirect_to finished_reimbursement_reports_path(@event)
@@ -141,7 +141,7 @@ module Reimbursement
       begin
         @report.convert_report_currency!(new_currency)
 
-        flash[:success] = "Report successfully updated to #{new_currency}."
+        flash[:success] = "Report updated to #{new_currency}."
       rescue ActiveRecord::RecordInvalid => e
         flash[:error] = e.message
       end
@@ -182,7 +182,7 @@ module Reimbursement
 
       wise_transfer = @report.convert_to_wise_transfer!(as: current_user)
 
-      flash[:success] = "Report successfully converted to Wise transfer."
+      flash[:success] = "Report converted to Wise transfer."
       redirect_to wise_transfer_process_admin_path(wise_transfer)
     end
 
@@ -201,7 +201,7 @@ module Reimbursement
       authorize! @report, to: :change_event? if @report.event_id_changed?
 
       if @report.save
-        flash[:success] = "Report successfully updated."
+        flash[:success] = "Report updated."
         if @report.event_id_previously_changed?
           PaperTrail.request(whodunnit: nil) do
             @report.expenses.update(aasm_state: :pending)
@@ -245,7 +245,7 @@ module Reimbursement
       begin
         @report.mark_submitted!
 
-        comment_params = params[:comment]&.permit(:content, :admin_only, :action)
+        comment_params = params[:comment]&.permit(:content)
 
         unless comment_params.nil? || comment_params[:content].blank? && comment_params[:file].blank?
           @comment = @report.comments.build(comment_params.merge(user: current_user))
@@ -489,12 +489,12 @@ module Reimbursement
 
       authorize! @report
 
-      comment_params = params.require(:comment).permit(:content, :admin_only, :action)
+      comment_params = params.require(:comment).permit(:content)
 
       if comment_params[:content].blank? && comment_params[:file].blank?
         flash[:success] = "We've sent this report back to #{@report.user.name} and marked it as a draft."
       else
-        @comment = @report.comments.build(comment_params.merge(user: current_user))
+        @comment = @report.comments.build(comment_params.merge(user: current_user, action: :changes_requested))
 
         if @comment.save
           flash[:success] = "We've notified #{@report.user.name} of your requested changes."

@@ -139,6 +139,8 @@ class AdminController < Admin::BaseController
     @csv_export = params[:format] == "csv"
 
     @events = filtered_events
+    return if redirect_to_sole_quick_result(@events) { |event| event_path(event) }
+
     @count = @events.count
 
     respond_to do |format|
@@ -303,6 +305,7 @@ class AdminController < Admin::BaseController
     relation = relation.search_name(@q) if @q
     relation = relation.where(access_level: @access_level) if @access_level.present?
     relation = relation.where.not(locked_at: nil) if @locked
+    return if redirect_to_sole_quick_result(relation) { |user| admin_user_path(user) }
 
     @count = relation.count
 
@@ -323,9 +326,12 @@ class AdminController < Admin::BaseController
 
     @q = params[:q].presence
 
-    @cards = StripeCard.includes(:event, :card_grant, stripe_cardholder: :user).page(@page).per(@per).order("stripe_cards.created_at desc")
+    @cards = StripeCard.includes(:event, :card_grant, stripe_cardholder: :user).order("stripe_cards.created_at desc")
 
     @cards = @cards.joins(stripe_cardholder: :user).where("users.full_name ILIKE :query OR users.email ILIKE :query OR stripe_cards.last4 ILIKE :query", query: "%#{User.sanitize_sql_like(@q)}%") if @q
+    return if redirect_to_sole_quick_result(@cards) { |card| stripe_card_path(card) }
+
+    @cards = @cards.page(@page).per(@per)
   end
 
   def bank_accounts
@@ -808,6 +814,8 @@ class AdminController < Admin::BaseController
     redirect_after_review disbursement_process_admin_path(disbursement), flash: { success: "Success" }
   rescue Authz::NotAuthorized
     raise
+  rescue Repayment::Split::NotRejectableError => e
+    redirect_to disbursement_process_admin_path(params[:id]), flash: { error: e.message }
   rescue => e
     Rails.error.report(e)
     redirect_to disbursement_process_admin_path(params[:id]), flash: { error: e.message }
@@ -1792,6 +1800,19 @@ class AdminController < Admin::BaseController
   end
 
   private
+
+  # A search opened from outside HCB (e.g. a browser search engine pointed at
+  # /admin/users?q=%s&quick=true) wants the record, not the list: when it finds
+  # exactly one, go straight to it.
+  def redirect_to_sole_quick_result(relation)
+    return false unless params[:quick] == "true" && params[:q].present? && request.format.html?
+
+    results = relation.first(2)
+    return false unless results.one?
+
+    redirect_to yield(results.first)
+    true
+  end
 
   # In the redesign a transaction is mapped from a popover over the ledger (or
   # whichever list opened it), so go back to that list, ready for the next

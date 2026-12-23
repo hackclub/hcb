@@ -27,6 +27,7 @@ module McpService
       charges = items.filter_map { |item| item.linked_object if item.linked_object_type == "CardCharge" }
       unnamed_charges = charges.select { |charge| YellowPages::Merchant.lookup(network_id: charge.merchant_network_id).name.blank? }
       ActiveRecord::Associations::Preloader.new(records: unnamed_charges, associations: [:raw_stripe_transactions, :raw_pending_stripe_transaction]).call
+      ActiveRecord::Associations::Preloader.new(records: charges, associations: :stripe_card).call
 
       items.map { |item| transaction(item) }
     end
@@ -43,7 +44,9 @@ module McpService
       transaction_category = [*item.canonical_transactions.sort_by(&:id), *item.canonical_pending_transactions.sort_by(&:id)].filter_map(&:category).first
 
       {
-        id: hcb_code.public_id,
+        id: item.public_id,
+        # Deprecated: the HcbCode ID (txn_...) that `id` used to be.
+        legacy_id: hcb_code.public_id,
         date: item.datetime&.to_date&.iso8601,
         amount_cents: item.amount_cents,
         amount: money(item.amount_cents),
@@ -60,6 +63,7 @@ module McpService
         category: transaction_category && category(transaction_category.definition),
         tags: item.tags.map { |item_tag| tag(item_tag) },
         merchant: (card_charge_merchant(item.linked_object) if item.linked_object_type == "CardCharge"),
+        card: (card_charge_card(item.linked_object) if item.linked_object_type == "CardCharge"),
         organization: event && { id: event.public_id, name: event.name },
         url: url_helpers.hcb_code_url(hcb_code)
       }
@@ -94,6 +98,16 @@ module McpService
       name = YellowPages::Merchant.lookup(network_id: charge.merchant_network_id).name.presence || charge.stripe_merchant_name
 
       merchant(charge.merchant_network_id, name)
+    end
+
+    # The card a charge was made on, for matching it to a receipt that prints
+    # the card's last four digits. As in the v4 API, a card that was never
+    # activated doesn't give its digits.
+    def card_charge_card(charge)
+      card = charge.stripe_card
+      return nil if card.nil?
+
+      { last4: (card.last4 if card.initially_activated?) }
     end
 
     def receipt(receipt)

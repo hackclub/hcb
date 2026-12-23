@@ -51,6 +51,9 @@ class EventPolicy < ApplicationPolicy
   # unpin button shows to the same viewers; unpin? decides whether it works.
   alias_rule :link_transactions?, :view_unpin_button?, to: :auditor_or_reader?
 
+  # Memos from the org's other transactions, suggested when renaming one.
+  alias_rule :view_memo_suggestions?, to: :admin_or_member?
+
   def permit_merchant? = admin_or_member?
 
   def update? = admin_or_manager?
@@ -209,6 +212,9 @@ class EventPolicy < ApplicationPolicy
   # The org's own team gets a blank donation form rather than one filled in
   # with their name and email.
   alias_rule :skip_donor_prefill?, to: :auditor_or_reader?
+  # Public on transparent orgs: the tab lists each invoice's status, date,
+  # contact name and amount. Contact emails and addresses are in the invoice
+  # form, which InvoicePolicy#new? keeps to the team.
   def invoices? = show? && record.approved? && (record.plan.invoices_enabled? || record.invoices.any?)
   def export_invoices? = invoices? && auditor_or_reader?
   def sponsors? = invoices? && auditor_or_reader?

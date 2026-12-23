@@ -249,8 +249,6 @@ RSpec.describe Reimbursement::ReportsController do
       expect(with_four).to eq(with_one)
     end
 
-    # ReceiptPolicy#destroy? doesn't know a report is locked (its unlocked? reads
-    # a `locked` the expense never defines), so the view has to hide the button
     it "shows a locked report's receipts without a delete button" do
       creator = create(:user)
       event = create(:event)
@@ -884,7 +882,7 @@ RSpec.describe Reimbursement::ReportsController do
 
       expect(response).to redirect_to(reimbursement_report_path(report))
       expect(report.reload.currency).to eq("GBP")
-      expect(flash[:success]).to eq("Report successfully updated to GBP.")
+      expect(flash[:success]).to eq("Report updated to GBP.")
     end
   end
 
@@ -934,6 +932,41 @@ RSpec.describe Reimbursement::ReportsController do
 
       expect(response).to redirect_to(reimbursement_report_path(report))
       expect(report.reload).to be_draft
+    end
+
+    it "posts the submitter's comment as a normal one, whatever the params say" do
+      submitter = create(:user)
+      submitter.personal_legal_entity.payout_methods.create!(default: true, details: LegalEntity::PayoutMethod::AchTransfer.new(account_number: "12345678", routing_number: "021000021"))
+      report = create(:reimbursement_report, user: submitter, event: create(:event))
+      expense = create(:reimbursement_expense, report:, value: 10.00, memo: "Stickers", transaction_category_slug: "project-supplies")
+      ReceiptService::Create.new(
+        receiptable: expense,
+        uploader: submitter,
+        attachments: [file_fixture("receipt.png")],
+        upload_method: :receipts_page
+      ).run!
+
+      create_session(submitter, verified: true)
+
+      post(:submit, params: { report_id: report.id, comment: { content: "Ready for review", admin_only: "1", action: "changes_requested" } })
+
+      expect(report.reload).to be_submitted
+      expect(report.comments.sole).to have_attributes(user: submitter, content: "Ready for review", admin_only: false, action: "commented")
+    end
+  end
+
+  describe "#request_changes" do
+    it "returns the report with a visible comment labeled as requesting changes, whatever the params say" do
+      manager = create(:user)
+      event = create(:event, organizers: [manager])
+      report = create(:reimbursement_report, event:, aasm_state: :submitted)
+
+      create_session(manager, verified: true)
+
+      post(:request_changes, params: { report_id: report.id, comment: { content: "Please add a receipt", admin_only: "1", action: "rejected_transfer" } })
+
+      expect(report.reload).to be_draft
+      expect(report.comments.sole).to have_attributes(user: manager, content: "Please add a receipt", admin_only: false, action: "changes_requested")
     end
   end
 
