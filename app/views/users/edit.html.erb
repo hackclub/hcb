@@ -173,7 +173,7 @@
           <p class="h5 muted mt0 mb1">
             Used for card issuing.
           </p>
-          <div class="flex items-center space-x-1">
+          <div class="flex items-center gap-2">
             <%= form.date_select :birthday,
                                  start_year: Date.today.year,
                                  end_year: Date.today.year - 100,
@@ -181,7 +181,7 @@
                                  prompt: @user.birthday.nil?,
                                  disabled: %>
             <% unless @user.birthday.nil? %>
-              <% admin_tool("p-1.5 !ml-2") do %>
+              <% admin_tool("p-1.5") do %>
                 <%= @user.is_teenager? ? "✅ Teenager" : "Not a teenager" %>
               <% end %>
             <% end %>
