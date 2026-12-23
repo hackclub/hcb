@@ -45,6 +45,18 @@ RSpec.describe Maintenance::BackfillTaxFormTaxbanditsPayeeRefsTask do
     expect(form.reload.external_id).to eq(legal_entity.public_id)
   end
 
+  it "updates soft-deleted forms without restoring them" do
+    form = create(:tax_form, :sent, legal_entity:, external_id: submission_id).tap(&:destroy)
+    allow(TaxbanditsService).to receive(:list_whcertificates).with(payee_ref: form.public_id)
+                                                             .and_return(listing({ "SubmissionId" => submission_id }))
+
+    described_class.process(described_class.collection.find(form.id))
+
+    form = Tax::Form.with_deleted.find(form.id)
+    expect(form.external_id).to eq(form.public_id)
+    expect(form).to be_deleted
+  end
+
   it "reports, and leaves alone, a form TaxBandits can't match" do
     form = create(:tax_form, :sent, legal_entity:, external_id: submission_id)
     allow(TaxbanditsService).to receive(:list_whcertificates).and_return(listing({ "SubmissionId" => SecureRandom.uuid }))
