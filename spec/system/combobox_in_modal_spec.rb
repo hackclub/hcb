@@ -27,7 +27,7 @@ RSpec.describe "A combobox in a modal", type: :system do
       expect(page).to have_css("[role=option]", count: 6)
     end
 
-    # Whatever    # Whatever's on top at the middle of the last option should be that option.
+    # Whatever's on top at the middle of the last option should be that option.
     covered = evaluate_script(<<~JS)
       (() => {
         const option = [...document.querySelectorAll("#create_reimbursement_report [role=option]")].at(-1)
