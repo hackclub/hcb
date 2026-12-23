@@ -37,6 +37,9 @@ class GSuiteAccount < ApplicationRecord
 
   paginates_per 50
 
+  # Google Workspace's limit for a primary address
+  MAX_USERNAME_LENGTH = 64
+
   belongs_to :g_suite
   has_one :event, through: :g_suite
   has_many :g_suite_aliases, dependent: :destroy
@@ -48,6 +51,7 @@ class GSuiteAccount < ApplicationRecord
 
   validate :within_quota, on: :create
   validates :address, uniqueness: { scope: :g_suite }
+  validates :address, g_suite_address: { max_username_length: MAX_USERNAME_LENGTH }, on: :create
 
   before_update :sync_update_to_gsuite
 

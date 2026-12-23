@@ -98,6 +98,25 @@ RSpec.describe GSuiteAccountService::Create, type: :model do
     end
   end
 
+  context "when the address has whitespace around it" do
+    let(:address) { " address " }
+
+    it "ignores it" do
+      expect(service.run.address).to eq("address@event.example.com")
+    end
+  end
+
+  context "when the address has another domain in it" do
+    let(:address) { "ceo@other.example.com" }
+
+    it "raises a readable error without calling Google" do
+      expect_any_instance_of(::Partners::Google::GSuite::CreateUser).not_to receive(:run)
+
+      expect { service.run }.to raise_error(ActiveRecord::RecordInvalid, /Address can only have letters, numbers,/)
+      expect(GSuiteAccount.count).to eq(0)
+    end
+  end
+
   context "when g suite account quota is reached" do
     before do
       g_suite.update!(max_accounts: 1)
