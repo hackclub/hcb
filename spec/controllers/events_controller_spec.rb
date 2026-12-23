@@ -1541,6 +1541,16 @@ RSpec.describe EventsController do
         expect(tags).to match_array(%w[alpha beta])
       end
 
+      it "deletes a tag from a card through the parent organization, which owns it" do
+        tag = Event::ScopedTag.create!(name: "alpha", parent_event: parent)
+        sign_in_organizer_of(parent)
+
+        get(:sub_organizations, params: { event_id: parent.slug, view: "grid" })
+
+        forms = Nokogiri::HTML5(response.body).css("ul#sub_organizations form:has(button[title='Delete this tag'])")
+        expect(forms.map { |form| form["action"] }.uniq).to eq([event_scoped_tag_path(parent, tag)])
+      end
+
       it "renders every descendant as a collapsible tree in the XLSX export", :aggregate_failures do
         nested = create(:event, parent: transparent_sub, is_public: true, name: "Nested Sub-organization")
         sign_in_organizer_of(parent)
