@@ -2,7 +2,9 @@
 
 FactoryBot.define do
   factory :payment do
-    association :payee
+    # Created even for `build(:payment)`: the frozen-org validation reads
+    # `event`, which goes through the payee and is nil until the payee is saved.
+    association :payee, strategy: :create
     association :creator, factory: :user
 
     amount_cents { 10_000 }
