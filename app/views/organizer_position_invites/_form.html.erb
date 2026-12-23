@@ -21,7 +21,7 @@
     </div>
 
     <%= render "organizer_position_invites/role_and_control_form", form:, state: { selected_role: selected_role } %>
-    <div hidden="<%= selected_role != "manager" %>">
+    <div hidden="<%= selected_role != "owner" %>">
       <% admin_tool("rounded-t-none rounded-b-xl p-3") do %>
         <%= render "organizer_position_invites/admin_signee_check", form: form, default_selected: "false" %>
       <% end %>

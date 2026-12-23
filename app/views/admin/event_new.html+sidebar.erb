@@ -1,5 +1,5 @@
 <%# herb:slots client %>
-<%# herb:state (selected_signee: "true") %>
+<%# herb:state (selected_owner: "true") %>
 <% title "Create an organization" %>
 
 <% content_for(:admin_actions) do %>
@@ -55,17 +55,17 @@
     </div>
 
     <%# The contract fields restyle organizer_position_invites/_admin_signee_check
-        for this layout: keep the param names and options in step with it. %>
+        for this layout: keep the param names in step with it. %>
     <div class="grid grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] gap-x-4 gap-y-3.5">
       <div class="field">
-        <%= form.label :is_signee, "Contract" %>
-        <%= form.select :is_signee,
+        <%= form.label :is_owner, "Contract" %>
+        <%= form.select :is_owner,
               [["📃 Will sign the contract", "true"], ["❌ Won't sign the contract", "false"]],
               { selected: "true" },
-              { required: true, data: { herb_set: "selected_signee=$value" } } %>
+              { required: true, data: { herb_set: "selected_owner=$value" } } %>
       </div>
 
-      <div class="field" hidden="<%= selected_signee != "true" %>">
+      <div class="field" hidden="<%= selected_owner != "true" %>">
         <%= form.label :cosigner_email, "Cosigner email" %>
         <%= form.email_field :cosigner_email, placeholder: "Required if the organizer is under 18" %>
       </div>

@@ -30,6 +30,9 @@ RSpec.describe OrganizerPosition, type: :model do
   end
 
   describe "demoting to reader" do
+    # Keep another manager around so `organizer_position` can be demoted
+    before { create(:organizer_position, event: organizer_position.event, role: :manager) }
+
     it "freezes their cards, crediting whoever changed the role" do
       manager = create(:user)
       card = create(:stripe_card, :with_stripe_id, event: organizer_position.event, stripe_cardholder: create(:stripe_cardholder, user: organizer_position.user), initially_activated: true)
@@ -59,6 +62,8 @@ RSpec.describe OrganizerPosition, type: :model do
   describe "reimbursement reviewer opt-ins" do
     it "follow the manager role" do
       position = create(:organizer_position, role: :member)
+      # Keep another manager around so `position` can be demoted again
+      create(:organizer_position, event: position.event, role: :manager)
 
       expect(position.reimbursement_reviewer_opt_ins).to be_empty
 
@@ -80,6 +85,84 @@ RSpec.describe OrganizerPosition, type: :model do
       expect(position.reload).to be_deleted
       expect(Event::ReimbursementReviewer::OptIn.exists?(opt_in.id)).to be(false)
     end
+
+    it "are kept when a manager is promoted to owner" do
+      position = create(:organizer_position, role: :manager)
+
+      promote_to_owner(position)
+
+      expect(position.reimbursement_reviewer_opt_ins.reload.map(&:event)).to eq([position.event])
+    end
+  end
+
+  describe "at least one manager" do
+    let(:event) { create(:event) }
+
+    it "prevents demoting the last manager" do
+      manager = create(:organizer_position, event:, role: :manager)
+
+      expect(manager.update(role: :member)).to be(false)
+      expect(manager.errors[:event]).to include("must have at least one manager")
+    end
+
+    it "prevents demoting the last owner" do
+      owner = promote_to_owner(create(:organizer_position, event:, role: :manager))
+
+      expect(owner.update(role: :reader)).to be(false)
+    end
+
+    it "allows demoting a manager while another manager or owner remains" do
+      manager = create(:organizer_position, event:, role: :manager)
+      promote_to_owner(create(:organizer_position, event:, role: :manager))
+
+      expect(manager.update(role: :member)).to be(true)
+    end
+
+    it "allows promoting a member in an organization without managers" do
+      member = create(:organizer_position, event:, role: :member)
+
+      expect(member.update(role: :manager)).to be(true)
+    end
+
+    it "allows changing roles below manager in an organization without managers" do
+      member = create(:organizer_position, event:, role: :member)
+
+      expect(member.update(role: :reader)).to be(true)
+    end
+  end
+
+  describe "Authz::Membership.role_at_least? for owners" do
+    let(:parent) { create(:event) }
+    let(:event) { create(:event, parent:) }
+
+    it "treats owners as managers" do
+      owner = promote_to_owner(create(:organizer_position, event:, role: :manager))
+
+      expect(Authz::Membership.role_at_least?(owner.user, event, :manager)).to be(true)
+      expect(Authz::Membership.role_at_least?(owner.user, event, :owner)).to be(true)
+    end
+
+    it "does not treat managers as owners" do
+      manager = create(:organizer_position, event:, role: :manager)
+
+      expect(Authz::Membership.role_at_least?(manager.user, event, :owner)).to be(false)
+    end
+
+    it "does not inherit ownership from an ancestor" do
+      parent_owner = promote_to_owner(create(:organizer_position, event: parent, role: :manager))
+
+      expect(Authz::Membership.role_at_least?(parent_owner.user, event, :manager)).to be(true)
+      expect(Authz::Membership.role_at_least?(parent_owner.user, event, :owner)).to be(false)
+    end
+  end
+
+  def promote_to_owner(position)
+    # Contracts add HCB as a party via the system user
+    allow(User).to receive(:system_user).and_return(User.find_by(email: User::SYSTEM_USER_EMAIL) || create(:user, email: User::SYSTEM_USER_EMAIL))
+    contract = Contract::FiscalSponsorship.create!(contractable: position.organizer_position_invite, include_videos: false)
+    contract.update_column(:aasm_state, "signed")
+    position.update!(role: :owner, fiscal_sponsorship_contract: contract)
+    position
   end
 
   describe "#removed_by", versioning: true do

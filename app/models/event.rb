@@ -430,8 +430,9 @@ class Event < ApplicationRecord
   has_many :contracts, through: :organizer_position_invites
   has_many :organizer_position_deletion_requests, through: :organizer_positions, dependent: :destroy
   has_many :users, through: :organizer_positions
-  has_many :signees, -> { where(organizer_positions: { is_signee: true }) }, through: :organizer_positions, source: :user
+  has_many :owners, -> { where(organizer_positions: { role: :owner }) }, through: :organizer_positions, source: :user
   has_many :managers, -> { where(organizer_positions: { role: :manager }) }, through: :organizer_positions, source: :user
+  has_many :owners_or_managers, -> { where(organizer_positions: { role: [:owner, :manager] }) }, through: :organizer_positions, source: :user
   has_many :readers, -> { where(organizer_positions: { role: :reader }) }, through: :organizer_positions, source: :user
   has_many :g_suites
   has_many :g_suite_accounts, through: :g_suites
@@ -1064,7 +1065,7 @@ class Event < ApplicationRecord
       app["HCB POC Email"] = point_of_contact.email
 
       # For Anish's TUB
-      app["Referral New Signee Under 18"] = organizer_positions.includes(:user).where(is_signee: true, user: { teenager: true }).any?
+      app["Referral New Signee Under 18"] = organizer_positions.includes(:user).where(role: :owner, user: { teenager: true }).any?
       app["Referral Raised 25"] = total_raised > 25_00
       app["Referral Transparent"] = is_public
       app["Referral 2 Teen Members"] = organizer_positions.includes(:user).where(user: { teenager: true }).count > 2
@@ -1092,7 +1093,7 @@ class Event < ApplicationRecord
   end
 
   def organizer_contact_emails(only_managers: false, include_contact_email: true, &block)
-    included_users = only_managers ? managers : users
+    included_users = only_managers ? owners_or_managers : users
     included_users = block.call(included_users) if block
 
     emails = included_users.map(&:email_address_with_name)
@@ -1229,7 +1230,7 @@ class Event < ApplicationRecord
   def contract_signed
     return if contracts.signed.any? || contracts.none? || !plan.contract_required? || Rails.env.development?
 
-    errors.add(:base, "Missing a contract signee, non-demo mode organizations must have a contract signee.")
+    errors.add(:base, "Missing an owner, non-demo mode organizations must have an owner.")
   end
 
   def sum_fronted_amount(pts)

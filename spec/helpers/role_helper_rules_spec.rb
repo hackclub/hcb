@@ -409,7 +409,7 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
     "OrganizerPositionDeletionRequestPolicy#show?"       => [->(_event) { auditor_signed_in? }, ->(_event, user) { OrganizerPositionDeletionRequestPolicy.new(OrganizerPositionDeletionRequest.new, user:).apply(:show?) }],
     "OrganizerPositionInvitePolicy#permitted_attributes" => [
       # OrganizerPositionInvitesController#invite_params before it asked the policy.
-      ->(_event) { [:email, :role, :enable_controls, :initial_control_allowance_amount] + (admin_signed_in? ? [:cosigner_email, :include_videos, :is_signee] : []) },
+      ->(_event) { [:email, :role, :enable_controls, :initial_control_allowance_amount] + (admin_signed_in? ? [:cosigner_email, :include_videos] : []) },
       ->(_event, user) { OrganizerPositionInvitePolicy.new(OrganizerPositionInvite, user:).permitted_attributes },
     ],
   }.each do |rule, (helper_answer, rule_answer)|

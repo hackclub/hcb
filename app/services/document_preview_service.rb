@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
 class DocumentPreviewService
-  def initialize(type:, event:, contract_signers: nil, ach_transfer: nil, disbursement: nil)
+  def initialize(type:, event:, owners: nil, ach_transfer: nil, disbursement: nil)
     @type = type
     @event = event
-    @contract_signers = contract_signers
+    @owners = owners
     @ach_transfer = ach_transfer
     @disbursement = disbursement
   end
@@ -23,7 +23,7 @@ class DocumentPreviewService
     # ApplicationController's renderer brings in the app helpers (e.g. pdf_asset_base64)
     ApplicationController.render(
       template: template_path, formats: :pdf, layout: false,
-      assigns: { event: @event, contract_signers: @contract_signers, ach_transfer: @ach_transfer, disbursement: @disbursement }.compact
+      assigns: { event: @event, owners: @owners, ach_transfer: @ach_transfer, disbursement: @disbursement }.compact
     )
   end
 

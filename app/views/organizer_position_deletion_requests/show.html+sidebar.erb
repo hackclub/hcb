@@ -30,7 +30,7 @@
             <%= render "admin/review_fact", label: "Organization", value: link_to(opdr.event.name, event_path(opdr.event)) %>
             <%= render "admin/review_fact", label: "Organizer", value: user_mention(position.user) %>
             <%= render "admin/review_fact", label: "Organizer email", value: mail_to(position.user.email), copy: position.user.email, fs_exclude: true %>
-            <%= render "admin/review_fact", label: "Contract signee", value: position.signee? ? "Yes" : "No" %>
+            <%= render "admin/review_fact", label: "Owner", value: position.owner? ? "Yes" : "No" %>
             <%= render "admin/review_fact", label: "Submitted by", value: user_mention(opdr.submitted_by) %>
             <%= render "admin/review_fact", label: "Submitter email", value: mail_to(opdr.submitted_by.email), copy: opdr.submitted_by.email, fs_exclude: true %>
             <%= render "admin/review_fact", label: "Submitted", value: format_datetime(opdr.created_at) %>
@@ -58,15 +58,15 @@
             </li>
           </ul>
 
-          <% if opdr.organizer_last_signee? %>
+          <% if opdr.organizer_last_owner? %>
             <p class="m0 text-sm error font-bold leading-snug">
               This is the last organizer who signed the fiscal sponsorship contract.
-              Removing them leaves the organization with no signees.
+              Removing them leaves the organization with no owners.
             </p>
-          <% elsif position.signee? %>
+          <% elsif position.owner? %>
             <p class="m0 text-sm warning leading-snug">
               This organizer signed the fiscal sponsorship contract.
-              <%= pluralize(opdr.event.signees.size - 1, "signee") %> will remain.
+              <%= pluralize(opdr.event.owners.size - 1, "owner") %> will remain.
             </p>
           <% end %>
         </section>
@@ -89,8 +89,8 @@
                                          "#{position.user.initial_name} " \
                                          "from #{opdr.event.name}. This has PERMANENT " \
                                          "consequences (e.g. canceled cards). " \
-                                         "#{"⚠️ They are the last signee for this organization! " \
-                                            "This organization will be left with NO SIGNEES! ⚠️ " if opdr.organizer_last_signee?}" \
+                                         "#{"⚠️ They are the last owner for this organization! " \
+                                            "This organization will be left with NO OWNERS! ⚠️ " if opdr.organizer_last_owner?}" \
                                          "Are you sure you want to do this?",
                           turbo_confirm_danger: true
                         },

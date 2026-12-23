@@ -6,7 +6,7 @@ class OrganizerPosition::Spending::ControlPolicy < ApplicationPolicy
   # Don't have to make sure you're not setting the control on yourself as
   # if you're here it means you're a manager, but you can't set controls
   # against managers; so it's okay.
-  def create? = staff?(:write) || (manager? && !record.organizer_position.manager?)
+  def create? = staff?(:write) || (manager? && !record.organizer_position.manager_access?)
 
   def destroy? = staff?(:write) || manager?
 

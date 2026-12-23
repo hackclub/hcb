@@ -10,31 +10,31 @@ RSpec.describe OrganizerPositionPolicy, type: :policy do
   someone = ->(role, **attributes) { ->(event) { create(:organizer_position, event:, role:, **attributes) } }
   own = ->(event, user) { OrganizerPosition.find_by!(event:, user:) }
 
-  # Removing someone outright is for staff and the org's contract signee.
+  # Removing someone outright is for staff and the org's owners.
   describe "destroy? on someone else's position" do
     rule_matrix :destroy?, record: someone.call(:member), web: %i[admin], v4: []
   end
 
-  describe "destroy?, for a contract signee" do
+  describe "destroy?, for an owner" do
     let(:event) { authz_org }
     let(:position) { create(:organizer_position, event:, role: :member) }
 
-    it "allows the org's signee" do
-      signee = create(:organizer_position, event:, role: :manager, is_signee: true).user
+    it "allows the org's owner" do
+      owner = create(:organizer_position, :owner, event:).user
 
-      expect(described_class.new(position, user: signee).apply(:destroy?)).to be(true)
+      expect(described_class.new(position, user: owner).apply(:destroy?)).to be(true)
     end
 
-    it "denies a signee of the parent org, and of another org" do
-      parent_signee = create(:organizer_position, event: event.parent, role: :manager, is_signee: true).user
-      other_signee = create(:organizer_position, event: create(:event), role: :manager, is_signee: true).user
+    it "denies an owner of the parent org, and of another org" do
+      parent_owner = create(:organizer_position, :owner, event: event.parent).user
+      other_owner = create(:organizer_position, :owner, event: create(:event)).user
 
-      expect(described_class.new(position, user: parent_signee).apply(:destroy?)).to be(false)
-      expect(described_class.new(position, user: other_signee).apply(:destroy?)).to be(false)
+      expect(described_class.new(position, user: parent_owner).apply(:destroy?)).to be(false)
+      expect(described_class.new(position, user: other_owner).apply(:destroy?)).to be(false)
     end
 
-    it "denies a signee who was removed from the org" do
-      removed = create(:organizer_position, event:, role: :manager, is_signee: true).tap(&:destroy).user
+    it "denies an owner who was removed from the org" do
+      removed = create(:organizer_position, :owner, event:).tap(&:destroy).user
 
       expect(described_class.new(position, user: removed).apply(:destroy?)).to be(false)
     end
@@ -44,8 +44,8 @@ RSpec.describe OrganizerPositionPolicy, type: :policy do
     rule_matrix :change_position_role?, record: someone.call(:member), web: managers + %i[admin], v4: managers
   end
 
-  describe "change_position_role? on a contract signee" do
-    rule_matrix :change_position_role?, record: someone.call(:manager, is_signee: true), web: [], v4: []
+  describe "change_position_role? on an owner" do
+    rule_matrix :change_position_role?, record: ->(event) { create(:organizer_position, :owner, event:) }, web: [], v4: []
   end
 
   describe "change_position_role? on the viewer's own position" do
@@ -187,8 +187,13 @@ RSpec.describe OrganizerPositionInvitePolicy, type: :policy do
     rule_matrix :change_position_role?, record: invite.call, web: managers + %i[admin], v4: managers
   end
 
-  describe "change_position_role? on a contract signee's invite" do
-    rule_matrix :change_position_role?, record: invite.call(is_signee: true, role: :manager), web: [], v4: []
+  # Tied to a fiscal sponsorship contract, so only admins can send or change one.
+  describe "create? for an owner" do
+    rule_matrix :create?, record: invite.call(role: :owner), web: %i[admin], v4: []
+  end
+
+  describe "change_position_role? on an owner's invite" do
+    rule_matrix :change_position_role?, record: invite.call(role: :owner), web: %i[admin], v4: []
   end
 
   # Sends a fiscal sponsorship contract in the org's name.

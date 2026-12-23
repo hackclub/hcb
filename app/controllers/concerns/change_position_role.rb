@@ -18,6 +18,12 @@ module ChangePositionRole
         was = position.role
         to = params[:to]
 
+        if to == "owner"
+          # Ownership is granted by signing the fiscal sponsorship contract
+          flash[:error] = "To make someone an owner, send them a contract."
+          return
+        end
+
         if was != to
           position.role_changed_by = current_user if position.is_a?(OrganizerPosition)
           position.update!(role: to)

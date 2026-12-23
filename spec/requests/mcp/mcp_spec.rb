@@ -716,6 +716,8 @@ RSpec.describe "MCP server", type: :request do
     it "checks again that the user can upload when the file arrives" do
       hcb_code = create_transaction
       url = upload_url(hcb_code.ledger_item.public_id)
+      # Keep another manager around so `user` can be demoted
+      create(:organizer_position, event:, role: :manager)
       user.organizer_positions.find_by!(event:).update!(role: :reader)
 
       upload(url)

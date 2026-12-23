@@ -65,6 +65,25 @@ RSpec.describe User::PermissionsOverview do
       check_against_original_code(user, instance.event_graph)
     end
 
+    specify "owners are managers of descendants" do
+      user = create(:user)
+      create_nested_events(user:, roles: [nil, "owner", "reader"])
+
+      instance = described_class.new(user: user)
+
+      expect(snapshot(instance.event_graph).string).to eq(<<~SNAPSHOT)
+        > name="Level 1", role=nil
+          > name="Level 2", role="owner"
+            > name="Level 3", role="manager"
+      SNAPSHOT
+
+      check_against_original_code(user, instance.event_graph)
+
+      owned_and_managed = Event.where(name: ["Level 2", "Level 3"])
+      expect(user.manageable_events).to match_array(owned_and_managed)
+      expect(user.member_events).to match_array(owned_and_managed)
+    end
+
     it "correctly handles multiple trees" do
       user = create(:user)
 
@@ -92,7 +111,7 @@ RSpec.describe User::PermissionsOverview do
         event = create(:event, name: "#{name_prefix} #{index + 1}", parent:, plan: Event::Plan::Standard.new)
 
         unless role.nil?
-          create(:organizer_position, event:, user:, role:)
+          create(:organizer_position, *(:owner if role == "owner"), event:, user:, role:)
         end
 
         parent = event

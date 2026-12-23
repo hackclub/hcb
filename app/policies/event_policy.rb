@@ -245,7 +245,7 @@ class EventPolicy < ApplicationPolicy
   # with `with: EventPolicy`, so a page without one asks about nil and only
   # auditors and admins see it there.
   alias_rule :view_own_name_on_comments?, to: :auditor_or_reader?
-  def request_call? = signee?
+  def request_call? = owner?
   alias_rule :hide_onboarding_message?, to: :request_call?
   def ledger? = is_public || auditor_or_reader?
   # Sorting tables and filtering by tag on the ledger and other org-level lists.
@@ -257,7 +257,6 @@ class EventPolicy < ApplicationPolicy
 
   def membership_event = record
 
-  def signee? = OrganizerPosition.find_by(event: record, user:)&.is_signee? || false
   def is_not_demo_mode? = !record.demo_mode?
   def is_public = record.is_public?
 

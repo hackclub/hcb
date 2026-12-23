@@ -57,7 +57,6 @@
     <p class="m0">
       Invited
       <%= relative_timestamp(organizer_position.organizer_position_invite.created_at) %>
-      <%= "as a contract signee" if organizer_position.signee? || organizer_position&.fiscal_sponsorship_contract.present? %>
       by <%= organizer_position.organizer_position_invite.sender.name %>
     </p>
     <% user_mention organizer_position.organizer_position_invite.sender %>
@@ -84,13 +83,6 @@
                 <% end %>
               </div>
             </div>
-          <% else %>
-            <%= link_to "#", class: "warning", data: { modal: "send_contract_#{organizer_position.organizer_position_invite.id}" } do %>
-              <%= inline_icon("docs-negative", size: 24) %>
-            <% end %>
-            <%= modal "Send a contract", id: "send_contract_#{organizer_position.organizer_position_invite.id}" do %>
-              <%= render "organizer_position_invites/contract_form", opi: organizer_position.organizer_position_invite %>
-            <% end %>
           <% end %>
         </div>
       </div>

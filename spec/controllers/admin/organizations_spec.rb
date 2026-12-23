@@ -34,7 +34,7 @@ RSpec.describe AdminController, type: :controller do
       get :event_new
 
       expected = %w[
-        approved cosigner_email country include_videos is_public is_signee
+        approved cosigner_email country include_videos is_owner is_public
         name organizer_email plan point_of_contact_id risk_level tags[]
       ]
       expect(form_fields("post", event_create_admin_index_path)).to eq(expected)

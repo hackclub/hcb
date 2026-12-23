@@ -710,13 +710,13 @@ class User < ApplicationRecord
   end
 
   def manageable_events
-    @manageable_events ||= accessible_events(roles: ["manager"])
+    @manageable_events ||= accessible_events(roles: ["manager", "owner"])
   end
 
-  # Organizations this user is a member or manager of, including through a
+  # Organizations this user is a member, manager or owner of, including through a
   # parent organization.
   def member_events
-    @member_events ||= accessible_events(roles: ["member", "manager"])
+    @member_events ||= accessible_events(roles: ["member", "manager", "owner"])
   end
 
   # Organizations this user can send an HCB transfer from.
