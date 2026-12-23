@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_23_045519) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_23_210000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -138,6 +138,112 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045519) do
     t.datetime "created_at", null: false
     t.date "start"
     t.datetime "updated_at", null: false
+  end
+
+  create_table "admin_mcp_actions", force: :cascade do |t|
+    t.bigint "approved_by_id"
+    t.integer "atomic_group"
+    t.jsonb "changes_made", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.jsonb "depends_on", default: [], null: false
+    t.text "error"
+    t.string "kind", null: false
+    t.string "label"
+    t.boolean "needs_approval", null: false
+    t.jsonb "params", default: {}, null: false
+    t.integer "position", null: false
+    t.datetime "ran_at"
+    t.bigint "record_id"
+    t.string "record_type"
+    t.jsonb "result", default: {}, null: false
+    t.jsonb "state_at_request", default: {}, null: false
+    t.string "status", null: false
+    t.bigint "submission_id", null: false
+    t.datetime "undone_at"
+    t.bigint "undone_by_id"
+    t.datetime "updated_at", null: false
+    t.index ["approved_by_id"], name: "index_admin_mcp_actions_on_approved_by_id"
+    t.index ["record_type", "record_id"], name: "index_admin_mcp_actions_on_record_type_and_record_id"
+    t.index ["submission_id", "position"], name: "index_admin_mcp_actions_on_submission_id_and_position", unique: true
+    t.index ["submission_id"], name: "index_admin_mcp_actions_on_submission_id"
+    t.index ["undone_by_id"], name: "index_admin_mcp_actions_on_undone_by_id"
+  end
+
+  create_table "admin_mcp_calls", force: :cascade do |t|
+    t.bigint "connection_id", null: false
+    t.datetime "created_at", null: false
+    t.integer "duration_ms"
+    t.text "error"
+    t.text "goal"
+    t.string "mode", null: false
+    t.integer "row_count"
+    t.text "sql"
+    t.jsonb "tables", default: [], null: false
+    t.string "tool", null: false
+    t.boolean "truncated", default: false, null: false
+    t.index ["connection_id"], name: "index_admin_mcp_calls_on_connection_id"
+    t.index ["created_at"], name: "index_admin_mcp_calls_on_created_at"
+  end
+
+  create_table "admin_mcp_connections", force: :cascade do |t|
+    t.jsonb "action_rules", default: {}, null: false
+    t.bigint "application_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "disconnected_at"
+    t.datetime "last_used_at"
+    t.string "name", null: false
+    t.boolean "pretend_is_not_admin", default: false, null: false
+    t.jsonb "record_limits", default: {}, null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["application_id"], name: "index_admin_mcp_connections_on_application_id"
+    t.index ["user_id", "application_id"], name: "index_admin_mcp_connections_active", unique: true, where: "(disconnected_at IS NULL)"
+    t.index ["user_id"], name: "index_admin_mcp_connections_on_user_id"
+  end
+
+  create_table "admin_mcp_disclosures", force: :cascade do |t|
+    t.bigint "action_id", null: false
+    t.string "column_name", null: false
+    t.bigint "connection_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "expires_at", null: false
+    t.datetime "last_read_at"
+    t.integer "read_count", default: 0, null: false
+    t.bigint "record_id", null: false
+    t.string "table_name", null: false
+    t.datetime "updated_at", null: false
+    t.index ["action_id"], name: "index_admin_mcp_disclosures_on_action_id"
+    t.index ["connection_id", "table_name", "record_id"], name: "index_admin_mcp_disclosures_cell"
+    t.index ["connection_id"], name: "index_admin_mcp_disclosures_on_connection_id"
+  end
+
+  create_table "admin_mcp_feedback", force: :cascade do |t|
+    t.bigint "connection_id", null: false
+    t.datetime "created_at", null: false
+    t.text "needed", null: false
+    t.text "suggestion"
+    t.text "tried"
+    t.datetime "updated_at", null: false
+    t.index ["connection_id"], name: "index_admin_mcp_feedback_on_connection_id"
+  end
+
+  create_table "admin_mcp_submissions", force: :cascade do |t|
+    t.bigint "connection_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "decided_at"
+    t.bigint "decided_by_id"
+    t.text "decision_note"
+    t.string "fingerprint", null: false
+    t.string "idempotency_key", null: false
+    t.text "reason", null: false
+    t.text "sql", null: false
+    t.string "status", null: false
+    t.datetime "updated_at", null: false
+    t.index ["connection_id", "fingerprint"], name: "index_admin_mcp_submissions_on_connection_id_and_fingerprint"
+    t.index ["connection_id", "idempotency_key"], name: "index_admin_mcp_submissions_idempotency", unique: true
+    t.index ["connection_id"], name: "index_admin_mcp_submissions_on_connection_id"
+    t.index ["decided_by_id"], name: "index_admin_mcp_submissions_on_decided_by_id"
+    t.index ["status"], name: "index_admin_mcp_submissions_on_status"
   end
 
   create_table "ahoy_events", force: :cascade do |t|
@@ -3232,6 +3338,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045519) do
   add_foreign_key "admin_ledger_audit_tasks", "hcb_codes"
   add_foreign_key "admin_ledger_audit_tasks", "ledger_items"
   add_foreign_key "admin_ledger_audit_tasks", "users", column: "reviewer_id"
+  add_foreign_key "admin_mcp_actions", "admin_mcp_submissions", column: "submission_id"
+  add_foreign_key "admin_mcp_actions", "users", column: "approved_by_id"
+  add_foreign_key "admin_mcp_actions", "users", column: "undone_by_id"
+  add_foreign_key "admin_mcp_calls", "admin_mcp_connections", column: "connection_id"
+  add_foreign_key "admin_mcp_connections", "oauth_applications", column: "application_id"
+  add_foreign_key "admin_mcp_connections", "users"
+  add_foreign_key "admin_mcp_disclosures", "admin_mcp_actions", column: "action_id"
+  add_foreign_key "admin_mcp_disclosures", "admin_mcp_connections", column: "connection_id"
+  add_foreign_key "admin_mcp_feedback", "admin_mcp_connections", column: "connection_id"
+  add_foreign_key "admin_mcp_submissions", "admin_mcp_connections", column: "connection_id"
+  add_foreign_key "admin_mcp_submissions", "users", column: "decided_by_id"
   add_foreign_key "announcement_blocks", "announcements"
   add_foreign_key "announcements", "events"
   add_foreign_key "announcements", "users", column: "author_id"
