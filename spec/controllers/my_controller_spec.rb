@@ -723,7 +723,7 @@ RSpec.describe MyController do
       payee = create(:payee, legal_entity:)
       position = create(:payroll_position, payee:, aasm_state: "onboarded", onboarded_at: 1.month.ago,
                                            start_date: 1.month.ago.to_date, end_date: 2.months.from_now.to_date)
-      invoice = position.invoices.create!(name: "September work", amount_cents: 50_00, currency: position.currency)
+      invoice = position.invoices.create!(name: "September work", amount_cents: 50_00, currency: position.currency, start_date: position.start_date, end_date: position.start_date)
       renewal = position.build_renewal.tap(&:save!)
       renewal.update!(aasm_state: "onboarded", onboarded_at: Time.current)
 

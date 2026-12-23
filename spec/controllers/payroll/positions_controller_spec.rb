@@ -357,7 +357,7 @@ RSpec.describe Payroll::PositionsController do
     end
 
     it "shows invoices from earlier contracts on the renewal" do
-      invoice = position.invoices.create!(name: "September work", amount_cents: 50_00, currency: position.currency)
+      invoice = position.invoices.create!(name: "September work", amount_cents: 50_00, currency: position.currency, start_date: position.start_date, end_date: position.start_date)
       post :create_renewal, params: renewal_params
       renewal = position.reload.renewal
 
