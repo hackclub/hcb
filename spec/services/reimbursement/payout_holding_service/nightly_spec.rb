@@ -8,7 +8,7 @@ RSpec.describe Reimbursement::PayoutHoldingService::Nightly do
     create(:event, :with_positive_balance, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING)
   end
 
-  let(:user) { create(:user) }
+  let_it_be(:user) { create(:user) }
   let!(:payout_holding) do
     user.personal_legal_entity.payout_methods.create!(
       default: true,

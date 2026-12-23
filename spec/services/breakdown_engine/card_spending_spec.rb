@@ -5,7 +5,7 @@ require "rails_helper"
 # Merchants, Categories and Users all break down the organization's card
 # spending from its ledger.
 RSpec.describe "BreakdownEngine card spending" do
-  let(:event) { create(:event) }
+  let_it_be(:event) { create(:event) }
 
   before do
     allow(YellowPages::Merchant).to receive(:lookup).and_return(double(name: nil))

@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe Maintenance::RevokeLockedUsersApiAccessTask do
-  let(:locked_user) { create(:user, locked_at: 1.day.ago) }
-  let(:unlocked_user) { create(:user) }
+  let_it_be(:locked_user) { create(:user, locked_at: 1.day.ago) }
+  let_it_be(:unlocked_user) { create(:user) }
 
   it "only collects locked users" do
     locked_user
