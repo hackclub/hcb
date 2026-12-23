@@ -397,7 +397,10 @@ class AdminController < Admin::BaseController
       transactions << {
         date_posted: Date.strptime(date_posted, "%m/%d/%Y"),
         memo:,
-        amount_cents: (amount.to_f * 100).round
+        amount_cents: (amount.to_f * 100).round,
+        # Imports used to truncate instead of round, so we may already have this
+        # row stored one cent off.
+        truncated_amount_cents: (amount.to_f * 100).to_i
       }
     end
 
@@ -405,9 +408,9 @@ class AdminController < Admin::BaseController
 
     ActiveRecord::Base.transaction do
       transactions.each do |tx|
-        date_posted, memo, amount_cents = tx.values_at(:date_posted, :memo, :amount_cents)
+        date_posted, memo, amount_cents, truncated_amount_cents = tx.values_at(:date_posted, :memo, :amount_cents, :truncated_amount_cents)
 
-        unless RawIntrafiTransaction.where(date_posted:, memo:, amount_cents:).exists?
+        unless RawIntrafiTransaction.where(date_posted:, memo:, amount_cents: [amount_cents, truncated_amount_cents]).exists?
           raw_intrafi_transactions << RawIntrafiTransaction.create!(date_posted:, memo:, amount_cents:)
         end
       end
