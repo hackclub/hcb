@@ -367,6 +367,13 @@ class CardGrant < ApplicationRecord
     super || setting&.keyword_lock
   end
 
+  # Whether this grant only works at approved merchants, as decided in
+  # `HandleIssuingAuthorizationRequest#merchant_allowed?`. If it doesn't,
+  # approving a first merchant would block all the others.
+  def restricts_merchants?
+    allowed_merchants.present? || allowed_categories.present? || keyword_lock.present?
+  end
+
   def default_expiration_at
     (created_at || Time.current) + CardGrantSetting.expiration_preferences[card_grant_setting&.expiration_preference || "1 year"].days
   end

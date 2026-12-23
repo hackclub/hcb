@@ -20,8 +20,8 @@
 <% card_grant = card_charge&.stripe_card&.card_grant %>
 <% merchant = card_charge&.stripe_merchant_data %>
 <% merchant_not_allowed = card_grant.present? && ledger_item.canonical_pending_transactions.first&.hcb_decline_reason == :merchant_not_allowed %>
-<% allowable_on_card = merchant_not_allowed && Authz.for(current_user).allowed_to?(:permit_merchant?, card_grant, with: CardGrantPolicy) && !card_grant.merchant_lock.include?(merchant["network_id"]) %>
-<% allowable_on_event = merchant_not_allowed && Authz.for(current_user).allowed_to?(:permit_merchant?, card_grant.event, with: EventPolicy) && !card_grant.event.card_grant_setting.merchant_lock.include?(merchant["network_id"]) %>
+<% allowable_on_card = merchant_not_allowed && Authz.for(current_user).allowed_to?(:permit_merchant?, card_grant, with: CardGrantPolicy) && card_grant.restricts_merchants? && !card_grant.merchant_lock.include?(merchant["network_id"]) %>
+<% allowable_on_event = merchant_not_allowed && Authz.for(current_user).allowed_to?(:permit_merchant?, card_grant.event, with: EventPolicy) && card_grant.event.card_grant_setting.restricts_merchants? && !card_grant.event.card_grant_setting.merchant_lock.include?(merchant["network_id"]) %>
 
 <%# Someone on only one side of a transfer still sees "Mark as a repayment" to learn why both organizations are required; everything else is for members (pin? is the item's member rule). %>
 <% disputable = flaggable = pinnable = open_invoice = reversible_disbursement = repayable = allowable_on_card = allowable_on_event = false unless allowed_to?(:pin?, ledger_item) %>

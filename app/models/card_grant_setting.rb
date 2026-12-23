@@ -55,6 +55,13 @@ class CardGrantSetting < ApplicationRecord
     "2 years": 365 * 2
   }, prefix: :expires_after
 
+  # Whether these settings already limit every grant to approved merchants. If
+  # they don't, approving a first merchant would block all the others on grants
+  # with no limits of their own, instead of only allowing one more.
+  def restricts_merchants?
+    merchant_lock.present? || category_lock.present? || keyword_lock.present?
+  end
+
   def support?
     support_message.present? || support_link.present?
   end

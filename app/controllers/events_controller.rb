@@ -353,6 +353,11 @@ class EventsController < ApplicationController
   def permit_merchant
     authorize! @event
 
+    unless @event.card_grant_setting.restricts_merchants?
+      flash[:error] = "#{@event.name} has no approved merchants, so approving this one would block all the others. To limit where grants can be spent, use the card grant settings."
+      redirect_back fallback_location: edit_event_path(@event.slug, tab: "card_grants") and return
+    end
+
     merchant_lock = @event.card_grant_setting.merchant_lock
     if merchant_lock.include?(params[:merchant])
       flash[:error] = "Merchant is already permitted."
