@@ -1,0 +1,22 @@
+<%# locals: (submission:) %>
+<% presenter = AdminMcp::SubmissionPresenter.new(submission) %>
+<% risky = submission.waiting? && presenter.steps.any?(&:risky) %>
+
+<%= link_to admin_mcp_submission_path(submission), class: "card mb-3 block no-underline text-inherit", style: ("border-left: 4px solid var(--hcb-warning)" if risky) do %>
+  <div class="flex justify-between gap-3">
+    <strong><%= presenter.headline %></strong>
+    <span class="badge <%= submission.waiting? ? "bg-warning" : "bg-muted" %> h-fit"><%= submission.status.humanize %></span>
+  </div>
+  <% if presenter.steps.many? %>
+    <ol class="mb-1 mt-1">
+      <% presenter.steps.first(5).each do |step| %>
+        <li><%= step.sentence %></li>
+      <% end %>
+    </ol>
+    <% if presenter.steps.size > 5 %><p class="my-0">and <%= presenter.steps.size - 5 %> more</p><% end %>
+  <% end %>
+  <small class="muted">
+    <%= submission.connection.name %>, for <%= submission.user.name %>, <%= relative_timestamp submission.created_at %>
+    <% if risky %>&middot; Needs a closer look<% end %>
+  </small>
+<% end %>

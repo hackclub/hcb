@@ -41,6 +41,10 @@ module AdminMcp
       # A transaction's page needs an encoded id, which SQL can't work out.
       def transaction_link(id) = "'#{Cells::OPEN}link transactions.url #' || #{id} || '#{Cells::CLOSE}'"
 
+      # HCB's ledger and balances skip items with no real or pending transaction
+      # behind them, like an unpaid invoice (Ledger::Query#execute).
+      def on_ledger = "(li.ct_count <> 0 OR li.cpt_count <> 0)"
+
       def linked_transaction(type, id) = "(SELECT li.id FROM public.ledger_items li WHERE li.linked_object_type = '#{type}' AND li.linked_object_id = #{id} LIMIT 1)"
 
       def organizations
@@ -63,7 +67,7 @@ module AdminMcp
           t.column :is_demo, "e.demo_mode"
           t.column :is_frozen, "e.financially_frozen", "Can't move money"
           t.column :plan, "(SELECT regexp_replace(p.type, '^Event::Plan::', '') FROM public.event_plans p WHERE p.event_id = e.id AND p.aasm_state = 'active' ORDER BY p.id DESC LIMIT 1)"
-          t.column :balance_cents, "COALESCE((SELECT sum(li.amount_cents) FROM public.ledgers l JOIN public.ledger_mappings m ON m.ledger_id = l.id AND m.on_primary_ledger JOIN public.ledger_items li ON li.id = m.ledger_item_id WHERE l.event_id = e.id), 0)::bigint", "Includes pending money out. Fees not charged yet aren't taken off"
+          t.column :balance_cents, "COALESCE((SELECT sum(li.amount_cents) FROM public.ledgers l JOIN public.ledger_mappings m ON m.ledger_id = l.id AND m.on_primary_ledger JOIN public.ledger_items li ON li.id = m.ledger_item_id AND #{on_ledger} WHERE l.event_id = e.id), 0)::bigint", "Includes pending money out. Fees not charged yet aren't taken off"
           t.column :member_count, "(SELECT count(*) FROM public.organizer_positions op WHERE op.event_id = e.id AND op.deleted_at IS NULL)"
           t.staff :risk_level, enum("e.risk_level", Event.risk_levels)
           t.staff :point_of_contact_id, "e.point_of_contact_id", "users.id of the HCB staff member"
@@ -254,6 +258,7 @@ module AdminMcp
             ) li
             LEFT JOIN public.card_charges cc ON li.linked_object_type = 'CardCharge' AND cc.id = li.linked_object_id
           SQL
+          t.where on_ledger
           t.rows do |access|
             access.condition(
               organization: "li.organization_id",
@@ -270,7 +275,7 @@ module AdminMcp
           t.column :amount_cents, "li.amount_cents"
           t.user_written :memo, "li.memo"
           t.column :type, "CASE li.linked_object_type #{{ "AchTransfer" => "ach", "Wire" => "wire", "PaypalTransfer" => "paypal", "WiseTransfer" => "wise", "Check" => "check", "IncreaseCheck" => "check", "CheckDeposit" => "check_deposit", "Disbursement::Outgoing" => "transfer_out", "Disbursement::Incoming" => "transfer_in", "Donation" => "donation", "Invoice" => "invoice", "CardCharge" => "card_charge", "BankFee" => "hcb_fee", "FeeRevenue" => "fee_revenue", "FeeReimbursementGroup" => "stripe_fee_refund", "StripeServiceFee" => "stripe_service_fee", "Reimbursement::ExpensePayout" => "reimbursement", "Reimbursement::PayoutHolding" => "reimbursement_holding" }.map { |from, to| "WHEN '#{from}' THEN '#{to}'" }.join(" ")} ELSE 'bank' END", "'bank' is a plain bank transaction"
-          t.column :status, "li.status", "intended, pending, settled, reversed, released, rejected, failed, canceled or declined"
+          t.column :status, "li.status", "pending, settled, reversed, released, rejected, failed, canceled or declined"
           t.column :source_table, "CASE li.linked_object_type #{{ "AchTransfer" => "ach_transfers", "Wire" => "wires", "PaypalTransfer" => "paypal_transfers", "WiseTransfer" => "wise_transfers", "Check" => "lob_checks", "IncreaseCheck" => "checks", "CheckDeposit" => "check_deposits", "Disbursement::Outgoing" => "transfers", "Disbursement::Incoming" => "transfers", "Donation" => "donations", "Invoice" => "invoices", "CardCharge" => "card_charges", "BankFee" => "bank_fees", "FeeRevenue" => "fee_revenues" }.map { |from, to| "WHEN '#{from}' THEN '#{to}'" }.join(" ")} END"
           t.column :source_id, "li.linked_object_id"
           t.column :author_id, "li.author_id", "users.id of whoever spent or sent it"
@@ -541,7 +546,7 @@ module AdminMcp
           t.user_written :user_name, person("g.user_id")
           t.column :state, enum("g.status", CardGrant.statuses)
           t.column :amount_cents, "g.amount_cents"
-          t.column :balance_cents, "COALESCE((SELECT sum(li.amount_cents) FROM public.ledger_mappings m JOIN public.ledger_items li ON li.id = m.ledger_item_id WHERE m.ledger_id = l.id AND m.on_primary_ledger), 0)::bigint"
+          t.column :balance_cents, "COALESCE((SELECT sum(li.amount_cents) FROM public.ledger_mappings m JOIN public.ledger_items li ON li.id = m.ledger_item_id AND #{on_ledger} WHERE m.ledger_id = l.id AND m.on_primary_ledger), 0)::bigint"
           t.user_written :purpose, "g.purpose"
           t.user_written :instructions, "g.instructions"
           t.column :merchant_lock, "g.merchant_lock", "Stripe merchant ids it's limited to"

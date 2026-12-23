@@ -37,7 +37,7 @@ module AdminMcp
         # is an admin. The approval that counts is the approver's, just below.
         disbursement = DisbursementService::Create.new(
           source_event_id: source.id, destination_event_id: destination.id, name: text(:memo),
-          amount: amount / 100r, requested_by_id: connection.user_id, transfer_type: "transfer", skip_auto_approve: true
+          amount: Money.from_cents(amount), requested_by_id: connection.user_id, transfer_type: "transfer", skip_auto_approve: true
         ).run
         approved = approves_too?(by, disbursement)
         disbursement.approve_by_admin(by) if approved
@@ -49,7 +49,7 @@ module AdminMcp
 
       def facts
         [
-          { label: "Amount", value: money(amount) },
+          { label: "Amount", value: money(amount), from_agent: true },
           organization_fact("From", source, :from_organization_id),
           ({ label: "It has", value: money(source.balance_available_v2_cents), detail: "#{money(source.balance_available_v2_cents - amount)} after this" } if source),
           organization_fact("To", destination, :to_organization_id),

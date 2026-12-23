@@ -1,0 +1,63 @@
+<% title "Your agents" %>
+<% page_md %>
+
+<h1>Your agents</h1>
+<p>
+  Connect an AI agent to HCB and it can see what you can see, and ask to do what you can do.
+  Anything that leaves HCB or can't be undone waits for <%= link_to "a person to approve it", admin_mcp_submissions_path %>.
+</p>
+
+<section class="card mb-4">
+  <h2 class="mt-0 text-xl">Connect one</h2>
+  <p>Add this address to Claude, ChatGPT or any other MCP client, then sign in with your HCB account.</p>
+  <div class="flex gap-2" data-controller="clipboard" data-clipboard-text-value="<%= admin_mcp_url %>">
+    <input type="text" value="<%= admin_mcp_url %>" readonly class="select-all" aria-label="Server address">
+    <button type="button" class="pointer pop tooltipped tooltipped--n" aria-label="Copy address" data-action="clipboard#copy:prevent"><%= inline_icon "copy", size: 28 %></button>
+  </div>
+
+  <% if allowed_to?(:create?, AdminMcp::Connection) %>
+    <details class="mt-3">
+      <summary>It runs on its own, so nobody can sign it in</summary>
+      <%= form_with url: admin_mcp_connections_path, class: "mt-2", data: { turbo: false } do |form| %>
+        <p>Make a token for it. The token doesn't run out, so keep it safe, and disconnect the agent when you're done with it.</p>
+        <div class="field">
+          <%= form.label :name, "What's the agent called?" %>
+          <%= form.text_field :name, required: true, maxlength: 60 %>
+        </div>
+        <%= form.submit "Make a token", class: "btn" %>
+      <% end %>
+    </details>
+  <% end %>
+</section>
+
+<% if @connections.empty? %>
+  <p>You haven't connected any agents.</p>
+<% end %>
+<% @connections.each do |connection| %>
+  <div class="card mb-3 flex justify-between items-center gap-3">
+    <div>
+      <%= link_to connection.name, admin_mcp_connection_path(connection), class: "bold" %>
+      <div class="muted text-sm">
+        <% if !connection.active? %>
+          Disconnected <%= relative_timestamp connection.disconnected_at %>
+        <% elsif connection.last_used_at %>
+          Last used <%= relative_timestamp connection.last_used_at %>
+        <% else %>
+          Not used yet
+        <% end %>
+        <% if connection.limits %>&middot; Limited to chosen records<% end %>
+        <% if connection.pretend_is_not_admin? %>&middot; Pretending not to be an admin<% end %>
+      </div>
+    </div>
+    <%= button_to "Disconnect", disconnect_admin_mcp_connection_path(connection), class: "btn btn-small bg-error" if connection.active? %>
+  </div>
+<% end %>
+
+<% if @others.any? %>
+  <h2 class="mt-8">Other people's agents</h2>
+  <ul>
+    <% @others.each do |connection| %>
+      <li><%= link_to connection.name, admin_mcp_connection_path(connection) %>, for <%= connection.user.name %><%= ", last used #{time_ago_in_words connection.last_used_at} ago" if connection.last_used_at %></li>
+    <% end %>
+  </ul>
+<% end %>

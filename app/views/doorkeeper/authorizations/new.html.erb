@@ -9,7 +9,7 @@
 %>
 <% @hide_footer = true %>
 
-<% if @pre_auth.client.uid == McpService::OauthApplication::UID %>
+<% if @pre_auth.client.uid == McpService::OauthApplication::UID || AdminMcp::OauthApplication.ours?(@pre_auth.client) %>
   <%# Every MCP client shares this application and any app can sign in through it, so say where the user is being sent back to %>
   <% redirect_uri = URI.parse(@pre_auth.redirect_uri) %>
   <% destination = if McpService::OauthApplication.loopback?(redirect_uri)
@@ -20,12 +20,21 @@
                      "the app that opens #{redirect_uri.scheme}:// links"
                    end %>
 
-  <h2 class="border-none center regular mt5 mb2">Connect an AI app to your HCB account?</h2>
+  <% admin = AdminMcp::OauthApplication.ours?(@pre_auth.client) %>
+  <h2 class="border-none center regular mt5 mb2"><%= admin ? "Let an AI agent use HCB as you?" : "Connect an AI app to your HCB account?" %></h2>
 
   <section class="mb-2 p-3">
     <div class="flex items-start">
       <span class="muted mr2"><%= inline_icon "important" %></span>
-      <p class="mt0">It will be able to see your organizations' transactions and team members, and upload receipts.</p>
+      <% if admin %>
+        <p class="mt0">
+          It calls itself <strong><%= @pre_auth.client.name %></strong>. It'll see everything you can see on HCB as staff,
+          except passwords and codes, and can ask to do what you can do. Birthdays, addresses and bank details stay hidden
+          until you approve each one. You can limit it or disconnect it in <%= link_to "your agents", admin_mcp_connections_path, target: "_blank", rel: "noopener" %>.
+        </p>
+      <% else %>
+        <p class="mt0">It will be able to see your organizations' transactions and team members, and upload receipts.</p>
+      <% end %>
     </div>
 
     <div class="flex items-start">

@@ -60,10 +60,10 @@ module McpService
     # metadata gives, on the host this request came in on. Clients from before
     # the spec required it may leave it out, which is fine, since these tokens
     # only work on /mcp anyway.
-    def resource_allowed?(resource)
+    def resource_allowed?(resource, path: "/mcp")
       return true if resource.blank?
 
-      expected = normalize_resource("#{Current.request_base_url}/mcp")
+      expected = normalize_resource("#{Current.request_base_url}#{path}")
       Array(resource).all? { |value| value.is_a?(String) && normalize_resource(value) == expected }
     end
 

@@ -92,6 +92,7 @@ module AdminMcp
         lock!
         update!(disconnected_at: Time.current)
         ApiToken.where(user_id:, application_id:, revoked_at: nil).find_each(&:revoke)
+        Doorkeeper::AccessGrant.where(resource_owner_id: user_id, application_id:, revoked_at: nil).find_each(&:revoke)
         submissions.waiting.find_each { |submission| submission.cancel!("The agent was disconnected") }
         disclosures.where(expires_at: Time.current..).update_all(expires_at: Time.current)
       end

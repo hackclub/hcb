@@ -1,0 +1,93 @@
+<% title @connection.name %>
+<% page_md %>
+<% mine = allowed_to?(:update?, @connection) %>
+
+<%= link_to "All agents", admin_mcp_connections_path, class: "muted" %>
+<div class="flex justify-between items-center gap-3">
+  <h1 class="mt-2 mb-1"><%= @connection.name %></h1>
+  <%= button_to "Disconnect", disconnect_admin_mcp_connection_path(@connection), class: "btn bg-error" if @connection.active? && allowed_to?(:disconnect?, @connection) %>
+</div>
+<p class="muted mt-0">
+  An AI agent working for <%= user_mention @connection.user %>, connected <%= relative_timestamp @connection.created_at %>.
+  <% unless @connection.active? %><strong>Disconnected <%= relative_timestamp @connection.disconnected_at %>.</strong><% end %>
+</p>
+
+<% if mine && @connection.active? %>
+  <section class="card mb-4">
+    <h2 class="mt-0 text-xl">What it can do</h2>
+    <%= form_with model: @connection, scope: :connection, url: admin_mcp_connection_path(@connection), method: :patch, data: { turbo: false } do |form| %>
+      <div class="field">
+        <%= form.label :name, "Name" %>
+        <%= form.text_field :name, required: true, maxlength: 60 %>
+      </div>
+
+      <div class="field field--checkbox">
+        <%= form.check_box :pretend_is_not_admin %>
+        <%= form.label :pretend_is_not_admin, "Pretend I'm not an admin, for this agent only" %>
+      </div>
+
+      <h3 class="mb-1">Only these records</h3>
+      <p class="mt-0 muted">Leave them all empty for everything you can see. Otherwise it can only read and change these. Ids, links or organization slugs, one per line.</p>
+      <% AdminMcp::Connection::LIMITS.each do |kind| %>
+        <div class="field">
+          <%= label_tag "limit_#{kind}", kind.humanize %>
+          <%= text_area_tag "connection[record_limits][#{kind}]", Array(@connection.record_limits[kind]).join("\n"), id: "limit_#{kind}", rows: 2 %>
+        </div>
+      <% end %>
+
+      <h3 class="mb-1">Actions</h3>
+      <p class="mt-0 muted">You can make an action stricter than usual, never looser.</p>
+      <table class="table--autosize">
+        <thead><tr><th>Action</th><th>Usually</th><th>For this agent</th></tr></thead>
+        <tbody>
+          <% AdminMcp::Actions.all.each do |action| %>
+            <tr>
+              <td><%= label_tag "rule_#{action.kind}", action.title %></td>
+              <td class="text-sm">Approval <%= action.approval_note %></td>
+              <td><%= select_tag "connection[action_rules][#{action.kind}]", options_for_select([["As usual", ""], ["Always ask", "approval"], ["Never", "blocked"]], @connection.rule_for(action.kind)), id: "rule_#{action.kind}" %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+      <%= form.submit "Save", class: "btn mt-3" %>
+    <% end %>
+  </section>
+<% end %>
+
+<h2>What it did</h2>
+<% if @actions.empty? %><p>Nothing yet.</p><% end %>
+<% @actions.each do |action| %>
+  <% step = AdminMcp::SubmissionPresenter.new(action.submission).steps.find { |s| s.action == action } %>
+  <div class="card mb-2 flex justify-between items-center gap-3">
+    <div>
+      <%= link_to step&.sentence || action.kind.humanize, admin_mcp_submission_path(action.submission) %>
+      <div class="muted text-sm">
+        <%= action.undone_at ? "Undone by #{action.undone_by&.name}" : action.status.humanize %>
+        &middot; <%= relative_timestamp(action.ran_at || action.created_at) %>
+        &middot; <%= action.approved_by ? "Approved by #{action.approved_by.name}" : (action.needs_approval? ? "Needs approval" : "Didn't need approval") %>
+        <% action.changes_made.each do |field, (before, after)| %>&middot; <%= field.humanize %>: <%= before.presence || "none" %> → <%= after.presence || "none" %><% end %>
+      </div>
+    </div>
+    <%= button_to "Undo", undo_admin_mcp_action_path(action), class: "btn btn-small bg-muted" if action.undoable? && allowed_to?(:undo?, action) %>
+  </div>
+<% end %>
+
+<% if @calls.any? %>
+  <h2 class="mt-8">What it asked HCB</h2>
+  <p class="muted">Only you can see this. Everything an agent does here is recorded.</p>
+  <div class="overflow-x-auto">
+    <table>
+      <thead><tr><th>When</th><th>For</th><th>What</th><th>Rows</th></tr></thead>
+      <tbody>
+        <% @calls.each do |call| %>
+          <tr>
+            <td class="whitespace-nowrap"><%= relative_timestamp call.created_at %></td>
+            <td><%= call.goal %></td>
+            <td><details><summary><%= call.tool %><%= " (failed)" if call.error %></summary><pre class="whitespace-pre-wrap break-words"><%= call.sql || Array(call.tables).join(", ") %></pre><%= call.error %></details></td>
+            <td><%= call.row_count %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+<% end %>

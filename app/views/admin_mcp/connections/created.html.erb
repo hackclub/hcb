@@ -1,0 +1,15 @@
+<% title "Your agent's token" %>
+<% page_md %>
+
+<h1><%= @connection.name %> is ready</h1>
+<p>Copy the token now. HCB won't show it again.</p>
+
+<div class="card mb-4">
+  <div class="flex gap-2 mb-3" data-controller="clipboard" data-clipboard-text-value="<%= @token %>">
+    <input type="text" value="<%= @token %>" readonly class="select-all fs-exclude" aria-label="Token">
+    <button type="button" class="pointer pop tooltipped tooltipped--n" aria-label="Copy token" data-action="clipboard#copy:prevent"><%= inline_icon "copy", size: 28 %></button>
+  </div>
+  <p class="mb-0">Send it to <code><%= admin_mcp_url %></code> as the header <code>Authorization: Bearer ...</code></p>
+</div>
+
+<%= link_to "Choose what it can do", admin_mcp_connection_path(@connection), class: "btn" %>

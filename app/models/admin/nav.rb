@@ -299,6 +299,11 @@ module Admin
             path: admin_column_statements_path
           ),
           make_item(
+            name: "Agent Requests",
+            path: admin_mcp_submissions_path,
+            count: -> { AdminMcp::Submission.waiting.count }
+          ),
+          make_item(
             name: "Users",
             path: users_admin_index_path
           ),
