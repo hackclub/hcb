@@ -86,14 +86,14 @@ Start the review with the verdict line on the very first line:
 - One or more verified `P0`/`P1` issues: `## ❌ Failed Claude Review`
 
 Then include:
-1. **Summary**: 1–2 concise sentences stating what the PR does and why it passed or failed.
-2. **Blocking Issues (P0 / P1)** *(only when Failed)*, for each issue:
+1. **`### ⚠️ Needs Human Verification`** *(omit if none)*: directly under the verdict line, before the summary. Open it with this line: "The `passed claude review` label is held back until a maintainer settles the items below." Then list the 3 most severe possible `P0`s that source code cannot settle, each with the deciding fact and how to confirm it, plus a count of any others.
+2. **Summary**: 1–2 concise sentences stating what the PR does and why it passed or failed.
+3. **Blocking Issues (P0 / P1)** *(only when Failed)*, for each issue:
    - `[P0|P1] path/to/file.rb:LINE — Short title`
    - Concrete failure path and user/data/financial/security impact
    - Verification note (exact callee, policy, route, or gem behavior checked)
    - Concrete fix direction (preserve return types and avoid introducing N+1s or locks on `User`)
    - How to confirm (a spec, console check, or request that reproduces it)
-3. **Needs Human Verification** *(omit if none)*: the 3 most severe possible `P0`s that source code cannot settle, each with the deciding fact and how to confirm it, plus a count of any others.
 4. **Non-Blocking Notes (P2/P3)** *(optional; at most 5, plus one combined untested-critical-path note; omit if none)*.
 
 In JSON, a finding about the PR title, body or a comment uses `path` `PR description` (or `PR comment by <login>`) and `line` 0; the combined untested-critical-path note uses the first listed file's path and `line` 0; put the count of unlisted human-verification items in `more_needing_verification`.
