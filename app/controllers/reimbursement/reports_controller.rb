@@ -283,46 +283,56 @@ module Reimbursement
       authorize! @report
       return unless enforce_sudo_mode
 
-      # For Wise, the amount stored on the report is not in USD. By using the passed in :wise_total_including_fees parameter,
-      # we're able to track admin transfer amounts based on the amounts used in the reimbursement processing flow.
-      wise_amount_cents = (params[:wise_total_including_fees] * 100).to_i if @report.currency != "USD" && params[:wise_total_including_fees].present?
-      ensure_admin_may_approve!(@report, amount_cents: wise_amount_cents || @report.amount_to_reimburse_cents)
-
       if @report.payout_method_incomplete?
         flash[:error] = @report.incomplete_payout_method_message
         return redirect_to @report
       end
 
+      unless @report.may_mark_reimbursement_approved?
+        flash[:error] = "This report can't be approved. It must be waiting for HCB's review and have approved expenses that are within its maximum. Its organization must have enough money and not be frozen."
+        return redirect_to @report
+      end
+
+      if params[:wise_total_without_fees] && params[:wise_total_including_fees]
+        wise_total_including_fees_cents = (params[:wise_total_including_fees].to_d * 100).round
+        wise_total_without_fees_cents = (params[:wise_total_without_fees].to_d * 100).round
+
+        unless wise_total_including_fees_cents >= wise_total_without_fees_cents
+          flash[:error] = "The total including fees must be greater than or equal to the total without fees."
+          return redirect_to @report
+        end
+
+        unless wise_total_including_fees_cents <= 50_000_00
+          flash[:error] = "The total including fees must be less than $50,000."
+          return redirect_to @report
+        end
+
+        unless ::Shared::AmpleBalance.ample_balance?(wise_total_including_fees_cents, @report.event)
+          flash[:error] = "This organization does not have sufficient funds to cover the transfer."
+          return redirect_to @report
+        end
+
+        if @report.maximum_amount_cents.present? && wise_total_including_fees_cents > @report.maximum_amount_cents
+          flash[:error] = "This amount is above the maximum amount set by the organizers."
+          return redirect_to @report
+        end
+      end
+
+      # An approval counts against the admin's transfer limit even if the report isn't approved afterwards, so this
+      # comes after the checks above.
+      #
+      # For Wise, the amount stored on the report is not in USD. By using the passed in :wise_total_including_fees parameter,
+      # we're able to track admin transfer amounts based on the amounts used in the reimbursement processing flow.
+      wise_amount_cents = (params[:wise_total_including_fees].to_d * 100).round if @report.currency != "USD" && params[:wise_total_including_fees].present?
+      ensure_admin_may_approve!(@report, amount_cents: wise_amount_cents || @report.amount_to_reimburse_cents)
+
       begin
         @report.with_lock do
-          if params[:wise_total_without_fees] && params[:wise_total_including_fees]
-            unless params[:wise_total_including_fees].to_f >= params[:wise_total_without_fees].to_f
-              flash[:error] = "The total including fees must be greater than or equal to the total without fees."
-              return redirect_to @report
-            end
-
-            unless params[:wise_total_including_fees].to_f <= 50_000.00
-              flash[:error] = "The total including fees must be less than $50,000."
-              return redirect_to @report
-            end
-
-            wise_total_including_fees_cents = params[:wise_total_including_fees].to_f * 100
-            wise_total_without_fees_cents = params[:wise_total_without_fees].to_f * 100
-
-            unless ::Shared::AmpleBalance.ample_balance?(wise_total_including_fees_cents.to_i, @report.event)
-              flash[:error] = "This organization does not have sufficient funds to cover the transfer."
-              return redirect_to @report
-            end
-
-            if @report.maximum_amount_cents.present? && wise_total_including_fees_cents.to_i > @report.maximum_amount_cents
-              flash[:error] = "This amount is above the maximum amount set by the organizers."
-              return redirect_to @report
-            end
-
-            conversion_rate = (wise_total_without_fees_cents / @report.amount_to_reimburse_cents).round(10)
+          if wise_total_including_fees_cents
+            conversion_rate = (wise_total_without_fees_cents.to_d / @report.amount_to_reimburse_cents).round(10)
             @report.update(conversion_rate:)
             approved_amount_usd_cents = @report.expenses.approved.sum { |expense| (expense.amount_cents * expense.conversion_rate).floor }
-            fee_expense_value = (wise_total_including_fees_cents - approved_amount_usd_cents.to_f) / 100
+            fee_expense_value = (wise_total_including_fees_cents - approved_amount_usd_cents).to_d / 100
 
             @report.expenses.create!(
               value: fee_expense_value,

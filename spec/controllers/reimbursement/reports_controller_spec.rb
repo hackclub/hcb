@@ -1071,6 +1071,136 @@ RSpec.describe Reimbursement::ReportsController do
     end
   end
 
+  describe "#admin_approve for a Wise report" do
+    let(:admin) { create(:user, :make_admin) }
+    let(:report) do
+      creator = create(:user)
+      payout_method = creator.personal_legal_entity.payout_methods.create!(default: true, details: create(:wise_transfer_payout_method_details))
+      event = create(:event, :with_positive_balance)
+      create(:reimbursement_report, user: creator, event:, aasm_state: :reimbursement_requested, legal_entity_payout_method: payout_method, currency: "GBP").tap do |report|
+        report.expenses.create!(value: 8.00, memo: "Stickers", aasm_state: :approved)
+      end
+    end
+
+    before do
+      create(:event, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING)
+      create_session(admin, verified: true)
+    end
+
+    def approve(without_fees: "10.00", including_fees: "11.36")
+      post(:admin_approve, params: { report_id: report.id, wise_total_without_fees: without_fees, wise_total_including_fees: including_fees })
+    end
+
+    it "counts the Wise total in cents against the admin's transfer limit" do
+      limit = create(:governance_admin_transfer_limit, user: admin, amount_cents: 11_36)
+
+      approve
+
+      expect(flash[:error]).to be_nil
+      expect(report.reload).to be_reimbursed
+      attempt = limit.approval_attempts.sole
+      expect(attempt).to be_approved
+      expect(attempt.attempted_amount_cents).to eq(11_36)
+      expect(attempt.attempted_amount_cents).to eq(report.payout_holding.amount_cents)
+    end
+
+    it "denies a Wise total one cent over the admin's transfer limit" do
+      limit = create(:governance_admin_transfer_limit, user: admin, amount_cents: 11_35)
+
+      approve
+
+      expect(flash[:error]).to include("This transfer exceeds your limit of $11.35")
+      expect(report.reload).to be_reimbursement_requested
+      expect(limit.approval_attempts.sole).to be_denied_for_insufficient_limit
+    end
+
+    # As a float, 4.35 * 100 is 434.99999999999994.
+    it "doesn't lose a cent when checking a Wise total against the report's maximum" do
+      create(:governance_admin_transfer_limit, user: admin, amount_cents: 100_00)
+      report.update!(maximum_amount_cents: 4_34)
+
+      approve(without_fees: "4.00", including_fees: "4.35")
+
+      expect(flash[:error]).to eq("This amount is above the maximum amount set by the organizers.")
+      expect(report.reload).to be_reimbursement_requested
+    end
+
+    it "pays out exactly the Wise total" do
+      create(:governance_admin_transfer_limit, user: admin, amount_cents: 100_00)
+
+      approve(without_fees: "4.00", including_fees: "4.35")
+
+      expect(flash[:error]).to be_nil
+      expect(report.reload.conversion_rate).to eq(0.5)
+      expect(report.expenses.find_by!(type: "Reimbursement::Expense::Fee").amount_cents).to eq(35)
+      expect(report.payout_holding.amount_cents).to eq(4_35)
+    end
+
+    describe "when the approval is refused before the limit check" do
+      let!(:limit) { create(:governance_admin_transfer_limit, user: admin, amount_cents: 100_000_00) }
+
+      def expect_refusal(message)
+        expect(flash[:error]).to eq(message)
+        expect(report.reload).to be_reimbursement_requested
+        expect(limit.approval_attempts).to be_empty
+      end
+
+      it "doesn't use the admin's limit if the total with fees is the smaller one" do
+        approve(without_fees: "12.00", including_fees: "11.36")
+
+        expect_refusal("The total including fees must be greater than or equal to the total without fees.")
+      end
+
+      it "doesn't use the admin's limit if the total is over $50,000" do
+        approve(including_fees: "50000.01")
+
+        expect_refusal("The total including fees must be less than $50,000.")
+      end
+
+      it "doesn't use the admin's limit if the organization can't afford it" do
+        approve(including_fees: "49999.99")
+
+        expect_refusal("This organization does not have sufficient funds to cover the transfer.")
+      end
+
+      it "doesn't use the admin's limit if the total is over the report's maximum" do
+        report.update!(maximum_amount_cents: 11_35)
+
+        approve
+
+        expect_refusal("This amount is above the maximum amount set by the organizers.")
+      end
+
+      it "doesn't use the admin's limit if the payout method is incomplete" do
+        report.payout_method.details.update!(recipient_birthday: nil)
+
+        approve
+
+        expect_refusal(report.incomplete_payout_method_message)
+      end
+
+      it "doesn't use the admin's limit if no expenses are approved" do
+        report.expenses.update_all(aasm_state: "pending")
+
+        approve
+
+        expect(flash[:error]).to include("This report can't be approved.")
+        expect(report.reload).to be_reimbursement_requested
+        expect(limit.approval_attempts).to be_empty
+      end
+
+      it "doesn't use the admin's limit if the report is still with its organizers" do
+        report.update_columns(aasm_state: "submitted")
+
+        approve
+
+        expect(flash[:error]).to include("This report can't be approved.")
+        expect(report.reload).to be_submitted
+        expect(limit.approval_attempts).to be_empty
+      end
+    end
+  end
+
   describe "#destroy" do
     it "lets an external contributor delete their own draft report" do
       user = create(:user)
