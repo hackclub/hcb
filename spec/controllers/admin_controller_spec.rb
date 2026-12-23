@@ -88,9 +88,9 @@ RSpec.describe AdminController do
   end
 
   describe "#set_event" do
-    let(:admin) { create(:user, :make_admin) }
-    let(:event) { create(:event) }
-    let(:canonical_transaction) { create(:canonical_transaction) }
+    let_it_be(:admin) { create(:user, :make_admin) }
+    let_it_be(:event) { create(:event) }
+    let_it_be(:canonical_transaction) { create(:canonical_transaction) }
     let(:ledger_with_popover) { ledger_admin_index_url(exclude_top_ups: 1, popover: transaction_admin_path(canonical_transaction)) }
 
     before { create_session(admin, verified: true) }
@@ -704,6 +704,16 @@ RSpec.describe AdminController do
       expect(option).to include("label" => "Hack Club HQ", "badge" => "ID: #{event.id}")
     end
 
+    it "lists only admins when asked to, for point-of-contact pickers" do
+      admin = create(:user, :make_admin, full_name: "Admin Person")
+      create_session(admin, verified: true)
+      create(:user, full_name: "Regular Person")
+
+      get(:user_search, params: { q: "Person", admins: "true" }, format: :json)
+
+      expect(JSON.parse(response.body).pluck("label")).to eq(["Admin Person"])
+    end
+
     it "never shows a non-admin auditor the ID" do
       auditor = create(:user, :make_auditor)
       create_session(auditor, verified: true)
@@ -854,6 +864,35 @@ RSpec.describe AdminController do
         create(:event, name: "Singular Quick Org")
 
         get :events, params: { q: "", quick: "true" }
+
+        expect(response).to have_http_status(:ok)
+      end
+    end
+
+    describe "#ledger_items" do
+      it "goes straight to the only ledger item found" do
+        ledger_item = create(:ledger_item, custom_memo: "Singular quick memo")
+        create(:ledger_item, custom_memo: "Some other memo")
+
+        get :ledger_items, params: { q: "Singular quick memo", quick: "true" }
+
+        expect(response).to redirect_to(ledger_item_path(ledger_item))
+      end
+
+      it "only counts what the filters show" do
+        create(:ledger_item, :with_primary_ledger, custom_memo: "Quick mapped memo")
+        unmapped = create(:ledger_item, custom_memo: "Quick unmapped memo")
+
+        get :ledger_items, params: { q: "Quick", quick: "true" }
+
+        expect(response).to redirect_to(ledger_item_path(unmapped))
+      end
+
+      it "shows the list when more than one ledger item is found" do
+        create(:ledger_item, :with_primary_ledger, custom_memo: "Quick mapped memo")
+        create(:ledger_item, custom_memo: "Quick unmapped memo")
+
+        get :ledger_items, params: { q: "Quick", quick: "true", unmapped: "0" }
 
         expect(response).to have_http_status(:ok)
       end

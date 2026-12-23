@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe GSuiteAccountService::BulkCreate do
-  let(:g_suite) { create(:g_suite, domain: "event.example.com", aasm_state: "verified") }
-  let(:current_user) { create(:user, :make_admin) }
+  let_it_be(:g_suite) { create(:g_suite, domain: "event.example.com", aasm_state: "verified") }
+  let_it_be(:current_user) { create(:user, :make_admin) }
 
   def run(content)
     described_class.new(g_suite:, csv_file: StringIO.new(content), current_user:).run

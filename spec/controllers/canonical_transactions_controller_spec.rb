@@ -72,8 +72,8 @@ RSpec.describe CanonicalTransactionsController do
   describe "the admin flash turbo stream" do
     render_views
 
-    let(:admin) { create(:user, :make_admin) }
-    let(:ct) { create(:canonical_transaction) }
+    let_it_be(:admin) { create(:user, :make_admin) }
+    let_it_be(:ct) { create(:canonical_transaction) }
 
     before { create_session(admin, verified: true) }
 
