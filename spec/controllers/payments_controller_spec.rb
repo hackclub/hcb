@@ -79,6 +79,24 @@ RSpec.describe PaymentsController do
       create_session(user, verified: true)
     end
 
+    it "refuses a payment from a frozen org" do
+      event.update!(financially_frozen: true)
+      payee = create(:payee, event:)
+
+      expect {
+        post :create, params: {
+          event_id: event.slug,
+          payment: {
+            payee_id: payee.hashid,
+            amount: "10.00",
+            purpose: "Supplies",
+            classification: "general_services",
+            file: [fixture_file_upload("receipt.png", "image/png")]
+          }
+        }
+      }.not_to change(Payment, :count)
+    end
+
     it "rejects a payment to a managed payee without a payout method" do
       legal_entity = create(:legal_entity, :business, managing_event: event)
       payee = create(:payee, event:, legal_entity:, display_name: "Managed Co")

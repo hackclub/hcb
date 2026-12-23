@@ -43,6 +43,14 @@ RSpec.describe Payroll::InvoicePolicy, type: :policy do
   end
 
   describe "#approve?" do
+    it "is denied when the org is financially frozen" do
+      event.update!(financially_frozen: true)
+
+      policy = described_class.new(invoice, user: organizer)
+      expect(policy.apply(:approve?)).to eq(false)
+      expect(policy.apply(:reject?)).to eq(false)
+    end
+
     it "is denied for the contractor themselves, even after the position ends" do
       create(:legal_entity_user, legal_entity:, user: organizer)
       position.update_column(:aasm_state, "terminated")

@@ -22,6 +22,13 @@ RSpec.describe Payment, type: :model do
     allow(payment).to receive(:legal_entity).and_return(legal_entity)
   end
 
+  it "can't be created for a frozen org" do
+    payee.event.update!(financially_frozen: true)
+
+    expect(payment).not_to be_valid
+    expect(payment.errors[:base].join).to include("frozen")
+  end
+
   describe "state machine" do
     describe "initial state" do
       it "starts as pending_legal_entity" do
