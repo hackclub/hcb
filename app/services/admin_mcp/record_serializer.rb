@@ -5,6 +5,7 @@ module AdminMcp
     UNTRUSTED_FIELDS = %i[
       name mission description memo purpose message recipient_name public_message instructions spending_controls merchant_name
       item_description suggested_memo accessibility_notes bank_name recipient_email payee_name expenses funding_source payment_for
+      website_url political_description planning_duration affiliations referrer referral_code unspent_funds_policy
       comments tags organizers organizations event source_event destination_event transfer_history recent_transactions recent_activity
       creator requested_by fulfilled_by processor recipient sender reviewer author collected_by approval_attempts
     ].freeze
@@ -90,13 +91,21 @@ module AdminMcp
           event: event_activity(record.event, context:), creator: visible_summary(record.user, context:),
           reviewer: visible_summary(record.reviewer, context:), comments: comments(record, context:),
           tags: tags(payout&.ledger_item, context:), submitted_at: record.submitted_at, reimbursed_at: record.reimbursed_at,
-          expenses: record.expenses.order(:expense_number, :id).map do |expense|
+          expenses_approved_count: record.expenses.approved.to_sum.count, expenses_total_count: record.expenses.to_sum.count,
+          amount_approved_cents: record.amount_to_reimburse_cents,
+          expenses: record.expenses.includes(:approved_by).order(:expense_number, :id).map do |expense|
             {
               id: expense.id, description: expense.description, memo: expense.memo, amount_cents: expense.amount_cents,
               date: expense.created_at.to_date, date_basis: "record_created_at", category: expense.transaction_category_slug,
+              approved: expense.approved?, approver_id: expense.approved_by_id, approver_name: expense.approved_by&.initial_name,
             }
           end,
-        }
+        }.tap do |fields|
+          if context.authz.allowed_to?(:view_admin_tools?, :staff)
+            details = record.payout_method&.details
+            fields.merge!(payout_method_configured: details.present?, payout_method_label: details&.title_kind || "No payout method configured")
+          end
+        end
       when Donation
         code = record.ledger_item || HcbCode.find_by(hcb_code: record.hcb_code)
         {
@@ -112,7 +121,11 @@ module AdminMcp
         when Invoice then fields.merge!(item_description: record.item_description, due_date: record.due_date)
         when Event::Application
           fields.merge!(accessibility_notes: record.accessibility_notes, annual_budget_cents: record.annual_budget_cents,
-                        committed_amount_cents: record.committed_amount_cents, team_size: record.team_size, funding_source: record.funding_source)
+                        committed_amount_cents: record.committed_amount_cents, team_size: record.team_size, funding_source: record.funding_source,
+                        website_url: record.website_url, political_involvement: record.political_description.present?,
+                        political_description: record.political_description, previously_applied: record.previously_applied,
+                        planning_duration: record.planning_duration, affiliations: record.affiliations.map(&:to_s), referrer: record.referrer)
+          fields[:referral_code] = record.referral_code if context.authz.allowed_to?(:view_admin_tools?, :staff)
         when Receipt then fields.merge!(suggested_memo: record.suggested_memo)
         when Contract then fields.merge!(comments: comments(record, context:))
         end
@@ -173,6 +186,7 @@ module AdminMcp
         event: visible_summary(record.event, context:), sender: visible_summary(record.sent_by, context:),
         recipient: visible_summary(record.user, context:), comments: comments(record, context:), tags: tags(record.disbursement&.ledger_item, context:),
         instructions: record.instructions, expires_at: record.expiration_at, recent_transactions: transactions, stripe_card:,
+        remaining_balance_cents: record.balance_cents, unspent_funds_policy: "Return to #{record.event.name}",
         spending_controls: {
           allowed_merchants: record.allowed_merchants, disallowed_merchants: record.disallowed_merchants,
           allowed_categories: record.allowed_categories, disallowed_categories: record.disallowed_categories,

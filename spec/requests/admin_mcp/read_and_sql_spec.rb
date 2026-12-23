@@ -210,13 +210,52 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     expect(detail.fetch("_untrusted_content_fields")).to include("expenses")
   end
 
+  it "includes application website, political, planning, affiliation, and referral answers" do
+    application = create(:event_application, website_url: "https://example.org", political_description: "Hosts civic debates",
+                         previously_applied: false, planning_duration: "Six months", referrer: "Another team", referral_code: "clubs")
+    affiliation = application.affiliations.create!(name: "first", league: "frc", team_number: "123", metadata: { "league" => "frc", "team_number" => "123" })
+    detail = run_tool("get_record", record_type: "event_application", id: application.id)
+    expect(detail).to include(
+      "website_url" => application.website_url, "political_involvement" => true, "political_description" => application.political_description,
+      "previously_applied" => false, "planning_duration" => "Six months", "affiliations" => [affiliation.to_s],
+      "referrer" => "Another team", "referral_code" => "clubs",
+      "_untrusted_content_fields" => include("website_url", "political_description", "planning_duration", "affiliations", "referrer", "referral_code")
+    )
+    blank = create(:event_application)
+    expect(run_tool("get_record", record_type: "event_application", id: blank.id)).to include("political_involvement" => false, "affiliations" => [])
+    sql = run_tool("query_sql", sql: <<~SQL)
+      SELECT a.website_url, a.political_involvement, a.political_description, a.previously_applied, a.planning_duration,
+             a.referrer, a.referral_code, f.name AS affiliation
+      FROM event_applications a LEFT JOIN event_affiliations f ON f.affiliable_id = a.id AND f.affiliable_type = 'Event::Application'
+    SQL
+    expect(sql.fetch("columns")).to eq(%w[website_url political_involvement political_description previously_applied planning_duration referrer referral_code affiliation])
+    expect(sql.fetch("_untrusted_content_columns")).to contain_exactly("website_url", "political_description", "planning_duration", "referrer", "referral_code", "affiliation")
+  end
+
+  it "reports reimbursement approval totals, expense attribution, and payout status" do
+    report = create(:reimbursement_report, aasm_state: :submitted)
+    expect(run_tool("get_record", record_type: "reimbursement_report", id: report.id)).to include(
+      "expenses_approved_count" => 0, "expenses_total_count" => 0, "amount_approved_cents" => 0,
+      "payout_method_configured" => false, "payout_method_label" => "No payout method configured"
+    )
+    expense = create(:reimbursement_expense, report:, value: 96, aasm_state: :approved, approved_by: user)
+    create(:reimbursement_expense, report:, value: 10)
+    detail = run_tool("get_record", record_type: "reimbursement_report", id: report.id)
+    expect(detail).to include("expenses_approved_count" => 1, "expenses_total_count" => 2, "amount_approved_cents" => 9600)
+    expect(detail.fetch("expenses")).to include(
+      a_hash_including("id" => expense.id, "approved" => true, "approver_id" => user.id, "approver_name" => user.initial_name),
+      a_hash_including("approved" => false, "approver_id" => nil, "approver_name" => nil)
+    )
+  end
+
   it "bundles grant controls and marks recipient email for approved retrieval" do
     event = create(:event, :with_positive_balance)
     grant = create(:card_grant, event:, sent_by: user, instructions: "Only use this for supplies", email: "grant@example.com")
     detail = run_tool("get_record", record_type: "card_grant", id: grant.id)
 
     expect(detail).to include("instructions" => grant.instructions, "expires_at" => grant.expiration_at.iso8601, "recent_transactions" => [])
-    expect(detail.fetch("_untrusted_content_fields")).to include("instructions", "spending_controls")
+    expect(detail).to include("remaining_balance_cents" => grant.balance_cents, "unspent_funds_policy" => "Return to #{event.name}")
+    expect(detail.fetch("_untrusted_content_fields")).to include("instructions", "spending_controls", "unspent_funds_policy")
     expect(detail.fetch("_hidden_fields").fetch("recipient_email")).to include("_hidden" => true)
     expect(detail.to_json).not_to include(grant.email)
     args = { record_type: "card_grant", id: grant.id, fields: ["recipient_email"], reason: "Verify recipient", idempotency_key: "grant-email" }
@@ -371,6 +410,17 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     expect(schema.fetch("session_activity")).to include("platform")
     expect(run_tool("query_sql", sql: "SELECT platform FROM session_activity").fetch("columns")).to eq(["platform"])
     expect(tool("query_sql", sql: "SELECT missing_column FROM events").fetch("content").sole.fetch("text")).to include("list_sql_schema")
+  end
+
+  it "labels CTE column-list aliases and uncast names in curated relations" do
+    cte = run_tool("query_sql", sql: "WITH sample(org_n) AS (SELECT name FROM events) SELECT org_n FROM sample")
+    expect(cte.fetch("_untrusted_content_columns")).to eq(["org_n"])
+    group = run_tool("query_sql", sql: "SELECT event_groups.name AS group_name FROM event_groups")
+    expect(group.fetch("_untrusted_content_columns")).to eq(["group_name"])
+    joined = run_tool("query_sql", sql: "SELECT t.label AS tag_name, g.name AS group_name, p.name AS referral_name FROM tags t CROSS JOIN event_groups g CROSS JOIN referral_programs p")
+    expect(joined.fetch("_untrusted_content_columns")).to contain_exactly("tag_name", "group_name", "referral_name")
+    safe = run_tool("query_sql", sql: "WITH sample(total) AS (SELECT COUNT(name)::text FROM events) SELECT total FROM sample")
+    expect(safe.fetch("_untrusted_content_columns")).to be_empty
   end
 
   it "supports correlated scalar subqueries and labels untrusted scalar results" do

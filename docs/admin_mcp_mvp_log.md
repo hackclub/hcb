@@ -264,6 +264,15 @@ The first independent Iteration 5 report against `df0ad69ea` graded W1, W2, L1, 
 - Admin settings links to the signed-in admin's pending improvement proposals, with titles marked as untrusted. The per-action parameter description in `tools/list` remains unchanged.
 - **Local verification:** 276 Admin MCP, customer MCP and related OAuth examples passed, along with RuboCop, Herb, ERB lint and Zeitwerk. The settings links were request-tested, not visually checked.
 
+### Iteration 6C — Read parity and SQL content labels
+
+The second independent Iteration 5 report against `df0ad69ea` graded R2, R3, R5, R6, R7 and R8 A. R1, R4 and untrusted-content labeling were B. The R4 scalar-subquery finding was addressed in 6B; the actions report was still pending.
+
+- Matched the sampled application, reimbursement and card grant dashboard fields. Where applicable, use the dashboard's model values and access checks: approval totals exclude expense fees, grant balances come from the ledger, and payout labels do not expose payout details.
+- Added application reporting fields and used the already-curated `event_affiliations` relation for SQL affiliation joins. Raw affiliation metadata is not projected.
+- Propagated untrusted labels through explicit CTE column lists and recognized PostgreSQL `citext` names (such as event group names) without requiring a cast. The tags table exposes `label`, not `name`.
+- **Local verification:** 279 Admin MCP, customer MCP and related OAuth examples passed, along with RuboCop, Herb, ERB lint and Zeitwerk. This covers the reported dashboard discrepancies, not a complete audit of every record page.
+
 ## How to Run & Test
 
 From the repository root with the usual HCB local services and dependencies running:

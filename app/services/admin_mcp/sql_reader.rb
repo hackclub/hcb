@@ -27,7 +27,8 @@ module AdminMcp
                                          spending_limit_interval created_at updated_at],
       "versions"                   => %w[id item_id item_type event whodunnit created_at changed_fields object_changes],
       "activities"                 => %w[id event_id key owner_id owner_type trackable_id trackable_type created_at updated_at],
-      "event_applications"         => %w[id event_id user_id aasm_state name description funding_source teen_led submitted_at approved_at created_at updated_at],
+      "event_applications"         => %w[id event_id user_id aasm_state name description funding_source teen_led website_url political_involvement
+                                         political_description previously_applied planning_duration referrer referral_code submitted_at approved_at created_at updated_at],
       "tags"                       => %w[id event_id label emoji color sort_index created_at updated_at],
       "hcb_codes_tags"             => %w[hcb_code_id tag_id created_at updated_at],
       "ledger_items_tags"          => %w[ledger_item_id tag_id created_at updated_at],
@@ -50,6 +51,7 @@ module AdminMcp
       "oauth_application_metadata" => "oauth_applications",
     }.freeze
     UNTRUSTED_COLUMNS = %w[name description memo purpose instructions content public_message title reason slug label emoji color funding_source payment_for
+                           website_url political_description planning_duration referrer referral_code
                            category_lock merchant_lock banned_categories banned_merchants keyword_lock].freeze
     SIMPLE_NODES = %w[
       RawStmt Node String Integer Float Boolean A_Const A_Star Alias BoolExpr BooleanTest CaseExpr CaseWhen
@@ -93,6 +95,9 @@ module AdminMcp
 
     def untrusted_content_columns(parsed, result, keep)
       targets = {}
+      cte_columns = parsed.tree.stmts.first.stmt.select_stmt.with_clause&.ctes&.map do |entry|
+        entry.common_table_expr.aliascolnames.map { |name| name.string.sval }
+      end || []
       aggregate_paths = Set.new
       dependencies = Hash.new { |hash, key| hash[key] = [] }
       parsed.walk! do |_parent, _field, node, location|
@@ -116,7 +121,14 @@ module AdminMcp
       loop do
         size = labels.size
         targets.each do |path, target|
-          labels.add(target.name) if target.name.present? && dependencies[path].any? { |name| labels.include?(name) }
+          next unless dependencies[path].any? { |name| labels.include?(name) }
+
+          labels.add(target.name) if target.name.present?
+          cte_index = path.index(:ctes)
+          if cte_index && path[(cte_index + 3)...-3].all? { |part| %i[ctequery select_stmt larg rarg].include?(part) }
+            column_alias = cte_columns.dig(path[cte_index + 1], path[-2])
+            labels.add(column_alias) if column_alias
+          end
         end
         break if size == labels.size
       end
@@ -128,7 +140,7 @@ module AdminMcp
       keep.filter_map do |index|
         name = result.columns.fetch(index)
         untrusted = output_positions ? output_positions.include?(index) : labels.include?(name)
-        name if untrusted && %i[string text].include?(result.column_types[index]&.type)
+        name if untrusted && %i[string text citext].include?(result.column_types[index]&.type)
       end.uniq
     end
 
@@ -227,6 +239,8 @@ module AdminMcp
                    WHEN os_info ~* '^(Windows|macOS|Mac OS|Linux|Chrome OS)( |$)' THEN 'desktop'
                    ELSE 'unknown' END AS platform
             SQL
+          elsif table == "event_applications" && column == "political_involvement"
+            "COALESCE(political_description ~ '[^[:space:]]', FALSE) AS political_involvement"
           else
             connection.quote_column_name(column)
           end
