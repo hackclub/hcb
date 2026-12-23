@@ -80,6 +80,7 @@
 #  index_invoices_on_slug                             (slug) UNIQUE
 #  index_invoices_on_sponsor_id                       (sponsor_id)
 #  index_invoices_on_status                           (status)
+#  index_invoices_on_stripe_charge_id                 (stripe_charge_id)
 #  index_invoices_on_stripe_invoice_id                (stripe_invoice_id) UNIQUE
 #  index_invoices_on_voided_by_id                     (voided_by_id)
 #

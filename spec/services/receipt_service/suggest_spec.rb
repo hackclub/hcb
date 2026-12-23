@@ -3,9 +3,9 @@
 require "rails_helper"
 
 RSpec.describe ReceiptService::Suggest do
-  let(:user) { create(:user) }
-  let(:event) { create(:event) }
-  let(:stripe_card) { create(:stripe_card, :with_stripe_id, stripe_cardholder: create(:stripe_cardholder, user:), event:) }
+  let_it_be(:user) { create(:user) }
+  let_it_be(:event) { create(:event) }
+  let_it_be(:stripe_card) { create(:stripe_card, :with_stripe_id, stripe_cardholder: create(:stripe_cardholder, user:), event:) }
 
   # A pending card charge on the user's card, missing its receipt.
   def create_pending_card_charge(amount_cents: -12_34)

@@ -3,11 +3,12 @@
 require "rails_helper"
 
 RSpec.describe "MCP server", type: :request do
-  let(:user) { create(:user) }
-  let(:event) { create(:event, name: "Hack Club HQ") }
+  let_it_be(:user) { create(:user) }
+  let_it_be(:event) { create(:event, name: "Hack Club HQ") }
+  # Per example: the plaintext token exists only on the object that created it.
   let(:token) { create(:api_token, user:, scopes: "mcp") }
 
-  before { create(:organizer_position, user:, event:) }
+  before_all { create(:organizer_position, user:, event:) }
 
   def mcp(method, params = {}, token: self.token)
     headers = { "Content-Type" => "application/json", "Accept" => "application/json, text/event-stream" }

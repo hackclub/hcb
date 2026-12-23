@@ -6,7 +6,7 @@ require "rails_helper"
 # matters most is parity: without the header the legacy transaction engines run,
 # with it Ledger::Query does, and the payloads must agree.
 RSpec.describe "Api::V3 transactions", type: :request do
-  let(:event) { create(:event, is_public: true) }
+  let_it_be(:event) { create(:event, is_public: true) }
   let(:ledger_header) { { Api::Models::LedgerTransaction::HEADER => Api::Models::LedgerTransaction::LEDGER } }
 
   # One fixture visible to both engines: the canonical event mapping is what the
@@ -51,7 +51,8 @@ RSpec.describe "Api::V3 transactions", type: :request do
     end
   end
 
-  before { create_transaction }
+  # Once for the file: every example only reads it through the API.
+  before_all { create_transaction }
 
   describe "GET /organizations/:id/transactions" do
     it "returns the same payload from both engines" do
