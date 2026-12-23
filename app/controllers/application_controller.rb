@@ -45,6 +45,7 @@ class ApplicationController < ActionController::Base
   before_action { Current.session&.update_session_timestamps }
 
   before_action :attach_appsignal_tags
+  after_action :set_posthog_admin_route_header
 
   before_action do
     # Disallow indexing and following
@@ -199,6 +200,43 @@ class ApplicationController < ActionController::Base
 
     Appsignal.add_tags(error_reference:, user_id:, session_id:, ip_address:, user_agent:, referrer:, unverified_user:)
     Appsignal.tag_request(user_id:, session_id:, ip_address:, user_agent:, referrer:, unverified_user:)
+  end
+
+  def posthog_admin_tracking_active?
+    PosthogService.enabled? &&
+      current_user&.auditor? &&
+      current_user.sessions_reported &&
+      !current_session&.impersonated?
+  end
+
+  def posthog_admin_route_context
+    return unless posthog_admin_tracking_active?
+
+    {
+      controller: controller_path,
+      action: action_name,
+      method: request.request_method,
+      route: request.route_uri_pattern.to_s.sub(/\(\.:format\)\z/, ""),
+    }
+  end
+  helper_method :posthog_admin_route_context
+
+  def consume_posthog_admin_action
+    return unless posthog_admin_tracking_active? && !turbo_frame_request?
+
+    session.delete(:_posthog_admin_action)
+  end
+  helper_method :consume_posthog_admin_action
+
+  def set_posthog_admin_route_header
+    context = posthog_admin_route_context
+    return unless context
+
+    response.set_header("X-HCB-Route", context.to_json)
+
+    if response.redirection? && !request.get? && !request.head?
+      session[:_posthog_admin_action] = context
+    end
   end
 
 end

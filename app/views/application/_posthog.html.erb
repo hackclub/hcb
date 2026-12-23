@@ -19,6 +19,10 @@
            }
          end
        ),
+       route: (posthog_admin_route_context if defined?(posthog_admin_route_context)),
+       completedAction: (consume_posthog_admin_action if defined?(consume_posthog_admin_action)),
      } %>
+  <% posthog_config.delete(:route) if posthog_config[:route].nil? %>
+  <% posthog_config.delete(:completedAction) if posthog_config[:completedAction].nil? %>
   <meta name="posthog-config" content="<%= posthog_config.to_json %>">
 <% end %>
