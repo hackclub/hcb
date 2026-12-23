@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_19_120200) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_23_045530) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -3186,6 +3186,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_120200) do
     t.index ["event_id"], name: "index_wires_on_event_id"
     t.index ["ledger_id"], name: "index_wires_on_ledger_id"
     t.index ["payment_recipient_id"], name: "index_wires_on_payment_recipient_id"
+    t.index ["uetr"], name: "index_wires_on_uetr"
     t.index ["user_id"], name: "index_wires_on_user_id"
   end
 
