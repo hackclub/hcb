@@ -2972,6 +2972,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045519) do
   create_table "user_payout_method_ach_transfers", force: :cascade do |t|
     t.text "account_number_ciphertext", null: false
     t.datetime "created_at", null: false
+    t.string "recipient_name"
     t.text "routing_number_ciphertext", null: false
     t.datetime "updated_at", null: false
   end
@@ -2984,6 +2985,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045519) do
     t.text "address_postal_code", null: false
     t.text "address_state", null: false
     t.datetime "created_at", null: false
+    t.string "recipient_name"
     t.datetime "updated_at", null: false
   end
 
