@@ -424,7 +424,7 @@ class EventsController < ApplicationController
       elsif params[:autosave] == "true"
         render json: { errors: @event.errors.full_messages }, status: :unprocessable_content
       else
-        # Only the donation settings forms submit a `tab`. Anything else,
+        # Only the donation and card grant settings forms submit a `tab`. Anything else,
         # including a tab this user or organization can't use (see
         # `settings_tab_available?`), falls back to the details tab.
         tab = params.dig(:event, :tab)

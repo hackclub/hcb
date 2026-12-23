@@ -730,6 +730,21 @@ RSpec.describe EventsController do
       expect(page.at_css("textarea[name='event[donation_page_message]']").text).to eq("Please give!")
     end
 
+    it "keeps a refused card grant settings form open with the reason and what was typed" do
+      event.plan.update!(type: Event::Plan::HackClubAffiliate.name)
+      setting = create(:card_grant_setting, event:)
+
+      patch(:update, params: { id: event.slug, event: { tab: "card_grants", card_grant_setting_attributes: { support_url: "orpheus@hackclub.com", support_message: "Email us!" } } })
+
+      expect(response).to have_http_status(:unprocessable_content)
+      page = Nokogiri::HTML5(response.body)
+      expect(page.at_css(".error-card").text).to include("support url must start with https://, http://, or mailto:")
+      expect(page.at_css("input[name='event[card_grant_setting_attributes][support_url]']")["value"]).to eq("orpheus@hackclub.com")
+      expect(page.at_css("textarea[name='event[card_grant_setting_attributes][support_message]']").text).to eq("Email us!")
+      expect(page.at_css("input[name='event[tab]'][value='card_grants']")).to be_present
+      expect(setting.reload).to have_attributes(support_url: nil, support_message: nil)
+    end
+
     it "saves where the donation page header image sits" do
       patch(:update, params: { id: event.slug, autosave: "true", event: { donation_header_image_focal_x: "12.5", donation_header_image_focal_y: "80", donation_header_image_zoom: "2.25" } })
 

@@ -13,8 +13,8 @@
     <%= inline_icon "support" %>
     Contact <%= event_name %>
   </button>
-<% elsif setting.support_url.present? %>
-  <%= link_to setting.support_url, target: "_blank", rel: "noopener", class: classes do %>
+<% elsif setting.support_link.present? %>
+  <%= link_to setting.support_link, target: "_blank", rel: "noopener", class: classes do %>
     <% if setting.slack_support? %>
       <%= inline_icon "slack" %>
       Contact <%= event_name %> on Slack

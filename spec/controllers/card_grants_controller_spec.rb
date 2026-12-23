@@ -262,6 +262,22 @@ RSpec.describe CardGrantsController do
       expect(response.parsed_body.css("[data-modal='#{modal_id}']").size).to eq(2)
     end
 
+    it "never links the grantee to an unsafe support URL saved before it was validated" do
+      card_grant = create(:card_grant, event:)
+      card_grant.update_columns(user_id: card_grant.stripe_card.user.id)
+      create_session(card_grant.user.reload, verified: true)
+
+      [nil, "Find us in #grants-help"].each do |support_message|
+        card_grant.setting.update_columns(support_url: "javascript:alert(1)", support_message:)
+
+        get(:show, params: { id: card_grant.hashid })
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).not_to include("javascript:alert(1)")
+        expect(response.parsed_body.css("#support_card_grant_#{card_grant.id}").size).to eq(support_message ? 1 : 0)
+      end
+    end
+
     it "omits the support buttons when the organization hasn't set up support" do
       card_grant = create(:card_grant, event:)
       card_grant.update_columns(user_id: card_grant.stripe_card.user.id)
