@@ -302,7 +302,7 @@ RSpec.describe Payroll::Position, type: :model do
     end
 
     def submit_invoice(**attrs)
-      position.invoices.create!(name: "Final hours", amount_cents: 1_000, currency: position.currency, **attrs)
+      position.invoices.create!(name: "Final hours", amount_cents: 1_000, currency: position.currency, start_date: position.start_date, end_date: position.start_date, **attrs)
     end
 
     it "accepts invoices while active" do
