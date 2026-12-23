@@ -745,6 +745,19 @@ RSpec.describe EventsController do
       expect(setting.reload).to have_attributes(support_url: nil, support_message: nil)
     end
 
+    it "explains why an approved merchant names pattern was refused" do
+      event.plan.update!(type: Event::Plan::HackClubAffiliate.name)
+      setting = create(:card_grant_setting, event:)
+
+      patch(:update, params: { id: event.slug, event: { tab: "card_grants", card_grant_setting_attributes: { keyword_lock: "HCB[" } } })
+
+      expect(response).to have_http_status(:unprocessable_content)
+      page = Nokogiri::HTML5(response.body)
+      expect(page.at_css(".error-card").text).to include("keyword lock must be a valid regular expression")
+      expect(page.at_css("input[name='event[card_grant_setting_attributes][keyword_lock]']")["value"]).to eq("HCB[")
+      expect(setting.reload.keyword_lock).to be_nil
+    end
+
     it "saves where the donation page header image sits" do
       patch(:update, params: { id: event.slug, autosave: "true", event: { donation_header_image_focal_x: "12.5", donation_header_image_focal_y: "80", donation_header_image_zoom: "2.25" } })
 

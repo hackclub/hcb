@@ -58,6 +58,7 @@ class CardGrant < ApplicationRecord
   include Freezable
   include Commentable
   include HasPaperTrailHelpers
+  include HasKeywordLock
 
   belongs_to :event
   has_one :ledger, -> { where(primary: true) }, inverse_of: :card_grant

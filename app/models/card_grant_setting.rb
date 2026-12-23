@@ -34,6 +34,8 @@ class CardGrantSetting < ApplicationRecord
 
   has_paper_trail
 
+  include HasKeywordLock
+
   belongs_to :event
   validates :event, uniqueness: true
   # Only checked when it changes, so that settings saved with an unusable link

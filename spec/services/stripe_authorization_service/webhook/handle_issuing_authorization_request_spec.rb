@@ -292,6 +292,47 @@ RSpec.describe StripeAuthorizationService::Webhook::HandleIssuingAuthorizationRe
         service = create_service(amount: 1000, stripe_card: card_grant.stripe_card)
         expect(service.run).to be(true)
       end
+
+      context "with a pattern that can't be used" do
+        it "declines and reports the error when a grant's pattern doesn't compile" do
+          card_grant = create(:card_grant, event:, amount_cents: 1000)
+          card_grant.update_columns(keyword_lock: "HCB[")
+          service = create_service(stripe_card: card_grant.stripe_card)
+
+          expect(Rails.error).to receive(:report).with(an_instance_of(RegexpError), handled: true, context: { card_grant_id: card_grant.id })
+          expect(service.run).to be(false)
+          expect(service.declined_reason).to eq("merchant_not_allowed")
+        end
+
+        it "declines when the organization's pattern doesn't compile" do
+          card_grant = create(:card_grant, event:, amount_cents: 1000)
+          event.card_grant_setting.update_columns(keyword_lock: "HCB[")
+          service = create_service(stripe_card: card_grant.stripe_card)
+
+          expect(service.run).to be(false)
+          expect(service.declined_reason).to eq("merchant_not_allowed")
+        end
+
+        it "declines and reports the error when matching times out" do
+          card_grant = create(:card_grant, event:, amount_cents: 1000, keyword_lock: "^(a+)+\\1$")
+          authorization = build(:stripe_authorization, card: { id: card_grant.stripe_card.stripe_id })
+          authorization[:merchant_data][:name] = "#{"a" * 40}!"
+          service = described_class.new(stripe_event: { data: { object: authorization } })
+
+          expect(Rails.error).to receive(:report).with(an_instance_of(Regexp::TimeoutError), handled: true, context: { card_grant_id: card_grant.id })
+          expect(service.run).to be(false)
+          expect(service.declined_reason).to eq("merchant_not_allowed")
+        end
+
+        it "still approves merchants and categories that are allowed" do
+          [{ merchant_lock: ["1234567890"] }, { category_lock: ["grocery_stores_supermarkets"] }].each do |lock|
+            card_grant = create(:card_grant, event:, amount_cents: 1000, **lock)
+            card_grant.update_columns(keyword_lock: "HCB[")
+
+            expect(create_service(stripe_card: card_grant.stripe_card).run).to be(true)
+          end
+        end
+      end
     end
 
     context "when category and merchant locked" do

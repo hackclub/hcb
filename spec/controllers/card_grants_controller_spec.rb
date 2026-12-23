@@ -574,6 +574,38 @@ RSpec.describe CardGrantsController do
     end
   end
 
+  describe "#update" do
+    it "explains why a merchant name lock was refused" do
+      manager = create(:user)
+      event = create(:event, :with_positive_balance, plan_type: Event::Plan::HackClubAffiliate)
+      create(:organizer_position, user: manager, event:)
+      card_grant = create(:card_grant, event:)
+      create_session(manager, verified: true)
+
+      patch(:update, params: { id: card_grant.hashid, card_grant: { keyword_lock: "HCB[" } })
+
+      expect(flash[:error]).to eq("Keyword lock must be a valid regular expression (premature end of char-class)")
+      expect(response).to redirect_to(card_grant_path(card_grant))
+      expect(card_grant.reload.keyword_lock).to be_nil
+    end
+  end
+
+  describe "#bulk_upload" do
+    it "explains which row's keyword_lock was refused" do
+      manager = create(:user)
+      event = create(:event, :with_positive_balance, plan_type: Event::Plan::HackClubAffiliate)
+      create(:organizer_position, user: manager, event:)
+      create_session(manager, verified: true)
+      csv = Rack::Test::UploadedFile.new(StringIO.new("email,amount_cents,keyword_lock\nalice@example.com,1000,HCB[\n"), "text/csv", original_filename: "grants.csv")
+
+      post(:bulk_upload, params: { event_id: event.friendly_id, csv_file: csv })
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(flash[:error]).to eq("Row 2: keyword_lock must be a valid regular expression (premature end of char-class)")
+      expect(event.card_grants).to be_empty
+    end
+  end
+
   describe "#create" do
     def card_grant_params
       {
