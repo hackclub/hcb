@@ -14,6 +14,18 @@ module AdminMcp
       "event_application" => ADDRESS_FIELDS.index_with(:show?),
       "tax_form"          => (ADDRESS_FIELDS + TIN_STATUS_FIELDS).index_with(:download?).merge(TIN_FIELDS.index_with(:show_masked_tin?)),
     }.freeze
+    DASHBOARD_ONLY = {
+      "ach_transfer"      => { "recipient_phone" => :view_recipient_details? },
+      "donation"          => { "donor_email" => :view_donor_details?, "payment_card_expiration" => :view_donor_details?, "payment_details" => :show? },
+      "event"             => { "bank_details" => :account_number? },
+      "event_application" => { "cosigner_email" => :show? },
+      "increase_check"    => { "recipient_address" => :view_processing_tools?, "recipient_email" => :view_processing_tools? },
+      "invoice"           => {
+        "sponsor_contact_email"   => :view_sponsor_details?, "sponsor_address" => :view_sponsor_details?,
+        "payment_card_expiration" => :view_sponsor_details?, "manual_payment_evidence" => :view_sponsor_details?,
+      },
+      "tax_form"          => { "tax_document" => :download? },
+    }.freeze
 
     module_function
 
@@ -44,11 +56,21 @@ module AdminMcp
         tax_identifier = record.is_a?(Tax::Form) && TIN_FIELDS.include?(field)
         fields[field] = Redactor.redact_sensitive(record:, field:, value: allowed && !tax_identifier ? value(record, field) : true, user_can_see: allowed)
       end
-      if record.is_a?(Event)
-        reason = context.authz.allowed_to?(:account_number?, record) ? "available_in_dashboard_only" : "not_authorized"
-        fields["bank_details"] = { "_hidden" => true, "reason" => reason }
+      DASHBOARD_ONLY.fetch(Records.type_for(record), {}).each do |field, rule|
+        fields[field] = dashboard_only(context.authz.allowed_to?(rule, record))
+      end
+      if record.is_a?(Receipt)
+        allowed = Records.readable?(record, context:)
+        %w[receipt_file receipt_text card_last_four].each { |field| fields[field] = dashboard_only(allowed) }
+      end
+      if record.is_a?(CardGrant) && (card = record.stripe_card)
+        fields["card_details"] = dashboard_only(card.user == context.effective_user && card.virtual?)
       end
       fields
+    end
+
+    def dashboard_only(allowed)
+      { "_hidden" => true, "reason" => allowed ? "available_in_dashboard_only" : "not_authorized" }
     end
 
     def value(record, field)

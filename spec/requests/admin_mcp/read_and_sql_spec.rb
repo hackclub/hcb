@@ -67,6 +67,7 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
 
     detail = run_tool("get_record", record_type: "disbursement", id: transfer.id)
     expect(detail).to include("url" => "http://www.example.com#{disbursement_path(transfer)}", "memo" => transfer.name)
+    expect(detail).to include("status_label" => transfer.state_text, "scheduled_on" => nil, "transfer_sides" => be_an(Array))
     expect(detail.fetch("_untrusted_content_fields")).to include("memo", "comments", "source_event")
     expect(detail.fetch("source_event")).to include(
       "description" => "Build robots", "balance_cents" => source.reload.balance_v2_cents, "recent_activity_count" => 1
@@ -96,6 +97,7 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     expect(detail.dig("event", "recent_activity").sole).to include("date" => be_present)
     expect(detail.fetch("comments").pluck("id")).to eq([comment.id])
     expect(detail.fetch("_hidden_fields").fetch("account_number")).to include("_hidden" => true, "reason" => "sensitive_data_requires_approval")
+    expect(detail.dig("_hidden_fields", "recipient_phone")).to eq("_hidden" => true, "reason" => "available_in_dashboard_only")
     expect(detail).not_to have_key("account_number")
     expect(detail).to include("hcb_code" => transfer.hcb_code, "ledger_item" => a_hash_including("id" => transfer.ledger_item.id), "receipts" => [])
     expect(detail.dig("history", "pending_transactions")).to include(a_hash_including("amount_cents" => -transfer.amount))
@@ -108,6 +110,7 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     expect(organization.dig("_hidden_fields", "bank_details")).to include("_hidden" => true)
     canonical = event.canonical_transactions.sole
     transaction = run_tool("get_record", record_type: "canonical_transaction", id: canonical.id)
+    expect(transaction).to include("display_name" => canonical.display_name, "receipts" => [], "hcb_code" => canonical.hcb_code)
     expect(transaction.dig("event", "recent_activity").sole).to include("date" => canonical.date.iso8601, "amount_cents" => 100_000)
     expect(organization.fetch("balance_history_summary").fetch("current")).to include(
       "date" => Date.current.iso8601, "balance_cents" => 100_000 - transfer.amount
@@ -164,6 +167,8 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
 
     expect(run_tool("get_record", record_type: "invoice", id: invoice.id)).to include(
       "item_description" => invoice.item_description, "due_date" => be_present, "_untrusted_content_fields" => include("item_description"),
+      "sponsor_name" => invoice.sponsor.name, "status_label" => invoice.state_text, "hcb_code" => invoice.hcb_code,
+      "_hidden_fields" => a_hash_including("sponsor_contact_email" => { "_hidden" => true, "reason" => "available_in_dashboard_only" }),
       "url" => "http://www.example.com#{invoice_path(invoice.slug)}"
     )
     session = create(:user_session, user:, expiration_at: 1.hour.from_now)
@@ -177,7 +182,9 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
       "funding_source" => "Community sponsorships", "_untrusted_content_fields" => include("accessibility_notes", "funding_source")
     )
     expect(run_tool("get_record", record_type: "receipt", id: receipt_id)).to include(
-      "suggested_memo" => "Soldering supplies", "_untrusted_content_fields" => include("suggested_memo")
+      "suggested_memo" => "Soldering supplies", "_untrusted_content_fields" => include("suggested_memo"),
+      "attachment_size_bytes" => nil, "data_extracted" => false,
+      "_hidden_fields" => a_hash_including("receipt_file" => { "_hidden" => true, "reason" => "available_in_dashboard_only" })
     )
     expect(run_tool("get_record", record_type: "check", id: check_id)).to include(
       "payee_name" => "Workshop supplier", "payment_for" => "Workshop materials", "event" => nil,
@@ -191,6 +198,18 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     expect(tool("get_record", record_type: "receipt", id: receipt_id)).to include("isError" => true)
     connection.update!(scoped_records: { contract_ids: [] })
     expect(tool("get_record", record_type: "contract", id: contract.id)).to include("isError" => true)
+  end
+
+  it "does not expose staff-only dashboard details while pretending not to be staff" do
+    application = create(:event_application, user:, airtable_record_id: "rec-private", airtable_status: "Documents sent")
+    expect(run_tool("get_record", record_type: "event_application", id: application.id)).to include(
+      "airtable_record_id" => "rec-private", "airtable_status" => "Documents sent"
+    )
+
+    connection.update!(pretend_is_not_admin: true)
+    detail = run_tool("get_record", record_type: "event_application", id: application.id)
+    expect(detail.keys).not_to include("airtable_record_id", "airtable_status")
+    expect(detail.dig("_hidden_fields", "cosigner_email")).to include("_hidden" => true)
   end
 
   it "reserves triage space for reimbursements, applications, and outstanding checks" do
@@ -456,6 +475,48 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     SQL
     expect(data).to include("columns" => ["new_name"], "rows" => [], "_untrusted_content_columns" => ["new_name"])
     expect(tool("query_sql", sql: "SELECT public.jsonb_typeof(object_changes) FROM versions")).to include("isError" => true)
+  end
+
+  it "merges content labels by output position for each allowed set operation" do
+    %w[UNION UNION\ ALL INTERSECT EXCEPT].each do |operator|
+      data = run_tool("query_sql", sql: <<~SQL)
+        SELECT description AS first_label, 'static'::text AS second_label, id AS number FROM events
+        #{operator}
+        SELECT 'static', name, id FROM events
+      SQL
+      expect(data).to include("columns" => %w[first_label second_label number], "_untrusted_content_columns" => %w[first_label second_label])
+    end
+  end
+
+  it "labels string expressions but not predicate-only references" do
+    data = run_tool("query_sql", sql: <<~SQL)
+      SELECT CASE WHEN id > 0 THEN COALESCE(NULLIF(name, ''), description) || '!' ELSE 'static' END AS label,
+             CONCAT(LEFT(TRIM(name), 3), RIGHT(REPLACE(name, 'a', 'b'), 3), SUBSTRING(name FROM 2)) AS formatted,
+             CASE WHEN name = 'Workshop' THEN id ELSE 0 END AS number,
+             (name IS NOT NULL) AS present
+      FROM events LIMIT 5
+    SQL
+    expect(data.fetch("_untrusted_content_columns")).to eq(%w[label formatted])
+  end
+
+  it "distinguishes aggregates carrying text from numeric results" do
+    data = run_tool("query_sql", sql: <<~SQL)
+      SELECT STRING_AGG(name, ', ' ORDER BY id) AS names, MAX(name) AS last_name,
+             ARRAY_AGG(name) AS name_array, JSON_AGG(name) AS name_json, JSONB_AGG(name) AS name_jsonb,
+             COUNT(name) AS total, AVG(id) AS average, SUM(id) AS sum, MAX(created_at) AS latest
+      FROM events
+    SQL
+    expect(data.fetch("_untrusted_content_columns")).to eq(%w[names last_name name_array name_json name_jsonb])
+    expect(tool("query_sql", sql: "SELECT public.string_agg(name, ', ') FROM events")).to include("isError" => true)
+  end
+
+  it "resolves implicit names through nested derived tables and chained CTEs" do
+    data = run_tool("query_sql", sql: <<~SQL)
+      WITH first AS (SELECT coalesce(name, 'static'), id FROM events),
+           second AS (SELECT coalesce AS label, id FROM (SELECT * FROM (SELECT * FROM first) inner_query) outer_query)
+      SELECT (SELECT label) AS scalar_label, id FROM second
+    SQL
+    expect(data).to include("columns" => %w[scalar_label id], "_untrusted_content_columns" => ["scalar_label"])
   end
 
   it "supports correlated scalar subqueries and labels untrusted scalar results" do

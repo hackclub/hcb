@@ -300,6 +300,24 @@ The complete independent Iteration 5 grade against `df0ad69ea` was **25/32 at A*
 - For local grading, use the supply lab's saved check recipient, the pending grant, and the distinct Workspace domain ending in `-verify.example.org`. Bypass card phone verification for the synthetic owner before activating the grant. The seeded Wise transfer starts approved; supply synthetic numeric transfer and UUID-shaped recipient references. Set `confirmed_manually_sent: false` on the demo PayPal target; non-demo records require true. Seed is repeatable, not a reset of already exercised actions.
 - The combined 6D–6F commit includes the A6 review fixes, local demo transitions, final action inventory, curated JSONB history, scoped SQL content labels, and reported dashboard read fields. It does not include blanket dashboard field parity, batch reads, or a live-provider regrade.
 
+### Iteration 7 — Dashboard and SQL provenance audit
+
+The dashboard parity rule was not closed at `5cd4f9c30`. A record detail read covered a curated projection, while several detail routes redirected to a ledger/HCB-code page with type-specific partials. Other records use admin tabs, embedded provider pages, or associated records with their own policies. A database-attribute sweep would miss computed display values and bypass those access checks.
+
+| Record surface inspected | Findings and changes |
+| --- | --- |
+| Organization home and heading | Added staff-only service level. The earlier activity, cash-flow, and bank marker remain; lazy-loaded tabs and settings are not represented by the home projection. |
+| ACH and both outbound check types, linked-object panels | Added lifecycle labels and check date metadata; contact details outside the approved retrieval workflow are explicitly dashboard-only. Associated payment and provider actions are not represented as record fields. |
+| Disbursement detail and canonical transaction detail | Added display status, scheduled date, and authorized transfer-side links for disbursements; transaction display name, code, fee-payment flag, and authorized receipt summaries. |
+| Card grant detail, issued-card panel and spending controls | Added grant status/date and visible freeze attribution; card credentials stay out of MCP. |
+| Reimbursement report detail | Added the report cap and display status. Expense attachments, nested payout details, and separate approval/history panels were not exhaustively compared. |
+| Donation and invoice linked-object panels | Added donor display name with the dashboard anonymity policy, donation state and receipt amount, invoice sponsor/display status and lifecycle metadata. Donor/sponsor contact, payment-card details, and manual payment attachments remain dashboard-only. |
+| User admin detail and configuration | Added staff-visible public ID and account lock attribution, and policy-gated balance/phone-verification options. Lazy-loaded account activity tables were not audited row by row. |
+| Application submission and summary | Added lifecycle dates, display state, teen-led indicator, and staff-only Airtable ID/status. Co-signer email remains dashboard-only. |
+| Receipt details, contract summary and tax-form view | Added receipt upload and extraction metadata, contract agreement/void metadata, and tax-form source/sent date. Receipt payloads, tax documents, and signing links are not serialized. |
+
+SQL already combined set branches by column position and traversed derived tables, ordered CTEs and scalar results. The audit added request coverage for those paths and found gaps in permitted string transforms/aggregates, implicit expression names through nested scopes, and false labels from predicate-only references. Reporting SQL now preserves content provenance through CASE result arms, concatenation, and content-valued aggregates while leaving predicates, counts and numeric results unlabeled. Tests cover UNION, UNION ALL, INTERSECT, EXCEPT, nested derived tables, chained CTEs, and scalar results. These changes preserve the existing curated relation projections, read-only transaction, and function/operator allowlists; they do not claim coverage of PostgreSQL syntax the reader rejects.
+
 ## How to Run & Test
 
 From the repository root with the usual HCB local services and dependencies running:

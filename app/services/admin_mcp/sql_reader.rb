@@ -57,9 +57,12 @@ module AdminMcp
       RawStmt Node String Integer Float Boolean A_Const A_Star Alias BoolExpr BooleanTest CaseExpr CaseWhen
       CoalesceExpr JoinExpr List NullTest RangeSubselect ResTarget RowExpr SQLValueFunction WithClause CommonTableExpr
     ].freeze
-    FUNCTIONS = %w[abs avg count date_part date_trunc extract greatest jsonb_typeof least lower max min now nullif round sum upper].freeze
-    NON_CONTENT_FUNCTIONS = %w[avg count jsonb_typeof sum].freeze
-    OPERATORS = %w[= <> != < <= > >= + - * / % ~~ !~~ ~~* !~~* -> ->>].freeze
+    FUNCTIONS = %w[
+      abs array_agg avg btrim concat count date_part date_trunc extract greatest json_agg jsonb_agg jsonb_typeof
+      least left lower ltrim max min now nullif replace right round rtrim string_agg substring sum upper
+    ].freeze
+    NON_CONTENT_FUNCTIONS = %w[abs avg count date_part date_trunc extract jsonb_typeof now round sum].freeze
+    OPERATORS = %w[= <> != < <= > >= + - * / % ~~ !~~ ~~* !~~* -> ->> ||].freeze
     SAFE_TYPES = %w[bool date float4 float8 int2 int4 int8 numeric text timestamp timestamptz varchar].freeze
 
     module_function
@@ -183,6 +186,9 @@ module AdminMcp
       when :column_ref then node.column_ref.fields.last.string&.sval
       when :func_call then node.func_call.funcname.last.string.sval
       when :type_cast then expression_name(node.type_cast.arg)
+      when :case_expr then "case"
+      when :coalesce_expr then "coalesce"
+      when :a_expr then "nullif" if node.a_expr.kind == :AEXPR_NULLIF
       else nil
       end
     end
@@ -203,6 +209,19 @@ module AdminMcp
       when PgQuery::FuncCall
         !NON_CONTENT_FUNCTIONS.include?(builtin_name(expression.funcname)) &&
           expression.args.any? { |argument| untrusted_expression?(argument, ctes, scopes) }
+      when PgQuery::CaseExpr
+        untrusted_expression?(expression.defresult, ctes, scopes) ||
+          expression.args.any? { |branch| untrusted_expression?(branch.case_when.result, ctes, scopes) }
+      when PgQuery::BoolExpr, PgQuery::BooleanTest, PgQuery::NullTest
+        false
+      when PgQuery::A_Expr
+        operator = expression.name.first&.string&.sval
+        if expression.kind == :AEXPR_NULLIF || %w[-> ->>].include?(operator)
+          untrusted_expression?(expression.lexpr, ctes, scopes)
+        else
+          expression.kind == :AEXPR_OP && operator == "||" &&
+            [expression.lexpr, expression.rexpr].any? { |argument| untrusted_expression?(argument, ctes, scopes) }
+        end
       when Google::Protobuf::RepeatedField
         expression.any? { |value| untrusted_expression?(value, ctes, scopes) }
       else
