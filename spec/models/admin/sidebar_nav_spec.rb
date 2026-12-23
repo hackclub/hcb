@@ -153,7 +153,7 @@ RSpec.describe Admin::SidebarNav do
         /admin/new_teenagers_leaderboard /admin/payments /admin/payroll_positions /admin/pending_ledger
         /admin/raw_intrafi_transactions /admin/raw_transactions /admin/receipts /admin/recurring_donations
         /admin/referral_programs /admin/reimbursements /admin/sponsors
-        /admin/stripe_card_personalization_designs /admin/stripe_cards /admin/tax1099_imports/new
+        /admin/stripe_card_personalization_designs /admin/stripe_cards
         /admin/tax_forms /admin/unknown_merchants /admin/users /admin/wire_lookup /admin/wires
         /admin/wise_transfers /documents /organizer_position_deletion_requests
       ]

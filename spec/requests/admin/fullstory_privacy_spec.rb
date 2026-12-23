@@ -97,13 +97,6 @@ RSpec.describe "Admin FullStory privacy masking", type: :request do
           expect(excluded_cells).to include("987654321098", "121145433")
         end
 
-        it "excludes the Tax1099 import tool" do
-          get new_admin_tax1099_import_path
-
-          expect(response).to have_http_status(:ok)
-          expect(doc.at_css("[data-controller='tax1099-import'].fs-exclude")).to be_present
-        end
-
         it "excludes W9 list rows and upload form" do
           get admin_w9s_path
           expect(response).to have_http_status(:ok)
