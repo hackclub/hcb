@@ -47,9 +47,9 @@ RSpec.describe Tax::FormsController do
     end
 
     context "for a managed legal entity" do
-      let(:user) { create(:user) }
-      let(:event) { create(:event) }
-      let(:managed) { create(:legal_entity, :person, managing_event: event) }
+      let_it_be(:user) { create(:user) }
+      let_it_be(:event) { create(:event) }
+      let_it_be(:managed) { create(:legal_entity, :person, managing_event: event) }
       let!(:payee) { create(:payee, event:, legal_entity: managed, email: user.email) }
 
       before do
@@ -88,9 +88,9 @@ RSpec.describe Tax::FormsController do
       end
 
       context "when a co-owner of the business is paid through it too" do
-        let(:co_owner) { create(:user) }
-        let(:business) { create(:legal_entity, :business, name: "Acme", users: [user, co_owner]) }
-        let(:co_owner_managed) { create(:legal_entity, :business, managing_event: event) }
+        let_it_be(:co_owner) { create(:user) }
+        let_it_be(:business) { create(:legal_entity, :business, name: "Acme", users: [user, co_owner]) }
+        let_it_be(:co_owner_managed) { create(:legal_entity, :business, managing_event: event) }
         let!(:co_owner_payee) { create(:payee, event:, legal_entity: co_owner_managed, email: co_owner.email) }
         let(:form) { create(:tax_form, :completed, legal_entity: business, external_service: :manual) }
 

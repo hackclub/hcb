@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe BreakdownEngine::Tags do
-  let(:event) { create(:event) }
+  let_it_be(:event) { create(:event) }
   let(:tag) { event.tags.create!(label: "Snacks", emoji: "🍕", color: "muted") }
 
   def tag_transaction(date:, amount_cents: -10_00, ledger: event.ledger)
