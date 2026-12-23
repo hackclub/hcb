@@ -13,6 +13,11 @@ class Event
 
     layout "apply"
 
+    after_action only: [:new, :apply] do
+      # Allow indexing the public start page, and following /apply to it
+      response.delete_header("X-Robots-Tag")
+    end
+
     def index
       skip_verify_authorized!
 
