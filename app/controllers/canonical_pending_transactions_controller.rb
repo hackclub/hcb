@@ -36,7 +36,7 @@ class CanonicalPendingTransactionsController < ApplicationController
 
     Repayment::Chain.set_category!(@canonical_pending_transaction, slug:)
 
-    message = "Transaction category was successfully updated."
+    message = "Transaction category updated."
 
     respond_to do |format|
       format.turbo_stream do

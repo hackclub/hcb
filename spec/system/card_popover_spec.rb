@@ -35,11 +35,7 @@ RSpec.describe "Card popovers", type: :system do
 
     # Clicking a transaction used to close and reopen the popover, and the
     # close handler emptied the body it had just been filled with.
-    #
-    # Dispatched from script rather than with the mouse: hovering the row
-    # reveals its "Add tag" button, and in the narrow card popover that can
-    # squeeze the memo link to nothing, so a mouse click lands on the button.
-    find("#{popover} [data-popover-frame-id='#{item.public_id}']").execute_script("this.click()")
+    find("#{popover} [data-popover-frame-id='#{item.public_id}']").click
 
     expect(page).to have_css("#{popover} turbo-frame##{item.public_id}[complete]")
     expect(page).to have_no_css(card_frame)
@@ -50,5 +46,20 @@ RSpec.describe "Card popovers", type: :system do
     expect(page).to have_css("#{card_frame}[complete]")
     expect(page).to have_no_css("#{popover} turbo-frame##{item.public_id}")
     expect(page).to have_current_path(event_cards_overview_path(event, popover: stripe_card_path(card)))
+  end
+
+  it "shows the mobile ledger in the popover and the full one on the card's page" do
+    find("[data-popover-frame-id='stripe_card_#{card.public_id}']").click
+
+    within("#{card_frame}[complete]") do
+      expect(page).to have_css("th", text: "Memo")
+      expect(page).to have_no_css("th", text: "Date")
+      expect(page).to have_css(".transaction__memo time")
+    end
+
+    visit stripe_card_path(card)
+
+    expect(page).to have_css("th", text: "Date")
+    expect(page).to have_no_css(".transaction__memo time")
   end
 end

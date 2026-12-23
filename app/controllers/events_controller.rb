@@ -369,7 +369,7 @@ class EventsController < ApplicationController
     merchant_lock << params[:merchant]
     @event.card_grant_setting.save!
 
-    flash[:success] = "Merchant successfully permitted."
+    flash[:success] = "Merchant permitted."
     redirect_back fallback_location: edit_event_path(@event.slug, tab: "card_grants")
   end
 
@@ -415,12 +415,12 @@ class EventsController < ApplicationController
           ).create
 
           flash[:success] = {
-            text: "Organization successfully updated.",
+            text: "Organization updated.",
             link: edit_announcement_path(announcement),
             link_text: "Create an announcement for your new mission!"
           }
         else
-          flash[:success] = "Organization successfully updated."
+          flash[:success] = "Organization updated."
         end
 
         if params[:event][:tab].present?
@@ -449,7 +449,7 @@ class EventsController < ApplicationController
     authorize! @event
 
     @event.destroy
-    flash[:success] = "Organization successfully deleted."
+    flash[:success] = "Organization deleted."
     redirect_to root_path
   end
 
@@ -1318,7 +1318,7 @@ class EventsController < ApplicationController
     end
 
     if @event.update(event_params.except(:files, :plan).merge({ demo_mode: false }))
-      flash[:success] = "Organization successfully activated."
+      flash[:success] = "Organization activated."
       redirect_to event_path(@event)
       @event.set_airtable_status("Onboarded")
     else
