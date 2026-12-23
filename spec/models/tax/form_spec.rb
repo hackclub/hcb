@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe Tax::Form, type: :model do
-  let(:legal_entity) { create(:legal_entity, :person) }
+  let_it_be(:legal_entity) { create(:legal_entity, :person) }
 
   def w9_submission(tin: "123456789", tin_type: "SSN")
     {
@@ -25,7 +25,7 @@ RSpec.describe Tax::Form, type: :model do
   end
 
   describe "#import_taxbandits_data" do
-    let(:form) { create(:tax_form, :sent, legal_entity:) }
+    let_it_be(:form) { create(:tax_form, :sent, legal_entity:) }
 
     before do
       allow(TaxbanditsService).to receive(:get_submission).and_return(w9_submission)
@@ -151,7 +151,7 @@ RSpec.describe Tax::Form, type: :model do
   end
 
   describe "a manually entered form" do
-    let(:form) { create(:tax_form, :manual, :sent, legal_entity:) }
+    let_it_be(:form) { create(:tax_form, :manual, :sent, legal_entity:) }
 
     it "never contacts TaxBandits to sync" do
       expect(TaxbanditsService).not_to receive(:get_status)
@@ -175,7 +175,7 @@ RSpec.describe Tax::Form, type: :model do
   end
 
   describe "#masked_tin" do
-    let(:form) { create(:tax_form, :completed, legal_entity:) }
+    let_it_be(:form) { create(:tax_form, :completed, legal_entity:) }
 
     it "returns the mask TaxBandits already applied" do
       allow(TaxbanditsService).to receive(:get_list_entry).and_return({ "TIN" => "XXXXX6789" })
@@ -199,7 +199,7 @@ RSpec.describe Tax::Form, type: :model do
   end
 
   describe "#pdf_content" do
-    let(:form) { create(:tax_form, :completed, legal_entity:) }
+    let_it_be(:form) { create(:tax_form, :completed, legal_entity:) }
 
     def stub_pdf(pdf, submission: w9_submission)
       submission[submission["FormType"]]["PdfUrl"] = "https://bucket.s3.amazonaws.com/forms/form.pdf"
@@ -236,7 +236,7 @@ RSpec.describe Tax::Form, type: :model do
     end
   end
   describe "tin_verified" do
-    let(:form) { create(:tax_form, :sent) }
+    let_it_be(:form) { create(:tax_form, :sent) }
 
     it "follows a successful TaxBandits TIN match" do
       form.update!(taxbandits_tin_matching_status: :success)
@@ -264,8 +264,8 @@ RSpec.describe Tax::Form, type: :model do
   end
 
   describe "which legal entities can hold a form" do
-    let(:event) { create(:event) }
-    let(:managed) { create(:legal_entity, :person, managing_event: event) }
+    let_it_be(:event) { create(:event) }
+    let_it_be(:managed) { create(:legal_entity, :person, managing_event: event) }
 
     it "can't start a payee's form on a managed legal entity" do
       form = build(:tax_form, legal_entity: managed)

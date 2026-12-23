@@ -28,7 +28,10 @@ class WiseTransfersController < ApplicationController
 
     authorize! @wise_transfer
 
-    if @wise_transfer.amount_cents > SudoModeHandler::THRESHOLD_CENTS
+    # The threshold is in USD. If we can't get an exchange rate, require sudo mode.
+    above_sudo_threshold = Rails.error.handle(fallback: -> { true }) { @wise_transfer.estimated_usd_amount_cents > SudoModeHandler::THRESHOLD_CENTS }
+
+    if above_sudo_threshold
       return unless enforce_sudo_mode # rubocop:disable Style/SoleNestedConditional
     end
 

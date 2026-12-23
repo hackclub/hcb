@@ -4,7 +4,7 @@ require "rails_helper"
 
 RSpec.describe PendingTransactionEngine::PendingTransaction::All do
   describe "#run with missing_receipts" do
-    let(:event) { create(:event) }
+    let_it_be(:event) { create(:event) }
 
     def pending_expense
       cpt = create(:canonical_pending_transaction, amount_cents: -1000)

@@ -13,8 +13,8 @@ RSpec.describe OrganizerPositionInvite::RequestsController, type: :controller do
   include SessionSupport
 
   describe "POST #approve" do
-    let(:event) { create(:event) }
-    let(:manager) do
+    let_it_be(:event) { create(:event) }
+    let_it_be(:manager) do
       m = create(:user, verified: true)
       create(:organizer_position, user: m, event:, role: :manager)
       m
@@ -26,7 +26,7 @@ RSpec.describe OrganizerPositionInvite::RequestsController, type: :controller do
     end
 
     context "when the requester is verified" do
-      let(:requester) { create(:user, verified: true, email: "verified-#{SecureRandom.hex(2)}@example.invalid") }
+      let_it_be(:requester) { create(:user, verified: true, email: "verified-#{SecureRandom.hex(2)}@example.invalid") }
 
       it "approves the request and auto-accepts the OPI (existing behavior)" do
         request_record = build_request_for(requester:)
@@ -42,7 +42,7 @@ RSpec.describe OrganizerPositionInvite::RequestsController, type: :controller do
     end
 
     context "when the requester is unverified" do
-      let(:requester) { create(:user, verified: false, email: "unverified-#{SecureRandom.hex(2)}@example.invalid") }
+      let_it_be(:requester) { create(:user, verified: false, email: "unverified-#{SecureRandom.hex(2)}@example.invalid") }
 
       it "approves the request, creates an OPI, but does NOT auto-accept it" do
         request_record = build_request_for(requester:)

@@ -7,7 +7,7 @@ require "rails_helper"
 # open, several open at once, odd triggers, menus inside modals, focus and
 # scrolling.
 RSpec.describe "Modal edge cases", type: :system do
-  let(:user) { create(:user, phone_number: "+18556254225") }
+  let_it_be(:user) { create(:user, phone_number: "+18556254225") }
 
   def press_escape = page.driver.browser.keyboard.type(:escape)
   def press_tab = page.driver.browser.keyboard.type(:tab)
@@ -24,8 +24,11 @@ RSpec.describe "Modal edge cases", type: :system do
   # Settled, after any animation and the `close` event a task later
   def settled(script) = evaluate_async_script("setTimeout(() => arguments[0](#{script}), 400)")
 
-  before do
+  before_all do
     create(:event, organizers: [user])
+  end
+
+  before do
     sign_in(user)
     visit my_reimbursements_path
     expect(page).to have_css("[data-modal=create_reimbursement_report]", text: "Start report")
