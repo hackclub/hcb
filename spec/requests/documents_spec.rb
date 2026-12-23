@@ -6,7 +6,7 @@ RSpec.describe "Documents", type: :request do
   include ActionView::RecordIdentifier
 
   describe "GET /documents/:id for a shared document in the admin popover" do
-    let(:admin) { create(:user, :make_admin) }
+    let_it_be(:admin) { create(:user, :make_admin) }
     let(:document) do
       Document.create!(name: "Fiscal sponsorship agreement", user: admin,
                        file: Rack::Test::UploadedFile.new(Rails.root.join("spec/fixtures/files/receipt.png"), "image/png"))
@@ -110,8 +110,8 @@ RSpec.describe "Documents", type: :request do
   end
 
   describe "letter previews" do
-    let(:admin) { create(:user, :make_admin) }
-    let(:event) { create(:event) }
+    let_it_be(:admin) { create(:user, :make_admin) }
+    let_it_be(:event) { create(:event) }
 
     before do
       session = create(:user_session, user: admin, verified: true, expiration_at: 1.hour.from_now)

@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "GET /admin/wire_lookup", type: :request do
-  let(:auditor) { create(:user, :make_auditor) }
+  let_it_be(:auditor) { create(:user, :make_auditor) }
 
   before do
     auditor_session = create(:user_session, user: auditor, verified: true, expiration_at: 1.hour.from_now)

@@ -44,7 +44,7 @@ RSpec.describe Login do
   end
 
   describe "user_session validations" do
-    let(:user) { create(:user, verified: true) }
+    let_it_be(:user) { create(:user, verified: true) }
     let(:verified_session) do
       User::Session.create!(
         user:,

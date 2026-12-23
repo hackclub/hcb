@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe GSuiteService::Update, type: :model do
-  let(:g_suite) { create(:g_suite, verification_key: "original_key") }
+  let_it_be(:g_suite) { create(:g_suite, verification_key: "original_key") }
 
   context "when nothing changes" do
     let(:service) {
@@ -56,7 +56,7 @@ RSpec.describe GSuiteService::Update, type: :model do
     end
 
     context "when g_suite has created_by" do
-      let(:user) { create(:user) }
+      let_it_be(:user) { create(:user) }
 
       before do
         g_suite.created_by = user

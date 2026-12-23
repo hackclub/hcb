@@ -8,9 +8,9 @@ RSpec.describe Api::V4::CommentsController do
   describe "#index" do
     render_views
 
-    let(:hcb_code) { create(:hcb_code) }
+    let_it_be(:hcb_code) { create(:hcb_code) }
     let!(:comment)       { create(:comment, commentable: hcb_code) }
-    let!(:admin_comment) { create(:comment, commentable: hcb_code, admin_only: true) }
+    let_it_be(:admin_comment) { create(:comment, commentable: hcb_code, admin_only: true) }
 
     def get_index(viewer:, scopes:)
       token = create(:api_token, user: viewer, scopes:)
@@ -75,7 +75,7 @@ RSpec.describe Api::V4::CommentsController do
   end
 
   describe "#create" do
-    let(:hcb_code) { create(:hcb_code) }
+    let_it_be(:hcb_code) { create(:hcb_code) }
 
     def post_admin_comment(viewer:, scopes:)
       token = create(:api_token, user: viewer, scopes:)
@@ -115,9 +115,9 @@ RSpec.describe Api::V4::CommentsController do
   end
 
   describe "#destroy" do
-    let(:event) { create(:event) }
-    let(:hcb_code) { create(:canonical_pending_transaction, event:).local_hcb_code }
-    let(:author) { create(:user) }
+    let_it_be(:event) { create(:event) }
+    let_it_be(:hcb_code) { create(:canonical_pending_transaction, event:).local_hcb_code }
+    let_it_be(:author) { create(:user) }
     let!(:comment) { create(:comment, commentable: hcb_code, user: author) }
 
     before { create(:organizer_position, user: author, event:) }
@@ -163,8 +163,8 @@ RSpec.describe Api::V4::CommentsController do
   describe "#update", versioning: true do
     render_views
 
-    let(:event) { create(:event) }
-    let(:hcb_code) { create(:disbursement, source_event: event).outgoing_disbursement.local_hcb_code }
+    let_it_be(:event) { create(:event) }
+    let_it_be(:hcb_code) { create(:disbursement, source_event: event).outgoing_disbursement.local_hcb_code }
     let(:comment) { create(:comment, commentable: hcb_code, user:, content: "Original content", admin_only: false) }
 
     def authenticate_as(user, scopes: nil)
@@ -177,7 +177,7 @@ RSpec.describe Api::V4::CommentsController do
     end
 
     context "as an admin with admin:comments:read and admin:comments:write" do
-      let(:user) { create(:user, access_level: :admin) }
+      let_it_be(:user) { create(:user, access_level: :admin) }
 
       before { authenticate_as(user, scopes: "admin:comments:read admin:comments:write") }
 
@@ -266,10 +266,13 @@ RSpec.describe Api::V4::CommentsController do
     end
 
     context "as an organizer who is not an auditor" do
-      let(:user) { create(:user) }
+      let_it_be(:user) { create(:user) }
+
+      before_all do
+        create(:organizer_position, user:, event:)
+      end
 
       before do
-        create(:organizer_position, user:, event:)
         authenticate_as(user)
       end
 
@@ -331,7 +334,7 @@ RSpec.describe Api::V4::CommentsController do
     end
 
     context "as an auditor whose token only carries admin:read" do
-      let(:user) { create(:user, :make_auditor) }
+      let_it_be(:user) { create(:user, :make_auditor) }
 
       before { authenticate_as(user, scopes: "admin:read") }
 
@@ -350,10 +353,13 @@ RSpec.describe Api::V4::CommentsController do
     end
 
     context "when a file is passed" do
-      let(:user) { create(:user) }
+      let_it_be(:user) { create(:user) }
+
+      before_all do
+        create(:organizer_position, user:, event:)
+      end
 
       before do
-        create(:organizer_position, user:, event:)
         authenticate_as(user)
       end
 
@@ -371,7 +377,7 @@ RSpec.describe Api::V4::CommentsController do
     end
 
     context "when the comment belongs to someone else" do
-      let(:user) { create(:user) }
+      let_it_be(:user) { create(:user) }
 
       before do
         create(:organizer_position, user:, event:)

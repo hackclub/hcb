@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe User::ReceiptBin do
-  let(:user) { create(:user) }
+  let_it_be(:user) { create(:user) }
 
   def create_receipt_in_bin
     receipt = Receipt.new(user:, upload_method: :api)
