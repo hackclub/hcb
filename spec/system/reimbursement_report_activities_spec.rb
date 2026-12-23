@@ -46,7 +46,7 @@ RSpec.describe "Reimbursement report activities", type: :system do
 
       expect(page).to have_text("You submitted Stickers for reimbursement from Hack The Seas")
       expect(page).to have_text("Morgan Manager approved your report Pizza on Hack The Seas")
-      expect(page).to have_text("Your reimbursement for Snacks on Hack The Seas was sent")
+      expect(page).to have_text("You were reimbursed for Snacks on Hack The Seas")
       expect(page).to have_text("Morgan Manager rejected your report Tape on Hack The Seas")
       expect(page).to have_text("Morgan Manager reversed your failed reimbursement for Batteries, so the money went back to Hack The Seas")
     end
@@ -57,7 +57,7 @@ RSpec.describe "Reimbursement report activities", type: :system do
 
       expect(page).to have_text("Riley Reimburse submitted Stickers for reimbursement from Hack The Seas")
       expect(page).to have_text("You approved Riley Reimburse's report Pizza on Hack The Seas")
-      expect(page).to have_text("Riley Reimburse's reimbursement for Snacks on Hack The Seas was sent")
+      expect(page).to have_text("Riley Reimburse was reimbursed for Snacks on Hack The Seas")
       expect(page).to have_text("You rejected Riley Reimburse's report Tape on Hack The Seas")
       expect(page).to have_text("You reversed Riley Reimburse's failed reimbursement for Batteries, so the money went back to Hack The Seas")
     end
