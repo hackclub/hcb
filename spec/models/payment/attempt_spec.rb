@@ -3,7 +3,9 @@
 require "rails_helper"
 
 RSpec.describe Payment::Attempt, type: :model do
-  subject(:attempt) { build(:payment_attempt) }
+  # A saved payment: Payment validates on create that its org (through the
+  # payee) isn't frozen, which needs the payee saved first.
+  subject(:attempt) { build(:payment_attempt, payment: create(:payment)) }
 
   describe "#other_attempts_failed validation" do
     let_it_be(:payment) { create(:payment) }
@@ -123,7 +125,7 @@ RSpec.describe Payment::Attempt, type: :model do
       end
 
       context "when a Wise transfer cost more than the payment amount" do
-        subject(:attempt) { build(:payment_attempt, :wise) }
+        subject(:attempt) { build(:payment_attempt, :wise, payment: create(:payment)) }
 
         let(:payout) { WiseTransfer.new(usd_amount_cents: attempt.payment.amount_cents + 5_00) }
 

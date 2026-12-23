@@ -3,7 +3,9 @@
 require "rails_helper"
 
 RSpec.describe UserService::ExchangeLoginCodeForUser, type: :model do
-  let_it_be(:login_code) { create(:login_code) }
+  # A plain let, not let_it_be: only the instance that generated the code
+  # holds the plaintext `code`, and let_it_be finds the record again.
+  let(:login_code) { create(:login_code) }
   let(:user) { login_code.user }
 
   let(:service) {
