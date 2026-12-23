@@ -61,6 +61,30 @@ RSpec.describe "Event::ApplicationsController", type: :request do
     end
   end
 
+  describe "budget labels" do
+    it "points at the budget and committed amount inputs on the project info and edit pages" do
+      application = create(:event_application, teen_led: false)
+      admin = create(:user, :make_admin)
+
+      [
+        [application.user, project_info_application_path(application)],
+        [admin, edit_application_path(application)]
+      ].each do |user, path|
+        session = create(:user_session, user:, verified: true, expiration_at: 1.hour.from_now)
+        allow_any_instance_of(SessionsHelper).to receive(:find_current_session).and_return(session)
+
+        get path
+
+        expect(response).to have_http_status(:ok)
+        page = Nokogiri::HTML(response.body)
+        expect(page.at_css("label[for='annual_budget_field']").text.squish).to eq("Annual budget *")
+        expect(page.at_css("input#annual_budget_field")).to be_present
+        expect(page.at_css("label[for='committed_amount_field']").text.squish).to eq("Committed amount *")
+        expect(page.at_css("input#committed_amount_field")).to be_present
+      end
+    end
+  end
+
   describe "GET /applications/:id" do
     it "resumes a draft with the saved choice and returns to the same project's details" do
       application = create(:event_application, teen_led: true)

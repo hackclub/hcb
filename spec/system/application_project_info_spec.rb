@@ -41,6 +41,11 @@ RSpec.describe "Application project info page", type: :system do
       expect(description_field.evaluate_script("this.validationMessage")).to eq("")
     end
 
+    it "labels the budget and committed amount inputs" do
+      expect(page).to have_field("Annual budget")
+      expect(page).to have_field("Committed amount", with: "500.00")
+    end
+
     it "asks for the funding source only while the committed amount is above zero" do
       expect(find_field("committed_amount_field").value).to eq("500.00")
       expect(page).to have_css("#event_application_funding_source[required]")
