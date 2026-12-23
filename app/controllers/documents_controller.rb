@@ -5,94 +5,118 @@ class DocumentsController < ApplicationController
 
   before_action :set_event, only: [:index, :new, :fiscal_sponsorship_letter, :verification_letter], if: -> { params[:id] || params[:event_id] }
   before_action :set_document, except: [:common_index, :index, :new, :create, :fiscal_sponsorship_letter, :verification_letter]
-  skip_after_action :verify_authorized, only: [:index]
+  skip_verify_authorized only: [:index]
 
   def common_index
-    authorize @active_documents = Document.common.active
-    authorize @archived_documents = Document.common.archived
+    authorize! @active_documents = Document.common.active
+    authorize! @archived_documents = Document.common.archived
+
+    # With the admin redesign, this renders inside the admin shell (it's in the
+    # admin nav, and only auditors can see it).
+    render_in_admin_shell if Admin::SidebarLayout.enabled_for?(current_user)
   end
 
   def index
-    @active_documents = @event.documents.includes(:user).active.order(created_at: :desc)
-    @active_common_documents = Document.common.active.order(created_at: :desc)
-    @archived_documents = @event.documents.includes(:user).archived.order(created_at: :desc)
-    @archived_common_documents = Document.common.archived.order(created_at: :desc)
+    @active_documents = @event.documents.with_attached_file.includes(:user).active.order(created_at: :desc)
+    @active_common_documents = Document.common.with_attached_file.active.order(created_at: :desc)
+    @archived_documents = @event.documents.with_attached_file.includes(:user).archived.order(created_at: :desc)
+    @archived_common_documents = Document.common.with_attached_file.archived.order(created_at: :desc)
 
-    authorize @event, policy_class: DocumentPolicy
+    authorize! @event, with: DocumentPolicy
   end
 
   def new
     # documents whose event_id is nil is shared across
     # all events
     @document = Document.new(event: @event.presence)
-    authorize @document
+    authorize! @document
+
+    # Also loaded into the modal on the common documents list, which takes the form's frame from the page
+    render_in_admin_shell if admin_shell?(@document)
   end
 
   def create
     @document = Document.new(document_params)
     @document.user = current_user
-    authorize @document
+    authorize! @document
 
     if @document.save
-      flash[:success] = "Document successfully added"
+      flash[:success] = "Document added"
       redirect_to @document
     else
-      render :new, status: :unprocessable_content
+      if admin_shell?(@document)
+        render_in_admin_shell :new, status: :unprocessable_content
+      else
+        render :new, status: :unprocessable_content
+      end
     end
   end
 
   def show
     # For common documents (event_id: nil), redirect non-admin users to the download URL
-    if @document.common? && !admin_signed_in?
-      authorize @document, :download?
+    if @document.common? && !allowed_to?(:open_common_document_page?, @document)
+      authorize! @document, to: :download?
       redirect_to document_download_path(@document)
       return
     end
 
-    authorize @document
+    authorize! @document
+
+    return unless admin_shell?(@document)
+
+    # With the admin redesign, the common documents grid opens a document in a popover.
+    if params[:frame].present? && turbo_frame_request?
+      render :frame, layout: false
+    else
+      render_in_admin_shell
+    end
   end
 
   def edit
-    authorize @document
+    authorize! @document
+
+    render_in_admin_shell if admin_shell?(@document)
   end
 
   def update
     @document.assign_attributes(document_params)
-    authorize @document
+    authorize! @document
 
     if @document.save
-      flash[:success] = "Document successfully updated"
+      flash[:success] = "Document updated"
       redirect_to @document
+    elsif admin_shell?(@document)
+      render_in_admin_shell :edit, status: :unprocessable_content
     else
       render :edit, status: :unprocessable_content
     end
   end
 
   def toggle_archive
-    authorize @document
+    authorize! @document
 
     if @document.active?
       @document.mark_archive!(current_user)
-      flash[:success] = "Document successfully archived."
+      flash[:success] = "Document archived."
     else
       @document.mark_unarchive!
-      flash[:success] = "Document successfully unarchived."
+      flash[:success] = "Document unarchived."
     end
 
     redirect_to @document
   end
 
   def destroy
-    authorize @document
+    authorize! @document
 
     @document.destroy!
 
-    flash[:success] = "Document successfully deleted."
+    flash[:success] = "Document deleted."
     redirect_to @document.event || documents_path
   end
 
   def download
-    authorize @document
+    authorize! @document
 
     redirect_to url_for(@document.file)
 
@@ -104,36 +128,49 @@ class DocumentsController < ApplicationController
   end
 
   def fiscal_sponsorship_letter
-    authorize @event, policy_class: DocumentPolicy
+    authorize! @event, with: DocumentPolicy
 
     respond_to do |format|
       format.pdf do
-        render pdf: "fiscal_sponsorship_letter", page_height: "11in", page_width: "8.5in"
+        render_pdf "fiscal_sponsorship_letter", fit_to_one_page: true
       end
 
       format.png do
+        expires_in 1.hour
         send_data ::DocumentPreviewService.new(type: :fiscal_sponsorship_letter, event: @event).run, filename: "fiscal_sponsorship_letter.png"
       end
     end
   end
 
   def verification_letter
-    authorize @event, policy_class: DocumentPolicy
+    authorize! @event, with: DocumentPolicy
 
     @owners = @event.organizer_positions.owner.includes(:user).map(&:user)
 
     respond_to do |format|
       format.pdf do
-        render pdf: "Verification Letter for #{ActiveStorage::Filename.new(@event.name).sanitized}", page_height: "11in", page_width: "8.5in", template: "documents/verification_letter"
+        render_pdf "Verification Letter for #{ActiveStorage::Filename.new(@event.name).sanitized}", template: "documents/verification_letter", fit_to_one_page: true
       end
 
       format.png do
+        expires_in 1.hour
         send_data ::DocumentPreviewService.new(type: :verification_letter, event: @event, owners: @owners).run, filename: "verification_letter.png"
       end
     end
   end
 
   private
+
+  # Shared documents (no organization) are managed from the admin nav, so with
+  # the admin redesign they render inside the admin shell.
+  def admin_shell?(document)
+    document.event_id.nil? && Admin::SidebarLayout.enabled_for?(current_user)
+  end
+
+  def render_in_admin_shell(action = nil, **options)
+    request.variant = :sidebar
+    render action, layout: "admin", **options
+  end
 
   def document_params
     params.require(:document).permit(:event_id, :name, :file, :category)

@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe OrganizerPosition, type: :model do
-  let(:organizer_position) { create(:organizer_position) }
+  let_it_be(:organizer_position) { create(:organizer_position) }
 
   it "is valid" do
     expect(organizer_position).to be_valid
@@ -26,6 +26,36 @@ RSpec.describe OrganizerPosition, type: :model do
 
     it "is not valid" do
       expect(organizer_position).to_not be_valid
+    end
+  end
+
+  describe "demoting to reader" do
+    # Keep another manager around so `organizer_position` can be demoted
+    before { create(:organizer_position, event: organizer_position.event, role: :manager) }
+
+    it "freezes their cards, crediting whoever changed the role" do
+      manager = create(:user)
+      card = create(:stripe_card, :with_stripe_id, event: organizer_position.event, stripe_cardholder: create(:stripe_cardholder, user: organizer_position.user), initially_activated: true)
+      allow(StripeService::Issuing::Card).to receive(:update)
+      allow_any_instance_of(StripeCard).to receive(:sync_from_stripe!) do |c|
+        c.stripe_status = "inactive"
+        c
+      end
+
+      PublicActivity.with_tracking do
+        organizer_position.role_changed_by = manager
+        organizer_position.update!(role: :reader)
+      end
+
+      expect(card.reload).to be_frozen
+      expect(PublicActivity::Activity.where(trackable: card).sole).to have_attributes(key: "stripe_card.frozen", owner: manager)
+    end
+
+    it "forgets who changed the role once saved" do
+      organizer_position.role_changed_by = create(:user)
+      organizer_position.update!(role: :reader)
+
+      expect(organizer_position.role_changed_by).to be_nil
     end
   end
 
@@ -101,28 +131,28 @@ RSpec.describe OrganizerPosition, type: :model do
     end
   end
 
-  describe ".role_at_least?" do
+  describe "Authz::Membership.role_at_least? for owners" do
     let(:parent) { create(:event) }
     let(:event) { create(:event, parent:) }
 
     it "treats owners as managers" do
       owner = promote_to_owner(create(:organizer_position, event:, role: :manager))
 
-      expect(described_class.role_at_least?(owner.user, event, :manager)).to be(true)
-      expect(described_class.role_at_least?(owner.user, event, :owner)).to be(true)
+      expect(Authz::Membership.role_at_least?(owner.user, event, :manager)).to be(true)
+      expect(Authz::Membership.role_at_least?(owner.user, event, :owner)).to be(true)
     end
 
     it "does not treat managers as owners" do
       manager = create(:organizer_position, event:, role: :manager)
 
-      expect(described_class.role_at_least?(manager.user, event, :owner)).to be(false)
+      expect(Authz::Membership.role_at_least?(manager.user, event, :owner)).to be(false)
     end
 
     it "does not inherit ownership from an ancestor" do
       parent_owner = promote_to_owner(create(:organizer_position, event: parent, role: :manager))
 
-      expect(described_class.role_at_least?(parent_owner.user, event, :manager)).to be(true)
-      expect(described_class.role_at_least?(parent_owner.user, event, :owner)).to be(false)
+      expect(Authz::Membership.role_at_least?(parent_owner.user, event, :manager)).to be(true)
+      expect(Authz::Membership.role_at_least?(parent_owner.user, event, :owner)).to be(false)
     end
   end
 
@@ -133,5 +163,26 @@ RSpec.describe OrganizerPosition, type: :model do
     contract.update_column(:aasm_state, "signed")
     position.update!(role: :owner, fiscal_sponsorship_contract: contract)
     position
+  end
+
+  describe "#removed_by", versioning: true do
+    let_it_be(:position) { create(:organizer_position) }
+    let_it_be(:remover) { create(:user) }
+
+    it "is the user whose request soft deleted the position" do
+      PaperTrail.request(whodunnit: remover.id) { position.destroy! }
+
+      expect(position.reload.removed_by).to eq(remover)
+    end
+
+    it "is nil while the position is active" do
+      expect(position.removed_by).to be_nil
+    end
+
+    it "is nil when nobody was attributed to the removal" do
+      position.destroy!
+
+      expect(position.reload.removed_by).to be_nil
+    end
   end
 end

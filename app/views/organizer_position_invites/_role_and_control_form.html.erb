@@ -1,4 +1,9 @@
 <%# locals: (form:, invite_link: false) %>
+<%# herb:slots client %>
+<%# herb:state (selected_role: "member", controls_enabled: false) %>
+
+<%# Inviting an owner sends them a contract. %>
+<% can_invite_owner = allowed_to?(:send_contract?, OrganizerPositionInvite) %>
 
 <div class="field px-4 gap-2 flex items-center mb-2">
   <%= form.label :role, "Role" %>
@@ -6,16 +11,16 @@
     <button
       type="button"
       class="pop menu__toggle menu__toggle--arrowless overflow-visible muted w-10 h-10"
-      data-menu-target="toggle" data-action="menu#toggle click@document->menu#close keydown@document->menu#keydown">
+      data-menu-target="toggle" data-action="menu#toggle">
       <%= inline_icon "question-mark", size: 18 %>
     </button>
     <div class="menu__content menu__content--2 menu__content--compact px-4 py-3" data-menu-target="content">
       <p class="muted mb1 mt-0">
         <span class="bold info">Owners</span> sign the fiscal sponsorship contract
         and can do everything in the organization.
-        <% if current_user.admin? && invite_link %>
+        <% if can_invite_owner && invite_link %>
           To invite an owner, send them a direct invitation.
-        <% elsif !current_user.admin? %>
+        <% elsif !can_invite_owner %>
           To invite an owner, email <%= mail_to "hcb@hackclub.com" %>.
         <% end %>
       </p>
@@ -34,15 +39,16 @@
       <p class="muted mb-0"><span class="bold info">Readers</span> have read-only access to the organization.</p>
     </div>
   </div>
-  <% roles = OrganizerPositionInvite.roles.keys.select { |role| admin_signed_in? || role != "owner" } %>
+  <% roles = OrganizerPositionInvite.roles.keys.select { |name| can_invite_owner || name != "owner" } %>
+  <%# Selects the state's starting value, which isn't always the model's. %>
   <%= form.select :role,
-                  roles.map { |role| [role.titleize, role] },
-                  { disabled: invite_link ? "owner" : nil },
+                  roles.map { |name| [name.titleize, name] },
+                  { selected: "member", disabled: invite_link ? "owner" : nil },
                   style: "max-width:120px !important",
-                  "x-model": "role" %>
+                  data: { herb_set: "selected_role=$value" } %>
 </div>
 
-<div data-controller="accordion" class="border-t px-4 pb-2 -mb-2" x-show="role === 'member'">
+<div class="border-t px-4 pb-2 -mb-2" hidden="<%= selected_role != "member" %>">
   <div class="flex items-center gap-4 field field--checkbox">
     <label class="flex flex-col">
       <span>Spending controls</span>
@@ -50,13 +56,13 @@
     </label>
     <div class="field--checkbox--switch ml-auto" style="flex-shrink:0">
       <%= form.label :enable_controls do %>
-        <%= form.check_box :enable_controls, { data: { action: "change->accordion#toggle", accordion_target: "checkbox" } }, true, false %>
+        <%= form.check_box :enable_controls, { data: { herb_set: "change->controls_enabled=$value" } }, true, false %>
         <span class="slider"></span>
       <% end %>
     </div>
   </div>
 
-  <div data-accordion-target="content" class="flex items-center gap-4 justify-between -mt-2 mb-2">
+  <div class="flex items-center gap-4 justify-between -mt-2 mb-2" hidden="<%= !controls_enabled %>">
     <%= form.label :initial_control_allowance_amount, value: "Initial allowance amount" %>
     <%= form.number_field :initial_control_allowance_amount, placeholder: "500.00", step: 0.01, min: 0.00, style: "max-width:100px!important;text-align:right", data: { controller: "truncate-decimal", action: "truncate-decimal#truncate blur->truncate-decimal#pad" } %>
   </div>

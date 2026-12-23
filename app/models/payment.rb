@@ -31,6 +31,7 @@ class Payment < ApplicationRecord
   include PgSearch::Model
   include Receiptable
   include Commentable
+  include Freezable
   has_paper_trail
 
   belongs_to :payee
@@ -39,12 +40,14 @@ class Payment < ApplicationRecord
   has_one :event, through: :payee
   has_one :legal_entity, through: :payee
   has_many :attempts, -> { order(created_at: :desc) }, class_name: "Payment::Attempt", inverse_of: :payment
-  has_one :successful_attempt, -> { successful }, class_name: "Payment::Attempt", inverse_of: :payment
   has_one :current_attempt, -> { active }, class_name: "Payment::Attempt", inverse_of: :payment
   has_one :payroll_invoice, class_name: "Payroll::Invoice", inverse_of: :payment, dependent: :nullify
   has_one :payroll_position, through: :payroll_invoice
 
   monetize :amount_cents, with_model_currency: :currency
+
+  validates :amount_cents, numericality: { greater_than: 0, message: "must be greater than 0" }
+  validates :purpose, presence: true
 
   enum :classification, { goods: "goods", attorney_or_medical_services: "attorney_or_medical_services", general_services: "general_services" }, prefix: :for
 
@@ -54,6 +57,12 @@ class Payment < ApplicationRecord
   pg_search_scope :search_purpose_and_event, against: [:purpose], associated_against: { event: [:name] }
 
   scope :successful_or_sent, -> { where(aasm_state: ["successful", "sent"]) }
+  # Money that actually reached (or is on its way to) the payee: settled, or
+  # sent with a transfer still in flight. A bounced transfer fails the attempt
+  # but leaves the payment `sent`, so `sent` alone overcounts.
+  scope :paid, -> { where(aasm_state: "successful").or(where(aasm_state: "sent").where(Payment::Attempt.active.where("payment_attempts.payment_id = payments.id").arel.exists)) }
+  # Attributed by `sent_at`, which doesn't move when the transfer later settles.
+  scope :paid_in_year, ->(year) { paid.where(sent_at: Time.zone.local(year).all_year) }
   scope :pending_or_under_review, -> { where(aasm_state: ["pending_legal_entity", "under_review"]) }
 
   ACCEPTANCE_REMINDER_DAYS = [1, 2, 7, 14, 30, 60, 80, 85, 89].freeze
@@ -94,8 +103,8 @@ class Payment < ApplicationRecord
 
     event :mark_canceled do
       transitions from: [:pending_legal_entity, :under_review, :sent], to: :canceled, if: -> { current_attempt.nil? || current_attempt.may_mark_canceled? }
-      after do
-        current_attempt&.mark_canceled!
+      after do |canceled_by = nil|
+        current_attempt&.mark_canceled!(canceled_by)
       end
     end
   end
@@ -105,7 +114,7 @@ class Payment < ApplicationRecord
   after_create_commit do
     payable = legal_entity&.payable?(requires_tax_form:)
 
-    if payable && legal_entity.default_payout_method.present?
+    if payable && legal_entity.default_payout_method_ready?
       create_payment_attempt!
     else
       send_initial_email
@@ -114,6 +123,24 @@ class Payment < ApplicationRecord
 
   after_create_commit do
     schedule_acceptance_reminders if awaiting_recipient_onboarding?
+  end
+
+  def self.estimated_fee_cents(amount, event, payout_method)
+    case payout_method.details
+    when LegalEntity::PayoutMethod::Wire
+      if MoneyService.convert_to_usd(amount.cents, amount.currency.to_s) < event.minimum_wire_amount_cents
+        Wire::SMALL_WIRE_FEE_AMOUNT_CENTS
+      else
+        0
+      end
+    when LegalEntity::PayoutMethod::WiseTransfer
+      Rails.cache.fetch("payment_estimated_wise_fee_cents/#{amount.currency}/#{amount.cents}", expires_in: 1.hour) do
+        quote = WiseTransfer.generate_detailed_quote(amount)
+        (quote[:with_fees_usd_amount] - quote[:without_fees_usd_amount]).cents
+      end
+    else
+      0
+    end
   end
 
   def send_initial_email
@@ -132,12 +159,12 @@ class Payment < ApplicationRecord
     attempts.last&.payout
   end
 
-  def popover_path
-    Rails.application.routes.url_helpers.payment_path(id: hashid, frame: true)
+  def all_comments
+    Comment.where(commentable: [self, *attempts.filter_map { |attempt| attempt.payout&.ledger_item || attempt.payout&.local_hcb_code }]).order(:created_at)
   end
 
-  def estimate_usd_amount_cents
-    MoneyService.convert_to_usd(amount_cents, currency)
+  def popover_path
+    Rails.application.routes.url_helpers.payment_path(id: hashid, frame: true)
   end
 
   # Idempotent: safe to call any number of times, from any code path that
@@ -147,7 +174,7 @@ class Payment < ApplicationRecord
   def refresh_legal_entity_state!
     return unless pending_legal_entity?
     return unless legal_entity&.payable?(requires_tax_form:)
-    return if legal_entity.default_payout_method.nil?
+    return unless legal_entity.default_payout_method_ready?
     return if attempts.any?(&:active?)
 
     create_payment_attempt!
@@ -183,9 +210,13 @@ class Payment < ApplicationRecord
 
   def awaiting_recipient_onboarding?
     return false unless pending_legal_entity?
-    return false if legal_entity&.managed?
 
-    !legal_entity&.payable? || legal_entity.default_payout_method.blank?
+    if legal_entity&.managed?
+      return legal_entity.needs_tax_legal_entity? ||
+             (legal_entity.linked_tax_legal_entity? && !legal_entity.payable?(requires_tax_form:))
+    end
+
+    !legal_entity&.payable? || !legal_entity.default_payout_method_ready?
   end
 
   def update_requires_tax_form
@@ -217,7 +248,7 @@ class Payment < ApplicationRecord
       raise ArgumentError, "this payment was rejected" if rejected?
       raise ArgumentError, "this payment was canceled" if canceled?
       raise ArgumentError, "all attempts must be failed, rejected, or canceled" if attempts.any?(&:active?)
-      raise ArgumentError, "there is no default payout method" if legal_entity.default_payout_method.nil?
+      raise ArgumentError, "the default payout method is missing, unsupported, or incomplete" unless legal_entity.default_payout_method_ready?
 
       attempts.create!(payout_method: legal_entity.default_payout_method)
     end

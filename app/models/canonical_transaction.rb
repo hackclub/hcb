@@ -23,6 +23,7 @@
 #  index_canonical_transactions_on_hcb_code            (hcb_code)
 #  index_canonical_transactions_on_ledger_item_id      (ledger_item_id)
 #  index_canonical_transactions_on_transaction_source  (transaction_source_type,transaction_source_id)
+#  index_canonical_transactions_on_updated_at          (updated_at)
 #
 # Foreign Keys
 #
@@ -33,6 +34,9 @@ class CanonicalTransaction < ApplicationRecord
 
   include Receiptable
   include Categorizable
+  include HasStripeDashboardUrl
+  has_stripe_dashboard_url "issuing/transactions", :remote_stripe_ipi_id, as: :stripe_txn_dashboard_url
+  has_stripe_dashboard_url "issuing/authorizations", :remote_stripe_iauth_id, as: :stripe_auth_dashboard_url
 
   include PgSearch::Model
   pg_search_scope :search_memo, against: [:memo, :friendly_memo, :custom_memo, :hcb_code], using: { tsearch: { any_word: true, prefix: true, dictionary: "english" } }, ranked_by: "canonical_transactions.date"
@@ -40,8 +44,6 @@ class CanonicalTransaction < ApplicationRecord
 
   scope :unmapped, -> { includes(:canonical_event_mapping).where(canonical_event_mappings: { canonical_transaction_id: nil }) }
   scope :mapped, -> { includes(:canonical_event_mapping).where.not(canonical_event_mappings: { canonical_transaction_id: nil }) }
-  scope :missing_pending, -> { includes(:canonical_pending_settled_mapping).where(canonical_pending_settled_mappings: { canonical_transaction_id: nil }) }
-  scope :missing_hcb_code, -> { where(hcb_code: nil) }
   scope :missing_or_unknown_hcb_code, -> { where("hcb_code is null or hcb_code ilike 'HCB-000%'") }
   scope :invoice_hcb_code, -> { where("hcb_code ilike 'HCB-#{::TransactionGroupingEngine::Calculate::HcbCode::INVOICE_CODE}%'") }
   scope :bank_fee_hcb_code, -> { where("hcb_code ilike 'HCB-#{::TransactionGroupingEngine::Calculate::HcbCode::BANK_FEE_CODE}%'") }
@@ -52,7 +54,6 @@ class CanonicalTransaction < ApplicationRecord
   scope :incoming_disbursement_hcb_code, -> { where("hcb_code ilike 'HCB-#{::TransactionGroupingEngine::Calculate::HcbCode::INCOMING_DISBURSEMENT_CODE}%'") }
   scope :stripe_card_hcb_code, -> { where("hcb_code ilike 'HCB-#{::TransactionGroupingEngine::Calculate::HcbCode::STRIPE_CARD_CODE}%'") }
   scope :with_custom_memo, -> { where.not(custom_memo: nil) }
-  scope :without_custom_memo, -> { where(custom_memo: nil) }
   scope :with_short_code, -> { where("memo ~ '.*HCB-\\w{5}.*'") }
 
   scope :revenue, -> { where("amount_cents > 0") }
@@ -63,7 +64,6 @@ class CanonicalTransaction < ApplicationRecord
   scope :emburse_transaction,  -> { joins("INNER JOIN raw_emburse_transactions  ON transaction_source_type = 'RawEmburseTransaction'  AND raw_emburse_transactions.id  = transaction_source_id") }
   scope :column_transaction,   -> { joins("INNER JOIN raw_column_transactions   ON transaction_source_type = 'RawColumnTransaction'   AND raw_column_transactions.id  =  transaction_source_id") }
 
-  scope :likely_hack_club_bank_issued_cards, -> { where("memo ilike 'Hack Club Bank Issued car%' or memo ilike 'HCKCLB Issued car%' or memo ilike 'STRIPE Issued car%'") }
   scope :likely_checks, -> { where("memo ilike '%Check TO ACCOUNT REDACTED'") }
   scope :increase_interest, -> { increase_transaction.where("raw_increase_transactions.increase_transaction->'source'->>'category' = 'interest_payment'") }
   scope :likely_column_interest, -> {
@@ -71,7 +71,6 @@ class CanonicalTransaction < ApplicationRecord
                       .or(where(memo: "COLUMN*COLUMN NA INTEREST"))
   }
   scope :likely_column_account_number, -> { column_transaction.joins("INNER JOIN column_account_numbers ON column_transaction->>'account_number_id' = column_account_numbers.column_id") }
-  scope :likely_hack_club_fee, -> { where("memo ilike '%Hack Club Bank Fee TO ACCOUNT%'") }
   scope :stripe_top_up, -> { where("memo ilike '%Hack Club Bank Stripe Top%' or memo ilike '%HACKC Stripe Top%' or memo ilike '%HCKCLB Stripe Top%' or memo ilike '%STRIPE Stripe Top%'") }
   scope :not_stripe_top_up, -> { where("(memo not ilike '%Hack Club Bank Stripe Top%' and memo not ilike '%HACKC Stripe Top%' and memo not ilike '%HCKCLB Stripe Top%' and memo not ilike '%STRIPE Stripe Top%') or memo is null") }
   scope :hcb_sweep, -> { where("memo ilike '%COLUMN*THE HACK HCB-SWEEP%'") }
@@ -138,10 +137,16 @@ class CanonicalTransaction < ApplicationRecord
   end
 
   after_create :write_hcb_code
+  # Settle in the same database transaction as the insert. The before_create
+  # above already put this transaction on its pending transaction's ledger
+  # item, and Ledger::Item#calculate_amount_cents counts unsettled pending
+  # transactions, so committing the two separately double counts the charge.
+  after_create if: :likely_stripe_card_transaction? do
+    PendingEventMappingEngine::Settle::Single::Stripe.new(canonical_transaction: self).run
+  end
   after_create_commit :write_system_event
   after_create_commit do
     if likely_stripe_card_transaction?
-      PendingEventMappingEngine::Settle::Single::Stripe.new(canonical_transaction: self).run
       EventMappingEngine::Map::Single::Stripe.new(canonical_transaction: self).run
     end
   end
@@ -162,10 +167,6 @@ class CanonicalTransaction < ApplicationRecord
     # friendly_memo || friendly_memo_in_memory_backup
     # Prevent reading 'friendly_memo' from DB while patching #2670
     friendly_memo_in_memory_backup
-  end
-
-  def likely_disbursement?
-    memo.to_s.upcase.include?("HCB DISBURSE")
   end
 
   def likely_hack_club_fee?
@@ -196,7 +197,8 @@ class CanonicalTransaction < ApplicationRecord
 
   def linked_object_v2
     if column_id = column_transaction_id
-      AchTransfer.find_by(column_id:) || Wire.find_by(column_id:) || CheckDeposit.find_by(column_id:) || IncreaseCheck.find_by(column_id:)
+      # A reversal is a separate transfer at Column, whose funds belong to the transfer it reverses
+      AchTransfer.find_by(column_id:) || AchTransfer.find_by(reversal_column_id: column_id) || Wire.find_by(column_id:) || CheckDeposit.find_by(column_id:) || IncreaseCheck.find_by(column_id:)
     else
       transaction_source&.try(:card_charge)
     end
@@ -240,7 +242,10 @@ class CanonicalTransaction < ApplicationRecord
     @stripe_cardholder ||= begin
       return nil unless raw_stripe_transaction
 
-      ::StripeCardholder.find_by(stripe_id: raw_stripe_transaction.stripe_transaction["cardholder"])
+      # Prefer the card's cardholder: a card always has one, while the id in
+      # Stripe's JSON may belong to a cardholder we never synced.
+      stripe_card&.stripe_cardholder ||
+        ::StripeCardholder.find_by(stripe_id: raw_stripe_transaction.stripe_transaction["cardholder"])
     end
   end
 
@@ -274,28 +279,10 @@ class CanonicalTransaction < ApplicationRecord
     raw_stripe_transaction.stripe_transaction_id
   end
 
-  def stripe_txn_dashboard_url
-    return nil unless remote_stripe_ipi_id
-
-    "https://dashboard.stripe.com/issuing/transactions/#{remote_stripe_ipi_id}"
-  end
-
   def remote_stripe_iauth_id
     return nil unless raw_stripe_transaction
 
     raw_stripe_transaction.stripe_transaction["authorization"]
-  end
-
-  def stripe_auth_dashboard_url
-    return nil unless remote_stripe_iauth_id
-
-    "https://dashboard.stripe.com/issuing/authorizations/#{remote_stripe_iauth_id}"
-  end
-
-  def likely_waveable_for_fee?
-    likely_check_clearing_dda? ||
-      likely_card_transaction_refund? ||
-      likely_disbursement?
   end
 
   # DEPRECATED
@@ -317,10 +304,6 @@ class CanonicalTransaction < ApplicationRecord
 
   def name # in deprecated system this is the imported name
     memo
-  end
-
-  def filter_data
-    {} # TODO
   end
 
   def fee_payment?

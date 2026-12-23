@@ -29,9 +29,15 @@ class User
           organizer_positions_by_event_id[event_id]&.role
         end
 
-        # If the user is a manager of this or any ancestor events they are
-        # considered a manager
-        if ancestor_roles.include?("manager")
+        # If the user is an owner of this event, they are considered an owner
+        # (ownership is not inherited, so an ancestor's owner is a manager here)
+        if organizer_positions_by_event_id[event_id]&.owner?
+          next [event_id, "owner"]
+        end
+
+        # If the user is a manager or owner of this or any ancestor events they
+        # are considered a manager
+        if ancestor_roles.intersect?(%w[manager owner])
           next [event_id, "manager"]
         end
 

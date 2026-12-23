@@ -1,0 +1,42 @@
+<% title "Receipts" %>
+
+<%= form_with local: true, class: "card overflow-visible", url: receipts_admin_index_path, method: :get do |form| %>
+  <div class="flex flex-col sm:flex-row items-center gap-2">
+    <%= render "events/filters/search", form: %>
+    <%= form.text_field :user_id, value: params[:user_id], placeholder: "User ID" %>
+    <%= render "admin/date_range_filter", start_date: @start_date, end_date: @end_date %>
+  </div>
+  <div class="flex items-center mt-2">
+    <%= form.submit "Search", class: "ml-auto" %>
+  </div>
+<% end %>
+
+<div class="flex items-center mb2 flex-col sm:flex-row">
+  <div class="flex-grow">
+    <%= page_entries_info @receipts, entry_name: "receipt".pluralize(@count) %>
+  </div>
+  <%= paginate @receipts %>
+</div>
+
+<table>
+  <thead>
+    <tr>
+      <th class="w-16">ID</th>
+      <th class="w-32">Uploaded</th>
+      <th>File</th>
+      <th>Uploader</th>
+      <th>Attached to</th>
+      <th>Merchant</th>
+      <th>Total</th>
+      <th>Receipt date</th>
+      <th>Suggested memo</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @receipts.each do |receipt| %>
+      <%= render "admin/receipt_row", receipt: receipt do %>
+        <td><%= receipt.id %></td>
+      <% end %>
+    <% end %>
+  </tbody>
+</table>

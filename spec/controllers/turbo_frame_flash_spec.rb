@@ -6,14 +6,17 @@ RSpec.describe HcbCodesController do
   include SessionSupport
   render_views
 
-  let(:event) { create(:event) }
-  let(:user) { create(:user) }
-  let(:cpt) { create(:canonical_pending_transaction) }
+  let_it_be(:event) { create(:event) }
+  let_it_be(:user) { create(:user) }
+  let_it_be(:cpt) { create(:canonical_pending_transaction) }
   let(:hcb_code) { cpt.local_hcb_code }
 
-  before do
+  before_all do
     create(:canonical_pending_event_mapping, canonical_pending_transaction: cpt, event:)
     create(:organizer_position, user:, event:)
+  end
+
+  before do
     create_session(user, verified: true)
     request.headers["Turbo-Frame"] = "shared_popover_body"
   end

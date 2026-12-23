@@ -12,6 +12,9 @@
 #  deleted_at                                   :datetime
 #  demo_mode                                    :boolean          default(FALSE), not null
 #  description                                  :text
+#  donation_header_image_focal_x                :float            default(50.0), not null
+#  donation_header_image_focal_y                :float            default(50.0), not null
+#  donation_header_image_zoom                   :float            default(1.0), not null
 #  donation_page_enabled                        :boolean          default(TRUE)
 #  donation_page_message                        :text
 #  donation_reply_to_email                      :text
@@ -54,6 +57,8 @@
 #  index_events_on_discord_guild_id     (discord_guild_id) UNIQUE
 #  index_events_on_parent_id            (parent_id)
 #  index_events_on_point_of_contact_id  (point_of_contact_id)
+#  index_events_on_slug                 (slug)
+#  index_events_on_updated_at           (updated_at)
 #
 # Foreign Keys
 #
@@ -83,8 +88,8 @@ class Event < ApplicationRecord
 
   validates_email_format_of :donation_reply_to_email, allow_nil: true, allow_blank: true
   normalizes :donation_reply_to_email, with: ->(donation_reply_to_email) { donation_reply_to_email.strip.downcase }
-  validates :donation_thank_you_message, length: { maximum: 500 }
-  validates :name, presence: true
+  MAX_DONATION_THANK_YOU_MESSAGE_LENGTH = 500
+  validates :donation_thank_you_message, length: { maximum: MAX_DONATION_THANK_YOU_MESSAGE_LENGTH }
   MAX_SHORT_NAME_LENGTH = 16
   validates :short_name, length: { maximum: MAX_SHORT_NAME_LENGTH }, allow_blank: true
 
@@ -118,10 +123,8 @@ class Event < ApplicationRecord
       .references(:canonical_transaction)
   }
   scope :not_funded, -> { where.not(id: funded) }
-  scope :ysws, -> { includes(:event_tags).where(event_tags: { name: EventTag::Tags::YSWS }) }
   scope :hackathon, -> { includes(:event_tags).where(event_tags: { name: EventTag::Tags::HACKATHON }) }
   scope :organized_by_hack_clubbers, -> { includes(:event_tags).where(event_tags: { name: EventTag::Tags::ORGANIZED_BY_HACK_CLUBBERS }) }
-  scope :not_organized_by_hack_clubbers, -> { includes(:event_tags).where.not(event_tags: { name: EventTag::Tags::ORGANIZED_BY_HACK_CLUBBERS }).or(includes(:event_tags).where(event_tags: { name: nil })) }
   scope :organized_by_teenagers, -> { includes(:event_tags).where(event_tags: { name: [EventTag::Tags::ORGANIZED_BY_TEENAGERS, EventTag::Tags::ORGANIZED_BY_HACK_CLUBBERS] }) }
   scope :not_organized_by_teenagers, -> { includes(:event_tags).where.not(event_tags: { name: [EventTag::Tags::ORGANIZED_BY_TEENAGERS, EventTag::Tags::ORGANIZED_BY_HACK_CLUBBERS] }).or(includes(:event_tags).where(event_tags: { name: nil })) }
   scope :robotics_team, -> { includes(:event_tags).where(event_tags: { name: EventTag::Tags::ROBOTICS_TEAM }) }
@@ -150,17 +153,12 @@ class Event < ApplicationRecord
     end
   }
 
-  scope :flag_enabled, ->(flag) {
-    joins("INNER JOIN flipper_gates ON CONCAT('Event;', events.id) = flipper_gates.value")
-      .where("flipper_gates.feature_key = ? AND flipper_gates.key = ?", flag, "actors")
-  }
-
   # Following the convention of Module#ancestors https://apidock.com/ruby/Module/ancestors
   # this returns the id of self as well as all the ancestors,
   # in order from self->parent->grandparent->...
   # We guarantee this order using SEARCH BREADTH FIRST https://www.postgresql.org/docs/current/queries-with.html#QUERIES-WITH-SEARCH
   def ancestor_ids
-    [id] + Event.connection.execute(<<-SQL).map { |row| row["id"] }
+    [id] + Event.connection.select_values(<<-SQL)
       WITH RECURSIVE parent_events AS (
         SELECT id, parent_id
         FROM events
@@ -175,7 +173,7 @@ class Event < ApplicationRecord
   end
 
   def descendant_ids
-    Event.connection.execute(<<-SQL).map { |row| row["id"] }
+    Event.connection.select_values(<<-SQL)
       WITH RECURSIVE child_events AS (
         SELECT id, parent_id
         FROM events
@@ -201,6 +199,19 @@ class Event < ApplicationRecord
 
   def descendants
     Event.where(id: descendant_ids)
+  end
+
+  # A subquery of the ids of `roots` plus every event nested under them.
+  # Like #descendant_ids, these ids skip the paranoid scope, so read them back
+  # through ActiveRecord to drop any that are soft deleted.
+  def self.self_and_descendant_ids(roots)
+    unscoped
+      .with_recursive(tree: [
+                        unscoped.where(id: roots).select(:id),
+                        unscoped.joins("INNER JOIN tree ON events.parent_id = tree.id").select(:id)
+                      ])
+      .from("tree")
+      .select(:id)
   end
 
   # The direct sub-organizations `user` may see. #visible_descendant_ids walks
@@ -262,7 +273,7 @@ class Event < ApplicationRecord
       end
     transparent = "(e.is_public AND e.hidden_at IS NULL)"
 
-    Event.connection.execute(<<-SQL).map { |row| row["id"] }
+    Event.connection.select_values(<<-SQL)
       WITH RECURSIVE child_events AS (
         SELECT e.id, e.parent_id, #{organized} AS unlocked
         FROM events e
@@ -282,6 +293,9 @@ class Event < ApplicationRecord
 
   MAX_PARENT_DEPTH = 50
   validate(:parent_id_is_acyclical)
+  # Roles come down the tree, so moving an organization changes them
+  after_save -> { Current.role_at_least_cache = nil }, if: :saved_change_to_parent_id?
+  after_rollback -> { Current.role_at_least_cache = nil }
 
   scope :event_ids_with_pending_fees, -> do
     query = <<~SQL
@@ -491,12 +505,12 @@ class Event < ApplicationRecord
                          .distinct)
   }
 
-  scope :dormant, -> { where.not(id: Event.engaged) }
-
   has_many :fees
   has_many :bank_fees
 
-  has_many :tags, -> { includes(:hcb_codes) }
+  # Organizers order their tags by hand on the settings page (sort_index);
+  # tags that have never been dragged sort last, in creation order.
+  has_many :tags, -> { order(:sort_index, :id) }
   has_and_belongs_to_many :event_tags
 
   has_many :event_scoped_tags_events, class_name: "Event::ScopedTagsEvent", dependent: :destroy
@@ -527,20 +541,44 @@ class Event < ApplicationRecord
 
   has_many :grants
 
+  # Images are only checked when they're uploaded. Some organizations still have
+  # one from before its type was restricted (HEIC, WebP, ...), and checking it
+  # on every save would reject all of their other changes.
   has_one_attached :donation_header_image
-  validates :donation_header_image, content_type: [:png, :jpeg]
+  validates :donation_header_image, content_type: [:png, :jpeg, :webp, :gif], if: -> { attachment_changes["donation_header_image"].present? }
   validates :donation_header_image, size: { less_than_or_equal_to: 10.megabytes }, if: -> { attachment_changes["donation_header_image"].present? }
 
+  DONATION_HEADER_IMAGE_DEFAULT_FOCAL_X = 50.0
+  DONATION_HEADER_IMAGE_DEFAULT_FOCAL_Y = 50.0
+  DONATION_HEADER_IMAGE_DEFAULT_ZOOM = 1.0
+  DONATION_HEADER_IMAGE_MAX_ZOOM = 4
+  DONATION_HEADER_IMAGE_CROP_DEFAULTS = {
+    donation_header_image_focal_x: DONATION_HEADER_IMAGE_DEFAULT_FOCAL_X,
+    donation_header_image_focal_y: DONATION_HEADER_IMAGE_DEFAULT_FOCAL_Y,
+    donation_header_image_zoom: DONATION_HEADER_IMAGE_DEFAULT_ZOOM
+  }.freeze
+  validates :donation_header_image_focal_x, :donation_header_image_focal_y, numericality: { in: 0..100 }
+  validates :donation_header_image_zoom, numericality: { in: DONATION_HEADER_IMAGE_DEFAULT_ZOOM..DONATION_HEADER_IMAGE_MAX_ZOOM }
+  before_save :reset_donation_header_image_crop, if: -> { attachment_changes["donation_header_image"].present? }
+  after_save :clear_assigned_donation_header_image_crop_attrs
+
+  DONATION_HEADER_IMAGE_CROP_DEFAULTS.each_key do |attr|
+    define_method(:"#{attr}=") do |value|
+      (@assigned_donation_header_image_crop_attrs ||= Set.new) << attr
+      super(value)
+    end
+  end
+
   has_one_attached :background_image
-  validates :background_image, content_type: [:png, :jpeg, :gif]
+  validates :background_image, content_type: [:png, :jpeg, :webp, :gif], if: -> { attachment_changes["background_image"].present? }
   validates :background_image, size: { less_than_or_equal_to: 10.megabytes }, if: -> { attachment_changes["background_image"].present? }
 
   has_one_attached :logo
-  validates :logo, content_type: [:png, :jpeg]
+  validates :logo, content_type: [:png, :jpeg], if: -> { attachment_changes["logo"].present? }
   validates :logo, size: { less_than_or_equal_to: 10.megabytes }, if: -> { attachment_changes["logo"].present? }
 
   has_one_attached :stripe_card_logo
-  validates :stripe_card_logo, content_type: [:png, :jpeg]
+  validates :stripe_card_logo, content_type: [:png, :jpeg], if: -> { attachment_changes["stripe_card_logo"].present? }
   validates :stripe_card_logo, size: { less_than_or_equal_to: 10.megabytes }, if: -> { attachment_changes["stripe_card_logo"].present? }
 
   include HasMetrics
@@ -664,13 +702,15 @@ class Event < ApplicationRecord
     # desc
   end
 
-  def disbursement_dropdown_description
-    "#{name} (#{ApplicationController.helpers.render_money balance_available})"
-  end
-
-  # displayed on /negative_events
+  # displayed on /negative_events. Sums the same items as Ledger#balance_cents.
   def self.negatives
-    select { |event| event.balance_v2_cents < 0 }
+    negative_ledgers = Ledger.where(primary: true, event_id: all.select(:id))
+                             .joins(mappings: :ledger_item)
+                             .where.not(ledger_items: { ct_count: 0, cpt_count: 0 })
+                             .group(:event_id)
+                             .having("SUM(ledger_items.amount_cents) < 0")
+
+    where(id: negative_ledgers.select(:event_id)).preload(:ledger)
   end
 
   def emburse_department_path
@@ -759,10 +799,6 @@ class Event < ApplicationRecord
     sum_fronted_amount(pts)
   end
 
-  def pending_balance_v2_cents(start_date: nil, end_date: nil)
-    pending_incoming_balance_v2_cents(start_date:, end_date:) + pending_outgoing_balance_v2_cents(start_date:, end_date:)
-  end
-
   def pending_incoming_balance_v2_cents(start_date: nil, end_date: nil)
     cpt = canonical_pending_transactions.incoming.unsettled.not_fronted
 
@@ -836,15 +872,6 @@ class Event < ApplicationRecord
     is_public? && !hidden? && !demo_mode? && !financially_frozen?
   end
 
-  def filter_data
-    {
-      exists: true,
-      transparent: is_public?,
-      omitted: omit_stats?,
-      hidden: hidden?
-    }
-  end
-
   def ready_for_fee?
     last_fee_processed_at.nil? || last_fee_processed_at <= MIN_WAITING_TIME_BETWEEN_FEES.ago
   end
@@ -853,15 +880,6 @@ class Event < ApplicationRecord
     return @total_fees_v2_cents ||= fees.sum(:amount_cents_as_decimal).ceil unless start_date || end_date
 
     fees.where(created_at: start_date..end_date).sum(:amount_cents_as_decimal).ceil
-  end
-
-  # Fiscal sponsorship fees charged by the fee engine, at whatever rate the
-  # organization was on at the time. Manual fees (e.g. wire fees) are excluded.
-  def revenue_fees_v2_cents(start_date: nil, end_date: nil)
-    revenue_fees = fees.revenue
-    revenue_fees = revenue_fees.where(created_at: start_date..end_date) if start_date || end_date
-
-    revenue_fees.sum(:amount_cents_as_decimal).ceil
   end
 
   def increase_account_number_id
@@ -884,8 +902,14 @@ class Event < ApplicationRecord
     event_tags.where(name: EventTag::Tags::HACKATHON).exists?
   end
 
+  def tag_item_counts
+    @tag_item_counts ||= Ledger::Item::Tag.where(tag_id: tags.select(:id)).group(:tag_id).count
+  end
+
   def reload(**args)
     @total_fee_payments_v2_cents = nil
+    @tag_item_counts = nil
+    @assigned_donation_header_image_crop_attrs = nil
     super(**args)
   end
 
@@ -924,14 +948,6 @@ class Event < ApplicationRecord
     2
   end
 
-  def engaged?
-    canonical_transactions.where("date >= ?", 6.months.ago).any?
-  end
-
-  def dormant?
-    !engaged?
-  end
-
   def revenue_fee
     configured = plan&.revenue_fee
     return configured if configured.present?
@@ -962,10 +978,6 @@ class Event < ApplicationRecord
     ApplicationsTable.all(filter: "{HCB ID} = '#{id}'").first
   end
 
-  def default_stripe_card_personalization_design
-    stripe_card_personalization_designs.where("stripe_name like ?", "#{name} Black Card%").order(created_at: :desc).first
-  end
-
   def config
     super || create_config
   end
@@ -984,7 +996,16 @@ class Event < ApplicationRecord
     self[:short_name] || name[0...length]
   end
 
-  monetize :minimum_wire_amount_cents
+  # How donations and invoice payments show up on bank and card statements,
+  # e.g. "HCB* Hack Club".
+  def statement_descriptor
+    StripeService::StatementDescriptor.format(short_name, as: :full)
+  end
+
+  # A computed amount (always 100 or 500_00), so it can't hold an invalid
+  # value. money-rails would otherwise validate it on every save, running the
+  # wire_fee_waived? sum and a Flipper check just to see it's a number.
+  monetize :minimum_wire_amount_cents, disable_validation: true
 
   # Organizations that have raised over $50,000 in the past year don't get
   # charged for the $25 per wire our partner bank charges us. Hack Club's own
@@ -1001,6 +1022,14 @@ class Event < ApplicationRecord
     return 100 if Flipper.enabled?(:exempt_from_wire_minimum, self)
 
     return 500_00
+  end
+
+  # Whether the org gets Payments and Contractors in place of Transfers. An org
+  # that has sent a payment or hired a contractor keeps them after it leaves
+  # the rollout, so its pending payments and contractors aren't stranded.
+  def payments_and_contractors_enabled?
+    Flipper.enabled?(:payments_contractors_refresh_2026_06_26, self) ||
+      payments.exists? || payroll_positions.exists?
   end
 
   def omit_stats?
@@ -1063,34 +1092,69 @@ class Event < ApplicationRecord
     config.subevent_plan.present?
   end
 
-  def organizer_contact_emails(only_managers: false, &block)
+  def organizer_contact_emails(only_managers: false, include_contact_email: true, &block)
     included_users = only_managers ? owners_or_managers : users
     included_users = block.call(included_users) if block
 
     emails = included_users.map(&:email_address_with_name)
-    emails << config.contact_email if config.contact_email.present?
+    emails << config.contact_email if include_contact_email && config.contact_email.present?
 
     emails
   end
 
-  def merchants
-    settled_merchants = canonical_transactions.map do |ct|
-      rst = ct.raw_stripe_transaction
-      stripe_transaction_merchant(rst) if rst.present?
-    end.select(&:present?)
+  # The users a ledger's user filter offers, by name: the organization's
+  # members, and anyone who authored an item on `ledgers`, so that someone who
+  # has since left the team can still be filtered by.
+  def ledger_users(ledgers: [ledger])
+    author_ids = Ledger::Item
+                 .where(id: Ledger::Mapping.where(ledger: ledgers).select(:ledger_item_id))
+                 .where.not(author_id: nil)
+                 .distinct
+                 .select(:author_id)
 
-    pending_merchants = canonical_pending_transactions.map do |cpt|
-      rpst = cpt.raw_pending_stripe_transaction
-      stripe_transaction_merchant(rpst) if rpst.present?
-    end.select(&:present?)
+    User.where("users.id IN (#{author_ids.to_sql} UNION #{users.select(:id).to_sql})")
+        .order(Arel.sql("CONCAT(preferred_name, full_name) ASC"))
+  end
 
-    settled_merchants.concat(pending_merchants)
+  # The merchants the organization's cards have been charged at, most charged
+  # first: one row per network id with its name and its number of ledger
+  # items. Grouped in Postgres over the ledger's card charge items (the
+  # organization's and its card grants'), every status included, so the list
+  # matches what the ledger's merchant filter can match. Names come from
+  # YellowPages, falling back to what Stripe called the merchant on one of its
+  # charges. limit applies in SQL, so only the merchants returned get named.
+  def merchants(limit: nil)
+    rows = BreakdownEngine.card_charge_items(self, statuses: nil)
+                          .group("card_charges.merchant_network_id")
+                          .order(Arel.sql("COUNT(*) DESC"), "card_charges.merchant_network_id")
+                          .limit(limit)
+                          .pluck("card_charges.merchant_network_id", Arel.sql("COUNT(*)"), Arel.sql("MAX(card_charges.id)"))
+
+    names = rows.to_h { |network_id, _, _| [network_id, YellowPages::Merchant.lookup(network_id:).name] }
+    unknown_charge_ids = rows.filter_map { |network_id, _, charge_id| charge_id if names[network_id].blank? }
+    charges = CardCharge.includes(:raw_stripe_transactions, :raw_pending_stripe_transaction).where(id: unknown_charge_ids).index_by(&:id)
+
+    rows.map do |network_id, count, charge_id|
+      { id: network_id, name: names[network_id].presence || charges[charge_id]&.stripe_merchant_name || network_id, count: }
+    end
+  end
+
+  # The name `merchants` would give one network id, or nil when YellowPages
+  # doesn't know it and no charge at it is on the ledger.
+  def merchant_name(network_id)
+    name = YellowPages::Merchant.lookup(network_id:).name
+    return name if name.present?
+
+    charge_id = BreakdownEngine.card_charge_items(self, statuses: nil).where(card_charges: { merchant_network_id: network_id }).pick("card_charges.id")
+    CardCharge.find(charge_id).stripe_merchant_name if charge_id
   end
 
   def point_of_contact_history
-    @point_of_contact_history ||= versions
-                                  .filter_map { |v| v.changeset["point_of_contact_id"].presence }
-                                  .filter_map { |(old_id, _new_id)| User.find_by(id: old_id) }
+    @point_of_contact_history ||= begin
+      old_ids = versions.where_attribute_changes(:point_of_contact_id).filter_map { |v| v.object_changes["point_of_contact_id"]&.first }
+      users_by_id = User.where(id: old_ids).index_by(&:id)
+      users_by_id.values_at(*old_ids).compact
+    end
   end
 
   def has_discord_guild?
@@ -1129,6 +1193,19 @@ class Event < ApplicationRecord
   end
 
   private
+
+  def reset_donation_header_image_crop
+    assigned = @assigned_donation_header_image_crop_attrs || Set.new
+    DONATION_HEADER_IMAGE_CROP_DEFAULTS.each do |attr, default|
+      next if assigned.include?(attr) || attribute_changed?(attr)
+
+      self[attr] = default
+    end
+  end
+
+  def clear_assigned_donation_header_image_crop_attrs
+    @assigned_donation_header_image_crop_attrs = nil
+  end
 
   def point_of_contact_is_admin
     return unless point_of_contact_changed?
@@ -1192,12 +1269,6 @@ class Event < ApplicationRecord
     return if plan&.default_values.blank?
 
     update!(plan.default_values)
-  end
-
-  def stripe_transaction_merchant(transaction)
-    merchant_data = transaction.stripe_transaction["merchant_data"]
-    yp_merchant = YellowPages::Merchant.lookup(network_id: merchant_data["network_id"])
-    { id: merchant_data["network_id"], name: yp_merchant.name || merchant_data["name"].titleize }
   end
 
   def parent_id_is_acyclical
