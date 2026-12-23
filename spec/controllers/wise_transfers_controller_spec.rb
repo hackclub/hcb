@@ -5,7 +5,7 @@ require "rails_helper"
 RSpec.describe WiseTransfersController do
   include SessionSupport
 
-  let(:wise_transfer) do
+  let_it_be(:wise_transfer) do
     WiseTransfer.create!(
       event: create(:event, :with_positive_balance),
       user: create(:user),

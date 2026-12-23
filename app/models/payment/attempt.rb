@@ -164,7 +164,9 @@ class Payment
               amount: payment.amount_cents,
               memo: "Payment for \"#{payment.purpose}\".",
               payment_for: "Payment for \"#{payment.purpose}\".",
-              recipient_name: payment.payee.display_name,
+              # The payee's display name is only what the organizer typed;
+              # payouts go out under the legal entity's (legal) name.
+              recipient_name: legal_entity.name.presence || payment.payee.display_name,
               recipient_email: payment.payee.email,
               currency: payment.currency,
               user: payment.creator,

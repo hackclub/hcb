@@ -5,8 +5,8 @@ require "rails_helper"
 RSpec.describe Discord::ProcessNotificationJob do
   include Rails.application.routes.url_helpers
 
-  let(:event) { create(:event, discord_guild_id: "222222222222222222", discord_channel_id: "333333333333333333") }
-  let(:stripe_card) { create(:stripe_card, :with_stripe_id, event:) }
+  let_it_be(:event) { create(:event, discord_guild_id: "222222222222222222", discord_channel_id: "333333333333333333") }
+  let_it_be(:stripe_card) { create(:stripe_card, :with_stripe_id, event:) }
   # Specs run with PublicActivity disabled; the notification is about the activity.
   let(:raw_pending_stripe_transaction) { PublicActivity.with_tracking { create(:raw_pending_stripe_transaction, stripe_card:, amount_cents: -1000) } }
   let(:activity) { raw_pending_stripe_transaction.activities.find_by!(key: "raw_pending_stripe_transaction.create") }
@@ -90,7 +90,7 @@ RSpec.describe Discord::ProcessNotificationJob do
   end
 
   context "with a transfer from another organization" do
-    let(:event) { create(:event, name: "Hack The Seas", is_public: false, discord_guild_id: "222222222222222222", discord_channel_id: "333333333333333333") }
+    let(:event) { create(:event, name: "Hack The Seas", is_public: false, discord_guild_id: "555555555555555555", discord_channel_id: "666666666666666666") }
     let(:disbursement) { PublicActivity.with_tracking { create(:disbursement, source_event:, event:, amount: 12_34) } }
     let(:activity) { disbursement.activities.find_by!(key: "disbursement.create") }
 

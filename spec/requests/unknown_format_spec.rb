@@ -6,7 +6,7 @@ require "rails_helper"
 # requested extension is unknown, so a backup-file probe like `/feed.atom~`
 # rendered the real feed with a 200 and the PCI scan flagged it.
 RSpec.describe "Unknown format extensions", type: :request do
-  let(:event) { create(:event, is_public: true) }
+  let_it_be(:event) { create(:event, is_public: true) }
 
   it "returns 404 instead of rendering the page" do
     get "/#{event.slug}/feed.atom~"

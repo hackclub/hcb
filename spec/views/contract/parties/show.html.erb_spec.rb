@@ -3,9 +3,9 @@
 require "rails_helper"
 
 RSpec.describe "contract/parties/show" do
-  let(:event) { create(:event) }
-  let(:signee) { create(:user) }
-  let(:invite) { create(:organizer_position_invite, event:, user: signee) }
+  let_it_be(:event) { create(:event) }
+  let_it_be(:signee) { create(:user) }
+  let_it_be(:invite) { create(:organizer_position_invite, event:, user: signee) }
 
   let(:standard_template) { Event::Plan::Standard.new.contract_docuseal_template_id }
   let(:other_template) { Event::Plan::HackClubAffiliate.new.contract_docuseal_template_id }

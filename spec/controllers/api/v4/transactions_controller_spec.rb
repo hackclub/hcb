@@ -5,11 +5,14 @@ require "rails_helper"
 RSpec.describe Api::V4::TransactionsController do
   render_views
 
-  let(:user) { create(:user) }
-  let(:event) { create(:event) }
+  let_it_be(:user) { create(:user) }
+  let_it_be(:event) { create(:event) }
+
+  before_all do
+    create(:organizer_position, user:, event:)
+  end
 
   before do
-    create(:organizer_position, user:, event:)
     request.headers["Authorization"] = "Bearer #{create(:api_token, user:).plaintext_token}"
   end
 

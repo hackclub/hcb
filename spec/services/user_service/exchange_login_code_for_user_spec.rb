@@ -3,6 +3,8 @@
 require "rails_helper"
 
 RSpec.describe UserService::ExchangeLoginCodeForUser, type: :model do
+  # Not let_it_be: only the instance that generated the code has it in plain
+  # text, so a refound record has a nil `code`.
   let(:login_code) { create(:login_code) }
   let(:user) { login_code.user }
 

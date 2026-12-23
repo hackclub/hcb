@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe LegalEntity::PayoutMethodService::Update do
-  let(:user) { create(:user) }
+  let_it_be(:user) { create(:user) }
 
   def valid_ach_attrs
     { account_number: "12345678", routing_number: "021000021" }

@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe Metric::User::ContractorsPaid do
-  let(:user) { create(:user) }
-  let(:event) { create(:event) }
+  let_it_be(:user) { create(:user) }
+  let_it_be(:event) { create(:event) }
 
   def payment(payee:, amount_cents: 10_000, state: :successful, at: Time.zone.local(Metric.year, 6, 1), creator: user, attempt: :sent)
     create(:payment, payee:, creator:, amount_cents:).tap do |p|
