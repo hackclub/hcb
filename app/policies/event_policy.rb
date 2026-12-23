@@ -248,8 +248,6 @@ class EventPolicy < ApplicationPolicy
   alias_rule :sort_tables?, :filter_by_tag?, to: :auditor_or_reader?
   # Linking this organization's name in a sub-organization's breadcrumb.
   alias_rule :link_from_breadcrumb?, to: :auditor_or_reader?
-  # The team's ledger has links and tag controls the cached public one doesn't.
-  alias_rule :view_team_ledger?, to: :auditor_or_reader?
 
   private
 

@@ -1772,25 +1772,13 @@ class EventsController < ApplicationController
     pending_transactions
   end
 
+  # Every reader of the cached list gets the same copy. Signed-in viewers see
+  # their own controls and links, and any param can end up in the list's links
+  # and forms, so only a signed-out request without params is cached.
   def set_cacheable
-    has_filters = !(
-      params[:q].blank? &&
-        params[:page].blank? &&
-        params[:per].blank? &&
-        @user.nil? &&
-        @tag.blank? &&
-        @type.blank? &&
-        @start_date.blank? &&
-        @end_date.blank? &&
-        @minimum_amount.nil? &&
-        @maximum_amount.nil? &&
-        @direction.nil? &&
-        @category.nil? &&
-        @merchant.nil? &&
-        !@missing_receipts
-    )
+    has_params = params.except(:controller, :action, :event_id).to_unsafe_h.compact.any?
 
-    @cacheable = !(allowed_to?(:view_team_ledger?, @event) || has_filters)
+    @cacheable = !signed_in? && !has_params
   end
 
   def set_timeframe
