@@ -34,13 +34,14 @@ module AdminMcp
       @hidden = Hash.new { |hash, key| hash[key] = [] }
     end
 
-    def fill(rows)
+    # `only` fills in one kind and leaves the rest as markers.
+    def fill(rows, only: nil)
       found = Set.new
-      each_string(rows) { |text| text.scan(MARKER) { found << [$1, $2, $3, $4.to_i] } }
+      each_string(rows) { |text| text.scan(MARKER) { found << [$1, $2, $3, $4.to_i] if only.nil? || $1 == only } }
       return rows if found.empty?
 
       values = resolve(found)
-      deep_map(rows) { |text| text.include?(OPEN) ? text.gsub(MARKER) { values.fetch([$1, $2, $3, $4.to_i]) || $& } : text }
+      deep_map(rows) { |text| text.include?(OPEN) ? text.gsub(MARKER) { values[[$1, $2, $3, $4.to_i]] || $& } : text }
     end
 
     private

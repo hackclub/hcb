@@ -25,7 +25,8 @@ module AdminMcp
       select(statements.first, limit: limit.clamp(1, MAX_ROWS), offset: [offset, 0].max)
     end
 
-    def select(statement, limit:, offset: 0, links: true)
+    # `fill` is which cells to fill in after the query: nil for all it may, or one kind.
+    def select(statement, limit:, offset: 0, links: true, fill: nil)
       Sql.resolve_ids!(statement)
       select = statement.select_stmt
       tables = Sql.check!(select, catalog)
@@ -37,7 +38,7 @@ module AdminMcp
       rows, cut = fit(rows)
 
       cells = Cells.new(catalog, self)
-      rows = cells.fill(rows)
+      rows = cells.fill(rows, only: fill)
 
       Result.new(columns:, rows:, tables:, truncated: truncated || cut, hidden: cells.hidden, user_written: user_written(select, tables, columns), linked:)
     end
