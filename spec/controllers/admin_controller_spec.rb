@@ -176,6 +176,69 @@ RSpec.describe AdminController do
     end
   end
 
+  describe "#task_size for hackathons" do
+    let(:url) { "https://dash.hackathons.hackclub.com/api/v1/stats/hackathons" }
+    let(:body) { { status: { pending: { meta: { count: 7 } } } }.to_json }
+
+    before { create_session(create(:user, :make_admin), verified: true) }
+
+    def hackathons_size
+      get :task_size, params: { task_name: "pending_hackathons_airtable" }, format: :json
+
+      expect(response).to have_http_status(:ok)
+      response.parsed_body["size"]
+    end
+
+    it "shows the pending count" do
+      stub_request(:get, url).to_return(body:, headers: { "Content-Type" => "application/json" })
+
+      expect(hackathons_size).to eq(7)
+    end
+
+    it "falls back when the request fails with an SSL error" do
+      stub_request(:get, url).to_raise(OpenSSL::SSL::SSLError.new("certificate verify failed"))
+      expect(Rails.error).to receive(:report).with(an_instance_of(Faraday::SSLError))
+
+      expect(hackathons_size).to eq(AdminController::TASK_SIZE_UNAVAILABLE)
+    end
+
+    it "doesn't trust a server with a self-signed certificate" do
+      key = OpenSSL::PKey::RSA.new(2048)
+      cert = OpenSSL::X509::Certificate.new
+      cert.version = 2
+      cert.serial = 1
+      cert.subject = cert.issuer = OpenSSL::X509::Name.parse("/CN=dash.hackathons.hackclub.com")
+      cert.public_key = key.public_key
+      cert.not_before = 1.hour.ago
+      cert.not_after = 1.hour.from_now
+      cert.sign(key, OpenSSL::Digest.new("SHA256"))
+
+      tcp_server = TCPServer.new("127.0.0.1", 0)
+      context = OpenSSL::SSL::SSLContext.new
+      context.cert = cert
+      context.key = key
+      server = Thread.new do
+        socket = OpenSSL::SSL::SSLServer.new(tcp_server, context).accept
+        socket.readpartial(4096)
+        socket.write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: #{body.bytesize}\r\nConnection: close\r\n\r\n#{body}")
+        socket.close
+      rescue OpenSSL::SSL::SSLError
+        # The client hung up on the certificate.
+      end
+
+      WebMock.disable_net_connect!(allow_localhost: true, allow: "dash.hackathons.hackclub.com")
+      allow(TCPSocket).to receive(:open).and_call_original
+      allow(TCPSocket).to receive(:open).with("dash.hackathons.hackclub.com", 443, any_args) { TCPSocket.new("127.0.0.1", tcp_server.addr[1]) }
+      expect(Rails.error).to receive(:report).with(an_instance_of(Faraday::SSLError))
+
+      expect(hackathons_size).to eq(AdminController::TASK_SIZE_UNAVAILABLE)
+    ensure
+      WebMock.disable_net_connect!(allow_localhost: true)
+      server&.kill
+      tcp_server&.close
+    end
+  end
+
   describe "#pinned_cards" do
     render_views
 
