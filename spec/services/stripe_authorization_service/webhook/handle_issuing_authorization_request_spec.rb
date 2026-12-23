@@ -368,45 +368,47 @@ RSpec.describe StripeAuthorizationService::Webhook::HandleIssuingAuthorizationRe
     end
   end
 
-  context "withdrawals" do
-    let(:stripe_authorization) do
-      build(
-        :stripe_authorization,
-        :cash_withdrawal,
-        card: { id: stripe_card.stripe_id }
-      )
-    end
-
-    it "declines by default" do
-      create(:canonical_pending_transaction, amount_cents: 1000, event:, fronted: true)
-
-      expect(service.run).to be(false)
-      expect(service.declined_reason).to eq("cash_withdrawals_not_allowed")
-    end
-
-    it "approves if allowed" do
-      create(:canonical_pending_transaction, amount_cents: 1000, event:, fronted: true)
-      stripe_card.update!(cash_withdrawal_enabled: true)
-
-      expect(service.run).to be(true)
-    end
-
-    context "with amount > $500" do
+  { "ATM withdrawals" => :cash_withdrawal, "teller cash advances" => :teller_cash_advance }.each do |description, cash_trait|
+    context description do
       let(:stripe_authorization) do
         build(
           :stripe_authorization,
-          :cash_withdrawal,
-          card: { id: stripe_card.stripe_id },
-          pending_amount: 500_01,
+          cash_trait,
+          card: { id: stripe_card.stripe_id }
         )
       end
 
-      it "declines" do
-        create(:canonical_pending_transaction, amount_cents: 1000_00, event:, fronted: true)
-        stripe_card.update!(cash_withdrawal_enabled: true)
+      it "declines by default" do
+        create(:canonical_pending_transaction, amount_cents: 1000, event:, fronted: true)
 
         expect(service.run).to be(false)
-        expect(service.declined_reason).to eq("exceeds_approval_amount_limit")
+        expect(service.declined_reason).to eq("cash_withdrawals_not_allowed")
+      end
+
+      it "approves if allowed" do
+        create(:canonical_pending_transaction, amount_cents: 1000, event:, fronted: true)
+        stripe_card.update!(cash_withdrawal_enabled: true)
+
+        expect(service.run).to be(true)
+      end
+
+      context "with amount > $500" do
+        let(:stripe_authorization) do
+          build(
+            :stripe_authorization,
+            cash_trait,
+            card: { id: stripe_card.stripe_id },
+            pending_amount: 500_01,
+          )
+        end
+
+        it "declines" do
+          create(:canonical_pending_transaction, amount_cents: 1000_00, event:, fronted: true)
+          stripe_card.update!(cash_withdrawal_enabled: true)
+
+          expect(service.run).to be(false)
+          expect(service.declined_reason).to eq("exceeds_approval_amount_limit")
+        end
       end
     end
   end

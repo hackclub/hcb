@@ -60,7 +60,7 @@ module StripeAuthorizationService
       end
 
       def cash_withdrawal?
-        auth[:merchant_data][:category_code] == "6011"
+        StripeAuthorizationService::CASH_WITHDRAWAL_CATEGORY_CODES.include?(auth[:merchant_data][:category_code])
       end
 
       def approve?
