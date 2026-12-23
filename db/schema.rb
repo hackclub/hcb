@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_19_120200) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_23_045601) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1007,6 +1007,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_120200) do
     t.text "title", null: false
     t.datetime "updated_at", null: false
     t.index ["employee_id"], name: "index_employee_payments_on_employee_id"
+    t.index ["payout_type", "payout_id"], name: "index_employee_payments_on_payout_type_and_payout_id"
     t.index ["reviewed_by_id"], name: "index_employee_payments_on_reviewed_by_id"
   end
 
