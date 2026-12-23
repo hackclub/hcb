@@ -397,7 +397,7 @@ class AdminController < Admin::BaseController
       transactions << {
         date_posted: Date.strptime(date_posted, "%m/%d/%Y"),
         memo:,
-        amount_cents: (amount.to_f * 100).to_i
+        amount_cents: (amount.to_f * 100).round
       }
     end
 

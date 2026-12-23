@@ -561,6 +561,21 @@ RSpec.describe AdminController do
     end
   end
 
+  describe "#raw_intrafi_transactions_import" do
+    it "keeps every cent of the imported amounts" do
+      admin = create(:user, :make_admin)
+      create_session(admin, verified: true)
+      allow(EventMappingEngine::Nightly).to receive(:new).and_return(double(run: nil))
+
+      csv = "Date Posted,Memo,Amount\n06/01/2026,Interest,19.99\n06/02/2026,Withdrawal,-0.29\n"
+      file = Rack::Test::UploadedFile.new(StringIO.new(csv), "text/csv", original_filename: "intrafi.csv")
+
+      post :raw_intrafi_transactions_import, params: { file: }
+
+      expect(RawIntrafiTransaction.pluck(:amount_cents)).to contain_exactly(1999, -29)
+    end
+  end
+
   describe "#set_wise_transfer" do
     it "maps the canonical transaction's ledger item onto the transfer's event ledger" do
       admin = create(:user, :make_admin)
