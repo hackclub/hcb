@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe Event, type: :model do
-  let(:event) { create(:event) }
+  let_it_be(:event) { create(:event) }
 
   it "is valid" do
     expect(event).to be_valid
@@ -13,9 +13,61 @@ RSpec.describe Event, type: :model do
     expect(event).to be_approved
   end
 
+  describe "#merchants and #merchant_name" do
+    let(:event) { create(:event) }
+
+    before do
+      allow(YellowPages::Merchant).to receive(:lookup).and_return(double(name: nil))
+    end
+
+    def card_charge(network_id:, name: "CORNER BAKERY", ledger: event.ledger, status: "settled")
+      raw = create(:raw_pending_stripe_transaction)
+      raw.update_columns(stripe_transaction: raw.stripe_transaction.merge("merchant_data" => { "name" => name, "network_id" => network_id, "category" => "bakeries" }))
+      charge = raw.card_charge
+      charge.update_columns(merchant_network_id: network_id)
+
+      item = create(:ledger_item)
+      Ledger::Mapping.create!(ledger:, ledger_item: item, on_primary_ledger: true)
+      item.update_columns(amount_cents: -10_00, ct_count: 1, status:, linked_object_type: "CardCharge", linked_object_id: charge.id)
+      item
+    end
+
+    it "lists each merchant once, most charged first, named by YellowPages or else by Stripe" do
+      allow(YellowPages::Merchant).to receive(:lookup).with(network_id: "2").and_return(double(name: "Hardware Co"))
+      card_charge(network_id: "1")
+      card_charge(network_id: "1")
+      card_charge(network_id: "2", name: "HARDWARE STORE")
+
+      expect(event.merchants).to eq([
+                                      { id: "1", name: "Corner Bakery", count: 2 },
+                                      { id: "2", name: "Hardware Co", count: 1 }
+                                    ])
+      expect(event.merchants(limit: 1)).to eq([{ id: "1", name: "Corner Bakery", count: 2 }])
+    end
+
+    it "includes declined charges and card grant ledgers, and skips other organizations" do
+      allow_any_instance_of(CardGrant).to receive(:transfer_money)
+      card_grant = create(:card_grant, event:, stripe_card: nil)
+      card_charge(network_id: "1", status: "declined")
+      card_charge(network_id: "2", ledger: card_grant.ledger, name: "GRANT SHOP")
+      card_charge(network_id: "3", ledger: create(:event).ledger)
+
+      expect(event.merchants.map { |merchant| merchant[:id] }).to contain_exactly("1", "2")
+    end
+
+    it "names one merchant without loading the rest" do
+      card_charge(network_id: "1")
+      allow(YellowPages::Merchant).to receive(:lookup).with(network_id: "9").and_return(double(name: "Known Co"))
+
+      expect(event.merchant_name("1")).to eq("Corner Bakery")
+      expect(event.merchant_name("9")).to eq("Known Co")
+      expect(event.merchant_name("nope")).to be_nil
+    end
+  end
+
   describe "#organizer_contact_emails" do
-    let(:manager) { create(:user) }
-    let(:member) { create(:user) }
+    let_it_be(:manager) { create(:user) }
+    let_it_be(:member) { create(:user) }
 
     before do
       create(:organizer_position, event:, user: manager, role: :manager)
@@ -155,8 +207,8 @@ RSpec.describe Event, type: :model do
   end
 
   describe "#forced_transparency?" do
-    let(:public_parent) { create(:event, is_public: true) }
-    let(:private_parent) { create(:event, is_public: false) }
+    let_it_be(:public_parent) { create(:event, is_public: true) }
+    let_it_be(:private_parent) { create(:event, is_public: false) }
 
     it "is true for an Argosy event under a transparent parent" do
       event = create(:event, parent: public_parent, plan_type: Event::Plan::Argosy2025)
@@ -261,9 +313,9 @@ RSpec.describe Event, type: :model do
   end
 
   describe "#visible_descendant_ids" do
-    let(:root) { create(:event, is_public: true) }
-    let!(:transparent_child) { create(:event, parent: root, is_public: true) }
-    let!(:private_child) { create(:event, parent: root, is_public: false) }
+    let_it_be(:root) { create(:event, is_public: true) }
+    let_it_be(:transparent_child) { create(:event, parent: root, is_public: true) }
+    let_it_be(:private_child) { create(:event, parent: root, is_public: false) }
 
     it "omits private descendants, and their subtrees, from a signed out visitor" do
       create(:event, parent: private_child, is_public: true)
@@ -320,7 +372,7 @@ RSpec.describe Event, type: :model do
   # Each example below asserts both, so a rule that drifts apart in one of them
   # fails here.
   describe "#visible_subevents" do
-    let(:root) { create(:event, is_public: true) }
+    let_it_be(:root) { create(:event, is_public: true) }
 
     it "is empty for a signed out visitor when only a private subtree exists", :aggregate_failures do
       private_child = create(:event, parent: root, is_public: false)
@@ -361,8 +413,8 @@ RSpec.describe Event, type: :model do
 
   # A row that opens must be one #visible_subevents would fill.
   describe "#expandable_subevent_ids" do
-    let(:root) { create(:event, is_public: true) }
-    let!(:child) { create(:event, parent: root, is_public: true) }
+    let_it_be(:root) { create(:event, is_public: true) }
+    let_it_be(:child) { create(:event, parent: root, is_public: true) }
 
     it "is empty when no sub-organization has sub-organizations of its own" do
       expect(root.expandable_subevent_ids(nil)).to be_empty
@@ -652,6 +704,21 @@ RSpec.describe Event, type: :model do
       it "still exempts the organization from the wire minimum" do
         expect(event.minimum_wire_amount_cents).to eq 100
       end
+    end
+  end
+
+  describe "#point_of_contact_history", versioning: true do
+    it "lists previous points of contact in the same order as the reified versions" do
+      first, second, third = create_list(:user, 3, access_level: :admin)
+      event = create(:event, point_of_contact: nil)
+      [first, second, nil, first, third].each { |poc| event.update!(point_of_contact: poc) }
+      event.update!(name: "Renamed")
+
+      expected = event.versions.filter_map { |v| v.changeset["point_of_contact_id"].presence }
+                      .filter_map { |(old_id, _new_id)| User.find_by(id: old_id) }
+
+      expect(Event.find(event.id).point_of_contact_history).to eq(expected)
+      expect(expected).to eq([first, second, first])
     end
   end
 end

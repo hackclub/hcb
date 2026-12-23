@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "Content Security Policy", type: :request do
-  let(:event) { create(:event) }
+  let_it_be(:event) { create(:event) }
 
   before do
     allow(TurnstileService).to receive_messages(site_key: "0x0000site", secret_key: "0x0000secret")

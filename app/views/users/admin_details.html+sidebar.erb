@@ -1,4 +1,5 @@
 <% title "#{@user.name}: admin details" %>
+<% content_for :head_title, "User ##{@user.id}: admin details" %>
 
 <%= turbo_frame_tag :admin_details do %>
   <div class="flex flex-col gap-4">
@@ -6,7 +7,7 @@
       <p class="muted m0">Loading user's missing receipts…</p>
     <% end %>
 
-    <section class="flex flex-col gap-2">
+    <section class="admin-detail-section flex flex-col gap-2">
       <h3 class="eyebrow m-0">Organizations</h3>
       <% if @user.events.present? %>
         <div class="table-container">
@@ -30,12 +31,12 @@
           </div>
         </div>
       <% else %>
-        <%= blankslate "No organizations" %>
+        <p class="admin-detail-empty">No organizations</p>
       <% end %>
     </section>
 
     <% if @user.email_updates.any? %>
-      <section class="flex flex-col gap-2">
+      <section class="admin-detail-section flex flex-col gap-2">
         <h3 class="eyebrow m-0">Email updates</h3>
         <div class="table-container">
           <div class="table-scroll">
@@ -106,22 +107,7 @@
       <p class="muted m0">Loading payments sent to user…</p>
     <% end %>
 
-    <% if @permissions_overview.event_graph.present? %>
-      <details class="card group">
-        <summary class="flex items-center gap-2 list-none font-semibold [&::-webkit-details-marker]:hidden">
-          <span class="flex-1">Permissions</span>
-          <%= inline_icon "down-caret", size: 24, class: "muted shrink-0 transition-transform group-open:rotate-180" %>
-        </summary>
-
-        <ul class="mt-3 mb-0">
-          <% @permissions_overview.event_graph.each do |node| %>
-            <%= render(partial: "users/event_permissions", locals: { node: }) %>
-          <% end %>
-        </ul>
-      </details>
-    <% end %>
-
-    <section class="flex flex-col gap-2">
+    <section class="admin-detail-section flex flex-col gap-2">
       <h3 class="eyebrow m-0">Applications</h3>
       <% if @applications.any? %>
         <div class="table-container">
@@ -145,7 +131,7 @@
           </div>
         </div>
       <% else %>
-        <%= blankslate "No applications" %>
+        <p class="admin-detail-empty">No applications</p>
       <% end %>
     </section>
   </div>

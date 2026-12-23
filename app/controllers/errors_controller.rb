@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class ErrorsController < ApplicationController
-  skip_after_action :verify_authorized
+  skip_verify_authorized
   skip_before_action :signed_in_user, only: [:internal_server_error, :timeout]
   before_action :set_error_reference, only: [:internal_server_error]
 

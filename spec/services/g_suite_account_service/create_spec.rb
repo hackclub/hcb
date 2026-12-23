@@ -3,9 +3,9 @@
 require "rails_helper"
 
 RSpec.describe GSuiteAccountService::Create, type: :model do
-  let(:g_suite) { create(:g_suite, domain: "event.example.com") }
-  let(:current_user) { create(:user) }
-  let(:event) { create(:event) }
+  let_it_be(:g_suite) { create(:g_suite, domain: "event.example.com") }
+  let_it_be(:current_user) { create(:user) }
+  let_it_be(:event) { create(:event) }
 
   let(:backup_email) { "backup@mailinator.com" }
   let(:address) { "address" }
@@ -55,6 +55,26 @@ RSpec.describe GSuiteAccountService::Create, type: :model do
     expect(mail.body.encoded).to include(g_suite_account.initial_password)
   end
 
+  it "doesn't put the password in the enqueued job's arguments" do
+    g_suite_account = service.run
+
+    arguments = enqueued_jobs.last["arguments"].to_s
+    expect(arguments).to include("notify_user_of_activation")
+    expect(arguments).not_to include(g_suite_account.initial_password)
+  end
+
+  it "enqueues the email once the account is committed" do
+    open_transactions = ActiveRecord::Base.connection.open_transactions
+    allow(GSuiteAccountMailer).to receive(:with).and_wrap_original do |original, *args, **kwargs|
+      expect(ActiveRecord::Base.connection.open_transactions).to eq(open_transactions)
+      original.call(*args, **kwargs)
+    end
+
+    service.run
+
+    expect(GSuiteAccountMailer).to have_received(:with).once
+  end
+
   context "when remote org unit does not exist" do
     before do
       allow_any_instance_of(::Partners::Google::GSuite::OrgUnit).to receive(:run).and_return(nil)
@@ -95,6 +115,25 @@ RSpec.describe GSuiteAccountService::Create, type: :model do
       expect do
         service.run
       end.to raise_error(ArgumentError)
+    end
+  end
+
+  context "when the address has whitespace around it" do
+    let(:address) { " address " }
+
+    it "ignores it" do
+      expect(service.run.address).to eq("address@event.example.com")
+    end
+  end
+
+  context "when the address has another domain in it" do
+    let(:address) { "ceo@other.example.com" }
+
+    it "raises a readable error without calling Google" do
+      expect_any_instance_of(::Partners::Google::GSuite::CreateUser).not_to receive(:run)
+
+      expect { service.run }.to raise_error(ActiveRecord::RecordInvalid, /Address can only have letters, numbers,/)
+      expect(GSuiteAccount.count).to eq(0)
     end
   end
 

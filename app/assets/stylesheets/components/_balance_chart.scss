@@ -8,6 +8,14 @@
     opacity: 60%;
     z-index: 10;
   }
+
+  &.sparkline--baseline {
+    transform: scaleY(-1);
+
+    .sparkline--fill {
+      display: none;
+    }
+  }
 }
 
 .sparkline--up {

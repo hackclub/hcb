@@ -1,9 +1,10 @@
 <%# locals: (event:) %>
 
-<% disabled = !policy(event).update? %>
+<% disabled = !allowed_to?(:update?, event) %>
 
 <%= form_with(model: event, local: true, class: "mb3") do |form| %>
   <%= form_errors event, "organization" %>
+  <%= form.hidden_field :tab, value: "card_grants" %>
   <% if event.card_grant_setting.present? %>
 
     <%= form.fields_for :card_grant_setting, event.card_grant_setting do |card_grant_setting_fields| %>
@@ -108,7 +109,7 @@
         <div class="field mb-0">
           <%= card_grant_setting_fields.label :support_url, "Support URL" %>
           <p class="h5 muted m-0">
-            HCB will automatically detect email addresses and Slack channel links.
+            A link starting with https://, or mailto: followed by an email address. HCB will automatically detect email and Slack channel links.
           </p>
 
           <%= card_grant_setting_fields.text_field :support_url, placeholder: "mailto:orpheus@hackclub.com", value: event.card_grant_setting.support_url, disabled: %>

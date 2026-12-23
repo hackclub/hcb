@@ -7,11 +7,11 @@ RSpec.describe HcbCodeMailbox, type: :mailbox do
 
   include ActionMailbox::TestHelper
 
-  let!(:user) { create(:user, access_level: :admin) }
-  let!(:event) { create(:event) }
-  let!(:organizer_position) { create(:organizer_position, event:, user:) }
-  let!(:canonical_transaction) { create(:canonical_transaction, hcb_code: "HCB-600-iauth_1234567890abcdefghijklmn") }
-  let!(:canonical_event_mapping) { create(:canonical_event_mapping, event:, canonical_transaction:) }
+  let_it_be(:user) { create(:user, access_level: :admin) }
+  let_it_be(:event) { create(:event) }
+  let_it_be(:organizer_position) { create(:organizer_position, event:, user:) }
+  let_it_be(:canonical_transaction) { create(:canonical_transaction, hcb_code: "HCB-600-iauth_1234567890abcdefghijklmn") }
+  let_it_be(:canonical_event_mapping) { create(:canonical_event_mapping, event:, canonical_transaction:) }
   let!(:receipt_filepath) { file_fixture("receipt.png") }
   let!(:hcb) { canonical_transaction.local_hcb_code }
 
@@ -54,6 +54,23 @@ RSpec.describe HcbCodeMailbox, type: :mailbox do
     mail_processed = create_inbound_email_from_source(mail.to_s, status: :processing).tap(&:route)
 
     expect(mail_processed).to have_bounced
+  end
+
+  describe "when the sender may not upload to the transaction" do
+    let(:mail) do
+      Mail.new do |m|
+        m.from user.email
+        m.to "receipts+hcb-#{hcb.hashid}@example.com"
+        m.add_file Rails.root.join(receipt_filepath).to_s
+      end
+    end
+
+    it "bounces the email for a denial" do
+      user.update!(access_level: :user)
+      organizer_position.destroy!
+
+      expect { expect(process(mail)).to have_bounced }.not_to change(Receipt, :count)
+    end
   end
 
   it "marks email as bounced if no attachments or content" do

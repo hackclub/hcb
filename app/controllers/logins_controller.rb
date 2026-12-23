@@ -2,7 +2,7 @@
 
 class LoginsController < ApplicationController
   skip_before_action :signed_in_user, except: [:reauthenticate]
-  skip_after_action :verify_authorized
+  skip_verify_authorized
   before_action :set_login, except: [:new, :create, :reauthenticate]
   before_action :set_user, except: [:new, :create, :reauthenticate]
   invisible_captcha only: [:create, :complete], honeypot: :remember_me
@@ -124,7 +124,7 @@ class LoginsController < ApplicationController
     when "webauthn"
       ok = service.process_webauthn(
         raw_credential: params[:credential],
-        challenge: session[:webauthn_challenge]
+        challenge: session.delete(:webauthn_challenge)
       )
 
       unless ok

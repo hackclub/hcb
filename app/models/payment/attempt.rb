@@ -73,9 +73,9 @@ class Payment
           fee = calculate_fee_cents
 
           if fee.nil?
-            Rails.error.unexpected "Missing ledger item for WiseTransfer #{payout.id} on payment attempt #{id}"
+            Rails.error.unexpected "Missing USD amount for WiseTransfer #{payout.id} on payment attempt #{id}"
           elsif fee.negative?
-            Rails.error.unexpected "Negative fee (#{fee}) calculated for payment #{id}"
+            Rails.error.unexpected "Negative fee (#{fee}) calculated for payment attempt #{id} (payment #{payment_id})"
           else
             update!(fee_cents: fee)
             Payment::AttemptMailer.with(attempt: self, fee:).sent_with_fee.deliver_later if fee.positive?
@@ -141,7 +141,11 @@ class Payment
     def calculate_fee_cents
       case payout
       when WiseTransfer
-        total_cents = payout.ledger_item&.amount_cents&.abs
+        # Use the transfer's own USD amount rather than its ledger item: the
+        # ledger item is only re-mapped after the transaction commits, so during
+        # mark_sent it still holds the quote from when the transfer was created,
+        # not the amount the admin just entered.
+        total_cents = payout.usd_amount_cents_or_quoted
         return nil if total_cents.nil?
 
         total_cents - MoneyService.convert_to_usd_wise(payment.amount_cents, payment.currency)
@@ -171,7 +175,9 @@ class Payment
               amount: payment.amount_cents,
               memo: "Payment for \"#{payment.purpose}\".",
               payment_for: "Payment for \"#{payment.purpose}\".",
-              recipient_name: payment.payee.display_name,
+              # The payee's display name is only what the organizer typed;
+              # payouts go out under the legal entity's (legal) name.
+              recipient_name: legal_entity.name.presence || payment.payee.display_name,
               recipient_email: payment.payee.email,
               currency: payment.currency,
               user: payment.creator,

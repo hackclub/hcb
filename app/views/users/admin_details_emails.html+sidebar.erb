@@ -1,5 +1,5 @@
 <%= turbo_frame_tag :admin_details_emails do %>
-  <section class="flex flex-col gap-2">
+  <section class="admin-detail-section flex flex-col gap-2">
     <div class="flex items-center gap-2">
       <h3 class="eyebrow m-0 flex-grow">Emails</h3>
       <%= link_to "View all", emails_admin_index_path(user_id: @user.id), class: "btn btn-small bg-muted", data: { turbo_frame: "_top" } %>
@@ -42,7 +42,7 @@
         <% end %>
       <% end %>
     <% else %>
-      <%= blankslate "No emails sent" %>
+      <p class="admin-detail-empty">No emails sent</p>
     <% end %>
   </section>
 <% end %>

@@ -47,6 +47,8 @@
   </div>
 </h1>
 
+<%= render "users/payout_form/attention_callout", payout_method: @payout_method, legal_entity_id: @legal_entity.id %>
+
 <div class="statset mb-4">
   <div class="stat">
     <span class="stat__label">Total</span>
@@ -72,7 +74,7 @@
           You haven't submitted your tax information yet. HCB requires this before releasing any payments.
         </span>
       </span>
-      <%= link_to tax_forms_path, params: { legal_entity_id: @legal_entity.hashid }, class: "bold nowrap flex items-center gap-1" do %>
+      <%= button_to tax_forms_path, params: { legal_entity_id: @legal_entity.hashid }, class: "link-button bold nowrap flex items-center gap-1" do %>
         Complete tax form
         <%= inline_icon "view-forward" %>
       <% end %>
@@ -125,7 +127,7 @@
             <% contractor_party = position.contract&.party(:contractor) if next_step[:key] == :contractor_signature %>
             <% case next_step[:key] %>
             <% when :tax_form %>
-              <%= link_to tax_forms_path(legal_entity_id: legal_entity&.hashid), class: "btn bg-warning w-full justify-center" do %>
+              <%= button_to tax_forms_path, params: { legal_entity_id: legal_entity&.hashid }, form_class: "w-full", class: "btn bg-warning w-full justify-center" do %>
                 <%= inline_icon "docs" %>
                 Complete tax form
               <% end %>
@@ -240,7 +242,7 @@
             <td class="text-right">
               <%= render_money payment.amount_cents %>
 
-              <% if payout.present? && policy(payout.ledger_item).show? %>
+              <% if payout.present? && allowed_to?(:show?, payout.ledger_item) %>
                 <%= link_to "", ledger_item_path(payout.ledger_item), class: "stretched-link", data: ledger_item_popover_data(payout.ledger_item) %>
               <% else %>
                 <%= link_to "", payment_path(payment), class: "stretched-link", data: payment_popover_data(payment) %>
