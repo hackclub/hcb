@@ -30,6 +30,47 @@ RSpec.describe "Employee payments", type: :request do
       expect(payment.reviewed_by).to eq(manager)
     end
 
+    it "lets a manager approve someone else's payment" do
+      payment = payment_for(create(:user))
+
+      post employee_payment_review_path(payment), params: { approved: true, review_message: "Great work!" }
+
+      expect(response).to redirect_to(event_employees_path(event))
+      expect(flash[:success]).to eq("Payment approved.")
+      expect(payment.reload).to be_approved
+      expect(payment.reviewed_by).to eq(manager)
+      expect(payment.review_message).to eq("Great work!")
+
+      follow_redirect!
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "refuses to approve a payment while the organization is frozen" do
+      payment = payment_for(create(:user))
+      event.update!(financially_frozen: true)
+
+      post employee_payment_review_path(payment), params: { approved: true, review_message: "Great work!" }
+
+      expect(response).to redirect_to(event_employees_path(event))
+      expect(flash[:error]).to eq("This payment can't be approved, #{event.name} is currently frozen.")
+      expect(payment.reload).to be_submitted
+      expect(payment.reviewed_by).to be_nil
+      expect(payment.review_message).to be_nil
+    end
+
+    it "refuses to review a payment twice" do
+      payment = payment_for(create(:user))
+      reviewer = create(:user)
+      payment.update!(reviewed_by: reviewer)
+      payment.mark_rejected!
+
+      post employee_payment_review_path(payment), params: { approved: true }
+
+      expect(flash[:error]).to eq("This payment has already been reviewed.")
+      expect(payment.reload).to be_rejected
+      expect(payment.reviewed_by).to eq(reviewer)
+    end
+
     it "doesn't let a manager approve or reject their own payment" do
       payment = payment_for(manager)
 
