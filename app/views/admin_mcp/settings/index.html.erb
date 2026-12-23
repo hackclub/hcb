@@ -23,7 +23,7 @@
         <p>Disconnected</p>
       <% else %>
         <%= form_with url: admin_mcp_connection_path(connection), scope: :connection, method: :patch, namespace: "connection_#{connection.id}" do |form| %>
-          <%= render "connection_fields", form:, connection: %>
+          <%= render "admin_mcp/settings/connection_fields", form:, connection: %>
           <%= form.submit "Save settings", class: "btn" %>
         <% end %>
         <%= button_to "Disconnect", admin_mcp_disconnect_connection_path(connection), class: "btn bg-error mt2" %>
@@ -33,7 +33,7 @@
 
   <h3>Create a connection</h3>
   <%= form_with url: admin_mcp_connections_path, scope: :connection, namespace: "new_connection" do |form| %>
-    <%= render "connection_fields", form:, connection: nil %>
+    <%= render "admin_mcp/settings/connection_fields", form:, connection: nil %>
     <%= form.submit "Create connection", class: "btn bg-primary" %>
   <% end %>
 </section>
