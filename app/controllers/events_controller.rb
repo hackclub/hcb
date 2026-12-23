@@ -112,7 +112,7 @@ class EventsController < ApplicationController
 
     # The newest rows of the organization's ledger, unfiltered: the same
     # visibility rule as the ledger page, pending items first.
-    @recent_transactions = Ledger::Query.new(SetLedgerFilters::VISIBLE)
+    @recent_transactions = Ledger::Query.new(Ledger::Query::Filters::VISIBLE)
                                         .execute(ledgers: [@event.ledger])
                                         .limit(6)
 
@@ -1410,6 +1410,8 @@ class EventsController < ApplicationController
     authorize! @event
 
     @merchant = params[:merchant]
+    @filters = parse_ledger_filters
+    return render_invalid_filters unless @filters
 
     # Cached rather than grouping the ledger's card charges on every page
     # that shows the filter menu, since its Merchant tab loads with the page.

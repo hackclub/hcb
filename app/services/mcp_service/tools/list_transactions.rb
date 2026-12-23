@@ -8,7 +8,7 @@ module McpService
 
       # Every status a listed transaction can have. An intended item has no
       # transactions yet, which Ledger::Query#execute leaves out, and a released
-      # card charge always comes to $0, which SetLedgerFilters::VISIBLE leaves out.
+      # card charge always comes to $0, which Ledger::Query::Filters::VISIBLE leaves out.
       STATUSES = (Ledger::Item.statuses.keys - %w[intended released]).freeze
 
       tool_name "list_transactions"
@@ -57,7 +57,7 @@ module McpService
             tags = Tag.where(event: events)
           end
 
-          conditions = [SetLedgerFilters::VISIBLE]
+          conditions = [Ledger::Query::Filters::VISIBLE]
           conditions << QueryTranslator.new(tags:).translate(query) if query.present?
 
           page = Ledger::Query.new({ "$and": conditions })

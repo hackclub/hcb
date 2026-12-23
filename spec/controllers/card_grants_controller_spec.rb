@@ -492,6 +492,35 @@ RSpec.describe CardGrantsController do
       frame = response.parsed_body.at_css("turbo-frame#card_grant_card_overview")
       expect(frame["data-turbo-action"]).to eq("advance")
     end
+
+    it "passes the ledger filters through to the transaction overview frame" do
+      user = create(:user)
+      event = create(:event, plan_type: Event::Plan::HackClubAffiliate)
+      create(:card_grant, event:)
+      create(:organizer_position, user:, event:)
+      create_session(user, verified: true)
+
+      get(:index, params: { event_id: event.friendly_id, query: { "$and": [{ amount_cents: { "$lt": 0 } }] }.to_json })
+
+      frame = response.parsed_body.at_css("turbo-frame#card_grant_transaction_overview")
+      expect(frame["src"]).to eq(event_card_grant_transaction_overview_path(event, query: { "$and": [{ amount_cents: { "$lt": 0 } }] }.to_json))
+    end
+  end
+
+  describe "#transaction_index" do
+    it "shows the applied filter and keeps its links inside the frame" do
+      user = create(:user)
+      event = create(:event, plan_type: Event::Plan::HackClubAffiliate)
+      create(:organizer_position, user:, event:)
+      create_session(user, verified: true)
+
+      get(:transaction_index, params: { event_id: event.friendly_id, query: { "$and": [{ "$or": [{ amount_cents: { "$gte": 1_250 } }, { amount_cents: { "$lte": -1_250 } }] }] }.to_json })
+
+      expect(response).to have_http_status(:ok)
+      chip = response.parsed_body.at_css(".filter-menu__chips .badge")
+      expect(chip.text.squish).to include("More than $12.50")
+      expect(chip.at_css("a")["data-turbo-frame"]).to eq("card_grant_transaction_overview")
+    end
   end
 
   describe "#new" do

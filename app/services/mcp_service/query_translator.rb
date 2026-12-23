@@ -4,12 +4,12 @@ module McpService
   # list_transactions' `query` is a Ledger::Query filter, except that two of its
   # fields name things the way MCP shows them, since MCP never shows what
   # Ledger::Query takes for them: `tag` takes a tag's public ID rather than
-  # Tag#id, and `type` takes a key of SetLedgerFilters::TYPE_PREDICATES rather
+  # Tag#id, and `type` takes a key of Ledger::Query::Filters::TYPES rather
   # than linked_object_type's class names. This rewrites those two wherever they
   # appear and leaves everything else for Ledger::Query to validate.
   class QueryTranslator
     # Each type with the classes it covers (mailed_check is both Check and IncreaseCheck).
-    TYPES = SetLedgerFilters::TYPE_PREDICATES.transform_values { |predicate| Array(predicate[:"$in"] || predicate.fetch(:"$eq")) }.freeze
+    TYPES = Ledger::Query::Filters::TYPES.transform_values { |predicate| Array(predicate["$in"] || predicate.fetch("$eq")) }.freeze
 
     # The type each class is filtered as, so a transaction can show the value its
     # `type` filter takes. Bank account transactions and the classes no type

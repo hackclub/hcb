@@ -351,17 +351,70 @@ RSpec.describe EventsController do
         expect(badges.at_css(".list-badge[aria-label='1 comment']")).to be_present
       end
 
-      # The maximum_amount filter used to compile to a malformed `$and` query
-      # that raised Ledger::Query::Error inside the action (only authorization
-      # errors were rescued), 500ing the page. Amount-range filtering itself is covered in
-      # the query spec.
-      it "accepts the maximum_amount filter without raising" do
-        item = create(:ledger_item, amount_cents: 100, datetime: Time.current)
-        Ledger::Mapping.create!(ledger: event.ledger, ledger_item: item, on_primary_ledger: true)
+      it "narrows the ledger to the query param" do
+        small = create(:ledger_item, custom_memo: "Small purchase", datetime: Time.current)
+        large = create(:ledger_item, custom_memo: "Large purchase", datetime: Time.current)
+        [small, large].each { |item| Ledger::Mapping.create!(ledger: event.ledger, ledger_item: item, on_primary_ledger: true) }
+        small.update_columns(amount_cents: -1_000, ct_count: 1)
+        large.update_columns(amount_cents: -90_000, ct_count: 1)
 
-        get(:ledger, params: { event_id: event.slug, maximum_amount: 500 })
+        get(:ledger, params: { event_id: event.slug, query: { "$and": [{ amount_cents: { "$lte": 50_000, "$gte": -50_000 } }] }.to_json })
 
         expect(response).to have_http_status(:ok)
+        expect(response.body).to include("Small purchase")
+        expect(response.body).not_to include("Large purchase")
+      end
+
+      it "rejects a query param that isn't a valid query" do
+        get(:ledger, params: { event_id: event.slug, query: { "$and": [{ tag: { "$gt": 1 } }] }.to_json })
+
+        expect(response).to have_http_status(:bad_request)
+      end
+
+      it "shows the applied tag as a chip and marks it active in the menu" do
+        tag = create(:tag, event:, label: "Hardware")
+        tagged = create(:ledger_item, custom_memo: "Soldering iron", datetime: Time.current)
+        untagged = create(:ledger_item, custom_memo: "Pizza night", datetime: Time.current)
+        [tagged, untagged].each do |item|
+          Ledger::Mapping.create!(ledger: event.ledger, ledger_item: item, on_primary_ledger: true)
+          item.update_columns(amount_cents: -1_000, ct_count: 1)
+        end
+        Ledger::Item::Tag.create!(ledger_item: tagged, tag:)
+
+        get(:ledger, params: { event_id: event.slug, query: { "$and": [{ tag: { "$eq": tag.id } }] }.to_json })
+
+        page = Nokogiri::HTML5(response.body)
+        expect(page.at_css(".filter-menu__chips").text).to include("Hardware")
+        expect(page.at_css("a.menu__action--active").text).to include("Hardware")
+        expect(response.body).to include("Soldering iron")
+        expect(response.body).not_to include("Pizza night")
+      end
+
+      it "applies a filter from a link made before the filters param" do
+        get(:ledger, params: { event_id: event.slug, missing_receipts: "true", minimum_amount: "12.50" })
+
+        chips = Nokogiri::HTML5(response.body).at_css(".filter-menu__chips").text.squish
+        expect(chips).to include("Missing receipts")
+        expect(chips).to include("More than $12.50")
+      end
+
+      it "links each merchant to the ledger with the current filters kept" do
+        allow_any_instance_of(Event).to receive(:merchants).and_return([{ id: "MID-DIGIKEY", name: "Digikey" }])
+
+        get(:merchants_filter, params: { event_id: event.slug, ledger: true, query: { "$and": [{ amount_cents: { "$lt": 0 } }] }.to_json })
+
+        link = Nokogiri::HTML5(response.body).at_css("a.menu__action")
+        query = Rack::Utils.parse_query(URI(link["href"]).query)
+        expect(JSON.parse(query["query"])).to eq({ "$and" => [{ "amount_cents" => { "$lt" => 0 } }, { "merchant" => { "$eq" => "MID-DIGIKEY" } }] })
+      end
+
+      it "drops a tag that isn't the organization's instead of applying it without a chip" do
+        other_tag = create(:tag, event: create(:event))
+
+        get(:ledger, params: { event_id: event.slug, query: { "$and": [{ tag: { "$eq": other_tag.id } }] }.to_json })
+
+        expect(response).to have_http_status(:ok)
+        expect(Nokogiri::HTML5(response.body).at_css(".filter-menu__chips")).to be_nil
       end
 
       it "offers the members and anyone who authored a transaction in the user filter, by name" do
@@ -2602,7 +2655,9 @@ RSpec.describe EventsController do
 
       links = Nokogiri::HTML5(response.body).css("turbo-frame#users_filter a")
       expect(links.map { |link| link.text.strip }).to eq(["Aaron Author", "Olive Organizer"])
-      expect(links.first["href"]).to eq(event_ledger_path(event, direction: "expenses", page: 1, user: author.friendly_id))
+      href = URI(links.first["href"])
+      expect(href.path).to eq(event_ledger_path(event))
+      expect(JSON.parse(Rack::Utils.parse_query(href.query)["query"])).to eq({ "$and" => [{ "author" => { "$eq" => author.slug } }, { "amount_cents" => { "$lt" => 0 } }] })
       expect(links.first["class"]).to include("menu__action--active")
       expect(links.last["class"]).not_to include("menu__action--active")
       expect(response.headers["Cache-Control"]).to eq("max-age=300, private")
