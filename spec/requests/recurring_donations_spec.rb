@@ -38,6 +38,21 @@ RSpec.describe "Recurring donations", type: :request do
     allow_any_instance_of(SessionsHelper).to receive(:find_current_session).and_return(session)
   end
 
+  it "keeps donation management out of third-party frames" do
+    get recurring_donation_path(recurring_donation.url_hash)
+
+    expect(response).to have_http_status(:ok)
+    expect(response.headers["X-Frame-Options"]).to eq("SAMEORIGIN")
+    expect(response.headers["Content-Security-Policy-Report-Only"]).to include("frame-ancestors 'self'")
+  end
+
+  it "still checks the authenticity token when updating a donation" do
+    allow_any_instance_of(RecurringDonationsController).to receive(:allow_forgery_protection).and_return(true)
+    expect_any_instance_of(RecurringDonationsController).to receive(:handle_unverified_request).and_call_original
+
+    patch recurring_donation_path(recurring_donation.url_hash), params: { recurring_donation: { amount: "10.00" } }
+  end
+
   describe "GET /recurring/:id after Stripe confirms a new payment method" do
     before { stub_setup_intent }
 

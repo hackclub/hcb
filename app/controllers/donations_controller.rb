@@ -13,9 +13,7 @@ class DonationsController < ApplicationController
   skip_before_action :signed_in_user, only: [:start_donation, :make_donation, :finish_donation, :finished, :qr_code, :jwks]
   before_action :set_donation, only: [:show, :update]
   before_action :set_event, only: [:start_donation, :make_donation, :qr_code, :export, :export_donors]
-  before_action :check_dark_param
-  before_action :check_background_param
-  before_action :hide_seasonal_decorations
+  embeddable_donation_page only: [:start_donation, :make_donation, :finish_donation, :finished]
   skip_before_action :redirect_to_onboarding
 
   before_action do
@@ -27,15 +25,6 @@ class DonationsController < ApplicationController
 
   # Rationale: the session doesn't work inside iframes (because of third-party cookies)
   skip_before_action :verify_authenticity_token, only: [:start_donation, :make_donation, :finish_donation]
-
-  before_action :allow_iframe_embedding, only: [:start_donation, :make_donation, :finish_donation]
-
-  permissions_policy do |p|
-    # Allow stripe.js to wrap PaymentRequest in non-safari browsers.
-    p.payment    :self
-    # Allow embedded donation pages to be fullscreened
-    p.fullscreen :self
-  end
 
   # Saving a Donation mints a Stripe PaymentIntent, which is what card testers
   # are after: script this form and you get a fresh intent to burn stolen card
@@ -125,7 +114,7 @@ class DonationsController < ApplicationController
 
     if @donation.save
       remember_donor_for_redirect(@donation)
-      redirect_to finish_donation_donations_path(@event, @donation.url_hash, background: @background)
+      redirect_to finish_donation_donations_path(@event, @donation.url_hash, **donation_appearance)
     else
       @top_donors = []
       @recent_donors = []
@@ -143,11 +132,7 @@ class DonationsController < ApplicationController
 
     if @donation.status == "succeeded"
       flash[:info] = "You tried to access the payment page for a donation that’s already been sent."
-      redirect_to start_donation_donations_path(@event)
-    end
-
-    if cookies[:donation_dark]
-      cookies.delete(:donation_dark)
+      redirect_to start_donation_donations_path(@event, **donation_appearance)
     end
   end
 
@@ -244,11 +229,6 @@ class DonationsController < ApplicationController
   end
 
   private
-
-  def allow_iframe_embedding
-    override_x_frame_options(SecureHeaders::OPT_OUT)
-    override_content_security_policy_directives(frame_ancestors: %w[*])
-  end
 
   # The donation page hides flashes and the form sits in a Turbo frame, so put
   # the error on the form the way a failed save does — and keep what they'd
