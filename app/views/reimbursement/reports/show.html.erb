@@ -114,8 +114,6 @@
       <%= form.text_area :content, class: "card mb2 overflow-visible", placeholder: "Describe your requested changes…", "data-behavior": "ctrl_enter_submit", style: "min-height: 100px" %>
     </text-expander>
 
-    <%= form.hidden_field :action, value: :changes_requested %>
-
     <%= form.submit "Return this report to #{@report.user.first_name}" %>
   <% end %>
 <% end %>
@@ -276,14 +274,14 @@
     <%= turbo_frame_tag :wise_transfer_quote, loading: :lazy, src: reimbursement_report_wise_transfer_quote_path(@report) do %>
       <div class="flex flex-row items-center mt-2 md:max-w-[50%]">
         <div style="flex-grow: 1;">
-          <label class="bold" for="reimbursement_expense_memo">Memo</label>
-          <input required="required" type="text" value="Estimated Wise fee" name="reimbursement_expense[memo]" readonly="">
+          <label class="bold" for="wise_fee_memo">Memo</label>
+          <input id="wise_fee_memo" required="required" type="text" value="Estimated Wise fee" name="reimbursement_expense[memo]" readonly="">
         </div>
         <div class="ml1">
-          <label class="bold" for="reimbursement_expense_value">Amount (USD)</label>
+          <label class="bold" for="wise_fee_value">Amount (USD)</label>
           <div class="input input-group">
             <span class="bold muted shrink-0 select-none">$</span>
-            <input value="Loading..." type="text" name="reimbursement_expense[value]" readonly="">
+            <input id="wise_fee_value" value="Loading..." type="text" name="reimbursement_expense[value]" readonly="">
           </div>
         </div>
       </div>

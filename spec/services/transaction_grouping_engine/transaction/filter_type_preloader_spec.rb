@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe TransactionGroupingEngine::Transaction::FilterTypePreloader do
-  let(:event) { create(:event) }
+  let_it_be(:event) { create(:event) }
 
   def settled_for(event)
     TransactionGroupingEngine::Transaction::All.new(event_id: event.id).run

@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe Reimbursement::ExpensePayout, type: :model do
-  let(:event) { create(:event) }
-  let(:report) { create(:reimbursement_report, event:) }
+  let_it_be(:event) { create(:event) }
+  let_it_be(:report) { create(:reimbursement_report, event:) }
 
   def payout_for(expense)
     expense.update_column(:aasm_state, "approved")

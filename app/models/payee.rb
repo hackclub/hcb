@@ -8,6 +8,7 @@
 #  archived_at     :datetime
 #  display_name    :string           not null
 #  email           :string           not null
+#  imported_at     :datetime
 #  created_at      :datetime         not null
 #  updated_at      :datetime         not null
 #  event_id        :bigint           not null
@@ -38,6 +39,7 @@ class Payee < ApplicationRecord
 
   validates_uniqueness_of :legal_entity_id, scope: [:event_id], allow_nil: true, conditions: -> { not_archived }, unless: :archived?
 
+  validates :email, presence: true, format: { with: URI::MailTo::EMAIL_REGEXP }, if: :email_changed?
   validate :managed_legal_entity_constraints
   validate :email_frozen, if: -> { email_frozen? }
 
@@ -87,6 +89,11 @@ class Payee < ApplicationRecord
 
   def archived?
     archived_at.present?
+  end
+
+  # Whether this payee was imported from the old transfer system.
+  def imported?
+    imported_at.present?
   end
 
   # If another active payee on this event with the same email already has the
