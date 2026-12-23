@@ -633,6 +633,55 @@ RSpec.describe UsersController do
       expect(user.reload.phone_number_verification_bypassed).to eq(false)
     end
 
+    it "keeps a locked account locked when an admin saves a form without the lock field" do
+      user = create(:user, locked_at: 1.day.ago)
+      create_session(create(:user, :make_admin), verified: true)
+
+      patch(:update, params: { id: user.id, user: { preferred_name: "Orpheus" } })
+
+      expect(user.reload.preferred_name).to eq("Orpheus")
+      expect(user).to be_locked
+    end
+
+    it "lets an admin edit a locked admin's other settings without touching the lock" do
+      locked_admin = create(:user, :make_admin, locked_at: 1.day.ago)
+      create_session(create(:user, :make_admin), verified: true)
+
+      patch(:update, params: { id: locked_admin.id, user: { preferred_name: "Orpheus" } })
+
+      expect(flash[:error]).to be_nil
+      expect(locked_admin.reload.preferred_name).to eq("Orpheus")
+      expect(locked_admin).to be_locked
+    end
+
+    it "unlocks an account when an admin unticks the lock field" do
+      user = create(:user, locked_at: 1.day.ago)
+      create_session(create(:user, :make_admin), verified: true)
+
+      patch(:update, params: { id: user.id, user: { locked: "0" } })
+
+      expect(user.reload).not_to be_locked
+    end
+
+    it "locks an account when an admin ticks the lock field" do
+      user = create(:user)
+      create_session(create(:user, :make_admin), verified: true)
+
+      patch(:update, params: { id: user.id, user: { locked: "1" } })
+
+      expect(user.reload).to be_locked
+    end
+
+    it "does not let a non-superadmin unlock a locked admin" do
+      locked_admin = create(:user, :make_admin, locked_at: 1.day.ago)
+      create_session(create(:user, :make_admin), verified: true)
+
+      patch(:update, params: { id: locked_admin.id, user: { locked: "0" } })
+
+      expect(flash[:error]).to eq("Only superadmins can lock or unlock admins.")
+      expect(locked_admin.reload).to be_locked
+    end
+
     it "does not let a regular user pretend not to be an admin" do
       user = create(:user)
       create_session(user, verified: true)
