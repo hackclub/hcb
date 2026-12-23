@@ -307,7 +307,7 @@ class EventsController < ApplicationController
 
     user_ids = @positions.map(&:user_id)
     @active_card_counts = StripeCard.active.where(event: @event).joins(:stripe_cardholder).where(stripe_cardholders: { user_id: user_ids }).group("stripe_cardholders.user_id").count
-    @pending_removal_position_ids = OrganizerPositionDeletionRequest.under_review.where(organizer_position_id: @positions.map(&:id)).pluck(:organizer_position_id)
+    @pending_removal_position_ids = OrganizerPositionDeletionRequest.not_closed.where(organizer_position_id: @positions.map(&:id)).pluck(:organizer_position_id)
     if @positions.any? { |position| allowed_to?(:view_last_active?, position) }
       session_last_seen_at = User::Session.not_impersonated.where(user_id: user_ids).group(:user_id).maximum(:last_seen_at)
       token_last_used_at = ApiToken.from_trusted_application.where(user_id: user_ids).group(:user_id).maximum(:last_used_at)

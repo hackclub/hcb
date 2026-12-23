@@ -545,6 +545,17 @@ RSpec.describe EventsController do
       expect(response.body).to match(/was removed .* ago\s*by Departed Organizer/m)
     end
 
+    it "shows a removal request as pending, not a remove button, while it's assigned to an admin" do
+      position = create(:organizer_position, event:, role: :member)
+      OrganizerPositionDeletionRequest.create!(organizer_position: position, submitted_by: position.user, reason: "Leaving", assignee: admin)
+      create_session(position.user, verified: true)
+
+      get(:team, params: { event_id: event.slug })
+
+      expect(response.body).to include("Pending removal request")
+      expect(response.body).not_to include("Remove user from organization")
+    end
+
     it "prefers the deletion request's context when there is one" do
       removed = create(:user, full_name: "Requested Organizer")
       submitter = create(:user, full_name: "Requesting Manager")
