@@ -97,7 +97,7 @@ RSpec.describe Receipt, type: :model do
   end
 
   describe "file size" do
-    let(:receiptable) { create(:ledger_item) }
+    let_it_be(:receiptable) { create(:ledger_item) }
 
     # The size validator reads blob.byte_size, so set it instead of uploading 50 MB
     def receipt_of_size(bytes)
@@ -122,7 +122,7 @@ RSpec.describe Receipt, type: :model do
   end
 
   describe "file type" do
-    let(:receiptable) { create(:hcb_code) }
+    let_it_be(:receiptable) { create(:hcb_code) }
 
     def receipt_with(io:, filename:, content_type:, user: nil, upload_method: :api)
       described_class.new(receiptable:, upload_method:, user:).tap do |receipt|
@@ -205,8 +205,15 @@ RSpec.describe Receipt, type: :model do
     # teammate may upload it, or an unauthenticated email-link upload has no user
     # at all. The unlock recompute must target the cardholder on the charge (whose
     # cards are locked), never the uploader.
-    let(:uploader) { create(:user) }
-    let(:charge) { create_settled_card_charge(user:, settled_at: 3.days.ago) }
+    let_it_be(:uploader) { create(:user) }
+    # One charge for the group; each example's receipts roll back with it.
+    let_it_be(:user) { create(:user) }
+    let_it_be(:event) { create(:event, plan_type: Event::Plan::Standard) }
+    let_it_be(:charge) do
+      # As the shared context's `before` does, but in time for this charge.
+      Flipper.enable(:card_locking_enabled_on_07_17_2026, user)
+      create_settled_card_charge(user:, settled_at: 3.days.ago)
+    end
 
     # Unlock-only, so that attaching or removing a receipt can never be the thing
     # that locks someone's cards.

@@ -5,7 +5,7 @@ require "rails_helper"
 RSpec.describe Users::WrappedController do
   include SessionSupport
 
-  let(:user) { create(:user) }
+  let_it_be(:user) { create(:user) }
 
   before { create_session(user, verified: true) }
 

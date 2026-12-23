@@ -37,4 +37,10 @@ class ApplicationMailbox < ActionMailbox::Base
     mail.decoded.presence unless mail.multipart?
   end
 
+  # The email as plain text. Some clients send only an HTML part, so fall back
+  # to its text, then to the body of a single-part email.
+  def plain_text
+    text || html && Loofah.html5_fragment(html).to_text || body
+  end
+
 end

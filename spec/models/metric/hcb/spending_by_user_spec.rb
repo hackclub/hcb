@@ -3,12 +3,12 @@
 require "rails_helper"
 
 RSpec.describe Metric::Hcb::SpendingByUser do
-  let(:card_spender) { create(:user) }
-  let(:transferrer) { create(:user) }
+  let_it_be(:card_spender) { create(:user) }
+  let_it_be(:transferrer) { create(:user) }
 
   # The ranking is plain SQL over these tables, so insert the rows directly
   # instead of going through each model's balance checks and Stripe lookups.
-  let(:event) { create(:event) }
+  let_it_be(:event) { create(:event) }
   let(:ledger) { event.ledger || Ledger.create!(event:, primary: true) }
 
   def card_spend(user, cents)
