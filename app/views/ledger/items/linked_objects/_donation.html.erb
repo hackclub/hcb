@@ -6,7 +6,7 @@
 
 <%= render partial: "application/admin_viewer", locals: { record: donation.payout } if donation.payout.present? %>
 
-<% admin_tool("mt1") do %>
+<% admin_tool("mt1 flex flex-wrap items-center gap-2") do %>
   <%= link_to "View on Stripe", donation.stripe_dashboard_url, class: "btn bg-accent" %>
   <% unless donation.refunded? %>
     <button class="btn bg-error" data-modal="refund_donation_<%= donation.hashid %>">Issue refund</button>
@@ -167,7 +167,7 @@
 </article>
 
 <% if donation.payment_method_type == 'card' %>
-  <%= modal "Payment details" + content_tag(:span, "", class: "pl2") + donation_payment_method_mention(donation, class: "h3 font-sans regular"), id: "payment_details_#{instance}" do %>
+  <%= modal safe_join(["Payment details", content_tag(:span, "", class: "pl2"), donation_payment_method_mention(donation, class: "h3 font-sans regular")]), id: "payment_details_#{instance}" do %>
 
     <article class="details-horiz">
       <div class="details">

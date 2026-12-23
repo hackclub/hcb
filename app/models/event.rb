@@ -1001,7 +1001,10 @@ class Event < ApplicationRecord
     StripeService::StatementDescriptor.format(short_name, as: :full)
   end
 
-  monetize :minimum_wire_amount_cents
+  # A computed amount (always 100 or 500_00), so it can't hold an invalid
+  # value. money-rails would otherwise validate it on every save, running the
+  # wire_fee_waived? sum and a Flipper check just to see it's a number.
+  monetize :minimum_wire_amount_cents, disable_validation: true
 
   # Organizations that have raised over $50,000 in the past year don't get
   # charged for the $25 per wire our partner bank charges us. Hack Club's own

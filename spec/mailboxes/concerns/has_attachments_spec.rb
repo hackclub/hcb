@@ -3,16 +3,13 @@
 require "rails_helper"
 
 RSpec.describe HasAttachments do
+  # Subclass ApplicationMailbox so the real html/text/body helpers are used.
   let(:mailbox) do
-    Class.new do
+    Class.new(ApplicationMailbox) do
       include HasAttachments
-      attr_reader :mail
 
-      def initialize(mail) = @mail = mail
+      def initialize(mail) = super(Struct.new(:mail).new(mail))
       def run = set_attachments
-      def html = mail.html_part&.decoded
-      def text = mail.text_part&.decoded
-      def body = (mail.decoded.presence unless mail.multipart?)
     end
   end
 
@@ -40,5 +37,45 @@ RSpec.describe HasAttachments do
     expect(CloudflareBrowserRun).to receive(:pdf).with("<p>© Shop</p>").and_return("%PDF-1.4")
 
     mailbox.new(Mail.new(raw)).run
+  end
+
+  it "falls back to the text part when the HTML part is blank" do
+    mail = Mail.new do
+      text_part { body "Order #123 total $4.20" }
+      html_part { content_type "text/html; charset=UTF-8"; body "" }
+    end
+
+    expect(CloudflareBrowserRun).to receive(:pdf).with("Order #123 total $4.20").and_return("%PDF-1.4")
+
+    attachments = mailbox.new(Mail.read_from_string(mail.to_s)).run
+
+    expect(attachments.map { |a| a[:content_type] }).to eq(["application/pdf"])
+  end
+
+  it "renders nothing when every body part is blank" do
+    mail = Mail.new do
+      text_part { body "" }
+      html_part { content_type "text/html; charset=UTF-8"; body "" }
+    end
+
+    expect(CloudflareBrowserRun).not_to receive(:pdf)
+
+    expect(mailbox.new(Mail.read_from_string(mail.to_s)).run).to be_nil
+  end
+
+  it "falls back to the text part when a forwarded .eml has a blank HTML part" do
+    forwarded = Mail.new do
+      subject "Receipt"
+      text_part { body "Forwarded receipt text" }
+      html_part { content_type "text/html; charset=UTF-8"; body "" }
+    end
+    mail = Mail.new { text_part { body "See attached" } }
+    mail.attachments["receipt.eml"] = { content: forwarded.to_s, mime_type: "message/rfc822" }
+
+    expect(CloudflareBrowserRun).to receive(:pdf).with("Forwarded receipt text").and_return("%PDF-1.4")
+
+    attachments = mailbox.new(Mail.read_from_string(mail.to_s)).run
+
+    expect(attachments.map { |a| a[:filename] }).to eq(["EML_Receipt.pdf"])
   end
 end

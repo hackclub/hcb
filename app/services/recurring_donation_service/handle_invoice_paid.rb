@@ -37,6 +37,13 @@ module RecurringDonationService
       donation.set_fields_from_stripe_payment_intent(StripeService::PaymentIntent.retrieve(id: @stripe_invoice.payment_intent, expand: ["charges.data.balance_transaction", "latest_charge.balance_transaction"]))
       donation.save!
 
+      # Recurring payments are created already in transit, so `mark_in_transit`
+      # never logs them. Whether this is the first payment is stored on the row
+      # so the feed doesn't have to look it up for each one.
+      Rails.error.handle do
+        donation.create_activity(key: "donation.paid", owner: nil, parameters: first_donation ? { first_recurring_payment: true } : {})
+      end
+
       donation.send_receipt!
 
       # Import the donation onto the ledger

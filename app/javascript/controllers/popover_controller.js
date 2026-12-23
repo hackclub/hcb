@@ -85,9 +85,9 @@ export default class extends Controller {
     }
   }
 
-  // Admin-only: the page's URL already carries ?popover=, so it reopens this panel
+  // Admin-only: copies the panel's own page, while ?popover= keeps a reload on this one
   copyLink({ currentTarget: button }) {
-    navigator.clipboard.writeText(location.href)
+    navigator.clipboard.writeText(new URL(this.stateUrl, location.href).href)
     button.setAttribute('aria-label', 'Copied!')
     setTimeout(() => button.setAttribute('aria-label', 'Copy link'), 1000)
   }

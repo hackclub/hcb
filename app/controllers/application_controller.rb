@@ -194,7 +194,7 @@ class ApplicationController < ActionController::Base
     session_id = Current.session&.id
     ip_address = request.remote_ip
     user_agent = request.user_agent
-    referrer = request.referrer
+    referrer = request.parameter_filter.filter_param("referrer", request.referrer)
     unverified_user = Current.session&.unverified?
 
     Appsignal.add_tags(error_reference:, user_id:, session_id:, ip_address:, user_agent:, referrer:, unverified_user:)

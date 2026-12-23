@@ -4,7 +4,9 @@ require "rails_helper"
 
 # Verifies the hashid extensions added in config/initializers/hashid.rb.
 RSpec.describe HashidQueryable do
-  let!(:users) { create_list(:user, 3) }
+  # No example changes these users. Without refind so that reading them inside
+  # `user_query_count` adds no query of its own.
+  let_it_be(:users, refind: false) { create_list(:user, 3) }
   let(:hashids) { users.map(&:hashid) }
 
   def user_query_count(&block)

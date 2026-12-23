@@ -37,7 +37,7 @@ RSpec.describe Disbursement, type: :model do
     [outgoing, incoming]
   end
 
-  let(:disbursement) { create(:disbursement) }
+  let_it_be(:disbursement) { create(:disbursement) }
 
   it "is valid" do
     expect(disbursement).to be_valid
@@ -52,8 +52,8 @@ RSpec.describe Disbursement, type: :model do
 
     describe "#mark_approved" do
       context "from reviewing state" do
-        let(:user) { create(:user) }
-        let(:disbursement) { create(:disbursement, :with_raw_pending_transactions) }
+        let_it_be(:user) { create(:user) }
+        let_it_be(:disbursement) { create(:disbursement, :with_raw_pending_transactions) }
 
         it "transitions to pending" do
           disbursement.mark_approved!(user)
@@ -75,8 +75,8 @@ RSpec.describe Disbursement, type: :model do
       end
 
       context "from scheduled state" do
-        let(:user) { create(:user) }
-        let(:disbursement) { create(:disbursement, :scheduled, :with_raw_pending_transactions) }
+        let_it_be(:user) { create(:user) }
+        let_it_be(:disbursement) { create(:disbursement, :scheduled, :with_raw_pending_transactions) }
 
         it "transitions to pending" do
           disbursement.mark_approved!(user)
@@ -92,7 +92,7 @@ RSpec.describe Disbursement, type: :model do
     end
 
     describe "#mark_scheduled" do
-      let(:user) { create(:user) }
+      let_it_be(:user) { create(:user) }
 
       context "from reviewing state" do
         it "transitions to scheduled" do
@@ -107,7 +107,7 @@ RSpec.describe Disbursement, type: :model do
       end
 
       context "from pending state" do
-        let(:disbursement) { create(:disbursement, :pending) }
+        let_it_be(:disbursement) { create(:disbursement, :pending) }
 
         it "transitions to scheduled" do
           disbursement.mark_scheduled!(user)
@@ -118,7 +118,7 @@ RSpec.describe Disbursement, type: :model do
 
     describe "#mark_in_transit" do
       context "from pending state" do
-        let(:disbursement) { create(:disbursement, :pending) }
+        let_it_be(:disbursement) { create(:disbursement, :pending) }
 
         it "transitions to in_transit" do
           disbursement.mark_in_transit!
@@ -127,7 +127,7 @@ RSpec.describe Disbursement, type: :model do
       end
 
       context "from scheduled state" do
-        let(:disbursement) { create(:disbursement, :scheduled) }
+        let_it_be(:disbursement) { create(:disbursement, :scheduled) }
 
         it "transitions to in_transit" do
           disbursement.mark_in_transit!
@@ -138,7 +138,7 @@ RSpec.describe Disbursement, type: :model do
 
     describe "#mark_deposited" do
       context "from in_transit state" do
-        let(:disbursement) { create(:disbursement, :in_transit) }
+        let_it_be(:disbursement) { create(:disbursement, :in_transit) }
 
         it "transitions to deposited" do
           disbursement.mark_deposited!
@@ -148,10 +148,10 @@ RSpec.describe Disbursement, type: :model do
     end
 
     describe "#mark_rejected" do
-      let(:user) { create(:user) }
+      let_it_be(:user) { create(:user) }
 
       context "from reviewing state" do
-        let(:disbursement) { create(:disbursement, :with_raw_pending_transactions) }
+        let_it_be(:disbursement) { create(:disbursement, :with_raw_pending_transactions) }
 
         it "transitions to rejected" do
           disbursement.mark_rejected!(user)
@@ -181,7 +181,7 @@ RSpec.describe Disbursement, type: :model do
       end
 
       context "from pending state" do
-        let(:disbursement) { create(:disbursement, :pending, :with_raw_pending_transactions) }
+        let_it_be(:disbursement) { create(:disbursement, :pending, :with_raw_pending_transactions) }
 
         it "transitions to rejected" do
           disbursement.mark_rejected!(user)
@@ -190,7 +190,7 @@ RSpec.describe Disbursement, type: :model do
       end
 
       context "from scheduled state" do
-        let(:disbursement) { create(:disbursement, :scheduled, :with_raw_pending_transactions) }
+        let_it_be(:disbursement) { create(:disbursement, :scheduled, :with_raw_pending_transactions) }
 
         it "transitions to rejected" do
           disbursement.mark_rejected!(user)
@@ -201,7 +201,7 @@ RSpec.describe Disbursement, type: :model do
 
     describe "#mark_errored" do
       context "from pending state" do
-        let(:disbursement) { create(:disbursement, :pending, :with_raw_pending_transactions) }
+        let_it_be(:disbursement) { create(:disbursement, :pending, :with_raw_pending_transactions) }
 
         it "transitions to errored" do
           disbursement.mark_errored!
@@ -218,7 +218,7 @@ RSpec.describe Disbursement, type: :model do
       end
 
       context "from in_transit state" do
-        let(:disbursement) { create(:disbursement, :in_transit, :with_raw_pending_transactions) }
+        let_it_be(:disbursement) { create(:disbursement, :in_transit, :with_raw_pending_transactions) }
 
         it "transitions to errored" do
           disbursement.mark_errored!
@@ -487,7 +487,7 @@ RSpec.describe Disbursement, type: :model do
     end
 
     describe "#all_comments" do
-      let(:user) { create(:user) }
+      let_it_be(:user) { create(:user) }
 
       it "includes comments from the disbursement and both sides, on their ledger item or HCB code" do
         outgoing_hcb_code = disbursement.outgoing_disbursement.local_hcb_code
@@ -973,7 +973,7 @@ RSpec.describe Disbursement, type: :model do
   end
 
   describe "ledgers" do
-    let(:event) { create(:event) }
+    let_it_be(:event) { create(:event) }
     let(:card_grant) do
       add_balance_to_event(event)
       create(:card_grant, event:)

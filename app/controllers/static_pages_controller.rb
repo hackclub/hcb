@@ -220,6 +220,8 @@ class StaticPagesController < ApplicationController
   end
 
   def stripe_charge_lookup
+    authorize! :staff, to: :look_up_stripe_charges?
+
     charge_id = params[:id]
     @payment = Invoice.find_by(stripe_charge_id: charge_id)
 
@@ -227,8 +229,11 @@ class StaticPagesController < ApplicationController
     # Donations don't store charge id, but they store payment intent, and we can link it with the charge's payment intent on stripe
     unless @payment
       payment_intent_id = StripeService::Charge.retrieve(charge_id)["payment_intent"]
-      @payment = Donation.find_by(stripe_payment_intent_id: payment_intent_id)
+      # Some charges have no payment intent, and neither do some donations, so a nil would match the wrong donation
+      @payment = Donation.find_by(stripe_payment_intent_id: payment_intent_id) if payment_intent_id
     end
+
+    return head :not_found unless @payment
 
     @event = @payment.event
 
@@ -238,10 +243,8 @@ class StaticPagesController < ApplicationController
       payment_type: @payment.class.name,
       payment_id: @payment.id
     }
-  rescue StripeService::InvalidRequestError => e
-    render json: {
-      event_id: nil
-    }
+  rescue StripeService::InvalidRequestError
+    head :not_found
   end
 
 end

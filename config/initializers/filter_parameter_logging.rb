@@ -12,6 +12,18 @@ Rails.application.config.filter_parameters += [
   /\A(us_?)?f?tin\z/i, /\Aein\z/i,
   # Contact details from the public AI safety inquiry form (name, message, ref).
   /\Aai_safety_inquiry\z/,
+  # The signed ID in links that work without signing in, like the emailed
+  # receipt upload link (/hcb/:id/attach_receipt?s=...). Anchored for the same
+  # reason: a bare :s would redact every key containing an "s".
+  /\As\z/,
+  # Those same links when they're the value of another param: where to go back
+  # to, and the page URLs that ahoy.js sends. In a query string, the link is
+  # still percent-encoded, so there the value of `s` ends at an encoded & or #.
+  ->(key, value) do
+    if %w[return_to landing_page referrer].include?(key.to_s) && value.is_a?(String)
+      value.scrub!.gsub!(/([?&]s(?:=|%3D))[^&#]+|((?:%3F|%26)s(?:=|%3D))(?:(?!%26|%23)[^&#])+/i, '\1\2[FILTERED]')
+    end
+  end,
   # Receipts given to the MCP server, which can show card numbers: links
   # given to upload_receipt_from_url (which often work without signing in),
   # inline files and continuation state for `io.modelcontextprotocol/files`,

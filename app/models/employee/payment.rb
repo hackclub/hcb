@@ -45,7 +45,7 @@ class Employee
     has_one :receipt, as: :receiptable
     alias_method :invoice, :receipt
 
-    monetize :amount_cents
+    monetize :amount_cents, numericality: { greater_than: 0, on: :create }
 
     has_paper_trail
 
@@ -59,7 +59,7 @@ class Employee
       event :mark_approved do
         transitions from: :submitted, to: :approved do
           guard do
-            !event.financially_frozen?
+            !employee.event.financially_frozen?
           end
         end
         after do

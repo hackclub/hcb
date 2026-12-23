@@ -7,11 +7,11 @@ RSpec.describe HcbCodeMailbox, type: :mailbox do
 
   include ActionMailbox::TestHelper
 
-  let!(:user) { create(:user, access_level: :admin) }
-  let!(:event) { create(:event) }
-  let!(:organizer_position) { create(:organizer_position, event:, user:) }
-  let!(:canonical_transaction) { create(:canonical_transaction, hcb_code: "HCB-600-iauth_1234567890abcdefghijklmn") }
-  let!(:canonical_event_mapping) { create(:canonical_event_mapping, event:, canonical_transaction:) }
+  let_it_be(:user) { create(:user, access_level: :admin) }
+  let_it_be(:event) { create(:event) }
+  let_it_be(:organizer_position) { create(:organizer_position, event:, user:) }
+  let_it_be(:canonical_transaction) { create(:canonical_transaction, hcb_code: "HCB-600-iauth_1234567890abcdefghijklmn") }
+  let_it_be(:canonical_event_mapping) { create(:canonical_event_mapping, event:, canonical_transaction:) }
   let!(:receipt_filepath) { file_fixture("receipt.png") }
   let!(:hcb) { canonical_transaction.local_hcb_code }
 

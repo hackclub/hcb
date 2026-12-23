@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe Ledger::Item::Tag, type: :model do
-  let(:event) { create(:event) }
-  let(:ledger_item) { create(:ledger_item) }
+  let_it_be(:event) { create(:event) }
+  let_it_be(:ledger_item) { create(:ledger_item) }
   let(:tag) { event.tags.create!(label: "Snacks", emoji: "🍕", color: "muted") }
 
   it "associates a ledger item with a top-level Tag" do

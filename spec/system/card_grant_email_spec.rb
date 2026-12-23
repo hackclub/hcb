@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe "Card grant email", type: :system do
-  let(:event) { create(:event, :with_positive_balance, plan_type: Event::Plan::HackClubAffiliate) }
-  let(:card_grant) { create(:card_grant, event:) }
+  let_it_be(:event) { create(:event, :with_positive_balance, plan_type: Event::Plan::HackClubAffiliate) }
+  let_it_be(:card_grant) { create(:card_grant, event:) }
 
   def visit_grant_as(role)
     user = create(:user)

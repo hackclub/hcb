@@ -6,8 +6,9 @@ require "rails_helper"
 RSpec.describe SuggestedPairingsController, type: :controller do
   include SessionSupport
 
-  let(:user) { create(:user) }
-  let(:ledger_item) { create_card_charge(user:) }
+  let_it_be(:user) { create(:user) }
+  # One card charge for the file; each example's pairing and receipt roll back.
+  let_it_be(:ledger_item) { create_card_charge(user:) }
   let(:receipt) { create_bin_receipt(user:, suggested_memo: "🏷️ Event stickers") }
   let!(:run) { create_match_run(receipt:, llm: ledger_item) }
   let(:pairing) { SuggestedPairing.create!(receipt:, ledger_item:, distance: 10, aasm_state: "unreviewed") }
