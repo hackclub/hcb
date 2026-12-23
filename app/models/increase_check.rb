@@ -169,6 +169,10 @@ class IncreaseCheck < ApplicationRecord
     reimbursement_payout_holding.mark_failed! if reimbursement_payout_holding.present?
   end
 
+  after_update if: -> { amount_previously_changed? } do
+    canonical_pending_transaction.update!(amount_cents: -amount)
+  end
+
   after_update if: -> { column_status_previously_changed?(to: "settled") } do
     payment_attempt&.mark_successful!
     create_activity(key: "increase_check.deposited", owner: nil)
@@ -212,7 +216,7 @@ class IncreaseCheck < ApplicationRecord
   end
 
   validates :amount, numericality: { greater_than: 0, message: "can't be zero!" }
-  validates :memo, length: { in: 1..40 }, on: :create
+  validates :memo, length: { in: 1..40 }, if: :memo_changed?
   validates :recipient_name, length: { in: 1..250 }
   validates :recipient_company, length: { maximum: 40 } # Column's limit for `payee_company`
   normalizes :recipient_company, with: ->(recipient_company) { recipient_company.strip.presence }
@@ -228,6 +232,12 @@ class IncreaseCheck < ApplicationRecord
   validate on: :create do
     if amount > event.balance_available_v2_cents
       errors.add(:amount, "You don't have enough money to send this transfer! Your balance is #{ApplicationController.helpers.render_money(event.balance_available_v2_cents)}.")
+    end
+  end
+
+  validate on: :update, if: :amount_changed? do
+    if amount - amount_was > event.balance_available_v2_cents
+      errors.add(:amount, "can't be increased by more than the available balance of #{ApplicationController.helpers.render_money(event.balance_available_v2_cents)}.")
     end
   end
 
