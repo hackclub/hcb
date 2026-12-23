@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_19_120200) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_23_044257) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -560,6 +560,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_120200) do
     t.string "increase_status"
     t.string "rejection_reason"
     t.datetime "updated_at", null: false
+    t.index ["column_id"], name: "index_check_deposits_on_column_id", unique: true
     t.index ["created_by_id"], name: "index_check_deposits_on_created_by_id"
     t.index ["event_id"], name: "index_check_deposits_on_event_id"
     t.index ["increase_id"], name: "index_check_deposits_on_increase_id", unique: true
