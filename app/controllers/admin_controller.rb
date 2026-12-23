@@ -503,6 +503,7 @@ class AdminController < Admin::BaseController
 
     relation = relation.where(amount_cents: @amount.to_i).or(relation.where(amount_cents: -@amount.to_i)) if @amount
     relation = relation.where.not(amount_cents: 0) if @nonzero
+    return if redirect_to_sole_quick_result(relation) { |ledger_item| ledger_item_path(ledger_item) }
 
     @count = relation.count
 
@@ -532,6 +533,7 @@ class AdminController < Admin::BaseController
   def user_search
     @q = params[:q].presence
     users = @q.present? ? User.search_name(@q) : User.order(:full_name, :id)
+    users = users.admin if params[:admins] == "true"
     users = combobox_page(users.select(:id, :full_name, :email))
 
     # A nameless user is already labelled by their email.
