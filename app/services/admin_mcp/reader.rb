@@ -145,7 +145,7 @@ module AdminMcp
       case item.node
       when :range_var
         table = catalog.all[item.range_var.relname]
-        table&.column_named("url") ? [[table, item.range_var.alias&.aliasname || item.range_var.relname]] : []
+        table&.linkable?(access) ? [[table, item.range_var.alias&.aliasname || item.range_var.relname]] : []
       when :join_expr then sources_in(item.join_expr.larg) + sources_in(item.join_expr.rarg)
       else []
       end

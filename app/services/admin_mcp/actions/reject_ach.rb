@@ -28,14 +28,15 @@ module AdminMcp
         [
           { label: "Amount", value: money(payment.amount) },
           organization_fact("From", payment.event),
+          balance_fact(checks),
           { label: "To", value: payment.recipient_name, user_written: true },
           { label: "For", value: payment.payment_for, user_written: true },
-          { label: "Review page", value: "Open the payment", url: review_url },
+          { label: "Review page", value: "Payment #{payment.id}", url: review_url },
           ({ label: "Note the team will see, from you", value: text(:note), user_written: true } if text(:note)),
         ].compact
       end
 
-      def risks = [*worth_checking("payment_reviews", "method = '#{self.class.table}' AND payment_id = #{payment.id}"), "It can't be brought back. The team would have to ask again"]
+      def risks = [*checks["worth_checking"], "It can't be brought back. The team would have to ask again"]
       def money_cents = payment.amount
       def organization_ids = [payment.event_id]
       def related_records = [payment, payment.event, payment.ledger_item].compact
@@ -44,6 +45,7 @@ module AdminMcp
 
       private
 
+      def checks = review("payment_reviews", "method = '#{self.class.table}' AND payment_id = #{payment.id}")
       def payment = @payment ||= find(AchTransfer, :id, "ACH transfer", table: "ach_transfers")
       def review_url = urls.ach_start_approval_admin_url(payment)
 

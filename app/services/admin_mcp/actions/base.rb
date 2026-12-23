@@ -154,8 +154,20 @@ module AdminMcp
 
       # The same checks the agent sees in transfer_reviews and payment_reviews, so
       # whoever approves isn't told less than the agent was.
-      def worth_checking(table, where)
-        Reader.new(access).query("SELECT worth_checking FROM #{table} WHERE #{where}").rows.first&.first.to_a
+      def review(table, where)
+        @review ||= begin
+          columns = %w[worth_checking before after]
+          before, after = table == "transfer_reviews" ? %w[from_balance_before_cents from_balance_after_cents] : %w[balance_before_cents balance_after_cents]
+          columns.zip(Reader.new(access).query("SELECT worth_checking, #{before}, #{after} FROM #{table} WHERE #{where}").rows.first.to_a).to_h
+        end
+      end
+
+      # The balance alone is easy to misread, since HCB has usually taken a
+      # waiting payment off it already.
+      def balance_fact(review)
+        return if review["before"].nil?
+
+        { label: "The sender has", value: money(review["before"]), detail: "Not counting this. #{money(review["after"])} left if the money goes out" }
       end
 
       def authz(user) = Authz.for(user)

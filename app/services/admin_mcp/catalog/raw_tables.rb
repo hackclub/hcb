@@ -65,7 +65,8 @@ module AdminMcp
         "reimbursement_expense_payouts"                  => ["Reimbursement::ExpensePayout", "Money moved to pay reimbursements", nil],
         "reimbursement_payout_holdings"                  => ["Reimbursement::PayoutHolding", "Reimbursements on their way out", "'/admin/reimbursements'"],
         "repayments"                                     => ["Repayment", "Transfers that paid an expense back", "'/disbursements/' || t.disbursement_id"],
-        "lost_receipt_statements"                        => ["LostReceiptStatement", "Signed statements for lost receipts", "'/admin/receipts'"],
+        "lost_receipt_statements"                        => ["LostReceipt::Statement", "Signed statements for lost receipts", "'/admin/receipts'"],
+        "lost_receipt_items"                             => ["LostReceipt::Item", "What was bought, on those statements", "'/admin/receipts'"],
         "suggested_pairings"                             => ["SuggestedPairing", "Receipts HCB matched to transactions", "'/admin/receipts'"],
         "admin_ledger_audits"                            => ["Admin::LedgerAudit", "Weekly ledger audits", "'/admin/ledger_audits/' || t.id"],
         "admin_ledger_audit_tasks"                       => ["Admin::LedgerAudit::Task", "Transactions picked for an audit", "'/admin/ledger_audits/' || t.admin_ledger_audit_id"],
@@ -79,6 +80,16 @@ module AdminMcp
         "column_account_numbers"                         => ["Column::AccountNumber", "Organizations' own account numbers", "'/admin/account_numbers'"],
         "emburse_cards"                                  => ["EmburseCard", "Cards from before Stripe", "'/emburse_cards/' || t.id"],
         "emburse_transactions"                           => ["EmburseTransaction", "Purchases on those cards", "'/emburse_transactions/' || t.id"],
+        "emburse_transfers"                              => ["EmburseTransfer", "Money put on those cards", nil],
+        "contract_parties"                               => ["Contract::Party", "Who has to sign each contract, and whether they have", "'/admin/contracts'"],
+        "organizer_position_invite_requests"             => ["OrganizerPositionInvite::Request", "People asking to join a team through an invite link", "'/admin/events'"],
+        "event_scoped_tags"                              => ["Event::ScopedTag", "Tags an organization puts on the ones under it", "'/admin/events'"],
+        "payment_recipients"                             => ["PaymentRecipient", "People organizations have paid before", nil],
+        "personal_transactions"                          => ["PersonalTransaction", "Purchases reported as personal, to be paid back", "'/admin/ledger_items/' || t.ledger_item_id"],
+        "repayment_splits"                               => ["Repayment::Split", "Repayments that covered several expenses", "'/disbursements/' || t.original_disbursement_id"],
+        "transaction_category_mappings"                  => ["TransactionCategoryMapping", "Which category each transaction has, and how it was chosen", "'/admin/ledger'"],
+        "stripe_topups"                                  => ["StripeTopup", "Money HCB added to its Stripe balance", "'/admin/ledger'"],
+        "exports"                                        => ["Export", "Files people exported", "'/admin/users'"],
         "raffles"                                        => ["Raffle", "Raffle entries", "'/admin/users'"],
       }.freeze
 
@@ -93,8 +104,8 @@ module AdminMcp
         connection = ActiveRecord::Base.connection
 
         TABLES.each do |name, (model_name, about, link)|
-          model = model_name.safe_constantize
-          next if model.nil? || !connection.table_exists?(model.table_name)
+          model = model_name.constantize
+          next unless connection.table_exists?(model.table_name)
 
           all[name] = build(name, model, "#{about}.", link)
         end

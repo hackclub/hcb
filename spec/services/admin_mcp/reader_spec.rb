@@ -99,6 +99,25 @@ RSpec.describe AdminMcp::Reader do
       admin.update!(pretend_is_not_admin: false)
     end
 
+    it "still sees what anyone can: organizations with public ledgers, and nothing private about them" do
+      public_org = create(:event, name: "Open Books", is_public: true, organizers: [create(:user, full_name: "Legal Name", preferred_name: "Chosen")])
+      fund(public_org, 700)
+      check = fund(public_org, 12)
+      check.update_columns(memo: "ACCTVERIFY 0012")
+      other.update!(is_public: false)
+
+      expect(query(pretending, "SELECT name, balance_cents, team FROM public_organizations WHERE id = #{public_org.id}").rows.first.first(3)).to eq(["Open Books", 712, ["Chosen"]])
+      expect(values(pretending, "SELECT amount_cents FROM public_transactions WHERE organization_id = #{public_org.id}")).to eq([700])
+      expect(values(pretending, "SELECT id FROM organizations WHERE id = #{public_org.id}")).to be_empty
+      expect(values(pretending, "SELECT id FROM public_organizations WHERE id = #{other.id}")).to be_empty
+      expect { query(limited, "SELECT * FROM public_organizations") }.to raise_error(AdminMcp::Error)
+    end
+
+    it "can read tables whose links only staff can open" do
+      expect(query(pretending, "SELECT id, name FROM users WHERE id = #{admin.id}").rows).to eq([[admin.id, "Ada Admin"]])
+      expect { query(pretending, "SELECT full_name FROM users") }.to raise_error(AdminMcp::Error)
+    end
+
     it "follows a change of role straight away" do
       person = create(:user, :make_admin)
       connection = connect_agent(person)
@@ -187,6 +206,25 @@ RSpec.describe AdminMcp::Reader do
     expect(expected).to eq(12_345)
     expect(values(agent, "SELECT balance_cents FROM organizations WHERE id = #{other.id}")).to eq([expected])
     expect(values(agent, "SELECT sum(amount_cents) FROM transactions WHERE organization_id = #{other.id}")).to eq([expected])
+  end
+
+  it "says what a sender had before a transfer and would have after, whether or not HCB took it off already" do
+    fund(mine, 10_000)
+    transfer = create(:disbursement, source_event: mine, event: other, amount: 7_000, requested_by: admin, aasm_state: :reviewing)
+    columns = "from_balance_cents, from_balance_before_cents, from_balance_after_cents, worth_checking"
+    row = -> { query(agent, "SELECT #{columns} FROM transfer_reviews WHERE id = #{transfer.id}").rows.first }
+
+    Ledger::Item.where(linked_object_type: "Disbursement::Outgoing", linked_object_id: transfer.id).delete_all
+    expect(row.call.first(3)).to eq([10_000, 10_000, 3_000])
+
+    taken = fund(mine, -7_000)
+    taken.update_columns(linked_object_type: "Disbursement::Outgoing", linked_object_id: transfer.id, status: "pending")
+    expect(row.call.first(3)).to eq([3_000, 10_000, 3_000])
+    expect(row.call[3]).to include("More than half of what the sender had")
+
+    transfer.update_columns(amount: 12_000)
+    taken.update_columns(amount_cents: -12_000)
+    expect(row.call[3]).to include("The sender can't cover it")
   end
 
   describe "answers people can check" do

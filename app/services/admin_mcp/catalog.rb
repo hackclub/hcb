@@ -33,6 +33,8 @@ module AdminMcp
       def example(sql) = @examples << sql
       # Names of columns that exist but are never shown: credentials (R2).
       def withhold(*names) = @withheld.concat(names.map(&:to_s))
+      # Only for people who aren't staff. Staff already see these rows elsewhere.
+      def for_regular_users = @for_regular_users = true
       # Other virtual tables this one is written in terms of. It then sees only
       # what they show, so it needs no row rules of its own.
       def built_from(*tables) = @requires = tables.map(&:to_s)
@@ -55,11 +57,17 @@ module AdminMcp
         column(name, present, note, kind: :encrypted, model:, attribute:)
       end
 
-      def available?(access) = !access.filtered? || @requires.any? || (@rows.present? && @rows.call(access) != false)
+      def available?(access)
+        return !access.staff? && !access.limited? if @for_regular_users
+
+        !access.filtered? || @requires.any? || (@rows.present? && @rows.call(access) != false)
+      end
 
       def columns_for(access) = access.staff? ? @columns : @columns.reject { |column| column.kind == :staff }
 
       def column_named(name) = @columns.find { |column| column.name == name }
+
+      def linkable?(access) = columns_for(access).any? { |column| column.name == "url" }
 
       def to_sql(access)
         condition = @rows&.call(access)
@@ -145,7 +153,7 @@ module AdminMcp
       return "#{name} isn't available to this agent: #{access.staff? ? "it's limited to chosen records" : "it's staff only, and this agent is acting as a regular user"}." if known?(name)
 
       close = DidYouMean::SpellChecker.new(dictionary: all.keys).correct(name)
-      renamed = { "events" => "organizations", "disbursements" => "transfers", "ledger_items" => "transactions", "hcb_codes" => "transactions", "stripe_cards" => "cards", "organizer_positions" => "memberships", "increase_checks" => "checks", "event_applications" => "applications", "sponsors" => "contacts" }[name]
+      renamed = { "events" => "organizations", "disbursements" => "transfers", "ledger_items" => "transactions", "hcb_codes" => "transactions", "stripe_cards" => "cards", "organizer_positions" => "memberships", "increase_checks" => "checks", "event_applications" => "applications", "sponsors" => "contacts", "event_affiliations" => "affiliations" }[name]
       suggestion = renamed || close.first
       "There's no table called #{name}.#{" Did you mean #{suggestion}?" if suggestion} Call `describe` for the full list."
     end

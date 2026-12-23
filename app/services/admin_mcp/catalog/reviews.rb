@@ -47,6 +47,19 @@ module AdminMcp
         "array_remove(ARRAY[#{pairs.map { |text, condition| "CASE WHEN #{condition} THEN '#{text.gsub("'", "''")}' END" }.join(", ")}], NULL)"
       end
 
+      # What an organization had before a waiting payment, and would have after.
+      # HCB usually takes a payment off the balance as soon as it's asked for, so
+      # the balance alone doesn't say whether they can afford it.
+      def before_and_after(table, id, organization, amount, waiting)
+        <<~SQL.squish
+          LEFT JOIN LATERAL (
+            SELECT #{organization}.balance_cents - COALESCE(taken.cents, 0) AS before_cents, #{organization}.balance_cents - COALESCE(taken.cents, 0) + COALESCE(taken.cents, -(#{amount})) AS after_cents
+            FROM (SELECT sum(x.amount_cents)::bigint AS cents FROM transactions x WHERE x.source_table = #{table} AND x.source_id = #{id} AND x.organization_id = #{organization}.id AND x.amount_cents < 0) taken
+            WHERE #{waiting}
+          ) money ON true
+        SQL
+      end
+
       # Both sides of a transfer look the same.
       def organization_columns(t, side, ref)
         t.column :"#{side}_organization_id", "t.#{side}_organization_id"
@@ -54,7 +67,7 @@ module AdminMcp
         t.column :"#{side}_url", "#{ref}.url"
         t.user_written :"#{side}_mission", "CASE WHEN #{ref}.id IS NULL THEN #{NOT_VISIBLE} ELSE #{ref}.mission END"
         t.column :"#{side}_plan", "#{ref}.plan"
-        t.column :"#{side}_balance_cents", "#{ref}.balance_cents"
+        t.column :"#{side}_balance_cents", "#{ref}.balance_cents", ("Right now. A waiting transfer is usually taken off already, so judge one by the before and after columns" if side == :from)
         t.column :"#{side}_created_at", "#{ref}.created_at"
         t.column :"#{side}_is_transparent", "#{ref}.is_transparent"
         t.staff :"#{side}_risk_level", "#{ref}.risk_level"
@@ -67,7 +80,7 @@ module AdminMcp
       def transfer_reviews
         table(:transfer_reviews, "One row per transfer with everything needed to judge it: both organizations' missions, money and recent activity, their history together, who asked, and `worth_checking`.") do |t|
           t.built_from :transfers, :organizations, :transactions, :memberships
-          t.from "transfers t LEFT JOIN organizations f ON f.id = t.from_organization_id LEFT JOIN organizations o ON o.id = t.to_organization_id"
+          t.from "transfers t LEFT JOIN organizations f ON f.id = t.from_organization_id LEFT JOIN organizations o ON o.id = t.to_organization_id #{before_and_after("'transfers'", "t.id", "f", "t.amount_cents", "t.state = 'reviewing'")}"
           t.column :id, "t.id"
           t.column :url, "t.url"
           t.staff :review_url, "t.review_url"
@@ -80,11 +93,14 @@ module AdminMcp
           t.column :requested_by_id, "t.requested_by_id"
           t.user_written :requested_by, "t.requested_by"
           t.column :requester_role, "(SELECT m.role FROM memberships m WHERE m.user_id = t.requested_by_id AND m.organization_id = t.from_organization_id LIMIT 1)", "On the sending team. NULL: not on it (they may be staff, or on a parent organization)"
+          t.column :from_balance_before_cents, "money.before_cents", "What the sender had before this. Only while it's waiting"
+          t.column :from_balance_after_cents, "money.after_cents", "What the sender has left if it's approved. Only while it's waiting"
           t.column :worth_checking, flags(
             "First transfer between these two organizations"       => "NOT EXISTS (SELECT 1 FROM transfers p WHERE p.id <> t.id AND p.state NOT IN ('rejected', 'errored') AND p.from_organization_id = t.from_organization_id AND p.to_organization_id = t.to_organization_id AND p.created_at < t.created_at)",
             "Same amount between them within a week: a duplicate?" => "EXISTS (SELECT 1 FROM transfers p WHERE p.id <> t.id AND p.state NOT IN ('rejected', 'errored') AND p.from_organization_id = t.from_organization_id AND p.to_organization_id = t.to_organization_id AND p.amount_cents = t.amount_cents AND p.created_at BETWEEN t.created_at - interval '7 days' AND t.created_at + interval '7 days')",
-            "The sender's balance is below zero"                   => "f.balance_cents < 0",
-            "More than half of what the sender had"                => "t.state = 'reviewing' AND f.balance_cents >= 0 AND t.amount_cents * 2 > f.balance_cents + t.amount_cents",
+            "The sender was below zero before this"                => "money.before_cents < 0",
+            "The sender can't cover it"                            => "money.before_cents >= 0 AND money.after_cents < 0",
+            "More than half of what the sender had"                => "money.after_cents >= 0 AND t.amount_cents * 2 > money.before_cents",
             "The requester isn't on the sending team"              => "t.requested_by_id IS NOT NULL AND f.id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM memberships m WHERE m.user_id = t.requested_by_id AND m.organization_id = t.from_organization_id)",
             "The sender is frozen"                                 => "f.is_frozen",
             "The receiver is frozen"                               => "o.is_frozen",
@@ -129,7 +145,7 @@ module AdminMcp
         table(:payment_reviews, "One row per outgoing payment with everything needed to judge it: the organization, whether it has paid this recipient before, and `worth_checking`.") do |t|
           same_recipient = "p.payment_id <> q.payment_id AND q.organization_id = p.organization_id AND q.state NOT IN ('rejected', 'failed') AND ((q.recipient_email <> '' AND lower(q.recipient_email) = lower(p.recipient_email)) OR lower(q.recipient_name) = lower(p.recipient_name))"
           t.built_from :outgoing_payments, :organizations, :transactions, :memberships
-          t.from "outgoing_payments p LEFT JOIN organizations o ON o.id = p.organization_id"
+          t.from "outgoing_payments p LEFT JOIN organizations o ON o.id = p.organization_id #{before_and_after("p.method", "p.payment_id", "o", "p.usd_amount_cents", "p.state = 'pending'")}"
           %i[method payment_id url state amount_cents currency usd_amount_cents recipient_email created_by_id created_at].each { |name| t.column name, "p.#{name}" }
           %i[recipient_name purpose created_by organization_name].each { |name| t.user_written name, "p.#{name}" }
           t.column :organization_id, "p.organization_id"
@@ -139,13 +155,16 @@ module AdminMcp
             "Same amount to them within a week: a duplicate?" => "EXISTS (SELECT 1 FROM outgoing_payments q WHERE #{same_recipient} AND q.amount_cents = p.amount_cents AND q.created_at BETWEEN p.created_at - interval '7 days' AND p.created_at + interval '7 days')",
             "The sender is paying themselves"                 => "EXISTS (SELECT 1 FROM memberships m WHERE m.user_id = p.created_by_id AND m.organization_id = p.organization_id AND lower(m.user_name) = lower(p.recipient_name))",
             "Over $10,000"                                    => "COALESCE(p.usd_amount_cents, p.amount_cents) > 1000000",
-            "The organization's balance is below zero"        => "o.balance_cents < 0",
+            "The organization was below zero before this"     => "money.before_cents < 0",
+            "The organization can't cover it"                 => "money.before_cents >= 0 AND money.after_cents < 0",
             "The organization is frozen"                      => "o.is_frozen",
             "The purpose is blank or very short"              => "length(COALESCE(p.purpose, '')) < 5"
           ), "Facts HCB checked, not a verdict. Based on what this agent can see"
           t.column :earlier_payments_to_them, "(SELECT count(*) FROM outgoing_payments q WHERE #{same_recipient} AND q.created_at < p.created_at)"
           t.user_written :organization_mission, "o.mission"
-          t.column :organization_balance_cents, "o.balance_cents"
+          t.column :organization_balance_cents, "o.balance_cents", "Right now. A waiting payment is usually taken off already, so judge one by the before and after columns"
+          t.column :balance_before_cents, "money.before_cents", "What they had before this. Only while it's waiting"
+          t.column :balance_after_cents, "money.after_cents", "What they have left if it's approved. Only while it's waiting"
           t.staff :organization_risk_level, "o.risk_level"
           t.column :organization_url, "o.url"
           t.user_written :organization_recent_transactions, recent("p.organization_id")

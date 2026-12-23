@@ -128,8 +128,8 @@
     <% end %>
     <%= form.submit steps.one? ? "Approve" : "Approve all #{steps.size}", class: "btn bg-success" %>
     <p class="muted mt-1">
-      Approving runs exactly what's above. To change something, reject it and say what.
-      <% if risky.any? %>Outlined actions need their own tick: money over $10,000 or with two or more warnings, unfreezing, new managers and hidden details.<% end %>
+      Approving runs exactly what's above, in order. If one fails, only the ones that depend on it are skipped, and this page says so. To change something, reject it and say what.
+      <% if risky.any? %>Tick every outlined action first, or nothing runs. They're the ones with money over $10,000 or two or more warnings, unfreezing, new managers or hidden details. Rejecting doesn't need one.<% end %>
     </p>
   <% elsif waiting %>
     <p>You can't approve this: you'd need to be able to do all of it yourself.</p>

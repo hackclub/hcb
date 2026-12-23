@@ -51,8 +51,9 @@ module AdminMcp
         def note(result, access)
           notes = []
           notes << "There are more rows than this. Say so, or use count() and sum() for totals." if result.truncated
-          notes << "No rows. Check the filter values with SELECT DISTINCT before concluding there's nothing#{", and remember this agent only sees some records" if access.filtered?}." if result.rows.empty?
+          notes << "No rows. Check the filter values with SELECT DISTINCT before concluding there's nothing. #{"This agent only sees some records, so a missing one may exist all the same." if access.filtered?}".strip if result.rows.empty?
           notes << "To let your person check this, link the page or records it came from." if !result.linked && result.rows.any?
+          notes << "For organizations your person isn't on, anyone can read the ones in public_organizations and public_transactions." if result.rows.empty? && !access.staff? && !access.limited?
           notes.join(" ").presence
         end
 

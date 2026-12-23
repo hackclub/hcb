@@ -32,20 +32,20 @@ module AdminMcp
         [
           { label: "Amount", value: money(transfer.amount) },
           organization_fact("From", source),
-          { label: "It has", value: money(source.balance_available_v2_cents), detail: "With this already set aside" },
+          balance_fact(checks),
           organization_fact("To", destination),
           { label: "Between them before", value: earlier.any? ? "#{earlier.count} #{"transfer".pluralize(earlier.count)} this way, #{money(earlier.sum(:amount))} in all" : "Nothing" },
           *twins.map { |twin| { label: "Same amount between them", value: twin.name, url: urls.disbursement_url(twin), detail: "Number #{twin.id}, #{ApplicationController.helpers.time_ago_in_words(twin.created_at)} ago, #{twin.reviewing? ? "also waiting" : twin.aasm_state.humanize.downcase}", user_written: true } },
           { label: "Memo", value: transfer.name, user_written: true },
           { label: "Requested by", value: transfer.requested_by&.name || "HCB", detail: "#{ApplicationController.helpers.time_ago_in_words(transfer.created_at)} ago", user_written: true },
-          { label: "Review page", value: "Open the transfer", url: review_url },
-        ]
+          { label: "Review page", value: "Transfer #{transfer.id}", url: review_url },
+        ].compact
       end
 
       def risks
         @risks ||= [
           ("Large: over #{money(LARGE_CENTS)}" if transfer.amount > LARGE_CENTS),
-          *worth_checking("transfer_reviews", "id = #{transfer.id}"),
+          *checks["worth_checking"],
           ("#{transfer.requested_by&.name} asked for this through an agent too" if Action.done.exists?(kind: "create_transfer", record_type: "Disbursement", record_id: transfer.id)),
         ].compact
       end
@@ -59,6 +59,7 @@ module AdminMcp
 
       private
 
+      def checks = review("transfer_reviews", "id = #{transfer.id}")
       def transfer = @transfer ||= find(Disbursement, :id, "transfer", table: "transfers")
       def twins = Disbursement.where(source_event_id: transfer.source_event_id, event_id: transfer.event_id, amount: transfer.amount, created_at: (transfer.created_at - 1.week)..(transfer.created_at + 1.week)).where.not(id: transfer.id).where.not(aasm_state: %w[rejected errored]).limit(3)
       def review_url = urls.disbursement_process_admin_url(transfer)

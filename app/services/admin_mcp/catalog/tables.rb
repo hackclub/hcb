@@ -11,6 +11,7 @@ module AdminMcp
       def add_to(all)
         @all = all
         organizations
+        public_pages
         people
         money
         outgoing_payments
@@ -34,7 +35,9 @@ module AdminMcp
         "CASE #{sql} #{mapping.map { |name, value| "WHEN #{ActiveRecord::Base.connection.quote(value)} THEN '#{name}'" }.join(" ")} END"
       end
 
-      def person(id) = "(SELECT u.full_name FROM public.users u WHERE u.id = #{id})"
+      # The name HCB shows for someone (User#name), which isn't always their legal one.
+      def display_name(user) = "COALESCE(NULLIF(#{user}.preferred_name, ''), NULLIF(#{user}.full_name, ''), split_part(#{user}.email, '@', 1))"
+      def person(id) = "(SELECT #{display_name("u")} FROM public.users u WHERE u.id = #{id})"
       def organization(id) = "(SELECT o.name FROM public.events o WHERE o.id = #{id})"
       def org_link(id, path = "") = "(SELECT #{url("'/' || o.slug || '#{path}'")} FROM public.events o WHERE o.id = #{id})"
 
@@ -44,6 +47,8 @@ module AdminMcp
       # HCB's ledger and balances skip items with no real or pending transaction
       # behind them, like an unpaid invoice (Ledger::Query#execute).
       def on_ledger = "(li.ct_count <> 0 OR li.cpt_count <> 0)"
+
+      def balance(id) = "COALESCE((SELECT sum(li.amount_cents) FROM public.ledgers l JOIN public.ledger_mappings m ON m.ledger_id = l.id AND m.on_primary_ledger JOIN public.ledger_items li ON li.id = m.ledger_item_id AND #{on_ledger} WHERE l.event_id = #{id}), 0)::bigint"
 
       def linked_transaction(type, id) = "(SELECT li.id FROM public.ledger_items li WHERE li.linked_object_type = '#{type}' AND li.linked_object_id = #{id} LIMIT 1)"
 
@@ -67,13 +72,27 @@ module AdminMcp
           t.column :is_demo, "e.demo_mode"
           t.column :is_frozen, "e.financially_frozen", "Can't move money"
           t.column :plan, "(SELECT regexp_replace(p.type, '^Event::Plan::', '') FROM public.event_plans p WHERE p.event_id = e.id AND p.aasm_state = 'active' ORDER BY p.id DESC LIMIT 1)"
-          t.column :balance_cents, "COALESCE((SELECT sum(li.amount_cents) FROM public.ledgers l JOIN public.ledger_mappings m ON m.ledger_id = l.id AND m.on_primary_ledger JOIN public.ledger_items li ON li.id = m.ledger_item_id AND #{on_ledger} WHERE l.event_id = e.id), 0)::bigint", "Includes pending money out. Fees not charged yet aren't taken off"
+          t.column :balance_cents, balance("e.id"), "Includes pending money out. Fees not charged yet aren't taken off"
           t.column :member_count, "(SELECT count(*) FROM public.organizer_positions op WHERE op.event_id = e.id AND op.deleted_at IS NULL)"
           t.staff :risk_level, enum("e.risk_level", Event.risk_levels)
           t.staff :point_of_contact_id, "e.point_of_contact_id", "users.id of the HCB staff member"
           t.staff :point_of_contact, person("e.point_of_contact_id")
           t.staff :is_hidden, "e.hidden_at IS NOT NULL"
           t.staff :labels, "ARRAY(SELECT et.name FROM public.event_tags_events x JOIN public.event_tags et ON et.id = x.event_tag_id WHERE x.event_id = e.id ORDER BY et.name)", "Staff labels like Hackathon. See organization_labels"
+          t.user_written :public_message, "e.public_message", "Shown on its public page"
+          t.column :is_listed, "e.is_public AND e.is_indexable", "In HCB's public directory"
+          t.column :donation_page_enabled, "e.donation_page_enabled"
+          t.user_written :donation_page_message, "e.donation_page_message"
+          t.user_written :donation_thank_you_message, "e.donation_thank_you_message"
+          t.column :donation_reply_to_email, "e.donation_reply_to_email"
+          t.column :donation_tiers_enabled, "e.donation_tiers_enabled"
+          t.column :shows_recent_donors, "e.show_recent_donors"
+          t.column :shows_top_donors, "e.show_top_donors"
+          t.column :public_reimbursements_enabled, "e.public_reimbursement_page_enabled", "Anyone with the link can ask to be reimbursed"
+          t.user_written :public_reimbursements_message, "e.public_reimbursement_page_message"
+          t.column :reimbursements_need_peer_review, "e.reimbursements_require_organizer_peer_review"
+          t.staff :fee_waiver_eligible, "e.fee_waiver_eligible"
+          t.staff :fee_waiver_applied, "e.fee_waiver_applied"
           t.sensitive :address, Event, present: "e.address IS NOT NULL AND e.address NOT IN ('', 'N/A')"
         end
 
@@ -176,6 +195,44 @@ module AdminMcp
         end
       end
 
+      # What anyone can open on HCB: organizations in Transparency Mode, with the
+      # same things their public pages show. Only for people who aren't staff,
+      # whose other tables stop at their own organizations.
+      def public_pages
+        table(:public_organizations, "Organizations with public ledgers, including ones your person isn't on. Only what anyone can see on their page.", group: "Organizations and people") do |t|
+          t.from "public.events e"
+          t.where "e.is_public AND e.deleted_at IS NULL"
+          t.for_regular_users
+          t.column :id, "e.id"
+          t.user_written :name, "e.name"
+          t.column :slug, "e.slug"
+          t.column :url, url("'/' || e.slug")
+          t.user_written :mission, "e.description"
+          t.user_written :website, "e.website"
+          t.user_written :public_message, "e.public_message"
+          t.column :balance_cents, balance("e.id")
+          t.column :team, "ARRAY(SELECT #{display_name("u")} FROM public.organizer_positions op JOIN public.users u ON u.id = op.user_id WHERE op.event_id = e.id AND op.deleted_at IS NULL ORDER BY op.id)", "Names on its public team page", kind: :user_written
+          t.column :created_at, "e.created_at"
+        end
+
+        table(:public_transactions, "Transactions on those public ledgers. Always filter by organization_id.", group: "Money") do |t|
+          t.from "public.ledger_items li JOIN public.ledger_mappings m ON m.ledger_item_id = li.id AND m.on_primary_ledger JOIN public.ledgers l ON l.id = m.ledger_id JOIN public.events e ON e.id = l.event_id AND e.is_public AND e.deleted_at IS NULL"
+          t.where on_ledger
+          t.where "li.status IN ('pending', 'settled')"
+          # Deposits that prove who owns a bank account, which public pages black out.
+          t.where "NOT (ABS(li.amount_cents) < 100 AND li.linked_object_type IS NULL AND li.memo ILIKE ANY (ARRAY[#{Ledger::Item::ACCOUNT_VERIFICATION_MEMO_MATCHES.map { |text| ActiveRecord::Base.connection.quote("%#{text}%") }.join(", ")}]))"
+          t.for_regular_users
+          t.column :id, "li.id"
+          t.column :organization_id, "e.id"
+          t.user_written :organization_name, "e.name"
+          t.column :date, "li.datetime"
+          t.column :amount_cents, "li.amount_cents"
+          t.user_written :memo, "li.memo"
+          t.column :status, "li.status"
+          t.column :url, url("'/' || e.slug || '/transactions'")
+        end
+      end
+
       def people
         table(:users, "People with an HCB account.", group: "Organizations and people") do |t|
           t.from "public.users u"
@@ -190,8 +247,8 @@ module AdminMcp
             conditions.join(" OR ").presence || false
           end
           t.column :id, "u.id"
-          t.user_written :name, "u.full_name"
-          t.user_written :preferred_name, "u.preferred_name"
+          t.user_written :name, display_name("u"), "What HCB calls them"
+          t.column :full_name, "u.full_name", "Their legal name, if it's different", kind: :staff
           t.column :email, "u.email"
           t.column :is_teenager, "u.teenager", "From their birthday, which is hidden"
           t.column :created_at, "u.created_at"
@@ -636,6 +693,7 @@ module AdminMcp
           t.column :url, url("'/announcements/' || a.id")
           t.column :organization_id, "a.event_id"
           t.user_written :title, "a.title"
+          t.user_written :content, "a.content", "As the editor saved it (Tiptap JSON)"
           t.column :state, "a.aasm_state"
           t.column :author_id, "a.author_id"
           t.column :published_at, "a.published_at"

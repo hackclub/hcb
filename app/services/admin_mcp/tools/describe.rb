@@ -51,7 +51,7 @@ module AdminMcp
 
         def flag(column)
           case column.kind
-          when :sensitive then "Hidden until your person approves sharing it"
+          when :sensitive then "Hidden until your person approves sharing it. NULL means there's nothing to hide"
           when :user_written, :encrypted then "User-written"
           end
         end
