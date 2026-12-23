@@ -3,11 +3,11 @@
 require "rails_helper"
 
 RSpec.describe "Reimbursement report activities", type: :system do
-  let(:submitter) { create(:user, full_name: "Riley Reimburse") }
-  let(:manager) { create(:user, full_name: "Morgan Manager") }
-  let(:event) { create(:event, name: "Hack The Seas") }
+  let_it_be(:submitter) { create(:user, full_name: "Riley Reimburse") }
+  let_it_be(:manager) { create(:user, full_name: "Morgan Manager") }
+  let_it_be(:event) { create(:event, name: "Hack The Seas") }
 
-  before do
+  before_all do
     create(:organizer_position_invite, :accepted, event:, user: submitter)
     create(:organizer_position_invite, :accepted, event:, user: manager)
   end

@@ -5,7 +5,7 @@ require "rails_helper"
 RSpec.describe Api::V4::StripeCards::PersonalizationDesignsController do
   render_views
 
-  let(:user) { create(:user) }
+  let_it_be(:user) { create(:user) }
 
   def create_design(**attrs)
     StripeCard::PersonalizationDesign.create!(
