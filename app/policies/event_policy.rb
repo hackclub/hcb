@@ -133,15 +133,15 @@ class EventPolicy < ApplicationPolicy
   alias_rule :view_get_started_guides?, to: :auditor_or_reader?
 
   def payments?
-    Flipper.enabled?(:payments_contractors_refresh_2026_06_26, record) && show? && record.plan.transfers_enabled?
+    show? && record.plan.transfers_enabled? && record.payments_and_contractors_enabled?
   end
 
   # The contractors list is visible in transparency mode (public events),
   # but only shows status/name/period/purpose to the public. Sensitive
   # details (email, rate, totals, invoices) are gated by contractor_details?.
   def contractors?
-    Flipper.enabled?(:payments_contractors_refresh_2026_06_26, record) && show? &&
-      record.plan.transfers_enabled? && record.plan.contractors_enabled?
+    show? && record.plan.transfers_enabled? && record.plan.contractors_enabled? &&
+      record.payments_and_contractors_enabled?
   end
 
   # Contractor PII, pay rates, payment totals, and invoices — org members only.

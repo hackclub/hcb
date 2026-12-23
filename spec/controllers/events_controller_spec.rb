@@ -245,6 +245,36 @@ RSpec.describe EventsController do
     end
   end
 
+  describe "#show" do
+    render_views
+
+    let(:organizer) { create(:user) }
+    let(:event) { create(:event) }
+
+    before do
+      create(:organizer_position, user: organizer, event:)
+      create_session(organizer, verified: true)
+    end
+
+    it "offers a transfer when the org isn't in the payments rollout" do
+      get(:show, params: { id: event.slug })
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Transfer money")
+      expect(response.body).not_to include("Send a payment")
+    end
+
+    it "keeps offering a payment when an org with a payment has left the rollout" do
+      create(:payment, payee: create(:payee, event:))
+
+      get(:show, params: { id: event.slug })
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Send a payment")
+      expect(response.body).not_to include("Transfer money")
+    end
+  end
+
   describe "#transfers" do
     render_views
 
