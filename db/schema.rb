@@ -560,6 +560,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045530) do
     t.string "increase_status"
     t.string "rejection_reason"
     t.datetime "updated_at", null: false
+    t.index ["column_id"], name: "index_check_deposits_on_column_id", unique: true
     t.index ["created_by_id"], name: "index_check_deposits_on_created_by_id"
     t.index ["event_id"], name: "index_check_deposits_on_event_id"
     t.index ["increase_id"], name: "index_check_deposits_on_increase_id", unique: true
