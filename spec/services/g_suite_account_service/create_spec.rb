@@ -55,6 +55,26 @@ RSpec.describe GSuiteAccountService::Create, type: :model do
     expect(mail.body.encoded).to include(g_suite_account.initial_password)
   end
 
+  it "doesn't put the password in the enqueued job's arguments" do
+    g_suite_account = service.run
+
+    arguments = enqueued_jobs.last["arguments"].to_s
+    expect(arguments).to include("notify_user_of_activation")
+    expect(arguments).not_to include(g_suite_account.initial_password)
+  end
+
+  it "enqueues the email once the account is committed" do
+    open_transactions = ActiveRecord::Base.connection.open_transactions
+    allow(GSuiteAccountMailer).to receive(:with).and_wrap_original do |original, *args, **kwargs|
+      expect(ActiveRecord::Base.connection.open_transactions).to eq(open_transactions)
+      original.call(*args, **kwargs)
+    end
+
+    service.run
+
+    expect(GSuiteAccountMailer).to have_received(:with).once
+  end
+
   context "when remote org unit does not exist" do
     before do
       allow_any_instance_of(::Partners::Google::GSuite::OrgUnit).to receive(:run).and_return(nil)

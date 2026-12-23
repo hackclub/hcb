@@ -33,7 +33,9 @@ class GSuiteAccount < ApplicationRecord
 
   attr_accessor :skip_gsuite_sync
 
-  after_update :attempt_notify_user_of_password_change
+  # After commit, since the mailer reads the password from the database: a job
+  # that ran before the commit would email the old one.
+  after_update_commit :attempt_notify_user_of_password_change
 
   paginates_per 50
 
@@ -143,24 +145,12 @@ class GSuiteAccount < ApplicationRecord
   private
 
   def notify_user_of_password_change(first_password = false)
-    email_params = {
-      recipient: backup_email,
-      address:,
-      password: initial_password,
-      event: g_suite.event.name,
-    }
-
-    creator_email_params = {
-      recipient: creator.email,
-      first_name:,
-      last_name:,
-      event: g_suite.event.name,
-    }
+    mailer = GSuiteAccountMailer.with(g_suite_account: self)
 
     if first_password
-      GSuiteAccountMailer.notify_user_of_activation(email_params).deliver_later
+      mailer.notify_user_of_activation.deliver_later
     else
-      GSuiteAccountMailer.notify_user_of_reset(email_params).deliver_later
+      mailer.notify_user_of_reset.deliver_later
     end
   end
 
