@@ -6,7 +6,7 @@ RSpec.describe Ledger::RepaymentsController, type: :controller do
   include SessionSupport
 
   let(:event) { create(:event) }
-  let(:user) { create(:user) }
+  let_it_be(:user) { create(:user) }
   let(:expense) { create(:canonical_transaction, event:, amount_cents: -100_00, memo: "Pizza") }
   let(:income) { create(:canonical_transaction, event:, amount_cents: 100_00, memo: "Venmo from Sam") }
 

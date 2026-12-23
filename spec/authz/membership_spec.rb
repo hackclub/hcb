@@ -3,10 +3,10 @@
 require "rails_helper"
 
 RSpec.describe Authz::Membership do
-  let(:parent) { create(:event) }
-  let(:child) { create(:event, parent:) }
-  let(:grandchild) { create(:event, parent: child) }
-  let(:other) { create(:event) }
+  let_it_be(:parent) { create(:event) }
+  let_it_be(:child) { create(:event, parent:) }
+  let_it_be(:grandchild) { create(:event, parent: child) }
+  let_it_be(:other) { create(:event) }
 
   # [where the position is, its role] => the roles the user holds on each org
   cases = {
@@ -20,7 +20,7 @@ RSpec.describe Authz::Membership do
 
   cases.each do |(on, role), holds|
     context "with a #{role} position on the #{on}" do
-      let(:user) { create(:organizer_position, event: public_send(on), role:).user }
+      let_it_be(:user) { create(:organizer_position, event: public_send(on), role:).user }
 
       holds.each do |org, roles|
         described_class::ROLES.each do |checked|
@@ -84,7 +84,7 @@ RSpec.describe Authz::Membership do
   end
 
   describe "a soft-deleted parent org" do
-    let!(:user) { create(:organizer_position, event: parent, role: :manager).user }
+    let_it_be(:user) { create(:organizer_position, event: parent, role: :manager).user }
 
     it "stops making its managers managers of its children once deleted, as its positions go with it" do
       child
@@ -104,7 +104,7 @@ RSpec.describe Authz::Membership do
   end
 
   describe "caching" do
-    let(:user) { create(:user) }
+    let_it_be(:user) { create(:user) }
 
     # Each example starts and ends with an empty Current.
     before { Current.reset }
@@ -299,7 +299,7 @@ RSpec.describe Authz::Membership do
     end
 
     describe "staff, whose policy answers are never cached" do
-      let(:recipient) { create(:payment_recipient, event: child) }
+      let_it_be(:recipient) { create(:payment_recipient, event: child) }
 
       # PaymentRecipientPolicy#show? asks for a member.
       def member?(as) = PaymentRecipientPolicy.new(recipient, user: as).apply(:show?)
@@ -333,7 +333,7 @@ RSpec.describe Authz::Membership do
     end
 
     describe "through a policy" do
-      let(:recipient) { create(:payment_recipient, event: child) }
+      let_it_be(:recipient) { create(:payment_recipient, event: child) }
 
       def allowed?(rule = :show?, as: user, api: nil) = PaymentRecipientPolicy.new(recipient, user: as, api:).apply(rule)
 
