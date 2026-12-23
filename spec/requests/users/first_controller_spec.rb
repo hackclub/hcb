@@ -89,7 +89,7 @@ RSpec.describe "Users::FirstController", type: :request do
     end
 
     context "when the visitor's session has Referral::Attribution rows from prior link clicks" do
-      let(:creator) { create(:user, verified: true) }
+      let_it_be(:creator) { create(:user, verified: true) }
       let(:program) do
         Referral::Program.create!(
           name: "FIRST referral test program",
@@ -180,11 +180,11 @@ RSpec.describe "Users::FirstController", type: :request do
     end
 
     context "when the team org exists on HCB" do
-      let!(:team_event) { create(:event) }
+      let_it_be(:team_event) { create(:event) }
       let!(:event_affiliation) do
         Event::Affiliation.create!(affiliable: team_event, name: "first", metadata: affiliation_metadata)
       end
-      let!(:teammate) { create(:user, verified: true, full_name: "Maya Patel") }
+      let_it_be(:teammate) { create(:user, verified: true, full_name: "Maya Patel") }
       let!(:teammate_position) { create(:organizer_position, user: teammate, event: team_event) }
 
       it "renders the page without error" do
@@ -194,8 +194,8 @@ RSpec.describe "Users::FirstController", type: :request do
     end
 
     context "when the team org does not exist but teammates have signed up" do
-      let!(:teammate1) { create(:user, verified: true, full_name: "Maya Patel") }
-      let!(:teammate2) { create(:user, verified: false, full_name: "Eli Chen") }
+      let_it_be(:teammate1) { create(:user, verified: true, full_name: "Maya Patel") }
+      let_it_be(:teammate2) { create(:user, verified: false, full_name: "Eli Chen") }
 
       before do
         teammate1.affiliations.create!(name: "first", metadata: affiliation_metadata)

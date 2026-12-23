@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "Remembered organizations", type: :system do
-  let(:user) { create(:user) }
+  let_it_be(:user) { create(:user) }
   let(:event) do
     create(:event, organizers: [user], is_public: true).tap do |event|
       # Skip the first-visit welcome overlay, which covers the user menu
