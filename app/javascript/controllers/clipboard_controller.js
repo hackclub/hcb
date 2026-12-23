@@ -31,23 +31,38 @@ export default class extends Controller {
     const button = e.currentTarget
 
     if (button.hasAttribute('aria-label')) {
-      const previousLabel = button.getAttribute('aria-label')
-
-      button.setAttribute('aria-label', 'Copied!')
-
-      setTimeout(() => {
-        button.setAttribute('aria-label', previousLabel)
-      }, 1000)
+      flash(ariaLabels, button, 'Copied!', 1000, {
+        read: () => button.getAttribute('aria-label'),
+        write: label => button.setAttribute('aria-label', label),
+      })
     }
 
     if (this.hasConfirmTextValue) {
       const label = this.hasLabelTarget ? this.labelTarget : button
-      const previousText = label.innerText
-      label.innerText = this.confirmTextValue
 
-      setTimeout(() => {
-        label.innerText = previousText
-      }, 1500)
+      flash(texts, label, this.confirmTextValue, 1500, {
+        read: () => label.innerText,
+        write: text => (label.innerText = text),
+      })
     }
   }
+}
+
+// What each one said before it was copied, and the timer that puts it back
+const ariaLabels = new WeakMap()
+const texts = new WeakMap()
+
+// Shows `value` for a moment, then what was there before. Pressed again while
+// it's still showing, what's put back is the original, not the confirmation.
+function flash(pending, element, value, duration, { read, write }) {
+  const { original = read(), timeout } = pending.get(element) ?? {}
+  clearTimeout(timeout)
+  write(value)
+  pending.set(element, {
+    original,
+    timeout: setTimeout(() => {
+      pending.delete(element)
+      write(original)
+    }, duration),
+  })
 }

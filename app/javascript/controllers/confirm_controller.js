@@ -8,6 +8,22 @@ export default class extends Controller {
     confirmText: { type: String, default: 'Confirm' },
   }
 
+  // For a link, which is only followed once it's confirmed.
+  async follow(event) {
+    const link = event.currentTarget
+    const newTab = event.metaKey || event.ctrlKey || link.target === '_blank'
+    event.preventDefault()
+
+    const confirmed = await showConfirm(this.messageValue, {
+      title: this.titleValue,
+      confirmText: this.confirmTextValue,
+    })
+    if (!confirmed) return
+
+    if (newTab) window.open(link.href, '_blank', 'noopener')
+    else window.location.assign(link.href)
+  }
+
   async request(event) {
     if (
       event.type === 'change' &&

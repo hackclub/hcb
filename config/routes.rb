@@ -1151,6 +1151,7 @@ Rails.application.routes.draw do
     resources :documents, only: [:index]
     get "fiscal_sponsorship_letter", to: "documents#fiscal_sponsorship_letter"
     get "verification_letter", to: "documents#verification_letter"
+    get "ways_to_give", to: "documents#ways_to_give"
     resources :invoices, only: [:new, :create, :index]
     get "contacts", to: "sponsors#event_index", as: :contacts
     get "sponsors", to: redirect(path: "/%{event_id}/contacts", status: 301)

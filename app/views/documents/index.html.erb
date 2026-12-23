@@ -49,6 +49,20 @@
             </li>
           <% end %>
       <% end %>
+      <% if allowed_to?(:ways_to_give?, @event, with: DocumentPolicy) %>
+        <%# The thumbnail never shows bank details, but the PDF does for someone who can see them, so they're told before it opens %>
+        <% bank_details = allowed_to?(:ways_to_give_bank_details?, @event, with: DocumentPolicy) %>
+        <% confirm = { controller: "confirm", action: "confirm#follow", confirm_title_value: "This PDF includes bank details", confirm_message_value: ways_to_give_bank_details_confirmation(@event), confirm_confirm_text_value: "Open PDF" } if bank_details %>
+        <%= link_to event_ways_to_give_path(event_id: @event.slug, format: "pdf"), id: "ways-to-give", data: confirm || {} do %>
+          <li class="card card--hover h-100">
+            <div class="overflow-hidden" style="max-height: 250px;">
+              <%= image_tag event_ways_to_give_path(event_id: @event.slug, format: "png"), width: 330, style: "max-width: 100%;", loading: "lazy" %>
+            </div>
+            <strong class="h3 block mt1 leading-[1.125]">Ways to Give</strong>
+            <%= user_mention @event.point_of_contact %>
+          </li>
+        <% end %>
+      <% end %>
       <%= render partial: "documents/document", collection: active_documents_by_category["general"] %>
       <%= render partial: "documents/document", collection: active_common_documents_by_category["general"] %>
     </div>

@@ -28,4 +28,5 @@
   </div>
 <% end %>
 
-<%= render "events/landing/footer" %>
+<%# Not said for a donation the donor is receiving goods for, which isn't tax-deductible. %>
+<%= render "events/landing/footer", donations: @recurring_donation.tax_deductible? %>

@@ -127,6 +127,30 @@ RSpec.describe "Recurring donations", type: :request do
     end
   end
 
+  describe "GET pay" do
+    before { recurring_donation.update!(stripe_status: "incomplete", stripe_client_secret: "pi_stub_secret_stub") }
+
+    def pay
+      get pay_event_recurring_donation_path(recurring_donation.event, recurring_donation)
+    end
+
+    it "says donations are tax-deductible" do
+      pay
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Donations are tax-deductible to the extent allowed by law.")
+    end
+
+    it "doesn't say so for a donation the donor is receiving goods for" do
+      recurring_donation.update!(tax_deductible: false)
+      pay
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("is fiscally sponsored by")
+      expect(response.body).not_to include("tax-deductible")
+    end
+  end
+
   describe "POST /recurring/:id/cancel" do
     around { |example| PublicActivity.with_tracking { example.run } }
 
@@ -172,6 +196,16 @@ RSpec.describe "Recurring donations", type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("has been started")
+      expect(response.body).to include("Donations are tax-deductible to the extent allowed by law.")
+    end
+
+    it "doesn't call a donation the donor is receiving goods for tax-deductible" do
+      recurring_donation.update!(tax_deductible: false)
+      finish
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("is fiscally sponsored by")
+      expect(response.body).not_to include("tax-deductible")
     end
 
     context "when the organization redirects its donors" do

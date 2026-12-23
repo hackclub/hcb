@@ -22,6 +22,12 @@ class DocumentPolicy < ApplicationPolicy
 
   def fiscal_sponsorship_letter? = letter?
   def verification_letter? = letter? && record.account_number.present?
+
+  def ways_to_give? = record.ways_to_give_available? && (reader?(record) || staff?(:read))
+
+  # The PDF only shows the organization's bank details to people who can already see them in the app.
+  def ways_to_give_bank_details? = ways_to_give? && record.account_number.present? && record.routing_number.present? && allowed_to?(:account_number?, record, with: EventPolicy)
+
   def toggle_archive? = staff?(:write)
 
   private

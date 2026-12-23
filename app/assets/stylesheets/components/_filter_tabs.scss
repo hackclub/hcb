@@ -1,4 +1,6 @@
-[data-tabs-target='btn'] {
+// The plain tab buttons of the `tabs` controller. Not ones with `role="tab"`,
+// which style themselves (`:where` keeps this as easy to override as before).
+[data-tabs-target='btn']:where(:not([role='tab'])) {
   background: transparent;
   border: none;
   height: 24px;
