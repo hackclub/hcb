@@ -4,7 +4,7 @@ require "rails_helper"
 
 RSpec.describe Api::V4::StripeTerminalController do
   describe "#connection_token" do
-    let(:user) { create(:user) }
+    let_it_be(:user) { create(:user) }
 
     before do
       allow(Stripe::Terminal::ConnectionToken).to receive(:create)
@@ -12,7 +12,7 @@ RSpec.describe Api::V4::StripeTerminalController do
     end
 
     def authenticate_with(token)
-      request.headers["Authorization"] = "Bearer #{token.token}"
+      request.headers["Authorization"] = "Bearer #{token.plaintext_token}"
     end
 
     it "issues a connection token to a trusted OAuth app" do

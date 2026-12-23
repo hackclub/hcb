@@ -54,7 +54,7 @@ module Payroll
     validates :currency, inclusion: { in: Money::Currency.all.map(&:iso_code) }
     validate :currency_matches_position
     validate :position_accepting_invoices, on: :create
-    validates :start_date, :end_date, presence: true, on: :create
+    validates :name, :start_date, :end_date, presence: true, on: :create
     validate :end_date_not_before_start_date
     validate :dates_within_position_period, on: :create
 

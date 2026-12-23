@@ -2,14 +2,15 @@
 <% title_text = @login.for_application? ? "Verify your email" : @signup ? "Sign up for HCB" : "Sign in to HCB" %>
 <% title title_text %>
 
-<% content_for :info_pane do %>
-  <%= render partial: "logins/apply_info_pane" %>
-<% end %>
-
-<div class="flex flex-col flex-1 justify-center w-full <%= @login.for_application? ? "card" : "max-w-md" %>">
+<div class="flex flex-col flex-1 justify-center w-full <%= @login.for_application? ? "card apply-login mx-auto" : "max-w-md" %>">
   <div class="my-auto">
-    <%= render "logins/header", header_label: @login.for_application? ? "Apply for HCB" : "Hack Club" do %>
-      <%= title_text %>
+    <% if @login.for_application? %>
+      <h1 class="border-0 m-0 p-0 text-3xl">Sign in to HCB</h1>
+      <p class="mt-2 mb-5 muted">Verify your email to save your application and come back to it later.</p>
+    <% else %>
+      <%= render "logins/header", header_label: "Hack Club" do %>
+        <%= title_text %>
+      <% end %>
     <% end %>
 
     <%= form_for @login, class: "mt-1", id: "login", 'data-action': "webauthn-auth#submit", 'data-webauthn-auth-target': "authForm" do |form| %>
@@ -21,13 +22,14 @@
       <%= form.hidden_field :purpose %>
       <%= form.hidden_field :referral_link_id %>
 
+      <% if @login.for_application? %>
+        <%= label_tag :email, "Email address", class: "font-semibold block mb-1" %>
+      <% end %>
       <%= email_field_tag :email, @prefill_email, placeholder: "Enter your email...", autofocus: true, autocomplete: "username", class: "!max-w-full w-full", style: "padding: 12px 15px", required: true, "data-webauthn-auth-target" => "loginEmailInput" %>
       <%= invisible_captcha :remember_me %>
 
       <div class="flex justify-between items-center gap-4">
-        <% if @login.for_application? %>
-          <span></span>
-        <% else %>
+        <% unless @login.for_application? %>
           <% if @signup %>
             <%= link_to "Sign in", auth_users_path(return_to: @login.return_to), class: "mt-3" %>
           <% else %>
@@ -35,7 +37,7 @@
           <% end %>
         <% end %>
 
-        <button data-webauthn-auth-target="continueButton" type="submit" class="mt-4 gap-2 btn">
+        <button data-webauthn-auth-target="continueButton" type="submit" class="mt-4 gap-2 btn <%= "bg-blue w-full justify-center" if @login.for_application? %>">
           Continue
         </button>
       </div>
@@ -49,11 +51,4 @@
 
 <% unless @login.for_application? %>
   <%= render partial: "logins/footer", locals: { whats_hcb: true } %>
-<% end %>
-
-<% content_for :footer do %>
-  <%= link_to "← Back", new_application_path, class: "btn bg-muted" %>
-  <button data-webauthn-auth-target="continueButton" type="submit" class="btn" form="login">
-    Continue →
-  </button>
 <% end %>

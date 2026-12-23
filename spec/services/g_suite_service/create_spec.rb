@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe GSuiteService::Create, type: :model do
-  let(:event) { create(:event) }
-  let(:current_user) { create(:user) }
+  let_it_be(:event) { create(:event) }
+  let_it_be(:current_user) { create(:user) }
 
   context "when g suite does not exist" do
     let(:domain) { "event99.example.com" }

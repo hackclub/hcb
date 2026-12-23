@@ -8,7 +8,7 @@ class FeaturesController < ApplicationController
   before_action :set_actor_and_feature
 
   def enable_feature
-    if FEATURES.key?(@feature.to_sym) || admin_signed_in?
+    if FEATURES.key?(@feature.to_sym) || allowed_to?(:toggle_any_feature_flag?, :staff)
       if Flipper.enable_actor(@feature, @actor)
         confetti!(emojis: FEATURES[@feature.to_sym])
         flash[:success] = "You've opted into this beta; let us know if you have any feedback."
@@ -27,7 +27,7 @@ class FeaturesController < ApplicationController
       return unless enforce_sudo_mode # rubocop:disable Style/SoleNestedConditional
     end
 
-    if FEATURES.key?(@feature.to_sym) || admin_signed_in?
+    if FEATURES.key?(@feature.to_sym) || allowed_to?(:toggle_any_feature_flag?, :staff)
       if Flipper.disable_actor(@feature, @actor)
         flash[:success] = "You've opted out of this beta; please let us know if you had any feedback."
       else

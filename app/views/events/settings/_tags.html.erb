@@ -101,7 +101,7 @@
           </div>
           <%= pop_icon_to "delete",
             event_tag_path(event, tag),
-            data: { turbo_method: :delete, turbo_confirm: tag.removal_confirmation_message, turbo_confirm_danger: true },
+            data: { turbo_method: :delete, turbo_confirm: tag.removal_confirmation_message(count: event.tag_item_counts.fetch(tag.id, 0)), turbo_confirm_danger: true },
             icon_size: 26,
             class: "tooltipped tooltipped--w h-8 w-8",
             style: "background: #ec375020; color: #ec3750",

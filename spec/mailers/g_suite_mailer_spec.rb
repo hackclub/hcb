@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe GSuiteMailer, type: :mailer do
-  let(:g_suite) { create(:g_suite) }
+  let_it_be(:g_suite) { create(:g_suite) }
 
   describe "#notify_of_configuring" do
     let(:mailer) { GSuiteMailer.with(g_suite_id: g_suite.id).notify_of_configuring }

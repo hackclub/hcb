@@ -34,6 +34,10 @@
 #
 class ApiToken < ApplicationRecord
   include ::Doorkeeper::Orm::ActiveRecord::Mixins::AccessToken
+  # No `tracked`: apps refresh their tokens every two hours, and each refresh
+  # creates and revokes a row. Activities are only created for things the
+  # user did (see the `create_*_activity` methods below).
+  include PublicActivity::Model
 
   self.table_name = "api_tokens"
 
@@ -68,8 +72,6 @@ class ApiToken < ApplicationRecord
     update_columns(last_used_at: Time.now)
   end
 
-  def abbreviated = "#{token[..7]}...#{token[-3..]}"
-
   # Tokens for the MCP server (/mcp). They only work there, not on the v4 API.
   def mcp? = scopes.include?(McpController::SCOPE)
 
@@ -86,6 +88,25 @@ class ApiToken < ApplicationRecord
 
   def longitude
     geocode_result&.longitude
+  end
+
+  # The app's name is stored on the activity because apps can be deleted.
+  # Never put the token itself (or its refresh token) in the parameters.
+
+  def create_authorized_activity
+    create_activity(key: "api_token.authorized", owner: user, recipient: user, parameters: { "application_name" => application&.name, "scopes" => scopes.to_a })
+  end
+
+  def create_revoked_activity(owner:)
+    create_activity(key: "api_token.revoked", owner:, recipient: user, parameters: { "application_name" => application&.name })
+  end
+
+  def create_signed_out_activity
+    create_activity(key: "api_token.signed_out", owner: user, recipient: user, parameters: { "application_name" => application&.name })
+  end
+
+  def create_made_eternal_activity(owner:)
+    create_activity(key: "api_token.made_eternal", owner:, recipient: user, parameters: { "application_name" => application&.name })
   end
 
 end

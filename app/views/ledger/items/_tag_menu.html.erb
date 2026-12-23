@@ -13,7 +13,7 @@
 %>
 <% if event.present? && !event.demo_mode? && allowed_to?(:toggle_tag?, item) && (@event.present? || event.tags.any?) %>
   <% lazy &&= owner == event %>
-  <div class="hidden sm:block overflow-visible relative" style="margin-left: 0.5rem;" data-controller="menu" data-menu-update-on-resize-value="<%= lazy %>">
+  <div class="hidden ledger-wide:block overflow-visible relative" style="margin-left: 0.5rem;" data-controller="menu" data-menu-update-on-resize-value="<%= lazy %>">
     <button class="list-badge add-tag-badge !mx-0 menu__toggle menu__toggle--arrowless" data-menu-target="toggle" data-action="menu#toggle">+ Add tag</button>
     <% if lazy %>
       <template data-menu-target="content">

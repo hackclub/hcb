@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe FeeRevenue, type: :model do
-  let(:fee_revenue) do
+  let_it_be(:fee_revenue) do
     create(:fee_revenue,
            amount_cents: 12_34,
            start: Date.current.beginning_of_month,

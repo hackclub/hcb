@@ -44,7 +44,7 @@ RSpec.describe Payroll::Position, type: :model do
   end
 
   describe "date validations" do
-    let(:payee) { create(:payee) }
+    let_it_be(:payee) { create(:payee) }
 
     def build_position(**attrs)
       build(:payroll_position, payee:, **attrs)
@@ -80,7 +80,7 @@ RSpec.describe Payroll::Position, type: :model do
   end
 
   describe "onboarding" do
-    let(:position) { create(:payroll_position, aasm_state: :onboarding) }
+    let_it_be(:position) { create(:payroll_position, aasm_state: :onboarding) }
 
     describe "#onboarding_checklist" do
       it "lists the steps in the order they happen" do
@@ -97,6 +97,33 @@ RSpec.describe Payroll::Position, type: :model do
           contractor_signature: :contractor,
           payout_method: :contractor
         )
+      end
+    end
+
+    describe "the payout method step" do
+      let_it_be(:payout_method) do
+        position.legal_entity.payout_methods.create!(default: true, details: create(:wise_transfer_payout_method_details))
+      end
+
+      def payout_method_step
+        position.onboarding_checklist.find { |step| step[:key] == :payout_method }
+      end
+
+      it "is complete with a payout method that's ready" do
+        expect(payout_method_step[:complete]).to be(true)
+      end
+
+      it "isn't complete while the default payout method is missing a date of birth" do
+        payout_method.details.update!(recipient_birthday: nil)
+
+        expect(payout_method_step[:complete]).to be(false)
+        expect(position.onboarding_complete?).to be(false)
+      end
+
+      it "isn't complete without a payout method" do
+        payout_method.archive!
+
+        expect(payout_method_step[:complete]).to be(false)
       end
     end
 
@@ -152,9 +179,9 @@ RSpec.describe Payroll::Position, type: :model do
   end
 
   describe "#send_contract" do
-    let(:payee) { create(:payee) }
-    let(:position) { create(:payroll_position, payee:) }
-    let(:organizer) { create(:user) }
+    let_it_be(:payee) { create(:payee) }
+    let_it_be(:position) { create(:payroll_position, payee:) }
+    let_it_be(:organizer) { create(:user) }
 
     before do
       allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL))
@@ -207,9 +234,9 @@ RSpec.describe Payroll::Position, type: :model do
   end
 
   describe "#on_contract_party_signed" do
-    let(:payee) { create(:payee) }
-    let(:position) { create(:payroll_position, payee:) }
-    let(:organizer) { create(:user) }
+    let_it_be(:payee) { create(:payee) }
+    let_it_be(:position) { create(:payroll_position, payee:) }
+    let_it_be(:organizer) { create(:user) }
 
     before do
       allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL))
