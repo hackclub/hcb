@@ -4,7 +4,7 @@ class AdminMcpController < ActionController::API
   TRANSPORT = MCP::Server::Transports::StreamableHTTPTransport
   MAX_BATCH_ITEMS = 25
 
-  before_action :authenticate!, only: :handle
+  before_action :authenticate!, only: :handle, unless: -> { request.get? || request.head? }
 
   def protected_resource
     render json: {
@@ -15,6 +15,11 @@ class AdminMcpController < ActionController::API
   end
 
   def handle
+    if request.get? || request.head?
+      response.headers["Allow"] = "POST, DELETE"
+      return head :method_not_allowed
+    end
+
     server = AdminMcp::Server.build(connection: @connection, base_url: request.base_url)
     transport = TRANSPORT.new(
       server,
@@ -24,7 +29,10 @@ class AdminMcpController < ActionController::API
       dns_rebinding_protection: false
     )
 
-    request.env["HTTP_ACCEPT"] = "application/json, text/event-stream" if request.get_header("HTTP_ACCEPT").blank?
+    accept = request.get_header("HTTP_ACCEPT")
+    if accept.blank? || (request.post? && accept.strip == "text/event-stream")
+      request.env["HTTP_ACCEPT"] = "application/json, text/event-stream"
+    end
     return dispatch_post(transport) if request.post?
 
     write_transport_response(transport.handle_request(request))

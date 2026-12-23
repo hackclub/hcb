@@ -8,12 +8,14 @@ module AdminMcp
       approve_reimbursement_report reject_reimbursement_report freeze_card_grant unfreeze_card_grant invite_user
       remove_user_from_organization send_wire approve_event_application reject_event_application lock_user_cards
       unlock_user_cards update_event_public_message update_transfer_limit archive_organization unarchive_organization
+      lock_card unlock_card cancel_check refund_donation add_contract_comment unfreeze_organization update_event_name
+      toggle_event_transparency void_invoice mark_invoice_paid
     ].freeze
     PROHIBITED = %w[
       impersonate_user change_user_email change_user_password reset_user_2fa issue_login_code bypass_sign_in
       grant_admin change_access_level promote_user create_api_token create_user_session
     ].freeze
-    MONEY_MOVEMENT = %w[approve_ach_transfer create_disbursement approve_disbursement approve_reimbursement_report send_wire].freeze
+    MONEY_MOVEMENT = %w[approve_ach_transfer create_disbursement approve_disbursement approve_reimbursement_report send_wire refund_donation].freeze
     SUDO_ACTIONS = %w[approve_ach_transfer approve_disbursement approve_reimbursement_report send_wire update_transfer_limit].freeze
     COMMENT_TARGETS = %w[Event AchTransfer Disbursement Ledger::Item CardGrant Reimbursement::Report User HcbCode].freeze
     TARGETS = {
@@ -42,6 +44,16 @@ module AdminMcp
       "unlock_user_cards"             => %w[User],
       "update_event_public_message"   => %w[Event],
       "update_transfer_limit"         => %w[User],
+      "lock_card"                     => %w[StripeCard],
+      "unlock_card"                   => %w[StripeCard],
+      "cancel_check"                  => %w[Check],
+      "refund_donation"               => %w[Donation],
+      "add_contract_comment"          => %w[Contract],
+      "unfreeze_organization"         => %w[Event],
+      "update_event_name"             => %w[Event],
+      "toggle_event_transparency"     => %w[Event],
+      "void_invoice"                  => %w[Invoice],
+      "mark_invoice_paid"             => %w[Invoice],
     }.freeze
     PARAMETERS = {
       "add_internal_comment"        => %w[content],
@@ -54,6 +66,11 @@ module AdminMcp
       "reject_event_application"    => %w[rejection_reason rejection_message],
       "update_event_public_message" => %w[public_message],
       "update_transfer_limit"       => %w[amount_cents],
+      "add_contract_comment"        => %w[content],
+      "refund_donation"             => %w[amount_cents],
+      "update_event_name"           => %w[name],
+      "toggle_event_transparency"   => %w[is_public],
+      "mark_invoice_paid"           => %w[reason],
     }.freeze
     REVIEW_RULES = {
       "archive_organization" => :toggle_hidden?, "unarchive_organization" => :toggle_hidden?,
@@ -61,9 +78,15 @@ module AdminMcp
       "approve_event_application" => :admin_approve?, "reject_event_application" => :admin_reject?,
       "lock_user_cards" => :clear_card_locking_suppression?, "unlock_user_cards" => :suppress_card_locking?,
       "update_event_public_message" => :update?,
+      "lock_card" => :freeze?, "unlock_card" => :defrost?,
+      "refund_donation" => :refund?, "unfreeze_organization" => :change_admin_settings?,
+      "update_event_name" => :update?, "toggle_event_transparency" => :update?,
+      "void_invoice" => :void?, "mark_invoice_paid" => :manually_mark_as_paid?,
     }.freeze
 
     module_function
+
+    def action_names = TARGETS.keys
 
     def classify(action_name)
       return :internal_reversible if INTERNAL.include?(action_name)
@@ -81,7 +104,8 @@ module AdminMcp
       reasons = []
       reasons << "Money movement" if MONEY_MOVEMENT.include?(action_name)
       reasons << "Organization creation" if action_name == "create_organization"
-      reasons << "Card access change" if action_name.in?(%w[freeze_card_grant unfreeze_card_grant lock_user_cards unlock_user_cards])
+      reasons << "Card access change" if action_name.in?(%w[freeze_card_grant unfreeze_card_grant lock_user_cards unlock_user_cards lock_card unlock_card])
+      reasons << "Organization financial access change" if action_name == "unfreeze_organization"
       reasons << "Rejection" if action_name.start_with?("reject_")
       reasons << "First time approving this action type" if user && !AuditLog.exists?(approved_by_user_id: user.id, action_name:)
       { risk_level: reasons.empty? ? "routine" : "elevated", risk_reasons: reasons }
@@ -91,6 +115,7 @@ module AdminMcp
       types = TARGETS.fetch(action_name)
       return if types.empty? && type.blank? && id.blank?
 
+      type = "Contract" if action_name == "add_contract_comment" && type.to_s.start_with?("Contract::")
       type = types.find { |name| [name, name.underscore.tr("/", "_")].include?(type) }
       raise ArgumentError, "Invalid target type" unless type
 
@@ -109,6 +134,13 @@ module AdminMcp
 
       checker = Authz.for(user, user_session:)
       case action_name
+      when "add_contract_comment"
+        checker.authorize!(Contract, to: :create?)
+        checker.authorize!(Comment.new(commentable: target, user:, admin_only: true), to: :create?)
+      when "cancel_check"
+        raise Authz::Forbidden unless user.admin?
+
+        checker.authorize!(target, to: :show?)
       when "add_internal_comment"
         raise Authz::Forbidden unless user.admin?
 
@@ -159,6 +191,10 @@ module AdminMcp
       when "unlock_user_cards" then "Suppresses receipt-based card locking for 24 hours and reevaluates the lock."
       when "invite_user" then "Sends a team invitation with the reviewed role; it does not grant access before acceptance."
       when "remove_user_from_organization" then "Removes the team position and cancels that member's non-grant cards for the organization."
+      when "unfreeze_organization" then "Removes the financial freeze using the same organization validations as the dashboard."
+      when "toggle_event_transparency" then "Changes whether the organization's finances are public."
+      when "refund_donation" then "Refunds the specified amount of a settled donation through Stripe."
+      when "mark_invoice_paid" then "Voids the Stripe invoice and records an out-of-band payment in HCB."
       end
     end
 
@@ -203,6 +239,22 @@ module AdminMcp
         { "recipient" => target.user.name, "source" => target.event.name, "record" => "Organizer position ##{target.id}" }
       when "update_transfer_limit"
         { "amount_cents" => parameters.fetch("amount_cents"), "recipient" => target.name, "record" => "User ##{target.id}" }
+      when "cancel_check"
+        { "amount_cents" => target.amount, "recipient" => target.lob_address&.name, "record_version" => target.updated_at.iso8601(6) }
+      when "refund_donation"
+        amount = parameters.fetch("amount_cents")
+        raise ArgumentError, "Refund must be positive integer cents within the donation amount" unless amount.is_a?(Integer) && amount.positive? && amount <= target.amount
+
+        { "amount_cents" => amount, "recipient" => target.event.name, "record" => "Donation ##{target.id}", "record_version" => target.updated_at.iso8601(6) }
+      when "void_invoice", "mark_invoice_paid"
+        { "amount_cents" => target.total, "recipient" => target.sponsor.name, "record" => "Invoice ##{target.id}", "record_version" => target.updated_at.iso8601(6) }
+      when "update_event_name"
+        { "recipient" => target.name, "record" => "New name: #{parameters.fetch('name')}" }
+      when "toggle_event_transparency"
+        public_status = parameters.fetch("is_public")
+        raise ArgumentError, "is_public must be a boolean" unless [true, false].include?(public_status)
+
+        { "recipient" => target.name, "record" => public_status ? "Make finances public" : "Make finances private" }
       when "add_tag", "remove_tag"
         tag = Tag.find(parameters.fetch("tag_id"))
         { "recipient" => tag.event.name, "tag" => tag.label, "record" => "#{target.class.name} ##{target.id}" }
@@ -236,7 +288,7 @@ module AdminMcp
           raise ArgumentError, "The reviewed details changed; submit a new request"
         end
 
-        before = state(action_name, target, parameters)
+        before = action_name == "create_disbursement" ? {} : state(action_name, target, parameters)
         result, outcome = perform!(action_name, target, parameters, acting_user, connection.user)
         after = state(action_name, result, parameters)
         after["outcome"] = outcome if outcome
@@ -263,9 +315,15 @@ module AdminMcp
           params = audit_log.after_state.slice("tag_id")
           inverse = audit_log.action_name == "add_tag" ? "remove_tag" : "add_tag"
           authorize!(inverse, item, params, user: acting_user)
-          raise ArgumentError, "Tag state changed since this action" unless state(inverse, item, params) == audit_log.after_state
+          current_state = state(inverse, item, params)
+          expected = audit_log.after_state
+          raise ArgumentError, "Tag state changed since this action" unless current_state.slice(*expected.keys) == expected
 
-          perform!(inverse, item, params, acting_user, acting_user)
+          if inverse == "add_tag"
+            item.ledger_item_tags.create!(tag_id: params.fetch("tag_id"), created_at: audit_log.before_state["tagged_at"])
+          else
+            perform!(inverse, item, params, acting_user, acting_user)
+          end
         else raise ArgumentError, "Action cannot be undone"
         end
         audit_log.update!(undone_at: Time.current, undone_by_user: acting_user)
@@ -305,11 +363,25 @@ module AdminMcp
 
         tag_id = Tag.find(parameters.fetch("tag_id")).id
         link = target.ledger_item_tags.find_by(tag_id:)
-        { "tag_id" => tag_id, "tagged" => link.present?, "tagged_at" => link&.created_at&.iso8601(6) }
+        tagged_at = link&.created_at&.iso8601(6)
+        tag_state = { "tag_id" => tag_id, "tagged" => link.present?, "tagged_at" => tagged_at }
+        if action_name == "remove_tag" && link
+          tag_state["added_by_mcp"] = AuditLog.where(action_name: "add_tag", target_type: Ledger::Item.name, target_id: target.id, undone_at: nil)
+                                              .where("after_state @> ?", tag_state.slice("tag_id", "tagged_at").to_json).exists?
+        end
+        tag_state
       else
         return {} unless target
 
         case action_name
+        when "create_disbursement"
+          { "status" => target.aasm_state, "amount_cents" => target.amount, "destination_event_id" => target.event_id, "destination_event_name" => target.event.name }
+        when "unfreeze_organization" then { "financially_frozen" => target.financially_frozen? }
+        when "update_event_name" then { "name" => target.name }
+        when "toggle_event_transparency" then { "is_public" => target.is_public? }
+        when "lock_card", "unlock_card" then { "card_status" => target.stripe_status }
+        when "void_invoice", "mark_invoice_paid"
+          { "status" => target.aasm_state, "manually_marked_as_paid_at" => target.manually_marked_as_paid_at&.iso8601 }
         when "archive_organization", "unarchive_organization" then { "hidden" => target.hidden? }
         when "update_event_public_message" then { "public_message" => target.public_message }
         when "lock_user_cards", "unlock_user_cards"
@@ -337,7 +409,7 @@ module AdminMcp
 
     def perform!(action_name, target, parameters, actor, requester)
       case action_name
-      when "add_internal_comment"
+      when "add_internal_comment", "add_contract_comment"
         return [Comment.create!(commentable: target, content: parameters.fetch("content"), user: requester, admin_only: true, skip_notification_email: true)]
       when "update_internal_comment"
         target.update!(content: parameters.fetch("content"))
@@ -449,6 +521,42 @@ module AdminMcp
         UserService::UpdateCardLocking.new(user: target).run
       when "update_event_public_message"
         target.update!(public_message: parameters.fetch("public_message"))
+      when "unfreeze_organization"
+        target.update!(financially_frozen: false)
+      when "update_event_name"
+        target.update!(name: parameters.fetch("name"))
+      when "toggle_event_transparency"
+        target.update!(is_public: parameters.fetch("is_public"))
+      when "lock_card", "unlock_card"
+        locking = action_name == "lock_card"
+        raise ArgumentError, "Card status no longer permits this action" unless locking ? target.active? : target.frozen?
+        return [target, "deferred_external_provider"] unless provider_available?(Stripe.api_key)
+
+        if locking
+          target.freeze!(frozen_by: actor)
+        else
+          target.defrost!(defrosted_by: actor)
+        end
+        raise ArgumentError, "Card status change was not confirmed" unless locking ? target.frozen? : target.active?
+      when "cancel_check"
+        target.mark_canceled!
+      when "refund_donation"
+        raise ArgumentError, "Only settled, unrefunded donations can be refunded" unless !target.refunded? && target.canonical_transactions.any?
+        return [target, "deferred_external_provider"] unless provider_available?(Stripe.api_key)
+
+        DonationService::Refund.new(donation_id: target.id, amount: parameters.fetch("amount_cents"), refunded_by: actor).run
+        target.reload
+      when "void_invoice", "mark_invoice_paid"
+        raise ArgumentError, "Invoice is no longer open" unless target.open_v2? && !target.manually_marked_as_paid_at?
+        return [target, "deferred_external_provider"] unless provider_available?(Stripe.api_key)
+
+        marking_paid = action_name == "mark_invoice_paid"
+        InvoiceService::MarkVoid.new(invoice_id: target.id, user: actor, log_void: !marking_paid).run
+        target.reload
+        if marking_paid
+          target.update!(manually_marked_as_paid_at: Time.current, manually_marked_as_paid_user: actor, manually_marked_as_paid_reason: parameters["reason"])
+          target.create_activity(key: "invoice.manually_marked_paid", owner: actor, parameters: { reason: target.manually_marked_as_paid_reason }.compact)
+        end
       when "update_transfer_limit"
         amount = parameters.fetch("amount_cents")
         raise ArgumentError, "Limit must be nonnegative integer cents" unless amount.is_a?(Integer) && amount >= 0
@@ -459,7 +567,7 @@ module AdminMcp
     end
 
     def provider_available?(key)
-      Rails.env.production? || (Rails.env.development? && key.present? && !key.match?(/fake|placeholder|\.\.\./i))
+      (Rails.env.production? || Rails.env.development?) && key.present? && !key.match?(/fake|placeholder|\.\.\./i)
     end
 
   end

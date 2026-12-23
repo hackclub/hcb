@@ -65,7 +65,9 @@
             <td>
               <%= log.target_type %> #<%= log.target_id %>
               <% fields = (log.before_state.keys | log.after_state.keys).reject { |field| log.before_state[field] == log.after_state[field] } %>
-              <% if fields.empty? %>
+              <% if log.action_name == "create_disbursement" && log.after_state["destination_event_id"] %>
+                <p>Created disbursement: <%= Money.from_cents(log.after_state.fetch("amount_cents"), "USD").format(with_currency: true) %> to <%= log.after_state.fetch("destination_event_name") %> (<%= log.after_state.fetch("status") %>)</p>
+              <% elsif fields.empty? %>
                 <p>No recorded change</p>
               <% else %>
                 <ul>

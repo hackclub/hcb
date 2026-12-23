@@ -4,6 +4,7 @@ module AdminMcp
   module RecordSerializer
     UNTRUSTED_FIELDS = %i[
       name mission description memo purpose message recipient_name public_message instructions spending_controls merchant_name
+      item_description suggested_memo accessibility_notes
       comments tags organizers organizations event source_event destination_event transfer_history recent_transactions recent_activity
       creator requested_by fulfilled_by processor recipient sender reviewer author collected_by approval_attempts
     ].freeze
@@ -32,7 +33,8 @@ module AdminMcp
     def summary_fields(record, context:)
       case record
       when Event
-        data = { name: record.name, mission: record.description, description: record.description, public_message: record.public_message }
+        data = { name: record.name, public_message: record.public_message }
+        data.merge!(mission: record.description, description: record.description) if context.staff_read?
         if context.authz.allowed_to?(:view_as_team?, record) || record.is_public?
           data.merge!(balance_cents: record.balance_v2_cents, recent_activity_count: record.canonical_transactions.where(date: 30.days.ago.to_date..Date.current).count)
         end
@@ -75,7 +77,7 @@ module AdminMcp
       when CanonicalTransaction
         code = record.ledger_item || record.local_hcb_code
         {
-          event: visible_summary(record.event, context:), author: visible_summary(code&.author, context:),
+          event: event_activity(record.event, context:), author: visible_summary(code&.author, context:),
           comments: comments(code, context:), tags: tags(code, context:),
         }
       when CardGrant then card_grant_detail(record, context:)
@@ -84,7 +86,7 @@ module AdminMcp
         {
           event: visible_summary(record.event, context:), creator: visible_summary(record.user, context:),
           reviewer: visible_summary(record.reviewer, context:), comments: comments(record, context:),
-          tags: tags(payout&.ledger_item, context:),
+          tags: tags(payout&.ledger_item, context:), submitted_at: record.submitted_at, reimbursed_at: record.reimbursed_at,
         }
       when Donation
         code = record.ledger_item || HcbCode.find_by(hcb_code: record.hcb_code)
@@ -94,7 +96,15 @@ module AdminMcp
         }
       when Invoice, Event::Application, Receipt, Contract, Check, Tax::Form
         actor = record.try(:creator) || record.try(:user)
-        { event: visible_summary(Records.event_for(record), context:), creator: visible_summary(actor, context:) }
+        fields = { event: visible_summary(Records.event_for(record), context:), creator: visible_summary(actor, context:) }
+        case record
+        when Invoice then fields.merge!(item_description: record.item_description, due_date: record.due_date)
+        when Event::Application
+          fields.merge!(accessibility_notes: record.accessibility_notes, annual_budget_cents: record.annual_budget_cents, team_size: record.team_size)
+        when Receipt then fields.merge!(suggested_memo: record.suggested_memo)
+        when Contract then fields.merge!(comments: comments(record, context:))
+        end
+        fields
       end
     end
 
@@ -244,7 +254,7 @@ module AdminMcp
         context.authz.allowed_to?(:show?, comment)
       end.first(10)
       logs = AuditLog.where(target_type: "Comment", target_id: visible.map(&:id), undone_at: nil)
-      added_ids = logs.where(action_name: %w[add_internal_comment add_internal_note]).pluck(:target_id).to_set
+      added_ids = logs.where(action_name: %w[add_internal_comment add_internal_note add_contract_comment]).pluck(:target_id).to_set
       edited_ids = logs.where(action_name: "update_internal_comment").pluck(:target_id).to_set
       visible.map do |comment|
         {

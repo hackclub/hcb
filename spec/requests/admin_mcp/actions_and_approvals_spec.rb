@@ -149,6 +149,70 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     expect(destination).to have_attributes(financially_frozen: true, public_message: "Welcome")
   end
 
+  it "creates, explicitly unfreezes, and funds an organization in one approval" do
+    result = request_actions([
+                               { action_name: "create_organization", parameters: { name: "Funded destination" } },
+                               { action_name: "unfreeze_organization", target_type: "event", target_id: "$step.0.id" },
+                               {
+                                 action_name: "create_disbursement", target_type: "event", target_id: event.id,
+                                 depends_on_index: 1, parameters: { destination_event_id: "$step.0.id", amount_cents: 500, name: "Startup funds" },
+                               },
+                             ])
+    batch = connection.approval_batches.find(result.fetch("batch_id"))
+    expect(result.fetch("items").last.fetch("depends_on_positions")).to eq([0, 1])
+    expect(batch).to be_pending
+    sign_in(user)
+    get admin_mcp_approval_path(batch)
+    approval = Nokogiri::HTML(response.body).at_css("#action-2")
+    expect(approval.css("a").count { |link| link.text == event.name }).to eq(1)
+    expect(approval.text).to include("Requires action 2")
+    post approve_admin_mcp_approval_path(batch)
+    expect(batch.reload).to be_approved
+    expect(batch.items.order(:position).pluck(:status)).to eq(%w[succeeded succeeded succeeded])
+    destination = Event.find_by!(name: "Funded destination")
+    expect(destination).not_to be_financially_frozen
+    expect(Disbursement.find_by!(name: "Startup funds")).to have_attributes(event: destination, source_event: event, aasm_state: "reviewing")
+    log = connection.audit_logs.find_by!(action_name: "create_disbursement")
+    expect(log.before_state).to eq({})
+    expect(log.after_state).to eq("status" => "reviewing", "amount_cents" => 500, "destination_event_id" => destination.id,
+                                  "destination_event_name" => destination.name)
+    get admin_mcp_settings_path
+    expect(response.body).to include("Created disbursement: $5.00 USD to Funded destination (reviewing)")
+  end
+
+  it "allows approval-only internal contract comments only on scoped contracts" do
+    application = create(:event_application)
+    id = Contract::FiscalSponsorship.insert_all!([{
+                                                   contractable_id: application.id, contractable_type: application.class.name, aasm_state: "pending", include_videos: false,
+                                                 }]).rows.sole.sole
+    contract = Contract.find(id)
+    action = { action_name: "add_contract_comment", target_type: "contract", target_id: id, parameters: { content: "Staff contract note" } }
+    connection.update!(scoped_records: { contract_ids: [id + 1] })
+    tool("request_actions", actions: [action], idempotency_key: "blocked", reason: "Review")
+    expect(response.parsed_body.dig("result", "isError")).to be(true)
+    expect(contract.comments).to be_empty
+
+    connection.update!(scoped_records: { contract_ids: [id] })
+    result = request_actions([action])
+    expect(result.fetch("status")).to eq("pending")
+    sign_in(user)
+    post approve_admin_mcp_approval_path(result.fetch("batch_id"))
+    expect(contract.comments.reload.sole).to have_attributes(content: "Staff contract note", admin_only: true)
+    expect(run_tool("get_record", record_type: "contract", id:).fetch("comments").sole).to include("added_by_mcp" => true)
+  end
+
+  it "defers invoice mutations without changing invoice state when Stripe is unavailable" do
+    allow(StripeService::Customer).to receive(:create).and_return(Stripe::Customer.construct_from(id: "cus_admin_mcp_spec"))
+    invoice = create(:invoice, total: 500)
+    actions = %w[void_invoice mark_invoice_paid].map { |name| { action_name: name, target_type: "invoice", target_id: invoice.id } }
+    result = request_actions(actions)
+    expect(result.fetch("status")).to eq("pending")
+    sign_in(user)
+    post approve_admin_mcp_approval_path(result.fetch("batch_id"))
+    expect(invoice.reload).to have_attributes(aasm_state: "open_v2", manually_marked_as_paid_at: nil)
+    expect(connection.audit_logs.pluck(:after_state).pluck("outcome")).to eq(%w[deferred_external_provider deferred_external_provider])
+  end
+
   it "rejects forward output references and forged approval parameters" do
     tool("request_actions", actions: [comment_action(target_id: "$step.1.id")], idempotency_key: "invalid", reason: "Forward reference")
     expect(JSON.parse(response.parsed_body.dig("result", "content", 0, "text"))).to include("error" => "invalid_argument")
@@ -288,6 +352,26 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     expect(response.body).to include("Review", "Added by MCP")
     post admin_mcp_undo_audit_log_path(connection.audit_logs.sole)
     expect(item.tags.reload).to be_empty
+  end
+
+  it "restores the original tag timestamp and MCP marker after undoing a removal" do
+    item = create(:ledger_item, :with_primary_ledger)
+    tag = create(:tag, event: item.primary_ledger.event, label: "Review")
+    action = { action_name: "add_tag", target_type: "Ledger::Item", target_id: item.id, parameters: { tag_id: tag.id } }
+    request_actions([action])
+    timestamp = item.ledger_item_tags.find_by!(tag:).created_at
+    request_actions([action.merge(action_name: "remove_tag")], key: "remove")
+    expect(item.ledger_item_tags.reload).to be_empty
+    log = connection.audit_logs.find_by!(action_name: "remove_tag")
+    expect(log.before_state).to include("tagged_at" => timestamp.iso8601(6), "added_by_mcp" => true)
+
+    sign_in(user)
+    post admin_mcp_undo_audit_log_path(log)
+    expect(item.ledger_item_tags.reload.sole.created_at).to eq(timestamp)
+    connection.update!(action_permissions: { "remove_tag" => "require_approval" })
+    pending = request_actions([action.merge(action_name: "remove_tag")], key: "pending")
+    get admin_mcp_approval_path(pending.fetch("batch_id"))
+    expect(response.body).to include("Review", "Added by MCP")
   end
 
   it "restores edited and deleted internal comments, but never edits a public comment" do

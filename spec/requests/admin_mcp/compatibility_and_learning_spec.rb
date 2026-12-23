@@ -52,6 +52,27 @@ RSpec.describe "Admin MCP compatibility and learning", type: :request do
     expect(response.parsed_body.dig("result", "tools").pluck("name")).to include("get_usage_logs", "propose_server_improvement")
   end
 
+  it "rejects GET and exposes the initialization header to SSE-only browser clients" do
+    get "/admin/mcp"
+    expect(response).to have_http_status(:method_not_allowed)
+    expect(response.headers["Allow"]).to eq("POST, DELETE")
+
+    mcp(rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "spec", version: "1" } }),
+        "Accept" => "text/event-stream", "Origin" => "https://inspector.example")
+    expect(response).to have_http_status(:ok)
+    expect(response.media_type).to eq("application/json")
+    expect(response.headers["Mcp-Session-Id"]).to be_present
+    expect(response.headers["Access-Control-Expose-Headers"]).to match(/mcp-session-id/i)
+  end
+
+  it "lists every supported action and excludes prohibited capabilities" do
+    mcp(rpc("tools/list"))
+    actions = response.parsed_body.dig("result", "tools").find { |item| item["name"] == "request_actions" }
+    names = actions.dig("inputSchema", "properties", "actions", "items", "properties", "action_name", "enum")
+    expect(names).to match_array(AdminMcp::ActionRegistry::INTERNAL + AdminMcp::ActionRegistry::APPROVAL)
+    expect(names).to include(*%w[lock_card unlock_card cancel_check refund_donation add_contract_comment unfreeze_organization update_event_name toggle_event_transparency void_invoice mark_invoice_paid])
+  end
+
   it "dispatches a legacy batch in order, drops notifications, and rejects empty batches" do
     mcp([rpc("tools/list", id: 7), rpc("notifications/initialized", id: nil), rpc("ping", id: 9)])
     expect(response).to have_http_status(:ok)

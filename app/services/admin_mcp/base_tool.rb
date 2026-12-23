@@ -19,7 +19,9 @@ module AdminMcp
                      when ArgumentError, ActiveRecord::RecordInvalid then "invalid_argument"
                      else "internal_error"
                      end
-        response = MCP::Tool::Response.new([{ type: "text", text: { error: error_code }.to_json }], error: true)
+        details = { error: error_code }
+        details[:hint] = error.message if error.is_a?(SqlReader::UnsupportedRelation)
+        response = MCP::Tool::Response.new([{ type: "text", text: details.to_json }], error: true)
       end
 
       duration_ms = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started_at) * 1000).round

@@ -162,6 +162,33 @@ Evidence: [Compatibility and learning specs](../spec/requests/admin_mcp/compatib
 
 Local verification: the full Admin MCP and customer MCP regression ran 216 examples with no failures, including the compatibility and learning spec. RuboCop, Herb, ERB lint, and Zeitwerk passed. The browser surfaces were request-tested, not visually checked.
 
+## Iteration 3 — independent results and decision log
+
+Three fresh graders tested `96c08ab79` live: **17 of 32 at A**. Below A: R1 B, R4 B, R5 B, R6 B, R7 B, R8 B, UGC labeling B, A1 D, A2 B, A6 B, A8 B, A13 B, A15 B, A16 B, and W1 B. Core jobs: reviewing money B, triage B, reporting B. Two regressions they reported: both pretend modes disclosed the staff-only organization mission, and undoing tag removal changed `tagged_at` and lost MCP provenance. The attached report returned HTTP 401; these are the supplied findings, not a reconstruction of the full grader notes.
+
+### Iteration 3A — record reads, SQL, and grader fixtures
+
+- **Use the dashboard privilege for mission text.** The dashboard wraps the description in `admin_tool`, whose policy is auditor-only and respects pretend mode. Gate the shared Event summary so lists, details, linked organizations, and resource snapshots do not expose the text to regular members or either pretend mode.
+- **Complete the review payloads.** Use the actual invoice item description and due date, structured application fields, OCR-suggested receipt memo, reimbursement dates, and dated activity in the transaction's organization context. Keep the grant recipient's billing address behind both profile authorization and approval.
+- **Report what changed, not prior values.** SQL exposes an allowlisted changed-field summary instead of raw PaperTrail values and points blocked credential-table requests to reporting aliases. Mark text results based on projected content rather than assuming every column in a query using UGC is itself UGC.
+- **Do not make a subscription promise the transport cannot keep.** The Admin endpoint builds a fresh stateless transport per request; it can't retain subscriptions or deliver updates. Retain refreshable resource snapshots and leave R5 partly met rather than returning a no-op success. Tax forms store a TIN comparison hash, not a retrievable raw TIN. Keep the hash out of MCP and support approval for the identifier type and verification status under the form's download policy.
+- **Seed reviewable data without sending anything.** The first seed attempt used the synthetic organizer as point of contact and hit the admin-only model validation. Use the existing local admin as contact instead. Seed synthetic provider-facing records without starting their callbacks or workflows. This supplies a funded source and a backlog; it does not bypass the new-organization financial freeze. The full create-then-fund proof and A16 regression remain follow-ups, not regraded as fixed here.
+
+**Local self-grade:** The R8 mission regression and requested record fields are covered by request tests. R4 and UGC output labeling have targeted reporting coverage, not independent Blazer parity; R5 remains partly met (refresh only) and R7 remains partly met (approved TIN status, no raw identifier). The seed ran twice with the same 24 disbursements, including 13 for the target pair. A local request probe found 20 disbursements in 21 calls, verified dated activity on both sides and 12 *other* transfers in the selected pair's truncated history, and returned all five triage categories in ten results. The probe's Rails runner errored during rollback after those assertions; a separate database check found no persisted probe connection.
+
+Admin MCP and customer MCP regression: 220 examples, 0 failures. Repository RuboCop and Zeitwerk passed; the repository's RuboCop configuration excludes Rake tasks, so the seed was checked by running it.
+
+### Iteration 3B — action coverage, undo, and transport
+
+- **Use a separate unfreeze action, not an implicit side effect of funding.** Organization creation still starts frozen and a disbursement still rejects a frozen source or destination. An admin can review creation, unfreeze, and funding in one batch. The funding step shows both the output reference to creation and its dependency on successful unfreeze. This creates a transfer for review; it does not release funds.
+- **Restore the original tag link rather than adding a new one.** The MCP marker comes from matching the live link's timestamp to the original add audit. Removal snapshots the timestamp and attribution; undo restores the exact timestamp so the same audit still identifies the tag. It does not create a second add audit.
+- **Separate provider deferral from completion.** Advertise the supported actions in the tool schema, leave prohibited names out of the enum, and keep the new ten actions approval-only. Contract comments use the existing comment model, respect the contract scope, and are internal. Scheduled legacy checks can be canceled before processing; Stripe-dependent card, settled donation, and invoice operations defer without changing the record when provider access is unavailable.
+- **Keep explicit refusals observable.** Using the discovery enum for request validation initially rejected prohibited names before they reached HCB authorization. Accept those known names for validation only so HCB can log and return `not_authorized`; discovery still lists only supported actions.
+- **Audit the created transfer, not the source organization.** Start with empty before-state and record the new disbursement's reviewing status, amount, and destination. The approval page shows each source organization's status and balance once per action.
+- **Keep the transport stateless.** GET explicitly advertises POST and DELETE; a POST from an SSE-only client receives JSON, and CORS exposes the compatibility session header. This does not add streaming or resource subscriptions.
+
+**Regrade boundaries:** Local request specs cover the chained funding approval, exact tag undo, contract scope, invoice deferral, action enumeration, and browser-visible headers. Live Stripe/Column execution, named-client interoperability, and independent grades are not established by these checks. Use the local seed procedure below to repeat the money-review and triage scenarios.
+
 ## Advice & Open Questions
 
 | Question | What we'd keep or change |
@@ -194,6 +221,16 @@ bin/rails server -p 3000
 1. Sign in with a local HCB staff account and open [Agent connection settings](http://localhost:3000/admin/mcp/settings).
 2. Create a connection. Copy the bearer token when it's displayed; HCB will not display it again. Leave pretend mode off and the record scope empty if you want to test SQL. Don't paste the token into logs or issues.
 3. In Bash, enter the token when prompted and send JSON-RPC requests. `whoami` works without needing fixture IDs; the last call lists up to two organizations visible to your connection.
+
+For independent grading, run the seed twice against a **local disposable** `bank_development` with `bin/rails db:seed` already run (so a local admin exists):
+
+```sh
+DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/bank_development bin/rails admin_mcp:seed_demo
+```
+
+Use the `Admin MCP Demo` prefix to find the fixture records. The supply-lab organization has 24 reviewable disbursements, including 13 to robotics, plus dated ledger activity. Use `list_records` for `disbursement` with that prefix and a limit of 20, then `get_record` for each result and check pair-history truncation on a robotics transfer (12 other transfers; the selected transfer is excluded). Run `triage_queue` as staff to review the pending ACH transfers, reimbursements, submitted applications, and scheduled checks. An invoice, receipt, contract, and grant supply additional read cases. These are synthetic database fixtures, not provider sandbox transactions; do not use them to test external execution. The seed does not make a newly created organization eligible for funding.
+
+To repeat the chained approval, use the funded supply-lab organization as the source. Request `create_organization` with a new name, `unfreeze_organization` with `target_id: "$step.0.id"`, and `create_disbursement` with the source organization as target, `destination_event_id: "$step.0.id"`, and `depends_on_index: 1`. Approve the batch once as an admin, then check that all three items succeeded and the disbursement is reviewing.
 
 ```sh
 read -rsp 'Admin MCP token: ' HCB_ADMIN_MCP_TOKEN; printf '\n'

@@ -35,6 +35,7 @@
 #
 class Contract < ApplicationRecord
   include AASM
+  include Commentable
 
   include Hashid::Rails
   hashid_config salt: ""

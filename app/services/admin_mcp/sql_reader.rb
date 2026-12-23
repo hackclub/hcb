@@ -2,25 +2,27 @@
 
 module AdminMcp
   module SqlReader
+    class UnsupportedRelation < ArgumentError; end
+
     TABLES = {
       "events"                     => %w[id name slug description public_message aasm_state created_at updated_at activated_at is_public],
       "ach_transfers"              => %w[id event_id amount aasm_state created_at approved_at],
       "disbursements"              => %w[id event_id source_event_id amount aasm_state transfer_type created_at],
-      "canonical_transactions"     => %w[id amount_cents date created_at],
+      "canonical_transactions"     => %w[id hcb_code ledger_item_id memo amount_cents date created_at],
       "canonical_event_mappings"   => %w[id event_id canonical_transaction_id],
       "card_grants"                => %w[id event_id user_id stripe_card_id amount_cents status expiration_at purpose instructions
                                          category_lock merchant_lock banned_categories banned_merchants keyword_lock one_time_use
                                          pre_authorization_required created_at updated_at],
       "reimbursement_reports"      => %w[id event_id user_id aasm_state currency created_at updated_at submitted_at reimbursed_at],
       "donations"                  => %w[id event_id amount aasm_state anonymous created_at],
-      "users"                      => %w[id access_level teenager created_at updated_at],
+      "users"                      => %w[id access_level teenager cards_locked created_at updated_at],
       "checks"                     => %w[id amount aasm_state send_date exported_at approved_at created_at updated_at],
       "ledger_items"               => %w[id amount_cents status datetime pending_at settled_at receipt_count receipt_required
                                          receipt_due_at marked_no_or_lost_receipt_at linked_object_type created_at updated_at],
-      "hcb_codes"                  => %w[id event_id ledger_item_id receipt_due_at receipt_resolved_at created_at updated_at],
+      "hcb_codes"                  => %w[id hcb_code event_id ledger_item_id receipt_due_at receipt_resolved_at created_at updated_at],
       "stripe_cards"               => %w[id event_id stripe_cardholder_id stripe_status initially_activated spending_limit_amount
                                          spending_limit_interval created_at updated_at],
-      "versions"                   => %w[id item_id item_type event whodunnit created_at],
+      "versions"                   => %w[id item_id item_type event whodunnit created_at changed_fields],
       "activities"                 => %w[id event_id key owner_id owner_type trackable_id trackable_type created_at updated_at],
       "event_applications"         => %w[id event_id user_id aasm_state name description teen_led submitted_at approved_at created_at updated_at],
       "invoices"                   => %w[id sponsor_id status subtotal total memo created_at updated_at],
@@ -68,23 +70,44 @@ module AdminMcp
       rows = result.rows.first(max_rows).map { |row| row.values_at(*keep) }
       {
         columns:, rows:, row_count: rows.size, truncated:,
-        _untrusted_content_columns: (uses_untrusted_content?(parsed, tables) ? columns : columns & UNTRUSTED_COLUMNS),
+        _untrusted_content_columns: untrusted_content_columns(parsed, result, keep),
         how_to_get_rest: ("Refine the query or page with an ORDER BY and OFFSET." if truncated)
       }
     rescue PgQuery::ParseError, ActiveRecord::StatementInvalid
       raise ArgumentError, "Unsupported read-only SQL"
     end
 
-    def uses_untrusted_content?(parsed, tables)
-      untrusted = false
-      projected_untrusted = schema.values_at(*tables).flatten & UNTRUSTED_COLUMNS
-      parsed.walk! do |node|
-        next unless node.is_a?(PgQuery::ColumnRef)
+    def untrusted_content_columns(parsed, result, keep)
+      targets = {}
+      dependencies = Hash.new { |hash, key| hash[key] = [] }
+      parsed.walk! do |_parent, _field, node, location|
+        index = location.rindex(:target_list)
+        next unless index
 
-        field = node.fields.last
-        untrusted ||= field.a_star ? projected_untrusted.any? : UNTRUSTED_COLUMNS.include?(field.string&.sval)
+        target = location.take(index + 3)
+        targets[target] = node if node.is_a?(PgQuery::ResTarget) && location == target
+        if node.is_a?(PgQuery::ColumnRef)
+          dependencies[target] << node.fields.last.string&.sval
+        end
       end
-      untrusted
+      labels = UNTRUSTED_COLUMNS.to_set
+      loop do
+        size = labels.size
+        targets.each do |path, target|
+          labels.add(target.name) if target.name.present? && dependencies[path].any? { |name| labels.include?(name) }
+        end
+        break if size == labels.size
+      end
+
+      projections = targets.reject { |path, _target| path.include?(:from_clause) || path.count(:target_list) > 1 }
+      output_positions = unless projections.values.any? { |target| target.val.column_ref&.fields&.last&.a_star }
+                           projections.filter_map { |path, _target| path[-2] if dependencies[path].any? { |name| labels.include?(name) } }.to_set
+                         end
+      keep.filter_map do |index|
+        name = result.columns.fetch(index)
+        untrusted = output_positions ? output_positions.include?(index) : labels.include?(name)
+        name if untrusted && %i[string text].include?(result.column_types[index]&.type)
+      end.uniq
     end
 
     def validate_nodes!(parsed)
@@ -96,7 +119,11 @@ module AdminMcp
         when PgQuery::SelectStmt
           raise ArgumentError if node.into_clause || node.with_clause || node.locking_clause.any? || node.values_lists.any?
         when PgQuery::RangeVar
-          raise ArgumentError unless node.schemaname.empty? && node.catalogname.empty? && TABLES.key?(node.relname)
+          raise ArgumentError unless node.schemaname.empty? && node.catalogname.empty?
+
+          alternative = METADATA_SOURCES.key(node.relname)
+          raise UnsupportedRelation, "Use #{alternative} for permitted reporting metadata." if alternative
+          raise ArgumentError unless TABLES.key?(node.relname)
 
           tables << node.relname
         when PgQuery::ColumnRef
@@ -153,7 +180,13 @@ module AdminMcp
       projections = schema.slice(*tables).map do |table, columns|
         name = connection.quote_table_name(table)
         source = connection.quote_table_name(METADATA_SOURCES.fetch(table, table))
-        projection = columns.map { |column| connection.quote_column_name(column) }.join(", ")
+        projection = columns.map do |column|
+          if table == "versions" && column == "changed_fields"
+            "ARRAY(SELECT field FROM unnest(ARRAY['name', 'description', 'status', 'aasm_state', 'amount_cents', 'cards_locked']) AS field WHERE jsonb_exists(CASE WHEN jsonb_typeof(object_changes) = 'object' THEN object_changes END, field)) AS changed_fields"
+          else
+            connection.quote_column_name(column)
+          end
+        end.join(", ")
         "#{name} AS (SELECT #{projection} FROM public.#{source})"
       end
       ctes = "WITH #{projections.join(', ')} " if projections.any?

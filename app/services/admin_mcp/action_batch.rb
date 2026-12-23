@@ -84,7 +84,7 @@ module AdminMcp
         [field, [step, match[2]]]
       end.to_h
       positions = (references.values.map(&:first) + [action[:depends_on_index]]).compact.uniq
-      raise ArgumentError, "Specify one earlier prerequisite per action" unless positions.length <= 1 && positions.all? { |index| index.is_a?(Integer) && index.between?(0, position - 1) }
+      raise ArgumentError, "Prerequisites must be earlier actions" unless positions.all? { |index| index.is_a?(Integer) && index.between?(0, position - 1) }
 
       references
     end
@@ -100,6 +100,11 @@ module AdminMcp
 
     def requested_parameters(item)
       item.parameters.except("reviewed_facts", "step_references", "pending_reason")
+    end
+
+    def prerequisites(item)
+      referenced = item.parameters.fetch("step_references", {}).values.map(&:first)
+      ([item.depends_on_position].compact | referenced).sort
     end
 
     def pending_reason(name, policy, references)
@@ -125,7 +130,7 @@ module AdminMcp
                     item.parameters["pending_reason"] || (batch.sensitive_data? ? "HCB requires approval to share sensitive data" : "Waiting for a reviewer to approve the batch")
                   end
         item.as_json(only: %i[id position action_name target_type target_id depends_on_position summary status risk_level risk_reasons result error_message])
-            .merge(pending_reasons: Array(reasons))
+            .merge(pending_reasons: Array(reasons), depends_on_positions: prerequisites(item))
       end
       {
         batch_id: batch.id, kind: batch.kind, status: batch.status, approval_url: context.approval_url(batch),
@@ -231,7 +236,7 @@ module AdminMcp
     def execute_items!(batch, actor:, approved_by: nil, user_session: nil)
       statuses = {}
       batch.items.order(:position).each do |item|
-        if item.depends_on_position && statuses[item.depends_on_position] != "succeeded"
+        if prerequisites(item).any? { |position| statuses[position] != "succeeded" }
           item.update!(status: :skipped_dependency, error_message: "The prerequisite action did not succeed")
         else
           execute_item!(batch, item, actor:, approved_by:, user_session:)
@@ -261,7 +266,9 @@ module AdminMcp
         end
         target = ActionRegistry.resolve_target(item.action_name, item.target_type, resolved.delete("target_id") || item.target_id)
         facts = item.parameters.fetch("reviewed_facts").dup
-        facts["recipient_id"] = resolved.values.sole if resolved.any?
+        if (destination_id = resolved["destination_event_id"] || resolved["event_id"])
+          facts["recipient_id"] = destination_id
+        end
         facts["record"] = "Event ##{target.id}" if references.key?("target_id") && facts["record"] == "Event #"
         result = ActionRegistry.execute_action!(
           action_name: item.action_name, target:, parameters: parameters.merge(resolved), reviewed_facts: facts,

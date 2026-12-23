@@ -51,11 +51,12 @@
         <% if (effect = AdminMcp::ActionRegistry.execution_effect(item.action_name)) %>
           <p><strong>Execution effect:</strong> <%= effect %></p>
         <% end %>
-        <% if item.depends_on_position %>
-          <% if item.parameters.fetch("step_references", {}).present? %>
-            <p>Uses the organization created by <%= link_to "action #{item.depends_on_position + 1}", "#action-#{item.depends_on_position}" %>.</p>
+        <% references = item.parameters.fetch("step_references", {}).values.map(&:first) %>
+        <% AdminMcp::ActionBatch.prerequisites(item).each do |position| %>
+          <% if references.include?(position) %>
+            <p>Uses the organization created by <%= link_to "action #{position + 1}", "#action-#{position}" %>.</p>
           <% else %>
-            <p>Requires <%= link_to "action #{item.depends_on_position + 1}", "#action-#{item.depends_on_position}" %> to succeed.</p>
+            <p>Requires <%= link_to "action #{position + 1}", "#action-#{position}" %> to succeed.</p>
           <% end %>
         <% end %>
         <% if item.error_message %>
@@ -88,17 +89,19 @@
           <% end %>
         <% end %>
         <% if live %>
-          <p>
-            <%= link_to(live[:name] || live[:record_type].humanize, live.fetch(:url)) %>
-            <% if live[:status] %>
-              · <%= live[:status].to_s.humanize %>
+          <% unless organizations.any? { |_label, org| live[:record_type] == "event" && org[:id] == live[:id] } %>
+            <p>
+              <%= link_to(live[:name] || live[:record_type].humanize, live.fetch(:url)) %>
+              <% if live[:status] %>
+                · <%= live[:status].to_s.humanize %>
+              <% end %>
+            </p>
+            <% if live[:balance_cents] %>
+              <p>Current balance: <%= Money.from_cents(live[:balance_cents], "USD").format(with_currency: true) %></p>
             <% end %>
-          </p>
+          <% end %>
           <% if live[:amount_cents] %>
             <p>Current amount: <%= Money.from_cents(live[:amount_cents], live[:currency] || "USD").format(with_currency: true) %></p>
-          <% end %>
-          <% if live[:balance_cents] %>
-            <p>Current balance: <%= Money.from_cents(live[:balance_cents], "USD").format(with_currency: true) %></p>
           <% end %>
           <% if live[:comments].present? %>
             <h4>Recent comments</h4>
