@@ -3,12 +3,11 @@
   <head>
     <%= render "layouts/head", title_suffix: "HCB Admin", admin: true %>
     <%= stylesheet_link_tag "admin", media: "all", "data-turbo-track": "reload" %>
-    <%= javascript_include_tag "admin", "data-turbo-track": "reload", defer: true %>
   </head>
   <body class="overflow-x-hidden min-h-screen flex flex-col max-w-[100vw]">
     <%# ui.js renders every .tooltipped element's tooltip into this. %>
-    <div id="tooltip-container"></div>
-    <a class="skip-to-main" href="#main">Skip to main content</a>
+    <div id="tooltip-container" class="fs-mask"></div>
+    <a class="skip-to-main" href="#main" data-turbo="false">Skip to content</a>
     <% title = yield(:title) if content_for?(:title) %>
     <% nav = Admin::Nav.new(page_title: title) %>
 
@@ -26,7 +25,7 @@
           </span>
           <span style="color: var(--hcb-link-2); font-weight: 200;">/</span>
           <% end %>
-          <span class="truncate max-w-[50px] sm:max-w-[100px] md:max-w-[200px] lg:max-w-[300px] xl:max-w-[400px]">
+          <span class="truncate fs-mask max-w-[50px] sm:max-w-[100px] md:max-w-[200px] lg:max-w-[300px] xl:max-w-[400px]">
             <%= title %>
           </span>
         <% else %>
@@ -66,7 +65,7 @@
 
     <%= render(partial: "admin/flash") %>
 
-    <div id="main" class="flex-1 w-[100vw] overflow-x-auto overflow-y-auto" style="padding: 2rem; margin: 0 auto">
+    <div id="main" tabindex="-1" class="skip-target fs-mask flex-1 w-[100vw] overflow-x-auto overflow-y-auto" style="padding: 2rem; margin: 0 auto">
       <%= yield %>
     </div>
 

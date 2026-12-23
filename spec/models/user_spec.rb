@@ -441,6 +441,48 @@ RSpec.describe User, type: :model do
       expect(user.update(use_two_factor_authentication: true)).to eq(false)
       expect(user.errors[:use_two_factor_authentication]).to contain_exactly("can not be enabled without a second authentication factor")
     end
+
+    context "when a verified phone number is the only second factor" do
+      let_it_be(:user) do
+        user = create(:user, phone_number: "+18556254225")
+        user.update_column(:phone_number_verified, true)
+        user.update!(use_two_factor_authentication: true)
+        user
+      end
+
+      it "blocks changing the phone number" do
+        expect(user.update(phone_number: "+12025551234")).to eq(false)
+        expect(user.errors[:phone_number]).to contain_exactly("can't be changed while it's your only second authentication factor. Add another factor or disable two-factor authentication first.")
+        expect(user.reload.phone_number).to eq("18556254225")
+        expect(user.phone_number_verified).to eq(true)
+      end
+
+      it "allows changing the phone number while disabling two-factor authentication" do
+        expect(user.update(phone_number: "+12025551234", use_two_factor_authentication: false)).to eq(true)
+        expect(user.reload.phone_number_verified).to eq(false)
+      end
+
+      it "allows changing the phone number once another factor exists" do
+        User::Totp.create!(user:, aasm_state: "verified")
+        user.reload
+
+        expect(user.update(phone_number: "+12025551234")).to eq(true)
+        expect(user.reload.phone_number_verified).to eq(false)
+      end
+
+      it "allows other profile changes" do
+        expect(user.update(full_name: "New Name")).to eq(true)
+      end
+
+      it "reports the missing second factor when the phone number was never verified" do
+        user.update_column(:phone_number_verified, false)
+        user.reload
+
+        expect(user.update(phone_number: "+12025551234")).to eq(false)
+        expect(user.errors[:phone_number]).to be_empty
+        expect(user.errors[:use_two_factor_authentication]).to contain_exactly("can not be enabled without a second authentication factor")
+      end
+    end
   end
 
   describe "#update_stripe_cardholder" do
@@ -568,6 +610,181 @@ RSpec.describe User, type: :model do
     end
   end
 
+  describe "phone number change activities" do
+    around do |example|
+      PublicActivity.with_tracking { example.run }
+    end
+
+    def phone_activities
+      PublicActivity::Activity.where(key: "user.phone_changed")
+    end
+
+    it "logs an added number with its last four digits" do
+      user = create(:user, phone_number: nil)
+
+      user.update!(phone_number: "+18556254225")
+
+      activity = phone_activities.sole
+      expect(activity.trackable).to eq(user)
+      expect(activity.owner).to eq(user)
+      expect(activity.recipient).to eq(user)
+      expect(activity.event_id).to be_nil
+      expect(activity.parameters).to eq("change" => "added", "last_four" => "4225")
+    end
+
+    it "logs a changed number with only the new number's last four digits" do
+      user = create(:user, phone_number: "+18556254225")
+
+      user.update!(phone_number: "+14155550123")
+
+      activity = phone_activities.sole
+      expect(activity.parameters).to eq("change" => "changed", "last_four" => "0123")
+      expect(activity.parameters.values.join).not_to include("4155550123", "8556254225")
+    end
+
+    it "logs a removed number without storing any number" do
+      user = create(:user, phone_number: "+18556254225")
+
+      user.update!(phone_number: nil)
+
+      expect(phone_activities.sole.parameters).to eq("change" => "removed")
+    end
+
+    it "treats clearing the number to a blank string as a removal" do
+      user = create(:user, phone_number: "+18556254225")
+
+      user.update!(phone_number: "")
+
+      expect(phone_activities.sole.parameters).to eq("change" => "removed")
+    end
+
+    it "logs nothing when a blank number becomes nil" do
+      user = create(:user)
+      user.update_column(:phone_number, "")
+
+      user.update!(phone_number: nil)
+
+      expect(phone_activities).to be_empty
+    end
+
+    it "logs nothing when the number is set at signup" do
+      create(:user, phone_number: "+18556254225")
+
+      expect(phone_activities).to be_empty
+    end
+
+    it "logs nothing when other fields change" do
+      user = create(:user, phone_number: "+18556254225")
+
+      user.update!(full_name: "New Name")
+
+      expect(phone_activities).to be_empty
+    end
+
+    it "logs nothing when the same number is verified" do
+      user = create(:user, phone_number: "+18556254225")
+
+      user.update!(phone_number_verified: true)
+
+      expect(phone_activities).to be_empty
+    end
+
+    it "logs nothing when the same number is saved again" do
+      user = create(:user, phone_number: "+18556254225")
+
+      user.update!(phone_number: "+18556254225")
+
+      expect(phone_activities).to be_empty
+    end
+
+    it "logs nothing when only the number's formatting changes" do
+      user = create(:user)
+      user.update_column(:phone_number, "18556254225")
+
+      user.update!(phone_number: "+1 (855) 625-4225")
+
+      expect(phone_activities).to be_empty
+    end
+
+    it "logs each change separately" do
+      user = create(:user, phone_number: nil)
+
+      user.update!(phone_number: "+18556254225")
+      user.update!(phone_number: "+14155550123")
+      user.update!(phone_number: nil)
+
+      expect(phone_activities.order(:id).map { |a| a.parameters["change"] }).to eq(%w[added changed removed])
+    end
+
+    it "credits the user PaperTrail says made the change" do
+      admin = create(:user, :make_admin)
+      user = create(:user, phone_number: "+18556254225")
+
+      PaperTrail.request(whodunnit: admin.id.to_s) do
+        user.update!(phone_number: "+14155550123")
+      end
+
+      activity = phone_activities.sole
+      expect(activity.owner).to eq(admin)
+      expect(activity.recipient).to eq(user)
+    end
+
+    it "falls back to the user when PaperTrail's actor isn't a user" do
+      user = create(:user, phone_number: "+18556254225")
+
+      PaperTrail.request(whodunnit: "Rails console") do
+        user.update!(phone_number: "+14155550123")
+      end
+
+      expect(phone_activities.sole.owner).to eq(user)
+    end
+
+    it "falls back to the user when PaperTrail's actor no longer exists" do
+      user = create(:user, phone_number: "+18556254225")
+
+      PaperTrail.request(whodunnit: (User.maximum(:id) + 1).to_s) do
+        user.update!(phone_number: "+14155550123")
+      end
+
+      expect(phone_activities.sole.owner).to eq(user)
+    end
+
+    it "rolls back with the change" do
+      user = create(:user, phone_number: "+18556254225")
+
+      ActiveRecord::Base.transaction do
+        user.update!(phone_number: "+14155550123")
+        raise ActiveRecord::Rollback
+      end
+
+      expect(phone_activities).to be_empty
+    end
+
+    it "is logged even when the user is saved again in the same transaction" do
+      user = create(:user, phone_number: "+18556254225")
+
+      ActiveRecord::Base.transaction do
+        user.update!(phone_number: "+14155550123")
+        user.update!(full_name: "New Name")
+      end
+
+      expect(phone_activities.sole.parameters["change"]).to eq("changed")
+    end
+
+    it "only appears in the user's own feed" do
+      event = create(:event)
+      user = create(:user, phone_number: "+18556254225")
+      create(:organizer_position, user:, event:)
+
+      user.update!(phone_number: "+14155550123")
+
+      activity = phone_activities.sole
+      expect(PublicActivity::Activity.for_user(user)).to include(activity)
+      expect(PublicActivity::Activity.for_event(event)).not_to include(activity)
+      expect(PublicActivity::Activity.for_user(create(:user))).not_to include(activity)
+    end
+  end
+
   describe "security configuration change emails" do
     describe "phone_number changes" do
       it "does not send an email when phone_number changes from nil to a value (signup)" do
@@ -636,7 +853,7 @@ RSpec.describe User, type: :model do
   end
 
   describe "payout methods" do
-    let(:user) { create(:user) }
+    let_it_be(:user) { create(:user) }
 
     def build_ach
       LegalEntity::PayoutMethod::AchTransfer.new(account_number: "12345678", routing_number: "021000021")
@@ -694,7 +911,7 @@ RSpec.describe User, type: :model do
   end
 
   describe "#unassociated_payments_received" do
-    let(:user) { create(:user) }
+    let_it_be(:user) { create(:user) }
 
     it "includes pending payments to a payee with the user's email and no legal entity" do
       payment = create(:payment, payee: create(:payee, legal_entity: nil, email: user.email))
@@ -742,7 +959,7 @@ RSpec.describe User, type: :model do
   end
 
   describe "activity" do
-    let(:user) { create(:user) }
+    let_it_be(:user) { create(:user) }
 
     it "counts usage of trusted OAuth apps (e.g. the mobile app) as activity" do
       trusted_app = Doorkeeper::Application.create!(name: "Trusted App", redirect_uri: "https://hcb.hackclub.com", trusted: true, owner: create(:user))

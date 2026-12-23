@@ -20,20 +20,20 @@
       <th>Created</th>
       <th>Card name</th>
       <th>Status</th>
-      <th>Type</th>
-      <th></th>
+      <th class="text-right">Type</th>
+      <th><%# view link %></th>
     </tr>
   </thead>
   <tbody>
     <% @cards.each do |card| %>
       <tr>
         <td><%= card.id %></td>
-        <td><%= link_to card.user.name, edit_user_path(card.user) %> (<%= card.user.email %>)</td>
-        <td><%= card.last4 %></td>
+        <td class="fs-exclude"><%= link_to card.user.name, edit_user_path(card.user) %> (<%= card.user.email %>)</td>
+        <td class="fs-exclude"><%= card.last4 %></td>
         <td><%= card.created_at %></td>
         <td><%= card.name %></td>
         <td><%= card.status_text %></td>
-        <td><%= card.physical? ? "💳 Physical" : "🔢 Virtual" %></td>
+        <td class="text-right"><%= card.physical? ? "💳 Physical" : "🔢 Virtual" %></td>
         <td><%= link_to "View", card %></td>
       </tr>
     <% end %>

@@ -47,7 +47,13 @@ module StripeCardService
           pd.save!
         end
 
-        pd.sync_from_stripe!
+        # The design already exists on Stripe and in our database; a failed sync
+        # shouldn't surface as a failed create (callers would retry and duplicate it).
+        begin
+          pd.sync_from_stripe!
+        rescue => e
+          Rails.error.report(e)
+        end
 
         pd
       end

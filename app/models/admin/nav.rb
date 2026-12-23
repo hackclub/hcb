@@ -146,7 +146,7 @@ module Admin
           make_item(
             name: "Ledger",
             path: ledger_admin_index_path,
-            count: ->{ CanonicalTransaction.not_stripe_top_up.unmapped.count }
+            count: ->{ Admin::SidebarNav.unmapped_canonical_transactions_count }
           ),
           make_item(
             name: "Pending Ledger",
@@ -155,7 +155,7 @@ module Admin
           make_item(
             name: "Ledger Items",
             path: ledger_items_admin_index_path,
-            count: ->{ Ledger::Item.unmapped.count }
+            count: ->{ Admin::SidebarNav.unmapped_ledger_items_count }
           ),
           make_item(
             name: "Raw Transactions",
@@ -271,10 +271,6 @@ module Admin
         name: "Misc",
         items: [
           make_item(
-            name: "Blazer",
-            path: blazer_path
-          ),
-          make_item(
             name: "Flipper",
             path: flipper_path
           ),
@@ -313,6 +309,10 @@ module Admin
           make_item(
             name: "Emails",
             path: emails_admin_index_path
+          ),
+          make_item(
+            name: "Receipts",
+            path: receipts_admin_index_path
           ),
           make_item(
             name: "Referral Programs",

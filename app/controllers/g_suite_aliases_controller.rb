@@ -5,10 +5,10 @@ class GSuiteAliasesController < ApplicationController
     @g_suite_account = GSuiteAccount.find(params[:g_suite_account_id])
     @g_suite = @g_suite_account.g_suite
     @g_suite_domain = @g_suite.domain
-    @address = "#{params[:address]}@#{@g_suite_domain}"
+    @address = "#{params[:address].to_s.strip}@#{@g_suite_domain}"
 
     @g_suite_alias = @g_suite_account.g_suite_aliases.new(address: @address)
-    authorize @g_suite_alias
+    authorize! @g_suite_alias
 
     if @g_suite_alias.save
       flash[:success] = "Google Workspace alias created."
@@ -22,7 +22,7 @@ class GSuiteAliasesController < ApplicationController
   def destroy
     @g_suite_alias = GSuiteAlias.find(params.require(:id))
 
-    authorize @g_suite_alias
+    authorize! @g_suite_alias
     event = @g_suite_alias.g_suite.event
 
     begin

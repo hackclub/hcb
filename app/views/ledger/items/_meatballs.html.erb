@@ -10,22 +10,23 @@
 <% flaggable = card_charge&.stripe_card.present? && ledger_item.personal_transaction.nil? %>
 <% open_invoice = invoice.present? && invoice.open_v2? %>
 <% disputable = Ledger::Item::CanDispute.new(ledger_item:).run.first %>
-<% reversible_disbursement = incoming_disbursement.present? && policy(incoming_disbursement.destination_event).create_transfer? && ledger_item.repaying_repayment.nil? %>
-<% repayable = event.present? && policy(Disbursement.new(destination_event: event)).repay? && Repayment.unrepaid_ledger_items(event).exists?(id: ledger_item.id) %>
-<%# Only offered when there's something of the same amount to match it with. A transfer's sender links it through the incoming side. %>
+<% reversible_disbursement = incoming_disbursement.present? && allowed_to?(:create_transfer?, incoming_disbursement.destination_event) && ledger_item.repaying_repayment.nil? && incoming_disbursement.disbursement.active_repayment_split.nil? %>
+<% repayable = event.present? && allowed_to?(:repay?, Disbursement.new(destination_event: event)) && Repayment.unrepaid_ledger_items(event).exists?(id: ledger_item.id) %>
+<%# Only offered when there's something whose amount fits to match it with. A transfer's sender links it through the incoming side. %>
 <% repayment_item = Repayment.markable_item(ledger_item) %>
-<% markable_repayment = repayment_item.present? && policy(repayment_item).mark_repayment? && Repayment.match_candidates(repayment_item, current_user).exists? %>
+<% markable_repayment = repayment_item.present? && allowed_to?(:mark_repayment?, repayment_item) && Repayment.markable?(repayment_item, current_user) %>
+<% needs_both_orgs = !markable_repayment && repayment_item.present? && Repayment.needs_both_orgs_to_mark?(repayment_item, current_user) %>
 
 <% card_grant = card_charge&.stripe_card&.card_grant %>
 <% merchant = card_charge&.stripe_merchant_data %>
 <% merchant_not_allowed = card_grant.present? && ledger_item.canonical_pending_transactions.first&.hcb_decline_reason == :merchant_not_allowed %>
-<% allowable_on_card = merchant_not_allowed && CardGrantPolicy.new(current_user, card_grant).permit_merchant? && !card_grant.merchant_lock.include?(merchant["network_id"]) %>
-<% allowable_on_event = merchant_not_allowed && EventPolicy.new(current_user, card_grant.event).permit_merchant? && !card_grant.event.card_grant_setting.merchant_lock.include?(merchant["network_id"]) %>
+<% allowable_on_card = merchant_not_allowed && Authz.for(current_user).allowed_to?(:permit_merchant?, card_grant, with: CardGrantPolicy) && card_grant.restricts_merchants? && !card_grant.merchant_lock.include?(merchant["network_id"]) %>
+<% allowable_on_event = merchant_not_allowed && Authz.for(current_user).allowed_to?(:permit_merchant?, card_grant.event, with: EventPolicy) && card_grant.event.card_grant_setting.restricts_merchants? && !card_grant.event.card_grant_setting.merchant_lock.include?(merchant["network_id"]) %>
 
-<%# A transfer's sender can link it as a repayment without being a member here; everything else is for members. %>
-<% disputable = flaggable = pinnable = open_invoice = reversible_disbursement = repayable = allowable_on_card = allowable_on_event = false unless organizer_signed_in?(as: :member) %>
+<%# Someone on only one side of a transfer still sees "Mark as a repayment" to learn why both organizations are required; everything else is for members (pin? is the item's member rule). %>
+<% disputable = flaggable = pinnable = open_invoice = reversible_disbursement = repayable = allowable_on_card = allowable_on_event = false unless allowed_to?(:pin?, ledger_item) %>
 
-<% if disputable || flaggable || pinnable || open_invoice || reversible_disbursement || repayable || markable_repayment || allowable_on_card || allowable_on_event %>
+<% if disputable || flaggable || pinnable || open_invoice || reversible_disbursement || repayable || markable_repayment || needs_both_orgs || allowable_on_card || allowable_on_event %>
   <div data-controller="menu" data-menu-placement-value="bottom-end">
     <%= pop_icon_to "more",
         "#",
@@ -55,8 +56,8 @@
           Repay this
         <% end %>
       <% end %>
-      <% if markable_repayment %>
-        <%= link_to "#", data: { behavior: "modal_trigger", modal: "mark_repayment" }, class: "flex items-center" do %>
+      <% if markable_repayment || needs_both_orgs %>
+        <%= link_to "#", data: { modal: "mark_repayment_#{repayment_item.hashid}" }, class: "flex items-center" do %>
           <%= inline_icon "link", size: 24 %>
           <%= repayment_item.amount_cents.negative? ? "Mark as repaid" : "Mark as a repayment" %>
         <% end %>
@@ -68,13 +69,13 @@
         <% end %>
       <% end %>
       <% if open_invoice %>
-        <%= link_to "#", data: { behavior: "modal_trigger", modal: "manually_mark_as_paid" }, class: "flex items-center" do %>
+        <%= link_to "#", data: { modal: "manually_mark_as_paid_#{invoice.hashid}" }, class: "flex items-center" do %>
           <%= inline_icon "checkmark", size: 24 %>
           Manually mark as paid
         <% end %>
       <% end %>
-      <% if ledger_item.linked_object_type == "Donation" && organizer_signed_in?(as: :member) %>
-        <%= link_to "#", data: { behavior: "modal_trigger", modal: "update" }, class: "flex items-center" do %>
+      <% if ledger_item.linked_object_type == "Donation" && allowed_to?(:view_edit_donor_button?, ledger_item.linked_object) %>
+        <%= link_to "#", data: { modal: "update_donation_#{ledger_item.linked_object.hashid}" }, class: "flex items-center" do %>
           <%= inline_icon "person", size: 24 %>
           Edit donor
         <% end %>
@@ -102,12 +103,14 @@
 <% end %>
 
 <% if markable_repayment %>
-  <%= render "ledger/repayments/picker", ledger_item: repayment_item %>
+  <%# A transfer can repay several expenses (or part of itself), so it gets a picker of its own. %>
+  <%= render Repayment.splittable_transfer?(repayment_item) ? "ledger/repayments/transfer_picker" : "ledger/repayments/picker", ledger_item: repayment_item %>
+<% elsif needs_both_orgs %>
+  <%= render "ledger/repayments/membership_required", ledger_item: repayment_item %>
 <% end %>
 
 <% if open_invoice %>
-  <section data-behavior="modal" role="dialog" id="manually_mark_as_paid" class="modal modal--scroll bg-snow">
-    <%= modal_header "Mark as paid" %>
+  <%= modal "Mark as paid", id: "manually_mark_as_paid_#{invoice.hashid}" do %>
     <p>
       This will void the invoice; only use this tool if the sponsor has paid this invoice through alternative means.
       <span class="bold">Please provide context about how this invoice was paid below:</span>
@@ -116,5 +119,5 @@
       <%= form.text_area :manually_marked_as_paid_reason, class: "card mb2 overflow-visible", placeholder: "This was paid by…", "data-behavior": "ctrl_enter_submit", style: "min-height: 100px", required: true %>
       <%= form.submit "Mark as paid" %>
     <% end %>
-  </section>
+  <% end %>
 <% end %>
