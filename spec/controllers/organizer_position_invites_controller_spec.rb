@@ -32,7 +32,7 @@ RSpec.describe OrganizerPositionInvitesController do
       )
 
       expect(response).to redirect_to(event_team_path(event))
-      expect(flash[:success]).to eq("Invite successfully sent to orpheus@hackclub.com")
+      expect(flash[:success]).to eq("Invite sent to orpheus@hackclub.com")
 
       invite = event.organizer_position_invites.last
       expect(invite.sender).to eq(user)
@@ -89,7 +89,7 @@ RSpec.describe OrganizerPositionInvitesController do
       expect(fetch_docuseal_request).to(have_been_made.once)
 
       expect(response).to redirect_to(event_team_path(event))
-      expect(flash[:success]).to eq("Invite successfully sent to orpheus@hackclub.com")
+      expect(flash[:success]).to eq("Invite sent to orpheus@hackclub.com")
 
       invite = event.organizer_position_invites.last
       expect(invite.is_signee).to eq(true)

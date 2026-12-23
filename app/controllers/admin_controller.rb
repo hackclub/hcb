@@ -182,7 +182,7 @@ class AdminController < Admin::BaseController
       risk_level: params[:risk_level]
     ).run
 
-    redirect_to events_admin_index_path, flash: { success: "Successfully created #{params[:name]}" }
+    redirect_to events_admin_index_path, flash: { success: "#{params[:name]} created" }
   rescue => e
     redirect_to event_new_admin_index_path, flash: { error: e.message }
   end
@@ -212,7 +212,7 @@ class AdminController < Admin::BaseController
 
     record.save
 
-    redirect_to event_path(event), flash: { success: "Successfully created #{event.name}" }
+    redirect_to event_path(event), flash: { success: "#{event.name} created" }
   rescue => e
     redirect_to event_new_from_airtable_admin_index_path, flash: { error: e.message }
   end
@@ -244,7 +244,7 @@ class AdminController < Admin::BaseController
 
     state = ::EventService::ToggleApproved.new(@event).run
 
-    redirect_after_review event_process_admin_path(@event), flash: { success: "Successfully marked as #{state}" }
+    redirect_after_review event_process_admin_path(@event), flash: { success: "Marked as #{state}" }
   rescue => e
     redirect_after_review event_process_admin_path(@event), flash: { error: e.message }
   end
@@ -419,7 +419,7 @@ class AdminController < Admin::BaseController
     duplicates = transactions.count - raw_intrafi_transactions.count
 
     redirect_to raw_intrafi_transactions_admin_index_path, flash: {
-      success: "Successfully imported #{raw_intrafi_transactions.count} transactions (#{duplicates} duplicates)",
+      success: "#{raw_intrafi_transactions.count} transactions imported (#{duplicates} duplicates)",
       imported_transactions: raw_intrafi_transactions.pluck(:id),
       file:
     }
@@ -732,7 +732,7 @@ class AdminController < Admin::BaseController
       common: params[:common].to_i == 1,
     ).run
 
-    redirect_to stripe_card_personalization_designs_admin_index_path, flash: { success: "Successfully created #{params[:name]}" }
+    redirect_to stripe_card_personalization_designs_admin_index_path, flash: { success: "#{params[:name]} created" }
   rescue => e
     Rails.error.report(e)
     redirect_to stripe_card_personalization_design_new_admin_index_path(name: params[:name], color: params[:color]),
@@ -1379,7 +1379,7 @@ class AdminController < Admin::BaseController
     @g_suite = GSuite.find(params[:id])
 
     if @g_suite.update(immune_to_revocation: !@g_suite.immune_to_revocation)
-      flash[:success] = "Revocation immunity was successfully updated."
+      flash[:success] = "Revocation immunity updated."
     else
       flash[:error] = "Revocation immunity could not be updated."
     end
