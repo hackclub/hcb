@@ -4,7 +4,7 @@ require "rails_helper"
 
 RSpec.describe ComboboxHelper, type: :helper do
   describe "#combobox_tag" do
-    let(:viewer) { create(:user) }
+    let_it_be(:viewer) { create(:user) }
 
     before do
       # Helper specs don't run through a controller, so wire up
@@ -60,7 +60,7 @@ RSpec.describe ComboboxHelper, type: :helper do
     end
 
     context "with a preselected record" do
-      let(:event) { create(:event, name: "Hack Club HQ") }
+      let_it_be(:event) { create(:event, name: "Hack Club HQ") }
 
       it "seeds the hidden field and the label from the record" do
         html = Nokogiri::HTML.fragment(helper.combobox_tag(:event_id, "/search", selected: event))

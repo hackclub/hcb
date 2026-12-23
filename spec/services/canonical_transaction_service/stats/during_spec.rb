@@ -3,9 +3,9 @@
 require "rails_helper"
 
 RSpec.describe CanonicalTransactionService::Stats::During do
-  let(:event_1) { create(:event) }
-  let(:event_2) { create(:event) }
-  let(:event_3) {
+  let_it_be(:event_1) { create(:event) }
+  let_it_be(:event_2) { create(:event) }
+  let_it_be(:event_3) {
     event = create(:event)
     event.plan.update(type: Event::Plan::HackClubAffiliate)
     event.reload
