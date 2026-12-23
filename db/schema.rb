@@ -2247,6 +2247,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045530) do
     t.text "description"
     t.integer "transaction_index"
     t.datetime "updated_at", null: false
+    t.index "((column_transaction ->> 'account_number_id'::text))", name: "index_raw_column_transactions_on_account_number_id"
     t.index ["column_report_id", "transaction_index"], name: "index_raw_column_txs_on_report_and_index"
   end
 
