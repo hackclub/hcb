@@ -193,7 +193,7 @@ module Payroll
         canceling_renewal = @position.unsigned_renewal?
         @position.terminate!
 
-        flash[:success] = canceling_renewal ? "Contract renewal canceled" : "Contractor position successfully terminated"
+        flash[:success] = canceling_renewal ? "Contract renewal canceled" : "Contractor position terminated"
       else
         flash[:error] = "This contractor position can't be terminated"
       end

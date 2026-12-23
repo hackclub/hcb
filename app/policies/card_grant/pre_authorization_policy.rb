@@ -2,10 +2,12 @@
 
 class CardGrant::PreAuthorizationPolicy < ApplicationPolicy
   def show? = staff?(:read) || cardholder? || reader?
-  alias_rule :clear_screenshots?, to: :show?
+  # The fraud check's rating, reasoning and extracted prices.
+  alias_rule :view_pre_authorization_details?, to: :auditor_or_reader?
 
-  # staff?(:write) first, as in Pundit: reader? is false for everyone once the org is deleted.
-  def update? = staff?(:write) || cardholder? || reader?
+  # The grantee fills it in. Their org only reviews it.
+  def update? = staff?(:write) || cardholder?
+  alias_rule :clear_screenshots?, to: :update?
 
   def organizer_approve? = staff?(:write) || manager?
   alias_rule :organizer_reject?, to: :organizer_approve?

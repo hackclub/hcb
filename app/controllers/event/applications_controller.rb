@@ -13,6 +13,11 @@ class Event
 
     layout "apply"
 
+    after_action only: [:new, :apply] do
+      # Allow indexing the public start page, and following /apply to it
+      response.delete_header("X-Robots-Tag")
+    end
+
     def index
       skip_verify_authorized!
 
@@ -103,7 +108,7 @@ class Event
 
       @application.activate_event!(tags: params[:tags], risk_level: params[:risk_level], point_of_contact: current_user)
 
-      redirect_to event_path(@application.event), flash: { success: "Successfully activated #{@application.event.name}!" }
+      redirect_to event_path(@application.event), flash: { success: "#{@application.event.name} activated!" }
     end
 
     def submission
@@ -363,13 +368,13 @@ class Event
     end
 
     def prevent_access_after_submission
-      unless @application.draft? || current_user.auditor?
+      unless @application.draft? || allowed_to?(:open_steps_in_any_state?, @application)
         redirect_to application_path(@application)
       end
     end
 
     def prevent_access_if_archived
-      if @application.archived? && !current_user.auditor?
+      if @application.archived? && !allowed_to?(:open_steps_in_any_state?, @application)
         redirect_to application_path(@application)
       end
     end

@@ -4,11 +4,11 @@ require "rails_helper"
 
 RSpec.describe Payroll::PositionMailer, type: :mailer do
   describe "#onboarding" do
-    let(:manager) { create(:user, email: "manager@example.invalid") }
-    let(:event) { create(:event, organizers: [manager]) }
-    let(:payee) { create(:payee, event:) }
-    let(:position) { create(:payroll_position, payee:) }
-    let(:creator) { create(:user, email: "creator@example.invalid") }
+    let_it_be(:manager) { create(:user, email: "manager@example.invalid") }
+    let_it_be(:event) { create(:event, organizers: [manager]) }
+    let_it_be(:payee) { create(:payee, event:) }
+    let_it_be(:position) { create(:payroll_position, payee:) }
+    let_it_be(:creator) { create(:user, email: "creator@example.invalid") }
 
     before do
       allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL))
@@ -84,10 +84,10 @@ RSpec.describe Payroll::PositionMailer, type: :mailer do
   end
 
   describe "#expiring_soon" do
-    let(:manager) { create(:user, email: "manager@example.invalid") }
-    let(:other_manager) { create(:user, email: "other-manager@example.invalid") }
-    let(:event) { create(:event, organizers: [manager, other_manager]) }
-    let(:payee) { create(:payee, event:) }
+    let_it_be(:manager) { create(:user, email: "manager@example.invalid") }
+    let_it_be(:other_manager) { create(:user, email: "other-manager@example.invalid") }
+    let_it_be(:event) { create(:event, organizers: [manager, other_manager]) }
+    let_it_be(:payee) { create(:payee, event:) }
 
     before do
       event.organizer_positions.update_all(role: :manager)

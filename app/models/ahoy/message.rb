@@ -33,8 +33,20 @@ module Ahoy
       @as_mail ||= Mail.new(content)
     end
 
+    # Nil when the email has no HTML body
     def html_content
-      as_mail.parts[1].body.decoded
+      body_part("text/html")&.decoded
+    end
+
+    def text_content
+      body_part("text/plain")&.decoded
+    end
+
+    private
+
+    # An email with a single body has no parts, so the mail itself is a candidate
+    def body_part(mime_type)
+      [as_mail, *as_mail.all_parts].find { |part| part.mime_type == mime_type && !part.attachment? }
     end
 
   end

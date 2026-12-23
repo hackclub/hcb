@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe LostReceipt::Statement do
-  let(:hcb_code) { create(:canonical_pending_transaction, amount_cents: -879).local_hcb_code }
+  let_it_be(:hcb_code) { create(:canonical_pending_transaction, amount_cents: -879).local_hcb_code }
   let(:details) do
     { date: Date.current, merchant: "Stationery Shop", purpose: "Workshop supplies", signer_name: "Alex Example", confirmed: true,
       items_attributes: [{ description: "Notebooks", quantity: 3, unit_amount_cents: 127 },
@@ -93,7 +93,6 @@ RSpec.describe LostReceipt::Statement do
 
     statement = described_class.new(details.merge(signer_name: "Someone Else"))
     expect(statement.submit(receiptable: ledger_item)).to eq(false)
-    expect(statement.expected_signer_name).to eq("Jordy")
     expect(statement.expected_signer_names).to eq(["Jordy", "Jordan Cardholder"])
 
     statement.signer_name = "Jordy"

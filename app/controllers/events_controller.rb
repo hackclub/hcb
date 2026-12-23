@@ -40,7 +40,7 @@ class EventsController < ApplicationController
           .strict_loading
           .map { |event| serialize_event(event, member: true) }
 
-        if auditor_signed_in?
+        if allowed_to?(:list_every_organization?, Event)
           events.concat(
             Event
               .excluding(@current_user.events)
@@ -122,7 +122,9 @@ class EventsController < ApplicationController
   def team_stats
     authorize! @event
 
-    @organizers = @event.organizer_positions.joins(:user).includes(user: { profile_picture_attachment: :blob }).order(Arel.sql("CONCAT(preferred_name, full_name) ASC"))
+    organizers = @event.organizer_positions.joins(:user)
+    @organizer_count = organizers.count
+    @organizers = organizers.includes(user: { profile_picture_attachment: :blob }).order(Arel.sql("CONCAT(preferred_name, full_name) ASC")).limit(10).to_a
 
     render partial: "events/home/team_stats", locals: { merchants: @merchants, categories: @categories, event: @event }
   end
@@ -130,7 +132,9 @@ class EventsController < ApplicationController
   def recent_activity
     authorize! @event
 
-    @activities = PublicActivity::Activity.for_event(@event).order(created_at: :desc).preloaded_for_feed.first(7)
+    activities = PublicActivity::Activity.for_event(@event)
+    activities = activities.without_rejected_disbursements unless allowed_to?(:view_rejected_transfers?, @event)
+    @activities = activities.order(created_at: :desc).preloaded_for_feed.first(7)
 
     render partial: "events/home/recent_activity", locals: { merchants: @merchants, categories: @categories, event: @event }
   end
@@ -154,7 +158,7 @@ class EventsController < ApplicationController
   def money_flow_chart
     authorize! @event
 
-    if helpers.hq_without_reader_access?(@event)
+    unless allowed_to?(:view_income_and_expenses?, @event)
       return render html: helpers.turbo_frame_tag("money_flow")
     end
 
@@ -200,7 +204,7 @@ class EventsController < ApplicationController
 
     set_cacheable
 
-    @order_by = auditor_signed_in? && params[:order_by] || "date"
+    @order_by = allowed_to?(:order_transactions?, @event) && params[:order_by] || "date"
 
     @pending_transactions = _show_pending_transactions
     @all_transactions = TransactionGroupingEngine::Transaction::All.new(
@@ -221,7 +225,7 @@ class EventsController < ApplicationController
       subledger: @subledger
     ).run
 
-    if (@minimum_amount || @maximum_amount) && !organizer_signed_in?
+    if (@minimum_amount || @maximum_amount) && !allowed_to?(:view_verification_deposits?, @event)
       @all_transactions.reject!(&:likely_account_verification_related?)
     end
 
@@ -240,24 +244,7 @@ class EventsController < ApplicationController
     @transactions = Kaminari.paginate_array(@all_transactions).page(page).per(per_page)
     TransactionGroupingEngine::Transaction::AssociationPreloader.new(transactions: @transactions, event: @event).run!
 
-    if show_running_balance?
-      offset = page * per_page
-
-      initial_subtotal = if @all_transactions.count > offset
-                           TransactionGroupingEngine::Transaction::RunningBalanceAssociationPreloader.new(transactions: @all_transactions, event: @event).run!
-                           # sum up transactions on pages after this one to get the initial subtotal
-                           @all_transactions.slice(offset...).sum(&:amount)
-                         else
-                           # this is the last page, so start from 0
-                           0
-                         end
-
-      @transactions.reverse.reduce(initial_subtotal) do |running_total, transaction|
-        transaction.running_balance = running_total + transaction.amount
-      end
-    end
-
-    render layout: !turbo_frame_request? && auditor_signed_in?
+    render layout: !turbo_frame_request? && allowed_to?(:view_transactions_list_as_page?, @event)
   end
 
   def balance_by_date
@@ -299,7 +286,7 @@ class EventsController < ApplicationController
     when "readers"
       @filter = "reader"
     when "active_teenagers"
-      @filter = "active_teenagers" if auditor_signed_in?
+      @filter = "active_teenagers" if allowed_to?(:filter_active_teenagers?, @event)
     end
 
     @q = params[:q] || ""
@@ -309,14 +296,23 @@ class EventsController < ApplicationController
 
     @all_positions = @event.organizer_positions
                            .joins(:user)
-    @all_positions = @all_positions.where(organizer_signed_in? ? "users.full_name ILIKE :query OR users.preferred_name ILIKE :query OR users.email ILIKE :query" : "users.preferred_name ILIKE :query", query: "%#{User.sanitize_sql_like(@q)}%")
+    @all_positions = @all_positions.where(allowed_to?(:search_by_email?, @event) ? "users.full_name ILIKE :query OR users.preferred_name ILIKE :query OR users.email ILIKE :query" : "users.preferred_name ILIKE :query", query: "%#{User.sanitize_sql_like(@q)}%")
                                    .order(created_at: :desc)
     if @filter == "active_teenagers"
       @all_positions = @all_positions.where(user: User.active_teenager)
     elsif @filter
       @all_positions = @all_positions.where(role: @filter)
     end
-    @positions = @all_positions.includes(:event, :fiscal_sponsorship_contract, user: { profile_picture_attachment: :blob }, organizer_position_invite: [:sender, :user]).page(params[:page]).per(safe_per(@view == "list" ? 20 : 10))
+    @positions = @all_positions.includes(:event, :fiscal_sponsorship_contract, user: { profile_picture_attachment: :blob }, organizer_position_invite: [:event, :sender, :user]).page(params[:page]).per(safe_per(@view == "list" ? 20 : 10))
+
+    user_ids = @positions.map(&:user_id)
+    @active_card_counts = StripeCard.active.where(event: @event).joins(:stripe_cardholder).where(stripe_cardholders: { user_id: user_ids }).group("stripe_cardholders.user_id").count
+    @pending_removal_position_ids = OrganizerPositionDeletionRequest.under_review.where(organizer_position_id: @positions.map(&:id)).pluck(:organizer_position_id)
+    if @positions.any? { |position| allowed_to?(:view_last_active?, position) }
+      session_last_seen_at = User::Session.not_impersonated.where(user_id: user_ids).group(:user_id).maximum(:last_seen_at)
+      token_last_used_at = ApiToken.from_trusted_application.where(user_id: user_ids).group(:user_id).maximum(:last_used_at)
+      @last_seen_at_by_user_id = user_ids.index_with { |id| [session_last_seen_at[id], token_last_used_at[id]].compact.max }
+    end
 
     if @event.parent
       # `ancestor_organizer_positions` covers this organization as well as its
@@ -328,7 +324,7 @@ class EventsController < ApplicationController
 
       @indirect_access = ancestor_ops.group_by(&:user).filter_map do |user, user_ops|
         # Inheriting from an ancestor is all-or-nothing (see
-        # OrganizerPosition.role_at_least?): managers inherit their full role,
+        # Authz::Membership): managers inherit their full role,
         # everyone else only inherits read access.
         inherited_role = user_ops.any?(&:manager?) ? "manager" : "reader"
 
@@ -341,8 +337,8 @@ class EventsController < ApplicationController
       end.sort_by { |user, role| [-OrganizerPosition.roles[role], user.name.to_s] }.to_h
     end
 
-    @invites = @event.organizer_position_invites.pending.includes(:sender)
-    @invite_requests = @event.organizer_position_invite_requests.pending.includes(requester: { profile_picture_attachment: :blob })
+    @invites = @event.organizer_position_invites.pending.includes(:sender, :user)
+    @invite_requests = @event.organizer_position_invite_requests.pending.includes(link: :event, requester: { profile_picture_attachment: :blob })
     @invite_links = @event.organizer_position_invite_links.active
   end
 
@@ -359,6 +355,11 @@ class EventsController < ApplicationController
   def permit_merchant
     authorize! @event
 
+    unless @event.card_grant_setting.restricts_merchants?
+      flash[:error] = "#{@event.name} has no approved merchants, so approving this one would block all the others. To limit where grants can be spent, use the card grant settings."
+      redirect_back fallback_location: edit_event_path(@event.slug, tab: "card_grants") and return
+    end
+
     merchant_lock = @event.card_grant_setting.merchant_lock
     if merchant_lock.include?(params[:merchant])
       flash[:error] = "Merchant is already permitted."
@@ -368,7 +369,7 @@ class EventsController < ApplicationController
     merchant_lock << params[:merchant]
     @event.card_grant_setting.save!
 
-    flash[:success] = "Merchant successfully permitted."
+    flash[:success] = "Merchant permitted."
     redirect_back fallback_location: edit_event_path(@event.slug, tab: "card_grants")
   end
 
@@ -383,7 +384,7 @@ class EventsController < ApplicationController
     process_hidden_param!(fixed_event_params)
     process_hidden_param!(fixed_user_event_params)
 
-    plan_param = admin_signed_in? ? fixed_event_params[:plan] : nil
+    plan_param = allowed_to?(:change_admin_settings?, @event) ? fixed_event_params[:plan] : nil
     fixed_event_params.delete(:plan)
 
     begin
@@ -394,7 +395,7 @@ class EventsController < ApplicationController
           raise ActiveRecord::Rollback
         end
 
-        @event.update(admin_signed_in? ? fixed_event_params : fixed_user_event_params) || raise(ActiveRecord::Rollback)
+        @event.update(allowed_to?(:change_admin_settings?, @event) ? fixed_event_params : fixed_user_event_params) || raise(ActiveRecord::Rollback)
       end
 
       if updated
@@ -414,12 +415,12 @@ class EventsController < ApplicationController
           ).create
 
           flash[:success] = {
-            text: "Organization successfully updated.",
+            text: "Organization updated.",
             link: edit_announcement_path(announcement),
             link_text: "Create an announcement for your new mission!"
           }
         else
-          flash[:success] = "Organization successfully updated."
+          flash[:success] = "Organization updated."
         end
 
         if params[:event][:tab].present?
@@ -430,7 +431,7 @@ class EventsController < ApplicationController
       elsif params[:autosave] == "true"
         render json: { errors: @event.errors.full_messages }, status: :unprocessable_content
       else
-        # Only the donation settings forms submit a `tab`. Anything else,
+        # Only the donation and card grant settings forms submit a `tab`. Anything else,
         # including a tab this user or organization can't use (see
         # `settings_tab_available?`), falls back to the details tab.
         tab = params.dig(:event, :tab)
@@ -448,7 +449,7 @@ class EventsController < ApplicationController
     authorize! @event
 
     @event.destroy
-    flash[:success] = "Organization successfully deleted."
+    flash[:success] = "Organization deleted."
     redirect_to root_path
   end
 
@@ -476,7 +477,7 @@ class EventsController < ApplicationController
     @announcement = Announcement.new
     @announcement.event = @event
 
-    if organizer_signed_in?
+    if allowed_to?(:view_announcement_drafts?, @event)
       @all_announcements = Announcement.saved.where(event: @event).order(published_at: :desc, created_at: :desc)
     else
       @all_announcements = Announcement.published.where(event: @event).order(published_at: :desc, created_at: :desc)
@@ -490,7 +491,7 @@ class EventsController < ApplicationController
 
   def feed
     authorize! @event
-    @announcements = Announcement.published.where(event: @event).includes(:author).order(published_at: :desc, created_at: :desc)
+    @announcements = @event.announcements.published.includes(:author).order(published_at: :desc, created_at: :desc)
     @updated_at = @announcements.maximum(:updated_at)
   end
 
@@ -525,7 +526,7 @@ class EventsController < ApplicationController
 
     if @q
       # Last four digits are hidden from non-organizers, so they must not be searchable either
-      searchable = organizer_signed_in? ? "stripe_cards.name ILIKE :q OR stripe_cards.last4 ILIKE :q" : "stripe_cards.name ILIKE :q"
+      searchable = allowed_to?(:view_card_number?, @event) ? "stripe_cards.name ILIKE :q OR stripe_cards.last4 ILIKE :q" : "stripe_cards.name ILIKE :q"
       all_stripe_cards = all_stripe_cards.where(searchable, q: "%#{StripeCard.sanitize_sql_like(@q)}%")
     end
 
@@ -739,8 +740,8 @@ class EventsController < ApplicationController
       # donor's name and email are still stored, so a search that matched
       # either would reveal them to anyone who can see this page. Only viewers
       # who can already see those details (the view gates them on
-      # `organizer_signed_in?` too) get those matches.
-      relation = if organizer_signed_in?
+      # `view_donor_details?` too) get those matches.
+      relation = if allowed_to?(:view_donor_details?, @event)
                    relation.search_name(params[:q])
                  else
                    relation.public_search_name(params[:q]).where(anonymous: false)
@@ -754,7 +755,7 @@ class EventsController < ApplicationController
 
     @recurring_donations = @event.recurring_donations.includes(:donations).active.order(created_at: :desc)
 
-    @donations = @all_donations.page(page).per(per_page)
+    @donations = @all_donations.includes(ledger_item: { primary_ledger: :event }).page(page).per(per_page)
 
     @recurring_donations_monthly_sum = @recurring_donations.sum(0) { |donation| donation[:amount] }
 
@@ -777,10 +778,11 @@ class EventsController < ApplicationController
 
     @disbursements = @disbursements.not_card_grant_related
 
+    wire_cents = wire_cents_by_state(@wires)
     @stats = {
-      deposited: @ach_transfers.deposited.sum(:amount) + @checks.deposited.sum(:amount) + @increase_checks.deposited.sum(:amount) + @disbursements.fulfilled.pluck(:amount).sum + @paypal_transfers.deposited.sum(:amount_cents) + @wires.deposited.map(&:usd_amount_cents).compact.sum + @wise_transfers.deposited.map(&:usd_amount_cents_or_quoted).compact.sum + @payments.where(aasm_state: "successful").sum(:amount_cents),
-      in_transit: @ach_transfers.in_transit.sum(:amount) + @checks.in_transit_or_in_transit_and_processed.sum(:amount) + @increase_checks.in_transit.sum(:amount) + @disbursements.reviewing_or_processing.sum(:amount) + @paypal_transfers.approved.or(@paypal_transfers.pending).sum(:amount_cents) + @wires.approved.or(@wires.pending).map(&:usd_amount_cents).compact.sum + @wise_transfers.approved.or(@wise_transfers.pending).or(@wise_transfers.sent).map(&:usd_amount_cents_or_quoted).compact.sum + @payments.where(aasm_state: %w[pending_legal_entity under_review sent]).sum(:amount_cents),
-      canceled: @ach_transfers.rejected.sum(:amount) + @checks.canceled.sum(:amount) + @increase_checks.canceled.sum(:amount) + @disbursements.rejected.sum(:amount) + @paypal_transfers.rejected.sum(:amount_cents) + @wires.rejected.map(&:usd_amount_cents).compact.sum + @wise_transfers.rejected.or(@wise_transfers.failed).map(&:usd_amount_cents_or_quoted).compact.sum + @payments.where(aasm_state: "rejected").sum(:amount_cents)
+      deposited: @ach_transfers.deposited.sum(:amount) + @checks.deposited.sum(:amount) + @increase_checks.deposited.sum(:amount) + @disbursements.fulfilled.pluck(:amount).sum + @paypal_transfers.deposited.sum(:amount_cents) + wire_cents["deposited"] + @wise_transfers.deposited.map(&:usd_amount_cents_or_quoted).compact.sum + @payments.where(aasm_state: "successful").sum(:amount_cents),
+      in_transit: @ach_transfers.in_transit.sum(:amount) + @checks.in_transit_or_in_transit_and_processed.sum(:amount) + @increase_checks.in_transit.sum(:amount) + @disbursements.reviewing_or_processing.sum(:amount) + @paypal_transfers.approved.or(@paypal_transfers.pending).sum(:amount_cents) + wire_cents["approved"] + wire_cents["pending"] + @wise_transfers.approved.or(@wise_transfers.pending).or(@wise_transfers.sent).map(&:usd_amount_cents_or_quoted).compact.sum + @payments.where(aasm_state: %w[pending_legal_entity under_review sent]).sum(:amount_cents),
+      canceled: @ach_transfers.rejected.sum(:amount) + @checks.canceled.sum(:amount) + @increase_checks.canceled.sum(:amount) + @disbursements.rejected.sum(:amount) + @paypal_transfers.rejected.sum(:amount_cents) + wire_cents["rejected"] + @wise_transfers.rejected.or(@wise_transfers.failed).map(&:usd_amount_cents_or_quoted).compact.sum + @payments.where(aasm_state: "rejected").sum(:amount_cents)
     }
 
     # Support legacy filter param for backward compatibility
@@ -848,6 +850,7 @@ class EventsController < ApplicationController
     end
 
     @transfers = Kaminari.paginate_array(all_transfers.flatten.sort_by { |o| o.created_at }.reverse!).page(params[:page]).per(safe_per(100))
+    preload_transfer_rows(@transfers.reject { |transfer| transfer.is_a?(Payment) })
 
     @filter_options = transfer_filter_options
     helpers.validate_filter_options(@filter_options, params)
@@ -857,7 +860,7 @@ class EventsController < ApplicationController
   def transfers
     authorize! @event
 
-    if Flipper.enabled?(:payments_contractors_refresh_2026_06_26, @event)
+    if @event.payments_and_contractors_enabled?
       redirect_to event_payments_path(@event)
       return
     end
@@ -874,10 +877,11 @@ class EventsController < ApplicationController
 
     @disbursements = @disbursements.not_card_grant_related
 
+    wire_cents = wire_cents_by_state(@wires)
     @stats = {
-      deposited: @ach_transfers.deposited.sum(:amount) + @checks.deposited.sum(:amount) + @increase_checks.deposited.sum(:amount) + @disbursements.fulfilled.pluck(:amount).sum + @paypal_transfers.deposited.sum(:amount_cents) + @wires.deposited.map(&:usd_amount_cents).compact.sum + @wise_transfers.deposited.map(&:usd_amount_cents_or_quoted).compact.sum,
-      in_transit: @ach_transfers.in_transit.sum(:amount) + @checks.in_transit_or_in_transit_and_processed.sum(:amount) + @increase_checks.in_transit.sum(:amount) + @disbursements.reviewing_or_processing.sum(:amount) + @paypal_transfers.approved.or(@paypal_transfers.pending).sum(:amount_cents) + @wires.approved.or(@wires.pending).map(&:usd_amount_cents).compact.sum + @wise_transfers.approved.or(@wise_transfers.pending).or(@wise_transfers.sent).map(&:usd_amount_cents_or_quoted).compact.sum,
-      canceled: @ach_transfers.rejected.sum(:amount) + @checks.canceled.sum(:amount) + @increase_checks.canceled.sum(:amount) + @disbursements.rejected.sum(:amount) + @paypal_transfers.rejected.sum(:amount_cents) + @wires.rejected.map(&:usd_amount_cents).compact.sum + @wise_transfers.rejected.or(@wise_transfers.failed).map(&:usd_amount_cents_or_quoted).compact.sum
+      deposited: @ach_transfers.deposited.sum(:amount) + @checks.deposited.sum(:amount) + @increase_checks.deposited.sum(:amount) + @disbursements.fulfilled.pluck(:amount).sum + @paypal_transfers.deposited.sum(:amount_cents) + wire_cents["deposited"] + @wise_transfers.deposited.map(&:usd_amount_cents_or_quoted).compact.sum,
+      in_transit: @ach_transfers.in_transit.sum(:amount) + @checks.in_transit_or_in_transit_and_processed.sum(:amount) + @increase_checks.in_transit.sum(:amount) + @disbursements.reviewing_or_processing.sum(:amount) + @paypal_transfers.approved.or(@paypal_transfers.pending).sum(:amount_cents) + wire_cents["approved"] + wire_cents["pending"] + @wise_transfers.approved.or(@wise_transfers.pending).or(@wise_transfers.sent).map(&:usd_amount_cents_or_quoted).compact.sum,
+      canceled: @ach_transfers.rejected.sum(:amount) + @checks.canceled.sum(:amount) + @increase_checks.canceled.sum(:amount) + @disbursements.rejected.sum(:amount) + @paypal_transfers.rejected.sum(:amount_cents) + wire_cents["rejected"] + @wise_transfers.rejected.or(@wise_transfers.failed).map(&:usd_amount_cents_or_quoted).compact.sum
     }
 
     # Support legacy filter param for backward compatibility
@@ -938,6 +942,7 @@ class EventsController < ApplicationController
     end
 
     @transfers = Kaminari.paginate_array(all_transfers.flatten.sort_by { |o| o.created_at }.reverse!).page(params[:page]).per(safe_per(100))
+    preload_transfer_rows(@transfers.to_a)
 
     @filter_options = transfer_filter_options
     helpers.validate_filter_options(@filter_options, params)
@@ -953,8 +958,8 @@ class EventsController < ApplicationController
 
     @active_teenagers_count = @event.users.active_teenager.count
 
-    @perks_available = OrganizerPosition.role_at_least?(current_user, @event, :manager) && !@event.demo_mode? && @event.plan.promotions_enabled?
-    @member_perks_available = OrganizerPosition.role_at_least?(current_user, @event, :member) && !@event.demo_mode? && @event.plan.promotions_enabled?
+    @perks_available = allowed_to?(:claim_manager_perks?, @event)
+    @member_perks_available = allowed_to?(:claim_member_perks?, @event)
 
     # I'm so sorry, this is awful & temporary
     @is_argosy = @event.plan.is_a?(Event::Plan::Argosy2025) || @event.plan.is_a?(Event::Plan::Argosy2026)
@@ -962,7 +967,7 @@ class EventsController < ApplicationController
 
   def reimbursements
     authorize! @event
-    @total = @event.reimbursement_reports.to_calculate_total.where(currency: "USD").includes(:payout_holding).sum(&:amount_cents)
+    @total = Reimbursement::Report.amount_cents_by_id(@event.reimbursement_reports.to_calculate_total.where(currency: "USD")).values.sum
     @total += Reimbursement::PayoutHolding.where(reimbursement_reports_id: @event.reimbursement_reports.reimbursed.where.not(currency: "USD")).sum(:amount_cents)
     @total += Money.from_cents(@event.reimbursement_reports.pending.where.not(currency: "USD").sum(&:cached_wise_transfer_quote_amount)).cents
     @reimbursed = Reimbursement::PayoutHolding.where(reimbursement_reports_id: @event.reimbursement_reports.reimbursed).sum(:amount_cents)
@@ -980,6 +985,7 @@ class EventsController < ApplicationController
     @reports = @reports.where("reimbursement_reports.created_at <= ?", params[:created_before]) if params[:created_before].present?
     @reports = @reports.where("reimbursement_reports.created_at >= ?", params[:created_after]) if params[:created_after].present?
     @reports = @reports.includes(:event, :payout_holding, user: { profile_picture_attachment: :blob }).order(created_at: :desc).page(params[:page] || 1).per(safe_per(25))
+    @amounts = Reimbursement::Report.amount_cents_by_id(Reimbursement::Report.where(id: @reports.map(&:id)))
 
     @filter_options = [
       { key: "status", label: "Status", type: "select", options: %w[draft review_required pending reimbursed rejected] },
@@ -1005,7 +1011,7 @@ class EventsController < ApplicationController
 
   def employees
     authorize! @event
-    @employees = @event.employees.order(
+    @employees = @event.employees.includes(:entity).order(
       Arel.sql("aasm_state = 'onboarded' DESC"),
       Arel.sql("aasm_state = 'onboarding' DESC"),
       "employees.created_at desc"
@@ -1013,6 +1019,8 @@ class EventsController < ApplicationController
     @employees = @employees.onboarding if params[:filter] == "onboarding"
     @employees = @employees.terminated if params[:filter] == "terminated"
     @employees = @employees.search(params[:q]) if params[:q].present?
+    @earned_cents_by_employee = Employee::Payment.where(employee: @employees, aasm_state: %w[paid approved]).group(:employee_id).sum(:amount_cents)
+    @pending_payments = @event.employee_payments.submitted.includes(reviewed_by: { profile_picture_attachment: :blob }, employee: [:event, { entity: { profile_picture_attachment: :blob } }], receipt: { file_attachment: :blob }).order(created_at: :desc)
   end
 
   def contractors
@@ -1067,6 +1075,7 @@ class EventsController < ApplicationController
           sub_organizations = filtered_sub_organizations
           @sub_organizations = sub_organizations.not_hidden.page(params[:page]).per(safe_per(24))
           @hidden_sub_organizations = sub_organizations.hidden.to_a
+          @active_card_counts = StaticPageService::Index.new(current_user:).active_card_counts(@sub_organizations.to_a + @hidden_sub_organizations)
         end
       end
 
@@ -1242,9 +1251,15 @@ class EventsController < ApplicationController
   def statement_of_activity
     authorize! @event
 
+    start_date = params[:start]
+    # All time can be too many rows for one page, so the page defaults to the last 12 months.
+    if !request.format.xlsx? && params[:start].blank? && params[:end].blank? && params[:all_time].blank?
+      start_date = [12.months.ago.to_date + 1.day, (@event.activated_at || @event.created_at).to_date].max
+    end
+
     @statement_of_activity = Event::StatementOfActivity.new(
       @event,
-      start_date_param: params[:start],
+      start_date_param: start_date,
       end_date_param: params[:end],
       include_descendants: ActiveRecord::Type::Boolean.new.cast(params[:include_descendants] || true),
     )
@@ -1309,7 +1324,7 @@ class EventsController < ApplicationController
     end
 
     if @event.update(event_params.except(:files, :plan).merge({ demo_mode: false }))
-      flash[:success] = "Organization successfully activated."
+      flash[:success] = "Organization activated."
       redirect_to event_path(@event)
       @event.set_airtable_status("Onboarded")
     else
@@ -1402,10 +1417,19 @@ class EventsController < ApplicationController
 
     @merchant = params[:merchant]
 
-    # The filter menu's frame fetches this on every ledger page render, not
-    # when the Merchant tab is opened, so cache it rather than group the
-    # ledger's card charges on every view.
+    # Cached rather than grouping the ledger's card charges on every page
+    # that shows the filter menu, since its Merchant tab loads with the page.
     @merchants = Rails.cache.fetch("merchants_filter_#{@event.id}", expires_in: 5.minutes) { @event.merchants(limit: 30) }
+    expires_in 5.minutes
+  end
+
+  def users_filter
+    @use_card_grant_ledgers = params[:card_grants].present?
+    authorize! @event, to: @use_card_grant_ledgers ? :card_grant_overview? : :ledger?
+    return head :not_found unless signed_in?
+
+    set_ledger_filters
+    expires_in 5.minutes
   end
 
   def request_call
@@ -1436,7 +1460,7 @@ class EventsController < ApplicationController
 
     # Unlike the old transactions page, every filter is safe here: the running
     # balance is computed over the whole ledger, not the filtered page.
-    @show_running_balance = auditor_signed_in? && current_user.running_balance_enabled?
+    @show_running_balance = allowed_to?(:view_running_balances?, @event) && current_user.running_balance_enabled?
     @running_balances = Ledger::Query.running_balance_cents(items: @items, ledgers: @ledgers) if @show_running_balance
   rescue Authz::NotAuthorized
     return head :not_found
@@ -1454,7 +1478,7 @@ class EventsController < ApplicationController
     when "donations" then @event.approved? && @event.plan.donations_enabled?
     when "reimbursements" then @event.approved? && @event.plan.reimbursements_enabled?
     when "card_grants" then @event.approved? && @event.plan.card_grants_enabled?
-    when "admin" then auditor_signed_in?
+    when "admin" then allowed_to?(:view_admin_settings?, @event)
     else SETTINGS_TABS.include?(tab)
     end
   end
@@ -1559,7 +1583,7 @@ class EventsController < ApplicationController
 
     relation = @event.subevents.where(id: visible_descendant_ids).includes(:scoped_tags, :parent, logo_attachment: :blob, background_image_attachment: :blob, organizer_positions: :user)
     relation = relation.where("name ILIKE ?", "%#{search}%") if search.present?
-    relation = relation.joins(:scoped_tags).where("event_scoped_tags.id = #{scoped_tag.id}") if scoped_tag.present?
+    relation = relation.where(id: Event::ScopedTagsEvent.where(event_scoped_tag_id: scoped_tag.id).select(:event_id)) if scoped_tag.present?
     relation = relation.order(created_at: :desc)
 
     @filter_options = [
@@ -1778,34 +1802,13 @@ class EventsController < ApplicationController
     pending_transactions
   end
 
-  def show_running_balance?
-    # don't support running balance if tag or search query are present because these filter the query of all transactions, which
-    # breaks the running balance computation
-    return false if @tag.present?
-    return false if params[:q].present?
-
-    @show_running_balance = auditor_signed_in? && current_user.running_balance_enabled?
-  end
-
+  # Every reader of the cached list gets the same copy. Signed-in viewers see
+  # their own controls and links, and any param can end up in the list's links
+  # and forms, so only a signed-out request without params is cached.
   def set_cacheable
-    has_filters = !(
-      params[:q].blank? &&
-        params[:page].blank? &&
-        params[:per].blank? &&
-        @user.nil? &&
-        @tag.blank? &&
-        @type.blank? &&
-        @start_date.blank? &&
-        @end_date.blank? &&
-        @minimum_amount.nil? &&
-        @maximum_amount.nil? &&
-        @direction.nil? &&
-        @category.nil? &&
-        @merchant.nil? &&
-        !@missing_receipts
-    )
+    has_params = params.except(:controller, :action, :event_id).to_unsafe_h.compact.any?
 
-    @cacheable = !(organizer_signed_in? || has_filters)
+    @cacheable = !signed_in? && !has_params
   end
 
   def set_timeframe
@@ -1831,7 +1834,7 @@ class EventsController < ApplicationController
   # Status and total paid are computed in Ruby, so contractors are sorted in
   # memory. Without a sort param they stay newest first.
   def sorted_contractors(contractors, columns)
-    column = columns.find { |c| c[:key] == params[:sort] } if organizer_signed_in?
+    column = columns.find { |c| c[:key] == params[:sort] } if allowed_to?(:contractor_details?, @event)
     return contractors unless column
 
     sorted = contractors.sort_by { |c| [column[:sort_by].call(c), c.created_at] }
@@ -1843,11 +1846,22 @@ class EventsController < ApplicationController
   # to anyone who can view a public organization, that a given address was
   # paid. Everyone else only searches the recipient's name.
   def search_recipients(relation)
-    if organizer_signed_in?
+    if allowed_to?(:search_recipient_emails?, @event)
       relation.search_recipient(params[:q])
     else
       relation.public_search_recipient(params[:q])
     end
+  end
+
+  def preload_transfer_rows(records)
+    ActiveRecord::Associations::Preloader.new(records:, associations: { ledger_item: { primary_ledger: :event } }).call
+  end
+
+  def wire_cents_by_state(wires)
+    amounts = Wire.usd_amount_cents_by_id(wires)
+    cents = Hash.new(0)
+    wires.each { |wire| cents[wire.aasm_state] += amounts[wire.id].to_i }
+    cents
   end
 
   def transfer_filter_options

@@ -22,6 +22,7 @@
         <ul class="m-0 pl-8">
           <li>Contractor agreements require HCB team review before processing.</li>
           <li>The contractor will need to sign the contract and complete W-9/W-8BEN tax forms.</li>
+          <li>Contractors must be at least 13 years old.</li>
         </ul>
       <% end %>
     <% end %>
@@ -37,6 +38,7 @@
             <div>
               <p class="font-bold text-lg m-0"><%= payee.display_name %></p>
               <p class="muted text-sm m-0"><%= payee.email %></p>
+              <%= render "payees/paid_as", payee: %>
             </div>
           </div>
         </div>

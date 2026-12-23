@@ -6,7 +6,7 @@ RSpec.describe RawPendingFeeRevenueTransaction, type: :model do
   # A raw pending fee revenue transaction requires a FeeRevenue (belongs_to), so
   # we build it through one rather than a dedicated factory — the same way
   # FeeRevenueService::CreateCanonicalPendingTransaction does.
-  let(:fee_revenue) do
+  let_it_be(:fee_revenue) do
     create(:fee_revenue,
            amount_cents: 12_34,
            start: Date.current.beginning_of_month,

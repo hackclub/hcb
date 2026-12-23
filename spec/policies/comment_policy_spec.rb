@@ -27,6 +27,31 @@ RSpec.describe CommentPolicy, type: :policy do
       end
     end
 
+    context "when commentable is a Ledger::Item" do
+      it "includes both direct users and ancestor users of the item's event" do
+        parent_event = create(:event)
+        ancestor_user = create(:user)
+        create(:organizer_position, event: parent_event, user: ancestor_user)
+
+        child_event = create(:event, parent: parent_event)
+        direct_user = create(:user)
+        create(:organizer_position, event: child_event, user: direct_user)
+
+        item = create(:ledger_item)
+        create(:ledger_mapping, :on_primary, ledger: child_event.ledger, ledger_item: item)
+        comment = create(:comment, commentable: item)
+        policy = described_class.new(comment, user: direct_user)
+
+        expect(policy.send(:users)).to include(direct_user, ancestor_user)
+      end
+
+      it "returns no users for an unmapped item" do
+        comment = create(:comment, commentable: create(:ledger_item))
+
+        expect(described_class.new(comment, user: create(:user)).send(:users)).to be_empty
+      end
+    end
+
     context "when commentable is a Reimbursement::Report" do
       it "includes the report user and event organizers" do
         event = create(:event)
@@ -142,19 +167,27 @@ RSpec.describe CommentPolicy, type: :policy do
     end
 
     context "on a payment" do
-      let(:organizer) { create(:user) }
-      let(:event) { create(:event, :with_positive_balance, organizers: [organizer]) }
-      let(:legal_entity) { create(:legal_entity, :business) }
-      let(:payee) { create(:payee, event:, legal_entity:) }
-      let(:payee_user) { create(:user) }
-      let(:unrelated_user) { create(:user) }
-      let(:payment) { create(:payment, :rejected, payee:) }
-      let(:wire) { create(:wire, account_number: "DE89370400440532013000", event:) }
+      let_it_be(:organizer) { create(:user) }
+      let_it_be(:event) { create(:event, :with_positive_balance, organizers: [organizer]) }
+      let_it_be(:legal_entity) { create(:legal_entity, :business) }
+      let_it_be(:payee) { create(:payee, event:, legal_entity:) }
+      let_it_be(:payee_user) { create(:user) }
+      let_it_be(:unrelated_user) { create(:user) }
+      let_it_be(:payment) { create(:payment, :rejected, payee:) }
+      # A wire looks its bank's country up when saved; WebMock clears stubs
+      # after each example, so the stub is set here and again below.
+      let_it_be(:wire) do
+        stub_request(:get, /api\.column\.com\/institutions/).to_return_json(status: 200, body: { country_code: "DE" })
+        create(:wire, account_number: "DE89370400440532013000", event:)
+      end
       let(:payout_hcb_code) { HcbCode.find_by!(hcb_code: wire.hcb_code) }
+
+      before_all { create(:legal_entity_user, legal_entity:, user: payee_user) }
 
       before do
         stub_request(:get, /api\.column\.com\/institutions/).to_return_json(status: 200, body: { country_code: "DE" })
-        create(:legal_entity_user, legal_entity:, user: payee_user)
+        # Per example: the attempt factory stubs `create_transfer!`, which
+        # rspec-mocks allows only inside an example.
         create(:payment_attempt, :wire, payment:, payout: wire, aasm_state: "rejected", payout_method: create(:legal_entity_payout_method_wire, details: build(:wire_payout_method_details, account_number: "DE89370400440532013000", bic_code: "DEUTDEDB", recipient_country: :DE, address_city: "Berlin", address_postal_code: "10115", address_state: "Berlin")))
       end
 
