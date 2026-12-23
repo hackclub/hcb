@@ -46,7 +46,7 @@ module AdminMcp
       "update_transfer_limit"         => %w[User],
       "lock_card"                     => %w[StripeCard],
       "unlock_card"                   => %w[StripeCard],
-      "cancel_check"                  => %w[Check],
+      "cancel_check"                  => %w[IncreaseCheck],
       "refund_donation"               => %w[Donation],
       "add_contract_comment"          => %w[Contract],
       "unfreeze_organization"         => %w[Event],
@@ -61,7 +61,7 @@ module AdminMcp
       "add_tag"                     => %w[tag_id],
       "remove_tag"                  => %w[tag_id],
       "create_disbursement"         => %w[amount_cents name event_id destination_event_id source_event_id],
-      "create_organization"         => %w[name],
+      "create_organization"         => %w[name unfreeze],
       "invite_user"                 => %w[email role],
       "reject_event_application"    => %w[rejection_reason rejection_message],
       "update_event_public_message" => %w[public_message],
@@ -98,17 +98,24 @@ module AdminMcp
 
     def classify_risk(action_name:, parameters:, user: nil)
       large = MONEY_MOVEMENT.include?(action_name) && parameters.with_indifferent_access[:amount_cents].to_i >= 100_000
-      return { risk_level: "high", risk_reasons: ["Money movement of $1,000 or more"] } if large
-      return { risk_level: "high", risk_reasons: ["ACH transfer approval"] } if action_name == "approve_ach_transfer"
-
       reasons = []
-      reasons << "Money movement" if MONEY_MOVEMENT.include?(action_name)
+      reasons << "Money movement of $1,000 or more" if large
+      reasons << "ACH transfer approval" if action_name == "approve_ach_transfer"
+      high = reasons.any?
+      reasons << "Money movement" if !high && MONEY_MOVEMENT.include?(action_name)
       reasons << "Organization creation" if action_name == "create_organization"
       reasons << "Card access change" if action_name.in?(%w[freeze_card_grant unfreeze_card_grant lock_user_cards unlock_user_cards lock_card unlock_card])
-      reasons << "Organization financial access change" if action_name == "unfreeze_organization"
+      reasons << "Organization financial access change" if action_name == "unfreeze_organization" || parameters["unfreeze"]
       reasons << "Rejection" if action_name.start_with?("reject_")
       reasons << "First time approving this action type" if user && !AuditLog.exists?(approved_by_user_id: user.id, action_name:)
-      { risk_level: reasons.empty? ? "routine" : "elevated", risk_reasons: reasons }
+      risk_level = if high
+                     "high"
+                   elsif reasons.empty?
+                     "routine"
+                   else
+                     "elevated"
+                   end
+      { risk_level:, risk_reasons: reasons }
     end
 
     def resolve_target(action_name, type, id)
@@ -140,7 +147,7 @@ module AdminMcp
       when "cancel_check"
         raise Authz::Forbidden unless user.admin?
 
-        checker.authorize!(target, to: :show?)
+        checker.authorize!(target, to: :reject?)
       when "add_internal_comment"
         raise Authz::Forbidden unless user.admin?
 
@@ -160,6 +167,7 @@ module AdminMcp
         checker.authorize!(disbursement_for(target, parameters, destination:), to: :create?)
       when "create_organization"
         checker.authorize!(Event, to: :create?)
+        checker.authorize!(Event.new, to: :change_admin_settings?) if parameters["unfreeze"]
       when "freeze_card_grant", "unfreeze_card_grant"
         checker.authorize!(target, to: :show?)
         checker.authorize!(target.stripe_card || raise(ArgumentError, "No issued card"), to: action_name == "freeze_card_grant" ? :freeze? : :defrost?)
@@ -184,6 +192,7 @@ module AdminMcp
       when "approve_disbursement" then "Approves or schedules the existing disbursement for processing."
       when "approve_ach_transfer" then "Approves the ACH for sending or schedules it for its existing date."
       when "reject_ach_transfer" then "Rejects the ACH without sending it."
+      when "cancel_check" then "Rejects a pending check without printing or sending it. Read-only legacy checks cannot be canceled."
       when "send_wire" then "Sends the existing wire through Column if the provider is available."
       when "archive_organization" then "Hides the organization from dashboard listings; it does not freeze finances."
       when "unarchive_organization" then "Restores the organization to dashboard listings."
@@ -219,7 +228,11 @@ module AdminMcp
 
     def facts(action_name, target, parameters, destination: nil)
       case action_name
-      when "create_organization" then { "recipient" => parameters.fetch("name") }
+      when "create_organization"
+        unfreeze = parameters.fetch("unfreeze", false)
+        raise ArgumentError, "unfreeze must be a boolean" unless [true, false].include?(unfreeze)
+
+        { "recipient" => parameters.fetch("name") }.tap { |details| details["unfreeze"] = true if unfreeze }
       when "create_disbursement"
         transfer = disbursement_for(target, parameters, destination:)
         { "amount_cents" => transfer.amount, "recipient" => transfer.event.name, "recipient_id" => transfer.event_id, "source" => target.name }
@@ -240,7 +253,7 @@ module AdminMcp
       when "update_transfer_limit"
         { "amount_cents" => parameters.fetch("amount_cents"), "recipient" => target.name, "record" => "User ##{target.id}" }
       when "cancel_check"
-        { "amount_cents" => target.amount, "recipient" => target.lob_address&.name, "record_version" => target.updated_at.iso8601(6) }
+        { "amount_cents" => target.amount, "recipient" => target.recipient_name, "record_version" => target.updated_at.iso8601(6) }
       when "refund_donation"
         amount = parameters.fetch("amount_cents")
         raise ArgumentError, "Refund must be positive integer cents within the donation amount" unless amount.is_a?(Integer) && amount.positive? && amount <= target.amount
@@ -374,9 +387,12 @@ module AdminMcp
         return {} unless target
 
         case action_name
+        when "add_internal_comment", "add_contract_comment" then {}
+        when "invite_user"
+          target.is_a?(OrganizerPositionInvite) ? { "email" => target.user.email, "role" => target.role } : {}
         when "create_disbursement"
           { "status" => target.aasm_state, "amount_cents" => target.amount, "destination_event_id" => target.event_id, "destination_event_name" => target.event.name }
-        when "unfreeze_organization" then { "financially_frozen" => target.financially_frozen? }
+        when "create_organization", "unfreeze_organization" then { "financially_frozen" => target.financially_frozen? }
         when "update_event_name" then { "name" => target.name }
         when "toggle_event_transparency" then { "is_public" => target.is_public? }
         when "lock_card", "unlock_card" then { "card_status" => target.stripe_status }
@@ -398,13 +414,30 @@ module AdminMcp
       comment = Comment.with_deleted.lock.find(log.target_id)
       action = log.action_name == "add_internal_comment" ? "delete_internal_comment" : "update_internal_comment"
       authorize!(action, comment, {}, user:)
-      raise ArgumentError, "Comment changed since this action" unless state(action, comment, {}) == log.after_state
+      raise ArgumentError, "Comment changed since this action" unless state(action, comment, {}) == expected_comment_state(log)
 
       case log.action_name
       when "add_internal_comment" then comment.destroy!
       when "update_internal_comment" then comment.update!(content: log.before_state.fetch("content"))
       when "delete_internal_comment" then comment.recover!
       end
+      return if log.action_name == "add_internal_comment"
+
+      history = AuditLog.where(target_type: "Comment", target_id: log.target_id, undone_at: nil, action_name: INTERNAL.grep(/internal_comment/))
+                        .where(id: ...log.id).order(id: :desc)
+      prior = history.first
+      if prior && expected_comment_state(prior) == log.before_state.except("comment_id")
+        prior.update!(metadata: prior.metadata.merge("updated_at_after_undo" => comment.updated_at.iso8601(6)))
+      end
+      if comment.id != log.target_id
+        history.each do |entry|
+          entry.update!(target_id: comment.id, after_state: entry.after_state.merge("comment_id" => comment.id))
+        end
+      end
+    end
+
+    def expected_comment_state(log)
+      log.after_state.except("comment_id").merge(log.metadata.slice("updated_at_after_undo").transform_keys { "updated_at" })
     end
 
     def perform!(action_name, target, parameters, actor, requester)
@@ -424,7 +457,9 @@ module AdminMcp
           target.tags.delete(tag)
         end
       when "create_organization"
-        return [EventService::Create.new(name: parameters.fetch("name"), point_of_contact_id: requester.id, is_public: false, is_indexable: false).run]
+        organization = EventService::Create.new(name: parameters.fetch("name"), point_of_contact_id: requester.id, is_public: false, is_indexable: false).run
+        organization.update!(financially_frozen: false) if parameters["unfreeze"]
+        return [organization]
       when "create_disbursement"
         transfer = disbursement_for(target, parameters)
         if transfer.source_event.financially_frozen? || transfer.event.financially_frozen?
@@ -539,7 +574,7 @@ module AdminMcp
         end
         raise ArgumentError, "Card status change was not confirmed" unless locking ? target.frozen? : target.active?
       when "cancel_check"
-        target.mark_canceled!
+        target.mark_rejected!(actor)
       when "refund_donation"
         raise ArgumentError, "Only settled, unrefunded donations can be refunded" unless !target.refunded? && target.canonical_transactions.any?
         return [target, "deferred_external_provider"] unless provider_available?(Stripe.api_key)

@@ -13,11 +13,11 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     allow_any_instance_of(SessionsHelper).to receive(:find_current_session).and_return(session)
   end
 
-  def tool(name, **arguments)
+  def tool(name, token: credentials.last, **arguments)
     headers = {
       "Content-Type"  => "application/json",
       "Accept"        => "application/json, text/event-stream",
-      "Authorization" => "Bearer #{credentials.last}",
+      "Authorization" => "Bearer #{token}",
     }
     body = { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name:, arguments: } }
     post "/admin/mcp", params: body.to_json, headers:
@@ -37,6 +37,54 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
 
   def request_actions(actions, key: "review", reason: "Reconcile the ledger")
     run_tool("request_actions", actions:, idempotency_key: key, reason:)
+  end
+
+  it "adds an autonomous internal comment to a settled ledger item with no linked payment" do
+    date = 1.day.ago
+    id = Ledger::Item.insert_all!([{ memo: "Demo installment", datetime: date, amount_cents: 100, status: "settled", settled_at: date, ct_count: 1 }]).rows.sole.sole
+    organization = create(:event)
+    Ledger::Mapping.insert_all!([{ ledger_id: organization.ledger.id, ledger_item_id: id, on_primary_ledger: true }])
+    transaction_id = CanonicalTransaction.insert_all!([{ memo: "Demo installment", date: date.to_date, amount_cents: 100, ledger_item_id: id }]).rows.sole.sole
+    CanonicalEventMapping.insert_all!([{ canonical_transaction_id: transaction_id, event_id: organization.id }])
+    actions = [{ action_name: "add_internal_comment", target_type: "ledger_item", target_id: id, parameters: { content: "Reviewed installment" } }]
+    result = request_actions(actions)
+    expect(result.fetch("items").sole).to include("status" => "succeeded")
+    expect(Ledger::Item.find(id).comments.sole).to be_admin_only
+  end
+
+  it "executes each dashboard-supported approval using records in their demo review states" do
+    source = create(:event)
+    date = 1.day.ago
+    item_id = Ledger::Item.insert_all!([{ memo: "Demo sponsorship", datetime: date, amount_cents: 100_000, status: "settled", settled_at: date, ct_count: 1 }]).rows.sole.sole
+    Ledger::Mapping.insert_all!([{ ledger_id: source.ledger.id, ledger_item_id: item_id, on_primary_ledger: true }])
+    create(:event, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING)
+    create(:governance_admin_transfer_limit, user:)
+    check = IncreaseCheck.create!(event: source, user:, memo: "Demo workshop check", payment_for: "Workshop", amount: 4500,
+                                  recipient_name: "Example Supplier", recipient_email: "vendor@example.com",
+                                  address_line1: "123 Example Avenue", address_city: "San Francisco", address_state: "CA", address_zip: "94105")
+    application = create(:event_application, aasm_state: "under_review")
+    Contract::FiscalSponsorship.insert_all!([{ contractable_type: application.class.name, contractable_id: application.id, aasm_state: "pending", include_videos: false }])
+    report = create(:reimbursement_report, event: source, aasm_state: "reimbursement_requested")
+    create(:reimbursement_expense, report:, aasm_state: "approved", memo: "Workshop supplies", transaction_category_slug: "project-supplies")
+    disbursement = create(:disbursement, source_event: source, aasm_state: "reviewing")
+    ach = create(:ach_transfer, event: source, creator: user, payment_for: "Demo vendor bill")
+
+    sign_in(user)
+    {
+      "cancel_check"                 => [check, "rejected"],
+      "approve_event_application"    => [application, "approved"],
+      "approve_reimbursement_report" => [report, "reimbursed"],
+      "approve_disbursement"         => [disbursement, "pending"],
+      "reject_ach_transfer"          => [ach, "rejected"],
+    }.each do |name, (target, new_state)|
+      result = request_actions([{ action_name: name, target_type: target.class.name, target_id: target.id }], key: name)
+      expect(result).to include("status" => "pending")
+      id = result.fetch("batch_id")
+      post approve_admin_mcp_approval_path(id)
+      item = connection.approval_batches.find(id).items.sole
+      expect(item).to be_succeeded, "#{name}: #{item.error_message}"
+      expect(target.reload.aasm_state).to eq(new_state)
+    end
   end
 
   it "executes an internal comment once, reports its status, and lets its owner undo it from settings" do
@@ -123,9 +171,32 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     expect(audit_table.text).to include("Human note → Revised note", "Approved by", reviewer.name, user.name, connection.name)
   end
 
-  it "resolves both types of organization output references without bypassing financial freezes" do
+  it "creates, implicitly unfreezes, and funds an organization in a two-step approval" do
     result = request_actions([
                                { action_name: "create_organization", parameters: { name: "Chained destination" } },
+                               {
+                                 action_name: "create_disbursement", target_type: "event", target_id: event.id,
+                                 depends_on_index: 0, parameters: { destination_event_id: "$step.0.id", amount_cents: 500, name: "Startup funds" }
+                               },
+                             ])
+    batch = connection.approval_batches.find(result.fetch("batch_id"))
+    expect(batch).to be_pending
+    sign_in(user)
+    get admin_mcp_approval_path(batch)
+    expect(response.body).to include('href="#action-0"', "Uses the organization created by", "Chained destination",
+                                     "Creates and unfreezes the new organization so step 2 can fund it")
+    post approve_admin_mcp_approval_path(batch)
+    expect(batch.reload).to be_approved
+    destination = Event.find_by!(name: "Chained destination")
+    expect(batch.items.find_by!(position: 0).result.fetch("id")).to eq(destination.id)
+    expect(batch.items.find_by!(position: 1)).to be_succeeded
+    expect(Disbursement.find_by!(name: "Startup funds")).to have_attributes(event: destination, aasm_state: "reviewing")
+    expect(destination).not_to be_financially_frozen
+  end
+
+  it "resolves both types of organization output references without bypassing an explicit financial freeze" do
+    result = request_actions([
+                               { action_name: "create_organization", parameters: { name: "Frozen destination", unfreeze: false } },
                                {
                                  action_name: "create_disbursement", target_type: "event", target_id: event.id,
                                  depends_on_index: 0, parameters: { destination_event_id: "$step.0.id", amount_cents: 500, name: "Startup funds" }
@@ -136,17 +207,12 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
                                },
                              ])
     batch = connection.approval_batches.find(result.fetch("batch_id"))
-    expect(batch).to be_pending
     sign_in(user)
-    get admin_mcp_approval_path(batch)
-    expect(response.body).to include('href="#action-0"', "Uses the organization created by", "Chained destination")
     post approve_admin_mcp_approval_path(batch)
     expect(batch.reload).to be_partially_failed
-    destination = Event.find_by!(name: "Chained destination")
-    expect(batch.items.find_by!(position: 0).result.fetch("id")).to eq(destination.id)
     expect(batch.items.find_by!(position: 1).error_message).to include("financially frozen")
     expect(Disbursement.where(name: "Startup funds")).to be_empty
-    expect(destination).to have_attributes(financially_frozen: true, public_message: "Welcome")
+    expect(Event.find_by!(name: "Frozen destination")).to have_attributes(financially_frozen: true, public_message: "Welcome")
   end
 
   it "creates, explicitly unfreezes, and funds an organization in one approval" do
@@ -254,10 +320,15 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
 
   it "approves organization visibility and public message changes without granting prohibited capabilities" do
     sign_in(user)
+    event.update!(public_message: "Current public message")
     %w[archive_organization update_event_public_message unarchive_organization].each do |action_name|
       parameters = action_name == "update_event_public_message" ? { public_message: "New public message" } : {}
       result = request_actions([{ action_name:, target_type: "event", target_id: event.id, parameters: }], key: action_name)
       expect(result).to include("status" => "pending")
+      if action_name == "update_event_public_message"
+        get admin_mcp_approval_path(result.fetch("batch_id"))
+        expect(Nokogiri::HTML(response.body).at_css("#action-0 > dl").text).to include("Current public message", "New public message")
+      end
       post approve_admin_mcp_approval_path(result.fetch("batch_id"))
       expect(connection.approval_batches.find(result.fetch("batch_id"))).to be_approved
       expect(event.reload.hidden?).to eq(action_name != "unarchive_organization")
@@ -267,6 +338,25 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
       tool("request_actions", actions: [{ action_name: }], idempotency_key: action_name, reason: "Not permitted")
       expect(JSON.parse(response.parsed_body.dig("result", "content", 0, "text"))).to include("error" => "not_authorized")
     end
+  end
+
+  it "shows the first-time warning even on a high-risk ACH approval" do
+    ach = create(:ach_transfer, event:)
+    result = request_actions([{ action_name: "approve_ach_transfer", target_type: "ach_transfer", target_id: ach.id }])
+    sign_in(create(:user, :make_admin))
+    get admin_mcp_approval_path(result.fetch("batch_id"))
+    expect(response.body).to include("High risk", "ACH transfer approval", "First time approving this action type")
+  end
+
+  it "records the recipient and role when the invitation is approved" do
+    organization = create(:event)
+    action = { action_name: "invite_user", target_type: "event", target_id: organization.id, parameters: { email: "workshop@example.com", role: "member" } }
+    result = request_actions([action])
+    sign_in(user)
+    post approve_admin_mcp_approval_path(result.fetch("batch_id"))
+    expect(connection.approval_batches.find(result.fetch("batch_id"))).to be_approved
+    get admin_mcp_settings_path
+    expect(response.body).to include("Invited workshop@example.com as member")
   end
 
   it "defers a wire without a live provider and does not mark the wire sent" do
@@ -372,6 +462,12 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     pending = request_actions([action.merge(action_name: "remove_tag")], key: "pending")
     get admin_mcp_approval_path(pending.fetch("batch_id"))
     expect(response.body).to include("Review", "Added by MCP")
+
+    code = create(:hcb_code, ledger_item: item)
+    connection.update!(action_permissions: { "add_internal_comment" => "require_approval" })
+    pending_comment = request_actions([comment_action(target_type: "HcbCode", target_id: code.id)], key: "comment")
+    get admin_mcp_approval_path(pending_comment.fetch("batch_id"))
+    expect(response.body).to include("Review", "Added by MCP")
   end
 
   it "restores edited and deleted internal comments, but never edits a public comment" do
@@ -408,6 +504,24 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     expect(run_tool("get_sensitive_data", batch_id: result.fetch("batch_id")).fetch("fields")).to eq("birthday" => "2000-02-01")
   end
 
+  it "undoes a comment deletion, edit, and creation in reverse order" do
+    organization = create(:event)
+    add = request_actions([{ action_name: "add_internal_comment", target_type: "event", target_id: organization.id, parameters: { content: "Original" } }], key: "add").fetch("items").sole
+    id = add.dig("result", "id")
+    edit = { action_name: "update_internal_comment", target_type: "Comment", target_id: id, parameters: { content: "Revised" } }
+    edited = request_actions([edit], key: "edit").fetch("items").sole
+    deleted = request_actions([edit.except(:parameters).merge(action_name: "delete_internal_comment")], key: "delete").fetch("items").sole
+    sign_in(user)
+    get admin_mcp_settings_path
+    expect(response.body).to include("Added comment: Original", "Edited comment: Original → Revised", "Deleted comment: Revised")
+    [deleted, edited, add].zip(["Revised", "Original", nil]).each do |item, content|
+      log = connection.audit_logs.find(item.dig("result", "audit_log_id"))
+      post admin_mcp_undo_audit_log_path(log)
+      expect(log.reload.undone_at).to be_present
+      expect(Comment.find_by(id:)&.content).to eq(content)
+    end
+  end
+
   it "checks scopes and ownership, and disconnects a token and its pending batch" do
     connection.update!(action_permissions: { "add_internal_comment" => "require_approval" }, scoped_records: { event_ids: [event.id] })
     tool("request_actions", actions: [comment_action.merge(target_id: create(:event).id)], idempotency_key: "outside", reason: "Out of scope")
@@ -425,6 +539,13 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     expect(batch.items.sole).to be_canceled
     tool("get_request_status", batch_id: batch.id)
     expect(response).to have_http_status(:unauthorized)
+    _, other_token = AdminMcp::Connection.generate_for(user:, name: "Other agent")
+    canceled = run_tool("get_request_status", batch_id: batch.id, token: other_token)
+    expect(canceled.fetch("status")).to eq("canceled")
+    expect(canceled.fetch("items").sole).to include("error_message" => "Agent connection disconnected")
+    _, outsider_token = AdminMcp::Connection.generate_for(user: create(:user, :make_admin), name: "Separate owner")
+    tool("get_request_status", batch_id: batch.id, token: outsider_token)
+    expect(response.parsed_body.fetch("result")).to include("isError" => true)
   end
 
   it "displays a new token once, updates permissions, and shows capability gap telemetry" do

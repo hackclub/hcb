@@ -14,6 +14,7 @@ namespace :admin_mcp do
       ApplicationRecord.connection.execute("SELECT pg_advisory_xact_lock(42741853)")
       contact = User.find_by(access_level: [:admin, :superadmin], pretend_is_not_admin: false)
       abort "Run bin/rails db:seed to set up a local admin first" unless contact
+      Governance::Admin::Transfer::Limit.find_or_create_by!(user: contact) { |limit| limit.amount_cents = 100_000 }
 
       owner = User.find_or_create_by!(email: "admin-mcp-demo@example.com") do |user|
         user.full_name = "#{prefix} Organizer"
@@ -67,22 +68,31 @@ namespace :admin_mcp do
         event = events.values.fetch(index)
         payment_for = "#{prefix} vendor bill #{number}"
         unless AchTransfer.exists?(event_id: event.id, payment_for:)
-          AchTransfer.insert_all!([{
-            event_id: event.id, ledger_id: event.ledger.id, creator_id: owner.id, aasm_state: "pending",
-            recipient_name: "Example Supply Vendor", recipient_email: "vendor@example.com",
-            amount: number * 9_500, payment_for:, bank_name: "Synthetic Bank", created_at: now - number.hours,
-          }])
+          AchTransfer.create!(event:, creator: owner, recipient_name: "Example Supply Vendor", recipient_email: "vendor@example.com",
+                              amount: number * 9_500, payment_for:, bank_name: "Synthetic Bank", routing_number: "000000000",
+                              account_number: "000000000", created_at: now - number.hours)
+        end
+        ach = AchTransfer.find_by!(event_id: event.id, payment_for:)
+        if ach.pending? && ach.routing_number.blank? && ach.account_number.blank?
+          ach.update!(routing_number: "000000000", account_number: "000000000")
         end
 
         name = "#{prefix} workshop reimbursement #{number}"
         unless Reimbursement::Report.exists?(event_id: event.id, name:)
           report = Reimbursement::Report.insert_all!([{
-            event_id: event.id, user_id: owner.id, name:, aasm_state: "submitted", currency: "USD", submitted_at: now - number.hours,
+            event_id: event.id, user_id: owner.id, name:, aasm_state: "reimbursement_requested", currency: "USD", submitted_at: now - number.hours,
           }]).rows.sole.sole
           Reimbursement::Expense.insert_all!([{
-            reimbursement_report_id: report, expense_number: 1, aasm_state: "pending", description: "Workshop supplies",
-            value: number * 32, amount_cents: number * 3_200,
+            reimbursement_report_id: report, expense_number: 1, aasm_state: "approved", description: "Workshop supplies",
+            type: Reimbursement::Expense.name, memo: "Workshop supplies", transaction_category_slug: "project-supplies",
+            value: number * 32, amount_cents: number * 3_200, approved_by_id: owner.id, approved_at: now,
           }])
+        end
+        report = Reimbursement::Report.find_by!(event_id: event.id, name:)
+        if report.submitted? && report.expenses.pending.count == 1 && report.expenses.count == 1
+          report.expenses.pending.where(type: nil, memo: nil).update_all(type: Reimbursement::Expense.name, memo: "Workshop supplies", transaction_category_slug: "project-supplies")
+          report.expenses.pending.update_all(aasm_state: "approved", approved_by_id: owner.id, approved_at: now)
+          report.mark_reimbursement_requested!
         end
 
         memo = "#{prefix} workshop check #{number}"
@@ -92,22 +102,27 @@ namespace :admin_mcp do
             amount: number * 4_500, send_date: now + number.days,
           }])
         end
+        unless IncreaseCheck.exists?(event_id: event.id, memo:)
+          IncreaseCheck.create!(event:, user: owner, memo:, payment_for: memo, amount: number * 4_500,
+                                recipient_name: "#{prefix} Workshop", recipient_email: "vendor@example.com",
+                                address_line1: "123 Example Avenue", address_city: "San Francisco", address_state: "CA", address_zip: "94105")
+        end
 
         name = "#{prefix} applicant #{number}"
-        next if Event::Application.exists?(user_id: owner.id, name:)
-
-        Event::Application.insert_all!([{
-          user_id: owner.id, name:, description: "Student-led community technology workshops",
-          accessibility_notes: "Step-free venue", annual_budget_cents: number * 200_000, team_size: 4 + number,
-          aasm_state: "submitted", submitted_at: now - number.days,
-        }])
-      end
-
-      application = Event::Application.find_by!(user_id: owner.id, name: "#{prefix} applicant 1")
-      unless application.contract
-        Contract::FiscalSponsorship.insert_all!([{
-          contractable_id: application.id, contractable_type: application.class.name, aasm_state: "pending", include_videos: false,
-        }])
+        unless Event::Application.exists?(user_id: owner.id, name:)
+          Event::Application.insert_all!([{
+            user_id: owner.id, name:, description: "Student-led community technology workshops",
+            accessibility_notes: "Step-free venue", annual_budget_cents: number * 200_000, team_size: 4 + number,
+            aasm_state: "under_review", submitted_at: now - number.days,
+          }])
+        end
+        application = Event::Application.find_by!(user_id: owner.id, name:)
+        application.update!(aasm_state: "under_review") if application.submitted?
+        unless application.contract
+          Contract::FiscalSponsorship.insert_all!([{
+            contractable_id: application.id, contractable_type: application.class.name, aasm_state: "pending", include_videos: false,
+          }])
+        end
       end
       sponsor_id = Sponsor.find_by(slug: "admin-mcp-demo-sponsor")&.id ||
                    Sponsor.insert_all!([{ name: "#{prefix} Sponsor", event_id: source.id, slug: "admin-mcp-demo-sponsor", contact_email: "sponsor@example.com" }]).rows.sole.sole

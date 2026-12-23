@@ -22,7 +22,7 @@ module AdminMcp
       "hcb_codes"                  => %w[id hcb_code event_id ledger_item_id receipt_due_at receipt_resolved_at created_at updated_at],
       "stripe_cards"               => %w[id event_id stripe_cardholder_id stripe_status initially_activated spending_limit_amount
                                          spending_limit_interval created_at updated_at],
-      "versions"                   => %w[id item_id item_type event whodunnit created_at changed_fields],
+      "versions"                   => %w[id item_id item_type event whodunnit created_at changed_fields object_changes],
       "activities"                 => %w[id event_id key owner_id owner_type trackable_id trackable_type created_at updated_at],
       "event_applications"         => %w[id event_id user_id aasm_state name description teen_led submitted_at approved_at created_at updated_at],
       "invoices"                   => %w[id sponsor_id status subtotal total memo created_at updated_at],
@@ -45,6 +45,7 @@ module AdminMcp
       CoalesceExpr JoinExpr List NullTest RangeSubselect ResTarget RowExpr SQLValueFunction
     ].freeze
     FUNCTIONS = %w[abs avg count date_part date_trunc extract greatest least lower max min nullif round sum upper].freeze
+    NON_TEXT_AGGREGATES = %w[avg count sum].freeze
     OPERATORS = %w[= <> != < <= > >= + - * / % ~~ !~~ ~~* !~~*].freeze
     SAFE_TYPES = %w[bool date float4 float8 int2 int4 int8 numeric text timestamp timestamptz varchar].freeze
 
@@ -79,6 +80,7 @@ module AdminMcp
 
     def untrusted_content_columns(parsed, result, keep)
       targets = {}
+      aggregate_paths = Set.new
       dependencies = Hash.new { |hash, key| hash[key] = [] }
       parsed.walk! do |_parent, _field, node, location|
         index = location.rindex(:target_list)
@@ -86,7 +88,9 @@ module AdminMcp
 
         target = location.take(index + 3)
         targets[target] = node if node.is_a?(PgQuery::ResTarget) && location == target
-        if node.is_a?(PgQuery::ColumnRef)
+        if node.is_a?(PgQuery::FuncCall) && NON_TEXT_AGGREGATES.include?(builtin_name(node.funcname))
+          aggregate_paths << location
+        elsif node.is_a?(PgQuery::ColumnRef) && aggregate_paths.none? { |path| location.take(path.length) == path }
           dependencies[target] << node.fields.last.string&.sval
         end
       end
@@ -183,6 +187,8 @@ module AdminMcp
         projection = columns.map do |column|
           if table == "versions" && column == "changed_fields"
             "ARRAY(SELECT field FROM unnest(ARRAY['name', 'description', 'status', 'aasm_state', 'amount_cents', 'cards_locked']) AS field WHERE jsonb_exists(CASE WHEN jsonb_typeof(object_changes) = 'object' THEN object_changes END, field)) AS changed_fields"
+          elsif table == "versions" && column == "object_changes"
+            safe_version_changes_projection
           else
             connection.quote_column_name(column)
           end
@@ -197,6 +203,19 @@ module AdminMcp
         connection.execute("SET LOCAL search_path = pg_catalog, pg_temp")
         connection.exec_query("#{ctes}SELECT * FROM (#{sql}) AS admin_mcp_result LIMIT #{Integer(row_limit)}", "Admin MCP SQL")
       end
+    end
+
+    def safe_version_changes_projection
+      <<~SQL.squish
+        COALESCE((
+          SELECT jsonb_object_agg(field, change)
+          FROM (VALUES ('amount_cents', 'number'), ('cards_locked', 'boolean')) AS allowed(field, value_type)
+          CROSS JOIN LATERAL (SELECT object_changes -> field AS change) AS version_change
+          WHERE CASE WHEN jsonb_typeof(change) = 'array' THEN jsonb_array_length(change) = 2 ELSE false END
+            AND jsonb_typeof(change -> 0) IN (value_type, 'null')
+            AND jsonb_typeof(change -> 1) IN (value_type, 'null')
+        ), '{}'::jsonb) AS object_changes
+      SQL
     end
 
   end

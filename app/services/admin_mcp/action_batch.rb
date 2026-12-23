@@ -27,6 +27,7 @@ module AdminMcp
         raise ArgumentError, "At least one action is required" if actions.empty?
 
         needs_approval = actions.each_with_index.map { |action, position| build_item!(batch, context, action, position) }.include?("require_approval")
+        prepare_funding_plans!(batch, context)
         batch.risk_level = batch.items.map(&:risk_level).max_by { |risk| RISK_RANK.fetch(risk) }
         batch.risk_reasons = batch.items.flat_map(&:risk_reasons).uniq
         batch.save!
@@ -102,9 +103,41 @@ module AdminMcp
       item.parameters.except("reviewed_facts", "step_references", "pending_reason")
     end
 
+    def prepare_funding_plans!(batch, context)
+      batch.items.select { |item| item.action_name == "create_disbursement" }.each do |funding|
+        references = funding.parameters.fetch("step_references")
+        reference = references["destination_event_id"] || references["event_id"]
+        next unless reference
+
+        creation = batch.items[reference.first]
+        next if creation.parameters.key?("unfreeze")
+
+        already_unfreezes = batch.items.any? do |item|
+          item.position < funding.position && item.action_name == "unfreeze_organization" &&
+            item.parameters.dig("step_references", "target_id", 0) == creation.position
+        end
+        next if already_unfreezes
+
+        parameters = requested_parameters(creation).merge("unfreeze" => true)
+        ActionRegistry.authorize!("create_organization", nil, parameters, user: context.effective_user)
+        facts = ActionRegistry.facts("create_organization", nil, parameters)
+        creation.assign_attributes(**ActionRegistry.classify_risk(action_name: creation.action_name, parameters: facts),
+                                   parameters: creation.parameters.merge("unfreeze" => true, "reviewed_facts" => facts))
+      end
+    end
+
     def prerequisites(item)
       referenced = item.parameters.fetch("step_references", {}).values.map(&:first)
       ([item.depends_on_position].compact | referenced).sort
+    end
+
+    def funding_step(items, creation)
+      items.find do |item|
+        next unless item.action_name == "create_disbursement"
+
+        references = item.parameters.fetch("step_references", {})
+        (references["destination_event_id"] || references["event_id"])&.first == creation.position
+      end
     end
 
     def pending_reason(name, policy, references)
@@ -277,11 +310,11 @@ module AdminMcp
         )
         item.update!(status: :succeeded, result:, executed_at: Time.current)
       end
-    rescue Authz::NotAuthorized, ActiveRecord::RecordNotFound, ActiveRecord::RecordInvalid, AASM::InvalidTransition, ArgumentError, KeyError => error
+    rescue Authz::NotAuthorized, ActiveRecord::RecordNotFound, ActiveRecord::RecordInvalid, AASM::InvalidTransition, Governance::Error, ArgumentError, KeyError => error
       message = case error
                 when Authz::NotAuthorized then "Authorization no longer permits this action"
                 when ActiveRecord::RecordNotFound then "A required record is no longer available"
-                when ArgumentError then error.message
+                when ArgumentError, Governance::Error then error.message
                 else "The action's preconditions were not met"
                 end
       item.update!(status: :failed, error_message: message, executed_at: Time.current)

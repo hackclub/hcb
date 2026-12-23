@@ -56,6 +56,8 @@ RSpec.describe "Admin MCP compatibility and learning", type: :request do
     get "/admin/mcp"
     expect(response).to have_http_status(:method_not_allowed)
     expect(response.headers["Allow"]).to eq("POST, DELETE")
+    options "/admin/mcp", headers: { "Origin" => "https://inspector.example", "Access-Control-Request-Method" => "POST" }
+    expect(response.headers.fetch("Access-Control-Allow-Methods").split(/,\s*/).map(&:upcase)).to eq(%w[POST DELETE OPTIONS])
 
     mcp(rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "spec", version: "1" } }),
         "Accept" => "text/event-stream", "Origin" => "https://inspector.example")

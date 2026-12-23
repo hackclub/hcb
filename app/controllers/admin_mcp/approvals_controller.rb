@@ -6,14 +6,16 @@ module AdminMcp
     before_action :load_batch
 
     def show
-      @items = @batch.items.order(:position).filter_map do |item|
+      items = @batch.items.order(:position).to_a
+      @items = items.filter_map do |item|
         target = ActionBatch.review_target!(@batch, item, current_user, user_session: current_session)
         requested = ActionBatch.requested_parameters(item)
         references = item.parameters.fetch("step_references", {})
         current_summary = if @batch.action? && references.empty?
                             ActionRegistry.summarize_item(action_name: item.action_name, target:, parameters: requested)
                           end
-        { item:, live: live_state(target), requested:, current_summary:, organizations: live_organizations(item, target, requested, references) }
+        funding_step = ActionBatch.funding_step(items, item)&.position&.next if item.action_name == "create_organization" && requested["unfreeze"]
+        { item:, live: live_state(target), requested:, current_summary:, funding_step:, organizations: live_organizations(item, target, requested, references) }
       rescue Authz::NotAuthorized, ActiveRecord::RecordNotFound, ArgumentError, KeyError
         nil
       end
@@ -62,10 +64,10 @@ module AdminMcp
       return unless target&.persisted?
 
       context = Context.new(connection: @batch.connection, user: current_user)
-      return unless context.authz.allowed_to?(:show?, target)
+      return unless live_state_visible?(target, context)
 
       target = target.commentable if target.is_a?(Comment)
-      return unless context.authz.allowed_to?(:show?, target)
+      return unless live_state_visible?(target, context)
 
       if target.is_a?(Ledger::Item)
         {
@@ -74,8 +76,16 @@ module AdminMcp
           tags: RecordSerializer.tags(target, context:),
         }
       elsif Records::TYPES.values.any? { |model, *| target.is_a?(model) }
-        RecordSerializer.serialize_detail(target, context:)
+        detail = RecordSerializer.serialize_detail(target, context:)
+        detail[:tags] = RecordSerializer.tags(target, context:) unless detail.key?(:tags)
+        detail
+      elsif target.is_a?(HcbCode) && target.ledger_item
+        live_state(target.ledger_item)
       end
+    end
+
+    def live_state_visible?(target, context)
+      context.authz.allowed_to?(target.is_a?(IncreaseCheck) ? :view_processing_tools? : :show?, target)
     end
 
     def live_organizations(item, target, requested, references)

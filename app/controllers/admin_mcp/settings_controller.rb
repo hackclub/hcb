@@ -52,7 +52,7 @@ module AdminMcp
 
     def load_settings
       @connections = connections.order(id: :desc)
-      @audit_logs = AuditLog.where(user: current_user).includes(:connection, :user, :approved_by_user).order(id: :desc).page(params[:audit_page]).per(50)
+      @audit_logs = AuditLog.where(user: current_user).includes(:connection, :user, :approved_by_user, :approval_item).order(id: :desc).page(params[:audit_page]).per(50)
       calls = ToolCallLog.where(user: current_user)
       @tool_calls = calls.includes(:connection).order(id: :desc).limit(50)
       @friction = FrictionAnalyzer.analyze(FrictionAnalyzer.recent(calls))

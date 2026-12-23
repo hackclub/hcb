@@ -15,32 +15,39 @@ module AdminMcp
 
       def self.snapshot(context, limit: 10)
         approvals = context.connection.approval_batches.pending
-                           .order(Arel.sql("CASE risk_level WHEN 'high' THEN 0 WHEN 'elevated' THEN 1 ELSE 2 END"), :created_at, :id)
-                           .limit(limit).each
-        relations = [
-          AchTransfer.pending, Disbursement.pending.or(Disbursement.reviewing), Reimbursement::Report.pending,
-          Event::Application.submitted.or(Event::Application.under_review),
-          Check.where(aasm_state: %w[scheduled pending approved in_transit in_transit_and_processed]),
-        ]
-        records = relations.map do |relation|
-          relation.find_each.lazy.select { |record| Records.readable?(record, context:) }.to_enum
-        end
+        category_counts = { approval_batch: approvals.count }
+        candidates = {
+          approval_batch: approvals.order(Arel.sql("CASE risk_level WHEN 'high' THEN 0 WHEN 'elevated' THEN 1 ELSE 2 END"), :created_at, :id).limit(limit).to_a,
+        }
+        relations = {
+          ach_transfer: AchTransfer.pending,
+          disbursement: Disbursement.pending.or(Disbursement.reviewing),
+          reimbursement_report: Reimbursement::Report.pending,
+          event_application: Event::Application.submitted.or(Event::Application.under_review),
+          check: Check.where(aasm_state: %w[scheduled pending approved in_transit in_transit_and_processed]),
+          increase_check: IncreaseCheck.pending,
+        }
+        relations.each do |category, relation|
+          rows = candidates[category] = []
+          category_counts[category] = relation.find_each.count do |record|
+            next false unless Records.readable?(record, context:)
 
-        categories = [approvals, *records]
-        queue = []
-        while queue.size < limit && categories.any?
-          categories = categories.select do |category|
-            begin
-              queue << queue_entry(category.next, context:)
-              return { records: queue, returned_count: queue.size } if queue.size == limit
-
-              true
-            rescue StopIteration
-              false
-            end
+            rows << record if rows.size < limit
+            true
           end
         end
-        { records: queue, returned_count: queue.size }
+
+        queue = limit.times.flat_map do |index|
+          candidates.values.filter_map do |rows|
+            rows[index]
+          end
+        end.first(limit).map { |record| queue_entry(record, context:) }
+        total = category_counts.values.sum
+        truncated = total > queue.size
+        {
+          records: queue, returned_count: queue.size, total_count: total, truncated:, category_counts:,
+          how_to_get_rest: ("Increase triage_queue limit up to 100. For larger queues, page through list_records by record_type and pending status; use HCB Admin MCP settings for approval requests." if truncated),
+        }
       end
 
       def self.queue_entry(record, context:)

@@ -67,6 +67,12 @@
               <% fields = (log.before_state.keys | log.after_state.keys).reject { |field| log.before_state[field] == log.after_state[field] } %>
               <% if log.action_name == "create_disbursement" && log.after_state["destination_event_id"] %>
                 <p>Created disbursement: <%= Money.from_cents(log.after_state.fetch("amount_cents"), "USD").format(with_currency: true) %> to <%= log.after_state.fetch("destination_event_name") %> (<%= log.after_state.fetch("status") %>)</p>
+              <% elsif log.action_name == "invite_user" %>
+                <p>Invited <%= log.after_state["email"] || log.approval_item&.parameters&.fetch("email", nil) %> as <%= log.after_state["role"] || log.approval_item&.parameters&.fetch("role", nil) %></p>
+              <% elsif log.action_name == "update_internal_comment" %>
+                <p>Edited comment: <%= truncate(log.before_state["content"].to_s) %> → <%= truncate(log.after_state["content"].to_s) %></p>
+              <% elsif log.action_name.in?(%w[add_internal_comment delete_internal_comment]) %>
+                <p><%= log.action_name == "add_internal_comment" ? "Added comment" : "Deleted comment" %>: <%= truncate(log.after_state["content"].to_s) %></p>
               <% elsif fields.empty? %>
                 <p>No recorded change</p>
               <% else %>

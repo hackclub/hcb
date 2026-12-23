@@ -4,7 +4,7 @@ module AdminMcp
   module RecordSerializer
     UNTRUSTED_FIELDS = %i[
       name mission description memo purpose message recipient_name public_message instructions spending_controls merchant_name
-      item_description suggested_memo accessibility_notes
+      item_description suggested_memo accessibility_notes bank_name recipient_email payee_name expenses
       comments tags organizers organizations event source_event destination_event transfer_history recent_transactions recent_activity
       creator requested_by fulfilled_by processor recipient sender reviewer author collected_by approval_attempts
     ].freeze
@@ -59,7 +59,8 @@ module AdminMcp
           currency: record.extracted_currency, date: record.extracted_date, created_at: record.created_at,
         }
       when Contract then { contract_type: record.type, signed_at: record.signed_at, created_at: record.created_at }
-      when Check then { amount_cents: record.amount, memo: record.memo, send_date: record.send_date, created_at: record.created_at }
+      when Check then { amount_cents: record.amount, memo: record.memo, payee_name: record.lob_address&.name, send_date: record.send_date, created_at: record.created_at }
+      when IncreaseCheck then { amount_cents: record.amount, memo: record.memo, payee_name: record.recipient_name, created_at: record.created_at }
       when Tax::Form then { form_type: record.form_type, entity_type: record.entity_type, completed_at: record.completed_at, created_at: record.created_at }
       end
     end
@@ -71,7 +72,8 @@ module AdminMcp
       when Disbursement then disbursement_detail(record, context:)
       when AchTransfer
         {
-          event: visible_summary(record.event, context:), creator: visible_summary(record.creator, context:),
+          event: event_activity(record.event, context:), creator: visible_summary(record.creator, context:),
+          bank_name: (record.bank_name if context.authz.allowed_to?(:view_recipient_details?, record)), recipient_email: record.recipient_email,
           processor: visible_summary(record.processor, context:), approval_attempts: approval_attempts(record, context:), comments: comments(record, context:),
         }
       when CanonicalTransaction
@@ -87,6 +89,12 @@ module AdminMcp
           event: visible_summary(record.event, context:), creator: visible_summary(record.user, context:),
           reviewer: visible_summary(record.reviewer, context:), comments: comments(record, context:),
           tags: tags(payout&.ledger_item, context:), submitted_at: record.submitted_at, reimbursed_at: record.reimbursed_at,
+          expenses: record.expenses.order(:expense_number, :id).map do |expense|
+            {
+              id: expense.id, description: expense.description, memo: expense.memo, amount_cents: expense.amount_cents,
+              date: expense.created_at.to_date, date_basis: "record_created_at", category: expense.transaction_category_slug,
+            }
+          end,
         }
       when Donation
         code = record.ledger_item || HcbCode.find_by(hcb_code: record.hcb_code)
@@ -100,7 +108,8 @@ module AdminMcp
         case record
         when Invoice then fields.merge!(item_description: record.item_description, due_date: record.due_date)
         when Event::Application
-          fields.merge!(accessibility_notes: record.accessibility_notes, annual_budget_cents: record.annual_budget_cents, team_size: record.team_size)
+          fields.merge!(accessibility_notes: record.accessibility_notes, annual_budget_cents: record.annual_budget_cents,
+                        committed_amount_cents: record.committed_amount_cents, team_size: record.team_size)
         when Receipt then fields.merge!(suggested_memo: record.suggested_memo)
         when Contract then fields.merge!(comments: comments(record, context:))
         end
@@ -190,6 +199,7 @@ module AdminMcp
         source_event: source, destination_event: destination,
         transfer_history: history.first(10).map { |transfer| serialize_summary(transfer, context:) },
         pair_history_total: history.size, pair_history_truncated: history.size > 10,
+        how_to_get_rest: ("Page through list_records with record_type: disbursement and event_id: #{source[:id]}; keep transfers with the other organization ID #{destination[:id]} in either direction, excluding transfer #{record.id}." if history.size > 10),
         requested_by: visible_summary(record.requested_by, context:), fulfilled_by: visible_summary(record.fulfilled_by, context:),
         comments: serialize_comments(threads, context:),
       }
@@ -265,9 +275,10 @@ module AdminMcp
     end
 
     def tags(record, context:)
-      return [] unless record.respond_to?(:tags)
-
       item = record.is_a?(Ledger::Item) ? record : record.try(:ledger_item)
+      tag_source = record.respond_to?(:tags) ? record : item
+      return [] unless tag_source
+
       added_at = if item
                    AuditLog.where(action_name: "add_tag", target_type: "Ledger::Item", target_id: item.id, undone_at: nil)
                            .pluck(:after_state).group_by { |state| state["tag_id"] }
@@ -275,7 +286,7 @@ module AdminMcp
                    {}
                  end
       tagged_at = item ? item.ledger_item_tags.pluck(:tag_id, :created_at).to_h : {}
-      record.tags.select { |tag| context.allowed_to_read?(tag) }.map do |tag|
+      tag_source.tags.select { |tag| context.allowed_to_read?(tag) }.map do |tag|
         by_mcp = added_at.fetch(tag.id, []).any? { |state| state["tagged_at"] == tagged_at[tag.id]&.iso8601(6) }
         { id: tag.id, label: tag.label, added_by_mcp: by_mcp }
       end

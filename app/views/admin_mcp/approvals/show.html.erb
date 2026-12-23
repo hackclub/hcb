@@ -48,7 +48,11 @@
           <p>Current details have changed: <strong><%= current_summary %></strong></p>
         <% end %>
         <p>Status: <%= item.status.humanize %></p>
-        <% if (effect = AdminMcp::ActionRegistry.execution_effect(item.action_name)) %>
+        <% if entry[:funding_step] %>
+          <p><strong>Execution effect:</strong> Creates and unfreezes the new organization so step <%= entry[:funding_step] %> can fund it</p>
+        <% elsif item.action_name == "create_organization" && requested["unfreeze"] %>
+          <p><strong>Execution effect:</strong> Creates and unfreezes the new organization</p>
+        <% elsif (effect = AdminMcp::ActionRegistry.execution_effect(item.action_name)) %>
           <p><strong>Execution effect:</strong> <%= effect %></p>
         <% end %>
         <% references = item.parameters.fetch("step_references", {}).values.map(&:first) %>
@@ -64,6 +68,14 @@
         <% end %>
         <% if item.result["outcome"] == "deferred_external_provider" %>
           <p>Recorded in this environment; no external provider operation was performed.</p>
+        <% end %>
+        <% if item.action_name == "update_event_public_message" %>
+          <dl>
+            <dt>Current public message (untrusted)</dt>
+            <dd><%= live&.fetch(:public_message, nil).presence || "No public message" %></dd>
+            <dt>Proposed public message (untrusted)</dt>
+            <dd><%= requested["public_message"].presence || "No public message" %></dd>
+          </dl>
         <% end %>
         <% if requested.present? && !@batch.server_improvement? %>
           <details>

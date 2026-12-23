@@ -16,6 +16,7 @@ module AdminMcp
       "receipt"               => [Receipt, %i[extracted_merchant_name suggested_memo], nil, nil],
       "contract"              => [Contract, %i[type], :aasm_state, nil],
       "check"                 => [Check, %i[memo payment_for], :aasm_state, :check_path],
+      "increase_check"        => [IncreaseCheck, %i[memo payment_for], :aasm_state, :increase_check_process_admin_path],
       "tax_form"              => [Tax::Form, %i[form_type entity_type], :aasm_state, :tax_form_path],
     }.freeze
 
@@ -44,6 +45,7 @@ module AdminMcp
       case record
       when Receipt then context.staff_read? || record.user_id == context.effective_user.id
       when Contract then context.staff_read? || contract_party(record, context:).present?
+      when IncreaseCheck then context.authz.allowed_to?(:view_processing_tools?, record)
       else context.authz.allowed_to?(:show?, record)
       end
     end
@@ -69,6 +71,8 @@ module AdminMcp
     def dashboard_path(record, context:)
       routes = Rails.application.routes.url_helpers
       case record
+      when Invoice
+        routes.invoice_path(record.slug.presence || record.id)
       when Receipt
         context.staff_read? ? routes.receipts_admin_index_path(user_id: record.user_id) : routes.my_inbox_path
       when Contract
