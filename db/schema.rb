@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_19_120200) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_23_044237) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -2533,6 +2533,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_120200) do
     t.bigint "reimbursement_payout_holdings_id"
     t.datetime "updated_at", null: false
     t.index ["event_id"], name: "index_reimbursement_expense_payouts_on_event_id"
+    t.index ["hcb_code"], name: "index_reimbursement_expense_payouts_on_hcb_code", unique: true
     t.index ["reimbursement_expenses_id"], name: "index_expense_payouts_on_expenses_id"
     t.index ["reimbursement_payout_holdings_id"], name: "index_expense_payouts_on_expense_payout_holdings_id"
     t.index ["updated_at"], name: "index_reimbursement_expense_payouts_on_updated_at"
@@ -2571,6 +2572,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_120200) do
     t.bigint "wire_id"
     t.bigint "wise_transfer_id"
     t.index ["ach_transfer_id"], name: "index_reimbursement_payout_holdings_on_ach_transfer_id"
+    t.index ["hcb_code"], name: "index_reimbursement_payout_holdings_on_hcb_code", unique: true
     t.index ["increase_check_id"], name: "index_reimbursement_payout_holdings_on_increase_check_id"
     t.index ["paypal_transfer_id"], name: "index_reimbursement_payout_holdings_on_paypal_transfer_id"
     t.index ["reimbursement_reports_id"], name: "index_reimbursement_payout_holdings_on_reimbursement_reports_id"
