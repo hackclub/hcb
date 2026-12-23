@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "action_policy/testing"
+require "test_prof/recipes/rspec/before_all"
 
 # Helpers for "who can do what" specs.
 #
@@ -32,6 +33,15 @@ require "action_policy/testing"
 # the org); auditor; admin; admin_pretending (an admin with "pretend not to be
 # admin" on). The default org is private and has a parent. Pass `org:` to build
 # something else.
+#
+# Each persona's org and user are built once per top-level describe (in a
+# before_all) and looked up again in every example, instead of being created
+# for each example: creating them was most of these specs' run time. Each
+# persona still gets an org of its own, so personas can't see each other's
+# positions, and each example's own records are rolled back after it. An
+# `org:` block runs once per persona, before the examples, so it may only
+# create records: anything else it changes (Flipper flags, stubs) would be gone
+# by the time the examples run. Enable flags with `flags:` instead.
 #
 # Record today's behaviour, including known bugs. Mark a known-wrong row with
 # `pending: { reader: "TICKET-123: readers shouldn't get this" }` so it stays
@@ -73,6 +83,36 @@ module AuthorizationMatrix
       when :admin_pretending then create(:user, :make_admin, pretend_is_not_admin: true)
       else raise ArgumentError, "unknown persona #{persona.inspect}"
       end
+    end
+
+    # The [org, user] for the persona of the running example, from the records
+    # the before_all built (see DSL#authz_world_metadata), or built here when
+    # it didn't build them.
+    def authz_world
+      key, persona = RSpec.current_example.metadata.fetch(:authz_world)
+      event_id, user_id = @authz_worlds&.[]([key, persona])
+      return [Event.find(event_id), user_id && User.find(user_id)] if event_id
+
+      event = authz_build_org(self.class.parent_groups.last.authz_orgs.fetch(key))
+      [event, authz_user(persona, event)]
+    end
+
+    # Builds the org and user of every persona the examples about to run need.
+    def authz_build_worlds(orgs)
+      needed = self.class.descendant_filtered_examples.filter_map { it.metadata[:authz_world] }.uniq
+      # Flags set here wouldn't last: Flipper is reset before each example.
+      Flipper.instance = Flipper.new(Flipper::Adapters::Memory.new)
+
+      @authz_worlds = needed.to_h do |key, persona|
+        event = authz_build_org(orgs.fetch(key))
+        [[key, persona], [event.id, authz_user(persona, event)&.id]]
+      end
+
+      raise "an org: block enabled Flipper flags, which don't last until the examples run: pass flags: instead" if Flipper.features.any?
+    end
+
+    def authz_build_org(org)
+      org ? instance_exec(&org) : authz_org
     end
 
     # Another org that `user` manages (none for nil), for rules that span two orgs.
@@ -197,11 +237,10 @@ module AuthorizationMatrix
           passes = allowed.include?(persona)
           reason = pending_by_surface[surface][persona]
 
-          it "#{surface}: #{passes ? "allows" : "denies"} #{persona.to_s.tr("_", " ")}" do
+          it "#{surface}: #{passes ? "allows" : "denies"} #{persona.to_s.tr("_", " ")}", **authz_world_metadata(persona, org) do
             pending(reason) if reason
 
-            event = org ? instance_exec(&org) : authz_org
-            user = authz_user(persona, event)
+            event, user = authz_world
             built = record.arity == 2 ? instance_exec(event, user, &record) : instance_exec(event, &record)
             result = authz_rule_result(rule, built, user, surface:, v4_scopes:, v4_resource:)
 
@@ -223,9 +262,10 @@ module AuthorizationMatrix
     # allowed_redirect: a Regexp for the path of a redirect that means "allowed"
     # authorizes:       ->(event) { [:rule?, record] }, run after the request:
     #                   the request must have checked that rule on that record
-    #                   (with either gem, aliases resolved), so a page that
+    #                   (aliases resolved), so a page that
     #                   checks the wrong thing fails
-    def role_matrix(interface:, allowed:, not_found: [], pending: {}, personas: PERSONAS, org: nil, denied_flash: nil, allowed_redirect: nil, authorizes: nil, &request)
+    # flags:            Flipper flags to enable for the org before the request
+    def role_matrix(interface:, allowed:, not_found: [], pending: {}, personas: PERSONAS, org: nil, denied_flash: nil, allowed_redirect: nil, authorizes: nil, flags: [], &request)
       authz_check_personas!(allowed + not_found + pending.keys + personas)
 
       personas.each do |persona|
@@ -236,11 +276,11 @@ module AuthorizationMatrix
           end
         verb = { allowed: "allows", denied: "denies", not_found: "hides from" }.fetch(expected)
 
-        it "#{verb} #{persona.to_s.tr("_", " ")}" do
+        it "#{verb} #{persona.to_s.tr("_", " ")}", **authz_world_metadata(persona, org) do
           pending(pending[persona]) if pending.key?(persona)
 
-          event = org ? instance_exec(&org) : authz_org
-          user = authz_user(persona, event)
+          event, user = authz_world
+          flags.each { Flipper.enable(it, event) }
           authz_sign_in(user) if interface == :web
           checks = authz_checks { instance_exec(user, event, &request) }
 
@@ -255,6 +295,24 @@ module AuthorizationMatrix
         end
       end
     end
+
+    # Metadata for an example that asks about `persona` on the org `org`
+    # builds (the default org for nil); `authz_world` in the example returns
+    # them. The first call under a top-level describe adds the before_all that
+    # builds them.
+    def authz_world_metadata(persona, org = nil)
+      authz_check_personas!([persona])
+      top = parent_groups.last
+      top.authz_orgs ||= [].tap do |orgs|
+        top.before_all { authz_build_worlds(orgs) }
+      end
+      key = top.authz_orgs.index { it.equal?(org) } || top.authz_orgs.push(org).size - 1
+      { authz_world: [key, persona] }
+    end
+
+    # The org blocks under a top-level describe (nil for the default org). An
+    # example's key is its block's index.
+    attr_accessor :authz_orgs
 
     private
 

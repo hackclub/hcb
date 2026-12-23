@@ -28,7 +28,10 @@ class WiseTransfersController < ApplicationController
 
     authorize! @wise_transfer
 
-    if @wise_transfer.amount_cents > SudoModeHandler::THRESHOLD_CENTS
+    # The threshold is in USD. If we can't get an exchange rate, require sudo mode.
+    above_sudo_threshold = Rails.error.handle(fallback: -> { true }) { @wise_transfer.estimated_usd_amount_cents > SudoModeHandler::THRESHOLD_CENTS }
+
+    if above_sudo_threshold
       return unless enforce_sudo_mode # rubocop:disable Style/SoleNestedConditional
     end
 
@@ -125,7 +128,7 @@ class WiseTransfersController < ApplicationController
 
     @wise_transfer.mark_rejected!
 
-    @wise_transfer.local_hcb_code.comments.create(content: params[:comment], user: current_user, action: :rejected_transfer) if params[:comment]
+    @wise_transfer.ledger_item.comments.create(content: params[:comment], user: current_user, action: :rejected_transfer) if params[:comment]
 
     redirect_back_or_to wise_transfer_process_admin_path(@wise_transfer), flash: { success: "Wire has been canceled." }
   end
@@ -150,28 +153,7 @@ class WiseTransfersController < ApplicationController
   private
 
   def wise_transfer_params
-    keys = [:memo,
-            :amount,
-            :payment_for,
-            :recipient_name,
-            :recipient_email,
-            :account_number,
-            :institution_number,
-            :branch_number,
-            :recipient_country,
-            :currency,
-            :address_line1,
-            :address_line2,
-            :address_city,
-            :address_postal_code,
-            :address_state,
-            :wise_id,
-            :wise_recipient_id,
-            { file: [] }] + WiseTransfer.recipient_information_accessors
-
-    keys << :usd_amount if current_user.admin?
-
-    params.require(:wise_transfer).permit(keys)
+    params.require(:wise_transfer).permit(policy_for(record: WiseTransfer).permitted_attributes)
   end
 
   def set_wise_transfer

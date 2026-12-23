@@ -6,7 +6,7 @@ RSpec.describe Discord::HandleInteractionJob do
   include Rails.application.routes.url_helpers
 
   let(:discord_user_id) { "111111111111111111" }
-  let(:event) { create(:event, discord_guild_id: "222222222222222222", discord_channel_id: "333333333333333333") }
+  let_it_be(:event) { create(:event, discord_guild_id: "222222222222222222", discord_channel_id: "333333333333333333") }
 
   before do
     allow(Discord::Bot).to receive(:bot).and_return(instance_double(Discordrb::Bot, server: nil, user: nil))
@@ -65,15 +65,15 @@ RSpec.describe Discord::HandleInteractionJob do
   end
 
   describe "the attach receipt button" do
-    let(:stripe_card) { create(:stripe_card, :with_stripe_id, event:) }
+    let_it_be(:stripe_card) { create(:stripe_card, :with_stripe_id, event:) }
     # Specs run with PublicActivity disabled; the button finds its charge through the activity.
-    let(:raw_pending_stripe_transaction) { PublicActivity.with_tracking { create(:raw_pending_stripe_transaction, stripe_card:) } }
-    let(:item) { create(:canonical_pending_transaction, event:, amount_cents: -1000, raw_pending_stripe_transaction:).ledger_item }
+    # One charge for the group: the examples only open or refuse its modal.
+    let_it_be(:raw_pending_stripe_transaction) { PublicActivity.with_tracking { create(:raw_pending_stripe_transaction, stripe_card:) } }
+    let_it_be(:item) { create(:canonical_pending_transaction, event:, amount_cents: -1000, raw_pending_stripe_transaction:).ledger_item }
     let(:activity) { raw_pending_stripe_transaction.activities.find_by!(key: "raw_pending_stripe_transaction.create") }
     let(:discord_message) { Discord::Message.create!(discord_channel_id: event.discord_channel_id, discord_guild_id: event.discord_guild_id, discord_message_id: "444444444444444444", activity:) }
     let(:interaction) { { type: Discordrb::Interaction::TYPES[:component], data: { custom_id: "attach_receipt" }, message: { id: discord_message.discord_message_id } } }
 
-    before { item }
 
     it "opens a modal for the charge's ledger item" do
       user = create(:user, discord_id: discord_user_id)

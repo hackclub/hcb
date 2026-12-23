@@ -15,7 +15,7 @@ RSpec.describe "hcb_codes/_decline_reason" do
   # card — canceled ACH transfers, rejected checks, canceled disbursements — so
   # this partial has to survive `hcb_code.stripe_card` being nil.
   context "when the declined transaction isn't a card charge" do
-    let(:event) do
+    let_it_be(:event) do
       create(:event).tap { |event| create(:canonical_pending_transaction, amount_cents: 1000, event:, fronted: true) }
     end
     let(:ach_transfer) { create(:ach_transfer, event:) }
@@ -34,7 +34,7 @@ RSpec.describe "hcb_codes/_decline_reason" do
   # A card charge whose StripeCard row is missing locally (the Stripe card id on
   # the authorization doesn't resolve) hits the same nil.
   context "when the card charge has no local StripeCard record" do
-    let(:hcb_code) { create(:hcb_code, code_type: ::TransactionGroupingEngine::Calculate::HcbCode::STRIPE_CARD_CODE) }
+    let_it_be(:hcb_code) { create(:hcb_code, code_type: ::TransactionGroupingEngine::Calculate::HcbCode::STRIPE_CARD_CODE) }
 
     before do
       raw = create(:raw_pending_stripe_transaction)

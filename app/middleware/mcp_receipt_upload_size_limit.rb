@@ -9,6 +9,7 @@
 # Receipt's own size validation.
 class McpReceiptUploadSizeLimit
   PATH = "/mcp/receipts"
+  STAGED_PATH = "/mcp/receipts/staged"
 
   def initialize(app)
     @app = app
@@ -17,7 +18,8 @@ class McpReceiptUploadSizeLimit
   def call(env)
     request = Rack::Request.new(env)
 
-    if request.post? && self.class.upload_path?(request.path_info) && request.content_length.to_i > max_bytes
+    limit = max_bytes_for(request)
+    if limit && request.content_length.to_i > limit
       message = "The file is too large (the limit is #{Receipt::MAX_FILE_SIZE / 1.megabyte} MB)."
       return [413, { "content-type" => "application/json" }, [{ error: message }.to_json]]
     end
@@ -31,11 +33,19 @@ class McpReceiptUploadSizeLimit
     ActionDispatch::Journey::Router::Utils.normalize_path(path) == PATH
   end
 
+  def self.staged_upload_path?(path)
+    ActionDispatch::Journey::Router::Utils.normalize_path(path) == STAGED_PATH
+  end
+
   private
 
-  # Room for the multipart boundary and part headers around the file.
-  def max_bytes
-    Receipt::MAX_FILE_SIZE + 1.megabyte
+  def max_bytes_for(request)
+    if request.post? && self.class.upload_path?(request.path_info)
+      # Room for the multipart boundary and part headers around the file.
+      Receipt::MAX_FILE_SIZE + 1.megabyte
+    elsif request.put? && self.class.staged_upload_path?(request.path_info)
+      Receipt::MAX_FILE_SIZE
+    end
   end
 
 end

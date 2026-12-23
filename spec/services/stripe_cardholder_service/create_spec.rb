@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe StripeCardholderService::Create do
-  let(:event) { create(:event) }
+  let_it_be(:event) { create(:event) }
   let(:ip_address) { "127.0.0.1" }
 
   describe "#run" do

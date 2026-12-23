@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_16_120100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_23_045519) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -731,6 +731,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_120100) do
     t.string "name"
     t.datetime "pending_at", precision: nil
     t.datetime "rejected_at", precision: nil
+    t.bigint "repayment_split_id"
     t.bigint "requested_by_id"
     t.date "scheduled_on"
     t.boolean "should_charge_fee", default: false
@@ -745,6 +746,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_120100) do
     t.index ["destination_transaction_category_id"], name: "index_disbursements_on_destination_transaction_category_id"
     t.index ["event_id"], name: "index_disbursements_on_event_id"
     t.index ["fulfilled_by_id"], name: "index_disbursements_on_fulfilled_by_id"
+    t.index ["repayment_split_id"], name: "index_disbursements_on_repayment_split_id"
     t.index ["requested_by_id"], name: "index_disbursements_on_requested_by_id"
     t.index ["source_event_id"], name: "index_disbursements_on_source_event_id"
     t.index ["source_ledger_id"], name: "index_disbursements_on_source_ledger_id"
@@ -1652,6 +1654,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_120100) do
     t.index ["slug"], name: "index_invoices_on_slug", unique: true
     t.index ["sponsor_id"], name: "index_invoices_on_sponsor_id"
     t.index ["status"], name: "index_invoices_on_status"
+    t.index ["stripe_charge_id"], name: "index_invoices_on_stripe_charge_id"
     t.index ["stripe_invoice_id"], name: "index_invoices_on_stripe_invoice_id", unique: true
     t.index ["voided_by_id"], name: "index_invoices_on_voided_by_id"
   end
@@ -1740,10 +1743,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_120100) do
     t.string "entity_type"
     t.bigint "managing_event_id"
     t.string "name"
+    t.bigint "replaced_by_id"
+    t.bigint "tax_legal_entity_id"
     t.string "tin_hash"
     t.datetime "updated_at", null: false
     t.index ["managing_event_id"], name: "index_legal_entities_on_managing_event_id"
+    t.index ["replaced_by_id"], name: "index_legal_entities_on_replaced_by_id"
+    t.index ["tax_legal_entity_id"], name: "index_legal_entities_on_tax_legal_entity_id"
     t.index ["tin_hash"], name: "index_legal_entities_on_tin_hash"
+    t.check_constraint "replaced_by_id IS NULL OR replaced_by_id <> id", name: "legal_entities_replaced_by_not_self"
+    t.check_constraint "tax_legal_entity_id IS NULL OR managing_event_id IS NOT NULL", name: "legal_entities_tax_legal_entity_only_when_managed"
+    t.check_constraint "tax_legal_entity_id IS NULL OR tax_legal_entity_id <> id", name: "legal_entities_tax_legal_entity_not_self"
   end
 
   create_table "legal_entity_payout_methods", force: :cascade do |t|
@@ -1799,6 +1809,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_120100) do
 
   create_table "login_codes", force: :cascade do |t|
     t.text "code"
+    t.text "code_digest"
     t.datetime "created_at", null: false
     t.inet "ip_address"
     t.datetime "updated_at", null: false
@@ -2086,6 +2097,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_120100) do
     t.string "display_name", null: false
     t.string "email", null: false
     t.bigint "event_id", null: false
+    t.datetime "imported_at"
     t.bigint "legal_entity_id"
     t.datetime "updated_at", null: false
     t.index ["archived_at"], name: "index_payees_on_archived_at"
@@ -2427,6 +2439,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_120100) do
     t.text "extracted_card_last4_ciphertext"
     t.string "extracted_currency"
     t.datetime "extracted_date"
+    t.string "extracted_invoice_number"
     t.string "extracted_merchant_name"
     t.string "extracted_merchant_url"
     t.string "extracted_merchant_zip_code"
@@ -2596,6 +2609,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_120100) do
     t.index ["reviewer_id"], name: "index_reimbursement_reports_on_reviewer_id"
     t.index ["updated_at"], name: "index_reimbursement_reports_on_updated_at"
     t.index ["user_id"], name: "index_reimbursement_reports_on_user_id"
+  end
+
+  create_table "repayment_splits", force: :cascade do |t|
+    t.datetime "canceled_at"
+    t.datetime "created_at", null: false
+    t.bigint "original_disbursement_id", null: false
+    t.bigint "requested_by_id"
+    t.datetime "updated_at", null: false
+    t.index ["original_disbursement_id"], name: "index_repayment_splits_on_original_disbursement_id_active", unique: true, where: "(canceled_at IS NULL)"
+    t.index ["requested_by_id"], name: "index_repayment_splits_on_requested_by_id"
   end
 
   create_table "repayments", force: :cascade do |t|
@@ -3248,6 +3271,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_120100) do
   add_foreign_key "disbursements", "events", column: "source_event_id"
   add_foreign_key "disbursements", "ledgers", column: "destination_ledger_id"
   add_foreign_key "disbursements", "ledgers", column: "source_ledger_id"
+  add_foreign_key "disbursements", "repayment_splits"
   add_foreign_key "disbursements", "transaction_categories", column: "destination_transaction_category_id"
   add_foreign_key "disbursements", "transaction_categories", column: "source_transaction_category_id"
   add_foreign_key "disbursements", "users", column: "fulfilled_by_id"
@@ -3338,6 +3362,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_120100) do
   add_foreign_key "ledgers", "card_grants"
   add_foreign_key "ledgers", "events"
   add_foreign_key "ledgers", "legal_entities"
+  add_foreign_key "legal_entities", "legal_entities", column: "replaced_by_id"
+  add_foreign_key "legal_entities", "legal_entities", column: "tax_legal_entity_id"
   add_foreign_key "lob_addresses", "events"
   add_foreign_key "login_attempts", "logins"
   add_foreign_key "login_codes", "users"
@@ -3398,6 +3424,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_120100) do
   add_foreign_key "reimbursement_reports", "legal_entity_payout_methods", on_delete: :nullify
   add_foreign_key "reimbursement_reports", "users"
   add_foreign_key "reimbursement_reports", "users", column: "invited_by_id"
+  add_foreign_key "repayment_splits", "disbursements", column: "original_disbursement_id"
+  add_foreign_key "repayment_splits", "users", column: "requested_by_id"
   add_foreign_key "repayments", "disbursements"
   add_foreign_key "repayments", "ledger_items"
   add_foreign_key "repayments", "ledger_items", column: "repaying_ledger_item_id"

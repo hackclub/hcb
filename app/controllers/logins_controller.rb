@@ -124,7 +124,7 @@ class LoginsController < ApplicationController
     when "webauthn"
       ok = service.process_webauthn(
         raw_credential: params[:credential],
-        challenge: session[:webauthn_challenge]
+        challenge: session.delete(:webauthn_challenge)
       )
 
       unless ok

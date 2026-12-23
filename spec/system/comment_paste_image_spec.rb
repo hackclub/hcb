@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe "Pasting an image into a comment", type: :system do
-  let(:user) { create(:user, phone_number: "+18556254225") }
-  let(:event) { create(:event, :with_positive_balance) }
+  let_it_be(:user) { create(:user, phone_number: "+18556254225") }
+  let_it_be(:event) { create(:event, :with_positive_balance) }
   let(:hcb_code) { event.canonical_transactions.sole.local_hcb_code }
 
   # A 1x1 PNG
@@ -25,8 +25,11 @@ RSpec.describe "Pasting an image into a comment", type: :system do
     JS
   end
 
-  before do
+  before_all do
     create(:organizer_position_invite, :accepted, event:, user:)
+  end
+
+  before do
     sign_in(user)
     visit hcb_code_path(hcb_code)
   end
@@ -39,7 +42,7 @@ RSpec.describe "Pasting an image into a comment", type: :system do
     click_on "Add comment"
 
     expect(page).to have_link("📎 attachment")
-    comment = hcb_code.comments.sole
+    comment = hcb_code.reload.ledger_item.comments.sole
     expect(comment.content).to eq("Here's the screenshot")
     expect(comment.file.filename.to_s).to eq("image.png")
   end

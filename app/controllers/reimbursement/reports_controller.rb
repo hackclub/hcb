@@ -16,7 +16,7 @@ module Reimbursement
     def create
       @event = Event.find(report_params[:event_id])
       user = User.create_with(creation_method: :reimbursement_report).find_or_create_by!(email: report_params[:email])
-      @report = @event.reimbursement_reports.build(report_params.except(:email, :receipt_id, :value).merge(user:, inviter: organizer_signed_in? ? current_user : nil, currency: user.default_payout_method&.currency || "USD"))
+      @report = @event.reimbursement_reports.build(report_params.except(:email, :receipt_id, :value).merge(user:, inviter: allowed_to?(:record_as_inviter?, @event) ? current_user : nil, currency: user.default_payout_method&.currency || "USD"))
 
       authorize! @report
 
@@ -29,19 +29,21 @@ module Reimbursement
         @report.reviewer = reviewer
       end
 
+      if report_params[:receipt_id]
+        receipt = Receipt.find(report_params[:receipt_id])
+
+        authorize! receipt, to: :link?
+      end
+
       if @report.save
-        if report_params[:receipt_id]
-          receipt = Receipt.find(report_params[:receipt_id])
-
-          authorize! receipt, to: :link?
-
+        if receipt
           @expense = @report.expenses.create!(value: report_params[:value], memo: report_params[:report_name])
           receipt.update!(receiptable: @expense)
         end
         if current_user && user == current_user
           redirect_to @report
-        elsif admin_signed_in? || organizer_signed_in?
-          redirect_to event_reimbursements_path(@event), flash: { success: "Report successfully created." }
+        elsif allowed_to?(:return_to_org_reimbursements?, @event)
+          redirect_to event_reimbursements_path(@event), flash: { success: "Report created." }
         else
           # User not signed in (creating via public page)
           redirect_to finished_reimbursement_reports_path(@event)
@@ -88,7 +90,7 @@ module Reimbursement
       authorize! @report
       @commentable = @report
       @comments = @commentable.comments
-      @use_user_nav = @event.nil? || current_user == @user && !@event.users.include?(@user) && !auditor_signed_in?
+      @use_user_nav = @event.nil? || current_user == @user && !@event.users.include?(@user) && !allowed_to?(:view_org_nav_on_own_reports?, @event)
       @editing = params[:edit].to_i
 
     end
@@ -141,7 +143,7 @@ module Reimbursement
       begin
         @report.convert_report_currency!(new_currency)
 
-        flash[:success] = "Report successfully updated to #{new_currency}."
+        flash[:success] = "Report updated to #{new_currency}."
       rescue ActiveRecord::RecordInvalid => e
         flash[:error] = e.message
       end
@@ -175,9 +177,14 @@ module Reimbursement
     def convert_to_wise_transfer
       authorize! @report
 
+      if @report.payout_method_incomplete?
+        flash[:error] = @report.incomplete_payout_method_message
+        return redirect_to @report
+      end
+
       wise_transfer = @report.convert_to_wise_transfer!(as: current_user)
 
-      flash[:success] = "Report successfully converted to Wise transfer."
+      flash[:success] = "Report converted to Wise transfer."
       redirect_to wise_transfer_process_admin_path(wise_transfer)
     end
 
@@ -196,7 +203,7 @@ module Reimbursement
       authorize! @report, to: :change_event? if @report.event_id_changed?
 
       if @report.save
-        flash[:success] = "Report successfully updated."
+        flash[:success] = "Report updated."
         if @report.event_id_previously_changed?
           PaperTrail.request(whodunnit: nil) do
             @report.expenses.update(aasm_state: :pending)
@@ -228,7 +235,7 @@ module Reimbursement
     def submit
       authorize! @report
 
-      if @report.reviewer_selectable? && !OrganizerPosition.role_at_least?(current_user, @report.event, :manager) && !@report.reviewer.present? && (@report.assigned_reviewer_required? || params[:reviewer_id].present?)
+      if @report.reviewer_selectable? && !allowed_to?(:skip_choosing_reviewer?, @report) && !@report.reviewer.present? && (@report.assigned_reviewer_required? || params[:reviewer_id].present?)
         reviewer = User.find_by_public_id!(params[:reviewer_id])
         unless @report.eligible_reviewers.exists?(reviewer.id)
           flash[:error] = "The selected reviewer is not eligible for this report."
@@ -240,7 +247,7 @@ module Reimbursement
       begin
         @report.mark_submitted!
 
-        comment_params = params[:comment]&.permit(:content, :admin_only, :action)
+        comment_params = params[:comment]&.permit(:content)
 
         unless comment_params.nil? || comment_params[:content].blank? && comment_params[:file].blank?
           @comment = @report.comments.build(comment_params.merge(user: current_user))
@@ -278,41 +285,62 @@ module Reimbursement
       authorize! @report
       return unless enforce_sudo_mode
 
+      if @report.payout_method_incomplete?
+        flash[:error] = @report.incomplete_payout_method_message
+        return redirect_to @report
+      end
+
+      unless @report.may_mark_reimbursement_approved?
+        flash[:error] = "This report can't be approved. It must be waiting for HCB's review and have approved expenses that are within its maximum. Its organization must have enough money and not be frozen."
+        return redirect_to @report
+      end
+
+      # These set the conversion rate and add a fee, so on a USD report they'd change how much is paid out.
+      if @report.currency == "USD" && (params[:wise_total_without_fees] || params[:wise_total_including_fees])
+        flash[:error] = "This report is in USD, so it can't be approved with Wise totals."
+        return redirect_to @report
+      end
+
+      if params[:wise_total_without_fees] && params[:wise_total_including_fees]
+        wise_total_including_fees_cents = (params[:wise_total_including_fees].to_d * 100).round
+        wise_total_without_fees_cents = (params[:wise_total_without_fees].to_d * 100).round
+
+        unless wise_total_including_fees_cents >= wise_total_without_fees_cents
+          flash[:error] = "The total including fees must be greater than or equal to the total without fees."
+          return redirect_to @report
+        end
+
+        unless wise_total_including_fees_cents <= 50_000_00
+          flash[:error] = "The total including fees must be less than $50,000."
+          return redirect_to @report
+        end
+
+        unless ::Shared::AmpleBalance.ample_balance?(wise_total_including_fees_cents, @report.event)
+          flash[:error] = "This organization does not have sufficient funds to cover the transfer."
+          return redirect_to @report
+        end
+
+        if @report.maximum_amount_cents.present? && wise_total_including_fees_cents > @report.maximum_amount_cents
+          flash[:error] = "This amount is above the maximum amount set by the organizers."
+          return redirect_to @report
+        end
+      end
+
+      # An approval counts against the admin's transfer limit even if the report isn't approved afterwards, so this
+      # comes after the checks above.
+      #
       # For Wise, the amount stored on the report is not in USD. By using the passed in :wise_total_including_fees parameter,
       # we're able to track admin transfer amounts based on the amounts used in the reimbursement processing flow.
-      wise_amount_cents = (params[:wise_total_including_fees] * 100).to_i if @report.currency != "USD" && params[:wise_total_including_fees].present?
+      wise_amount_cents = (params[:wise_total_including_fees].to_d * 100).round if params[:wise_total_including_fees].present?
       ensure_admin_may_approve!(@report, amount_cents: wise_amount_cents || @report.amount_to_reimburse_cents)
 
       begin
         @report.with_lock do
-          if params[:wise_total_without_fees] && params[:wise_total_including_fees]
-            unless params[:wise_total_including_fees].to_f >= params[:wise_total_without_fees].to_f
-              flash[:error] = "The total including fees must be greater than or equal to the total without fees."
-              return redirect_to @report
-            end
-
-            unless params[:wise_total_including_fees].to_f <= 50_000.00
-              flash[:error] = "The total including fees must be less than $50,000."
-              return redirect_to @report
-            end
-
-            wise_total_including_fees_cents = params[:wise_total_including_fees].to_f * 100
-            wise_total_without_fees_cents = params[:wise_total_without_fees].to_f * 100
-
-            unless ::Shared::AmpleBalance.ample_balance?(wise_total_including_fees_cents.to_i, @report.event)
-              flash[:error] = "This organization does not have sufficient funds to cover the transfer."
-              return redirect_to @report
-            end
-
-            if @report.maximum_amount_cents.present? && wise_total_including_fees_cents.to_i > @report.maximum_amount_cents
-              flash[:error] = "This amount is above the maximum amount set by the organizers."
-              return redirect_to @report
-            end
-
-            conversion_rate = (wise_total_without_fees_cents / @report.amount_to_reimburse_cents).round(10)
+          if wise_total_including_fees_cents
+            conversion_rate = (wise_total_without_fees_cents.to_d / @report.amount_to_reimburse_cents).round(10)
             @report.update(conversion_rate:)
             approved_amount_usd_cents = @report.expenses.approved.sum { |expense| (expense.amount_cents * expense.conversion_rate).floor }
-            fee_expense_value = (wise_total_including_fees_cents - approved_amount_usd_cents.to_f) / 100
+            fee_expense_value = (wise_total_including_fees_cents - approved_amount_usd_cents).to_d / 100
 
             @report.expenses.create!(
               value: fee_expense_value,
@@ -337,6 +365,11 @@ module Reimbursement
 
     def admin_send_wise_transfer
       authorize! @report
+
+      if @report.payout_method_incomplete?
+        flash[:error] = @report.incomplete_payout_method_message
+        return redirect_to @report
+      end
 
       clearinghouse = Event.find_by(id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING)
       payout_holding = @report.payout_holding
@@ -474,12 +507,12 @@ module Reimbursement
 
       authorize! @report
 
-      comment_params = params.require(:comment).permit(:content, :admin_only, :action)
+      comment_params = params.require(:comment).permit(:content)
 
       if comment_params[:content].blank? && comment_params[:file].blank?
         flash[:success] = "We've sent this report back to #{@report.user.name} and marked it as a draft."
       else
-        @comment = @report.comments.build(comment_params.merge(user: current_user))
+        @comment = @report.comments.build(comment_params.merge(user: current_user, action: :changes_requested))
 
         if @comment.save
           flash[:success] = "We've notified #{@report.user.name} of your requested changes."
@@ -505,7 +538,7 @@ module Reimbursement
 
       @report.destroy
 
-      if organizer_signed_in? && @event
+      if @event && allowed_to?(:return_to_org_reimbursements?, @event)
         redirect_to event_reimbursements_path(@event)
       else
         redirect_to my_reimbursements_path
