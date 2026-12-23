@@ -12,6 +12,10 @@
 #  updated_at             :datetime         not null
 #  invoice_transaction_id :string
 #
+# Indexes
+#
+#  idx_on_invoice_transaction_id_3117af9ef1  (invoice_transaction_id) UNIQUE
+#
 class RawPendingInvoiceTransaction < ApplicationRecord
   monetize :amount_cents
 

@@ -12,6 +12,10 @@
 #  updated_at           :datetime         not null
 #  check_transaction_id :string
 #
+# Indexes
+#
+#  idx_on_check_transaction_id_ddf1f0faae  (check_transaction_id) UNIQUE
+#
 class RawPendingOutgoingCheckTransaction < ApplicationRecord
   monetize :amount_cents
 

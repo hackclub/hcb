@@ -12,6 +12,10 @@
 #  updated_at              :datetime         not null
 #  donation_transaction_id :string
 #
+# Indexes
+#
+#  idx_on_donation_transaction_id_0c62cf90c0  (donation_transaction_id) UNIQUE
+#
 class RawPendingDonationTransaction < ApplicationRecord
   monetize :amount_cents
 

@@ -12,6 +12,10 @@
 #  updated_at              :datetime         not null
 #  bank_fee_transaction_id :string
 #
+# Indexes
+#
+#  idx_on_bank_fee_transaction_id_8b36ec0f8e  (bank_fee_transaction_id) UNIQUE
+#
 class RawPendingBankFeeTransaction < ApplicationRecord
   monetize :amount_cents
 

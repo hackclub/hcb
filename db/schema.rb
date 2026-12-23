@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_19_120200) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_23_044227) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -2300,6 +2300,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_120200) do
     t.date "date_posted"
     t.string "state"
     t.datetime "updated_at", null: false
+    t.index ["bank_fee_transaction_id"], name: "idx_on_bank_fee_transaction_id_8b36ec0f8e", unique: true
   end
 
   create_table "raw_pending_column_transactions", force: :cascade do |t|
@@ -2321,6 +2322,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_120200) do
     t.string "donation_transaction_id"
     t.string "state"
     t.datetime "updated_at", null: false
+    t.index ["donation_transaction_id"], name: "idx_on_donation_transaction_id_0c62cf90c0", unique: true
   end
 
   create_table "raw_pending_fee_revenue_transactions", force: :cascade do |t|
@@ -2349,6 +2351,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_120200) do
     t.string "invoice_transaction_id"
     t.string "state"
     t.datetime "updated_at", null: false
+    t.index ["invoice_transaction_id"], name: "idx_on_invoice_transaction_id_3117af9ef1", unique: true
   end
 
   create_table "raw_pending_outgoing_ach_transactions", force: :cascade do |t|
@@ -2358,6 +2361,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_120200) do
     t.date "date_posted"
     t.string "state"
     t.datetime "updated_at", null: false
+    t.index ["ach_transaction_id"], name: "idx_on_ach_transaction_id_92ff5654a8", unique: true
   end
 
   create_table "raw_pending_outgoing_check_transactions", force: :cascade do |t|
@@ -2367,6 +2371,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_120200) do
     t.date "date_posted"
     t.string "state"
     t.datetime "updated_at", null: false
+    t.index ["check_transaction_id"], name: "idx_on_check_transaction_id_ddf1f0faae", unique: true
   end
 
   create_table "raw_pending_outgoing_disbursement_transactions", force: :cascade do |t|

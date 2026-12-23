@@ -12,6 +12,10 @@
 #  updated_at         :datetime         not null
 #  ach_transaction_id :text
 #
+# Indexes
+#
+#  idx_on_ach_transaction_id_92ff5654a8  (ach_transaction_id) UNIQUE
+#
 class RawPendingOutgoingAchTransaction < ApplicationRecord
   monetize :amount_cents
   belongs_to :ach_transfer, foreign_key: :ach_transaction_id
