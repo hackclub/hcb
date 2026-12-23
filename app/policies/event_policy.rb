@@ -54,7 +54,7 @@ class EventPolicy < ApplicationPolicy
   # Memos from the org's other transactions, suggested when renaming one.
   alias_rule :view_memo_suggestions?, to: :admin_or_member?
 
-  def permit_merchant? = admin_or_member?
+  def permit_merchant? = admin_or_manager?
 
   def update? = admin_or_manager?
   alias_rule :remove_header_image?, :remove_background_image?, :remove_logo?, :enable_feature?,
