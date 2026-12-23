@@ -264,7 +264,7 @@ html[data-dark='true'] .admin-app :not(pre) > code {
 }
 
 .user-menu-trigger--nudge {
-  border-radius: 0.5rem;
+  border-radius: var(--radius-md);
   outline: 2px solid rgba(map-get($palette, primary), 0.4);
   outline-offset: 2px;
 

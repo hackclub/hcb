@@ -50,7 +50,7 @@
     width: auto;
     min-height: 0;
     padding: 2px 4px;
-    border-radius: 4px;
+    border-radius: var(--radius-md);
   }
   .range-slider--field input {
     width: 72px;
