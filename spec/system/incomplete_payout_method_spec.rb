@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe "Incomplete payout method", type: :system do
-  let_it_be(:user) { create(:user, full_name: "Fiona Hackworth") }
-  let_it_be(:event) { create(:event) }
+  let(:user) { create(:user, full_name: "Fiona Hackworth") }
+  let(:event) { create(:event) }
   # Wise methods added before the date of birth was required don't have one
   let!(:payout_method) do
     user.personal_legal_entity.payout_methods.create!(default: true, details: create(:wise_transfer_payout_method_details)).tap do |payout_method|

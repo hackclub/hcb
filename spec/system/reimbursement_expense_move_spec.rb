@@ -6,11 +6,11 @@ require "rails_helper"
 # picked. The organization picker is a combobox, whose hidden field has to tell
 # the herb state about the pick.
 RSpec.describe "Moving a reimbursement expense", type: :system do
-  let_it_be(:user) { create(:user) }
-  let_it_be(:report_event) { create(:event, name: "Report Org", organizers: [user]) }
-  let_it_be(:member_event) { create(:event, name: "Member Org", organizers: [user]) }
-  let_it_be(:report) { create(:reimbursement_report, user:, event: report_event) }
-  let_it_be(:expense) { create(:reimbursement_expense, report:, memo: "Pizza") }
+  let(:user) { create(:user) }
+  let(:report_event) { create(:event, name: "Report Org", organizers: [user]) }
+  let!(:member_event) { create(:event, name: "Member Org", organizers: [user]) }
+  let(:report) { create(:reimbursement_report, user:, event: report_event) }
+  let!(:expense) { create(:reimbursement_expense, report:, memo: "Pizza") }
 
   before { sign_in(user) }
 

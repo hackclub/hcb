@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe "Email and phone changes in the activity feed", type: :system do
-  let_it_be(:user) { create(:user, full_name: "Jane Doe", email: "jane@old.example") }
-  let_it_be(:admin) { create(:user, :make_admin, full_name: "Admin Person") }
+  let(:user) { create(:user, full_name: "Jane Doe", email: "jane@old.example") }
+  let(:admin) { create(:user, :make_admin, full_name: "Admin Person") }
 
   # PublicActivity's switch is thread-local, and the app server runs in
   # another thread, so `with_tracking` alone wouldn't reach the requests.

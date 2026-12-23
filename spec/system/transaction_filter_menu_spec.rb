@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe "Transaction filter menu", type: :system do
-  let_it_be(:user) { create(:user, phone_number: "+18556254225") }
-  let_it_be(:event) { create(:event, :with_positive_balance) }
+  let(:user) { create(:user, phone_number: "+18556254225") }
+  let(:event) { create(:event, :with_positive_balance) }
 
   def open_filter_menu
     find("button[aria-label='Add filter']").click
@@ -13,12 +13,10 @@ RSpec.describe "Transaction filter menu", type: :system do
     expect(page).to have_css(".menu__content", style: { transform: "matrix(1, 0, 0, 1, 0, 0)" })
   end
 
-  before_all do
+  before do
     create(:canonical_event_mapping, event:, canonical_transaction: create(:canonical_transaction, amount_cents: 1_000, memo: "SMALL COFFEE"))
     create(:organizer_position_invite, :accepted, event:, user:)
-  end
 
-  before do
     sign_in(user)
     visit event_transactions_path(event)
     click_on "No thanks, bring me straight to HCB"

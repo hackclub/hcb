@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "Application project info page", type: :system do
-  let_it_be(:user) { create(:user) }
+  let(:user) { create(:user) }
 
   before do
     # The apply layout loads intlTelInput from a CDN, which the url_whitelist blocks.

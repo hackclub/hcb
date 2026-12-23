@@ -4,14 +4,11 @@ require "rails_helper"
 
 # The date range picker in a filter menu (inline mode)
 RSpec.describe "Date range filter", type: :system do
-  let_it_be(:user) { create(:user) }
-  let_it_be(:event) { create(:event) }
-
-  before_all do
-    create(:organizer_position, user:, event:, first_time: false)
-  end
+  let(:user) { create(:user) }
+  let(:event) { create(:event) }
 
   before do
+    create(:organizer_position, user:, event:, first_time: false)
     sign_in(user)
     # A search shows the filters even with nothing to list
     visit event_reimbursements_path(event, q: "lunch")

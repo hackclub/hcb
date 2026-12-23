@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "Collapsing the admin sidebar", type: :system do
-  let_it_be(:user) { create(:user, :make_admin) }
+  let(:user) { create(:user, :make_admin) }
   let(:main) { find("main.admin-app") }
 
   before do

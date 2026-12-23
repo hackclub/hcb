@@ -3,16 +3,13 @@
 require "rails_helper"
 
 RSpec.describe "Copy to clipboard", type: :system do
-  let_it_be(:user) { create(:user, phone_number: "+18556254225") }
+  let(:user) { create(:user, phone_number: "+18556254225") }
   let(:copy_button) { find("button[aria-label='Copy number']") }
 
   def copied_texts = evaluate_script("window.copiedTexts")
 
-  before_all do
-    create(:event, organizers: [user])
-  end
-
   before do
+    create(:event, organizers: [user])
     sign_in(user)
     visit my_reimbursements_path
     # Headless Chrome can't read the clipboard back, so record what the page writes to it

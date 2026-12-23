@@ -3,15 +3,12 @@
 require "rails_helper"
 
 RSpec.describe "Wise transfer USD quote", type: :system do
-  let_it_be(:user) { create(:user) }
-  let_it_be(:event) { create(:event) }
+  let(:user) { create(:user) }
+  let(:event) { create(:event) }
   let(:placeholder) { "Enter an amount & currency to get an estimate in USD" }
 
-  before_all do
-    create(:organizer_position, user:, event:)
-  end
-
   before do
+    create(:organizer_position, user:, event:)
     # The amount field is disabled when the event has no balance.
     allow_any_instance_of(Event).to receive(:balance).and_return(1_000_00)
 

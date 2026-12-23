@@ -5,7 +5,7 @@ require "rails_helper"
 # Runs under the default Cuprite driver (js_errors: true), so it fails if any
 # page on the admin layout throws while loading its JavaScript.
 RSpec.describe "Admin layout", type: :system do
-  let_it_be(:admin) { create(:user, :make_admin) }
+  let(:admin) { create(:user, :make_admin) }
 
   before do
     sign_in(admin)

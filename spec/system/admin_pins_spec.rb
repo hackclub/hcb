@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "Pinning admin pages to the admin homepage", type: :system do
-  let_it_be(:user) { create(:user, :make_auditor) }
+  let(:user) { create(:user, :make_auditor) }
 
   let(:pinned_section) { find("main section[data-admin-pins-target=pinnedSection]", visible: :all) }
   let(:pinned_grid) { "turbo-frame#admin_pinned_cards .admin-pinned-grid" }

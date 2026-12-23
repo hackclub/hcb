@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe "Mentioning someone in a comment from a popover", type: :system do
-  let_it_be(:user) { create(:user, full_name: "Orpheus Dino", phone_number: "+18556254225") }
-  let_it_be(:event) { create(:event, :with_positive_balance) }
+  let(:user) { create(:user, full_name: "Orpheus Dino", phone_number: "+18556254225") }
+  let(:event) { create(:event, :with_positive_balance) }
   let(:popover) { "#shared_popover" }
   let(:suggestion) { "#{popover} text-expander .mention-suggestion" }
 
@@ -14,7 +14,7 @@ RSpec.describe "Mentioning someone in a comment from a popover", type: :system d
     find("#{popover} text-expander textarea").send_keys("Hi @orph")
   end
 
-  before_all do
+  before do
     create(:organizer_position_invite, :accepted, event:, user:)
     event.organizer_positions.find_by!(user:).update!(first_time: false)
   end

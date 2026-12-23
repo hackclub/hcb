@@ -3,17 +3,14 @@
 require "rails_helper"
 
 RSpec.describe "Stripe card activities", type: :system do
-  let_it_be(:cardholder) { create(:user, full_name: "Casey Cardholder") }
-  let_it_be(:manager) { create(:user, full_name: "Morgan Manager") }
-  let_it_be(:event) { create(:event, name: "Hack The Seas") }
+  let(:cardholder) { create(:user, full_name: "Casey Cardholder") }
+  let(:manager) { create(:user, full_name: "Morgan Manager") }
+  let(:event) { create(:event, name: "Hack The Seas") }
 
-  before_all do
+  before do
     create(:user, id: User::SYSTEM_USER_ID, email: User::SYSTEM_USER_EMAIL, full_name: "Hack Club")
     create(:organizer_position, event:, user: cardholder, role: :member)
     create(:organizer_position, event:, user: manager, role: :manager)
-  end
-
-  before do
     allow(StripeService::Issuing::Card).to receive(:update)
   end
 
