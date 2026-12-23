@@ -76,11 +76,28 @@ module Column
     end
 
     def handle_ach_outgoing_transfer_returned
-      AchTransfer.find_by(column_id: @object[:id])&.mark_failed!(reason: @object[:return_details].pick(:description)&.gsub(/\(trace #: \d+\)\Z/, "")&.strip)
+      reason = @object[:return_details]&.pick(:description)&.gsub(/\(trace #: \d+\)\Z/, "")&.strip
+
+      if (ach_transfer = AchTransfer.find_by(column_id: @object[:id]))
+        ach_transfer.mark_failed!(reason:)
+      else
+        report_failed_sweep("was returned (#{reason.presence || "no reason given"})")
+      end
     end
 
     def handle_ach_outgoing_transfer_canceled
-      AchTransfer.find_by(column_id: @object[:id])&.mark_failed!(reason: "Transfer canceled by sender")
+      if (ach_transfer = AchTransfer.find_by(column_id: @object[:id]))
+        ach_transfer.mark_failed!(reason: "Transfer canceled by sender")
+      else
+        report_failed_sweep("was canceled")
+      end
+    end
+
+    # Sweeps aren't stored as AchTransfers, so nothing else would notice.
+    def report_failed_sweep(outcome)
+      return unless SweepJob.sweep?(@object)
+
+      Rails.error.unexpected "Column::SweepJob transfer #{@object[:id]} (#{ApplicationController.helpers.render_money(@object[:amount])} #{@object[:type]}) #{outcome}"
     end
 
     def handle_swift_outgoing_transfer_returned
