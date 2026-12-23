@@ -46,7 +46,10 @@ class WiresController < ApplicationController
 
     authorize! @wire
 
-    if @wire.amount_cents > SudoModeHandler::THRESHOLD_CENTS
+    # The threshold is in USD. If we can't get an exchange rate, require sudo mode.
+    above_sudo_threshold = Rails.error.handle(fallback: -> { true }) { @wire.usd_amount_cents > SudoModeHandler::THRESHOLD_CENTS }
+
+    if above_sudo_threshold
       return unless enforce_sudo_mode # rubocop:disable Style/SoleNestedConditional
     end
 

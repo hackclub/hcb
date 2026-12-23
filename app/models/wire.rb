@@ -206,7 +206,9 @@ class Wire < ApplicationRecord
   def usd_amount_cents
     return -1 * local_hcb_code.amount_cents unless local_hcb_code.nil? || local_hcb_code.no_transactions?
 
-    MoneyService.convert_to_usd(amount_cents, currency)
+    # Creating a wire reads this several times, and each conversion fetches exchange rates.
+    @converted_usd_amount_cents ||= {}
+    @converted_usd_amount_cents[[amount_cents, currency]] ||= MoneyService.convert_to_usd(amount_cents, currency)
   end
 
   # Batch version of #usd_amount_cents (keep in sync). Returns { wire_id => cents }.

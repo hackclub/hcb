@@ -117,6 +117,51 @@ RSpec.describe WiresController do
       expect(wire.memo).to eq("Test Wire")
       expect(wire.amount_cents).to eq(500_01)
     end
+
+    context "with a foreign currency and no sudo mode" do
+      let(:user) { create(:user) }
+      let(:event) { create(:event, :with_positive_balance) }
+
+      before do
+        Flipper.enable(:sudo_mode_2015_07_21, user)
+        create(:organizer_position, user:, event:)
+        create_session(user, verified: true)
+        travel(3.hours)
+        stub_request(:get, "https://api.column.com/institutions/NOSCCATT")
+          .to_return_json(status: 200, body: { country_code: "CA" })
+      end
+
+      def create_wire(**attributes)
+        post(:create, params: { event_id: event.friendly_id, wire: { **wire_params, **attributes } })
+      end
+
+      it "requires sudo mode when the amount is worth more than the threshold in USD" do
+        create_wire(amount: "499.99", currency: "GBP") # about $673
+
+        expect(response).to have_http_status(:unauthorized)
+        expect(response.body).to include("Confirm Access")
+        expect(event.wires).to be_empty
+      end
+
+      it "doesn't require sudo mode when the amount is worth less than the threshold in USD, and converts it once" do
+        Flipper.enable(:exempt_from_wire_minimum, event)
+        expect(MoneyService).to receive(:convert_to_usd).with(600_00, "AUD").once.and_call_original
+
+        create_wire(amount: "600", currency: "AUD") # about $400
+
+        expect(event.wires.sole.amount_cents).to eq(600_00)
+        expect(response).to redirect_to(hcb_code_path(event.wires.sole.local_hcb_code))
+      end
+
+      it "requires sudo mode when the exchange rate can't be fetched" do
+        allow(MoneyService).to receive(:convert_to_usd).and_raise(Faraday::ConnectionFailed, "down")
+
+        create_wire(amount: "10", currency: "GBP")
+
+        expect(response).to have_http_status(:unauthorized)
+        expect(event.wires).to be_empty
+      end
+    end
   end
 
   describe "send_wire" do
