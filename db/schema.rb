@@ -2843,6 +2843,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045519) do
     t.string "tin_type"
     t.boolean "tin_verified", default: false, null: false
     t.datetime "updated_at", null: false
+    t.index ["external_id"], name: "index_tax_forms_unique_live_taxbandits_external_id", unique: true, where: "(((external_service)::text = 'taxbandits'::text) AND ((aasm_state)::text <> 'discarded'::text) AND (deleted_at IS NULL))"
     t.index ["legal_entity_id"], name: "index_tax_forms_on_legal_entity_id"
     t.index ["tin_hash"], name: "index_tax_forms_on_tin_hash"
     t.index ["tin_hash"], name: "index_tax_forms_unique_live_tax1099_tin_hash", unique: true, where: "(((source)::text = 'tax1099'::text) AND ((aasm_state)::text <> 'discarded'::text) AND (deleted_at IS NULL))"
