@@ -62,7 +62,11 @@ module DisbursementService
 
       validate_transfer_type!
 
-      @source_event.with_lock do
+      # Saving the transfer (or, before this, a card grant) makes Postgres take a
+      # FOR KEY SHARE lock on the organizations it references. A plain FOR UPDATE
+      # conflicts with that, so opposite transfers would deadlock. This mode
+      # doesn't, and still makes transfers from one organization take turns.
+      @source_event.with_lock("FOR NO KEY UPDATE") do
         ensure_ample_balance!
 
         ActiveRecord::Base.transaction do

@@ -373,6 +373,17 @@ RSpec.describe RepaymentService::Split do
     end
   end
 
+  # A plain FOR UPDATE would deadlock with a transfer being made between the
+  # two organizations (see DisbursementService::Create).
+  it "locks both organizations in id order, in a mode that doesn't block foreign key checks" do
+    locks = []
+    callback = ->(*, payload) { locks << payload[:sql] if payload[:sql].match?(/FROM "events".* FOR /) }
+    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { split }
+
+    expect(locks.first).to end_with(%(ORDER BY "events"."id" ASC FOR NO KEY UPDATE))
+    expect(locks).to all(end_with("FOR NO KEY UPDATE"))
+  end
+
   it "asks to try again when it loses a deadlock to another transfer" do
     allow(Repayment::Split).to receive(:create!).and_raise(ActiveRecord::Deadlocked)
 
