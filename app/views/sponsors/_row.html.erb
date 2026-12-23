@@ -1,0 +1,26 @@
+<%# locals: (sponsor:, invoice_count:, invoiced_total:, last_invoiced_at:) %>
+
+<%# Replaced after a save in the contact's popover (see sponsors/frame) %>
+<tr class="clickable" id="<%= dom_id(sponsor, :row) %>">
+  <td>
+    <strong><%= sponsor.name %></strong>
+    <span class="block text-sm muted"><%= sponsor.contact_email %></span>
+  </td>
+  <td><%= invoice_count %></td>
+  <td>
+    <% if last_invoiced_at %>
+      <%= format_date last_invoiced_at %>
+    <% else %>
+      <span class="muted">Never</span>
+    <% end %>
+  </td>
+  <td style="text-align: right;">
+    <%= render_money invoiced_total %>
+    <%= link_to "", sponsor_path(sponsor), class: "stretched-link", "aria-label": "View #{sponsor.name}", data: sponsor_popover_data(sponsor) %>
+  </td>
+  <td style="text-align: right;">
+    <% if allowed_to?(:edit?, sponsor) %>
+      <%= link_to "Edit", edit_sponsor_path(sponsor), class: "btn btn-small bg-info pointer-events-auto", data: sponsor_popover_data(sponsor, edit: true) %>
+    <% end %>
+  </td>
+</tr>

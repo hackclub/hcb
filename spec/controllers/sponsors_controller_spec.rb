@@ -111,6 +111,18 @@ describe SponsorsController do
       expect(response.body).to include("United States")
       expect(response.body).to include("Silver Sponsorship")
     end
+
+    it "renders just the popover's frame, with the contact's totals" do
+      create(:invoice, sponsor:, event:, item_amount: 200_00, item_description: "Silver Sponsorship", due_date: 30.days.from_now)
+      request.headers["Turbo-Frame"] = "sponsor_#{sponsor.id}"
+
+      get :show, params: { id: sponsor.friendly_id, frame: true }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include(%(<turbo-frame id="sponsor_#{sponsor.id}"))
+      expect(response.body).to include("200.00")
+      expect(response.body).to include("Silver Sponsorship")
+    end
   end
 
   describe "edit" do
@@ -118,6 +130,15 @@ describe SponsorsController do
       get :edit, params: { id: sponsor.friendly_id }
 
       expect(response).to have_http_status(:ok)
+    end
+
+    it "renders the form in the popover's frame" do
+      request.headers["Turbo-Frame"] = "sponsor_#{sponsor.id}"
+
+      get :edit, params: { id: sponsor.friendly_id, frame: true }
+
+      expect(response.body).to include(%(<turbo-frame id="sponsor_#{sponsor.id}"))
+      expect(response.body).to include(%(data-turbo-frame="sponsor_#{sponsor.id}"))
     end
   end
 
@@ -127,6 +148,27 @@ describe SponsorsController do
 
       expect(response).to redirect_to(sponsor_path(sponsor))
       expect(sponsor.reload.address_country).to eq("CA")
+    end
+
+    context "from the popover" do
+      before { request.headers["Turbo-Frame"] = "sponsor_#{sponsor.id}" }
+
+      it "renders the contact's details, refreshing its row behind the popover" do
+        patch :update, params: { id: sponsor.friendly_id, frame: true, sponsor: { name: "Hooli" } }
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include(%(target="row_sponsor_#{sponsor.id}"))
+        expect(response.body).to include("Contact updated.")
+        expect(sponsor.reload.name).to eq("Hooli")
+      end
+
+      it "re-renders the form when the contact is invalid" do
+        patch :update, params: { id: sponsor.friendly_id, frame: true, sponsor: { name: "" } }
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.body).to include(%(data-turbo-frame="sponsor_#{sponsor.id}"))
+        expect(response.body).to include("Name can&#39;t be blank")
+      end
     end
   end
 
