@@ -1260,6 +1260,52 @@ RSpec.describe Reimbursement::ReportsController do
     end
   end
 
+  describe "#admin_approve for a USD report" do
+    let(:admin) { create(:user, :make_admin) }
+    let(:report) do
+      creator = create(:user)
+      payout_method = creator.personal_legal_entity.payout_methods.create!(default: true, details: create(:ach_transfer_payout_method_details))
+      event = create(:event, :with_positive_balance)
+      create(:reimbursement_report, user: creator, event:, aasm_state: :reimbursement_requested, legal_entity_payout_method: payout_method, currency: "USD").tap do |report|
+        report.expenses.create!(value: 10.00, memo: "Stickers", aasm_state: :approved)
+      end
+    end
+    let!(:limit) { create(:governance_admin_transfer_limit, user: admin, amount_cents: 100_00) }
+
+    before do
+      create(:event, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING)
+      create_session(admin, verified: true)
+    end
+
+    it "pays out the approved expenses and counts them against the admin's transfer limit" do
+      post(:admin_approve, params: { report_id: report.id })
+
+      expect(flash[:error]).to be_nil
+      expect(report.reload).to be_reimbursed
+      expect(report.payout_holding.amount_cents).to eq(10_00)
+      expect(limit.approval_attempts.sole.attempted_amount_cents).to eq(10_00)
+    end
+
+    {
+      "both Wise totals"                 => { wise_total_without_fees: "12.00", wise_total_including_fees: "13.00" },
+      "blank Wise totals"                => { wise_total_without_fees: "", wise_total_including_fees: "" },
+      "only the Wise total with fees"    => { wise_total_including_fees: "13.00" },
+      "only the Wise total without fees" => { wise_total_without_fees: "12.00" },
+    }.each do |description, totals|
+      it "refuses #{description} without using the admin's limit" do
+        post(:admin_approve, params: { report_id: report.id, **totals })
+
+        expect(response).to redirect_to(reimbursement_report_path(report))
+        expect(flash[:error]).to eq("This report is in USD, so it can't be approved with Wise totals.")
+        expect(report.reload).to be_reimbursement_requested
+        expect(report.conversion_rate).to eq(1.0)
+        expect(report.expenses.where(type: "Reimbursement::Expense::Fee")).to be_empty
+        expect(report.payout_holding).to be_nil
+        expect(limit.approval_attempts).to be_empty
+      end
+    end
+  end
+
   describe "#destroy" do
     it "lets an external contributor delete their own draft report" do
       user = create(:user)
