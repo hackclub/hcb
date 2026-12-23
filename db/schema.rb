@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_19_120200) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_23_045541) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1330,6 +1330,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_120200) do
     t.string "last_name"
     t.datetime "suspended_at", precision: nil
     t.datetime "updated_at", precision: nil, null: false
+    t.index ["address"], name: "index_g_suite_accounts_on_address"
     t.index ["creator_id"], name: "index_g_suite_accounts_on_creator_id"
     t.index ["g_suite_id"], name: "index_g_suite_accounts_on_g_suite_id"
   end
@@ -1339,6 +1340,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_120200) do
     t.datetime "created_at", null: false
     t.bigint "g_suite_account_id", null: false
     t.datetime "updated_at", null: false
+    t.index ["address"], name: "index_g_suite_aliases_on_address"
     t.index ["g_suite_account_id"], name: "index_g_suite_aliases_on_g_suite_account_id"
   end
 
@@ -1370,6 +1372,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_120200) do
     t.datetime "updated_at", precision: nil, null: false
     t.text "verification_key"
     t.index ["created_by_id"], name: "index_g_suites_on_created_by_id"
+    t.index ["domain"], name: "index_g_suites_on_domain"
     t.index ["event_id"], name: "index_g_suites_on_event_id"
   end
 
