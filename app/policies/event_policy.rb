@@ -26,6 +26,8 @@ class EventPolicy < ApplicationPolicy
   # updates, and quick actions.
   alias_rule :view_as_team?, :link_to_team_pages?, :subscribe_to_updates?, to: :auditor_or_reader?
   alias_rule :view_quick_actions?, to: :admin_or_member?
+  # Rejected transfers and card grants in the homepage's recent activity.
+  alias_rule :view_rejected_transfers?, to: :auditor_or_reader?
 
   def toggle_hidden? = staff?(:write)
   def new? = staff?(:write)

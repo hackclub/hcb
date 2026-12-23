@@ -132,7 +132,9 @@ class EventsController < ApplicationController
   def recent_activity
     authorize! @event
 
-    @activities = PublicActivity::Activity.for_event(@event).order(created_at: :desc).preloaded_for_feed.first(7)
+    activities = PublicActivity::Activity.for_event(@event)
+    activities = activities.without_rejected_disbursements unless allowed_to?(:view_rejected_transfers?, @event)
+    @activities = activities.order(created_at: :desc).preloaded_for_feed.first(7)
 
     render partial: "events/home/recent_activity", locals: { merchants: @merchants, categories: @categories, event: @event }
   end

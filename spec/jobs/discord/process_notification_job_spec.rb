@@ -88,4 +88,33 @@ RSpec.describe Discord::ProcessNotificationJob do
 
     expect(sent_messages).to be_empty
   end
+
+  context "with a transfer from another organization" do
+    let(:event) { create(:event, name: "Hack The Seas", is_public: false, discord_guild_id: "222222222222222222", discord_channel_id: "333333333333333333") }
+    let(:disbursement) { PublicActivity.with_tracking { create(:disbursement, source_event:, event:, amount: 12_34) } }
+    let(:activity) { disbursement.activities.find_by!(key: "disbursement.create") }
+
+    # An admin, as db/seeds.rb makes them.
+    before { create(:user, :make_admin, id: User::SYSTEM_USER_ID, email: User::SYSTEM_USER_EMAIL) }
+
+    context "that is private" do
+      let(:source_event) { create(:event, name: "Quiet Org", is_public: false) }
+
+      it "links only the channel's own organization" do
+        described_class.perform_now(activity.id)
+
+        expect(embed[:description]).to include("transferred $12.34 from Quiet Org to [Hack The Seas](https://hcb.hackclub.com/#{event.slug})")
+      end
+    end
+
+    context "that is transparent" do
+      let(:source_event) { create(:event, name: "Open Org", is_public: true) }
+
+      it "links both organizations" do
+        described_class.perform_now(activity.id)
+
+        expect(embed[:description]).to include("from [Open Org](https://hcb.hackclub.com/#{source_event.slug}) to [Hack The Seas](https://hcb.hackclub.com/#{event.slug})")
+      end
+    end
+  end
 end

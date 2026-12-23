@@ -32,6 +32,12 @@ class PublicActivity::Activity
       .or(where(recipient_type: "Event", recipient_id: event.id))
   }
 
+  # Drops every activity about a rejected transfer or card grant, including the
+  # one from when it was created. The public ledger doesn't show them either.
+  scope :without_rejected_disbursements, -> {
+    where.not(trackable_type: "Disbursement", trackable_id: Disbursement.rejected.select(:id))
+  }
+
   scope :before, ->(time) {
     where(created_at: ..time)
   }
