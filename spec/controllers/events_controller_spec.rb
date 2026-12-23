@@ -2536,7 +2536,9 @@ RSpec.describe EventsController do
 
       links = Nokogiri::HTML5(response.body).css("turbo-frame#users_filter a")
       expect(links.map { |link| link.text.strip }).to eq(["Aaron Author", "Olive Organizer"])
-      expect(links.first["href"]).to eq(event_ledger_path(event, direction: "expenses", page: 1, user: author.friendly_id))
+      href = URI(links.first["href"])
+      expect(href.path).to eq(event_ledger_path(event))
+      expect(JSON.parse(Rack::Utils.parse_query(href.query)["query"])).to eq({ "$and" => [{ "author" => { "$eq" => author.slug } }, { "amount_cents" => { "$lt" => 0 } }] })
       expect(links.first["class"]).to include("menu__action--active")
       expect(links.last["class"]).not_to include("menu__action--active")
       expect(response.headers["Cache-Control"]).to eq("max-age=300, private")
