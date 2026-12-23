@@ -47,6 +47,7 @@ class PaypalTransfer < ApplicationRecord
   has_one :canonical_pending_transaction
   has_one :reimbursement_payout_holding, class_name: "Reimbursement::PayoutHolding", inverse_of: :paypal_transfer, required: false
   has_one :employee_payment, class_name: "Employee::Payment", as: :payout
+  has_one :payment_attempt, class_name: "Payment::Attempt", as: :payout
 
   monetize :amount_cents, as: "amount"
 

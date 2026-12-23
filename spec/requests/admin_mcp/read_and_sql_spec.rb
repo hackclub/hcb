@@ -97,10 +97,15 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     expect(detail.fetch("comments").pluck("id")).to eq([comment.id])
     expect(detail.fetch("_hidden_fields").fetch("account_number")).to include("_hidden" => true, "reason" => "sensitive_data_requires_approval")
     expect(detail).not_to have_key("account_number")
+    expect(detail).to include("hcb_code" => transfer.hcb_code, "ledger_item" => a_hash_including("id" => transfer.ledger_item.id), "receipts" => [])
+    expect(detail.dig("history", "pending_transactions")).to include(a_hash_including("amount_cents" => -transfer.amount))
 
     organization = run_tool("get_record", record_type: "event", id: event.id)
     expect(organization).to include("pending_transfer_count" => 1, "recent_transactions_total_count" => 1)
     expect(organization.fetch("recent_transactions").sole).to include("record_type" => "canonical_transaction", "amount_cents" => 100_000)
+    expect(organization).to include("money_in_cents" => 100_000, "money_out_cents" => transfer.amount, "transactions_past_year_count" => 2)
+    expect(organization.fetch("pending_transfers")).to include(a_hash_including("linked_object_type" => "AchTransfer"))
+    expect(organization.dig("_hidden_fields", "bank_details")).to include("_hidden" => true)
     canonical = event.canonical_transactions.sole
     transaction = run_tool("get_record", record_type: "canonical_transaction", id: canonical.id)
     expect(transaction.dig("event", "recent_activity").sole).to include("date" => canonical.date.iso8601, "amount_cents" => 100_000)
@@ -174,7 +179,12 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     expect(run_tool("get_record", record_type: "receipt", id: receipt_id)).to include(
       "suggested_memo" => "Soldering supplies", "_untrusted_content_fields" => include("suggested_memo")
     )
-    expect(run_tool("get_record", record_type: "check", id: check_id)).to include("payee_name" => "Workshop supplier", "payment_for" => "Workshop materials", "event" => nil)
+    expect(run_tool("get_record", record_type: "check", id: check_id)).to include(
+      "payee_name" => "Workshop supplier", "payment_for" => "Workshop materials", "event" => nil,
+      "hcb_code" => Check.find(check_id).hcb_code, "ledger_item" => nil, "receipts" => [],
+      "history" => { "pending_transactions" => [], "versions" => [] },
+      "paper_check" => a_hash_including("recipient_name" => "Workshop supplier", "status" => "Scheduled")
+    )
 
     connection.update!(scoped_records: { contract_ids: [contract.id] })
     expect(run_tool("get_record", record_type: "contract", id: contract.id)).to include("id" => contract.id)
@@ -219,6 +229,7 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
       "website_url" => application.website_url, "political_involvement" => true, "political_description" => application.political_description,
       "previously_applied" => false, "planning_duration" => "Six months", "affiliations" => [affiliation.to_s],
       "referrer" => "Another team", "referral_code" => "clubs",
+      "airtable_synced_at" => nil, "airtable_sync_status" => "Not synced", "contract_status" => nil,
       "_untrusted_content_fields" => include("website_url", "political_description", "planning_duration", "affiliations", "referrer", "referral_code")
     )
     blank = create(:event_application)
@@ -421,6 +432,30 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     expect(joined.fetch("_untrusted_content_columns")).to contain_exactly("tag_name", "group_name", "referral_name")
     safe = run_tool("query_sql", sql: "WITH sample(total) AS (SELECT COUNT(name)::text FROM events) SELECT total FROM sample")
     expect(safe.fetch("_untrusted_content_columns")).to be_empty
+  end
+
+  it "tracks content through derived tables, positional aliases and qualified joins" do
+    data = run_tool("query_sql", sql: <<~SQL)
+      WITH sample AS (
+        SELECT sub.org_label, other.org_label AS constant
+        FROM (SELECT upper(name) FROM events) sub(org_label)
+        CROSS JOIN (SELECT 'static'::text) other(org_label)
+      )
+      SELECT sample.*, constant AS name FROM sample
+    SQL
+    expect(data).to include("columns" => %w[org_label constant name], "_untrusted_content_columns" => ["org_label"])
+  end
+
+  it "extracts and filters curated JSONB version history in SQL" do
+    data = run_tool("query_sql", sql: <<~SQL)
+      SELECT object_changes -> 'name' ->> 1 AS new_name
+      FROM versions
+      WHERE jsonb_typeof(object_changes -> 'name') = 'array'
+        AND object_changes ->> 'api_key' IS NULL
+        AND id = 0
+    SQL
+    expect(data).to include("columns" => ["new_name"], "rows" => [], "_untrusted_content_columns" => ["new_name"])
+    expect(tool("query_sql", sql: "SELECT public.jsonb_typeof(object_changes) FROM versions")).to include("isError" => true)
   end
 
   it "supports correlated scalar subqueries and labels untrusted scalar results" do

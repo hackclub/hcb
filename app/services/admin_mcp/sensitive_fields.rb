@@ -36,7 +36,7 @@ module AdminMcp
     end
 
     def hidden_fields(record, context:)
-      rules(record).each_key.with_object({}) do |field, fields|
+      fields = rules(record).each_key.with_object({}) do |field, fields|
         next if Redactor.credential_field?(field)
         next if record.is_a?(CardGrant) && field == "billing_address" && value(record, field).blank?
 
@@ -44,6 +44,11 @@ module AdminMcp
         tax_identifier = record.is_a?(Tax::Form) && TIN_FIELDS.include?(field)
         fields[field] = Redactor.redact_sensitive(record:, field:, value: allowed && !tax_identifier ? value(record, field) : true, user_can_see: allowed)
       end
+      if record.is_a?(Event)
+        reason = context.authz.allowed_to?(:account_number?, record) ? "available_in_dashboard_only" : "not_authorized"
+        fields["bank_details"] = { "_hidden" => true, "reason" => reason }
+      end
+      fields
     end
 
     def value(record, field)

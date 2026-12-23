@@ -69,23 +69,44 @@ module AdminMcp
       target = target.commentable if target.is_a?(Comment)
       return unless live_state_visible?(target, context)
 
-      if target.is_a?(Ledger::Item)
+      case target
+      when OrganizerPosition
+        {
+          record_type: "organizer_position", id: target.id, url: event_team_path(target.event), name: target.user.name,
+          status: target.deleted? ? "removed" : target.role,
+        }
+      when GSuite
+        { record_type: "workspace", id: target.id, url: g_suite_path(target), name: target.domain, status: target.aasm_state }
+      when CheckDeposit
+        {
+          record_type: "check_deposit", id: target.id, url: admin_check_deposit_path(target.id), status: target.increase_status,
+          amount_cents: target.amount_cents,
+        }
+      when Ledger::Item
         {
           record_type: "ledger_item", id: target.id, url: ledger_item_path(target),
           comments: RecordSerializer.comments(target, context:),
           tags: RecordSerializer.tags(target, context:),
         }
-      elsif Records::TYPES.values.any? { |model, *| target.is_a?(model) }
-        detail = RecordSerializer.serialize_detail(target, context:)
-        detail[:tags] = RecordSerializer.tags(target, context:) unless detail.key?(:tags)
-        detail
-      elsif target.is_a?(HcbCode) && target.ledger_item
-        live_state(target.ledger_item)
+      when HcbCode
+        live_state(target.ledger_item) if target.ledger_item
+      else
+        if Records::TYPES.values.any? { |model, *| target.is_a?(model) }
+          detail = RecordSerializer.serialize_detail(target, context:)
+          detail[:tags] = RecordSerializer.tags(target, context:) unless detail.key?(:tags)
+          detail
+        end
       end
     end
 
     def live_state_visible?(target, context)
-      context.authz.allowed_to?(target.is_a?(IncreaseCheck) ? :view_processing_tools? : :show?, target)
+      case target
+      when Contract then Records.readable?(target, context:)
+      when OrganizerPosition then Records.readable?(target.event, context:)
+      when IncreaseCheck then context.authz.allowed_to?(:view_processing_tools?, target)
+      when PaypalTransfer then context.staff_read? && Records.readable?(target.event, context:)
+      else context.authz.allowed_to?(:show?, target)
+      end
     end
 
     def live_organizations(item, target, requested, references)
@@ -95,7 +116,8 @@ module AdminMcp
                  { "Source organization" => target, "Destination organization" => destination }
                when "approve_disbursement"
                  { "Source organization" => target.source_event, "Destination organization" => target.event }
-               when "approve_ach_transfer", "reject_ach_transfer", "send_wire"
+               when "approve_ach_transfer", "reject_ach_transfer", "send_wire", "reject_wire", "approve_workspace",
+                    "submit_check_deposit", "reject_check_deposit", "remove_user_from_organization"
                  { "Source organization" => target.event }
                else {}
                end

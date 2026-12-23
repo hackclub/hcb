@@ -57,9 +57,9 @@ module AdminMcp
       RawStmt Node String Integer Float Boolean A_Const A_Star Alias BoolExpr BooleanTest CaseExpr CaseWhen
       CoalesceExpr JoinExpr List NullTest RangeSubselect ResTarget RowExpr SQLValueFunction WithClause CommonTableExpr
     ].freeze
-    FUNCTIONS = %w[abs avg count date_part date_trunc extract greatest least lower max min now nullif round sum upper].freeze
-    NON_TEXT_AGGREGATES = %w[avg count sum].freeze
-    OPERATORS = %w[= <> != < <= > >= + - * / % ~~ !~~ ~~* !~~*].freeze
+    FUNCTIONS = %w[abs avg count date_part date_trunc extract greatest jsonb_typeof least lower max min now nullif round sum upper].freeze
+    NON_CONTENT_FUNCTIONS = %w[avg count jsonb_typeof sum].freeze
+    OPERATORS = %w[= <> != < <= > >= + - * / % ~~ !~~ ~~* !~~* -> ->>].freeze
     SAFE_TYPES = %w[bool date float4 float8 int2 int4 int8 numeric text timestamp timestamptz varchar].freeze
 
     module_function
@@ -94,54 +94,122 @@ module AdminMcp
     end
 
     def untrusted_content_columns(parsed, result, keep)
-      targets = {}
-      cte_columns = parsed.tree.stmts.first.stmt.select_stmt.with_clause&.ctes&.map do |entry|
-        entry.common_table_expr.aliascolnames.map { |name| name.string.sval }
-      end || []
-      aggregate_paths = Set.new
-      dependencies = Hash.new { |hash, key| hash[key] = [] }
-      parsed.walk! do |_parent, _field, node, location|
-        index = location.rindex(:target_list)
-        next unless index
-
-        target = location.take(index + 3)
-        targets[target] = node if node.is_a?(PgQuery::ResTarget) && location == target
-        if node.is_a?(PgQuery::FuncCall) && NON_TEXT_AGGREGATES.include?(builtin_name(node.funcname))
-          aggregate_paths << location
-        elsif node.is_a?(PgQuery::ColumnRef) && !location.drop(target.length).include?(:subselect) &&
-              aggregate_paths.none? { |path| location.take(path.length) == path }
-          location.each_index do |position|
-            next unless location[position] == :target_list
-
-            dependencies[location.take(position + 3)] << node.fields.last.string&.sval
-          end
-        end
-      end
-      labels = UNTRUSTED_COLUMNS.to_set
-      loop do
-        size = labels.size
-        targets.each do |path, target|
-          next unless dependencies[path].any? { |name| labels.include?(name) }
-
-          labels.add(target.name) if target.name.present?
-          cte_index = path.index(:ctes)
-          if cte_index && path[(cte_index + 3)...-3].all? { |part| %i[ctequery select_stmt larg rarg].include?(part) }
-            column_alias = cte_columns.dig(path[cte_index + 1], path[-2])
-            labels.add(column_alias) if column_alias
-          end
-        end
-        break if size == labels.size
-      end
-
-      projections = targets.reject { |path, _target| path.include?(:from_clause) || path.include?(:with_clause) || path.count(:target_list) > 1 }
-      output_positions = unless projections.values.any? { |target| target.val.column_ref&.fields&.last&.a_star }
-                           projections.filter_map { |path, _target| path[-2] if dependencies[path].any? { |name| labels.include?(name) } }.to_set
-                         end
+      output = select_columns(parsed.tree.stmts.first.stmt.select_stmt, {}, [])
       keep.filter_map do |index|
-        name = result.columns.fetch(index)
-        untrusted = output_positions ? output_positions.include?(index) : labels.include?(name)
-        name if untrusted && %i[string text citext].include?(result.column_types[index]&.type)
+        result.columns.fetch(index) if output.size != result.columns.size || output.fetch(index).last
       end.uniq
+    end
+
+    def select_columns(select, ctes, outer_scopes)
+      if select.with_clause
+        ctes = ctes.dup
+        select.with_clause.ctes.each do |entry|
+          cte = entry.common_table_expr
+          ctes[cte.ctename] = alias_columns(select_columns(cte.ctequery.select_stmt, ctes, []), cte.aliascolnames)
+        end
+      end
+
+      if select.larg
+        left = select_columns(select.larg, ctes, outer_scopes)
+        right = select_columns(select.rarg, ctes, outer_scopes)
+        return left.zip(right).map { |(name, untrusted), other| [name, untrusted || other&.last] }
+      end
+
+      scope = { columns: [], relations: {} }
+      select.from_clause.each do |source|
+        relation = from_columns(source, ctes, [scope, *outer_scopes])
+        scope[:columns].concat(relation[:columns])
+        scope[:relations].merge!(relation[:relations])
+      end
+      scopes = [scope, *outer_scopes]
+      select.target_list.flat_map do |entry|
+        target = entry.res_target
+        fields = target.val.column_ref&.fields
+        if fields&.last&.a_star
+          fields.size == 1 ? scope[:columns] : scope[:relations].fetch(fields.first.string.sval)
+        else
+          [[target.name.presence || expression_name(target.val), untrusted_expression?(target.val, ctes, scopes)]]
+        end
+      end
+    end
+
+    def from_columns(source, ctes, scopes)
+      case source.node
+      when :range_var
+        table = source.range_var
+        columns = ctes.fetch(table.relname) do
+          schema.fetch(table.relname).map do |name|
+            [name, UNTRUSTED_COLUMNS.include?(name) || (table.relname == "versions" && name == "object_changes")]
+          end
+        end
+        columns = alias_columns(columns, table.alias.colnames) if table.alias
+        { columns:, relations: { table.alias&.aliasname || table.relname => columns } }
+      when :range_subselect
+        subquery = source.range_subselect
+        columns = select_columns(subquery.subquery.select_stmt, ctes, subquery.lateral ? scopes : scopes.drop(1))
+        columns = alias_columns(columns, subquery.alias.colnames) if subquery.alias
+        { columns:, relations: subquery.alias ? { subquery.alias.aliasname => columns } : {} }
+      when :join_expr
+        join = source.join_expr
+        left = from_columns(join.larg, ctes, scopes)
+        right = from_columns(join.rarg, ctes, [left, *scopes])
+        columns = left[:columns] + right[:columns]
+        using = if join.is_natural
+                  left[:columns].map(&:first) & right[:columns].map(&:first)
+                else
+                  join.using_clause.map { |entry| entry.string.sval }
+                end
+        merged = using.map { |name| [name, columns.any? { |column, untrusted| column == name && untrusted }] }
+        columns = merged + columns.reject { |name, _| using.include?(name) }
+        if join.alias
+          columns = alias_columns(columns, join.alias.colnames)
+          { columns:, relations: { join.alias.aliasname => columns } }
+        else
+          relations = left[:relations].merge(right[:relations])
+          relations[join.join_using_alias.aliasname] = merged if join.join_using_alias
+          { columns:, relations: }
+        end
+      else
+        { columns: [], relations: {} }
+      end
+    end
+
+    def alias_columns(columns, aliases)
+      columns.each_with_index.map { |(name, untrusted), index| [aliases[index]&.string&.sval || name, untrusted] }
+    end
+
+    def expression_name(node)
+      case node.node
+      when :column_ref then node.column_ref.fields.last.string&.sval
+      when :func_call then node.func_call.funcname.last.string.sval
+      when :type_cast then expression_name(node.type_cast.arg)
+      else nil
+      end
+    end
+
+    def untrusted_expression?(expression, ctes, scopes)
+      case expression
+      when PgQuery::ColumnRef
+        qualifier, name = expression.fields.map { |field| field.string&.sval }.last(2).then { |names| names.size == 1 ? [nil, names.first] : names }
+        scopes.each do |scope|
+          columns = qualifier ? scope[:relations][qualifier] : scope[:columns]
+          matches = columns&.select { |column, _| column == name }
+          return matches.any?(&:last) if matches.present?
+          return true if qualifier && columns
+        end
+        true
+      when PgQuery::SubLink
+        select_columns(expression.subselect.select_stmt, ctes, scopes).any?(&:last)
+      when PgQuery::FuncCall
+        !NON_CONTENT_FUNCTIONS.include?(builtin_name(expression.funcname)) &&
+          expression.args.any? { |argument| untrusted_expression?(argument, ctes, scopes) }
+      when Google::Protobuf::RepeatedField
+        expression.any? { |value| untrusted_expression?(value, ctes, scopes) }
+      else
+        expression.class.respond_to?(:descriptor) && expression.class.descriptor.any? do |field|
+          field.type == :message && untrusted_expression?(field.get(expression), ctes, scopes)
+        end
+      end
     end
 
     def validate_nodes!(parsed)

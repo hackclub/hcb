@@ -66,7 +66,9 @@
         <% if item.error_message %>
           <p><%= item.error_message %></p>
         <% end %>
-        <% if item.result["outcome"] == "deferred_external_provider" %>
+        <% if item.result["provider_mode"] == "demo_adapter" %>
+          <p>Demo simulation only. No external provider was contacted.</p>
+        <% elsif item.result["outcome"] == "deferred_external_provider" %>
           <p>Recorded in this environment; no external provider operation was performed.</p>
         <% end %>
         <% if item.action_name == "update_event_public_message" %>

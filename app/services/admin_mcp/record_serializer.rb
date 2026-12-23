@@ -8,6 +8,7 @@ module AdminMcp
       website_url political_description planning_duration affiliations referrer referral_code unspent_funds_policy
       comments tags organizers organizations event source_event destination_event transfer_history recent_transactions recent_activity
       creator requested_by fulfilled_by processor recipient sender reviewer author collected_by approval_attempts
+      ledger_item pending_transfers history receipts paper_check
     ].freeze
 
     module_function
@@ -72,12 +73,12 @@ module AdminMcp
       when User then user_detail(record, context:)
       when Disbursement then disbursement_detail(record, context:)
       when AchTransfer
-        {
+        transfer_history(record, context:).merge(
           event: event_activity(record.event, context:), creator: visible_summary(record.creator, context:),
           bank_name: (record.bank_name if context.authz.allowed_to?(:view_recipient_details?, record)), recipient_email: record.recipient_email,
           sent_at: record.created_at, processor: visible_summary(record.processor, context:),
-          approval_attempts: approval_attempts(record, context:), comments: comments(record, context:),
-        }
+          approval_attempts: approval_attempts(record, context:), comments: comments(record, context:)
+        )
       when CanonicalTransaction
         code = record.ledger_item || record.local_hcb_code
         {
@@ -113,7 +114,15 @@ module AdminMcp
           comments: comments(code, context:), tags: tags(code, context:),
         }
       when Check, IncreaseCheck
-        { event: event_activity(record.event, context:), creator: visible_summary(record.try(:creator) || record.try(:user), context:), payment_for: record.payment_for }
+        transfer_history(record, context:).merge(
+          event: event_activity(record.event, context:), creator: visible_summary(record.try(:creator) || record.try(:user), context:),
+          payment_for: record.payment_for,
+          paper_check: {
+            check_number: record.check_number&.to_s, date: record.try(:send_date) || record.created_at,
+            recipient_name: record.is_a?(Check) ? record.lob_address&.name : record.recipient_name,
+            amount_cents: record.amount, memo: record.memo, status: record.is_a?(Check) ? record.status_text : record.state_text,
+          }
+        )
       when Invoice, Event::Application, Receipt, Contract, Tax::Form
         actor = record.try(:creator) || record.try(:user)
         fields = { event: visible_summary(Records.event_for(record), context:), creator: visible_summary(actor, context:) }
@@ -125,12 +134,56 @@ module AdminMcp
                         website_url: record.website_url, political_involvement: record.political_description.present?,
                         political_description: record.political_description, previously_applied: record.previously_applied,
                         planning_duration: record.planning_duration, affiliations: record.affiliations.map(&:to_s), referrer: record.referrer)
-          fields[:referral_code] = record.referral_code if context.authz.allowed_to?(:view_admin_tools?, :staff)
+          if context.authz.allowed_to?(:view_admin_tools?, :staff)
+            fields.merge!(referral_code: record.referral_code, airtable_synced_at: record.airtable_synced_at,
+                          airtable_sync_status: record.airtable_synced_at? ? "Synced" : "Not synced", contract_status: contract_status(record.contract))
+          end
         when Receipt then fields.merge!(suggested_memo: record.suggested_memo)
         when Contract then fields.merge!(comments: comments(record, context:))
         end
         fields
       end
+    end
+
+    def contract_status(contract)
+      return unless contract
+      return "Signed by all parties" if contract.signed?
+
+      parties = contract.parties.not_hcb
+      return "Ready for HCB signature" if parties.all?(&:signed?)
+
+      "Waiting on #{parties.pending.map(&:role).to_sentence}"
+    end
+
+    def transfer_history(record, context:)
+      code = HcbCode.find_by(hcb_code: record.hcb_code)
+      item = record.ledger_item || code&.ledger_item
+      item = nil unless item && context.authz.allowed_to?(:show?, item)
+      code = nil unless code && context.authz.allowed_to?(:show?, code)
+      pending = item&.canonical_pending_transactions || code&.canonical_pending_transactions
+      receipts = item&.receipts || code&.receipts
+      {
+        hcb_code: record.hcb_code, ledger_item: (ledger_summary(item, context:) if item),
+        history: {
+          pending_transactions: (pending&.reorder(date: :desc, id: :desc)&.limit(10) || []).map do |transaction|
+            {
+              id: transaction.id, date: transaction.date, memo: transaction.smart_memo, amount_cents: transaction.amount_cents,
+              settled: transaction.settled?, declined: transaction.declined?,
+            }
+          end,
+          versions: context.staff_read? ? version_history(record) : [],
+        },
+        receipts: (receipts&.reorder(created_at: :desc, id: :desc)&.limit(10) || []).filter_map { |receipt| visible_summary(receipt, context:) },
+        receipt_required: item&.receipt_required?, receipt_count: item&.receipt_count,
+      }
+    end
+
+    def ledger_summary(item, context:)
+      routes = Rails.application.routes.url_helpers
+      {
+        record_type: "ledger_item", id: item.id, url: context.dashboard_url(routes.ledger_item_path(item)), status: item.status,
+        date: item.datetime.to_date, memo: item.memo, amount_cents: item.amount_cents, linked_object_type: item.linked_object_type,
+      }
     end
 
     def event_detail(event, context:)
@@ -151,13 +204,24 @@ module AdminMcp
                    else
                      []
                    end
+      pending_transfers = Ledger::Query.new(SetLedgerFilters::VISIBLE).execute(ledgers: [event.ledger])
+                                       .where(status: :pending, linked_object_type: %w[AchTransfer Wire Check IncreaseCheck CheckDeposit])
+                                       .limit(10).filter_map do |item|
+        ledger_summary(item, context:) if context.authz.allowed_to?(:show?, item)
+      end
+      flow = if context.authz.allowed_to?(:view_income_and_expenses?, event)
+               BreakdownEngine::MoneyFlow.new(event).run.slice(:money_in_cents, :money_out_cents)
+             else
+               {}
+             end
       financial_counts.merge(
         organizers:, recent_transactions: activity.first(10).map { |record| serialize_summary(record, context:) },
         recent_activity: activity.first(5).map { |record| serialize_summary(record, context:) },
         recent_transactions_total_count: activity.size, tags: tags(event, context:), comments: comments(event, context:),
         balance_history_summary: balance_history(event, context:),
-        change_history: (version_history(event) if context.authz.allowed_to?(:audit_log?, event))
-      )
+        change_history: (version_history(event) if context.authz.allowed_to?(:audit_log?, event)),
+        pending_transfers:, transactions_past_year_count: BreakdownEngine::Heatmap.new(event).run.fetch(:transactions_count)
+      ).merge(flow)
     end
 
     def user_detail(user, context:)

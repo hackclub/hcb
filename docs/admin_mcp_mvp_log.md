@@ -273,6 +273,33 @@ The second independent Iteration 5 report against `df0ad69ea` graded R2, R3, R5,
 - Propagated untrusted labels through explicit CTE column lists and recognized PostgreSQL `citext` names (such as event group names) without requiring a cast. The tags table exposes `label`, not `name`.
 - **Local verification:** 279 Admin MCP, customer MCP and related OAuth examples passed, along with RuboCop, Herb, ERB lint and Zeitwerk. This covers the reported dashboard discrepancies, not a complete audit of every record page.
 
+### Iteration 6D — Approval context and locally executable actions
+
+The complete independent Iteration 5 grade against `df0ad69ea` was **25/32 at A**. R1, R4, content labeling, A6, L2 and L3 were B; A1 was C. All other requirements and all four core jobs were A; the separate Blazer-questions grade was B.
+
+- Fixed approval review for organization membership removals and contract comments. Workspace and check-deposit approval cards now link to the live records and show status, organization balance and the deposit amount where applicable. Grant freeze and unfreeze explain what happens to the issued card.
+- Added approval-gated wire rejection (unsent wires only), inbound check rejection (awaiting manual submission only), and revenue fee waiver and reinstatement. The demo includes a Workspace and a manual check deposit with a pending ledger entry. The existing pending wire is usable for rejection.
+- Added a synthetic provider adapter for the seeded card and grant freeze/unfreeze, wire send, donation refund, Workspace approval, and check deposit submission. It runs only in local development/test with placeholder or absent credentials and matches synthetic fixture identifiers; it doesn't use provider APIs. Results and audit rows carry `provider_mode: "demo_adapter"` and `provider_sync: "skipped_placeholder_credentials"`. The approval page labels those results as simulations. Other unavailable provider operations still defer, including Stripe-linked invoices. Unlinked invoices use the 6A path.
+- Added account lock/unlock using HCB's account workflow and Workspace account-limit editing. The rest of the requested action inventory remains open.
+
+### Iteration 6E — History SQL and dashboard reads
+
+- The jobs, clients and logs graders pinned to `ee4aee38c` gave W1, W2, L1–L4 and all four core jobs A. Blazer questions remained B because curated JSONB history could not be filtered in SQL. The reads grader gave R2–R8 A, with R1 and content labeling B.
+- Allow PostgreSQL's JSON extraction operators and `jsonb_typeof` over the existing curated history projection. Resolve content labels through scoped SQL output columns, including derived tables, qualified references, stars, joins, scalar queries, and CTE aliases.
+- Include application contract and Airtable sync status for staff; ACH and check ledger links, pending history, receipt state and check display fields; and organization pending transfers, money flow, heatmap count and a dashboard-only bank-details marker. Use the same dashboard computations or explicit field projections. Do not serialize all database attributes by default: key-name filtering does not enforce field-level policy and cannot classify arbitrary stored payloads. This covers the reported gaps, not blanket dashboard field parity. The suggested opt-in batch detail view was not implemented.
+
+### Iteration 6F — Complete the requested dashboard action inventory
+
+- Added 16 approval-only actions, with target and parameter validation, live review facts, and audited outcomes:
+  - Cards and grants: `create_card_grant`, `activate_card_grant`, `cancel_card_grant`, `top_up_card_grant`, `withdraw_card_grant`, and `cancel_card`.
+  - User safety: `override_phone_verification` sets or clears the card-issuance exception; it does not change sign-in.
+  - Outbound checks: `create_check`, `approve_check`, and `stop_check_payment`. Creation requires an existing check recipient on that organization; it does not store new address data in the approval request.
+  - Reimbursements and transfers: `retry_reimbursement_payout`, `reverse_reimbursement_payout`, `send_real_time_ach`, `send_wise_transfer`, and `send_paypal_transfer`. Wise records a manual transfer's actual amount and references; PayPal records manual confirmation. Neither sends money through a provider API.
+  - Google Workspace: `verify_workspace`.
+- Use HCB's dashboard policies, services and transitions for non-demo records. In the local seed, provider-backed results are labeled simulations. The nightly payout run skips the two isolated synthetic reimbursement fixtures so a demo retry cannot generate a real disbursement, even if local provider credentials are subsequently configured.
+- For local grading, use the supply lab's saved check recipient, the pending grant, and the distinct Workspace domain ending in `-verify.example.org`. Bypass card phone verification for the synthetic owner before activating the grant. The seeded Wise transfer starts approved; supply synthetic numeric transfer and UUID-shaped recipient references. Set `confirmed_manually_sent: false` on the demo PayPal target; non-demo records require true. Seed is repeatable, not a reset of already exercised actions.
+- The combined 6D–6F commit includes the A6 review fixes, local demo transitions, final action inventory, curated JSONB history, scoped SQL content labels, and reported dashboard read fields. It does not include blanket dashboard field parity, batch reads, or a live-provider regrade.
+
 ## How to Run & Test
 
 From the repository root with the usual HCB local services and dependencies running:
@@ -326,4 +353,4 @@ unset HCB_ADMIN_MCP_TOKEN
 
 For an approval smoke test, set `{"add_internal_comment":"require_approval"}` in the connection's action permissions before requesting an internal comment on a local event. Open the returned `approval_url` while signed in, inspect the claim and the live record, approve or reject, and use `get_request_status` to see the outcome. Avoid live financial operations when testing this MVP.
 
-For a provider-free ACH approval, use the demo transfer whose payment purpose is `Admin MCP Demo scheduled vendor bill`: approval transitions it to scheduled, not sent. For `void_invoice` and `mark_invoice_paid`, use separate open invoices from the demo sponsor: `Admin MCP Demo workshop sponsorship` and `Admin MCP Demo workshop reimbursement sponsorship`. These invoices have no Stripe invoice ID. Use placeholders for Stripe and Column in local grading: the other demo provider targets (cards, donations and wires) are not real provider transactions and should defer. To check POST framing, use the same JSON-RPC curl request with `Accept: text/event-stream` only; the response is one SSE `message` frame containing the JSON-RPC payload.
+For a provider-free ACH approval, use the demo transfer whose payment purpose is `Admin MCP Demo scheduled vendor bill`: approval transitions it to scheduled, not sent. For `void_invoice` and `mark_invoice_paid`, use separate open invoices from the demo sponsor: `Admin MCP Demo workshop sponsorship` and `Admin MCP Demo workshop reimbursement sponsorship`. These invoices have no Stripe invoice ID. Use placeholders for Stripe, Column and Google verification in local grading. The demo-specific results are simulations, not confirmations from a live or sandbox provider. To check POST framing, use the same JSON-RPC curl request with `Accept: text/event-stream` only; the response is one SSE `message` frame containing the JSON-RPC payload.

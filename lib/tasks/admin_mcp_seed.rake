@@ -30,6 +30,7 @@ namespace :admin_mcp do
         [slug, event]
       end
       source, destination, alternate = events.values
+      source.plan.mark_inactive!(Event::Plan::Internal.sti_name) unless source.plan.card_grants_enabled?
       now = Time.current.change(usec: 0)
       events.each_value do |event|
         3.times do |index|
@@ -164,6 +165,9 @@ namespace :admin_mcp do
                  stripe_id: card_id, stripe_cardholder_id: cardholder_id, event_id: source.id, stripe_status: "active",
                  initially_activated: true, last4: "0000", name: "#{prefix} #{kind} card",
                }]).rows.sole.sole)
+        if card.stripe_brand.nil?
+          card.update_columns(card_type: :virtual, stripe_brand: "Visa", stripe_exp_month: "12", stripe_exp_year: "2099")
+        end
         grant.update_columns(stripe_card_id: card.id) if kind == "grant" && grant.stripe_card_id.nil?
       end
 
@@ -192,6 +196,62 @@ namespace :admin_mcp do
                         bic_code: "DEMOCA00", account_number: "000000000", address_line1: "123 Example Avenue",
                         address_city: "Toronto", address_state: "ON", address_postal_code: "M5V 1A1", recipient_information: {})
         wire.save!(validate: false)
+      end
+
+      GSuite.find_or_create_by!(event: source, domain: "admin-mcp-demo.example.org")
+      GSuite.find_or_create_by!(event: source, domain: "admin-mcp-demo-verify.example.org") do |workspace|
+        workspace.aasm_state = "configuring"
+        workspace.verification_key = "admin-mcp-demo"
+      end
+      unless CheckDeposit.exists?(event: source, created_by: owner, amount_cents: 5425)
+        deposit_attributes = { event_id: source.id, created_by_id: owner.id, amount_cents: 5425, increase_status: "manual_submission_required" }
+        deposit_id = CheckDeposit.insert_all!([deposit_attributes]).rows.sole.sole
+        deposit = CheckDeposit.find(deposit_id)
+        deposit.create_canonical_pending_transaction!(event: source, amount_cents: deposit.amount_cents, memo: "CHECK DEPOSIT", date: deposit.created_at)
+      end
+
+      source.card_grants.find_or_create_by!(purpose: "#{prefix} pending grant") do |grant|
+        grant.assign_attributes(email: owner.email, sent_by: contact, amount_cents: 5000)
+      end
+      recipient_email = AdminMcp::DemoProvider::DEMO_RECIPIENT
+      recipient = source.payment_recipients.find_or_create_by!(email: recipient_email, payment_model: IncreaseCheck.name) do |record|
+        record.name = "Example Equipment Vendor"
+        record.information = { address_line1: "123 Example Avenue", address_city: "San Francisco", address_state: "CA", address_zip: "94105" }
+      end
+      source.increase_checks.find_or_create_by!(memo: "#{prefix} outbound check") do |check|
+        check.assign_attributes(user: contact, payment_recipient: recipient, amount: 1200, payment_for: "Workshop supplies")
+      end
+      AchTransfer.find_or_create_by!(event: source, payment_for: "#{prefix} realtime ACH") do |ach|
+        ach.assign_attributes(creator: contact, amount: 1400, recipient_name: recipient.name, recipient_email:,
+                              account_number: "000000000", routing_number: "000000000", bank_name: "Example Bank")
+      end
+
+      payment_attributes = { event_id: source.id, user_id: contact.id, amount_cents: 2200, recipient_name: recipient.name, recipient_email: }
+      unless WiseTransfer.exists?(event: source, payment_for: "#{prefix} Wise")
+        wise_attributes = payment_attributes.merge(ledger_id: source.ledger.id, currency: "GBP", aasm_state: "approved",
+                                                   quoted_usd_amount_cents: 2900, recipient_country: "GB", payment_for: "#{prefix} Wise")
+        wise = WiseTransfer.find(WiseTransfer.insert_all!([wise_attributes]).rows.sole.sole)
+        wise.create_canonical_pending_transaction!(event: source, amount_cents: -2900, memo: "#{prefix} Wise", date: now.to_date)
+      end
+      unless PaypalTransfer.exists?(event: source, payment_for: "#{prefix} PayPal")
+        paypal_attributes = payment_attributes.merge(payment_for: "#{prefix} PayPal", memo: "Synthetic manual payout", aasm_state: "pending")
+        paypal = PaypalTransfer.find(PaypalTransfer.insert_all!([paypal_attributes]).rows.sole.sole)
+        paypal.create_canonical_pending_transaction!(event: source, amount_cents: -2200, memo: "#{prefix} PayPal", date: now.to_date)
+      end
+
+      %w[retry reversal].each do |operation|
+        report = Reimbursement::Report.find_or_create_by!(event: source, user: owner, name: "#{prefix} payout #{operation}") do |record|
+          record.aasm_state = "reimbursed"
+        end
+        if operation == "retry" && report.payout_method.nil?
+          entity = LegalEntity.create!(entity_type: :person, name: "#{prefix} synthetic payout")
+          details = LegalEntity::PayoutMethod::Check.new(address_line1: "123 Example Avenue", address_city: "San Francisco",
+                                                        address_state: "CA", address_postal_code: "94105")
+          report.update!(legal_entity_payout_method: entity.payout_methods.create!(details:))
+        end
+        Reimbursement::PayoutHolding.find_or_create_by!(report:) do |holding|
+          holding.assign_attributes(amount_cents: 2000, aasm_state: "failed")
+        end
       end
 
       suggested_memo = "#{prefix} soldering supplies receipt"

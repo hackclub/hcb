@@ -1,0 +1,127 @@
+# frozen_string_literal: true
+
+module AdminMcp
+  module DemoProvider
+    SOURCE_SLUG = "admin-mcp-demo-supply-lab"
+    DEMO_OWNER = "admin-mcp-demo@example.com"
+    FIXTURE_LABEL = "Admin MCP Demo"
+    DEMO_RECIPIENT = "payments@example.com"
+    SYNC = { "provider_mode" => "demo_adapter", "provider_sync" => "skipped_placeholder_credentials" }.freeze
+
+    module_function
+
+    def eligible?(target, key)
+      return false unless local_environment?
+      return false unless key.blank? || key.match?(/fake|placeholder|\.\.\./i)
+      return false unless target.event&.slug == SOURCE_SLUG
+
+      case target
+      when StripeCard
+        (target.stripe_id.in?(%w[ic_admin_mcp_demo_grant ic_admin_mcp_demo_standalone]) ||
+          (target.card_grant && target.stripe_id == "ic_admin_mcp_demo_grant_#{target.card_grant.id}")) &&
+          target.stripe_cardholder&.stripe_id == "ich_admin_mcp_demo"
+      when CardGrant
+        target.user&.email == DEMO_OWNER && target.purpose.to_s.start_with?(FIXTURE_LABEL)
+      when IncreaseCheck
+        target.memo == "#{FIXTURE_LABEL} outbound check" && target.recipient_email == DEMO_RECIPIENT &&
+          target.column_id.in?([nil, "chk_adminmcpdemoout#{target.id}"]) && target.payment_attempt.nil? &&
+          target.reimbursement_payout_holding.nil? && target.employee_payment.nil? && !target.send_email_notification?
+      when AchTransfer
+        target.payment_for == "#{FIXTURE_LABEL} realtime ACH" && target.recipient_email == DEMO_RECIPIENT &&
+          target.account_number == "000000000" && target.routing_number == "000000000" && target.payment_attempt.nil? &&
+          target.employee_payment.nil? && !target.send_email_notification?
+      when WiseTransfer, PaypalTransfer
+        target.payment_for == "#{FIXTURE_LABEL} #{target.is_a?(WiseTransfer) ? 'Wise' : 'PayPal'}" &&
+          target.recipient_email == DEMO_RECIPIENT && target.reimbursement_payout_holding.nil? &&
+          target.payment_attempt.nil? && !target.try(:employee_payment)
+      when Reimbursement::Report
+        synthetic_payout?(target)
+      when Wire
+        target.memo == "Admin MCP Demo international equipment vendor" && target.recipient_email == "wire@example.com" &&
+          target.bic_code == "DEMOCA00" && target.account_number == "000000000" &&
+          target.column_id.nil? && target.payment_attempt.nil? && !target.send_email_notification?
+      when Donation
+        target.stripe_payment_intent_id == "pi_admin_mcp_demo"
+      when GSuite
+        target.domain.in?(%w[admin-mcp-demo.example.org admin-mcp-demo-verify.example.org]) && target.remote_org_unit_id.nil?
+      when CheckDeposit
+        target.created_by&.email == DEMO_OWNER && target.amount_cents == 5425 && !target.front.attached? && !target.back.attached?
+      else false
+      end
+    end
+
+    def local_environment?
+      return false unless Rails.env.development? || Rails.env.test?
+
+      db = ActiveRecord::Base.connection_db_config
+      [nil, "localhost", "127.0.0.1", "::1"].include?(db.configuration_hash[:host]) && (Rails.env.test? || db.database == "bank_development")
+    end
+
+    def synthetic_payout?(report)
+      local_environment? && report.event&.slug == SOURCE_SLUG && report.user.email == DEMO_OWNER &&
+        report.name.in?(["#{FIXTURE_LABEL} payout retry", "#{FIXTURE_LABEL} payout reversal"])
+    end
+
+    def change_card!(card, locking:, actor:)
+      if locking
+        card.update!(stripe_status: "inactive", last_frozen_by: actor)
+      else
+        card.update!(stripe_status: "active")
+        card.card_grant.update!(one_time_use: false) if card.card_grant&.one_time_use?
+      end
+    end
+
+    def activate_grant!(grant)
+      cardholder = StripeCardholder.find_by!(user: grant.user, stripe_id: "ich_admin_mcp_demo")
+      attributes = {
+        event_id: grant.event_id, stripe_cardholder_id: cardholder.id, stripe_id: "ic_admin_mcp_demo_grant_#{grant.id}",
+        stripe_status: "active", initially_activated: true, card_type: "virtual", stripe_brand: "Visa",
+        stripe_exp_month: "12", stripe_exp_year: "2099", last4: "0000",
+      }
+      grant.update!(stripe_card_id: StripeCard.insert_all!([attributes]).rows.sole.sole)
+    end
+
+    def cancel_card!(card, actor:)
+      grant = card.card_grant
+      if grant&.active?
+        grant.zero!(requested_by: actor) if grant.balance.positive?
+        grant.update!(status: :canceled)
+      end
+      card.update!(stripe_status: "canceled")
+    end
+
+    def change_column_transfer!(action_name, transfer, actor:)
+      case action_name
+      when "approve_check"
+        transfer.update!(column_id: "chk_adminmcpdemoout#{transfer.id}", column_status: :issued)
+        transfer.mark_approved!(actor)
+      when "stop_check_payment"
+        raise ArgumentError, "Check is not an issued demo check" unless transfer.column_id == "chk_adminmcpdemoout#{transfer.id}" && transfer.can_stop?
+
+        transfer.update!(column_status: :stopped)
+      when "send_real_time_ach"
+        transfer.mark_in_transit
+        transfer.update!(column_id: "rttr_adminmcpdemo#{transfer.id}", processor: actor)
+      end
+    end
+
+    def reverse_payout!(report, holding, actor:)
+      raise ArgumentError, "Only an isolated failed demo payout can be reversed" unless report.reimbursed? && holding.payout_transfer.nil? && !holding.expense_payouts.exists?
+
+      holding.mark_reversed!
+      holding.canonical_pending_transaction.decline!
+      report.mark_reversed!(reversed_by: actor)
+    end
+
+    def refund!(donation, amount:, actor:)
+      raise ArgumentError, "Refund amount must be positive and no greater than the donation" unless amount.is_a?(Integer) && amount.positive? && amount <= donation.amount_received
+
+      donation.mark_refunded!(actor, amount)
+      donation.canonical_pending_transactions.find_each { |transaction| transaction.update!(fronted: false) }
+      donation.canonical_transactions.each do |transaction|
+        transaction.fee&.update!(amount_cents_as_decimal: 0, reason: :donation_refunded)
+      end
+    end
+
+  end
+end
