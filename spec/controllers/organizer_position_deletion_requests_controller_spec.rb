@@ -6,9 +6,9 @@ RSpec.describe OrganizerPositionDeletionRequestsController, type: :controller do
   include SessionSupport
   render_views
 
-  let(:admin) { create(:user, :make_admin) }
+  let_it_be(:admin) { create(:user, :make_admin) }
   let(:page) { Nokogiri::HTML(response.body) }
-  let!(:opdr) do
+  let_it_be(:opdr) do
     OrganizerPositionDeletionRequest.create!(
       organizer_position: create(:organizer_position),
       submitted_by: admin,

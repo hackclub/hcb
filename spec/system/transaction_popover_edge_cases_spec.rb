@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe "Transaction popover edge cases", type: :system do
-  let(:user) { create(:user, phone_number: "+18556254225") }
-  let(:event) { create(:event, :with_positive_balance) }
+  let_it_be(:user) { create(:user, phone_number: "+18556254225") }
+  let_it_be(:event) { create(:event, :with_positive_balance) }
   let(:hcb_code) { event.canonical_transactions.sole.local_hcb_code }
   let(:popover) { "#shared_popover" }
   let(:ledger_path) { event_transactions_path(event) }
@@ -21,8 +21,11 @@ RSpec.describe "Transaction popover edge cases", type: :system do
     expect(page).to have_css(popover, style: { translate: "none", opacity: "1" })
   end
 
-  before do
+  before_all do
     create(:organizer_position_invite, :accepted, event:, user:)
+  end
+
+  before do
     sign_in(user)
     visit ledger_path
     click_on "No thanks, bring me straight to HCB"

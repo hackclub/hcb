@@ -8,7 +8,7 @@ require "rails_helper"
 RSpec.describe "event pickers" do
   include SessionSupport
 
-  let(:user) { create(:user) }
+  let_it_be(:user) { create(:user) }
 
   def join(event, role: :member)
     create(:organizer_position, user:, event:, role:)
@@ -48,14 +48,17 @@ RSpec.describe "event pickers" do
       let(:field_name) { "stripe_card[event_id]" }
       let(:picker) { picker_for(field_name) }
 
-      before do
+      # The organizations once for the group; each example gets its own page.
+      before_all do
         join(create(:event, name: "Managed Org"), role: :manager)
         join(create(:event, name: "Member Org"))
         join(create(:event, name: "Read-only Org"), role: :reader)
         join(create(:event, :demo_mode, name: "Demo Org"))
         create(:organizer_position_invite, user:, event: create(:event, name: "Invited Org"))
         create(:event, name: "Stranger Org")
+      end
 
+      before do
         create_session(user, verified: true)
         get :cards
       end
@@ -100,7 +103,7 @@ RSpec.describe "event pickers" do
       let(:field_name) { "reimbursement_report[event_id]" }
       let(:picker) { picker_for(field_name) }
 
-      before do
+      before_all do
         join(create(:event, name: "Managed Org"), role: :manager)
         join(create(:event, name: "Member Org"))
         join(create(:event, name: "Read-only Org"), role: :reader)
@@ -111,7 +114,9 @@ RSpec.describe "event pickers" do
         create(:event, name: "Unvisited Public Page Org", public_reimbursement_page_enabled: true)
         create(:reimbursement_report, user:, event: create(:event, name: "Private Org Filed With"))
         create(:event, name: "Stranger Org")
+      end
 
+      before do
         create_session(user, verified: true)
         get :reimbursements
       end
@@ -133,15 +138,17 @@ RSpec.describe "event pickers" do
     render_views
 
     describe "moving an expense to a new report" do
-      let(:report) { create(:reimbursement_report, user:, event: join(create(:event, name: "Report Org"))) }
-      let!(:expenses) { create_list(:reimbursement_expense, 2, report:) }
+      let_it_be(:report) { create(:reimbursement_report, user:, event: join(create(:event, name: "Report Org"))) }
+      let_it_be(:expenses) { create_list(:reimbursement_expense, 2, report:) }
 
-      before do
+      before_all do
         join(create(:event, name: "Member Org"))
         join(create(:event, name: "Hidden Org", hidden_at: 1.day.ago))
         join(create(:event, :demo_mode, name: "Demo Org"))
         create(:event, name: "Stranger Org")
+      end
 
+      before do
         create_session(user, verified: true)
         get :show, params: { id: report.hashid }
       end
@@ -177,15 +184,17 @@ RSpec.describe "event pickers" do
     let(:field_name) { "event_id" }
     let(:picker) { picker_for(field_name) }
 
+    before_all do
+      join(create(:event, name: "Managed Org"), role: :manager)
+      join(create(:event, name: "Member Org"))
+      create(:event, name: "Stranger Org")
+    end
+
     before do
       guild = instance_double(Discordrb::Server, id: 1, name: "Test Guild", icon_url: nil)
       channel = instance_double(Discordrb::Channel, id: 2, name: "general")
       bot = instance_double(Discordrb::Bot, server: guild, channel:)
       allow(Discord::Bot).to receive(:bot).and_return(bot)
-
-      join(create(:event, name: "Managed Org"), role: :manager)
-      join(create(:event, name: "Member Org"))
-      create(:event, name: "Stranger Org")
 
       create_session(user, verified: true)
       get :setup, params: {
