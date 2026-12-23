@@ -13,6 +13,8 @@ Rails.application.routes.draw do
   # These sit above the events routes, which would otherwise take /mcp as a slug.
   match "mcp", to: "mcp#handle", via: [:get, :post, :delete]
   match "/admin/mcp", to: "admin_mcp#handle", via: [:get, :post, :delete]
+  get ".well-known/oauth-protected-resource/admin/mcp", to: "admin_mcp#protected_resource", as: :admin_mcp_protected_resource_metadata
+  get "admin/mcp/.well-known/oauth-protected-resource", to: "admin_mcp#protected_resource"
   scope "admin/mcp", module: "admin_mcp", as: "admin_mcp" do
     resources :approvals, only: [:show] do
       post :approve, on: :member

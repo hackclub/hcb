@@ -69,7 +69,9 @@ class Comment < ApplicationRecord
     commentable.try(:event)
   end
 
-  after_create_commit :send_notification_email
+  attr_accessor :skip_notification_email
+
+  after_create_commit :send_notification_email, unless: :skip_notification_email
 
   broadcasts_refreshes_to ->(comment) { [comment.commentable, :comments] } unless Rails.env.test?
 

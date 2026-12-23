@@ -20,7 +20,7 @@ module AdminMcp
             raise Authz::Forbidden
           end
 
-          values = fields.index_with { |field| record.public_send(field) }
+          values = fields.index_with { |field| SensitiveFields.value(record, field) }
           AuditLog.create!(
             connection: context.connection, user: context.user, approved_by_user: batch.approved_by_user,
             approval_item: item, action_name: "get_sensitive_data", target_type: item.target_type, target_id: item.target_id,

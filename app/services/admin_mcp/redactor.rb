@@ -4,10 +4,10 @@ module AdminMcp
   module Redactor
     CREDENTIAL_COLUMN_PATTERN = /token|secret|password|digest|otp|totp|webauthn|login_code|backup_code|session_token|api_key|credential|signing_url|client_secret|plaid_access|private_key/i
     SENSITIVE_FIELDS = {
-      "User"        => %w[birthday phone phone_number].freeze,
+      "User"        => %w[birthday phone phone_number email recipient_email].freeze,
       "Tax::Form"   => %w[tax_id tin ssn].freeze,
       "BankAccount" => %w[account_number routing_number bank_account_number].freeze,
-      "Address"     => %w[address street_address home_address payout_address].freeze,
+      "Address"     => %w[address street_address home_address payout_address billing_address].freeze,
     }.freeze
 
     module_function
@@ -42,7 +42,7 @@ module AdminMcp
     def redact_arguments(value)
       case value
       when Hash
-        value.to_h { |key, argument| [key, credential_field?(key) ? "[REDACTED]" : redact_arguments(argument)] }
+        value.to_h { |key, argument| [key, credential_field?(key) || sensitive_field?(key) ? "[REDACTED]" : redact_arguments(argument)] }
       when Array
         value.map { |argument| redact_arguments(argument) }
       when String

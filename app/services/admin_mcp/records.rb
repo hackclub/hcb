@@ -11,6 +11,12 @@ module AdminMcp
       "reimbursement_report"  => [Reimbursement::Report, %i[name], :aasm_state, :reimbursement_report_path],
       "donation"              => [Donation, %i[message], :aasm_state, :donation_path],
       "user"                  => [User, %i[full_name preferred_name], :access_level, :user_path],
+      "invoice"               => [Invoice, %i[memo], :status, :invoice_path],
+      "event_application"     => [Event::Application, %i[name description], :aasm_state, :application_path],
+      "receipt"               => [Receipt, %i[extracted_merchant_name suggested_memo], nil, nil],
+      "contract"              => [Contract, %i[type], :aasm_state, nil],
+      "check"                 => [Check, %i[memo payment_for], :aasm_state, :check_path],
+      "tax_form"              => [Tax::Form, %i[form_type entity_type], :aasm_state, :tax_form_path],
     }.freeze
 
     module_function
@@ -33,7 +39,44 @@ module AdminMcp
     end
 
     def readable?(record, context:)
-      context.allowed_to_read?(record, record.is_a?(Event) ? :view_as_team? : :show?)
+      return false unless context.record_in_scope?(record)
+
+      case record
+      when Receipt then context.staff_read? || record.user_id == context.effective_user.id
+      when Contract then context.staff_read? || contract_party(record, context:).present?
+      else context.authz.allowed_to?(:show?, record)
+      end
+    end
+
+    def contract_party(record, context:)
+      record.parties.find { |party| party.user_id.present? && context.authz.allowed_to?(:show?, party) }
+    end
+
+    def event_for(record)
+      case record
+      when Receipt
+        parent = record.receiptable
+        if parent.is_a?(Ledger::Item)
+          parent.primary_ledger&.event || parent.primary_ledger&.card_grant&.event
+        else
+          parent.try(:event)
+        end
+      when Tax::Form then record.legal_entity.managing_event
+      else record.try(:event)
+      end
+    end
+
+    def dashboard_path(record, context:)
+      routes = Rails.application.routes.url_helpers
+      case record
+      when Receipt
+        context.staff_read? ? routes.receipts_admin_index_path(user_id: record.user_id) : routes.my_inbox_path
+      when Contract
+        party = contract_party(record, context:)
+        party ? routes.contract_party_path(party) : routes.contracts_admin_index_path
+      else
+        routes.public_send(definition(type_for(record)).last, record)
+      end
     end
 
     def relation(type, query:, event_id:, status:)
@@ -46,6 +89,11 @@ module AdminMcp
                   when "canonical_transaction" then event.canonical_transactions
                   when "user" then records.where(id: event.users.select(:id))
                   when "disbursement" then records.where(event:).or(records.where(source_event: event))
+                  when "invoice" then records.where(sponsor_id: event.sponsors.select(:id))
+                  when "check" then records.where(lob_address_id: event.lob_addresses.select(:id))
+                  when "tax_form" then records.joins(:legal_entity).where(legal_entities: { managing_event_id: event.id })
+                  when "receipt", "contract"
+                    records.where(id: records.filter_map { |record| record.id if event_for(record)&.id == event.id })
                   else records.where(event:)
                   end
       end

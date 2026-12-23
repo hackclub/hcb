@@ -36,7 +36,7 @@ module AdminMcp
             raise ArgumentError, "Idempotency key already used"
           end
 
-          { batch_id: batch.id, status: batch.status, approval_url: "/admin/mcp/approvals/#{batch.id}" }
+          { batch_id: batch.id, status: batch.status, approval_url: context.approval_url(batch) }
         end
       end
 

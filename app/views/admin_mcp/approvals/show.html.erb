@@ -7,11 +7,11 @@
   Status: <strong><%= @batch.status.humanize %></strong>.
 </p>
 
-<aside class="card mb3" aria-labelledby="risk-title">
-  <h2 id="risk-title"><%= @batch.risk_level.capitalize %> risk</h2>
-  <% if @batch.risk_reasons.present? %>
+<aside class="card mb3 border-<%= @risk_color %>" aria-labelledby="risk-title">
+  <h2 id="risk-title" class="<%= @risk_color %>"><%= @risk_level.capitalize %> risk</h2>
+  <% if @risk_reasons.present? %>
     <ul>
-      <% @batch.risk_reasons.each do |reason| %>
+      <% @risk_reasons.each do |reason| %>
         <li><%= reason %></li>
       <% end %>
     </ul>
@@ -23,6 +23,17 @@
   <p><%= @batch.agent_reason %></p>
 </section>
 
+<% if @batch.server_improvement? %>
+  <section class="card mb3" aria-labelledby="proposal-title">
+    <% proposal = @items.sole.fetch(:requested) %>
+    <h2 id="proposal-title">Proposed server improvement (untrusted)</h2>
+    <p><strong><%= proposal.fetch("title") %></strong></p>
+    <p><%= proposal.fetch("proposed_change") %></p>
+    <p>Evidence log IDs: <%= proposal.fetch("evidence_log_ids").join(", ") %></p>
+    <p>Approving records the human review only. It does not change code, configuration, or deploy anything.</p>
+  </section>
+<% end %>
+
 <section aria-labelledby="live-title">
   <h2 id="live-title">HCB live record state</h2>
   <% unless @can_reject %>
@@ -30,15 +41,22 @@
   <% end %>
   <ol>
     <% @items.each do |entry| %>
-      <% item, live, requested, current_summary = entry.values_at(:item, :live, :requested, :current_summary) %>
+      <% item, live, requested, current_summary, organizations = entry.values_at(:item, :live, :requested, :current_summary, :organizations) %>
       <li id="action-<%= item.position %>" value="<%= item.position + 1 %>" class="card mb3">
         <h3><%= item.summary %></h3>
         <% if current_summary && current_summary != item.summary %>
           <p>Current details have changed: <strong><%= current_summary %></strong></p>
         <% end %>
         <p>Status: <%= item.status.humanize %></p>
+        <% if (effect = AdminMcp::ActionRegistry.execution_effect(item.action_name)) %>
+          <p><strong>Execution effect:</strong> <%= effect %></p>
+        <% end %>
         <% if item.depends_on_position %>
-          <p>Requires <%= link_to "action #{item.depends_on_position + 1}", "#action-#{item.depends_on_position}" %> to succeed.</p>
+          <% if item.parameters.fetch("step_references", {}).present? %>
+            <p>Uses the organization created by <%= link_to "action #{item.depends_on_position + 1}", "#action-#{item.depends_on_position}" %>.</p>
+          <% else %>
+            <p>Requires <%= link_to "action #{item.depends_on_position + 1}", "#action-#{item.depends_on_position}" %> to succeed.</p>
+          <% end %>
         <% end %>
         <% if item.error_message %>
           <p><%= item.error_message %></p>
@@ -46,7 +64,7 @@
         <% if item.result["outcome"] == "deferred_external_provider" %>
           <p>Recorded in this environment; no external provider operation was performed.</p>
         <% end %>
-        <% if requested.present? %>
+        <% if requested.present? && !@batch.server_improvement? %>
           <details>
             <summary>Requested parameters (untrusted)</summary>
             <dl>
@@ -56,6 +74,18 @@
               <% end %>
             </dl>
           </details>
+        <% end %>
+        <% organizations.each do |label, organization| %>
+          <h4><%= label %>: <%= link_to organization.fetch(:name), organization.fetch(:url) %></h4>
+          <% if organization[:status] %>
+            <p>Status: <%= organization[:status].to_s.humanize %></p>
+          <% end %>
+          <% if organization[:balance_cents] %>
+            <p>Balance: <%= Money.from_cents(organization[:balance_cents], "USD").format(with_currency: true) %></p>
+          <% end %>
+          <% if organization[:mission].present? %>
+            <p>Mission (untrusted): <%= organization[:mission] %></p>
+          <% end %>
         <% end %>
         <% if live %>
           <p>
@@ -78,6 +108,8 @@
                   <%= comment[:content] %>
                   <% if comment[:added_by_mcp] %>
                     <strong>Added by MCP</strong>
+                  <% elsif comment[:edited_by_mcp] %>
+                    <strong>Edited by MCP</strong>
                   <% end %>
                 </li>
               <% end %>
@@ -103,7 +135,15 @@
 </section>
 
 <% if @batch.pending? %>
-  <%= button_to "Approve", approve_admin_mcp_approval_path(@batch), class: "btn bg-success" %>
+  <%= form_with url: approve_admin_mcp_approval_path(@batch) do |form| %>
+    <% if @risk_level == "high" %>
+      <p>
+        <%= form.check_box :high_risk_confirmation, required: true, include_hidden: false %>
+        <%= form.label :high_risk_confirmation, "I reviewed the high-risk effects of this request" %>
+      </p>
+    <% end %>
+    <%= form.submit(@batch.server_improvement? ? "Approve proposal" : "Approve", class: "btn bg-#{@risk_color}", name: nil) %>
+  <% end %>
   <% if @can_reject %>
     <%= form_with url: reject_admin_mcp_approval_path(@batch), class: "mt2" do |form| %>
       <%= form.label :rejection_reason, "Reason for rejection (optional)" %>

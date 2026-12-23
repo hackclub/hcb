@@ -1,6 +1,6 @@
 # HCB Admin MCP MVP log
 
-Iteration 1 · [MVP branch](https://github.com/hackclub/hcb/tree/devin/1798057436-admin-mcp-mvp)
+Running decision log · [MVP branch](https://github.com/hackclub/hcb/tree/devin/1798057436-admin-mcp-mvp) · [Draft PR](https://github.com/hackclub/hcb/pull/16853)
 
 This prototype tests whether one interface can support review, triage, investigation, and ad-hoc reporting while leaving consequential decisions in HCB. It does not claim dashboard parity or production readiness.
 
@@ -12,7 +12,18 @@ This prototype tests whether one interface can support review, triage, investiga
 
 **Alternatives.** SQL alone is strong for totals and one-off investigations, but a query cannot by itself supply dashboard authorization, consistent decision context, or workflow semantics. Wrapping the dashboard/API one endpoint at a time offers familiar boundaries, but turns reviews into chains of calls and doesn't meet the need for ad-hoc questions. Extending customer `/mcp` would reuse its transport but mix the staff and customer authentication, policy, and tool surfaces. The hybrid reuses the transport and existing policies without mixing those surfaces: use curated reads to make a decision, SQL to explore, and a human HCB session to approve.
 
-## The Log
+## Iteration 1 — decision log (backfilled)
+
+This chronology is reconstructed from the implementation, checks, and handoffs; the original self-grade remains below so it can be compared with the independent results.
+
+1. **Started with identity and approvals, not a tool catalogue.** Established separate agent connections, revocation, and decision records first. A Rails user duplicate would lose the identity needed for associations and policies. Reloading the same user into a read-only instance let a connection pretend without persisting a user change.
+2. **Dropped the idea of using one read surface for everything.** Curated reads gave us a dashboard review in one call; SQL answered questions whose shape we did not know in advance. We did not try to make SQL duplicate dashboard record permissions. A runner aggregate initially looked fine, but transactional request coverage failed; the isolated read-only connection fixed that test path.
+3. **Changed what provider success meant.** Test/dev credentials did not support confirming real sends or card freezes. Instead of representing them as completed, the action workflow records deferral and refuses to advance dependent items as though the provider operation succeeded.
+4. **Kept the handoff checks separate from regression tests.** The one- and 20-record transfer probe measured one and 21 calls respectively, but that was not a comprehensive dashboard comparison. No independent new reviewer or fresh agent ran the other handoff checks. Herb caught two unqualified partial paths that Ruby lint did not; commit `860776175` fixed those. The remaining RWX job output was inaccessible, so we did not claim CI was green or push a speculative fix.
+
+### Independent Iteration 1 results
+
+Three graders reviewed the live server. The reported below-A grades were **R1 C, R4 C, R5 C, R6 B, R7 C, content labeling B; A1 D, A2 B, A6 B, A8 C, A9 B, A11 B, A12 B, A13 C, A15 B; W1 C, W2 B, L2 C, L4 D; core jobs B/B/B/C**. These are not the self-grades below. The full grader attachment returned HTTP 401 from this environment; the log uses the grades supplied in the handoff and does not infer missing evidence or grades.
 
 | Challenge | What we learned and changed |
 | --- | --- |
@@ -86,6 +97,70 @@ Evidence shorthand: [Endpoint](../spec/requests/admin_mcp/endpoint_spec.rb), [Re
 | 5. Give logs to a fresh agent | Telemetry specs verify that a sequence links goal, gap, and workaround. An example improvement to test is a CSV export after a reported export gap and an attempted SQL workaround. A fresh agent did not analyze the logs, so the independent check is **not run**. |
 
 The Admin MCP suites reported **35 examples, 0 failures**. The same suites plus the customer MCP regression reported **194 examples, 0 failures**. The separate call-count probe passed with **1 example, 0 failures**. Changed-file and repository-wide RuboCop and repository ERB lint reported no offenses/errors.
+
+## Iteration 2A — reads, reporting, and dashboards
+
+Three graders reviewed the live Iteration 1 server. This pass addresses the supplied read, SQL, live-dashboard, scope, sensitive-field, and context grades. The original self-grade above is historical; the following table records what changed and what still needs independent regrading.
+
+| Area | Iteration 1 independent grade | Iteration 2A self-grade and evidence |
+| --- | --- | --- |
+| R1 | C | **Partly Met.** [Records](../app/services/admin_mcp/records.rb) adds invoices, applications, receipts, contracts, legacy checks, and tax forms. Dashboard record links are absolute, and transparent organizations use the dashboard show policy. Receipts and some contracts link to a relevant dashboard list where HCB has no suitable individual show page. This is not complete field parity. |
+| R4 | C | **Partly Met.** [SQL Reader](../app/services/admin_mcp/sql_reader.rb) supports scalar/row `IN`, receipt completeness, audit event metadata, and mobile application usage. Canonical credential table names remain blocked; use `session_activity`, `api_authorizations`, and `oauth_application_metadata` for the projected reporting data. Audit payloads, secrets, raw receipt text, and sensitive profile and tax values are not projected. Complete Blazer parity was not checked. |
+| R5 | C | **Partly Met.** [Resources](../app/services/admin_mcp/resources.rb) publishes fresh JSON snapshots on each `resources/read`: `hcb://triage`, `hcb://metrics/summary`, and `hcb://events/{id}`. The client must request a refresh; there are no push updates or embedded dashboard UI. |
+| R6 | B | **Met for the implemented scopes.** [Context](../app/services/admin_mcp/context.rb) enforces explicit contract IDs in addition to event, card-grant, and user scope rules. SQL remains unavailable to scoped connections; dashboard resources apply the same policies as the tools. |
+| R7 | C | **Partly Met.** [Sensitive fields](../app/services/admin_mcp/sensitive_fields.rb) adds policy- and approval-gated billing, street and tax-form address data, profile email, and card-grant recipient email. Full tax IDs/TINs are not stored as retrievable values in `Tax::Form`; hashes and signing links are never returned, and a hidden TIN marker does not offer approval for a value that cannot be retrieved. |
+| Untrusted content | B | **Partly Met.** [Serializer](../app/services/admin_mcp/record_serializer.rb) labels newly returned text and nested context. SQL returns `_untrusted_content_columns` and conservatively labels all outputs when a query references an untrusted source column, so aliases and expressions do not discard the warning. |
+| Core jobs | B / B / B / C | **Partly Met.** [Read request specs](../spec/requests/admin_mcp/read_and_sql_spec.rb) exercise a transfer review with dated activity for both organizations, expanded grant context, balanced triage, and reporting. The one-record and 20-record call counts from Iteration 1 have not been rerun for this server version. |
+
+The implementation uses round-robin triage so a large transfer backlog does not displace applications, outstanding legacy checks, or reimbursements. Public organization pages stay public, but linked records and any staff-only audit context still need their own permissions. Existing check processing, expanded action coverage, and telemetry analysis are outside this read-focused pass.
+
+**What changed during the pass.** We chose metadata projections rather than adding raw credential-table names to the SQL surface. Expanding event access to match the dashboard exposed an incorrect test assumption: the supposedly hidden fixture was public. We made that fixture private and tested public visibility separately. We kept resource reads as refreshable snapshots, not subscriptions; no push delivery was verified.
+
+An example mobile-usage query, matching the application's metric definition without querying the credential relation directly:
+
+```sql
+SELECT COUNT(DISTINCT a.user_id) AS mobile_users
+FROM api_authorizations a
+JOIN oauth_application_metadata app ON a.application_id = app.id
+WHERE app.name = 'HCB Mobile'
+```
+
+## Iteration 2B — action coverage and approval review
+
+| Requirement | Iteration 1 independent grade | Iteration 2B self-grade |
+| --- | --- | --- |
+| A1 — Action coverage | D | **Partly Met.** The registry adds approval-only organization visibility, invitations and removal, card and application actions, wires, public messages, and transfer limits. Archiving maps to dashboard hiding. User card actions use receipt-locking rules and a 24-hour unlock exception, not a permanent manual lock. External provider execution is unverified. |
+| A2 — Autonomous actions | B | **Met locally.** MCP-created internal comments skip the comment mail callback, and edits do not enqueue notification mail. |
+| A6 — Live context | B | **Met locally.** Reviews show authorized live state for both disbursement organizations, distinguish MCP edits from MCP-created comments, and say whether a transfer is created for review or released. |
+| A8 — Dependencies | C | **Partly Met.** A batch can use an earlier organization's ID for supported organization inputs. A newly created organization is financially frozen by default in HCB, so the funding step cannot succeed until the organization is eligible. The batch preserves that safeguard rather than silently unfreezing it. |
+| A9 — Risk | B | **Met locally.** The approval page uses the reviewer's history, three visual treatments, and a server-enforced confirmation for high risk. Visual rendering has not been independently checked. |
+| A11 — Approval integrity | B | **Met locally.** Approval rejects unrecognized request fields instead of accepting or silently ignoring mutation parameters. |
+| A12 — Request status | B | **Met locally.** Pending batches and their items explain whether HCB policy, connection policy, or the batch review is holding them. |
+| A13 — Audit history | C | **Met locally.** Paginated settings history shows recorded before/after changes, the agent, the user it acted for, approval, and the reviewer. |
+| A15 — Prohibited actions | B | **Met locally.** Privilege promotion and API token/session creation are explicitly blocked. |
+
+Evidence: [Registry](../app/services/admin_mcp/action_registry.rb), [Batches](../app/services/admin_mcp/action_batch.rb), [Approval view](../app/views/admin_mcp/approvals/show.html.erb), [Settings view](../app/views/admin_mcp/settings/index.html.erb), [Request specs](../spec/requests/admin_mcp/actions_and_approvals_spec.rb).
+
+**What changed during the pass.** The one-click setup-and-fund test got far enough to create the organization, then failed on the destination financial freeze. We kept the freeze and added a test that proves the reference is resolved without overriding the prerequisite. Transfer-limit authorization also needed a real reviewer session: a bearer proves which connection requested the change, not that a superadmin is present to approve it.
+
+## Iteration 2C — compatibility and learning log
+
+- **Started at the HTTP boundary.** The installed MCP transport rejects array request bodies because current Streamable HTTP expects one message. A bounded legacy compatibility adapter sends each entry through the same authenticated transport rather than building a second tool-dispatch path. We kept the server stateless: the initialization ID is a client compatibility hint, not a persistent session or a credential.
+- **Stopped short of advertising OAuth sign-in.** HCB's OAuth issuer is configured for the customer `mcp` scope, not `admin_mcp`, and Admin MCP only accepts connection bearers. The discovery endpoints and challenge advertise the resource and header method, not an authorization server that cannot mint a usable token. Clients still need a configured connection bearer.
+- **Chose friction signals, not claims about intent.** A retry is another matching call on the same connection within 60 seconds. The first pass counted every sequence ending in error as abandoned; that overcounts if the connection later succeeds at that tool, even under a different sequence ID. Calls without a sequence can count as retries but not as abandoned sequences; chains need ten calls. The panel uses the last 30 days, capped at 1,000 calls, rather than implying a lifetime count. The MCP log tool can only read its own connection.
+- **Separated accepting an idea from executing it.** An agent can cite its own log rows and submit text for review. A signed-in HCB administrator can approve or reject it; approval records `reviewed_not_applied`, with no code, configuration, or deploy operation. No fresh-agent or human comprehension study has run.
+
+| Area | Iteration 1 independent grade | Iteration 2C self-grade |
+| --- | --- | --- |
+| W1 — Compatibility | C | **Partly Met.** Tested discovery, the challenge, initialization headers, missing Accept and legacy batches. Full OAuth, persistent sessions, and named client interoperability have not been verified. |
+| W2 — Approval URLs | B | **Met locally.** Action and sensitive-data requests return absolute links that open the standalone HCB approval surface. |
+| L2 — Friction analytics | C | **Met locally.** The settings panel and staff log tool expose retry, sequence, and error signals on bounded recent data. |
+| L3 — Capability gaps | Not supplied | **Met locally.** Settings shows goal, missing capability and attempted workaround as untrusted text, with pagination. |
+| L4 — Learning | D | **Partly Met.** Agents can inspect scoped, labeled logs and submit evidence-backed proposals for human review. No independent fresh-agent loop or implementation follow-through was run. |
+
+Evidence: [Compatibility and learning specs](../spec/requests/admin_mcp/compatibility_and_learning_spec.rb), [friction analyzer](../app/services/admin_mcp/friction_analyzer.rb), [proposal tool](../app/services/admin_mcp/tools/propose_server_improvement.rb).
+
+Local verification: the full Admin MCP and customer MCP regression ran 216 examples with no failures, including the compatibility and learning spec. RuboCop, Herb, ERB lint, and Zeitwerk passed. The browser surfaces were request-tested, not visually checked.
 
 ## Advice & Open Questions
 

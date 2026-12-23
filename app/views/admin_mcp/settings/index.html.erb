@@ -39,23 +39,99 @@
 </section>
 
 <section aria-labelledby="audit-title">
-  <h2 id="audit-title">Recent audit history</h2>
+  <h2 id="audit-title">Audit history</h2>
   <% if @audit_logs.empty? %>
     <p>No actions recorded yet.</p>
-  <% end %>
-  <ul>
-    <% @audit_logs.each do |log| %>
-      <li>
-        <%= log.action_name.humanize %> · <%= log.connection.name %> ·
-        <time datetime="<%= log.created_at.iso8601 %>"><%= time_ago_in_words(log.created_at) %> ago</time>
-        <% if log.undone_at? %>
-          · Undone
-        <% elsif log.reversible? %>
-          <%= button_to "Undo", admin_mcp_undo_audit_log_path(log), class: "btn" %>
+  <% else %>
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Action and time</th>
+          <th scope="col">What changed</th>
+          <th scope="col">Agent</th>
+          <th scope="col">On behalf of</th>
+          <th scope="col">Approval required</th>
+          <th scope="col">Approved by</th>
+          <th scope="col">Undo</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @audit_logs.each do |log| %>
+          <tr>
+            <td>
+              <%= log.action_name.humanize %>
+              <time datetime="<%= log.created_at.iso8601 %>"><%= time_ago_in_words(log.created_at) %> ago</time>
+            </td>
+            <td>
+              <%= log.target_type %> #<%= log.target_id %>
+              <% fields = (log.before_state.keys | log.after_state.keys).reject { |field| log.before_state[field] == log.after_state[field] } %>
+              <% if fields.empty? %>
+                <p>No recorded change</p>
+              <% else %>
+                <ul>
+                  <% fields.each do |field| %>
+                    <li><%= field.humanize %>: <%= log.before_state[field].nil? ? "—" : log.before_state[field].to_s %> → <%= log.after_state[field].nil? ? "—" : log.after_state[field].to_s %></li>
+                  <% end %>
+                </ul>
+              <% end %>
+            </td>
+            <td><%= log.connection.name %></td>
+            <td><%= log.user.name %></td>
+            <td><%= log.needed_approval? ? "Yes" : "No" %></td>
+            <td><%= log.approved_by_user&.name || "—" %></td>
+            <td>
+              <% if log.undone_at? %>
+                Undone
+              <% elsif log.reversible? %>
+                <%= button_to "Undo", admin_mcp_undo_audit_log_path(log), class: "btn" %>
+              <% end %>
+            </td>
+          </tr>
         <% end %>
-      </li>
-    <% end %>
-  </ul>
+      </tbody>
+    </table>
+    <%= paginate @audit_logs, param_name: :audit_page %>
+  <% end %>
+</section>
+
+<section class="card mb3" aria-labelledby="friction-title">
+  <h2 id="friction-title">Usage Friction Summary</h2>
+  <p>Last 30 days, up to the most recent <%= AdminMcp::FrictionAnalyzer::MAX_CALLS %> calls you own.</p>
+  <dl>
+    <dt>Error rate</dt>
+    <dd><%= @friction.fetch(:error_rate_pct) %>% (<%= @friction.fetch(:error_count) %> of <%= @friction.fetch(:total_calls) %> calls)</dd>
+    <dt>Top error codes</dt>
+    <dd><%= @friction.fetch(:top_error_codes).map { |code, count| "#{code} (#{count})" }.join(", ").presence || "None" %></dd>
+    <dt>Retries within 60 seconds</dt>
+    <dd><%= @friction.fetch(:retries) %></dd>
+    <dt>Abandoned attempts</dt>
+    <dd><%= @friction.fetch(:abandoned_attempts) %></dd>
+    <dt>Long chains (10 or more calls)</dt>
+    <dd><%= @friction.fetch(:long_chains).map { |chain| "#{chain.fetch(:sequence_id)} (#{chain.fetch(:call_count)})" }.join(", ").presence || "None" %></dd>
+  </dl>
+</section>
+
+<section aria-labelledby="gaps-title">
+  <h2 id="gaps-title">Capability gaps</h2>
+  <% if @capability_gaps.empty? %>
+    <p>No capability gaps have been reported.</p>
+  <% else %>
+    <ul>
+      <% @capability_gaps.each do |call| %>
+        <li>
+          <dl>
+            <dt>Goal (untrusted)</dt>
+            <dd><%= call.metadata["goal"] %></dd>
+            <dt>Capability gap (untrusted)</dt>
+            <dd><%= call.metadata["missing_capability"] %></dd>
+            <dt>Workaround attempted (untrusted)</dt>
+            <dd><%= call.metadata["workaround_attempted"].presence || "None reported" %></dd>
+          </dl>
+        </li>
+      <% end %>
+    </ul>
+    <%= paginate @capability_gaps, param_name: :gaps_page %>
+  <% end %>
 </section>
 
 <section aria-labelledby="calls-title">
@@ -70,9 +146,6 @@
         <time datetime="<%= call.created_at.iso8601 %>"><%= time_ago_in_words(call.created_at) %> ago</time>
         <% if call.intent.present? %>
           <p>Agent intent (untrusted): <%= call.intent %></p>
-        <% end %>
-        <% if call.metadata["capability_gap"] %>
-          <p>Capability gap (untrusted): <%= call.metadata["missing_capability"] %></p>
         <% end %>
       </li>
     <% end %>

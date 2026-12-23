@@ -40,7 +40,7 @@ module AdminMcp
 
     has_many :items, class_name: "AdminMcp::ApprovalItem", foreign_key: :batch_id, inverse_of: :batch, dependent: :destroy
 
-    enum :kind, { action: "action", sensitive_data: "sensitive_data" }, validate: true
+    enum :kind, { action: "action", sensitive_data: "sensitive_data", server_improvement: "server_improvement" }, validate: true
     enum :status, {
       pending: "pending",
       approved: "approved",

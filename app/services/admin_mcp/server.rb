@@ -37,17 +37,24 @@ module AdminMcp
       Tools::RequestActions,
       Tools::GetRequestStatus,
       Tools::ReportCapabilityGap,
+      Tools::GetUsageLogs,
+      Tools::ProposeServerImprovement,
     ].freeze
 
-    def self.build(connection:)
+    def self.build(connection:, base_url: nil)
+      context = Context.new(connection:, base_url:)
       MCP::Server.new(
         name: "hcb-admin",
         title: "HCB Admin",
         version: "0.1.0",
         tools: TOOLS,
-        server_context: { admin_mcp: Context.new(connection:) },
+        resources: Resources::STATIC.dup,
+        resource_templates: Resources::TEMPLATES.dup,
+        server_context: { admin_mcp: context },
         input_required_legacy_shim: false
-      )
+      ).tap do |server|
+        server.resources_read_handler { |params| Resources.read(params.fetch(:uri), context:) }
+      end
     end
 
   end

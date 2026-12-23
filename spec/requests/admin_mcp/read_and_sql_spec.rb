@@ -7,18 +7,29 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
   let(:credentials) { AdminMcp::Connection.generate_for(user:, name: "Test agent") }
   let(:connection) { credentials.first }
 
-  def tool(name, **arguments)
+  def rpc(method, params: {})
     headers = {
       "Content-Type"  => "application/json",
       "Accept"        => "application/json, text/event-stream",
       "Authorization" => "Bearer #{credentials.last}",
     }
-    params = { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name:, arguments: } }.to_json
-    post("/admin/mcp", params:, headers:)
+    body = { jsonrpc: "2.0", id: 1, method:, params: }.to_json
+    post("/admin/mcp", params: body, headers:)
     expect(response).to have_http_status(:ok)
-    body = response.parsed_body
+    response.parsed_body
+  end
+
+  def tool(name, **arguments)
+    body = rpc("tools/call", params: { name:, arguments: })
     expect(body).to have_key("result"), body.inspect
     body.fetch("result")
+  end
+
+  def resource(uri)
+    rpc("resources/read", params: { uri: }).fetch("result").fetch("contents").sole.then do |content|
+      expect(content).to include("uri" => uri, "mimeType" => "application/json")
+      JSON.parse(content.fetch("text"))
+    end
   end
 
   def run_tool(name, **arguments)
@@ -35,19 +46,19 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     page = run_tool("list_records", record_type: "event", query: "Robot", limit: 1)
     expect(page).to include("total_count" => 2, "returned_count" => 1, "truncated" => true, "next_offset" => 1)
     expect(page.fetch("how_to_get_rest")).to include("offset: 1")
-    expect(page.fetch("records").sole).to include("record_type" => "event", "id" => later_event.id, "url" => event_path(later_event))
+    expect(page.fetch("records").sole).to include("record_type" => "event", "id" => later_event.id, "url" => "http://www.example.com#{event_path(later_event)}")
 
     page = run_tool("list_records", record_type: "event", query: "Robot", offset: 1)
     summary = page.fetch("records").sole
-    expect(summary).to include("id" => event.id, "description" => "Build robots", "_hidden_fields" => { "address" => nil })
+    expect(summary).to include("id" => event.id, "description" => "Build robots", "_hidden_fields" => a_hash_including("address" => nil))
     expect(summary.fetch("_untrusted_content_fields")).to include("description")
     expect(page).to include("next_offset" => nil, "truncated" => false)
     expect(run_tool("list_records", record_type: "event", query: "No matching org")).to include("records" => [], "total_count" => 0)
   end
 
   it "bundles both transfer organizations, history, and provenance of MCP comments" do
-    source = create(:event, description: "Build robots")
-    destination = create(:event, description: "Teach electronics")
+    source = create(:event, :with_positive_balance, description: "Build robots")
+    destination = create(:event, :with_positive_balance, description: "Teach electronics")
     previous = create(:disbursement, source_event: source, event: destination)
     transfer = create(:disbursement, :pending, source_event: source, event: destination)
     mcp_comment = create(:comment, commentable: transfer)
@@ -55,11 +66,17 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     AdminMcp::AuditLog.create!(connection:, user:, action_name: "add_internal_note", target_type: "Comment", target_id: mcp_comment.id)
 
     detail = run_tool("get_record", record_type: "disbursement", id: transfer.id)
-    expect(detail).to include("url" => disbursement_path(transfer), "memo" => transfer.name)
+    expect(detail).to include("url" => "http://www.example.com#{disbursement_path(transfer)}", "memo" => transfer.name)
     expect(detail.fetch("_untrusted_content_fields")).to include("memo", "comments", "source_event")
-    expect(detail.fetch("source_event")).to include("description" => "Build robots", "balance_cents" => 0, "recent_activity_count" => 0)
+    expect(detail.fetch("source_event")).to include(
+      "description" => "Build robots", "balance_cents" => source.reload.balance_v2_cents, "recent_activity_count" => 1
+    )
     expect(detail.fetch("destination_event")).to include("description" => "Teach electronics")
     expect(detail.fetch("transfer_history").pluck("id")).to eq([previous.id])
+    expect(detail).to include("pair_history_total" => 1, "pair_history_truncated" => false)
+    %w[source_event destination_event].each do |side|
+      expect(detail.fetch(side).fetch("recent_activity").sole).to include("date" => be_present)
+    end
     expect(detail.fetch("comments")).to contain_exactly(
       a_hash_including("id" => mcp_comment.id, "added_by_mcp" => true),
       a_hash_including("id" => manual_comment.id, "added_by_mcp" => false)
@@ -72,7 +89,7 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     comment = create(:comment, commentable: transfer)
 
     detail = run_tool("get_record", record_type: "ach_transfer", id: transfer.id)
-    expect(detail).to include("url" => ach_transfer_path(transfer), "approval_attempts" => [])
+    expect(detail).to include("url" => "http://www.example.com#{ach_transfer_path(transfer)}", "approval_attempts" => [])
     expect(detail.fetch("creator")).to include("id" => user.id)
     expect(detail.fetch("comments").pluck("id")).to eq([comment.id])
     expect(detail.fetch("_hidden_fields").fetch("account_number")).to include("_hidden" => true, "reason" => "sensitive_data_requires_approval")
@@ -81,12 +98,110 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     organization = run_tool("get_record", record_type: "event", id: event.id)
     expect(organization).to include("pending_transfer_count" => 1, "recent_transactions_total_count" => 1)
     expect(organization.fetch("recent_transactions").sole).to include("record_type" => "canonical_transaction", "amount_cents" => 100_000)
-    expect(run_tool("triage_queue", limit: 1).fetch("records").sole).to include("url" => ach_transfer_path(transfer))
+    expect(organization.fetch("balance_history_summary").fetch("current")).to include(
+      "date" => Date.current.iso8601, "balance_cents" => 100_000 - transfer.amount
+    )
+    expect(organization.fetch("change_history")).to be_an(Array)
+    expect(run_tool("triage_queue", limit: 1).fetch("records").sole).to include("url" => "http://www.example.com#{ach_transfer_path(transfer)}")
+  end
+
+  it "reads transparent organizations without granting access to private ones or bypassing scopes" do
+    public_event = create(:event, is_public: true, public_message: "Come build with us")
+    private_event = create(:event, is_public: false)
+    connection.update!(pretend_is_not_admin: true)
+
+    detail = run_tool("get_record", record_type: "event", id: public_event.id)
+    expect(detail).to include("public_message" => "Come build with us", "change_history" => nil)
+    expect(detail.fetch("_untrusted_content_fields")).to include("public_message")
+    expect(tool("get_record", record_type: "event", id: private_event.id)).to include("isError" => true)
+    connection.update!(scoped_records: { event_ids: [private_event.id] })
+    expect(tool("get_record", record_type: "event", id: public_event.id)).to include("isError" => true)
+  end
+
+  it "lists and reads invoices, applications, receipts, contracts, checks, and tax forms" do
+    allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL))
+    allow(StripeService::Customer).to receive(:create).and_return(Stripe::Customer.construct_from(id: "cus_admin_mcp_spec"))
+    application = create(:event_application, user:)
+    contract = Contract::FiscalSponsorship.create!(contractable: application, include_videos: false)
+    receipt_id = Receipt.insert_all!([{ user_id: user.id, extracted_merchant_name: "Example" }]).rows.sole.sole
+    check_id = Check.insert_all!([{ aasm_state: "scheduled", amount: 100 }]).rows.sole.sole
+    ids = {
+      "invoice" => create(:invoice).id, "event_application" => application.id, "receipt" => receipt_id,
+      "contract" => contract.id, "check" => check_id, "tax_form" => create(:tax_form, :manual).id,
+    }
+
+    ids.each do |type, id|
+      expect(run_tool("list_records", record_type: type).fetch("records")).to include(a_hash_including("id" => id))
+      expect(run_tool("get_record", record_type: type, id:)).to include(
+        "record_type" => type, "id" => id, "url" => start_with("http://www.example.com/"), "_hidden_fields" => be_a(Hash)
+      )
+    end
+
+    connection.update!(scoped_records: { contract_ids: [contract.id] })
+    expect(run_tool("get_record", record_type: "contract", id: contract.id)).to include("id" => contract.id)
+    expect(tool("get_record", record_type: "receipt", id: receipt_id)).to include("isError" => true)
+    connection.update!(scoped_records: { contract_ids: [] })
+    expect(tool("get_record", record_type: "contract", id: contract.id)).to include("isError" => true)
+  end
+
+  it "reserves triage space for reimbursements, applications, and outstanding checks" do
+    event = create(:event, :with_positive_balance)
+    create_list(:ach_transfer, 11, event:, creator: user)
+    report = create(:reimbursement_report, event:, aasm_state: :submitted)
+    application = create(:event_application, aasm_state: :submitted)
+    check_id = Check.insert_all!([{ aasm_state: "scheduled", amount: 100 }]).rows.sole.sole
+    Check.insert_all!([{ aasm_state: "deposited", amount: 200 }])
+
+    records = run_tool("triage_queue").fetch("records")
+    expect(records.size).to eq(10)
+    expect(records).to include(
+      a_hash_including("record_type" => "reimbursement_report", "id" => report.id),
+      a_hash_including("record_type" => "event_application", "id" => application.id),
+      a_hash_including("record_type" => "check", "id" => check_id)
+    )
+    expect(records.count { |record| record["record_type"] == "check" }).to eq(1)
+  end
+
+  it "bundles grant controls and marks recipient email for approved retrieval" do
+    event = create(:event, :with_positive_balance)
+    grant = create(:card_grant, event:, sent_by: user, instructions: "Only use this for supplies", email: "grant@example.com")
+    detail = run_tool("get_record", record_type: "card_grant", id: grant.id)
+
+    expect(detail).to include("instructions" => grant.instructions, "expires_at" => grant.expiration_at.iso8601, "recent_transactions" => [])
+    expect(detail.fetch("_untrusted_content_fields")).to include("instructions", "spending_controls")
+    expect(detail.fetch("_hidden_fields").fetch("recipient_email")).to include("_hidden" => true)
+    expect(detail.to_json).not_to include(grant.email)
+    args = { record_type: "card_grant", id: grant.id, fields: ["recipient_email"], reason: "Verify recipient", idempotency_key: "grant-email" }
+    batch_id = run_tool("request_sensitive_data_access", **args).fetch("batch_id")
+    expect(tool("get_sensitive_data", batch_id:)).to include("isError" => true)
+    connection.approval_batches.find(batch_id).update!(status: :approved, approved_by_user: user)
+    expect(run_tool("get_sensitive_data", batch_id:).fetch("fields")).to eq("recipient_email" => grant.email)
+  end
+
+  it "discovers and reads current resource snapshots under the same policy and scopes" do
+    event = create(:event, is_public: false)
+    event_uri = "hcb://events/#{event.id}"
+    expect(rpc("resources/list").dig("result", "resources").pluck("uri")).to contain_exactly("hcb://triage", "hcb://metrics/summary")
+    expect(rpc("resources/templates/list").dig("result", "resourceTemplates").pluck("uriTemplate")).to eq(["hcb://events/{id}"])
+    expect(resource("hcb://triage")).to include("records" => [], "snapshot_at" => be_present)
+    expect(resource("hcb://metrics/summary")).to include("visible_event_count" => 1)
+    expect(resource(event_uri)).to include("name" => event.name)
+    event.update!(name: "Updated dashboard organization")
+    expect(resource(event_uri)).to include("name" => event.name)
+
+    connection.update!(scoped_records: { event_ids: [] })
+    expect(resource("hcb://metrics/summary")).to include("visible_event_count" => 0)
+    expect(rpc("resources/read", params: { uri: event_uri })).to have_key("error")
+    connection.update!(scoped_records: {})
+    connection.update!(pretend_is_not_admin: true)
+    expect(resource("hcb://metrics/summary")).to include("visible_event_count" => 0)
+    expect(rpc("resources/read", params: { uri: event_uri })).to have_key("error")
+    expect(rpc("resources/read", params: { uri: "hcb://unknown" })).to have_key("error")
   end
 
   it "drops staff reads while pretending and applies record scopes independently of role" do
     event = create(:event)
-    other_event = create(:event)
+    other_event = create(:event, is_public: false)
     create(:organizer_position, user:, event:)
     connection.update!(pretend_is_not_admin: true)
 
@@ -111,10 +226,23 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     expect(data).to include("columns" => ["total"], "rows" => [[1]], "row_count" => 1, "truncated" => true)
   end
 
+  it "queries the expanded metadata schema, supports IN, and labels aliased untrusted content" do
+    %w[versions session_activity api_authorizations oauth_application_metadata checks ledger_items stripe_cards activities
+       hcb_codes event_applications invoices contracts receipts tax_forms reimbursement_reports card_grants users].each do |table|
+      result = run_tool("query_sql", sql: "SELECT * FROM #{table} WHERE id IN (7, 8)")
+      expect(result.fetch("columns")).to include("id")
+    end
+    result = run_tool("query_sql", sql: "SELECT upper(name) AS label FROM events WHERE (id, id) IN ((7, 7), (8, 8))")
+    expect(result.fetch("_untrusted_content_columns")).to eq(["label"])
+    expect(run_tool("query_sql", sql: "SELECT COUNT(*) AS total FROM events").fetch("_untrusted_content_columns")).to be_empty
+  end
+
   it "rejects writes, credential relations, sensitive columns, and non-reporting SQL" do
     [
       "DELETE FROM events", "UPDATE users SET access_level = 2", "SELECT 1; SELECT 2",
       "SELECT COUNT(*) FROM api_tokens", "SELECT COUNT(*) FROM public.events",
+      "SELECT session_token_ciphertext FROM session_activity", "SELECT token_ciphertext FROM api_authorizations",
+      "SELECT object_changes FROM versions", "SELECT tin_hash FROM tax_forms",
       "SELECT id FROM users WHERE birthday_ciphertext IS NOT NULL", "SELECT pg_sleep(9)",
       "WITH updated AS (DELETE FROM events RETURNING id) SELECT id FROM updated",
       "SELECT id INTO new_table FROM events", "SELECT id FROM events FOR UPDATE",
@@ -131,7 +259,7 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     expect(detail.fetch("_hidden_fields").fetch("birthday")).to include("_hidden" => true, "request_tool" => "request_sensitive_data_access")
     result = run_tool("request_sensitive_data_access", **args)
     batch = connection.approval_batches.find(result.fetch("batch_id"))
-    expect(result).to include("status" => "pending", "approval_url" => "/admin/mcp/approvals/#{batch.id}")
+    expect(result).to include("status" => "pending", "approval_url" => admin_mcp_approval_url(batch))
     expect(run_tool("request_sensitive_data_access", **args)).to eq(result)
     expect(tool("get_sensitive_data", batch_id: batch.id)).to include("isError" => true)
     expect(tool("request_sensitive_data_access", **args.merge(fields: ["session_token"]))).to include("isError" => true)

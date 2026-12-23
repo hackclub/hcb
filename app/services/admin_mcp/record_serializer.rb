@@ -2,15 +2,21 @@
 
 module AdminMcp
   module RecordSerializer
+    UNTRUSTED_FIELDS = %i[
+      name mission description memo purpose message recipient_name public_message instructions spending_controls merchant_name
+      comments tags organizers organizations event source_event destination_event transfer_history recent_transactions recent_activity
+      creator requested_by fulfilled_by processor recipient sender reviewer author collected_by approval_attempts
+    ].freeze
+
     module_function
 
     def serialize_summary(record, context:)
       type = Records.type_for(record)
-      _, _, status, path = Records.definition(type)
+      _, _, status, = Records.definition(type)
       data = summary_fields(record, context:)
-      untrusted = data.keys & %i[name mission description memo purpose message recipient_name]
+      untrusted = data.keys & UNTRUSTED_FIELDS
       data.merge(
-        record_type: type, id: record.id, url: Rails.application.routes.url_helpers.public_send(path, record),
+        record_type: type, id: record.id, url: context.dashboard_url(Records.dashboard_path(record, context:)),
         status: status && record.public_send(status), _untrusted_content_fields: untrusted.map(&:to_s),
         _hidden_fields: SensitiveFields.hidden_fields(record, context:)
       )
@@ -19,25 +25,40 @@ module AdminMcp
     def serialize_detail(record, context:)
       summary = serialize_summary(record, context:)
       detail = detail_fields(record, context:)
-      markers = detail.keys & %i[comments tags organizers organizations event source_event destination_event transfer_history recent_transactions creator requested_by fulfilled_by processor recipient sender reviewer author collected_by approval_attempts]
-      summary.merge(detail).merge(_untrusted_content_fields: summary[:_untrusted_content_fields] + markers.map(&:to_s))
+      markers = detail.keys & UNTRUSTED_FIELDS
+      summary.merge(detail).merge(_untrusted_content_fields: summary[:_untrusted_content_fields] | markers.map(&:to_s))
     end
 
     def summary_fields(record, context:)
       case record
       when Event
-        data = { name: record.name, mission: record.description, description: record.description }
+        data = { name: record.name, mission: record.description, description: record.description, public_message: record.public_message }
         if context.authz.allowed_to?(:view_as_team?, record) || record.is_public?
           data.merge!(balance_cents: record.balance_v2_cents, recent_activity_count: record.canonical_transactions.where(date: 30.days.ago.to_date..Date.current).count)
         end
         data
       when AchTransfer then { amount_cents: record.amount, memo: record.payment_for, recipient_name: record.recipient_name }
-      when Disbursement then { amount_cents: record.amount, memo: record.name }
+      when Disbursement
+        {
+          amount_cents: record.amount, memo: record.name, created_at: record.created_at,
+          source_event: visible_summary(record.source_event, context:), destination_event: visible_summary(record.event, context:),
+          requested_by: visible_summary(record.requested_by, context:),
+        }
       when CanonicalTransaction then { amount_cents: record.amount_cents, memo: record.custom_memo.presence || record.memo, date: record.date }
       when CardGrant then { amount_cents: record.amount_cents, purpose: record.purpose }
       when Reimbursement::Report then { amount_cents: record.amount_cents, name: record.name, currency: record.currency }
       when Donation then { amount_cents: record.amount, message: record.message }
       when User then { name: record.name, role: record.access_level }
+      when Invoice then { amount_cents: record.total, memo: record.memo, created_at: record.created_at }
+      when Event::Application then { name: record.name, description: record.description, submitted_at: record.submitted_at }
+      when Receipt
+        {
+          merchant_name: record.extracted_merchant_name, amount_cents: record.extracted_total_amount_cents,
+          currency: record.extracted_currency, date: record.extracted_date, created_at: record.created_at,
+        }
+      when Contract then { contract_type: record.type, signed_at: record.signed_at, created_at: record.created_at }
+      when Check then { amount_cents: record.amount, memo: record.memo, send_date: record.send_date, created_at: record.created_at }
+      when Tax::Form then { form_type: record.form_type, entity_type: record.entity_type, completed_at: record.completed_at, created_at: record.created_at }
       end
     end
 
@@ -57,11 +78,7 @@ module AdminMcp
           event: visible_summary(record.event, context:), author: visible_summary(code&.author, context:),
           comments: comments(code, context:), tags: tags(code, context:),
         }
-      when CardGrant
-        {
-          event: visible_summary(record.event, context:), sender: visible_summary(record.sent_by, context:),
-          recipient: visible_summary(record.user, context:), comments: comments(record, context:), tags: tags(record.disbursement&.ledger_item, context:),
-        }
+      when CardGrant then card_grant_detail(record, context:)
       when Reimbursement::Report
         payout = record.payout_holding&.ach_transfer || record.payout_holding&.wise_transfer
         {
@@ -75,6 +92,9 @@ module AdminMcp
           event: visible_summary(record.event, context:), collected_by: visible_summary(record.collected_by, context:),
           comments: comments(code, context:), tags: tags(code, context:),
         }
+      when Invoice, Event::Application, Receipt, Contract, Check, Tax::Form
+        actor = record.try(:creator) || record.try(:user)
+        { event: visible_summary(Records.event_for(record), context:), creator: visible_summary(actor, context:) }
       end
     end
 
@@ -98,25 +118,55 @@ module AdminMcp
                    end
       financial_counts.merge(
         organizers:, recent_transactions: activity.first(10).map { |record| serialize_summary(record, context:) },
-        recent_transactions_total_count: activity.size, tags: tags(event, context:), comments: comments(event, context:)
+        recent_activity: activity.first(5).map { |record| serialize_summary(record, context:) },
+        recent_transactions_total_count: activity.size, tags: tags(event, context:), comments: comments(event, context:),
+        balance_history_summary: balance_history(event, context:),
+        change_history: (version_history(event) if context.authz.allowed_to?(:audit_log?, event))
       )
     end
 
     def user_detail(user, context:)
+      grants = visible_records(user.card_grants.order(id: :desc), context:)
+      reports = visible_records(user.reimbursement_reports.order(id: :desc), context:)
+      staff_details = context.authz.allowed_to?(:admin_details?, user)
       {
         organizations: user.events.distinct.filter_map { |event| visible_summary(event, context:) },
-        card_grants_count: visible_records(user.card_grants, context:).size,
-        reimbursement_reports_count: visible_records(user.reimbursement_reports, context:).size,
+        created_at: user.created_at, last_activity_at: user.last_seen_at,
+        card_grants_count: grants.size, reimbursement_reports_count: reports.size,
+        card_grant_links: record_links(grants, context:), reimbursement_report_links: record_links(reports, context:),
+        card_locking: { locked: user.cards_locked?, suppressed_until: user.card_locking_suppressed_until },
+        audit_history: (version_history(user) if staff_details),
+        transfer_limit: (Governance::Admin::Transfer::Limit.find_by(user_id: user.id)&.amount_cents if staff_details),
+      }
+    end
+
+    def card_grant_detail(record, context:)
+      card = record.stripe_card
+      transactions = card ? recent_activity(card.canonical_transactions, context:) : []
+      stripe_card = if card
+                      frozen_at = card.activities.where(key: "stripe_card.frozen").maximum(:created_at) if card.frozen?
+                      { id: card.id, status: card.stripe_status, frozen: card.frozen?, last_frozen_at: frozen_at }
+                    end
+      {
+        event: visible_summary(record.event, context:), sender: visible_summary(record.sent_by, context:),
+        recipient: visible_summary(record.user, context:), comments: comments(record, context:), tags: tags(record.disbursement&.ledger_item, context:),
+        instructions: record.instructions, expires_at: record.expiration_at, recent_transactions: transactions, stripe_card:,
+        spending_controls: {
+          allowed_merchants: record.allowed_merchants, disallowed_merchants: record.disallowed_merchants,
+          allowed_categories: record.allowed_categories, disallowed_categories: record.disallowed_categories,
+          keyword_lock: record.keyword_lock, one_time_use: record.one_time_use, pre_authorization_required: record.pre_authorization_required,
+          limit_cents: card&.spending_limit_amount, limit_interval: card&.spending_limit_interval,
+        },
       }
     end
 
     def disbursement_detail(record, context:)
-      source = visible_summary(record.source_event, context:)
-      destination = visible_summary(record.event, context:)
+      source = event_activity(record.source_event, context:)
+      destination = event_activity(record.event, context:)
       history = if source && destination
                   pair = Disbursement.where(source_event_id: record.source_event_id, event_id: record.event_id)
                   pair = pair.or(Disbursement.where(source_event_id: record.event_id, event_id: record.source_event_id))
-                  pair.where.not(id: record.id).order(id: :desc).each.lazy.filter_map { |transfer| visible_summary(transfer, context:) }.first(10)
+                  visible_records(pair.where.not(id: record.id).order(created_at: :desc, id: :desc), context:)
                 else
                   []
                 end
@@ -127,10 +177,44 @@ module AdminMcp
       sides = HcbCode.where(hcb_code: codes).includes(:ledger_item).map { |code| code.ledger_item || code }
       threads = Comment.where(commentable: [record, *sides])
       {
-        source_event: source, destination_event: destination, transfer_history: history,
+        source_event: source, destination_event: destination,
+        transfer_history: history.first(10).map { |transfer| serialize_summary(transfer, context:) },
+        pair_history_total: history.size, pair_history_truncated: history.size > 10,
         requested_by: visible_summary(record.requested_by, context:), fulfilled_by: visible_summary(record.fulfilled_by, context:),
         comments: serialize_comments(threads, context:),
       }
+    end
+
+    def event_activity(event, context:)
+      summary = visible_summary(event, context:)
+      summary&.merge(
+        recent_activity: recent_activity(event.canonical_transactions, context:),
+        _untrusted_content_fields: summary[:_untrusted_content_fields] | ["recent_activity"]
+      )
+    end
+
+    def recent_activity(transactions, context:)
+      transactions.reorder(date: :desc, id: :desc).each.lazy.filter_map { |transaction| visible_summary(transaction, context:) }.first(5)
+    end
+
+    def record_links(records, context:)
+      records.first(10).map { |record| { id: record.id, url: context.dashboard_url(Records.dashboard_path(record, context:)) } }
+    end
+
+    def balance_history(event, context:)
+      return unless context.authz.allowed_to?(:balance_by_date?, event)
+
+      today = Date.current
+      {
+        current: { date: today, balance_cents: event.balance_v2_cents },
+        previous: { date: today - 30, balance_cents: event.balance_v2_cents(end_date: today - 30) },
+      }
+    end
+
+    def version_history(record)
+      record.versions.reorder(created_at: :desc, id: :desc).limit(10).map do |version|
+        { id: version.id, event: version.event, created_at: version.created_at }
+      end
     end
 
     def approval_attempts(record, context:)
@@ -159,9 +243,14 @@ module AdminMcp
       visible = threads.reorder(created_at: :desc, id: :desc).each.lazy.select do |comment|
         context.authz.allowed_to?(:show?, comment)
       end.first(10)
-      mcp_ids = AuditLog.where(action_name: %w[add_internal_comment add_internal_note], target_type: "Comment", target_id: visible.map(&:id)).pluck(:target_id).to_set
+      logs = AuditLog.where(target_type: "Comment", target_id: visible.map(&:id), undone_at: nil)
+      added_ids = logs.where(action_name: %w[add_internal_comment add_internal_note]).pluck(:target_id).to_set
+      edited_ids = logs.where(action_name: "update_internal_comment").pluck(:target_id).to_set
       visible.map do |comment|
-        { id: comment.id, content: comment.content, admin_only: comment.admin_only?, created_at: comment.created_at, added_by_mcp: mcp_ids.include?(comment.id) }
+        {
+          id: comment.id, content: comment.content, admin_only: comment.admin_only?, created_at: comment.created_at,
+          added_by_mcp: added_ids.include?(comment.id), edited_by_mcp: edited_ids.include?(comment.id),
+        }
       end
     end
 

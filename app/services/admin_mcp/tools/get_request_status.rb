@@ -13,7 +13,7 @@ module AdminMcp
           raise ArgumentError, "Provide either batch_id or idempotency_key" unless lookup.size == 1
 
           lookup[:id] = lookup.delete(:batch_id) if lookup.key?(:batch_id)
-          ActionBatch.payload(context.connection.approval_batches.find_by!(lookup))
+          ActionBatch.payload(context.connection.approval_batches.find_by!(lookup), context:)
         end
       end
 

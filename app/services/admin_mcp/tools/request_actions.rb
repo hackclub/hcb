@@ -4,7 +4,7 @@ module AdminMcp
   module Tools
     class RequestActions < BaseTool
       tool_name "request_actions"
-      description "Request an ordered batch of HCB actions. Internal reversible actions may run immediately."
+      description "Request an ordered batch of HCB actions. Internal reversible actions may run immediately. Reference a preceding create_organization result with $step.<index>.id where an organization ID is accepted."
       input_schema(
         properties: CONTEXT_PROPERTIES.merge(
           actions: {
@@ -27,7 +27,7 @@ module AdminMcp
       def self.call(server_context:, **arguments)
         execute_with_logging(server_context:, arguments:) do |context|
           actions, reason, idempotency_key = arguments.values_at(:actions, :reason, :idempotency_key)
-          ActionBatch.payload(ActionBatch.request!(connection: context.connection, actions:, reason:, idempotency_key:))
+          ActionBatch.payload(ActionBatch.request!(connection: context.connection, actions:, reason:, idempotency_key:), context:)
         end
       end
 

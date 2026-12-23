@@ -11,9 +11,10 @@ module AdminMcp
 
     attr_reader :connection, :user
 
-    def initialize(connection:, user: connection.user)
+    def initialize(connection:, user: connection.user, base_url: nil)
       @connection = connection
       @user = user
+      @base_url = base_url
     end
 
     def effective_user
@@ -30,16 +31,32 @@ module AdminMcp
     def staff_read? = effective_user.auditor?
     def staff_write? = effective_user.admin?
 
+    def dashboard_url(path)
+      base = @base_url || Rails.application.routes.url_helpers.root_url.chomp("/")
+      "#{base}#{path}"
+    end
+
+    def approval_url(batch)
+      dashboard_url(Rails.application.routes.url_helpers.admin_mcp_approval_path(batch))
+    end
+
     def record_in_scope?(record)
       return true if connection.scoped_records.blank?
 
       case record
       when Event then includes_id?("event_ids", record.id)
       when CardGrant then includes_id?("card_grant_ids", record.id) || includes_id?("event_ids", record.event_id)
+      when Contract
+        if connection.scoped_records.key?("contract_ids")
+          includes_id?("contract_ids", record.id)
+        else
+          includes_id?("event_ids", Records.event_for(record)&.id)
+        end
       when User then includes_id?("user_ids", record.id)
       when CanonicalTransaction then includes_id?("event_ids", record.event&.id)
       else
-        record.respond_to?(:event_id) && includes_id?("event_ids", record.event_id)
+        id = record.respond_to?(:event_id) ? record.event_id : Records.event_for(record)&.id
+        includes_id?("event_ids", id)
       end
     end
 

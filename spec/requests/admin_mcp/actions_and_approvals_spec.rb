@@ -69,6 +69,7 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     connection.update!(action_permissions: { "add_internal_comment" => "require_approval", "create_disbursement" => "allow" })
     result = request_actions([comment_action])
     expect(result).to include("status" => "pending")
+    expect(result.fetch("pending_reasons")).to eq(["Connection policy requires approval for add_internal_comment"])
     expect(event.comments).to be_empty
 
     destination = create(:event, name: "Electronics Club")
@@ -76,8 +77,11 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     result = request_actions([action], key: "transfer")
     expect(result).to include("status" => "pending")
     expect(result.fetch("items").sole.fetch("summary")).to include("$125.00", "Electronics Club", "Robotics Club")
+    expect(result.fetch("items").sole.fetch("pending_reasons")).to eq(["HCB requires approval for create_disbursement"])
     expect(Disbursement.where(source_event: event, event: destination)).to be_empty
     sign_in(user)
+    get admin_mcp_approval_path(result.fetch("batch_id"))
+    expect(response.body).to include(event_path(event), event_path(destination), "Source organization", "Destination organization", "does not release external funds immediately")
     post approve_admin_mcp_approval_path(result.fetch("batch_id"))
     expect(connection.approval_batches.find(result.fetch("batch_id"))).to be_approved
     expect(Disbursement.where(source_event: event, event: destination).sole).to have_attributes(amount: 12_500)
@@ -87,6 +91,147 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     expect(connection.approval_batches.find_by(idempotency_key: "prohibited")).to be_nil
     tool("request_actions", actions: [{ action_name: "impersonate_user" }], idempotency_key: "transfer", reason: "Attempt to reuse a key")
     expect(response.parsed_body.fetch("result")).to include("isError" => true)
+  end
+
+  it "does not queue comment mail for autonomous internal comment creation or editing" do
+    expect do
+      request_actions([comment_action])
+    end.not_to have_enqueued_mail(CommentMailer, :notification)
+    comment = event.comments.sole
+    expect do
+      request_actions([{ action_name: "update_internal_comment", target_type: "Comment", target_id: comment.id, parameters: { content: "Revised" } }], key: "edit")
+    end.not_to have_enqueued_mail(CommentMailer, :notification)
+    expect(comment.reload.content).to eq("Revised")
+  end
+
+  it "links a human-authored comment edited by MCP and shows the audit change and approver" do
+    comment = create(:comment, commentable: event, admin_only: true, content: "Human note")
+    connection.update!(action_permissions: { "update_internal_comment" => "require_approval", "add_internal_comment" => "require_approval" })
+    edit = request_actions([{ action_name: "update_internal_comment", target_type: "Comment", target_id: comment.id, parameters: { content: "Revised note" } }])
+    reviewer = create(:user, :make_admin)
+    sign_in(reviewer)
+    post approve_admin_mcp_approval_path(edit.fetch("batch_id"))
+    follow_up = request_actions([comment_action("Follow-up")], key: "follow-up")
+    item = run_tool("get_record", record_type: "event", id: event.id).fetch("comments").find { |entry| entry["id"] == comment.id }
+    expect(item).to include("edited_by_mcp" => true, "added_by_mcp" => false)
+    get admin_mcp_approval_path(follow_up.fetch("batch_id"))
+    expect(response.body).to include("Edited by MCP")
+
+    sign_in(user)
+    get admin_mcp_settings_path
+    audit_table = Nokogiri::HTML(response.body).at_css('[aria-labelledby="audit-title"] table')
+    expect(audit_table.text).to include("Human note → Revised note", "Approved by", reviewer.name, user.name, connection.name)
+  end
+
+  it "resolves both types of organization output references without bypassing financial freezes" do
+    result = request_actions([
+                               { action_name: "create_organization", parameters: { name: "Chained destination" } },
+                               {
+                                 action_name: "create_disbursement", target_type: "event", target_id: event.id,
+                                 depends_on_index: 0, parameters: { destination_event_id: "$step.0.id", amount_cents: 500, name: "Startup funds" }
+                               },
+                               {
+                                 action_name: "update_event_public_message", target_type: "event", target_id: "$step.0.id",
+                                 parameters: { public_message: "Welcome" },
+                               },
+                             ])
+    batch = connection.approval_batches.find(result.fetch("batch_id"))
+    expect(batch).to be_pending
+    sign_in(user)
+    get admin_mcp_approval_path(batch)
+    expect(response.body).to include('href="#action-0"', "Uses the organization created by", "Chained destination")
+    post approve_admin_mcp_approval_path(batch)
+    expect(batch.reload).to be_partially_failed
+    destination = Event.find_by!(name: "Chained destination")
+    expect(batch.items.find_by!(position: 0).result.fetch("id")).to eq(destination.id)
+    expect(batch.items.find_by!(position: 1).error_message).to include("financially frozen")
+    expect(Disbursement.where(name: "Startup funds")).to be_empty
+    expect(destination).to have_attributes(financially_frozen: true, public_message: "Welcome")
+  end
+
+  it "rejects forward output references and forged approval parameters" do
+    tool("request_actions", actions: [comment_action(target_id: "$step.1.id")], idempotency_key: "invalid", reason: "Forward reference")
+    expect(JSON.parse(response.parsed_body.dig("result", "content", 0, "text"))).to include("error" => "invalid_argument")
+    connection.update!(action_permissions: { "add_internal_comment" => "require_approval" })
+    batch_id = request_actions([comment_action]).fetch("batch_id")
+    sign_in(user)
+    post approve_admin_mcp_approval_path(batch_id), params: { amount_cents: 1, items: [{ parameters: { content: "Forged" } }] }
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(connection.approval_batches.find(batch_id)).to be_pending
+    expect(event.comments).to be_empty
+  end
+
+  it "uses reviewer history for first-time risk and requires a high-risk confirmation" do
+    connection.update!(action_permissions: { "add_internal_comment" => "require_approval" })
+    reviewer = create(:user, :make_admin)
+    first = request_actions([comment_action], key: "first")
+    sign_in(reviewer)
+    post approve_admin_mcp_approval_path(first.fetch("batch_id"))
+    second = request_actions([comment_action], key: "second")
+    get admin_mcp_approval_path(second.fetch("batch_id"))
+    expect(response.body).to include("Routine risk", "bg-info")
+    sign_in(user)
+    get admin_mcp_approval_path(second.fetch("batch_id"))
+    expect(response.body).to include("Elevated risk", "First time approving this action type", "bg-warning")
+
+    high_action = {
+      action_name: "create_disbursement", target_type: "event", target_id: event.id,
+      parameters: { destination_event_id: create(:event).id, amount_cents: 100_000, name: "Large transfer" },
+    }
+    high = request_actions([high_action], key: "high")
+    get admin_mcp_approval_path(high.fetch("batch_id"))
+    expect(response.body).to include("High risk", "bg-error")
+    expect(Nokogiri::HTML(response.body).at_css('input[name="high_risk_confirmation"][required]')).to be_present
+    post approve_admin_mcp_approval_path(high.fetch("batch_id"))
+    expect(response).to have_http_status(:unprocessable_content)
+    post approve_admin_mcp_approval_path(high.fetch("batch_id")), params: { high_risk_confirmation: "1" }
+    expect(connection.approval_batches.find(high.fetch("batch_id"))).not_to be_pending
+  end
+
+  it "approves organization visibility and public message changes without granting prohibited capabilities" do
+    sign_in(user)
+    %w[archive_organization update_event_public_message unarchive_organization].each do |action_name|
+      parameters = action_name == "update_event_public_message" ? { public_message: "New public message" } : {}
+      result = request_actions([{ action_name:, target_type: "event", target_id: event.id, parameters: }], key: action_name)
+      expect(result).to include("status" => "pending")
+      post approve_admin_mcp_approval_path(result.fetch("batch_id"))
+      expect(connection.approval_batches.find(result.fetch("batch_id"))).to be_approved
+      expect(event.reload.hidden?).to eq(action_name != "unarchive_organization")
+    end
+    expect(event.public_message).to eq("New public message")
+    %w[grant_admin change_access_level promote_user create_api_token create_user_session].each do |action_name|
+      tool("request_actions", actions: [{ action_name: }], idempotency_key: action_name, reason: "Not permitted")
+      expect(JSON.parse(response.parsed_body.dig("result", "content", 0, "text"))).to include("error" => "not_authorized")
+    end
+  end
+
+  it "defers a wire without a live provider and does not mark the wire sent" do
+    stub_request(:get, "https://api.column.com/institutions/DEUTDEDB")
+      .to_return(status: 200, body: { country_code: "DE" }.to_json)
+    wire = create(:wire, :pending, event:)
+    result = request_actions([{ action_name: "send_wire", target_type: "wire", target_id: wire.id }])
+    expect(result).to include("status" => "pending")
+    sign_in(user)
+    expect_any_instance_of(Wire).not_to receive(:send_wire!)
+    post approve_admin_mcp_approval_path(result.fetch("batch_id"))
+    item = connection.approval_batches.find(result.fetch("batch_id")).items.sole
+    expect(item.result).to include("outcome" => "deferred_external_provider")
+    expect(wire.reload).to be_pending
+  end
+
+  it "requires a signed-in superadmin to approve a transfer limit increase without altering account access" do
+    user.update!(access_level: :superadmin)
+    target = create(:user, :make_admin)
+    result = request_actions([{ action_name: "update_transfer_limit", target_type: "user", target_id: target.id, parameters: { amount_cents: 500_000 } }])
+    expect(result).to include("status" => "pending")
+    sign_in(create(:user, :make_admin))
+    post approve_admin_mcp_approval_path(result.fetch("batch_id"))
+    expect(connection.approval_batches.find(result.fetch("batch_id"))).to be_pending
+    sign_in(user)
+    post approve_admin_mcp_approval_path(result.fetch("batch_id"))
+    expect(connection.approval_batches.find(result.fetch("batch_id"))).to be_approved
+    expect(Governance::Admin::Transfer::Limit.find_by!(user: target).amount_cents).to eq(500_000)
+    expect(target.reload).not_to be_locked
   end
 
   it "rechecks preconditions and skips only the failed item's dependents" do

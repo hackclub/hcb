@@ -1,0 +1,145 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+RSpec.describe "Admin MCP compatibility and learning", type: :request do
+  let(:user) { create(:user, :make_admin) }
+  let(:credentials) { AdminMcp::Connection.generate_for(user:, name: "Learning agent") }
+  let(:connection) { credentials.first }
+
+  def rpc(method, params = {}, id: 1)
+    { jsonrpc: "2.0", method:, params: }.tap { |request| request[:id] = id if id }
+  end
+
+  def mcp(message, **headers)
+    post "/admin/mcp", params: message.to_json, headers: {
+      "Content-Type"  => "application/json",
+      "Authorization" => "Bearer #{credentials.last}",
+    }.merge(headers)
+  end
+
+  def tool(name, **arguments)
+    mcp(rpc("tools/call", { name:, arguments: }))
+    expect(response).to have_http_status(:ok)
+    response.parsed_body.fetch("result")
+  end
+
+  def sign_in(reviewer)
+    session = create(:user_session, user: reviewer, expiration_at: 1.hour.from_now)
+    allow_any_instance_of(SessionsHelper).to receive(:find_current_session).and_return(session)
+  end
+
+  it "publishes protected resource metadata and challenges unauthenticated clients" do
+    %w[/.well-known/oauth-protected-resource/admin/mcp /admin/mcp/.well-known/oauth-protected-resource].each do |path|
+      get path
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to include(
+        "resource" => "http://www.example.com/admin/mcp", "bearer_methods_supported" => ["header"], "scopes_supported" => ["admin_mcp"]
+      )
+    end
+    post "/admin/mcp"
+    expect(response).to have_http_status(:unauthorized)
+    expect(response.headers["WWW-Authenticate"]).to include(%(resource_metadata="#{admin_mcp_protected_resource_metadata_url}"), 'scope="admin_mcp"')
+  end
+
+  it "initializes without Accept and returns an ID that legacy clients may send back" do
+    mcp(rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "spec", version: "1" } }))
+    expect(response).to have_http_status(:ok)
+    id = response.headers["Mcp-Session-Id"]
+    expect(id).to be_present
+    mcp(rpc("tools/list"), "Mcp-Session-Id" => id)
+    expect(response).to have_http_status(:ok)
+    expect(response.parsed_body.dig("result", "tools").pluck("name")).to include("get_usage_logs", "propose_server_improvement")
+  end
+
+  it "dispatches a legacy batch in order, drops notifications, and rejects empty batches" do
+    mcp([rpc("tools/list", id: 7), rpc("notifications/initialized", id: nil), rpc("ping", id: 9)])
+    expect(response).to have_http_status(:ok)
+    expect(response.parsed_body.pluck("id")).to eq([7, 9])
+    mcp([rpc("notifications/initialized", id: nil)])
+    expect(response).to have_http_status(:accepted)
+    mcp([])
+    expect(response).to have_http_status(:bad_request)
+  end
+
+  it "returns absolute approval links for action and sensitive requests" do
+    connection.update!(action_permissions: { "add_internal_comment" => "require_approval" })
+    user.update!(birthday: Date.new(2000, 1, 2))
+    event = create(:event)
+    action = tool("request_actions", actions: [{ action_name: "add_internal_comment", target_type: "event", target_id: event.id, parameters: { content: "Review" } }], reason: "Test", idempotency_key: "action")
+    sensitive = tool("request_sensitive_data_access", record_type: "user", id: user.id, fields: ["birthday"], reason: "Test", idempotency_key: "sensitive")
+    [action, sensitive].each do |reply|
+      data = reply.fetch("structuredContent")
+      expect(data.fetch("approval_url")).to eq(admin_mcp_approval_url(data.fetch("batch_id")))
+    end
+  end
+
+  it "summarizes retry, abandonment and chain signals and displays escaped capability gap details" do
+    now = Time.current
+    10.times do |index|
+      connection.tool_call_logs.create!(user:, sequence_id: "long", tool_name: "get_record", status: "ok", created_at: now - 20.seconds + index.seconds)
+    end
+    connection.tool_call_logs.create!(user:, sequence_id: "abandoned", tool_name: "query_sql", status: "error", error_code: "invalid_argument")
+    tool("report_capability_gap", goal: "<em>Review invoices</em>", missing_capability: "CSV export", workaround_attempted: "Ran SQL")
+    other = AdminMcp::Connection.generate_for(user:, name: "Other connection").first
+    other.tool_call_logs.create!(user:, tool_name: "private_call", status: "ok")
+
+    usage = tool("get_usage_logs").fetch("structuredContent")
+    expect(usage.fetch("friction")).to include("total_calls" => 12, "error_count" => 1, "error_rate_pct" => 8.3, "retries" => 9, "abandoned_attempts" => 1)
+    expect(usage.dig("friction", "long_chains").sole).to include("sequence_id" => "long", "call_count" => 10)
+    expect(usage.fetch("calls").pluck("tool_name")).not_to include("private_call")
+    expect(usage.fetch("_untrusted_content_fields")).to include(*%w[intent goal missing_capability workaround_attempted arguments_redacted])
+    expect(usage.fetch("capability_gaps").sole).to include("goal" => "<em>Review invoices</em>", "workaround_attempted" => "Ran SQL")
+    sign_in(user)
+    get admin_mcp_settings_path
+    page = Nokogiri::HTML(response.body)
+    expect(page.at_css("#friction-title").parent.text).to include("invalid_argument", "long (10)", "Abandoned attempts")
+    gaps = page.at_css("#gaps-title").parent
+    expect(gaps.text).to include("<em>Review invoices</em>", "CSV export", "Ran SQL")
+    expect(gaps.at_css("em")).to be_nil
+  end
+
+  it "returns empty analytics and denies a pretending connection" do
+    expect(tool("get_usage_logs").dig("structuredContent", "friction")).to include("total_calls" => 0, "error_rate_pct" => 0.0, "long_chains" => [])
+    connection.update!(pretend_is_not_admin: true)
+    expect(tool("get_usage_logs")).to include("isError" => true)
+  end
+
+  it "does not count a terminal error as abandoned when the same connection later succeeds at that tool" do
+    now = Time.current
+    connection.tool_call_logs.create!(user:, sequence_id: "first", tool_name: "get_record", status: "error", created_at: now - 55.seconds)
+    connection.tool_call_logs.create!(user:, sequence_id: "retry", tool_name: "get_record", status: "ok", created_at: now - 30.seconds)
+    connection.tool_call_logs.create!(user:, sequence_id: "later", tool_name: "get_record", status: "error", created_at: now - 15.seconds)
+    connection.tool_call_logs.create!(user:, sequence_id: "old", tool_name: "ping", status: "error", created_at: now - 2.minutes)
+    connection.tool_call_logs.create!(user:, tool_name: "ping", status: "ok", created_at: now)
+    other = AdminMcp::Connection.generate_for(user:, name: "Other connection").first
+    other.tool_call_logs.create!(user:, tool_name: "get_record", status: "ok", created_at: now)
+
+    summary = AdminMcp::FrictionAnalyzer.analyze(AdminMcp::ToolCallLog.where(user:))
+    expect(summary).to include(retries: 2, abandoned_attempts: 1)
+  end
+
+  it "only records the human's review of a proposal citing this connection's logs" do
+    tool("report_capability_gap", goal: "Review invoices", missing_capability: "CSV export")
+    evidence = connection.tool_call_logs.sole
+    proposal = { title: "<strong>Export aid</strong>", proposed_change: "Add a CSV export", reason: "Reduce retries", idempotency_key: "proposal" }
+    expect(tool("propose_server_improvement", **proposal, evidence_log_ids: [evidence.id + 1000])).to include("isError" => true)
+    result = tool("propose_server_improvement", **proposal, evidence_log_ids: [evidence.id]).fetch("structuredContent")
+    batch = connection.approval_batches.find(result.fetch("batch_id"))
+    expect(batch).to have_attributes(kind: "server_improvement", status: "pending")
+    expect(connection.audit_logs).to be_empty
+    expect(tool("propose_server_improvement", **proposal, evidence_log_ids: [evidence.id]).dig("structuredContent", "batch_id")).to eq(batch.id)
+
+    sign_in(create(:user))
+    get admin_mcp_approval_path(batch)
+    expect(response).not_to have_http_status(:ok)
+    reviewer = create(:user, :make_admin)
+    sign_in(reviewer)
+    get admin_mcp_approval_path(batch)
+    expect(response.body).to include("&lt;strong&gt;Export aid&lt;/strong&gt;", "does not change code")
+    post approve_admin_mcp_approval_path(batch)
+    expect(batch.reload).to have_attributes(status: "approved", approved_by_user: reviewer)
+    expect(batch.items.sole.result).to include("outcome" => "reviewed_not_applied")
+    expect(connection.audit_logs.sole).to have_attributes(action_name: "review_server_improvement", approved_by_user: reviewer, reversible: false)
+  end
+end

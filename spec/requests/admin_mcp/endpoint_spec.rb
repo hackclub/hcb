@@ -22,7 +22,7 @@ RSpec.describe "Admin MCP endpoint", type: :request do
   it "rejects unauthenticated, locked, and revoked connections without logging tool calls" do
     mcp("tools/list", token: nil)
     expect(response).to have_http_status(:unauthorized)
-    expect(response.headers["WWW-Authenticate"]).to eq("Bearer")
+    expect(response.headers["WWW-Authenticate"]).to eq(%(Bearer resource_metadata="#{admin_mcp_protected_resource_metadata_url}", scope="admin_mcp"))
 
     user.update!(locked_at: Time.current)
     mcp("tools/list")
