@@ -22,13 +22,13 @@ module AdminMcp
     module_function
 
     def list = ALL.map { |name| const_get(name) }
-    def fetch(kind) = all.find { |action| action.kind == kind } || raise(Error, "HCB no longer supports #{kind}.")
+    def fetch(kind) = list.find { |action| action.kind == kind } || raise(Error, "HCB no longer supports #{kind}.")
 
-    def for(operation, table) = all.select { |action| action.table == table && action.operation == operation }
+    def for(operation, table) = list.select { |action| action.table == table && action.operation == operation }
 
     # How to write to `table`, for `describe`.
     def writes_to(table, connection)
-      all.select { |action| action.table == table }.map do |action|
+      list.select { |action| action.table == table }.map do |action|
         rule = connection.rule_for(action.kind)
         { action: action.kind, sql: action.example, does: action.about, approval: if rule == "blocked"
                                                                                     "blocked by your person"
