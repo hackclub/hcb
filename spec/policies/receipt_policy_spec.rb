@@ -28,6 +28,23 @@ RSpec.describe ReceiptPolicy, type: :policy do
     end
   end
 
+  context "when the receipt is in the receipt bin" do
+    %i[link? destroy? reverse?].each do |rule|
+      it "allows only its uploader to #{rule.to_s.delete_suffix("?")} it" do
+        uploader = create(:user)
+        receipt = Receipt.new(user: uploader)
+
+        expect(described_class.new(receipt, user: uploader).apply(rule)).to be(true)
+        expect(described_class.new(receipt, user: create(:user)).apply(rule)).to be(false)
+        expect(described_class.new(receipt, user: nil).apply(rule)).to be(false)
+      end
+
+      it "doesn't let a signed-out person #{rule.to_s.delete_suffix("?")} one uploaded anonymously" do
+        expect(described_class.new(Receipt.new(user: nil), user: nil).apply(rule)).to be(false)
+      end
+    end
+  end
+
   context "when the receipt is on a reimbursement expense" do
     let(:report) { create(:reimbursement_report) }
     let(:creator) { report.user }

@@ -44,6 +44,65 @@ RSpec.describe Reimbursement::ReportsController do
     end
   end
 
+  describe "#create" do
+    let(:event) { create(:event, public_reimbursement_page_enabled: true) }
+
+    # A receipt with no user or receiptable, like an anonymous upload that was
+    # later unpaired.
+    def create_receipt(user:)
+      receipt = Receipt.new(user:, upload_method: :receipt_center)
+      receipt.file.attach(io: Rails.root.join("spec/fixtures/files/receipt.png").open, filename: "receipt.png", content_type: "image/png")
+      receipt.save!(validate: user.present?)
+      receipt
+    end
+
+    def create_report(email:, **params)
+      post(:create, params: { reimbursement_report: { event_id: event.id, email:, report_name: "Snacks", **params } })
+    end
+
+    it "lets someone signed out start a report from the public page" do
+      expect { create_report(email: "fiona@example.com") }.to change(Reimbursement::Report, :count).by(1)
+
+      expect(response).to redirect_to(finished_reimbursement_reports_path(event))
+      expect(event.reimbursement_reports.last.user.email).to eq("fiona@example.com")
+    end
+
+    it "doesn't let someone signed out claim an anonymous receipt" do
+      receipt = create_receipt(user: nil)
+
+      expect { create_report(email: "fiona@example.com", receipt_id: receipt.id, value: "10") }
+        .not_to change(Reimbursement::Report, :count)
+
+      expect(response).to redirect_to(root_path)
+      expect(flash[:error]).to eq("You are not authorized to perform this action.")
+      expect(receipt.reload.receiptable).to be_nil
+    end
+
+    it "lets a signed-in user start a report from a receipt in their Receipt Bin" do
+      user = create(:user)
+      receipt = create_receipt(user:)
+      create_session(user, verified: true)
+
+      create_report(email: user.email, receipt_id: receipt.id, value: "10")
+
+      report = event.reimbursement_reports.last
+      expect(response).to redirect_to(report)
+      expect(receipt.reload.receiptable).to eq(report.expenses.sole)
+    end
+
+    it "doesn't let a signed-in user claim someone else's receipt" do
+      user = create(:user)
+      receipt = create_receipt(user: create(:user))
+      create_session(user, verified: true)
+
+      expect { create_report(email: user.email, receipt_id: receipt.id, value: "10") }
+        .not_to change(Reimbursement::Report, :count)
+
+      expect(response).to redirect_to(root_path)
+      expect(receipt.reload.receiptable).to be_nil
+    end
+  end
+
   describe "#show" do
     render_views
 

@@ -29,12 +29,14 @@ module Reimbursement
         @report.reviewer = reviewer
       end
 
+      if report_params[:receipt_id]
+        receipt = Receipt.find(report_params[:receipt_id])
+
+        authorize! receipt, to: :link?
+      end
+
       if @report.save
-        if report_params[:receipt_id]
-          receipt = Receipt.find(report_params[:receipt_id])
-
-          authorize! receipt, to: :link?
-
+        if receipt
           @expense = @report.expenses.create!(value: report_params[:value], memo: report_params[:report_name])
           receipt.update!(receiptable: @expense)
         end
