@@ -1556,7 +1556,7 @@ class EventsController < ApplicationController
 
   def filtered_sub_organizations
     search = params[:q] || params[:search]
-    scoped_tag = Event::ScopedTag.find_by(name: params[:tag])
+    scoped_tag = @event.subevent_scoped_tags.find_by(name: params[:tag])
 
     relation = @event.subevents.where(id: visible_descendant_ids).includes(:scoped_tags, :parent, logo_attachment: :blob, background_image_attachment: :blob, organizer_positions: :user)
     relation = relation.where("name ILIKE ?", "%#{search}%") if search.present?
