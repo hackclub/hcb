@@ -8,7 +8,7 @@ module Payroll
 
     skip_before_action :signed_in_user, only: :onboarding
     before_action :set_event, only: [:new, :create]
-    before_action :set_position, only: [:show, :edit, :update, :contract, :terminate]
+    before_action :set_position, only: [:show, :edit, :update, :contract, :terminate, :renew, :create_renewal]
 
     def show
       authorize! @position
@@ -16,7 +16,9 @@ module Payroll
       invoice = @position.invoices.build
       @can_review = allowed_to?(:approve?, invoice)
       @can_upload_invoice = allowed_to?(:on_behalf?, invoice)
-      @invoices = @position.invoices.includes(:reviewed_by, payment: { current_attempt: { payout: :ledger_item } }).order(created_at: :desc)
+      @renewal_chain = @position.renewal_chain
+      @renewal = @position.renewal
+      @invoices = @position.chain_invoices.includes(:reviewed_by, :payroll_position, payment: { current_attempt: { payout: :ledger_item } }).order(created_at: :desc)
       @payments = @position.payee.payments.order(created_at: :desc)
 
       @position.contract&.party(:organizer)&.sync_with_docuseal
@@ -117,7 +119,8 @@ module Payroll
         title: position_params[:title],
         rate_cents: Monetize.parse(position_params[:rate]).cents,
         rate_unit: position_params[:rate_unit].presence,
-        start_date: position_params[:starts_on],
+        # A renewal always starts right after the contract it renews
+        start_date: (position_params[:starts_on] unless @position.renewal_of),
         end_date: position_params[:ends_on],
         description: position_params[:purpose],
         combine_contract_attachment: position_params[:combine_contract_attachment],
@@ -144,12 +147,56 @@ module Payroll
       end
     end
 
+    def renew
+      authorize! @position
+      @renewal = @position.build_renewal
+      render layout: "transfer"
+    end
+
+    def create_renewal
+      authorize! @position
+
+      @renewal = @position.build_renewal
+      @renewal.assign_attributes({
+        title: position_params[:title],
+        rate_cents: Monetize.parse(position_params[:rate]).cents,
+        rate_unit: position_params[:rate_unit].presence,
+        end_date: position_params[:ends_on],
+        description: position_params[:purpose],
+        combine_contract_attachment: position_params[:combine_contract_attachment],
+        manager_id: position_params[:manager_id]
+      }.compact)
+      attachment = Array(position_params[:file]).compact_blank.first
+      @renewal.file.attach(attachment) if attachment
+
+      # Locking the renewed position keeps two concurrent submissions from
+      # both passing the one-renewal-at-a-time check.
+      saved = @position.with_lock { @renewal.save }
+
+      if saved
+        @position = @renewal
+        if send_contract_for_position!
+          redirect_to contract_payroll_position_path(@position)
+        else
+          redirect_to edit_payroll_position_path(@position)
+        end
+      else
+        flash.now[:error] = @renewal.errors.full_messages.to_sentence
+        render :renew, layout: "transfer", status: :unprocessable_content
+      end
+    end
+
     def terminate
       authorize! @position
 
-      @position.mark_terminated!
+      if @position.terminatable?
+        canceling_renewal = @position.unsigned_renewal?
+        @position.terminate!
 
-      flash[:success] = "Contractor position terminated"
+        flash[:success] = canceling_renewal ? "Contract renewal canceled" : "Contractor position terminated"
+      else
+        flash[:error] = "This contractor position can't be terminated"
+      end
 
       redirect_to payroll_position_path(@position)
     end

@@ -17,6 +17,11 @@ class Payroll::PositionPolicy < ApplicationPolicy
   def update? = create? && !contract_fully_signed?
   alias_rule :void_pending_contract?, to: :update?
 
+  # Renewing reissues the contract for a new term, so it requires the same
+  # permission as creating a contractor.
+  def renew? = create? && record.renewable?
+  alias_rule :create_renewal?, to: :renew?
+
   def terminate? = org_allows?(:contractors?) && org_allows?(:create_transfer?)
 
   # Staff open the signed contract's document page; everyone else downloads it.
