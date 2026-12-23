@@ -21,7 +21,8 @@ class DocumentPolicy < ApplicationPolicy
   def download? = user.present? && (staff?(:read) || record.common? || reader?)
 
   def fiscal_sponsorship_letter? = letter?
-  def verification_letter? = letter? && record.account_number.present?
+  # The letter prints the org's full account and routing numbers.
+  def verification_letter? = letter? && record.account_number.present? && allowed_to?(:account_number?, record, with: EventPolicy)
   def toggle_archive? = staff?(:write)
 
   private
