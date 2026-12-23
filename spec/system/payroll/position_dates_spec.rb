@@ -4,8 +4,8 @@ require "rails_helper"
 
 # A contract has to start within the lead time, but can end after it.
 RSpec.describe "Contractor position dates", type: :system do
-  let(:manager) { create(:user) }
-  let(:event) { create(:event) }
+  let_it_be(:manager) { create(:user) }
+  let_it_be(:event) { create(:event) }
   let(:position) { create(:payroll_position, payee: create(:payee, event:)) }
   let(:start_max) { Date.current + Payroll::Position::MAX_START_LEAD_TIME }
   let(:start_input) { find("input[aria-label='Start date']") }

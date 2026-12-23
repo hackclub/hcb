@@ -133,22 +133,24 @@ class EventPolicy < ApplicationPolicy
   alias_rule :view_get_started_guides?, to: :auditor_or_reader?
 
   def payments?
-    Flipper.enabled?(:payments_contractors_refresh_2026_06_26, record) && show? && record.plan.transfers_enabled?
+    show? && record.plan.transfers_enabled? && record.payments_and_contractors_enabled?
   end
 
   # The contractors list is visible in transparency mode (public events),
   # but only shows status/name/period/purpose to the public. Sensitive
   # details (email, rate, totals, invoices) are gated by contractor_details?.
   def contractors?
-    Flipper.enabled?(:payments_contractors_refresh_2026_06_26, record) && show? &&
-      record.plan.transfers_enabled? && record.plan.contractors_enabled?
+    show? && record.plan.transfers_enabled? && record.plan.contractors_enabled? &&
+      record.payments_and_contractors_enabled?
   end
 
   # Contractor PII, pay rates, payment totals, and invoices — org members only.
   def contractor_details? = contractors? && auditor_or_reader?
 
-  def new_payment? = payments? && new_transfer?
-  def create_payment? = payments? && create_transfer?
+  # A frozen org can't start payments, but can still cancel the ones it has.
+  def new_payment? = payments? && new_transfer? && !record.financially_frozen?
+  def create_payment? = manage_payments? && !record.financially_frozen?
+  def manage_payments? = payments? && create_transfer?
   def transfers_in_v4? = show_in_v4? && transfers?
   # The org's saved recipients to pick from on the transfer forms, and
   # matching recipients' emails when searching the transfers and payments pages.

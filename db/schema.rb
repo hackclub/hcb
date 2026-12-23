@@ -1655,6 +1655,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045601) do
     t.index ["slug"], name: "index_invoices_on_slug", unique: true
     t.index ["sponsor_id"], name: "index_invoices_on_sponsor_id"
     t.index ["status"], name: "index_invoices_on_status"
+    t.index ["stripe_charge_id"], name: "index_invoices_on_stripe_charge_id"
     t.index ["stripe_invoice_id"], name: "index_invoices_on_stripe_invoice_id", unique: true
     t.index ["voided_by_id"], name: "index_invoices_on_voided_by_id"
   end

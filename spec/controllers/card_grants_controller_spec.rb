@@ -7,7 +7,7 @@ RSpec.describe CardGrantsController do
   render_views
 
   describe "#show" do
-    let(:event) { create(:event, :with_positive_balance, plan_type: Event::Plan::HackClubAffiliate) }
+    let_it_be(:event) { create(:event, :with_positive_balance, plan_type: Event::Plan::HackClubAffiliate) }
 
     it "renders the card, rules and transactions for the grantee" do
       card_grant = create(:card_grant, event:, merchant_lock: ["abc123"])
@@ -406,13 +406,16 @@ RSpec.describe CardGrantsController do
       allow_any_instance_of(CardGrant).to receive(:transfer_money)
     end
 
-    let(:user) { create(:user) }
-    let(:event) { create(:event, plan_type: Event::Plan::HackClubAffiliate) }
+    let_it_be(:user) { create(:user) }
+    let_it_be(:event) { create(:event, plan_type: Event::Plan::HackClubAffiliate) }
     let!(:not_activated) { create(:card_grant, event:, stripe_card: nil, purpose: "conference travel") }
     let!(:accepted) { create(:card_grant, event:, purpose: "lunch stipend") }
 
-    before do
+    before_all do
       create(:organizer_position, user:, event:)
+    end
+
+    before do
       create_session(user, verified: true)
       request.headers["Turbo-Frame"] = "card_grant_card_overview"
     end
@@ -692,13 +695,13 @@ RSpec.describe CardGrantsController do
   end
 
   describe "rows on the new ledger" do
-    let(:event) { create(:event, :with_positive_balance, plan_type: Event::Plan::HackClubAffiliate) }
-    let(:grantee) { create(:user) }
-    let(:card_grant) do
+    let_it_be(:event) { create(:event, :with_positive_balance, plan_type: Event::Plan::HackClubAffiliate) }
+    let_it_be(:grantee) { create(:user) }
+    let_it_be(:card_grant) do
       card = create(:stripe_card, :with_stripe_id, event:, stripe_cardholder: create(:stripe_cardholder, user: grantee))
       create(:card_grant, event:, user: grantee, stripe_card: card)
     end
-    let!(:item) do
+    let_it_be(:item) do
       # A bare factory CPT gets an "HCB-000-<id>" code, which collides with the
       # event's positive balance CT whenever the two happen to share an id and
       # merges them into one ledger item. A Stripe transaction keys the code on

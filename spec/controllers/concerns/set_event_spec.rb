@@ -16,7 +16,7 @@ RSpec.describe SetEvent, type: :controller do
     end
   end
 
-  let(:event) { create(:event) }
+  let_it_be(:event) { create(:event) }
 
   context "as staff" do
     before { create_session(create(:user, :make_auditor), verified: true) }
