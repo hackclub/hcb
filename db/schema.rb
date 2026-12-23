@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_19_120200) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_23_044158) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -2427,6 +2427,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_120200) do
     t.datetime "updated_at", null: false
     t.index "(((stripe_transaction -> 'card'::text) ->> 'id'::text))", name: "index_raw_stripe_transactions_on_card_id_text", using: :hash
     t.index "((stripe_transaction ->> 'card'::text))", name: "index_raw_stripe_transactions_on_card"
+    t.index "((stripe_transaction ->> 'cardholder'::text))", name: "index_raw_stripe_transactions_on_cardholder"
     t.index ["stripe_authorization_id"], name: "index_raw_stripe_transactions_on_stripe_authorization_id"
     t.index ["stripe_transaction_id"], name: "index_raw_stripe_transactions_on_stripe_transaction_id"
     t.index ["updated_at"], name: "index_raw_stripe_transactions_on_updated_at"
