@@ -4,6 +4,26 @@ require "rails_helper"
 
 RSpec.describe Payee, type: :model do
   describe "validations" do
+    describe "email format" do
+      it "is valid with a well-formed email" do
+        expect(build(:payee, email: "orpheus@hackclub.com")).to be_valid
+      end
+
+      it "is invalid with a malformed email" do
+        payee = build(:payee, email: "not an email")
+
+        expect(payee).not_to be_valid
+        expect(payee.errors[:email]).to include("is invalid")
+      end
+
+      it "does not block updates to existing payees whose email is unchanged" do
+        payee = create(:payee)
+        payee.update_column(:email, "legacy-bad-email")
+
+        expect(payee.reload).to be_valid
+      end
+    end
+
     describe "uniqueness of legal_entity_id scoped to event_id" do
       let(:event) { create(:event) }
       let(:legal_entity) { create(:legal_entity) }
