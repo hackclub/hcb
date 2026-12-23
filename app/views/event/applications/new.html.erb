@@ -1,7 +1,10 @@
-<% title "Apply" %>
+<% title "Apply for fiscal sponsorship" %>
+<% description = "Apply for fiscal sponsorship through HCB by Hack Club. Open to adult-led, student-led, and AI safety projects. Accept grants in days without forming your own nonprofit." %>
+<% content_for :meta_description, description %>
+<%# Leaves out ?ref= so campaign links count as one page. %>
+<% content_for :canonical_url, new_application_url %>
 <% content_for :head do %>
-  <%# Leaves out ?ref= so campaign links count as one page. %>
-  <link rel="canonical" href="<%= new_application_url %>">
+  <%= json_ld_tag(web_page_json_ld(url: new_application_url, name: "Apply for fiscal sponsorship", description:, about: { "@id": SeoHelper::HCB_SERVICE_ID })) %>
 <% end %>
 
 <%= render partial: "event/applications/begin" %>

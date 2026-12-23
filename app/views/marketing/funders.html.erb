@@ -5,6 +5,7 @@
   <% share_image = "#{request.base_url}/brand/hcb-icon-icon-original.png" %>
   <meta name="description" content="<%= description %>">
   <link rel="canonical" href="<%= funders_url %>">
+  <link rel="alternate" type="text/markdown" href="<%= funders_url %>.md">
 
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="HCB">
@@ -22,23 +23,16 @@
   <link rel="preload" as="font" type="font/woff2" href="/fonts/inter/latin.woff2" crossorigin>
   <link rel="preconnect" href="https://cdn.hackclub.com">
 
-  <script type="application/ld+json"> <%# erb_lint:disable AllowedScriptType %>
-    {
-      "@context": "https://schema.org",
-      "@graph": [
-        {
-          "@type": "Organization",
-          "name": "HCB",
-          "legalName": "The Hack Foundation",
-          "url": "https://hcb.hackclub.com",
-          "logo": "https://hcb.hackclub.com/brand/hcb-icon-icon-original.png",
-          "taxID": "81-2908499",
-          "identifier": { "@type": "PropertyValue", "propertyID": "EIN", "value": "81-2908499" },
-          "sameAs": ["https://github.com/hackclub/hcb", "https://hackclub.com", "https://en.wikipedia.org/wiki/Hack_Club", "https://projects.propublica.org/nonprofits/organizations/812908499"]
-        }
-      ]
-    }
-  </script>
+  <%# Describes the page for search engines and AI agents. The FAQ nodes match the visible Q&A. %>
+  <% faqs = @show_comparison_faq ? funder_faqs(stats: @stats).flat_map { |group| group[:faqs] }.select { |faq| faq[:teaser] } : [] %>
+  <%= json_ld_tag(
+        web_page_json_ld(
+          url: funders_url, name: "Fund one project or an entire program", description:,
+          about: { "@id": SeoHelper::HCB_SERVICE_ID },
+          audience: { "@type": "Audience", audienceType: "Funders, donors, and grantmakers" }
+        ),
+        *([{ "@type": "FAQPage", mainEntity: faqs.map { |faq| { "@type": "Question", name: faq[:q], acceptedAnswer: { "@type": "Answer", text: faq[:a] } } } }] if faqs.any?)
+      ) %>
 <% end %>
 
 <%= render "marketing/guide_header", audience: "funders" %>

@@ -10,8 +10,8 @@ HCB is operated by The Hack Foundation, d.b.a Hack Club, a 501(c)(3) public char
 
 - [Who can apply for fiscal sponsorship?](https://help.hcb.hackclub.com/en/articles/15409923-who-can-apply-for-fiscal-sponsorship.md): Eligibility, what doesn't qualify, and how to apply.
 - [HCB for AI safety teams](https://hcb.hackclub.com/for/ai-safety.md): Fees, US and UK hiring, compute, contracts, and FAQs for teams with a committed grant or one in final diligence. Contact: aisafety@hackclub.com
-- [HCB for AI safety grantmakers](https://hcb.hackclub.com/for/ai-safety/grantmakers): Due diligence documents and grant oversight.
-- [HCB for funders](https://hcb.hackclub.com/for/funders): Fund one project or an entire program.
+- [HCB for AI safety grantmakers](https://hcb.hackclub.com/for/ai-safety/grantmakers.md): Due diligence documents and grant oversight.
+- [HCB for funders](https://hcb.hackclub.com/for/funders.md): Fund one project or an entire program, with a comparison against private foundations and donor-advised funds.
 
 ## What is fiscal sponsorship?
 
@@ -19,11 +19,11 @@ HCB is operated by The Hack Foundation, d.b.a Hack Club, a 501(c)(3) public char
 
 ## What you get on HCB
 
-- [Overview, features, and case studies](https://hackclub.com/fiscal-sponsorship/): Tax-deductible 501(c)(3) status and Form 990 filing; a bank account through partner bank Column N.A., with deposits FDIC-insured via sweep program; physical and virtual Visa debit cards with Apple Pay and Google Wallet, plus teammate cards with spending controls; same-day ACH, mailed and photo-deposited checks, international wires, and global transfers via Wise; reimbursements; embeddable donation forms with no card processing fees; corporate donation matching (e.g., Benevity) that doubles incoming donations; GitHub Sponsors integration; built-in payroll; monthly account statements; a Discord bot; and 24-hour weekday support with a dedicated point of contact.
-- [Apply for fiscal sponsorship](https://hackclub.com/fiscal-sponsorship/apply/): Open to adult-led and student-led charitable projects, including AI safety teams, hackathons, FIRST Robotics teams, mutual aid groups, open-source projects, and community spaces in the US and Canada. Application takes under 10 minutes.
-- [HCB Mobile](https://hackclub.com/fiscal-sponsorship/mobile/): iOS and Android apps to manage finances on the go — track balances and transactions, issue and provision cards directly to Apple and Google Wallet, upload receipts by photo, and accept Tap to Pay donations with no extra hardware.
-- [For FIRST Robotics teams](https://hackclub.com/fiscal-sponsorship/first/): Built by FIRST alumni for FRC and FTC teams, with testimonials and team examples.
-- [Directory of organizations](https://hackclub.com/fiscal-sponsorship/directory/): Browse real nonprofits, hackathons, robotics teams, and clubs running on the platform.
+- [Overview, features, and case studies](https://hackclub.com/fiscal-sponsorship.md): Tax-deductible 501(c)(3) status and Form 990 filing; a bank account through partner bank Column N.A., with deposits FDIC-insured via sweep program; physical and virtual Visa debit cards with Apple Pay and Google Wallet, plus teammate cards with spending controls; same-day ACH, mailed and photo-deposited checks, international wires, and global transfers via Wise; reimbursements; embeddable donation forms with no card processing fees; corporate donation matching (e.g., Benevity) that doubles incoming donations; GitHub Sponsors integration; built-in payroll; monthly account statements; a Discord bot; and 24-hour weekday support with a dedicated point of contact.
+- [Apply for fiscal sponsorship](https://hcb.hackclub.com/applications/new): Open to adult-led and student-led charitable projects, including AI safety teams, hackathons, FIRST Robotics teams, mutual aid groups, open-source projects, and community spaces in the US and Canada. Application takes under 10 minutes.
+- [HCB Mobile](https://hackclub.com/fiscal-sponsorship/mobile): iOS and Android apps to manage finances on the go — track balances and transactions, issue and provision cards directly to Apple and Google Wallet, upload receipts by photo, and accept Tap to Pay donations with no extra hardware.
+- [For FIRST Robotics teams](https://hackclub.com/fiscal-sponsorship/first): Built by FIRST alumni for FRC and FTC teams, with testimonials and team examples.
+- [Directory of organizations](https://hackclub.com/fiscal-sponsorship/directory): Browse real nonprofits, hackathons, robotics teams, and clubs running on the platform.
 
 ## Who HCB is for
 
@@ -45,7 +45,7 @@ HCB is operated by The Hack Foundation, d.b.a Hack Club, a 501(c)(3) public char
 - [Developer documentation](https://github.com/hackclub/hcb/tree/main/dev-docs): Setup instructions, code style, testing, OAuth flows, and contribution guidelines. Supports GitHub Codespaces, Docker, and native development.
 - [HCB API v3](https://hcb.hackclub.com/docs/api/v3): Public REST API documentation for programmatic access to organizations, transactions, cards, donations, and more.
 - [HCB Engineering Blog & Changelog](https://hcb-engr.hackclub.dev/): Monthly engineering newsletter and product changelog covering new features, infrastructure work, and technical deep-dives on payments, security, and nonprofit tooling.
-- [HCB is now open source](https://hackclub.com/fiscal-sponsorship/open-source/): March 2025 announcement post with context on the codebase going public, contributor stats, and HCB's transparency philosophy.
+- [HCB is now open source](https://hackclub.com/fiscal-sponsorship/open-source): March 2025 announcement post with context on the codebase going public, contributor stats, and HCB's transparency philosophy.
 
 ## Help and support
 

@@ -57,6 +57,8 @@ class MarketingController < ApplicationController
     @show_public_grids = Flipper.enabled?(PUBLIC_GRIDS_FLAG, current_user)
     @show_comparison_faq = Flipper.enabled?(COMPARISON_FAQ_FLAG, current_user)
     @skip_layout_og_tags = true # page provides its own funder-specific meta
+
+    render_with_markdown(:funders, funders_url)
   end
 
   # Dedicated funder FAQ subpage (the main /for/funders page links here from its short
@@ -221,22 +223,36 @@ class MarketingController < ApplicationController
     options = { host: Rails.application.routes.default_url_options[:host], protocol: "https" }
     @canonical_url = @audience == "funder" ? ai_safety_grantmakers_url(**options) : ai_safety_url(**options)
 
+    render_with_markdown(:ai_safety, @canonical_url)
+  end
+
+  # Serves the page as HTML, or as Markdown at `<url>.md` for AI agents. Each
+  # version points at the other in its Link header.
+  def render_with_markdown(template, url)
     respond_to do |format|
-      format.html { render :ai_safety }
-      format.md { render plain: ai_safety_markdown, content_type: "text/markdown" }
+      format.html do
+        @agent_links = [%(<#{url}.md>; rel="alternate"; type="text/markdown")]
+        render template
+      end
+      format.md do
+        # Search engines should list the HTML page, not this copy of it.
+        @agent_links = [%(<#{url}>; rel="canonical")]
+        render plain: page_markdown(template, url), content_type: "text/markdown"
+      end
     end
   end
 
   # The page's own HTML as Markdown, so the two never drift. Drops navigation, the
   # calls to action, funder logos, and forms, which mean nothing outside the page.
-  def ai_safety_markdown
-    html = render_to_string(:ai_safety, layout: false, formats: [:html], locals: { markdown: true })
+  def page_markdown(template, url)
+    html = render_to_string(template, layout: false, formats: [:html], locals: { markdown: true })
     page = Nokogiri::HTML5.fragment(html)
     page.css(
       "script, style, nav, form, dialog, img, svg, .ais-ledger, .mk-ais-calculator, .mk-ais__reply, " \
-      ".ais-button, .ais-funders, .ais-crosslink"
+      ".ais-button, .ais-funders, .ais-crosslink, .grant-planner"
     ).each(&:remove)
-    url = @canonical_url
+    # A project's name and its one-line description share a heading.
+    page.css("summary small").each { |tagline| tagline.add_previous_sibling(": ") }
 
     page.css(".ais-faq > summary").each { |node| node.name = "h4" }
     page.css("summary").each { |node| node.name = "h3" }
@@ -311,10 +327,6 @@ class MarketingController < ApplicationController
       end
     end
     text[0, low]
-  end
-
-  def allow_indexing
-    response.delete_header("X-Robots-Tag")
   end
 
 end

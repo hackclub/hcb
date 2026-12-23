@@ -22,6 +22,9 @@ class ApplicationController < ActionController::Base
   include SetGovernanceRequestContext
   include ThemeDetection
 
+  # Structured data for the public pages, which live in several controllers
+  helper SeoHelper
+
   # Policies see the signed-in User::Session as user_session (`session` is
   # Rails's cookie session). v4 controllers have none to pass.
   authorize :user_session, through: :current_session
@@ -47,7 +50,7 @@ class ApplicationController < ActionController::Base
   before_action :attach_appsignal_tags
 
   before_action do
-    # Disallow indexing and following
+    # Disallow indexing and following. Public pages opt out with `after_action :allow_indexing`.
     response.set_header("X-Robots-Tag", "none")
   end
 
@@ -199,6 +202,20 @@ class ApplicationController < ActionController::Base
 
     Appsignal.add_tags(error_reference:, user_id:, session_id:, ip_address:, user_agent:, referrer:, unverified_user:)
     Appsignal.tag_request(user_id:, session_id:, ip_address:, user_agent:, referrer:, unverified_user:)
+  end
+
+  # For public pages. Lets search engines index the response, and tells agents
+  # where to find llms.txt and the help center (RFC 8288 Link headers).
+  def allow_indexing
+    response.delete_header("X-Robots-Tag")
+
+    links = [
+      response.headers["Link"], # Rails' preload links
+      *@agent_links,
+      '<https://hcb.hackclub.com/llms.txt>; rel="index"; type="text/plain"',
+      '<https://help.hcb.hackclub.com/>; rel="help"',
+    ]
+    response.headers["Link"] = links.compact_blank.join(", ")
   end
 
 end

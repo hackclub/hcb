@@ -21,37 +21,23 @@
 
   <%# FAQPage structured data, generated from the same source as the visible Q&A below so the two
       always match. AI engines extract these Q&A pairs near-verbatim. %>
-  <script type="application/ld+json"> <%# erb_lint:disable AllowedScriptType %>
-    <%= raw({
-          "@context": "https://schema.org",
-          "@graph": [
-            {
-              "@type": "Organization",
-              "name": "HCB",
-              "legalName": "The Hack Foundation",
-              "url": "https://hcb.hackclub.com",
-              "logo": "https://hcb.hackclub.com/brand/hcb-icon-icon-original.png",
-              "taxID": "81-2908499",
-              "identifier": { "@type": "PropertyValue", "propertyID": "EIN", "value": "81-2908499" },
-              "sameAs": ["https://github.com/hackclub/hcb", "https://hackclub.com", "https://en.wikipedia.org/wiki/Hack_Club", "https://projects.propublica.org/nonprofits/organizations/812908499"]
-            },
-            {
-              "@type": "FAQPage",
-              "audience": { "@type": "Audience", "audienceType": "Funders, donors, and grantmakers" },
-              "mainEntity": funder_faqs(stats: @stats).flat_map { |group| group[:faqs] }.map { |faq|
-                { "@type": "Question", "name": faq[:q], "acceptedAnswer": { "@type": "Answer", "text": faq[:a] } }
-              }
-            },
-            {
-              "@type": "BreadcrumbList",
-              "itemListElement": [
-                { "@type": "ListItem", "position": 1, "name": "For funders", "item": funders_url },
-                { "@type": "ListItem", "position": 2, "name": "Funder FAQ", "item": funders_faq_url }
-              ]
-            }
+  <%= json_ld_tag(
+        web_page_json_ld(url: funders_faq_url, name: "Funder FAQ: funding through HCB", description:, about: { "@id": SeoHelper::HCB_SERVICE_ID }),
+        {
+          "@type": "FAQPage",
+          audience: { "@type": "Audience", audienceType: "Funders, donors, and grantmakers" },
+          mainEntity: funder_faqs(stats: @stats).flat_map { |group| group[:faqs] }.map { |faq|
+            { "@type": "Question", name: faq[:q], acceptedAnswer: { "@type": "Answer", text: faq[:a] } }
+          }
+        },
+        {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "For funders", item: funders_url },
+            { "@type": "ListItem", position: 2, name: "Funder FAQ", item: funders_faq_url }
           ]
-        }.to_json) %>
-  </script>
+        }
+      ) %>
 <% end %>
 
 <section class="mk-section">
