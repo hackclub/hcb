@@ -42,7 +42,7 @@ RSpec.describe "Allowing a merchant across an organization", type: :request do
     it "adds the merchant to the organization's allowed merchants" do
       permit_merchant
 
-      expect(flash[:success]).to eq("Merchant successfully permitted.")
+      expect(flash[:success]).to eq("Merchant permitted.")
       expect(setting.reload.merchant_lock).to eq(["listed", "declined"])
     end
 
