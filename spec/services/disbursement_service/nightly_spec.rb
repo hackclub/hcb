@@ -13,7 +13,7 @@ RSpec.describe DisbursementService::Nightly do
     end
 
     context "with a single pending disbursement" do
-      let!(:disbursement) { create(:disbursement, :pending, amount: 10000) }
+      let_it_be(:disbursement) { create(:disbursement, :pending, amount: 10000) }
 
       before do
         allow(ColumnService).to receive(:post)
@@ -80,9 +80,9 @@ RSpec.describe DisbursementService::Nightly do
     end
 
     context "with multiple pending disbursements" do
-      let!(:disbursement1) { create(:disbursement, :pending, amount: 5000) }
-      let!(:disbursement2) { create(:disbursement, :pending, amount: 7500) }
-      let!(:disbursement3) { create(:disbursement, :pending, amount: 2500) }
+      let_it_be(:disbursement1) { create(:disbursement, :pending, amount: 5000) }
+      let_it_be(:disbursement2) { create(:disbursement, :pending, amount: 7500) }
+      let_it_be(:disbursement3) { create(:disbursement, :pending, amount: 2500) }
 
       before do
         allow(ColumnService).to receive(:post)
@@ -159,9 +159,9 @@ RSpec.describe DisbursementService::Nightly do
     end
 
     context "with non-pending disbursements" do
-      let!(:reviewing_disbursement) { create(:disbursement) }
-      let!(:in_transit_disbursement) { create(:disbursement, :in_transit) }
-      let!(:deposited_disbursement) { create(:disbursement, :deposited) }
+      let_it_be(:reviewing_disbursement) { create(:disbursement) }
+      let_it_be(:in_transit_disbursement) { create(:disbursement, :in_transit) }
+      let_it_be(:deposited_disbursement) { create(:disbursement, :deposited) }
 
       it "does not process non-pending disbursements" do
         expect(ColumnService).not_to receive(:post)
@@ -171,9 +171,9 @@ RSpec.describe DisbursementService::Nightly do
     end
 
     context "with a mix of pending and non-pending disbursements" do
-      let!(:pending_disbursement) { create(:disbursement, :pending, amount: 10000) }
-      let!(:reviewing_disbursement) { create(:disbursement) }
-      let!(:in_transit_disbursement) { create(:disbursement, :in_transit) }
+      let_it_be(:pending_disbursement) { create(:disbursement, :pending, amount: 10000) }
+      let_it_be(:reviewing_disbursement) { create(:disbursement) }
+      let_it_be(:in_transit_disbursement) { create(:disbursement, :in_transit) }
 
       before do
         allow(ColumnService).to receive(:post)

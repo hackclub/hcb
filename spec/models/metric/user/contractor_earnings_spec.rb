@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe Metric::User::ContractorEarnings do
-  let(:user) { create(:user) }
-  let(:legal_entity) { create(:legal_entity_user, user:).legal_entity }
+  let_it_be(:user) { create(:user) }
+  let_it_be(:legal_entity) { create(:legal_entity_user, user:).legal_entity }
 
   # `attempt` is the state of the payment's transfer. A sent payment only
   # counts while its transfer is still in flight.

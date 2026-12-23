@@ -6,9 +6,9 @@ require "rails_helper"
 # its own name, amount, and receipt fields, so this checks the payment panel's
 # are the ones used (#15894).
 RSpec.describe "Sending a payment to another organization", type: :system do
-  let(:user) { create(:user) }
-  let!(:source_event) { create(:event, :with_positive_balance, organizers: [user]) }
-  let!(:destination_event) { create(:event, organizers: [user]) }
+  let_it_be(:user) { create(:user) }
+  let_it_be(:source_event) { create(:event, :with_positive_balance, organizers: [user]) }
+  let_it_be(:destination_event) { create(:event, organizers: [user]) }
 
   before { sign_in(user) }
 

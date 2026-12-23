@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe "OAuth applications", type: :request do
-  let(:admin) { create(:user, :make_admin) }
-  let(:poc) { create(:user, email: "poc@hackclub.com") }
+  let_it_be(:admin) { create(:user, :make_admin) }
+  let_it_be(:poc) { create(:user, email: "poc@hackclub.com") }
 
   before do
     admin_session = create(:user_session, user: admin, verified: true, expiration_at: 1.hour.from_now)

@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe "public_activity/comment/_create" do
-  let(:user) { create(:user, :make_admin) }
-  let(:event) { create(:event) }
+  let_it_be(:user) { create(:user, :make_admin) }
+  let_it_be(:event) { create(:event) }
 
   before do
     def view.current_user = nil

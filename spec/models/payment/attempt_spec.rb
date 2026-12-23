@@ -6,7 +6,7 @@ RSpec.describe Payment::Attempt, type: :model do
   subject(:attempt) { build(:payment_attempt) }
 
   describe "#other_attempts_failed validation" do
-    let(:payment) { create(:payment) }
+    let_it_be(:payment) { create(:payment) }
 
     context "when all sibling attempts are failed" do
       before { create(:payment_attempt, payment:, aasm_state: "failed") }
@@ -249,8 +249,8 @@ RSpec.describe Payment::Attempt, type: :model do
   end
 
   describe "after_create create_transfer! with a real transfer" do
-    let(:payment) { create(:payment) }
-    let(:payout_method) { create(:legal_entity_payout_method) }
+    let_it_be(:payment) { create(:payment) }
+    let_it_be(:payout_method) { create(:legal_entity_payout_method) }
 
     def create_attempt
       attempt = Payment::Attempt.new(payment:, payout_method:)

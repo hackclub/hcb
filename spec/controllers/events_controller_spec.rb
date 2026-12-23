@@ -277,7 +277,7 @@ RSpec.describe EventsController do
     end
 
     context "when searching recipients" do
-      let(:event) { create(:event, :with_positive_balance, plan_type: Event::Plan::Standard, is_public: true) }
+      let_it_be(:event) { create(:event, :with_positive_balance, plan_type: Event::Plan::Standard, is_public: true) }
 
       before do
         stub_column_institution_lookup
@@ -297,8 +297,8 @@ RSpec.describe EventsController do
   describe "#ledger" do
     render_views
 
-    let(:admin) { create(:user, :make_admin) }
-    let(:event) { create(:event) }
+    let_it_be(:admin) { create(:user, :make_admin) }
+    let_it_be(:event) { create(:event) }
 
     before { create_session(admin, verified: true) }
 
@@ -375,7 +375,7 @@ RSpec.describe EventsController do
       end
 
       context "receipt drag and drop" do
-        let!(:hcb_code) { create(:canonical_pending_transaction, event:, amount_cents: -1000).local_hcb_code }
+        let_it_be(:hcb_code) { create(:canonical_pending_transaction, event:, amount_cents: -1000).local_hcb_code }
 
         def ledger_row
           Nokogiri::HTML5(response.body).at_css("tr.transaction")
@@ -414,8 +414,8 @@ RSpec.describe EventsController do
   describe "#balance_transactions" do
     render_views
 
-    let(:admin) { create(:user, :make_admin) }
-    let(:event) { create(:event) }
+    let_it_be(:admin) { create(:user, :make_admin) }
+    let_it_be(:event) { create(:event) }
 
     before { create_session(admin, verified: true) }
 
@@ -456,8 +456,8 @@ RSpec.describe EventsController do
   end
 
   describe "#transactions" do
-    let(:admin) { create(:user, :make_admin) }
-    let(:event) { create(:event) }
+    let_it_be(:admin) { create(:user, :make_admin) }
+    let_it_be(:event) { create(:event) }
 
     before { create_session(admin, verified: true) }
 
@@ -486,8 +486,8 @@ RSpec.describe EventsController do
   describe "#team", versioning: true do
     render_views
 
-    let(:event) { create(:event) }
-    let(:admin) { create(:user, :make_admin) }
+    let_it_be(:event) { create(:event) }
+    let_it_be(:admin) { create(:user, :make_admin) }
 
     before { create_session(admin, verified: true) }
 
@@ -711,7 +711,7 @@ RSpec.describe EventsController do
   describe "#update" do
     render_views
 
-    let(:event) { create(:event, aasm_state: "approved", donation_thank_you_message: "Thank you!") }
+    let_it_be(:event) { create(:event, aasm_state: "approved", donation_thank_you_message: "Thank you!") }
 
     before { sign_in_organizer_of(event) }
 
@@ -891,7 +891,7 @@ RSpec.describe EventsController do
     context "with the donation redirect setting" do
       render_views
 
-      let(:event) { create(:event, aasm_state: "approved") }
+      let_it_be(:event) { create(:event, aasm_state: "approved") }
 
       before { sign_in_organizer_of(event) }
 
@@ -1059,7 +1059,7 @@ RSpec.describe EventsController do
     end
 
     context "when searching recipients" do
-      let(:event) { create(:event, :with_positive_balance, plan_type: Event::Plan::Standard, is_public: true) }
+      let_it_be(:event) { create(:event, :with_positive_balance, plan_type: Event::Plan::Standard, is_public: true) }
 
       before do
         Flipper.enable(:payments_contractors_refresh_2026_06_26, event)
@@ -1099,7 +1099,7 @@ RSpec.describe EventsController do
 
     before { stub_donation_payment_intent_creation }
 
-    let(:event) { create(:event, is_public: true) }
+    let_it_be(:event) { create(:event, is_public: true) }
     let!(:anonymous_donation) { create_deposited_donation(name: "Jane Appleseed", email: "jane.appleseed@example.com", anonymous: true) }
     let!(:public_donation) { create_deposited_donation(name: "Jane Jones", email: "jane.jones@example.com", anonymous: false) }
 
@@ -1199,7 +1199,7 @@ RSpec.describe EventsController do
   describe "#contractors" do
     render_views
 
-    let(:event) { create(:event, plan_type: Event::Plan::Standard, is_public: true) }
+    let_it_be(:event) { create(:event, plan_type: Event::Plan::Standard, is_public: true) }
 
     before do
       Flipper.enable(:payments_contractors_refresh_2026_06_26, event)
@@ -1263,8 +1263,8 @@ RSpec.describe EventsController do
   describe "#card_overview" do
     render_views
 
-    let(:event) { create(:event) }
-    let(:organizer) { create(:user, full_name: "Zed Organizer") }
+    let_it_be(:event) { create(:event) }
+    let_it_be(:organizer) { create(:user, full_name: "Zed Organizer") }
 
     def create_card(user, **attrs)
       cardholder = user.stripe_cardholder || create(:stripe_cardholder, user:)
@@ -1394,7 +1394,8 @@ RSpec.describe EventsController do
 
     let(:event) { create(:event, is_public: true) }
     # The slug is built at sign up, before the preferred name is set
-    let(:cardholder) { create(:user, full_name: "Legal Name").tap { |user| user.update!(preferred_name: "Chosen Name") } }
+    # slug: nil lets the model build the slug from the legal name, as it does for real users.
+    let_it_be(:cardholder) { create(:user, full_name: "Legal Name", slug: nil).tap { |user| user.update!(preferred_name: "Chosen Name") } }
     let!(:stripe_card) do
       create(:stripe_card, :with_stripe_id, event:, stripe_cardholder: create(:stripe_cardholder, user: cardholder), name: "Snacks")
     end
@@ -1455,7 +1456,7 @@ RSpec.describe EventsController do
   describe "#sub_organizations" do
     render_views
 
-    let(:parent) { create(:event, is_public: true, name: "Parent Organization") }
+    let_it_be(:parent) { create(:event, is_public: true, name: "Parent Organization") }
     let!(:transparent_sub) do
       create(:event, parent:, is_public: true, name: "Transparent Sub-organization", slug: "transparent-sub-organization")
     end
@@ -1626,7 +1627,7 @@ RSpec.describe EventsController do
   describe "#sub_organizations, in the table view" do
     render_views
 
-    let(:parent) { create(:event, is_public: true, name: "Parent Organization") }
+    let_it_be(:parent) { create(:event, is_public: true, name: "Parent Organization") }
     let!(:transparent_sub) do
       create(:event, parent:, is_public: true, name: "Transparent Sub-organization", slug: "transparent-sub-organization")
     end
@@ -1731,7 +1732,7 @@ RSpec.describe EventsController do
   describe "#async_sub_organization_rows" do
     render_views
 
-    let(:parent) { create(:event, is_public: true, name: "Parent Organization") }
+    let_it_be(:parent) { create(:event, is_public: true, name: "Parent Organization") }
     let!(:transparent_sub) do
       create(:event, parent:, is_public: true, name: "Transparent Sub-organization", slug: "transparent-sub-organization")
     end
@@ -1794,8 +1795,8 @@ RSpec.describe EventsController do
   describe "#team" do
     render_views
 
-    let(:parent) { create(:event, name: "Parent Organization") }
-    let(:event) { create(:event, parent:, name: "Sub Organization") }
+    let_it_be(:parent) { create(:event, name: "Parent Organization") }
+    let_it_be(:event) { create(:event, parent:, name: "Sub Organization") }
 
     before { sign_in_organizer_of(event) }
 
@@ -1887,9 +1888,9 @@ RSpec.describe EventsController do
   describe "#async_sub_organization_balance" do
     render_views
 
-    let(:parent) { create(:event, is_public: true) }
-    let!(:transparent_sub) { create(:event, :with_positive_balance, parent:, is_public: true) }
-    let!(:private_sub) { create(:event, :with_positive_balance, parent:, is_public: false) }
+    let_it_be(:parent) { create(:event, is_public: true) }
+    let_it_be(:transparent_sub) { create(:event, :with_positive_balance, parent:, is_public: true) }
+    let_it_be(:private_sub) { create(:event, :with_positive_balance, parent:, is_public: false) }
 
     it "sums only transparent sub-organizations for a signed out visitor", :aggregate_failures do
       get(:async_sub_organization_balance, params: { event_id: parent.slug })
@@ -1941,9 +1942,9 @@ RSpec.describe EventsController do
   end
 
   describe "#async_sub_organization_balances" do
-    let(:parent) { create(:event, is_public: true) }
-    let!(:transparent_sub) { create(:event, :with_positive_balance, parent:, is_public: true) }
-    let!(:private_sub) { create(:event, :with_positive_balance, parent:, is_public: false) }
+    let_it_be(:parent) { create(:event, is_public: true) }
+    let_it_be(:transparent_sub) { create(:event, :with_positive_balance, parent:, is_public: true) }
+    let_it_be(:private_sub) { create(:event, :with_positive_balance, parent:, is_public: false) }
 
     it "returns a balance for each requested descendant" do
       grandchild = create(:event, :with_positive_balance, parent: transparent_sub, is_public: true)
@@ -2009,7 +2010,7 @@ RSpec.describe EventsController do
   end
 
   describe "#transactions_list" do
-    let(:event) { create(:event, is_public: true) }
+    let_it_be(:event) { create(:event, is_public: true) }
 
     context "with a comment on a transaction's ledger item" do
       render_views
@@ -2130,7 +2131,7 @@ RSpec.describe EventsController do
     end
 
     describe "the insights timeframe" do
-      let(:event) { create(:event, is_public: true, created_at: 2.years.ago) }
+      let_it_be(:event) { create(:event, is_public: true, created_at: 2.years.ago) }
 
       def insights
         Nokogiri::HTML5(response.body).at_css("turbo-frame#insights")
@@ -2197,7 +2198,7 @@ RSpec.describe EventsController do
   describe "#money_flow_chart" do
     render_views
 
-    let(:event) { create(:event, is_public: true) }
+    let_it_be(:event) { create(:event, is_public: true) }
 
     def add_item(amount_cents, linked_object_type: nil)
       item = create(:ledger_item)
@@ -2291,7 +2292,7 @@ RSpec.describe EventsController do
   describe "#balance_chart" do
     render_views
 
-    let(:event) { create(:event, is_public: true) }
+    let_it_be(:event) { create(:event, is_public: true) }
 
     it "renders a public organization's balance when signed out" do
       get(:balance_chart, params: { event_id: event.slug })
@@ -2312,7 +2313,7 @@ RSpec.describe EventsController do
   describe "account numbers" do
     render_views
 
-    let(:event) { create(:event) }
+    let_it_be(:event) { create(:event) }
 
     before do
       allow(ColumnService).to receive(:post).and_return(
@@ -2425,9 +2426,9 @@ RSpec.describe EventsController do
   describe "the pending fiscal sponsorship fee row" do
     render_views
 
-    let(:admin) { create(:user, :make_admin) }
+    let_it_be(:admin) { create(:user, :make_admin) }
     # The event factory's default plan is fee-waived — a zero revenue fee.
-    let(:event) { create(:event) }
+    let_it_be(:event) { create(:event) }
 
     before do
       create_session(admin, verified: true)
@@ -2462,7 +2463,7 @@ RSpec.describe EventsController do
   describe "#g_suite_overview" do
     render_views
 
-    let(:event) { create(:event) }
+    let_it_be(:event) { create(:event) }
     let(:g_suite) { create(:g_suite, event:, aasm_state: :verified) }
 
     before do
@@ -2552,9 +2553,9 @@ RSpec.describe EventsController do
   describe "#users_filter" do
     render_views
 
-    let(:organizer) { create(:user, full_name: "Olive Organizer") }
-    let(:author) { create(:user, full_name: "Aaron Author") }
-    let(:event) { create(:event) }
+    let_it_be(:organizer) { create(:user, full_name: "Olive Organizer") }
+    let_it_be(:author) { create(:user, full_name: "Aaron Author") }
+    let_it_be(:event) { create(:event) }
 
     before do
       create(:organizer_position, user: organizer, event:)

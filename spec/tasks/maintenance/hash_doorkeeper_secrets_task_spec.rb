@@ -9,7 +9,7 @@ RSpec.describe Maintenance::HashDoorkeeperSecretsTask do
 
   def sha256(value) = Doorkeeper::SecretStoring::Sha256Hash.transform_secret(value)
 
-  let(:user) { create(:user) }
+  let_it_be(:user) { create(:user) }
   let(:application) do
     Doorkeeper::Application.create!(name: "Test App", redirect_uri: "https://example.com/callback", owner: user)
   end
