@@ -859,6 +859,35 @@ RSpec.describe AdminController do
       end
     end
 
+    describe "#ledger_items" do
+      it "goes straight to the only ledger item found" do
+        ledger_item = create(:ledger_item, custom_memo: "Singular quick memo")
+        create(:ledger_item, custom_memo: "Some other memo")
+
+        get :ledger_items, params: { q: "Singular quick memo", quick: "true" }
+
+        expect(response).to redirect_to(ledger_item_path(ledger_item))
+      end
+
+      it "only counts what the filters show" do
+        create(:ledger_item, :with_primary_ledger, custom_memo: "Quick mapped memo")
+        unmapped = create(:ledger_item, custom_memo: "Quick unmapped memo")
+
+        get :ledger_items, params: { q: "Quick", quick: "true" }
+
+        expect(response).to redirect_to(ledger_item_path(unmapped))
+      end
+
+      it "shows the list when more than one ledger item is found" do
+        create(:ledger_item, :with_primary_ledger, custom_memo: "Quick mapped memo")
+        create(:ledger_item, custom_memo: "Quick unmapped memo")
+
+        get :ledger_items, params: { q: "Quick", quick: "true", unmapped: "0" }
+
+        expect(response).to have_http_status(:ok)
+      end
+    end
+
     describe "#stripe_cards" do
       it "goes straight to the only card with those last four digits" do
         card = create(:stripe_card, :with_stripe_id, last4: "4821")
