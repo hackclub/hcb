@@ -142,11 +142,11 @@ class Rack::Attack
     "global" if csp_report.call(req)
   end
 
-  throttle("posthog-proxy/ip", limit: 120, period: 1.minute) do |req|
+  throttle("posthog-proxy/ip", limit: 300, period: 1.minute) do |req|
     req.ip if posthog_proxy.call(req)
   end
 
-  throttle("posthog-proxy/global", limit: 6_000, period: 1.minute) do |req|
+  throttle("posthog-proxy/global", limit: 15_000, period: 1.minute) do |req|
     "global" if posthog_proxy.call(req)
   end
 

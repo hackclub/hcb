@@ -5,9 +5,7 @@
 #
 # Never forwards HCB cookies, Authorization headers, or CSRF tokens upstream,
 # and strictly allowlists PostHog endpoint paths and safe response Content-Types.
-class PosthogProxyController < ActionController::Base
-  skip_before_action :verify_authenticity_token
-
+class PosthogProxyController < ActionController::API
   MAX_BODY_BYTES = Rails.configuration.constants[:posthog_proxy_max_bytes]
 
   SAFE_PATH_PATTERN = /\A\/[a-zA-Z0-9._\/-]+\z/

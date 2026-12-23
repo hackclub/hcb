@@ -1,6 +1,11 @@
 import posthog from 'posthog-js'
 
 let initialized = false
+let identifiedUserId = null
+
+function isIdentified() {
+  return identifiedUserId !== null || Boolean(posthog._isIdentified?.())
+}
 
 function readConfig() {
   const meta = document.querySelector('meta[name="posthog-config"]')
@@ -21,6 +26,7 @@ function syncPosthog() {
       posthog.stopSessionRecording()
       posthog.reset()
       posthog.opt_out_capturing()
+      identifiedUserId = null
     }
     return
   }
@@ -62,14 +68,13 @@ function syncPosthog() {
   }
 
   if (config.user?.id) {
-    if (
-      posthog._isIdentified() &&
-      posthog.get_distinct_id() !== config.user.id
-    ) {
+    if (isIdentified() && posthog.get_distinct_id() !== config.user.id) {
       posthog.reset()
+      identifiedUserId = null
     }
-  } else if (posthog._isIdentified()) {
+  } else if (isIdentified()) {
     posthog.reset()
+    identifiedUserId = null
   }
 
   if (posthog.has_opted_out_capturing()) {
@@ -84,6 +89,7 @@ function syncPosthog() {
       admin: config.user.admin,
       auditor: config.user.auditor,
     })
+    identifiedUserId = config.user.id
   }
 
   posthog.capture('$pageview', {
