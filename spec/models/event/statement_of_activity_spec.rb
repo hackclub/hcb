@@ -583,7 +583,7 @@ RSpec.describe Event::StatementOfActivity do
     end
 
     describe "payments (#15894)" do
-      let(:event_a) { create(:event) }
+      let_it_be(:event_a) { create(:event) }
       let(:supplies) { TransactionCategory.find_or_create_by!(slug: "project-supplies") }
 
       def create_payment(destination)

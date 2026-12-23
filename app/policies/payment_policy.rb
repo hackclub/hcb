@@ -14,7 +14,7 @@ class PaymentPolicy < ApplicationPolicy
   def create? = allowed_to?(:create_payment?, record, with: EventPolicy)
 
   # `with:` so a deleted org (nil) is still asked, and refused.
-  def cancel? = allowed_to?(:create_payment?, record.event, with: EventPolicy)
-  alias_rule :retry?, to: :cancel?
+  def cancel? = allowed_to?(:manage_payments?, record.event, with: EventPolicy)
+  def retry? = cancel? && !record.event.financially_frozen?
 
 end
