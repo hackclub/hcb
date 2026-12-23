@@ -202,7 +202,7 @@ module AdminMcp
       never = Actions::NEVER[table]
       raise Error, never if never
 
-      others = Actions.all.select { |action| action.table == table }
+      others = Actions.list.select { |action| action.table == table }
       if others.any?
         raise Error, "HCB can't do that #{operation.upcase}#{" (it sets #{set.join(", ")})" if set.any?}. On #{table} you can: #{others.map(&:example).join("; ")}. Change one thing per statement."
       end

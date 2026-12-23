@@ -3,8 +3,6 @@
 module AdminMcp
   module Actions
     class CreateTransfer < Base
-      LARGE_CENTS = 1_000_000
-
       writes :transfers, :insert,
              about: "Move money between two organizations inside HCB. If whoever approves it is an admin within their transfer limit, it's approved too. Otherwise it waits in the transfer queue.",
              example: "INSERT INTO transfers (from_organization_id, to_organization_id, amount_cents, memo) VALUES (12, 34, 50000, 'Prize money')",
@@ -35,10 +33,14 @@ module AdminMcp
       def run!(by)
         # skip_auto_approve: HCB would otherwise approve it because the requester
         # is an admin. The approval that counts is the approver's, just below.
-        disbursement = DisbursementService::Create.new(
+        service = DisbursementService::Create.new(
           source_event_id: source.id, destination_event_id: destination.id, name: text(:memo),
           amount: Money.from_cents(amount), requested_by_id: connection.user_id, transfer_type: "transfer", skip_auto_approve: true
-        ).run
+        )
+        disbursement = service.run
+        # HCB only moves balances once a transaction is committed. Between BEGIN
+        # and COMMIT, the next step would then see money that's already spent.
+        update_balances!(service.canonical_pending_transactions) if action.atomic_group
         approved = approves_too?(by, disbursement)
         disbursement.approve_by_admin(by) if approved
 
@@ -69,6 +71,7 @@ module AdminMcp
       end
 
       def money_cents = amount
+      def high_stakes? = risky_money?
       def organization_ids = [source&.id, destination&.id]
       def related_records = [source, destination].compact
       def record = Disbursement.find_by(id: action.result["id"])
@@ -86,6 +89,15 @@ module AdminMcp
 
         count = earlier.count
         count.zero? ? "Nothing" : "#{count} #{"transfer".pluralize(count)} this way, #{money(earlier.sum(:amount))} in all"
+      end
+
+      # As RepaymentService::Split does, for the same reason. Money out first.
+      def update_balances!(pending_transactions)
+        pending_transactions.sort_by(&:amount_cents).each do |pending|
+          Ledger::Item.no_touching { pending.assign_ledger_item!(map_on_create: false) }
+          pending.ledger_item.assign_linked_object!
+          pending.ledger_item.map!
+        end
       end
 
       def approves_too?(by, disbursement)

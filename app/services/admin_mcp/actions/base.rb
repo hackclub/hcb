@@ -23,7 +23,10 @@ module AdminMcp
 
         def kind = name.demodulize.underscore
         def title = kind.humanize
+
       end
+
+      LARGE_CENTS = 1_000_000
 
       attr_reader :action
 
@@ -57,6 +60,13 @@ module AdminMcp
       def facts = []
       def risks = []
       def money_cents = nil
+
+      # A9: gets its own colour and its own tick on the approval page. Only what
+      # really needs it: when everything is flagged, people stop reading.
+      def high_stakes? = owner_only?
+
+      # The rule for anything that sends money.
+      def risky_money? = money_cents > LARGE_CENTS || risks.size >= 2
 
       # Every organization this touches, and the card grant it's on, for the
       # agent's limits (R6). All of the organizations must be ones it's limited to.
@@ -140,6 +150,12 @@ module AdminMcp
       def truthy?(name, default: false)
         value = param(name)
         value.nil? ? default : ActiveModel::Type::Boolean.new.cast(value)
+      end
+
+      # The same checks the agent sees in transfer_reviews and payment_reviews, so
+      # whoever approves isn't told less than the agent was.
+      def worth_checking(table, where)
+        Reader.new(access).query("SELECT worth_checking FROM #{table} WHERE #{where}").rows.first&.first.to_a
       end
 
       def authz(user) = Authz.for(user)

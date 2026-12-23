@@ -54,7 +54,7 @@ module AdminMcp
       # out; nothing the agent says counts.
       def risky(submission) = submission.actions.select { |action| risky?(action) }
 
-      def risky?(action) = action.handler.owner_only? || (action.handler.money_cents.to_i > Actions::CreateTransfer::LARGE_CENTS) || (action.handler.money_cents && action.handler.risks.any?)
+      def risky?(action) = action.handler.high_stakes?
 
       # Everything the page's facts rest on. Reading it twice and getting the
       # same answer means what's about to happen is what the approver saw.
@@ -62,12 +62,18 @@ module AdminMcp
         Digest::SHA256.hexdigest(submission.actions.map { |action| [action.id, action.kind, action.params, safe_state(action), safe_risks(action)] }.to_json)
       end
 
-      def safe_state(action) = action.handler.state
+      def safe_state(action)
+        action.handler.state
+      rescue Error => e
+        { "problem" => e.message }
+      end
+
       def safe_risks(action)
         action.handler.risks
       rescue Error => e
         [e.message]
       end
+
     end
 
     private
@@ -77,6 +83,8 @@ module AdminMcp
       @submission.with_lock do
         raise Error, "This request is already #{@submission.status}." unless @submission.waiting?
 
+        # Kept as it was, since the facts change once this has run (A5, A13).
+        @submission.actions.each { |action| action.update!(shown: SubmissionPresenter.snapshot(action)) }
         @submission.update!(status: :running, decided_by: decider, decided_at: (Time.current if decider))
       end
     end
@@ -150,7 +158,7 @@ module AdminMcp
       raise Error, "The agent was disconnected." unless connection.active?
       raise Error, "#{connection.user.name} has blocked this agent from doing this." if connection.rule_for(action.kind) == "blocked"
 
-      handler = action.handler
+      handler = action.fresh_handler
       begin
         handler.authorize!(connection.effective_user)
       rescue Authz::NotAuthorized

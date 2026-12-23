@@ -37,18 +37,15 @@
 
       <h3 class="mb-1">Actions</h3>
       <p class="mt-0 muted">You can make an action stricter than usual, never looser.</p>
-      <table class="table--autosize">
-        <thead><tr><th>Action</th><th>Usually</th><th>For this agent</th></tr></thead>
-        <tbody>
-          <% AdminMcp::Actions.all.each do |action| %>
-            <tr>
-              <td><%= label_tag "rule_#{action.kind}", action.title %></td>
-              <td class="text-sm">Approval <%= action.approval_note %></td>
-              <td><%= select_tag "connection[action_rules][#{action.kind}]", options_for_select([["As usual", ""], ["Always ask", "approval"], ["Never", "blocked"]], @connection.rule_for(action.kind)), id: "rule_#{action.kind}" %></td>
-            </tr>
-          <% end %>
-        </tbody>
-      </table>
+      <% AdminMcp::Actions.list.each do |action| %>
+        <div class="flex justify-between items-center gap-4 py-2" style="border-top: 1px solid var(--hcb-divider, #8492a640)">
+          <div>
+            <%= label_tag "rule_#{action.kind}", action.title, class: "m-0" %>
+            <div class="muted text-sm">Approval: <%= action.approval_note %></div>
+          </div>
+          <%= select_tag "connection[action_rules][#{action.kind}]", options_for_select([["As usual", ""], ["Always ask", "approval"], ["Never", "blocked"]], @connection.rule_for(action.kind)), id: "rule_#{action.kind}", class: "w-36 shrink-0" %>
+        </div>
+      <% end %>
       <%= form.submit "Save", class: "btn mt-3" %>
     <% end %>
   </section>
@@ -64,7 +61,7 @@
       <div class="muted text-sm">
         <%= action.undone_at ? "Undone by #{action.undone_by&.name}" : action.status.humanize %>
         &middot; <%= relative_timestamp(action.ran_at || action.created_at) %>
-        &middot; <%= action.approved_by ? "Approved by #{action.approved_by.name}" : (action.needs_approval? ? "Needs approval" : "Didn't need approval") %>
+        &middot; <%= action.approved_by ? "Approved by #{action.approved_by.name}" : (action.waiting? ? "Waiting for a person" : "Didn't need approval") %>
         <% action.changes_made.each do |field, (before, after)| %>&middot; <%= field.humanize %>: <%= before.presence || "none" %> → <%= after.presence || "none" %><% end %>
       </div>
     </div>

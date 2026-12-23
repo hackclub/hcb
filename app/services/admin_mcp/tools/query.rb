@@ -55,6 +55,7 @@ module AdminMcp
           notes << "To let your person check this, link the page or records it came from." if !result.linked && result.rows.any?
           notes.join(" ").presence
         end
+
       end
 
     end

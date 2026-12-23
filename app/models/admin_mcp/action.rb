@@ -16,6 +16,7 @@
 #  position         :integer          not null
 #  ran_at           :datetime
 #  result           :jsonb            not null
+#  shown            :jsonb            not null
 #  state_at_request :jsonb            not null
 #  status           :string           not null
 #  undone_at        :datetime
@@ -67,6 +68,9 @@ module AdminMcp
     scope :unattended, -> { done.where(needs_approval: false) }
 
     def handler = @handler ||= AdminMcp::Actions.fetch(kind).new(self)
+    # A handler remembers the records and balances it read. Running needs them
+    # as they are now, after any earlier steps.
+    def fresh_handler = @handler = AdminMcp::Actions.fetch(kind).new(self)
 
     def undoable? = done? && undone_at.nil? && handler.reversible?
 

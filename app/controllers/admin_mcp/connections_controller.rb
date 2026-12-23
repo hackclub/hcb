@@ -35,7 +35,7 @@ module AdminMcp
       authorize! @connection
       return unless enforce_sudo_mode
 
-      settings = params.expect(connection: [:name, :pretend_is_not_admin, action_rules: Actions.all.map(&:kind), record_limits: Connection::LIMITS])
+      settings = params.expect(connection: [:name, :pretend_is_not_admin, { action_rules: Actions.list.map(&:kind), record_limits: Connection::LIMITS }])
       limits = (settings[:record_limits] || {}).to_h.to_h { |kind, text| [kind, ids(kind, text)] }.compact_blank
       @connection.update!(name: settings[:name], pretend_is_not_admin: settings[:pretend_is_not_admin], action_rules: settings[:action_rules].to_h.compact_blank, record_limits: limits)
       redirect_to admin_mcp_connection_path(@connection), flash: { success: "Saved" }

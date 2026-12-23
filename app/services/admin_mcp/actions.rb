@@ -21,7 +21,7 @@ module AdminMcp
 
     module_function
 
-    def all = ALL.map { |name| const_get(name) }
+    def list = ALL.map { |name| const_get(name) }
     def fetch(kind) = all.find { |action| action.kind == kind } || raise(Error, "HCB no longer supports #{kind}.")
 
     def for(operation, table) = all.select { |action| action.table == table && action.operation == operation }
@@ -30,7 +30,12 @@ module AdminMcp
     def writes_to(table, connection)
       all.select { |action| action.table == table }.map do |action|
         rule = connection.rule_for(action.kind)
-        { action: action.kind, sql: action.example, does: action.about, approval: rule == "blocked" ? "blocked by your person" : (rule == "approval" ? "always, your person chose that" : action.approval_note) }
+        { action: action.kind, sql: action.example, does: action.about, approval: if rule == "blocked"
+                                                                                    "blocked by your person"
+                                                                                  else
+                                                                                    (rule == "approval" ? "always, your person chose that" : action.approval_note)
+                                                                                  end
+}
       end
     end
   end

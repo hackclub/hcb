@@ -53,7 +53,7 @@ module AdminMcp
     # A table's columns and their types, without reading any rows.
     def column_types(table)
       sql = compose([table], "SELECT * FROM #{table}", limit: 0, offset: 0)
-      sandbox { |connection| connection.exec_query(sql).then { |result| result.columns.to_h { |name| [name, result.column_types[name]&.type || :text] } } }
+      sandbox { |connection| connection.exec_query(sql).then { |result| result.columns.index_with { |name| result.column_types[name]&.type || :text } } }
     end
 
     def compose(tables, sql, limit:, offset:)
@@ -80,7 +80,7 @@ module AdminMcp
     rescue ActiveRecord::QueryCanceled
       raise Error, "That took longer than #{TIMEOUT}. Filter to fewer rows or a shorter time, or ask a smaller question first."
     rescue ActiveRecord::StatementInvalid => e
-      raise Error, explain(e)
+      raise Error, explain(e, tables)
     end
 
     # Read only and short, and it can't see any real table by its bare name:
@@ -132,7 +132,7 @@ module AdminMcp
       sources = select.from_clause.flat_map { |item| sources_in(item) }
       shown = select.target_list.map { |target| star_or_name(target.res_target) }
 
-      sources.each do |table, name|
+      sources.map(&:last).each do |name|
         next if shown.include?("*") || shown.include?("#{name}.*") || shown.include?("#{name}.url") || (sources.one? && shown.include?("url"))
 
         column = sources.one? ? "url" : "#{name}_url"
@@ -175,7 +175,7 @@ module AdminMcp
       columns.select { |column| names.include?(column) || (unnamed && names.any? && column.match?(/\A(\?column\?|coalesce|concat|lower|upper|array_agg|string_agg|jsonb_agg|json_agg|case|max|min|array|row)\z/)) }
     end
 
-    def explain(error)
+    def explain(error, tables)
       message = error.cause&.message.to_s.lines.first.to_s.delete_prefix("ERROR:").strip
       column = message[/column "?([\w.]+)"? does not exist/, 1]
       return "HCB couldn't run that: #{message}" unless column
@@ -184,7 +184,10 @@ module AdminMcp
       withheld = Catalog.tables.values.find { |table| table.withheld.include?(name) }
       return "#{name} is a credential, so agents never get it. No approval changes that." if withheld
 
-      "There's no column #{column}. Call `describe` with the table's name to see its columns."
+      # Naming the real columns saves the agent a call to `describe`.
+      known = tables.index_with { |table| catalog.fetch(table).columns_for(access).map(&:name) }
+      close = DidYouMean::SpellChecker.new(dictionary: known.values.flatten.uniq).correct(name).first
+      "There's no column #{column}.#{" Did you mean #{close}?" if close} #{known.first(4).map { |table, columns| "#{table} has: #{columns.join(", ")}." }.join(" ")}"
     end
 
   end

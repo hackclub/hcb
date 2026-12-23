@@ -45,6 +45,7 @@ class CreateAdminMcpTables < ActiveRecord::Migration[8.1]
       t.boolean :needs_approval, null: false
       t.string :status, null: false
       t.jsonb :state_at_request, null: false, default: {}
+      t.jsonb :shown, null: false, default: {}
       t.jsonb :changes_made, null: false, default: {}
       t.jsonb :result, null: false, default: {}
       t.text :error
@@ -98,4 +99,5 @@ class CreateAdminMcpTables < ActiveRecord::Migration[8.1]
       t.timestamps
     end
   end
+
 end

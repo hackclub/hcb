@@ -17,7 +17,7 @@ module AdminMcp
       def check!
         raise Error, "role must be one of #{OrganizerPositionInvite.roles.keys.join(", ")}." unless OrganizerPositionInvite.roles.key?(param(:role))
         raise Error, "That isn't an email address." unless text(:email, required: true).match?(URI::MailTo::EMAIL_REGEXP)
-        raise Error, "They're already on the team." if organization && organization.users.exists?(email:)
+        raise Error, "They're already on the team." if organization&.users&.exists?(email:)
       end
 
       # Sends an email, which nothing can take back.
@@ -41,6 +41,7 @@ module AdminMcp
       end
 
       def risks = [("Managers can send money and invite others" if param(:role) == "manager"), ("They're new to HCB" unless User.exists?(email:))].compact
+      def high_stakes? = param(:role) == "manager"
       def organization_ids = [organization&.id]
       def related_records = [organization].compact
       def record = OrganizerPositionInvite.find_by(id: action.result["id"])

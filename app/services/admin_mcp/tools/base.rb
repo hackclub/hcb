@@ -34,6 +34,7 @@ module AdminMcp
         private
 
         def perform(connection, log, **arguments) = raise(NotImplementedError)
+
       end
 
     end

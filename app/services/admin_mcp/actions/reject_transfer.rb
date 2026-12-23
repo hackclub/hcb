@@ -25,7 +25,8 @@ module AdminMcp
 
       def sentence = "Reject #{money(transfer.amount)} from #{transfer.source_event.name} to #{transfer.destination_event.name}"
       def facts = [*super, ({ label: "Note the team will see, from you", value: text(:note), user_written: true } if text(:note))].compact
-      def risks = ["It can't be brought back. The team would have to ask again"]
+      def high_stakes? = false
+      def risks = [*super, "It can't be brought back. The team would have to ask again"]
 
     end
   end

@@ -35,7 +35,7 @@ module AdminMcp
         ].compact
       end
 
-      def risks = ["It can't be brought back. The team would have to ask again"]
+      def risks = [*worth_checking("payment_reviews", "method = '#{self.class.table}' AND payment_id = #{payment.id}"), "It can't be brought back. The team would have to ask again"]
       def money_cents = payment.amount
       def organization_ids = [payment.event_id]
       def related_records = [payment, payment.event, payment.ledger_item].compact

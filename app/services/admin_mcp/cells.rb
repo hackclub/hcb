@@ -100,6 +100,7 @@ module AdminMcp
         computed = COMPUTED["#{table_name}.#{column.name}"]
         computed ? computed.call(record) : record.public_send(column.attribute)
       end
+
     end
 
     def each_string(value, &block)

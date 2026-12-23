@@ -37,7 +37,13 @@ module AdminMcp
       end
 
       def risks = staff_only? ? [] : ["People outside HCB's staff will see it"]
-      def organization_ids = [subject.is_a?(Ledger::Item) ? Comment.activity_event_for(subject)&.id : (subject.is_a?(Event) ? subject.id : subject.event_id)]
+
+      def organization_ids = [if subject.is_a?(Ledger::Item)
+                                Comment.activity_event_for(subject)&.id
+                              else
+                                (subject.is_a?(Event) ? subject.id : subject.event_id)
+                              end]
+
       def card_grant_id = subject.is_a?(Ledger::Item) ? subject.primary_ledger&.card_grant_id : nil
       def record = subject
 

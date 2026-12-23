@@ -54,6 +54,7 @@ module AdminMcp
         def describe(action)
           { position: action.position, action: action.kind, says: action.handler.sentence, status: action.status, needs_approval: action.needs_approval?, waits_for: action.depends_on.presence, error: action.error, result: action.result.presence }.compact
         end
+
       end
 
     end

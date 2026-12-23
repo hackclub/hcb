@@ -34,7 +34,7 @@ module AdminMcp
             mode: access.mode,
             note: ("This agent doesn't see everything: it's acting as #{access.mode}. Say so if it affects your answer." if access.filtered?),
             tables: grouped.transform_values { |tables| tables.to_h { |table| [table.name, table.about] } },
-            writable: Actions.all.group_by(&:table).transform_values { |actions| actions.map(&:operation).uniq.map(&:upcase).join(", ") },
+            writable: Actions.list.group_by(&:table).transform_values { |actions| actions.map(&:operation).uniq.map(&:upcase).join(", ") },
           }.compact
         end
 
@@ -55,6 +55,7 @@ module AdminMcp
           when :user_written, :encrypted then "User-written"
           end
         end
+
       end
 
     end

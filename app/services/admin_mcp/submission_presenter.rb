@@ -17,16 +17,32 @@ module AdminMcp
     def steps = @steps ||= submission.actions.map { |action| step(action) }
     def digest = @digest ||= Runner.digest(submission)
 
-    def total_cents = steps.sum { |step| step.action.handler.money_cents.to_i if step.problem.nil? }
-
     def headline = steps.one? ? steps.first.sentence : "#{steps.size} actions"
+
+    # Everything the page says about an action, to keep.
+    def self.snapshot(action)
+      { sentence: action.handler.sentence, facts: mark_agent_text(action, action.handler.facts), risks: action.handler.risks, risky: Runner.risky?(action) }
+    rescue Error => e
+      { sentence: action.kind.humanize, facts: [], risks: [e.message], risky: false }
+    end
+
+    # A memo, note or name the agent chose reads like any other fact otherwise.
+    def self.mark_agent_text(action, facts)
+      facts.map { |fact| action.params.values.include?(fact[:value]) ? fact.merge(from_agent: true) : fact }
+    end
 
     private
 
+    # Decided ones show what was there when they were decided.
     def step(action)
+      if action.shown.present?
+        shown = action.shown.deep_symbolize_keys
+        return Step.new(action:, **shown.slice(:sentence, :facts, :risks, :risky), problem: nil, changed: [], touched: [])
+      end
+
       handler = action.handler
       Step.new(
-        action:, sentence: handler.sentence, facts: mark_agent_text(action, handler.facts), risks: handler.risks, risky: Runner.risky?(action),
+        action:, sentence: handler.sentence, facts: self.class.mark_agent_text(action, handler.facts), risks: handler.risks, risky: Runner.risky?(action),
         problem: (problem_with(handler) if action.waiting?),
         changed: (action.waiting? ? changes_since(action) : []),
         touched: (action.waiting? ? agent_work_on(handler.related_records) : [])
@@ -46,11 +62,6 @@ module AdminMcp
     def changes_since(action)
       now = action.handler.state.as_json
       action.state_at_request.filter_map { |name, before| { name:, before:, now: now[name] } if now[name] != before }
-    end
-
-    # A memo, note or name the agent chose reads like any other fact otherwise.
-    def mark_agent_text(action, facts)
-      facts.map { |fact| action.params.values.include?(fact[:value]) ? fact.merge(from_agent: true) : fact }
     end
 
     # Comments, tags and memos agents left on these records recently: an

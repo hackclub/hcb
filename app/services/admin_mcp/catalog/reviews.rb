@@ -81,15 +81,15 @@ module AdminMcp
           t.user_written :requested_by, "t.requested_by"
           t.column :requester_role, "(SELECT m.role FROM memberships m WHERE m.user_id = t.requested_by_id AND m.organization_id = t.from_organization_id LIMIT 1)", "On the sending team. NULL: not on it (they may be staff, or on a parent organization)"
           t.column :worth_checking, flags(
-            "First transfer between these two organizations"     => "NOT EXISTS (SELECT 1 FROM transfers p WHERE p.id <> t.id AND p.state NOT IN ('rejected', 'errored') AND p.from_organization_id = t.from_organization_id AND p.to_organization_id = t.to_organization_id AND p.created_at < t.created_at)",
+            "First transfer between these two organizations"       => "NOT EXISTS (SELECT 1 FROM transfers p WHERE p.id <> t.id AND p.state NOT IN ('rejected', 'errored') AND p.from_organization_id = t.from_organization_id AND p.to_organization_id = t.to_organization_id AND p.created_at < t.created_at)",
             "Same amount between them within a week: a duplicate?" => "EXISTS (SELECT 1 FROM transfers p WHERE p.id <> t.id AND p.state NOT IN ('rejected', 'errored') AND p.from_organization_id = t.from_organization_id AND p.to_organization_id = t.to_organization_id AND p.amount_cents = t.amount_cents AND p.created_at BETWEEN t.created_at - interval '7 days' AND t.created_at + interval '7 days')",
-            "The sender's balance is below zero"                 => "f.balance_cents < 0",
-            "More than half of what the sender had"              => "t.state = 'reviewing' AND f.balance_cents >= 0 AND t.amount_cents * 2 > f.balance_cents + t.amount_cents",
-            "The requester isn't on the sending team"            => "t.requested_by_id IS NOT NULL AND f.id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM memberships m WHERE m.user_id = t.requested_by_id AND m.organization_id = t.from_organization_id)",
-            "The sender is frozen"                               => "f.is_frozen",
-            "The receiver is frozen"                             => "o.is_frozen",
-            "The receiver joined HCB under 30 days before"       => "o.created_at > t.created_at - interval '30 days'",
-            "The receiver has no mission written"                => "o.id IS NOT NULL AND COALESCE(o.mission, '') = ''"
+            "The sender's balance is below zero"                   => "f.balance_cents < 0",
+            "More than half of what the sender had"                => "t.state = 'reviewing' AND f.balance_cents >= 0 AND t.amount_cents * 2 > f.balance_cents + t.amount_cents",
+            "The requester isn't on the sending team"              => "t.requested_by_id IS NOT NULL AND f.id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM memberships m WHERE m.user_id = t.requested_by_id AND m.organization_id = t.from_organization_id)",
+            "The sender is frozen"                                 => "f.is_frozen",
+            "The receiver is frozen"                               => "o.is_frozen",
+            "The receiver joined HCB under 30 days before"         => "o.created_at > t.created_at - interval '30 days'",
+            "The receiver has no mission written"                  => "o.id IS NOT NULL AND COALESCE(o.mission, '') = ''"
           ), "Facts HCB checked, not a verdict. Based on what this agent can see"
           t.column :earlier_transfers, "(SELECT count(*) FROM transfers p WHERE p.id <> t.id AND p.state NOT IN ('rejected', 'errored') AND p.from_organization_id = t.from_organization_id AND p.to_organization_id = t.to_organization_id AND p.created_at < t.created_at)", "Same direction, before this one"
           t.column :earlier_transfers_cents, "COALESCE((SELECT sum(p.amount_cents) FROM transfers p WHERE p.id <> t.id AND p.state NOT IN ('rejected', 'errored') AND p.from_organization_id = t.from_organization_id AND p.to_organization_id = t.to_organization_id AND p.created_at < t.created_at), 0)::bigint"
@@ -135,13 +135,13 @@ module AdminMcp
           t.column :organization_id, "p.organization_id"
           t.column :days_waiting, "CASE WHEN p.state = 'pending' THEN floor(date_part('epoch', now() - p.created_at) / 86400)::int END"
           t.column :worth_checking, flags(
-            "First payment to this recipient"                     => "NOT EXISTS (SELECT 1 FROM outgoing_payments q WHERE #{same_recipient} AND q.created_at < p.created_at)",
-            "Same amount to them within a week: a duplicate?"     => "EXISTS (SELECT 1 FROM outgoing_payments q WHERE #{same_recipient} AND q.amount_cents = p.amount_cents AND q.created_at BETWEEN p.created_at - interval '7 days' AND p.created_at + interval '7 days')",
-            "The sender is paying themselves"                     => "EXISTS (SELECT 1 FROM memberships m WHERE m.user_id = p.created_by_id AND m.organization_id = p.organization_id AND lower(m.user_name) = lower(p.recipient_name))",
-            "Over $10,000"                                        => "COALESCE(p.usd_amount_cents, p.amount_cents) > 1000000",
-            "The organization's balance is below zero"            => "o.balance_cents < 0",
-            "The organization is frozen"                          => "o.is_frozen",
-            "The purpose is blank or very short"                  => "length(COALESCE(p.purpose, '')) < 5"
+            "First payment to this recipient"                 => "NOT EXISTS (SELECT 1 FROM outgoing_payments q WHERE #{same_recipient} AND q.created_at < p.created_at)",
+            "Same amount to them within a week: a duplicate?" => "EXISTS (SELECT 1 FROM outgoing_payments q WHERE #{same_recipient} AND q.amount_cents = p.amount_cents AND q.created_at BETWEEN p.created_at - interval '7 days' AND p.created_at + interval '7 days')",
+            "The sender is paying themselves"                 => "EXISTS (SELECT 1 FROM memberships m WHERE m.user_id = p.created_by_id AND m.organization_id = p.organization_id AND lower(m.user_name) = lower(p.recipient_name))",
+            "Over $10,000"                                    => "COALESCE(p.usd_amount_cents, p.amount_cents) > 1000000",
+            "The organization's balance is below zero"        => "o.balance_cents < 0",
+            "The organization is frozen"                      => "o.is_frozen",
+            "The purpose is blank or very short"              => "length(COALESCE(p.purpose, '')) < 5"
           ), "Facts HCB checked, not a verdict. Based on what this agent can see"
           t.column :earlier_payments_to_them, "(SELECT count(*) FROM outgoing_payments q WHERE #{same_recipient} AND q.created_at < p.created_at)"
           t.user_written :organization_mission, "o.mission"
@@ -175,12 +175,12 @@ module AdminMcp
           t.user_written :biggest_transactions_90_days, "(SELECT jsonb_agg(jsonb_build_object('date', x.date::date, 'amount_cents', x.amount_cents, 'memo', x.memo, 'type', x.type, 'url', x.url)) FROM (SELECT date, amount_cents, memo, type, url FROM transactions WHERE organization_id = o.id AND date > now() - interval '90 days' ORDER BY abs(amount_cents) DESC LIMIT 5) x)"
           t.user_written :recent_transactions, recent("o.id", 8)
           t.column :worth_checking, flags(
-            "Its balance is below zero"                         => "o.balance_cents < 0",
-            "It's frozen"                                       => "o.is_frozen",
-            "Over 10 transactions are missing receipts"         => "(SELECT count(*) FROM transactions x WHERE x.organization_id = o.id AND x.is_missing_receipt) > 10",
+            "Its balance is below zero"                                 => "o.balance_cents < 0",
+            "It's frozen"                                               => "o.is_frozen",
+            "Over 10 transactions are missing receipts"                 => "(SELECT count(*) FROM transactions x WHERE x.organization_id = o.id AND x.is_missing_receipt) > 10",
             "It spent over 3 times its usual month in the last 30 days" => "#{moved("o.id", "<", 30)} < 0 AND o.created_at < now() - interval '120 days' AND abs(#{moved("o.id", "<", 30)}) > 3 * GREATEST(abs(#{moved("o.id", "<", 120)} - #{moved("o.id", "<", 30)}) / 3, 1)",
-            "Nobody is on the team"                             => "o.member_count = 0",
-            "No mission is written"                             => "COALESCE(o.mission, '') = ''"
+            "Nobody is on the team"                                     => "o.member_count = 0",
+            "No mission is written"                                     => "COALESCE(o.mission, '') = ''"
           ), "Facts HCB checked, not a verdict. Based on what this agent can see"
           t.example "SELECT * FROM organization_profiles WHERE slug = 'hack-the-seas'"
         end
@@ -237,5 +237,6 @@ module AdminMcp
       end
 
     end
+
   end
 end

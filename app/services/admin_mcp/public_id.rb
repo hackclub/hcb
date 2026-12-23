@@ -21,7 +21,7 @@ module AdminMcp
     module_function
 
     def resolve(text)
-      id = text.match?(%r{\Ahttps?://}) ? from_link(text) : from_public_id(text)
+      id = text.match?(/\Ahttps?:\/\//) ? from_link(text) : from_public_id(text)
       id || raise(Error, "hcb_id couldn't find a record for that. It takes IDs like org_abc123 and links to records or organizations.")
     end
 

@@ -2,7 +2,7 @@
 <% presenter = AdminMcp::SubmissionPresenter.new(submission) %>
 <% risky = submission.waiting? && presenter.steps.any?(&:risky) %>
 
-<%= link_to admin_mcp_submission_path(submission), class: "card mb-3 block no-underline text-inherit", style: ("border-left: 4px solid var(--hcb-warning)" if risky) do %>
+<%= link_to admin_mcp_submission_path(submission), class: "card mb-3 block no-underline text-inherit", style: ("border-left: 4px solid #ff8c38" if risky) do %>
   <div class="flex justify-between gap-3">
     <strong><%= presenter.headline %></strong>
     <span class="badge <%= submission.waiting? ? "bg-warning" : "bg-muted" %> h-fit"><%= submission.status.humanize %></span>

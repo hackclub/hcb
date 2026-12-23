@@ -156,6 +156,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_210000) do
     t.bigint "record_id"
     t.string "record_type"
     t.jsonb "result", default: {}, null: false
+    t.jsonb "shown", default: {}, null: false
     t.jsonb "state_at_request", default: {}, null: false
     t.string "status", null: false
     t.bigint "submission_id", null: false

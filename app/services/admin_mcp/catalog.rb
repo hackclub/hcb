@@ -102,6 +102,7 @@ module AdminMcp
       def build = [Tables, RawTables, Reviews, OwnRecords].reduce({}) { |all, source| source.add_to(all) }
 
       def base_url = Rails.application.routes.url_helpers.root_url.chomp("/")
+
     end
 
     attr_reader :access
