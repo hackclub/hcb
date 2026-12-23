@@ -12,6 +12,18 @@ Rails.application.routes.draw do
   # Model Context Protocol server: see McpService::Server and McpOauthController.
   # These sit above the events routes, which would otherwise take /mcp as a slug.
   match "mcp", to: "mcp#handle", via: [:get, :post, :delete]
+  match "/admin/mcp", to: "admin_mcp#handle", via: [:get, :post, :delete]
+  scope "admin/mcp", module: "admin_mcp", as: "admin_mcp" do
+    resources :approvals, only: [:show] do
+      post :approve, on: :member
+      post :reject, on: :member
+    end
+    get :settings, to: "settings#index"
+    post :connections, to: "settings#create_connection"
+    patch "connections/:id", to: "settings#update_connection", as: :connection
+    post "connections/:id/disconnect", to: "settings#disconnect_connection", as: :disconnect_connection
+    post "audit_logs/:id/undo", to: "settings#undo_audit_log", as: :undo_audit_log
+  end
   post "mcp/receipts", to: "mcp_receipts#create", as: :mcp_receipts, format: false
   put "mcp/receipts/staged", to: "mcp_receipts#stage", as: :mcp_staged_receipt, format: false
   post "mcp/oauth/register", to: "mcp_oauth#register", as: :mcp_oauth_register

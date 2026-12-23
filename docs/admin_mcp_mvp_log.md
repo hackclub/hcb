@@ -1,0 +1,143 @@
+# HCB Admin MCP MVP log
+
+Iteration 1 · [MVP branch](https://github.com/hackclub/hcb/tree/devin/1798057436-admin-mcp-mvp)
+
+This prototype tests whether one interface can support review, triage, investigation, and ad-hoc reporting while leaving consequential decisions in HCB. It does not claim dashboard parity or production readiness.
+
+## The Approach
+
+- **Curated reads.** `list_records` scans a page of summaries, `get_record` bundles decision context in one call, and `triage_queue` brings together pending work. Serialized records link to HCB, mark user-generated content as untrusted, and label supported sensitive fields without exposing the values.
+- **Read-only SQL.** `list_sql_schema` and `query_sql` cover exploratory, Blazer-style work on a curated schema. `pg_query` parses a single SELECT; the server checks references, projects allowed columns, and executes it in a read-only transaction with a five-second statement timeout. SQL requires an unscoped staff connection that is not pretending to be a regular user.
+- **HCB owns decisions.** The bearer-token MCP endpoint is `/admin/mcp`, separate from customer `/mcp`. Review takes place in signed-in HCB at `/admin/mcp/approvals/:id`. Connection owners configure scope and action permissions, disconnect agents, and undo eligible actions at `/admin/mcp/settings`. Batches are idempotent; risk labels, action audits, tool-call logs, and capability-gap reports make the workflow inspectable.
+
+**Alternatives.** SQL alone is strong for totals and one-off investigations, but a query cannot by itself supply dashboard authorization, consistent decision context, or workflow semantics. Wrapping the dashboard/API one endpoint at a time offers familiar boundaries, but turns reviews into chains of calls and doesn't meet the need for ad-hoc questions. Extending customer `/mcp` would reuse its transport but mix the staff and customer authentication, policy, and tool surfaces. The hybrid reuses the transport and existing policies without mixing those surfaces: use curated reads to make a decision, SQL to explore, and a human HCB session to approve.
+
+## The Log
+
+| Challenge | What we learned and changed |
+| --- | --- |
+| Dashboard roles vs. API roles | `ApplicationPolicy#staff?` uses API scopes rather than honoring the dashboard's pretend flag when an `Authz::ApiAccess` context is passed. Admin MCP uses `Authz.for(effective_user)` with `api: nil` (the default). The connection override loads a separate, read-only `User` instance, sets the pretend flag in memory, and keeps the same ID and associations without persisting the override. Using `dup` would lose the record identity. |
+| SQL vs. record authorization | HCB's record and field decisions are not PostgreSQL row policies. Rather than attempt to rewrite every SQL query into policy-scoped SQL, both SQL tools fail closed when pretend mode or explicit record scopes apply. The curated read tools remain available and apply HCB policies and connection scopes. |
+| SQL transaction isolation | A bare aggregate worked from a Rails runner but failed through the transactional request spec: Rails' pinned test connection could be returned from another pool checkout. The read-only transaction and local search path belonged on a genuinely separate connection when the current one was already in a transaction. The request specs exercise that path and the aggregate path. |
+| Sensitive fields vs. credentials | User-profile and banking fields are not interchangeable with authentication data. `AdminMcp::Redactor` rejects credentials; `AdminMcp::SensitiveFields` explicitly maps which supported sensitive fields have an approval path and which policy applies. `get_sensitive_data` checks the approved request, connection, record, and field visibility again; the audit records who approved and which fields were disclosed, not their values. |
+| Reviewed actions vs. live records | The queue stores a human-readable summary and reviewed facts. Execution resolves the records again, reauthorizes the requester and reviewer, and checks relevant preconditions. Each item gets its own savepoint, so a failed step neither pretends it ran nor unwinds independent completed work. |
+| External providers in a local MVP | Placeholder Column and Stripe keys aren't adequate for a real send or freeze. Those requests can record a **deferred** provider outcome without changing the provider state; dependent items do not run as if the provider operation succeeded. Live provider execution wasn't exercised. Repayment splits go to the dashboard; the MVP doesn't approve non-USD reimbursements. |
+| Test setup and useful failures | Existing OAuth views required the JS/CSS build. A fresh local test database avoided re-labeling a pre-existing `bank_test` database whose Rails environment metadata said `development`. A request assertion that printed the JSON-RPC error shape exposed a failure masked by a missing `result`. |
+
+## Assumptions
+
+- Money movement at **$1,000 or more** and ACH approval are high risk. Other money movement, organization creation, card freezes, rejections, and a user's first approval of an action type are elevated. The batch takes its highest item risk. The threshold is an MVP convention, not a new HCB policy.
+- The candidate internal-reversible set is adding, editing, and deleting internal comments and adding/removing transaction tags. HCB, not the agent, decides the classification. Existing comment delivery behavior and restoration of related artifacts need a separate review before treating the whole set as fully internal and reversible.
+- Any active record scope or pretend mode disables SQL rather than attempting to express dashboard rules in SQL. Per-response caps are pagination, not aggregate access quotas.
+- Connection scopes cover event, card-grant, and user IDs. Approvals refer to existing records and fixed parameters; dependencies determine order and skip behavior, not variable substitution from earlier results.
+- Use local data and synthetic fixtures for the MVP. Successful request specs do not certify real transfers, provider behavior, or compatibility with every MCP client.
+
+## Self-Grade (Iteration 1)
+
+Evidence shorthand: [Endpoint](../spec/requests/admin_mcp/endpoint_spec.rb), [Reads](../spec/requests/admin_mcp/read_and_sql_spec.rb), [Actions](../spec/requests/admin_mcp/actions_and_approvals_spec.rb), [Context](../app/services/admin_mcp/context.rb), [Serializer](../app/services/admin_mcp/record_serializer.rb), [SQL](../app/services/admin_mcp/sql_reader.rb), [Registry](../app/services/admin_mcp/action_registry.rb), [Batches](../app/services/admin_mcp/action_batch.rb), [Approval page](../app/views/admin_mcp/approvals/show.html.erb), [Settings](../app/views/admin_mcp/settings/index.html.erb).
+
+| ID | Grade | Evidence and remaining gaps |
+| --- | --- | --- |
+| R1 | Partly Met | [Records](../app/services/admin_mcp/records.rb) supports eight types; the Serializer and Reads cover selected dashboard fields, not every record or attribute. |
+| R2 | Met | [Redactor specs](../spec/services/admin_mcp/redactor_spec.rb) verify credential exclusion; Reads tests rejection in SQL and approval requests. Record and SQL schemas expose explicit field selections. |
+| R3 | Partly Met | Context, Registry, Endpoint, and Actions exercise current staff and pretend roles, per-record policy, and review permission. Role parity across all supported surfaces hasn't been audited; the event team-view rule is stricter than public dashboard show. |
+| R4 | Partly Met | SQL and Reads demonstrate an aggregate and reject non-reporting SQL. The curated schema does not cover the full Blazer workload, including mobile usage, receipt completeness, and state-change history. |
+| R5 | Not Met | SQL reads current data on demand, but there's no live dashboard or refresh/subscription integration. |
+| R6 | Partly Met | Context, Settings, Endpoint, and Actions cover owner settings, scope, and stricter-only policies. Scope types are limited; there is no contract scope. |
+| R7 | Partly Met | [SensitiveFields](../app/services/admin_mcp/sensitive_fields.rb), Reads, and Actions prove hidden markers, web approval, and audited disclosure without storing values. Only selected bank, profile, and event address fields are mapped; the approval flow can accept another authorized reviewer rather than requiring the connection owner specifically. |
+| R8 | Met | Context plus Endpoint and Reads exercise both user and connection flags, ordinary member visibility, hidden other organizations, and denied SQL, without persisting a connection-only override. |
+| C1 | Met | Serializer and Reads show both sides of an internal transfer, their descriptions, balances and activity, past transfers, and comment provenance. ACH detail includes masked bank data. |
+| C2 | Met | Reads and the handoff probe show one detail call for a transfer and both organizations, without follow-up calls for linked context. |
+| C3 | Met | Reads tests paged summaries. The probe used one scan and 20 detail calls for 20 transfers. |
+| C4 | Partly Met | Serializer caps transactions, comments, and transfer history, but some detail lists have no dedicated continuation or explicit cutoff notice. |
+| C5 | Partly Met | Reads verifies dashboard links and list continuation; SQL offers query pagination guidance. SQL rows don't carry dashboard links automatically, and some nested cutoffs are not explained. |
+| A1 | Partly Met | Registry is a named subset of dashboard mutations; repayment splits and non-USD reimbursement approval are not supported. |
+| A2 | Partly Met | Registry, Context, and Actions prove stricter-only settings and approval for money movement. The comment path uses HCB's existing comment workflow; notification and complete restoration behavior are not certified for all targets. |
+| A3 | Partly Met | Batches authorizes a signed-in reviewer by the action policy; Actions tests a different authorized reviewer and an unauthorized viewer. Full dashboard-role parity for all actions has not been tested. |
+| A4 | Met | Registry snapshots target facts and formats amount and recipient. Actions checks the exact amount, source, and destination for a submitted transfer. |
+| A5 | Met | Batches requires and persists a reason; Approval page and Actions show the escaped claim in a section separate from HCB facts. |
+| A6 | Partly Met | Approval page shows age and live state; Actions checks MCP comment and tag provenance. Live context and provenance do not cover every related record or every edit. |
+| A7 | Met | Batches and Actions show an ordered list and one approval for several independent actions. |
+| A8 | Partly Met | An earlier position can be required and is linked in Approval page; Actions tests the dependency. A later step cannot yet bind to an earlier step's newly created record. |
+| A9 | Met | Registry gives deterministic risk levels/reasons; Batches aggregates them and Actions checks the elevated banner. |
+| A10 | Met | Registry and Batches re-check policy, facts, and model preconditions. Actions verifies failed, skipped, and independently succeeded items with a partially failed batch. |
+| A11 | Met | Approval page provides approve/reject, no mutation of reviewed fields. Registry rejects execution when reviewed facts change; Actions tests rejection and its reason. |
+| A12 | Met | [Status tool](../app/services/admin_mcp/tools/get_request_status.rb) returns connection-owned batch and item status, errors and outcome; Actions tests both lookup keys and rejection reason. |
+| A13 | Partly Met | Registry and Actions verify actor/approver, before/after state, and approval flags in the audit. Settings lists actions but doesn't render the full before/after and reviewer detail yet. |
+| A14 | Met | [Connection specs](../spec/models/admin_mcp/connection_spec.rb) and Actions check revocation, canceled pending items, and denial of subsequent token use. |
+| A15 | Met | Registry denies account-access mutations and refuses unknown action names; Actions tests the prohibited request with a new and an existing idempotency key. |
+| A16 | Partly Met | Settings and Actions exercise one-click undo for added, edited and deleted comments and an added tag; Registry also implements undo for tag removal. Undo avoids overwriting later edits, and restoration of all associated comment artifacts hasn't been verified. |
+| A17 | Met | Batches serializes request creation per connection, with a unique DB key; Actions retries the same key and checks that only one batch and one effect exist. |
+| W1 | Partly Met | Endpoint verifies stateless Streamable HTTP initialization, discovery, and calls. A client must support a configured bearer header; Claude chat, Claude Code, and other clients were not individually exercised. |
+| W2 | Met | Approval page uses HCB web-session authorization independently of MCP. Actions opens the URL and approves/rejects without the agent client. |
+| L1 | Met | [Base tool](../app/services/admin_mcp/base_tool.rb), Endpoint, and Settings show redacted calls with action, status, time, and optional client sequence ID. |
+| L2 | Partly Met | Base tool records errors and duration; sequence IDs and idempotency keys let an operator spot chains or retries. No automatic friction or abandonment report exists. |
+| L3 | Met | [Capability-gap tool](../app/services/admin_mcp/tools/report_capability_gap.rb) and Actions verify goal, missing capability, workaround, and sequence metadata. |
+| L4 | Not Met | Settings shows recent logs, but there is no agent-facing improvement workflow or human-reviewed change loop driven by those logs. |
+
+### Five handoff checks
+
+| Check | Result |
+| --- | --- |
+| 1. Sample a dashboard record; repeat while pretending | A seeded random choice from 20 fixture transfers returned a dashboard-linked summary and both organizations' decision context. Reads separately verifies hidden ACH bank fields and that a pretending connection sees only its member organization and cannot read SQL. No field-by-field comparison against a randomly chosen page across the entire dashboard was performed. **Partial.** |
+| 2. Review one record, then 20; count calls | A local request probe counted **1** `get_record` for one transfer and **21** calls for 20 transfers (one scan plus 20 details), with **0** calls for linked records. **Passed for transfers.** |
+| 3. Identify user-generated content | The probe and Reads check names such as `memo`, `comments`, and nested organizations in `_untrusted_content_fields`. Actions verifies that HTML in an agent claim is shown as text. **Passed for sampled fields.** |
+| 4. Give the standalone page to someone new | Request specs confirm separate claim and facts sections, amount and recipient, a risk banner, and dependency links. No new human reviewer or visual walkthrough was used, so the comprehension test is **not run**. |
+| 5. Give logs to a fresh agent | Telemetry specs verify that a sequence links goal, gap, and workaround. An example improvement to test is a CSV export after a reported export gap and an attempted SQL workaround. A fresh agent did not analyze the logs, so the independent check is **not run**. |
+
+The Admin MCP suites reported **35 examples, 0 failures**. The same suites plus the customer MCP regression reported **194 examples, 0 failures**. The separate call-count probe passed with **1 example, 0 failures**. Changed-file and repository-wide RuboCop and repository ERB lint reported no offenses/errors.
+
+## Advice & Open Questions
+
+| Question | What we'd keep or change |
+| --- | --- |
+| How should approved sensitive data be shared? | Keep a separate retrieval tool for flows that truly need machine-readable data. Make the grant narrowly scoped, time-limited, and owner-approved; use a human-only HCB link when the client doesn't need the value. Never put credentials in either path. |
+| What's internal and reversible? | Keep explicit add/remove of tags. Require approval whenever an action can notify someone, change access, move money, or destroy information that cannot be reconstructed. Audit comment callbacks and restore semantics before making comment deletion autonomous outside the MVP. |
+| Which multi-step plans justify A8? | Start with organization setup followed by initial funding and other recurring workflows with useful independent steps. Add typed output references only for observed workflows; don't turn generic requests into an unconstrained scripting surface. |
+| What if steps only make sense together? | Model clearinghouse hops as one HCB operation with all-or-nothing invariants, or a reviewed compensating plan when external settlement prevents atomicity. Don't treat an ordering link as a guarantee of atomicity. |
+| How do we prevent rubber-stamping? | Keep the claim separate, highlight the exact amount and recipient, show drift since submission, and elevate the first approval and high-risk money movement. Compare review accuracy and time with human reviewers before adding bulk shortcuts; keep HCB's step-up sign-in for sensitive financial approvals. |
+| How much context is enough? | Show a short, job-specific summary first and include counts and clear continuation paths for everything omitted. Keep one-call context for the two sides of a transfer; validate relevance and size on real review tasks. |
+| What translates poorly to an agent? | Work requiring judgment from receipts or other attachments, live state across external systems, and reporting questions spanning multiple histories. Keep dashboard deep links and curated analytics in the next iteration; expand coverage based on observed gaps rather than exposing raw tables or every controller action. |
+
+## How to Run & Test
+
+From the repository root with the usual HCB local services and dependencies running:
+
+```sh
+RAILS_ENV=test DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/bank_test bin/rails db:prepare
+DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/bank_test bundle exec rspec spec/models/admin_mcp/ spec/requests/admin_mcp/ spec/services/admin_mcp/
+```
+
+The model specs are in `spec/models/admin_mcp/`; there is no aggregate file named `spec/models/admin_mcp_spec.rb`. Use a disposable test database URL instead if your local `bank_test` is labeled for a different Rails environment. To reproduce the 194-example regression run, append `spec/requests/mcp/` to the RSpec command.
+
+```sh
+bin/rails db:migrate
+yarn build && yarn build:css
+bin/rails server -p 3000
+```
+
+1. Sign in with a local HCB staff account and open [Agent connection settings](http://localhost:3000/admin/mcp/settings).
+2. Create a connection. Copy the bearer token when it's displayed; HCB will not display it again. Leave pretend mode off and the record scope empty if you want to test SQL. Don't paste the token into logs or issues.
+3. In Bash, enter the token when prompted and send JSON-RPC requests. `whoami` works without needing fixture IDs; the last call lists up to two organizations visible to your connection.
+
+```sh
+read -rsp 'Admin MCP token: ' HCB_ADMIN_MCP_TOKEN; printf '\n'
+
+mcp() {
+  curl -fsS http://localhost:3000/admin/mcp \
+    -H "Authorization: Bearer $HCB_ADMIN_MCP_TOKEN" \
+    -H 'Content-Type: application/json' \
+    -H 'Accept: application/json, text/event-stream' \
+    -H 'MCP-Protocol-Version: 2025-06-18' \
+    --data "$1"
+}
+
+mcp '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"hcb-mvp-smoke","version":"1.0"}}}'
+mcp '{"jsonrpc":"2.0","method":"notifications/initialized"}'
+mcp '{"jsonrpc":"2.0","id":2,"method":"tools/list"}'
+mcp '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"whoami","arguments":{}}}'
+mcp '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"list_records","arguments":{"record_type":"event","limit":2}}}'
+unset HCB_ADMIN_MCP_TOKEN
+```
+
+For an approval smoke test, set `{"add_internal_comment":"require_approval"}` in the connection's action permissions before requesting an internal comment on a local event. Open the returned `approval_url` while signed in, inspect the claim and the live record, approve or reject, and use `get_request_status` to see the outcome. Avoid live financial operations when testing this MVP.

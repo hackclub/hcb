@@ -1,0 +1,80 @@
+<% content_for :title, "Agent connection settings" %>
+
+<h1>Agent connection settings</h1>
+
+<% if @raw_token %>
+  <section class="card mb3" aria-labelledby="token-title">
+    <h2 id="token-title">Your new connection token</h2>
+    <p>Copy the token for <strong><%= @new_connection.name %></strong> now. HCB will not display it again.</p>
+    <p><code><%= @raw_token %></code></p>
+  </section>
+<% end %>
+
+<section aria-labelledby="connections-title">
+  <h2 id="connections-title">Connections</h2>
+  <p>Action permissions can block an action or require approval, but cannot relax HCB rules. An empty record scope allows any record you can normally access.</p>
+  <% if @connections.empty? %>
+    <p>No agent connections yet.</p>
+  <% end %>
+  <% @connections.each do |connection| %>
+    <article class="card mb3">
+      <h3><%= connection.name %></h3>
+      <% if connection.revoked_at? %>
+        <p>Disconnected</p>
+      <% else %>
+        <%= form_with url: admin_mcp_connection_path(connection), scope: :connection, method: :patch, namespace: "connection_#{connection.id}" do |form| %>
+          <%= render "connection_fields", form:, connection: %>
+          <%= form.submit "Save settings", class: "btn" %>
+        <% end %>
+        <%= button_to "Disconnect", admin_mcp_disconnect_connection_path(connection), class: "btn bg-error mt2" %>
+      <% end %>
+    </article>
+  <% end %>
+
+  <h3>Create a connection</h3>
+  <%= form_with url: admin_mcp_connections_path, scope: :connection, namespace: "new_connection" do |form| %>
+    <%= render "connection_fields", form:, connection: nil %>
+    <%= form.submit "Create connection", class: "btn bg-primary" %>
+  <% end %>
+</section>
+
+<section aria-labelledby="audit-title">
+  <h2 id="audit-title">Recent audit history</h2>
+  <% if @audit_logs.empty? %>
+    <p>No actions recorded yet.</p>
+  <% end %>
+  <ul>
+    <% @audit_logs.each do |log| %>
+      <li>
+        <%= log.action_name.humanize %> · <%= log.connection.name %> ·
+        <time datetime="<%= log.created_at.iso8601 %>"><%= time_ago_in_words(log.created_at) %> ago</time>
+        <% if log.undone_at? %>
+          · Undone
+        <% elsif log.reversible? %>
+          <%= button_to "Undo", admin_mcp_undo_audit_log_path(log), class: "btn" %>
+        <% end %>
+      </li>
+    <% end %>
+  </ul>
+</section>
+
+<section aria-labelledby="calls-title">
+  <h2 id="calls-title">Recent tool calls</h2>
+  <% if @tool_calls.empty? %>
+    <p>No tool calls recorded yet.</p>
+  <% end %>
+  <ul>
+    <% @tool_calls.each do |call| %>
+      <li>
+        <%= call.tool_name %> · <%= call.connection.name %> · <%= call.status %> ·
+        <time datetime="<%= call.created_at.iso8601 %>"><%= time_ago_in_words(call.created_at) %> ago</time>
+        <% if call.intent.present? %>
+          <p>Agent intent (untrusted): <%= call.intent %></p>
+        <% end %>
+        <% if call.metadata["capability_gap"] %>
+          <p>Capability gap (untrusted): <%= call.metadata["missing_capability"] %></p>
+        <% end %>
+      </li>
+    <% end %>
+  </ul>
+</section>

@@ -1,0 +1,84 @@
+# frozen_string_literal: true
+
+module AdminMcp
+  class SettingsController < ApplicationController
+    layout "admin_mcp"
+    before_action :authorize_settings
+
+    def index
+      load_settings
+    end
+
+    def create_connection
+      settings = connection_settings
+      @new_connection, @raw_token = Connection.generate_for(user: current_user, **settings)
+      load_settings
+      render :index, status: :created
+    rescue ActiveRecord::RecordInvalid, ArgumentError
+      render_settings_error
+    end
+
+    def update_connection
+      connection = connections.find(params[:id])
+      connection.with_lock { connection.update!(connection_settings) }
+      redirect_to admin_mcp_settings_path, notice: "Connection updated.", status: :see_other
+    rescue ActiveRecord::RecordInvalid, ArgumentError
+      render_settings_error
+    end
+
+    def disconnect_connection
+      connections.find(params[:id]).disconnect!
+      redirect_to admin_mcp_settings_path, notice: "Connection disconnected.", status: :see_other
+    end
+
+    def undo_audit_log
+      audit_log = AuditLog.where(user: current_user).find(params[:id])
+      ActionRegistry.undo_audit_log!(audit_log, acting_user: current_user)
+      redirect_to admin_mcp_settings_path, notice: "Action undone.", status: :see_other
+    rescue ArgumentError, ActiveRecord::RecordNotFound, ActiveRecord::RecordInvalid
+      redirect_to admin_mcp_settings_path, alert: "This action could not be undone.", status: :see_other
+    end
+
+    private
+
+    def authorize_settings
+      authorize! current_user, to: :show?
+      raise Authz::Forbidden if current_session.impersonated? || current_user.locked?
+
+      response.headers["Cache-Control"] = "no-store"
+    end
+
+    def connections = Connection.where(user: current_user)
+
+    def load_settings
+      @connections = connections.order(id: :desc)
+      @audit_logs = AuditLog.where(user: current_user).includes(:connection).order(id: :desc).limit(50)
+      @tool_calls = ToolCallLog.where(user: current_user).includes(:connection).order(id: :desc).limit(50)
+    end
+
+    def connection_settings
+      fields = params.expect(connection: %i[name pretend_is_not_admin action_permissions scoped_records])
+      settings = fields.slice(:name, :pretend_is_not_admin).to_h.symbolize_keys
+      %i[action_permissions scoped_records].each do |key|
+        settings[key] = parse_object(fields[key]) if fields.key?(key)
+      end
+      settings
+    end
+
+    def parse_object(value)
+      object = value.blank? ? {} : JSON.parse(value)
+      raise ArgumentError unless object.is_a?(Hash)
+
+      object
+    rescue JSON::ParserError
+      raise ArgumentError, "Expected a JSON object"
+    end
+
+    def render_settings_error
+      flash.now[:alert] = "Check the connection name, permissions, and record scopes."
+      load_settings
+      render :index, status: :unprocessable_content
+    end
+
+  end
+end

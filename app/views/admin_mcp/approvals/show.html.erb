@@ -1,0 +1,116 @@
+<% content_for :title, "Review agent request" %>
+
+<h1>Review agent request #<%= @batch.id %></h1>
+<p>
+  Requested by <strong><%= @batch.connection.name %></strong>
+  <time datetime="<%= @batch.created_at.iso8601 %>"><%= time_ago_in_words(@batch.created_at) %> ago</time>.
+  Status: <strong><%= @batch.status.humanize %></strong>.
+</p>
+
+<aside class="card mb3" aria-labelledby="risk-title">
+  <h2 id="risk-title"><%= @batch.risk_level.capitalize %> risk</h2>
+  <% if @batch.risk_reasons.present? %>
+    <ul>
+      <% @batch.risk_reasons.each do |reason| %>
+        <li><%= reason %></li>
+      <% end %>
+    </ul>
+  <% end %>
+</aside>
+
+<section class="card mb3" aria-labelledby="claim-title">
+  <h2 id="claim-title">Agent's claim (untrusted)</h2>
+  <p><%= @batch.agent_reason %></p>
+</section>
+
+<section aria-labelledby="live-title">
+  <h2 id="live-title">HCB live record state</h2>
+  <% unless @can_reject %>
+    <p>Some actions are no longer available to you. They will not execute without authorization.</p>
+  <% end %>
+  <ol>
+    <% @items.each do |entry| %>
+      <% item, live, requested, current_summary = entry.values_at(:item, :live, :requested, :current_summary) %>
+      <li id="action-<%= item.position %>" value="<%= item.position + 1 %>" class="card mb3">
+        <h3><%= item.summary %></h3>
+        <% if current_summary && current_summary != item.summary %>
+          <p>Current details have changed: <strong><%= current_summary %></strong></p>
+        <% end %>
+        <p>Status: <%= item.status.humanize %></p>
+        <% if item.depends_on_position %>
+          <p>Requires <%= link_to "action #{item.depends_on_position + 1}", "#action-#{item.depends_on_position}" %> to succeed.</p>
+        <% end %>
+        <% if item.error_message %>
+          <p><%= item.error_message %></p>
+        <% end %>
+        <% if item.result["outcome"] == "deferred_external_provider" %>
+          <p>Recorded in this environment; no external provider operation was performed.</p>
+        <% end %>
+        <% if requested.present? %>
+          <details>
+            <summary>Requested parameters (untrusted)</summary>
+            <dl>
+              <% requested.each do |field, value| %>
+                <dt><%= field.humanize %></dt>
+                <dd><%= Array(value).join(", ") %></dd>
+              <% end %>
+            </dl>
+          </details>
+        <% end %>
+        <% if live %>
+          <p>
+            <%= link_to(live[:name] || live[:record_type].humanize, live.fetch(:url)) %>
+            <% if live[:status] %>
+              · <%= live[:status].to_s.humanize %>
+            <% end %>
+          </p>
+          <% if live[:amount_cents] %>
+            <p>Current amount: <%= Money.from_cents(live[:amount_cents], live[:currency] || "USD").format(with_currency: true) %></p>
+          <% end %>
+          <% if live[:balance_cents] %>
+            <p>Current balance: <%= Money.from_cents(live[:balance_cents], "USD").format(with_currency: true) %></p>
+          <% end %>
+          <% if live[:comments].present? %>
+            <h4>Recent comments</h4>
+            <ul>
+              <% live[:comments].each do |comment| %>
+                <li>
+                  <%= comment[:content] %>
+                  <% if comment[:added_by_mcp] %>
+                    <strong>Added by MCP</strong>
+                  <% end %>
+                </li>
+              <% end %>
+            </ul>
+          <% end %>
+          <% if live[:tags].present? %>
+            <h4>Tags</h4>
+            <ul>
+              <% live[:tags].each do |tag| %>
+                <li>
+                  <%= tag[:label] %>
+                  <% if tag[:added_by_mcp] %>
+                    <strong>Added by MCP</strong>
+                  <% end %>
+                </li>
+              <% end %>
+            </ul>
+          <% end %>
+        <% end %>
+      </li>
+    <% end %>
+  </ol>
+</section>
+
+<% if @batch.pending? %>
+  <%= button_to "Approve", approve_admin_mcp_approval_path(@batch), class: "btn bg-success" %>
+  <% if @can_reject %>
+    <%= form_with url: reject_admin_mcp_approval_path(@batch), class: "mt2" do |form| %>
+      <%= form.label :rejection_reason, "Reason for rejection (optional)" %>
+      <%= form.text_field :rejection_reason %>
+      <%= form.submit "Reject", class: "btn bg-error" %>
+    <% end %>
+  <% end %>
+<% elsif @batch.rejection_reason.present? %>
+  <p>Rejection reason: <%= @batch.rejection_reason %></p>
+<% end %>
