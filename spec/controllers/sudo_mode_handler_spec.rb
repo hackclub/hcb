@@ -254,6 +254,11 @@ RSpec.describe SudoModeHandler do
   end
 
   context "when the reauthentication form is submitted" do
+    def rendered_login
+      login_id = response.parsed_body.css("[name='_sudo[login_id]']").sole.attr("value")
+      Login.find_by_hashid!(login_id)
+    end
+
     it "errors if the login_id invalid" do
       logged_in_context
 
@@ -273,7 +278,83 @@ RSpec.describe SudoModeHandler do
       expect(response).to have_http_status(:unauthorized)
       expect(response.body).to include("Confirm Access")
       expect(flash[:error]).to eq("Login has expired. Please try again.")
+      expect(rendered_login).not_to eq(login)
+      expect(rendered_login).to have_attributes(user:, is_reauthentication: true)
+    end
 
+    context "with another user's login" do
+      let(:other_user) { create(:user) }
+      let(:other_login) { create(:login, user: other_user, is_reauthentication: true) }
+
+      it "doesn't count an email code against the other user" do
+        logged_in_context => { user:, user_session: }
+
+        expect do
+          post(:create, params: { _sudo: { login_id: other_login.hashid, submit_method: "email", login_code: "000-000" } })
+        end.not_to change(Login::Attempt, :count)
+
+        expect(response).to have_http_status(:unauthorized)
+        expect(flash[:error]).to eq("Login has expired. Please try again.")
+        expect(rendered_login.user).to eq(user)
+        expect(user_session.reload).not_to be_sudo_mode
+      end
+
+      it "doesn't check a one-time password against the other user's secret" do
+        logged_in_context => { user:, user_session: }
+        totp = other_user.create_totp!
+        code = ROTP::TOTP.new(totp.secret).now
+
+        post(:create, params: { _sudo: { login_id: other_login.hashid, submit_method: "totp", login_code: code } })
+
+        expect(response).to have_http_status(:unauthorized)
+        expect(flash[:error]).to eq("Login has expired. Please try again.")
+        expect(rendered_login.user).to eq(user)
+        expect(other_login.reload).to be_incomplete
+        expect(totp.reload.last_used_at).to be_nil
+        expect(user_session.reload).not_to be_sudo_mode
+      end
+
+      it "doesn't reuse it when switching methods" do
+        logged_in_context => { user: }
+
+        post(:create, params: { _sudo: { login_id: other_login.hashid, switch_method: "email" } })
+
+        expect(response).to have_http_status(:unauthorized)
+        expect(rendered_login).not_to eq(other_login)
+        expect(rendered_login).to have_attributes(user:, is_reauthentication: true)
+      end
+    end
+
+    it "doesn't reuse the user's own initial login when switching methods" do
+      logged_in_context => { user: }
+      login = create(:login, user:, is_reauthentication: false)
+
+      post(:create, params: { _sudo: { login_id: login.hashid, switch_method: "email" } })
+
+      expect(response).to have_http_status(:unauthorized)
+      expect(rendered_login).not_to eq(login)
+      expect(rendered_login).to have_attributes(user:, is_reauthentication: true)
+    end
+
+    it "keeps the user's own reauthentication login when switching methods" do
+      logged_in_context => { user: }
+      login = create(:login, user:, is_reauthentication: true)
+
+      post(:create, params: { _sudo: { login_id: login.hashid, switch_method: "email" } })
+
+      expect(response).to have_http_status(:unauthorized)
+      expect(rendered_login).to eq(login)
+    end
+
+    it "uses the impersonated user's login in an impersonated session" do
+      logged_in_context => { user:, user_session: }
+      user_session.update!(impersonated_by: create(:user, :make_admin))
+      login = create(:login, user:, is_reauthentication: true)
+
+      post(:create, params: { _sudo: { login_id: login.hashid, switch_method: "email" } })
+
+      expect(response).to have_http_status(:unauthorized)
+      expect(rendered_login).to eq(login)
     end
 
     def stub_login_service(&)

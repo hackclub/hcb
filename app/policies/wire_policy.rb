@@ -21,7 +21,9 @@ class WirePolicy < ApplicationPolicy
 
   def create? = can_transfer?
   def send_wire? = staff?(:write)
-  def reject? = can_transfer?
+  # Rejecting puts the money back in the org's balance. Once a wire is approved
+  # the money has left, so only admins can (the process page's "Reject as failed").
+  def reject? = can_transfer? && (record.pending? || staff?(:write))
   def update? = staff?(:write) && record.pending?
 
   private

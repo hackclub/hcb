@@ -14,6 +14,8 @@ module McpService
       Tools::ListMissingReceipts,
       Tools::UploadReceipt,
       Tools::UploadReceiptFromUrl,
+      Tools::ListInvoices,
+      Tools::ListDonations,
     ].freeze
 
     TOOLS_WITH_FILE_UPLOAD = [
@@ -25,6 +27,8 @@ module McpService
       Tools::ListMissingReceipts,
       Tools::UploadReceiptFile,
       Tools::UploadReceiptFromUrl,
+      Tools::ListInvoices,
+      Tools::ListDonations,
     ].freeze
 
     INSTRUCTIONS = <<~TEXT.squish

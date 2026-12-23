@@ -86,6 +86,28 @@ RSpec.describe DisbursementService::Create do
     expect(disbursement.fulfilled_by).to eq(requestor)
   end
 
+  # A plain FOR UPDATE deadlocks with the opposite transfer: it conflicts with
+  # the lock Postgres takes on the other organization for the foreign key.
+  it "locks only the source organization, in a mode that doesn't block foreign key checks" do
+    requestor = create(:user)
+    source_event = create(:event, :with_positive_balance)
+    destination_event = create(:event)
+    service = described_class.new(
+      transfer_type: "transfer",
+      name: "Boba Drops",
+      amount: "1.00",
+      requested_by_id: requestor.id,
+      source_event_id: source_event.id,
+      destination_event_id: destination_event.id,
+    )
+
+    locks = []
+    callback = ->(*, payload) { locks << [payload[:sql][/FOR [A-Z ]+\z/], payload[:type_casted_binds].first] if payload[:sql].match?(/FROM "events".* FOR /) }
+    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { service.run }
+
+    expect(locks).to eq([["FOR NO KEY UPDATE", source_event.id]])
+  end
+
   it "skips the incoming transaction when scheduled" do
     freeze_time
 

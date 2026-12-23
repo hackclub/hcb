@@ -56,7 +56,9 @@ class CommentMailbox < ApplicationMailbox
   def ensure_permissions?
     return false if @comment.nil?
 
-    Authz.for(@user).allowed_to?(:new?, @comment)
+    # The reply goes on the same record with the same admin_only, so whoever
+    # could create the comment being replied to can create the reply.
+    Authz.for(@user).allowed_to?(:create?, @comment)
   end
 
   def bounce_missing_comment

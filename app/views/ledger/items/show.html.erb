@@ -136,10 +136,11 @@
   <% if viewing_disbursement.present? %>
     <% counterparty_hcb_code = viewing_disbursement.counterparty.local_hcb_code %>
     <% counterparty_commentable = counterparty_hcb_code.ledger_item || counterparty_hcb_code %>
-    <% if allowed_to?(:show?, counterparty_hcb_code) && counterparty_commentable.comments.any? %>
+    <% counterparty_comments = authorized_scope(counterparty_commentable.comments) %>
+    <% if allowed_to?(:show?, counterparty_hcb_code) && counterparty_comments.any? %>
       <p class="muted">
         <%= link_to counterparty_commentable do %>
-          View <%= pluralize(counterparty_commentable.comments.count, "other comment") %> from <%= viewing_disbursement.counterparty_label %>
+          View <%= pluralize(counterparty_comments.count, "other comment") %> from <%= viewing_disbursement.counterparty_label %>
         <% end %>
       </p>
     <% end %>

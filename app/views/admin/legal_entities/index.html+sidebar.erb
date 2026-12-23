@@ -10,6 +10,7 @@
   <div class="filter-form__filters filter-form__chips">
     <%= render "admin/filters/toggle", form:, name: :managed, label: "Managed", checked: @managed %>
     <%= render "admin/filters/toggle", form:, name: :archived, label: "Archived", checked: @archived %>
+    <%= render "admin/filters/toggle", form:, name: :needs_tax_link, label: "Needs tax link", checked: @needs_tax_link %>
     <%= render "admin/filters/actions", form: %>
   </div>
 <% end %>
@@ -40,7 +41,19 @@
         <td><%= legal_entity.entity_type&.humanize %></td>
         <td class="wrap">
           <% if legal_entity.managed? %>
+            <% if (email = legal_entity.managed_recipient_email).present? %>
+              <%= mail_to email %><br>
+            <% end %>
             Managed by <%= link_to legal_entity.managing_event.name, legal_entity.managing_event %>
+            <% if legal_entity.linked_tax_legal_entity? %>
+              <br><span class="muted">Tax info from <%= link_to legal_entity.tax_legal_entity.name || legal_entity.tax_legal_entity.display_name, legal_entity_path(legal_entity.tax_legal_entity) %></span>
+            <% end %>
+            <% if @needs_tax_link %>
+              <br><span class="muted">Paid as <%= legal_entity.name %></span>
+              <% if allowed_to?(:relink_managed_legal_entities?, LegalEntity) && !legal_entity.tin_banned? %>
+                <div class="mt-1"><%= render "admin/legal_entities/link_form", legal_entity: %></div>
+              <% end %>
+            <% end %>
           <% else %>
             <%= legal_entity.users.map(&:email).to_sentence.presence || "—" %>
           <% end %>

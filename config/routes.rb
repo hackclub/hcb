@@ -391,6 +391,7 @@ Rails.application.routes.draw do
     end
     resources :legal_entities, only: [:index] do
       member do
+        post "link_tax_legal_entity"
         post "relink"
         post "move_payment"
       end

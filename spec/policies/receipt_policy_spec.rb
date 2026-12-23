@@ -27,4 +27,56 @@ RSpec.describe ReceiptPolicy, type: :policy do
       end
     end
   end
+
+  context "when the receipt is in the receipt bin" do
+    %i[link? destroy? reverse?].each do |rule|
+      it "allows only its uploader to #{rule.to_s.delete_suffix("?")} it" do
+        uploader = create(:user)
+        receipt = Receipt.new(user: uploader)
+
+        expect(described_class.new(receipt, user: uploader).apply(rule)).to be(true)
+        expect(described_class.new(receipt, user: create(:user)).apply(rule)).to be(false)
+        expect(described_class.new(receipt, user: nil).apply(rule)).to be(false)
+      end
+
+      it "doesn't let a signed-out person #{rule.to_s.delete_suffix("?")} one uploaded anonymously" do
+        expect(described_class.new(Receipt.new(user: nil), user: nil).apply(rule)).to be(false)
+      end
+    end
+  end
+
+  context "when the receipt is on a reimbursement expense" do
+    let(:report) { create(:reimbursement_report) }
+    let(:creator) { report.user }
+    let(:manager) { create(:organizer_position, event: report.event, role: :manager).user }
+    let(:member) { create(:organizer_position, event: report.event, role: :member).user }
+
+    def allowed?(rule, user, type: "Reimbursement::Expense")
+      expense = create(:reimbursement_expense, report:, type:)
+      described_class.new(Receipt.new(receiptable: expense, user: creator), user:).apply(rule)
+    end
+
+    ["Reimbursement::Expense", "Reimbursement::Expense::Mileage", "Reimbursement::Expense::Fee"].each do |type|
+      it "lets only the report's creator and managers delete it from a draft (#{type})" do
+        expect(allowed?(:destroy?, creator, type:)).to be(true)
+        expect(allowed?(:destroy?, manager, type:)).to be(true)
+        expect(allowed?(:destroy?, member, type:)).to be(false)
+      end
+    end
+
+    it "lets the creator move it back to their Receipt Bin from a draft" do
+      expect(allowed?(:reverse?, creator)).to be(true)
+    end
+
+    %w[submitted reimbursement_requested reimbursement_approved reimbursed].each do |state|
+      it "freezes it once the report is #{state}" do
+        report.update!(aasm_state: state)
+
+        expect(allowed?(:destroy?, creator)).to be(false)
+        expect(allowed?(:destroy?, manager)).to be(false)
+        expect(allowed?(:reverse?, creator)).to be(false)
+        expect(allowed?(:destroy?, create(:user, :make_admin))).to be(true)
+      end
+    end
+  end
 end
