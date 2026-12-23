@@ -55,18 +55,20 @@ class RecurringDonationsController < ApplicationController
 
   def show
     # Handle the Stripe redirect after the user changes their payment method.
-    if params[:setup_intent] && params[:redirect_status] == "succeeded"
-      setup_intent = StripeService::SetupIntent.retrieve(id: params[:setup_intent], expand: ["payment_method"])
-      if setup_intent
-        if @recurring_donation.canceled?
-          # A card form loaded before the donation was canceled can still be
-          # submitted, but there's no subscription left to put the card on.
-          return redirect_to recurring_donation_path(@recurring_donation.url_hash), flash: { error: "This donation has been canceled, so your payment details weren't updated." }
-        else
-          # This is just a UI change— the actual update is handled asynchronously in `StripeController#handle_setup_intent_succeeded`
-          @recurring_donation.update(last4: setup_intent.payment_method.card.last4)
-          return redirect_to recurring_donation_path(@recurring_donation.url_hash), flash: { success: "Your payment details have been updated." }
-        end
+    if params[:setup_intent].present?
+      setup_intent = retrieve_succeeded_setup_intent
+
+      if setup_intent.nil?
+        return redirect_to recurring_donation_path(@recurring_donation.url_hash), flash: { error: "We couldn't confirm a change to your payment details. Please try again." }
+      elsif @recurring_donation.canceled?
+        # A card form loaded before the donation was canceled can still be
+        # submitted, but there's no subscription left to put the card on.
+        return redirect_to recurring_donation_path(@recurring_donation.url_hash), flash: { error: "This donation has been canceled, so your payment details weren't updated." }
+      else
+        # This is just a UI change— the actual update is handled asynchronously in `StripeController#handle_setup_intent_succeeded`
+        # Payment methods other than cards (e.g. Link) have no `card`.
+        @recurring_donation.update(last4: setup_intent.payment_method.try(:card)&.last4)
+        return redirect_to recurring_donation_path(@recurring_donation.url_hash), flash: { success: "Your payment details have been updated." }
       end
     end
 
@@ -105,6 +107,21 @@ class RecurringDonationsController < ApplicationController
   end
 
   private
+
+  # The ID and `redirect_status` in the URL can be edited by whoever opens it, so
+  # ask Stripe whether this is a SetupIntent `edit` made for this donation and
+  # whether it succeeded.
+  def retrieve_succeeded_setup_intent
+    setup_intent = StripeService::SetupIntent.retrieve(id: params[:setup_intent].to_s, expand: ["payment_method"])
+
+    return unless setup_intent.status == "succeeded"
+    return unless setup_intent.customer == @recurring_donation.stripe_customer_id
+    return unless setup_intent.metadata[:recurring_donation_id] == @recurring_donation.id.to_s
+
+    setup_intent
+  rescue Stripe::InvalidRequestError # Stripe has no SetupIntent with this ID
+    nil
+  end
 
   # Mirrors the failed-save path in `create`: the donation page hides flashes
   # and the form sits in a Turbo frame, so the error belongs on the form. Keep
