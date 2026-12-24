@@ -51,6 +51,18 @@ module HasAttachments
       end
     end
 
+    # set_attachments trusts the type the email declares, but ActiveStorage
+    # reads it from the file's bytes, so an "image" or "PDF" that is really
+    # something else fails Receipt's content type validation. Skip those and
+    # keep the rest of the email's receipts.
+    def create_receipts(**)
+      @attachments.filter_map do |attachment|
+        ::ReceiptService::Create.new(attachments: [attachment], **).run!.sole
+      rescue ActiveRecord::RecordInvalid
+        nil
+      end
+    end
+
     def bounce_missing_attachments
       bounce_with HcbCodeMailer.with(mail: inbound_email, reply_to: mail.to.first).bounce_missing_attachment
     end

@@ -15,12 +15,11 @@ class ReceiptBinMailbox < ApplicationMailbox
 
     # All good, now let's create the receipts
 
-    result = ::ReceiptService::Create.new(
+    result = create_receipts(
       # `receiptable` is intentionally `nil` to send it to the Receipt Bin
       uploader: @user,
-      attachments: @attachments,
       upload_method: "email_receipt_bin"
-    ).run!
+    )
 
     return bounce_error if result.empty?
 
