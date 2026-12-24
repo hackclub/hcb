@@ -46,4 +46,48 @@ RSpec.describe "filter_parameters" do
 
     expect(filter.filter("return_to" => "/?s=\xff")).to eq("return_to" => "/?s=[FILTERED]")
   end
+
+  describe "sign-in codes and transfer details" do
+    let(:filter) { ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters) }
+
+    # From the models, so a new field that isn't filtered fails here.
+    recipient_fields = [
+      LegalEntity::PayoutMethod::AchTransfer, LegalEntity::PayoutMethod::Wire, LegalEntity::PayoutMethod::WiseTransfer
+    ].flat_map(&:permitted_attributes).map(&:to_s) - %w[recipient_country currency]
+
+    (recipient_fields + %w[
+      login_code backup_code code
+      bank_name branch_number institution_number address_zip recipient_information
+    ]).uniq.each do |key|
+      it "filters `#{key}`" do
+        expect(filter.filter(key => "x", "form" => { key => "x" })).to eq(key => "[FILTERED]", "form" => { key => "[FILTERED]" })
+      end
+    end
+
+    it "filters codes and bank details in form and JSON bodies" do
+      params = { _sudo: { login_code: "123-456", submit_method: "email" }, wire: { account_number: "123", memo: "Rent" } }
+      filtered = {
+        "_sudo" => { "login_code" => "[FILTERED]", "submit_method" => "email" },
+        "wire"  => { "account_number" => "[FILTERED]", "memo" => "Rent" }
+      }
+
+      [["application/x-www-form-urlencoded", params.to_query], ["application/json", params.to_json]].each do |type, input|
+        env = Rack::MockRequest.env_for("/", method: "POST", input:, "CONTENT_TYPE" => type)
+        request = ActionDispatch::Request.new(Rails.application.env_config.merge(env))
+
+        expect(request.filtered_parameters).to eq(filtered)
+      end
+    end
+
+    it "leaves similarly named params alone" do
+      params = %w[
+        account_number_type account_id bank_account_id column_account_number unique_bank_identifier
+        legal_entity_id tax_legal_entity_id wise_id wise_recipient_id payment_recipient_id
+        payout_method_type login_id error_code category_code recipient_country currency
+        amount memo payment_for status pinned
+      ].index_with("x")
+
+      expect(filter.filter(params)).to eq(params)
+    end
+  end
 end

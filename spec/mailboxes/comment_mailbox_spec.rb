@@ -45,7 +45,7 @@ RSpec.describe CommentMailbox, type: :mailbox do
     expect(commentable.comments.last.content).to include("Looks good to me")
   end
 
-  it "bounces a reply from a user without access to the conversation" do
+  it "bounces a reply from a user without access to the conversation, and tells them" do
     other = create(:user)
     mail = Mail.new do |m|
       m.from other.email
@@ -54,6 +54,9 @@ RSpec.describe CommentMailbox, type: :mailbox do
     end
 
     expect { expect(process(mail)).to have_bounced }.not_to(change { commentable.comments.count })
+    perform_enqueued_jobs
+
+    expect(ActionMailer::Base.deliveries.last).to have_attributes(to: [other.email], subject: "Unknown comment")
   end
 
   describe "replies on an organization's records" do
