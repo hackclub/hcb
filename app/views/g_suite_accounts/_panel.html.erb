@@ -13,9 +13,9 @@
 </div>
 
 <% if @g_suite.accounts.any? %>
-  <% if organizer_signed_in? %>
+  <% if allowed_to?(:view_accounts?, @g_suite) %>
     <ul class="list list--row list--unlinked mt0 mb2" data-behavior="accounts_list">
-      <% @g_suite.accounts.order(:address).each do |account| %>
+      <% @g_suite.accounts.includes(:event, g_suite_aliases: { g_suite: :event }).order(:address).each do |account| %>
         <div class="flex flex-col justify-between my-3 account-container">
           <div class="flex flex-row justify-between">
             <div class="flex flex-row">
@@ -37,7 +37,7 @@
                     <%= status_badge :pending %>
                     <span><%= account.status %>.</span>
                   <% end %>
-                  <% if auditor_signed_in? || account.backup_email == current_user&.email %>
+                  <% if allowed_to?(:view_backup_email?, account) %>
                     <span>Backup email: <%= content_tag :code, account.backup_email %></span>
                   <% end %>
                 </p>
@@ -46,7 +46,7 @@
             <action type="button" class="pop menu__toggle" data-behavior="menu_toggle" aria-expanded="false" tabindex="0">
               <%= inline_icon "more" %>
               <div class="menu__content" data-behavior="menu_content">
-                <% if account.accepted? && organizer_signed_in? %>
+                <% if account.accepted? && allowed_to?(:view_reset_and_suspend_links?, account) %>
                   <%= link_to "Reset password",
                       g_suite_account_reset_password_path(account.id),
                       data: { turbo_method: :put, turbo_confirm: "Reset the account password for #{account.address}? We’ll email a new password to the backup email." },
@@ -86,10 +86,10 @@
             <% end %>
             <div class="flex flex-col justify-between">
               <div class="flex alias-creation">
-                <% if account.g_suite_aliases.size < 30 && allowed_to?(:create?, account) %>
+                <% if account.g_suite_aliases.size < 30 && allowed_to?(:create?, account, with: GSuiteAliasPolicy) %>
                   <div
                     class="pop success pointer tooltipped tooltipped--e line-height-0 m-2 alias-new"
-                    aria-label="Create Alias">
+                    aria-label="Create alias">
                     <%= inline_icon "plus", size: home_action_size %>
                   </div>
                 <% else %>
@@ -108,13 +108,13 @@
                   <div class="flex flex-row m-auto">
                     <div class="field m-2">
                       <div class="flex items-center">
-                        <%= form.text_field :address, class: "input--narrow text-right", required: true, disabled: !allowed_to?(:create?, account) %>
+                        <%= form.text_field :address, class: "input--narrow text-right", required: true, disabled: !allowed_to?(:create?, account, with: GSuiteAliasPolicy) %>
                         <span class="mx-2 muted">@<%= account.g_suite.domain %></span>
                       </div>
                     </div>
                     <%= form.hidden_field :g_suite_account_id, value: account.id %>
                     <div class="flex">
-                      <div class="actions m-auto mr-2 tooltipped tooltipped--e line-height-0" aria-label="Create Alias">
+                      <div class="actions m-auto mr-2 tooltipped tooltipped--e line-height-0" aria-label="Create alias">
                         <%= form.button nil, class: "pop success pointer alias-save" do %>
                           <%= inline_icon "checkmark", size: home_action_size %>
                         <% end %>

@@ -10,7 +10,9 @@ class SponsorPolicy < ApplicationPolicy
   def create? = admin_or_member?
   def edit? = admin_or_member?
   def update? = admin_or_member?
-  def destroy? = admin_or_member?
+  def destroy? = admin_or_manager?
+  # The org picker on the sponsor form. Asked about the Sponsor class.
+  alias_rule :choose_organization?, to: :auditor?
 
   # Attributes a sponsor form may set. Asked about the Sponsor class.
   def permitted_attributes
@@ -33,7 +35,6 @@ class SponsorPolicy < ApplicationPolicy
 
   private
 
-  def admin_or_member? = staff?(:write) || member?
   def membership_event = record&.event
 
 end

@@ -46,7 +46,10 @@ class WiresController < ApplicationController
 
     authorize! @wire
 
-    if @wire.amount_cents > SudoModeHandler::THRESHOLD_CENTS
+    # The threshold is in USD. If we can't get an exchange rate, require sudo mode.
+    above_sudo_threshold = Rails.error.handle(fallback: -> { true }) { @wire.usd_amount_cents > SudoModeHandler::THRESHOLD_CENTS }
+
+    if above_sudo_threshold
       return unless enforce_sudo_mode # rubocop:disable Style/SoleNestedConditional
     end
 
@@ -114,9 +117,13 @@ class WiresController < ApplicationController
   def reject
     authorize! @wire
 
+    unless @wire.may_mark_rejected?
+      return redirect_back_or_to wire_process_admin_path(@wire), flash: { error: "This wire can't be rejected because it's already #{@wire.aasm_state}." }
+    end
+
     @wire.mark_rejected!
 
-    @wire.local_hcb_code.comments.create(content: params[:comment], user: current_user, action: :rejected_transfer) if params[:comment]
+    @wire.ledger_item.comments.create(content: params[:comment], user: current_user, action: :rejected_transfer) if params[:comment]
 
     redirect_back_or_to wire_process_admin_path(@wire), flash: { success: "Wire has been canceled." }
   end

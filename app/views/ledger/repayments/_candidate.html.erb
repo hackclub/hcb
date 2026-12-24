@@ -1,4 +1,4 @@
-<%# locals: (candidate:, ledger_item:) %>
+<%# locals: (candidate:, ledger_item:, unrepaid_cents_by_item: {}) %>
 
 <% date = candidate.datetime.strftime("%b %-d, %Y") %>
 <% expense = ledger_item.amount_cents.negative? ? ledger_item : candidate %>
@@ -18,6 +18,10 @@
 <%# The ledger's own row, so the picker reads like the ledger it was opened from; the block adds the Choose column. Rows here are picked, not worked on, so none takes dropped receipts. %>
 <%= render layout: "ledger/item", locals: { item: candidate, show_author: false, receipt_drop: false } do %>
   <td class="text-right">
+    <% unrepaid_cents = unrepaid_cents_by_item[candidate.id] %>
+    <% if unrepaid_cents && unrepaid_cents < -candidate.amount_cents %>
+      <span class="block muted text-sm nowrap mb-1"><%= render_money(unrepaid_cents) %> left</span>
+    <% end %>
     <%= button_to "Choose",
                   ledger_item_repayment_path(ledger_item),
                   params: { other_ledger_item_id: candidate.hashid },

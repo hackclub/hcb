@@ -14,7 +14,7 @@
         <div class="fs-mask" style="grid-template-columns: 7rem auto;">
           <strong style="font-weight: 600;">Merchant</strong>
           <% if receipt.extracted_merchant_url %>
-            <%= link_to receipt.extracted_merchant_name, receipt.extracted_merchant_url, target: "_blank" %>
+            <%= ugc_link_to receipt.extracted_merchant_name, receipt.extracted_merchant_url, target: "_blank" %>
           <% else %>
             <%= receipt.extracted_merchant_name %>
           <% end %>

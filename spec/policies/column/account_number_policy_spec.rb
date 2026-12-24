@@ -4,8 +4,8 @@ require "rails_helper"
 
 RSpec.describe Column::AccountNumberPolicy, type: :policy do
   describe "#create?" do
-    let(:event) { create(:event) }
-    let(:user) { create(:user) }
+    let_it_be(:event) { create(:event) }
+    let_it_be(:user) { create(:user) }
 
     subject { described_class.new(event.build_column_account_number, user: user).apply(:create?) }
 

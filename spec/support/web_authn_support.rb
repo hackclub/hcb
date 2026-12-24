@@ -71,10 +71,12 @@ module WebAuthnSupport
   # which can be used to log in
   #
   # @param challenge [String]
+  # @param sign_count [Integer, nil] pass 0 to mimic synced passkeys, which don't
+  #   keep a signature counter. By default the counter goes up on each use.
   # @return [Hash]
-  def get_webauthn_credential(challenge:)
+  def get_webauthn_credential(challenge:, sign_count: nil)
     # This logic is performed in the browser
     # See `app/javascript/controllers/webauthn_auth_controller.js`
-    webauthn_client.get(challenge:)
+    webauthn_client.get(challenge:, sign_count:)
   end
 end

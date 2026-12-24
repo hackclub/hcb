@@ -58,7 +58,7 @@ module Reimbursement
 
       # Managers can act on every report in their event, but an expense should
       # stay with the person who incurred it. Only admins may reassign it.
-      if @expense.report.user_id != original_report.user_id && !admin_signed_in?
+      if @expense.report.user_id != original_report.user_id && !allowed_to?(:admin_move?, @expense)
         return redirect_to original_report, flash: { error: "Expenses can only be moved to another report belonging to the same person." }
       end
 
@@ -75,7 +75,7 @@ module Reimbursement
       if @expense.save
         respond_to do |format|
           format.turbo_stream { render turbo_stream: on_update_streams }
-          format.html { redirect_to @expense.report, flash: { success: "Expense successfully updated." } }
+          format.html { redirect_to @expense.report, flash: { success: "Expense updated." } }
         end
       else
         redirect_to @expense.report, flash: { error: @expense.errors.full_messages.to_sentence }
@@ -110,7 +110,7 @@ module Reimbursement
       if @expense.delete
         respond_to do |format|
           format.turbo_stream { render turbo_stream: on_delete_streams }
-          format.html { redirect_to @expense.report, flash: { success: "Expense successfully deleted." } }
+          format.html { redirect_to @expense.report, flash: { success: "Expense deleted." } }
         end
       else
         redirect_to @expense.report, flash: { error: @expense.errors.full_messages.to_sentence }

@@ -67,8 +67,7 @@ module LoginCodeService
         id: user.id,
         email: user.email,
         status: "login code sent",
-        method: :email,
-        login_code:
+        method: :email
       }
     end
 

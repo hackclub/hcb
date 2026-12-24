@@ -57,13 +57,13 @@
             <%= user.name %>
           <% end %>
         </td>
-        <td>
+        <td class="fs-exclude">
           <%= user.email %>
           <% user.email_updates.confirmed.order(created_at: :desc).pluck(:original).excluding(user.email).each do | email | %>
             <br><small><i><%= email %></i></small>
           <% end %>
         </td>
-        <td>
+        <td class="fs-exclude">
           <%= user.phone_number %>
           <% unless user.phone_number_verified %>
             <br><small><i>⚠️ Unverified<%= " (bypassed)" if user.phone_number_verification_bypassed? %></i></small>
