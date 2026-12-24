@@ -583,6 +583,16 @@ The independent suite's first report at `9dd63225a` recorded 119 PASS, 34 FAIL, 
 - The Admin MCP surface is unchanged. The snapshot's `run_suite.py` requires a `run_checks(ctx)` module entry point that `checks_jobs.py` does not export, so the jobs script runs directly and the base runner uses a separate local snapshot without the module. Shared suite files were not changed.
 - The base runner reported **153 PASS, 1 FAIL, 83 ERROR, 765 MANUAL**. The sole failure was the existing R6-03 mismatch: the same owner's authorized, unscoped sibling connection can read the status. The errors were checks without complete live coverage or a required fixture.
 
+### Iteration 13D — Status after target changes and OAuth stream disconnect
+
+- Action status still checks current read access to each target and related record. If successful execution itself makes a previously readable target disappear or become unreadable, the requesting connection can still read the saved outcome while it retains the role, scope, and organization access it had at execution. The exception does not apply to unrelated deletions, sibling connections, or sensitive-data requests. Request specs cover deletion on approval and access loss; the existing R3-02 guards remain in place.
+- A14-02 passed against the unchanged `a6ee7cf88` server and in the focused post-fix run. Browser disconnect revoked the connection and deleted its subscriptions in one transaction; the next uncached stream poll saw the revocation and ended the response. A request spec disconnects the OAuth connection after the stream starts and checks that it emits no further frames. No SSE production change was needed for the behavior reproduced here.
+- Standalone actions: **527 PASS, 0 FAIL, 1 ERROR, 1 MANUAL**. All seven reported A1 regressions and A14-02 passed. A1-485 did not run the action because its shared admin fixture lacks a Stripe cardholder.
+- Standalone jobs: **71 PASS, 1 FAIL, 4 ERROR, 6 MANUAL**. J1-05 followed a synthetic check deposit without image attachments; the normal dashboard assumes the images required at creation are present. L1-36, L3-01, L3-02, and L3-04 timed out. No checks or fixtures were changed.
+- Announcement reads now use the same visibility policy as the dashboard, including a published announcement in a private organization. Connection scope still applies; reading the announcement does not grant access to the organization or a draft. This addresses R1-35 and R1-306 without adding fields.
+- R1-02 expects `fee_waiver_applied`, which is not on the frozen organization detail surface. R1-05 searches for “Acceptance donor,” but the selected recurring-donation fixture is the existing “Admin MCP Demo recurring donor.” Neither check was worked around.
+- The merged run before the announcement change reached **773 PASS, 10 FAIL, 0 ERROR, 274 MANUAL**. R3-02, all seven A1 regressions, and A14-02 passed. The focused reads rerun then passed R1-35 and R1-306, confirmed `fee_waiver_applied` was the only missing R1-02 field, and found the recurring donation when searched by its actual fixture name.
+
 ## How to Run & Test
 
 From the repository root with the usual HCB local services and dependencies running:

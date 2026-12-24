@@ -1692,6 +1692,52 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     expect(result).not_to have_key("structuredContent")
   end
 
+  it "preserves the requester's status after approval deletes a private target, but not after access is narrowed" do
+    organization = create(:event, is_public: false)
+    membership = create(:organizer_position, event: organization, user:, role: :manager)
+    connection.update!(action_permissions: { "delete_internal_comment" => "require_approval" })
+    comment = create(:comment, commentable: organization, user:, admin_only: true)
+    action = { action_name: "delete_internal_comment", target_type: "Comment", target_id: comment.id }
+    batch_id = request_actions([action]).fetch("batch_id")
+    sign_in(user)
+    post approve_admin_mcp_approval_path(batch_id)
+    expect(Comment.exists?(comment.id)).to be(false)
+    expect(run_tool("get_request_status", batch_id:)).to include("status" => "approved")
+    expect(run_tool("get_request_status", idempotency_key: "review").fetch("items").sole).to include("status" => "succeeded")
+
+    assert_hidden = -> do
+      tool("get_request_status", batch_id:)
+      result = response.parsed_body.fetch("result")
+      expect(JSON.parse(result.fetch("content").sole.fetch("text"))).to eq("error" => "not_found")
+      expect(result).not_to have_key("structuredContent")
+    end
+    connection.update!(scoped_records: { event_ids: [] })
+    assert_hidden.call
+    connection.update!(scoped_records: {}, pretend_is_not_admin: true)
+    assert_hidden.call
+    connection.update!(pretend_is_not_admin: false)
+    user.update!(access_level: :user)
+    assert_hidden.call
+    user.update!(access_level: :admin)
+    membership.destroy!
+    assert_hidden.call
+  end
+
+  it "hides status when a pending request loses its target independently of execution" do
+    organization = create(:event, is_public: false)
+    connection.update!(action_permissions: { "delete_internal_comment" => "require_approval" })
+    comment = create(:comment, commentable: organization, user:, admin_only: true)
+    action = { action_name: "delete_internal_comment", target_type: "Comment", target_id: comment.id }
+    batch_id = request_actions([action]).fetch("batch_id")
+    expect(run_tool("get_request_status", batch_id:)).to include("status" => "pending")
+    comment.destroy!
+
+    tool("get_request_status", batch_id:)
+    result = response.parsed_body.fetch("result")
+    expect(JSON.parse(result.fetch("content").sole.fetch("text"))).to eq("error" => "not_found")
+    expect(result).not_to have_key("structuredContent")
+  end
+
   it "undoes a comment deletion, edit, and creation in reverse order" do
     organization = create(:event)
     add = request_actions([{ action_name: "add_internal_comment", target_type: "event", target_id: organization.id, parameters: { content: "Original" } }], key: "add").fetch("items").sole

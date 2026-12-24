@@ -47,32 +47,28 @@ module AdminMcp
 
       def self.action_item_visible?(item, context:)
         references = item.parameters.fetch("step_references", {})
-        target = ActionRegistry.resolve_target(item.action_name, item.target_type, item.target_id) if item.target_id
-        return false if !target && (!context.staff_read? || context.connection.scoped_records.present?)
+        if item.target_id
+          target = resolve_target(item)
+          return false unless (target && ActionStatusVisibility.readable?(target, context:)) ||
+                              ActionStatusVisibility.retain?(item.parameters[ActionStatusVisibility::HISTORY_KEY], item, context:)
+        elsif !context.staff_read? || context.connection.scoped_records.present?
+          return false
+        end
 
         parameters = ActionBatch.requested_parameters(item)
         records = ActionRegistry.related_records(item.action_name, parameters.except(*references.keys))
-        records << target if target
         if item.result["target_id"] && item.result.values_at("target_type", "target_id") != [item.target_type, item.target_id]
           records << item.result.fetch("target_type").constantize.find(item.result.fetch("target_id"))
         end
-        records.all? { |record| action_record_readable?(record, context:) }
+        records.all? { |record| ActionStatusVisibility.readable?(record, context:) }
       rescue ArgumentError, KeyError
         false
       end
 
-      def self.action_record_readable?(record, context:)
-        subject = ActionRegistry.scope_record(record.is_a?(Comment) ? record.commentable : record)
-        return false unless subject && context.record_in_scope?(subject)
-        return false if record.is_a?(Disbursement) && ![record.source_event, record.event].all? { |event| Records.readable?(event, context:) }
-
-        if subject == record
-          Records.readable?(record, context:)
-        else
-          context.authz.allowed_to?(:show?, record) && Records.readable?(subject, context:)
-        end
-      rescue ActionPolicy::NotFound, ActionPolicy::UnknownRule
-        context.staff_read? && context.connection.scoped_records.blank?
+      def self.resolve_target(item)
+        ActionRegistry.resolve_target(item.action_name, item.target_type, item.target_id)
+      rescue ActiveRecord::RecordNotFound
+        nil
       end
 
     end

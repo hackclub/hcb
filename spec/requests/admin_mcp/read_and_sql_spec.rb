@@ -937,6 +937,25 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     expect(tool("get_record", record_type: "g_suite", id: create(:g_suite).id)).to include("isError" => true)
   end
 
+  it "uses dashboard announcement visibility without granting access to the private organization" do
+    event = create(:event, is_public: false)
+    content = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Workshop update" }] }] }
+    draft = Announcement.create!(event:, author: user, title: "Workshop draft", content:)
+    published = Announcement.create!(event:, author: user, title: "Workshop news", content:, aasm_state: :published, published_at: Time.current)
+    user.update!(access_level: :user)
+
+    expect(run_tool("get_record", record_type: "announcement", id: published.id)).to include(
+      "body" => include("Workshop update"), "_untrusted_content_fields" => include("body")
+    )
+    expect(run_tool("list_records", record_type: "announcement", query: "Workshop").fetch("records").pluck("id")).to eq([published.id])
+    expect(tool("get_record", record_type: "announcement", id: draft.id)).to include("isError" => true)
+    expect(tool("get_record", record_type: "event", id: event.id)).to include("isError" => true)
+
+    connection.update!(scoped_records: { event_ids: [create(:event).id] })
+    expect(tool("get_record", record_type: "announcement", id: published.id)).to include("isError" => true)
+    expect(run_tool("list_records", record_type: "announcement", query: "Workshop").fetch("records")).to be_empty
+  end
+
   it "shares teammate contacts only through approval and includes visible invite metadata" do
     event = create(:event)
     teammate = create(:user)

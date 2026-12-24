@@ -116,7 +116,7 @@ module AdminMcp
     end
 
     def requested_parameters(item)
-      item.parameters.except("reviewed_facts", "step_references", "pending_reason", "request_fingerprint")
+      item.parameters.except("reviewed_facts", "step_references", "pending_reason", "request_fingerprint", ActionStatusVisibility::HISTORY_KEY)
     end
 
     def prepare_funding_plans!(batch, context)

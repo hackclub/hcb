@@ -59,8 +59,6 @@ module AdminMcp
         context.staff_read? || record.user_id == context.effective_user.id ||
           (item.is_a?(Ledger::Item) && event && context.authz.allowed_to?(:view_as_team?, event) && context.authz.allowed_to?(:show?, item))
       when Contract then context.staff_read? || contract_party(record, context:).present?
-      when Announcement
-        context.authz.allowed_to?(:show?, record.event) && context.authz.allowed_to?(:show?, record)
       when Document
         context.authz.allowed_to?(:show?, record) || (!record.archived? && context.authz.allowed_to?(:download?, record))
       when RecurringDonation

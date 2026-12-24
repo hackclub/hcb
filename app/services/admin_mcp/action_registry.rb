@@ -693,6 +693,7 @@ module AdminMcp
           end
         end
 
+        status_access = ActionStatusVisibility.capture(target, context:) if approval_item&.target_id
         before = action_name == "create_disbursement" || DASHBOARD_CREATIONS.include?(action_name) ? {} : state(action_name, target, parameters)
         result, outcome, provider_details = if action_name == "bulk_verify_workspaces"
                                               verify_workspaces!(reviewed_facts)
@@ -700,6 +701,12 @@ module AdminMcp
                                               perform!(action_name, target, parameters, acting_user, connection.user, user_session:,
                                                                                                                       provider_mode: reviewed_facts&.fetch("provider_mode", nil))
                                             end
+        if status_access && !outcome
+          current_target = target.class.find_by(id: target.id)
+          unless current_target && ActionStatusVisibility.readable?(current_target, context:)
+            approval_item.parameters[ActionStatusVisibility::HISTORY_KEY] = status_access
+          end
+        end
         after = state(action_name, result, parameters)
         after.merge!(audit_details(action_name, result, parameters, reviewed_facts || {}))
         after["outcome"] = outcome if outcome

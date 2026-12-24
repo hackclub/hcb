@@ -88,6 +88,21 @@ RSpec.describe "Admin MCP OAuth", type: :request do
     expect(Rack::Utils.parse_query(URI.parse(response.location).query)).to include("error" => "invalid_target")
   end
 
+  it "ends an already-open SSE response on the first poll after disconnect" do
+    oauth = issue_token(scope: "admin_mcp")
+    rpc("/admin/mcp", oauth.token, "resources/subscribe", uri: "hcb://metrics/summary")
+    expect(response.parsed_body).to include("result" => {})
+    connection = AdminMcp::Connection.find_by!(user:, oauth_application: application)
+    stub_const("AdminMcpController::POLL_COUNT", 3)
+    expect_any_instance_of(AdminMcpController).to(receive(:sleep) { connection.disconnect! })
+
+    get "/admin/mcp", headers: { "Accept" => "text/event-stream", "Authorization" => "Bearer #{oauth.token}" }
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to eq("retry: 1000\n\n: keep-alive\n\n")
+    expect(connection.resource_subscriptions).to be_empty
+    expect(oauth.reload).to be_revoked
+  end
+
   it "does not accept credentials across resources" do
     admin = issue_token(scope: "admin_mcp read")
     customer = issue_token(scope: "mcp")
