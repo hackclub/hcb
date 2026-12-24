@@ -113,8 +113,10 @@ module SetLedgerFilters
       @merchant_name = @event.merchant_name(@merchant) || "Merchant #{@merchant}" if @merchant
     end
 
-    def ledger_query
-      query = []
+    # Extra predicates AND onto the page's filters, for a page that shows one
+    # slice of a ledger (e.g. the account number page's unlinked items).
+    def ledger_query(*predicates)
+      query = [*predicates]
 
       query << { memo: { "$search": params[:q] } } if params[:q].present?
 

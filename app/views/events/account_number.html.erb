@@ -32,7 +32,7 @@
 <% end %>
 
 <% if @event.column_account_number.present? %>
-  <%= render "ledgers/ledger", ledger: @ledger, items: @ledger_items, show_author: false %>
+  <%= render "ledgers/ledger", ledger: @ledger, items: @ledger_items, show_author: false, filter: capture { render partial: "ledgers/filters/filter" } %>
 <% elsif !@event.demo_mode? %>
   <%= blankslate "No transactions yet" %>
 <% end %>
