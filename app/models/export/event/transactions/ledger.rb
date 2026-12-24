@@ -53,13 +53,13 @@ class Export
               if merchant && !public_only
                 category = merchant["category"].humanize.titleize.delete(" ")
                 metadata[:merchant] = merchant
-                metadata[:comments] = ct.local_hcb_code.comments.not_admin_only.pluck(:content) unless public_only && ct.local_hcb_code.comments.count.zero?
+                metadata[:comments] = ct.local_hcb_code.all_comments.not_admin_only.pluck(:content) unless public_only && ct.local_hcb_code.all_comments.count.zero?
               elsif merchant
                 category = "CardCharge"
               end
               journal.transactions << ::LedgerJournal::Transaction.new(
                 date: ct.date,
-                payee: ct.local_hcb_code.memo,
+                payee: clean_payee(ct.local_hcb_code.memo),
                 metadata:,
                 postings: [
                   ::LedgerJournal::Posting.new(account: "Expenses:#{category}", currency: "USD", amount: BigDecimal(clean_amount, 2) / 100)
@@ -75,7 +75,7 @@ class Export
               end
               journal.transactions << ::LedgerJournal::Transaction.new(
                 date: ct.date,
-                payee: ct.local_hcb_code.memo,
+                payee: clean_payee(ct.local_hcb_code.memo),
                 postings: [
                   ::LedgerJournal::Posting.new(account: "Income:#{income_type}", currency: "USD", amount: BigDecimal(clean_amount, 2) / 100)
                 ]
@@ -89,6 +89,12 @@ class Export
 
         def event
           @event ||= ::Event.find(event_id)
+        end
+
+        # The payee is written as is, so a line break in a memo (e.g. from a
+        # donor's name) would let it add its own transactions or directives.
+        def clean_payee(memo)
+          memo.gsub(/[[:cntrl:][:space:]]+/, " ").strip
         end
 
       end

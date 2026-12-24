@@ -80,18 +80,6 @@ module TransactionGroupingEngine
         @event ||= Event.find(@event_id)
       end
 
-      def canonical_event_mappings
-        @canonical_event_mappings ||= CanonicalEventMapping.where(event_id: event.id)
-      end
-
-      def canonical_transactions
-        @canonical_transactions ||= CanonicalTransaction.includes(:receipts).where(id: canonical_event_mappings.pluck(:canonical_transaction_id)).order("date desc, id desc")
-      end
-
-      def canonical_transaction_ids
-        @canonical_transaction_ids ||= canonical_event_mappings.pluck(:canonical_transaction_id)
-      end
-
       def search_modifier_for(type)
         return "" unless @search.present?
 
@@ -300,29 +288,11 @@ module TransactionGroupingEngine
             coalesce(ct.hcb_code, cast(ct.id as text)) -- handle edge case when hcb_code is null
         SQL
 
-        canonical_pending_transactions_select = <<~SQL
-          (
-            select json_agg(raw)
-            from (
-              select *, (amount_cents / 100.0) as amount from canonical_pending_transactions where id = any(q1.pt_ids) order by date desc, id desc
-            ) raw
-          )
-        SQL
-
         canonical_pending_transaction_ids_select = <<~SQL
           (
             select array_to_json(array_agg(id))
             from (
               select id from canonical_pending_transactions where id = any(q1.pt_ids) order by date desc, id desc
-            ) raw
-          )
-        SQL
-
-        canonical_transactions_select = <<~SQL
-          (
-            select json_agg(raw)
-            from (
-              select *, (amount_cents / 100.0) as amount from canonical_transactions where id = any(q1.ct_ids) order by date desc, id desc
             ) raw
           )
         SQL
@@ -346,9 +316,7 @@ module TransactionGroupingEngine
             #{order_by_mapped_at ? ",q1.mapped_at" : ""}
             ,(#{date_select}) as date
             ,(#{canonical_pending_transaction_ids_select}) as canonical_pending_transaction_ids
-            ,(#{canonical_pending_transactions_select}) as canonical_pending_transactions
             ,(#{canonical_transaction_ids_select}) as canonical_transaction_ids
-            ,(#{canonical_transactions_select}) as canonical_transactions
           from (
             #{pt_group_sql}
             union

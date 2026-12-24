@@ -4,9 +4,9 @@ require_relative "boot"
 
 require "rails/all"
 require_relative "../app/lib/credentials"
-require_relative "../lib/active_storage/previewer/document_previewer"
 require_relative "../app/middleware/set_current_request_ip"
 require_relative "../app/middleware/opt_out_csp_for_mounted_engines"
+require_relative "../app/middleware/mcp_receipt_upload_size_limit"
 
 # Require the gems listed in Gemfile, including any gems
 # you've limited to :test, :development, or :production.
@@ -17,11 +17,7 @@ Dotenv.load if Rails.env.development?
 module Bank
   class Application < Rails::Application
     # Initialize configuration defaults for originally generated Rails version.
-    config.load_defaults 8.0
-
-    # Remove when loading 8.1 defaults. Set here because the initializer runs too late:
-    # https://github.com/rails/rails/issues/59146
-    config.active_support.escape_js_separators_in_json = false
+    config.load_defaults 8.1
 
     Credentials.load if ENV["DOPPLER_TOKEN"]
 
@@ -65,6 +61,17 @@ module Bank
 
     config.to_prepare do
       Doorkeeper::AuthorizationsController.layout "application"
+
+      # Doorkeeper doesn't read `resource` (RFC 8707); MCP sign-ins are checked
+      # against it (see the PreAuthorization patch in config/initializers/doorkeeper.rb).
+      Doorkeeper::AuthorizationsController.prepend(Module.new do
+        private
+
+        def pre_auth_params
+          resource = params[:resource]
+          super.merge(resource: resource.is_a?(Array) ? resource.map(&:to_s) : resource&.to_s)
+        end
+      end)
     end
 
     # Track request IP for all requests
@@ -73,6 +80,9 @@ module Bank
     # Must sit inside SecureHeaders::Middleware (which is at position 0) so the
     # opt-out is recorded before the CSP header is built on the way out.
     config.middleware.insert_after ActionDispatch::RemoteIp, OptOutCspForMountedEngines
+
+    # Ahead of Rack::MethodOverride, which parses multipart bodies (see the class).
+    config.middleware.insert_before Rack::MethodOverride, McpReceiptUploadSizeLimit
 
     config.active_storage.variant_processor = :mini_magick
 
@@ -128,8 +138,9 @@ module Bank
       config.active_record.encryption.key_derivation_salt = key_derivation_salt
     end
 
-    # CSV previews
-    config.active_storage.previewers << ActiveStorage::Previewer::DocumentPreviewer
+    # CSV previews, drawn in-process by libvips. csv_preview treats every file as untrusted:
+    # it reads at most the first 2 MiB, never starts a process and never decodes images.
+    config.active_storage.previewers.unshift CsvPreview::ActiveStoragePreviewer
 
     config.active_support.deprecation = :notify
 

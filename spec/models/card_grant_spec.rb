@@ -114,8 +114,8 @@ RSpec.describe CardGrant, type: :model do
       card_grant = create(:card_grant, event:, amount_cents: 1_000, sent_by: sender, stripe_card: nil)
       disbursement = card_grant.disbursement
 
-      create(:canonical_transaction, memo: disbursement.outgoing_disbursement.transaction_memo, amount_cents: -1_000)
-      create(:canonical_transaction, memo: disbursement.incoming_disbursement.transaction_memo, amount_cents: 1_000)
+      create(:canonical_transaction, memo: disbursement.outgoing_disbursement.short_code_memo, amount_cents: -1_000)
+      create(:canonical_transaction, memo: disbursement.incoming_disbursement.short_code_memo, amount_cents: 1_000)
       EventMappingEngine::Map::HcbCodes::Short.new.run
 
       expect(card_grant.subledger.legacy_balance_cents).to eq(2_000)
@@ -124,6 +124,31 @@ RSpec.describe CardGrant, type: :model do
       PendingEventMappingEngine::Settle::IncomingDisbursementHcbCode.new.run
 
       expect(card_grant.balance_cents).to eq(1_000)
+    end
+  end
+
+  describe "#restricts_merchants?" do
+    let(:card_grant) { build(:card_grant, event: create(:event, :with_positive_balance)) }
+    let(:setting) { card_grant.setting }
+
+    before { create(:card_grant_setting, event: card_grant.event) }
+
+    it "is false with no approved merchants, categories or names, even if some are blocked" do
+      card_grant.banned_merchants = ["blocked"]
+      setting.banned_categories = ["bakeries"]
+
+      expect(card_grant.restricts_merchants?).to be(false)
+    end
+
+    it "is true with any approval rule of its own or the organization's" do
+      { merchant_lock: ["approved"], category_lock: ["bakeries"], keyword_lock: "\\AHCB" }.each do |attribute, value|
+        [card_grant, setting].each do |record|
+          previous = record[attribute]
+          record[attribute] = value
+          expect(card_grant.restricts_merchants?).to be(true), "expected #{record.class}##{attribute} to count"
+          record[attribute] = previous
+        end
+      end
     end
   end
 

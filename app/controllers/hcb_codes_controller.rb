@@ -4,11 +4,11 @@ class HcbCodesController < ApplicationController
   include TagsHelper
 
   skip_before_action :signed_in_user, only: [:attach_receipt, :receipt_status, :show]
-  skip_after_action :verify_authorized, only: [:receipt_status]
+  skip_verify_authorized only: [:receipt_status]
 
   def show
     @hcb_code = HcbCode.find_by(hcb_code: params[:id]) || HcbCode.find(params[:id])
-    authorize @hcb_code
+    authorize! @hcb_code
     @event =
       begin
         # Attempt to retrieve the event using the context of the
@@ -52,12 +52,12 @@ class HcbCodesController < ApplicationController
       @frame = false
       render :show
     end
-  rescue Pundit::NotAuthorizedError => e
+  rescue Authz::NotAuthorized => e
     if @hcb_code.stripe_card&.card_grant.present? && current_user == @hcb_code.stripe_card.card_grant.user
       redirect_to card_grant_path(@hcb_code.stripe_card.card_grant, frame: params[:frame])
     elsif @hcb_code.outgoing_disbursement?
       incoming_hcb_code = @hcb_code.outgoing_disbursement.disbursement.incoming_disbursement.local_hcb_code
-      if signed_in? && HcbCodePolicy.new(current_user, incoming_hcb_code).show?
+      if signed_in? && allowed_to?(:show?, incoming_hcb_code)
         redirect_to hcb_code_path(incoming_hcb_code.hashid)
       else
         raise
@@ -82,24 +82,36 @@ class HcbCodesController < ApplicationController
     @event = @hcb_code.event
     @ai_memo = params[:display_ai_memo] == "true" ? @hcb_code.suggested_memos.last : nil
 
-    authorize @hcb_code
+    authorize! @hcb_code
 
     if params[:inline].present?
       return render partial: "hcb_codes/memo/memo", locals: { hcb_code: @hcb_code, form: true, prepended_to_memo: params[:prepended_to_memo], location: params[:location], ledger_instance: params[:ledger_instance] }
     end
 
     @frame = turbo_frame_request?
-    @suggested_memos = ::HcbCodeService::SuggestedMemos.new(hcb_code: @hcb_code, event: @event).run.first(4)
+    # On a transaction shared by several orgs, @event might not be the viewer's.
+    # Then only suggest memos from this transaction's own receipts, not from the
+    # org's other transactions.
+    @suggested_memos = if @event && allowed_to?(:view_memo_suggestions?, @event)
+                         ::HcbCodeService::SuggestedMemos.new(hcb_code: @hcb_code, event: @event).run
+                       else
+                         @hcb_code.suggested_memos
+                       end.first(4)
   end
 
   def update
     @hcb_code = HcbCode.find_by(hcb_code: params[:id]) || HcbCode.find(params[:id])
 
-    authorize @hcb_code
+    authorize! @hcb_code
     hcb_code_params = params.require(:hcb_code).permit(:memo, :prepended_to_memo, :location, :ledger_instance)
     hcb_code_params[:memo] = hcb_code_params[:memo].presence
 
+    previous_memo = @hcb_code.ledger_item&.custom_memo
+    displayed_memo = @hcb_code.memo # what the rename form was filled with
     @hcb_code.update_custom_memo!(hcb_code_params[:memo])
+    if params[:hcb_code][:saw_suggestion] == "true"
+      ReceiptService::MatchLog.record_memo!(ledger_item: @hcb_code.ledger_item, previous_memo:, displayed_memo:, memo: hcb_code_params[:memo], user: current_user)
+    end
 
     if params[:hcb_code][:inline].present?
       return render partial: "hcb_codes/memo/memo", locals: { hcb_code: @hcb_code, form: false, prepended_to_memo: params[:hcb_code][:prepended_to_memo], location: params[:hcb_code][:location], ledger_instance: params[:hcb_code][:ledger_instance], renamed: true }
@@ -114,23 +126,21 @@ class HcbCodesController < ApplicationController
     end
   end
 
-  include HcbCodeHelper # for disputed_transactions_airtable_form_url and attach_receipt_url
-
   def attach_receipt
     @hcb_code = HcbCode.find(params[:id])
     @event = @hcb_code.event
     @secret = params[:s]
 
-    authorize @hcb_code
+    authorize! @hcb_code
 
-  rescue Pundit::NotAuthorizedError
+  rescue Authz::NotAuthorized
     raise unless HcbCode.find_signed(@secret, purpose: :receipt_upload) == @hcb_code
   end
 
   def send_receipt_sms
     @hcb_code = HcbCode.find(params[:id])
 
-    authorize @hcb_code
+    authorize! @hcb_code
 
     cpt = @hcb_code.canonical_pending_transactions.first
 
@@ -147,12 +157,12 @@ class HcbCodesController < ApplicationController
   def dispute
     @hcb_code = HcbCode.find(params[:id])
 
-    authorize @hcb_code
+    authorize! @hcb_code
 
     can_dispute, error_reason = ::HcbCodeService::CanDispute.new(hcb_code: @hcb_code).run
 
     if can_dispute
-      redirect_to disputed_transactions_airtable_form_url(embed: false, hcb_code: @hcb_code, user: @current_user), allow_other_host: true
+      redirect_to helpers.disputed_transactions_airtable_form_url(hcb_code: @hcb_code, user: current_user), allow_other_host: true
     else
       redirect_to @hcb_code, flash: { error: error_reason }
     end
@@ -163,10 +173,10 @@ class HcbCodesController < ApplicationController
     @hcb_code = HcbCode.find_signed(@secret, purpose: :receipt_status)
 
     if @hcb_code.nil?
-      raise Pundit::NotAuthorizedError
+      raise Authz::Forbidden
     end
 
-    file_name = @hcb_code.missing_receipt? ? "receipt_status_upload.png" : "receipt_status_uploaded.png"
+    file_name = @hcb_code.ledger_item&.missing_receipt? ? "receipt_status_upload.png" : "receipt_status_uploaded.png"
 
     send_file Rails.root.join("app", "assets", "images", file_name), type: "image/png", disposition: "inline"
   end

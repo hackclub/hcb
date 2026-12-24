@@ -5,12 +5,15 @@ require "rails_helper"
 RSpec.describe Api::V4::TransactionsController do
   render_views
 
-  let(:user) { create(:user) }
-  let(:event) { create(:event) }
+  let_it_be(:user) { create(:user) }
+  let_it_be(:event) { create(:event) }
+
+  before_all do
+    create(:organizer_position, user:, event:)
+  end
 
   before do
-    create(:organizer_position, user:, event:)
-    request.headers["Authorization"] = "Bearer #{create(:api_token, user:).token}"
+    request.headers["Authorization"] = "Bearer #{create(:api_token, user:).plaintext_token}"
   end
 
   def create_transaction(amount_cents: -1234, memo: "Test transaction")
@@ -25,8 +28,7 @@ RSpec.describe Api::V4::TransactionsController do
 
   # A card authorization as the Stripe webhook imports it, on a card that
   # belongs to the event. It stays pending until it's declined or captured.
-  def create_card_authorization(approved: true, status: "pending")
-    stripe_card = create(:stripe_card, :with_stripe_id, event:)
+  def create_card_authorization(approved: true, status: "pending", stripe_card: create(:stripe_card, :with_stripe_id, event:))
     raw_pending_stripe_transaction = create(
       :raw_pending_stripe_transaction, amount_cents: -45_00, date_posted: Date.current,
       stripe_transaction: {
@@ -100,6 +102,24 @@ RSpec.describe Api::V4::TransactionsController do
     end
   end
 
+  describe "#missing_receipt" do
+    it "lists the user's card charges missing a receipt" do
+      stripe_cardholder = user.stripe_cardholder || create(:stripe_cardholder, user:)
+      stripe_card = create(:stripe_card, :with_stripe_id, event:, stripe_cardholder:)
+      charge = create_card_authorization(stripe_card:)
+      receipted = create_card_authorization(stripe_card:)
+      receipt = Receipt.new(receiptable: receipted.ledger_item, user:, upload_method: :api)
+      receipt.file.attach(io: File.open(file_fixture("receipt.png")), filename: "receipt.png", content_type: "image/png")
+      receipt.save!
+
+      get :missing_receipt, format: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body["data"].map { |tx| tx["id"] }).to eq([charge.local_hcb_code.public_id])
+      expect(response.parsed_body["data"].first["missing_receipt"]).to be(true)
+    end
+  end
+
   describe "#show" do
     it "returns the same structure from both engines, plus ledger_item_id" do
       hcb_code = create_transaction
@@ -111,6 +131,12 @@ RSpec.describe Api::V4::TransactionsController do
       expect(legacy["ledger_item_id"]).to be_nil
       expect(ledger["ledger_item_id"]).to eq(hcb_code.ledger_item.public_id)
       expect(shape(ledger).except("ledger_item_id")).to eq(shape(legacy).except("ledger_item_id"))
+    end
+
+    it "answers 404 when the transaction isn't on the org in the URL" do
+      get :show, params: { event_id: create(:event).public_id, id: create_transaction.public_id }, format: :json
+
+      expect(response).to have_http_status(:not_found)
     end
 
     context "when the transaction didn't go through" do
@@ -146,6 +172,161 @@ RSpec.describe Api::V4::TransactionsController do
         expect(ledger).to eq("pending" => false, "declined" => true, "reversed" => false)
         expect(ledger).to eq(legacy)
       end
+    end
+  end
+
+  describe "an unknown transaction id" do
+    it "answers 404 on update" do
+      patch :update, params: { event_id: event.public_id, id: "txn_unknown", memo: "New memo", format: :json }
+
+      expect(response).to have_http_status(:not_found)
+      expect(response.parsed_body["error"]).to eq("resource_not_found")
+    end
+
+    it "answers 404 on memo_suggestions" do
+      get :memo_suggestions, params: { event_id: event.public_id, id: "txn_unknown", format: :json }
+
+      expect(response).to have_http_status(:not_found)
+      expect(response.parsed_body["error"]).to eq("resource_not_found")
+    end
+  end
+
+  describe "#update" do
+    it "tags a transaction with its own org's tag" do
+      hcb_code = create_transaction
+      tag = create(:tag, event:)
+
+      patch :update, params: { event_id: event.public_id, id: hcb_code.public_id, tag_ids: [tag.public_id] }, format: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(hcb_code.ledger_item.reload.tags).to eq([tag])
+    end
+
+    it "refuses a tag from another org the user is also in" do
+      hcb_code = create_transaction
+      other_event = create(:event)
+      create(:organizer_position, user:, event: other_event)
+      tag = create(:tag, event: other_event)
+
+      patch :update, params: { event_id: event.public_id, id: hcb_code.public_id, tag_ids: [tag.public_id] }, format: :json
+
+      expect(response).to have_http_status(:forbidden)
+      expect(response.parsed_body).to eq("error" => "not_authorized")
+      expect(hcb_code.ledger_item.reload.tags).to be_empty
+    end
+
+    it "renames a transaction on the org in the URL" do
+      hcb_code = create_transaction
+
+      patch :update, params: { event_id: event.public_id, id: hcb_code.public_id, memo: "New memo" }, format: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(HcbCode.find(hcb_code.id).custom_memo).to eq("New memo")
+    end
+
+    it "answers 404 without renaming when the transaction isn't on the org in the URL" do
+      hcb_code = create_transaction
+
+      patch :update, params: { event_id: create(:event).public_id, id: hcb_code.public_id, memo: "New memo" }, format: :json
+
+      expect(response).to have_http_status(:not_found)
+      expect(HcbCode.find(hcb_code.id).custom_memo).to be_nil
+    end
+  end
+
+  describe "#memo_suggestions" do
+    let(:other_event) { create(:event) }
+
+    # A renamed transaction whose bank memo matches create_transaction's
+    def create_renamed_transaction(event:, custom_memo:)
+      ct = create(:canonical_transaction, amount_cents: -1234, memo: "Test transaction", custom_memo:, date: Date.current)
+      create(:canonical_event_mapping, event:, canonical_transaction: ct)
+    end
+
+    # A transaction on both the user's org and other_event
+    def create_shared_transaction
+      hcb_code = create_transaction
+      ct = create(:canonical_transaction, amount_cents: 1234, memo: "Test transaction", date: Date.current)
+      create(:canonical_event_mapping, event: other_event, canonical_transaction: ct)
+      ct.update_column(:hcb_code, hcb_code.hcb_code) # after mapping, which writes the code
+
+      shared = HcbCode.find(hcb_code.id)
+      expect(shared.events).to contain_exactly(event, other_event)
+      shared
+    end
+
+    before do
+      # Only the org check is under test, not how suggestions are ranked
+      stub_const("HcbCodeService::SuggestedMemos", Class.new(HcbCodeService::SuggestedMemos) do
+        def initialize(**) = super(**, confidence: 0)
+      end)
+      create_renamed_transaction(event:, custom_memo: "Our own memo")
+      create_renamed_transaction(event: other_event, custom_memo: "Their private memo")
+    end
+
+    it "suggests memos from the transaction's org" do
+      get :memo_suggestions, params: { event_id: event.public_id, id: create_transaction.public_id }, format: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to eq(["Our own memo"])
+    end
+
+    it "answers 404 for an org the transaction isn't on" do
+      get :memo_suggestions, params: { event_id: other_event.public_id, id: create_transaction.public_id }, format: :json
+
+      expect(response).to have_http_status(:not_found)
+      expect(response.body).not_to include("Their private memo")
+    end
+
+    it "refuses the other org on a shared transaction to someone who isn't on it" do
+      get :memo_suggestions, params: { event_id: other_event.public_id, id: create_shared_transaction.public_id }, format: :json
+
+      expect(response).to have_http_status(:forbidden)
+      expect(response.body).not_to include("Their private memo")
+    end
+
+    it "refuses a reader of the other org on a shared transaction" do
+      create(:organizer_position, user:, event: other_event, role: :reader)
+
+      get :memo_suggestions, params: { event_id: other_event.public_id, id: create_shared_transaction.public_id }, format: :json
+
+      expect(response).to have_http_status(:forbidden)
+      expect(response.body).not_to include("Their private memo")
+    end
+
+    it "suggests memos on a shared transaction from the user's own org" do
+      get :memo_suggestions, params: { event_id: event.public_id, id: create_shared_transaction.public_id }, format: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to eq(["Our own memo"])
+    end
+  end
+
+  describe "restricted tokens" do
+    def get_show_with(scopes)
+      request.headers["Authorization"] = "Bearer #{create(:api_token, user:, scopes:).token}"
+      get :show, params: { id: create_transaction.public_id }, format: :json
+    end
+
+    it "lets a restricted token through with the action's scope" do
+      get_show_with("restricted ledgers:read")
+
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "refuses a restricted token without the action's scope" do
+      get_show_with("restricted read")
+
+      expect(response).to have_http_status(:forbidden)
+      expect(response.parsed_body).to eq("error" => "not_authorized")
+    end
+
+    it "refuses a restricted token on an action with no declared scope" do
+      request.headers["Authorization"] = "Bearer #{create(:api_token, user:, scopes: "restricted ledgers:read").token}"
+      get :memo_suggestions, params: { event_id: event.public_id, id: create_transaction.public_id }, format: :json
+
+      expect(response).to have_http_status(:forbidden)
+      expect(response.parsed_body).to eq("error" => "not_authorized")
     end
   end
 end

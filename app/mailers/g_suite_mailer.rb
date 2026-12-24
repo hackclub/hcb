@@ -3,11 +3,7 @@
 class GSuiteMailer < ApplicationMailer
   before_action :set_g_suite
 
-  default to: -> {
-    emails = organization_managers
-    emails << @g_suite.event.config.contact_email if @g_suite.event.config.contact_email.present?
-    emails
-  }
+  default to: -> { @g_suite.event.organizer_contact_emails(only_managers: true) }
 
   def notify_of_configuring
     mail subject: "[Action Requested] Your Google Workspace for #{@g_suite.domain} needs configuration"
@@ -27,6 +23,7 @@ class GSuiteMailer < ApplicationMailer
 
   def notify_operations_of_entering_created_state
     @g_suite = GSuite.find(params[:g_suite_id])
+    @previous_domain = params[:previous_domain] # only given when the domain was changed
     attrs = {
       to: ::ApplicationMailer::OPERATIONS_EMAIL,
       subject: "[OPS] [ACTION] [Google Workspace] Process #{@g_suite.domain}"
@@ -38,10 +35,6 @@ class GSuiteMailer < ApplicationMailer
 
   def set_g_suite
     @g_suite = GSuite.find(params[:g_suite_id])
-  end
-
-  def organization_managers
-    @g_suite.event.managers.map(&:email_address_with_name)
   end
 
 end

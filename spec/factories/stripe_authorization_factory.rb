@@ -37,6 +37,17 @@ FactoryBot.define do
       end
     end
 
+    trait :teller_cash_advance do
+      merchant_data do
+        {
+          category: "manual_cash_disburse",
+          category_code: "6010",
+          network_id: "1234567890",
+          name: "HCB-BANK-TEST"
+        }
+      end
+    end
+
     trait :gambling do
       merchant_data do
         {

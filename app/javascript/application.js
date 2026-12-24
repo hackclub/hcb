@@ -1,10 +1,7 @@
+// First, so its popstate listener runs before Turbo's
+import './popover_history'
 import $ from 'jquery'
 import ReactRailsUJS from 'react_ujs'
-
-// Initialize Intl polyfill globally before any components load
-// This prevents "IntlPolyfill is not defined" errors
-import 'intl'
-import 'intl/locale-data/jsonp/en-US'
 
 // Explicitly import home components to ensure they're in the bundle
 // This prevents race conditions when loading via turbo frames
@@ -20,30 +17,17 @@ ReactRailsUJS.handleEvent('turbo:before-render', ReactRailsUJS.handleUnmount)
 ReactRailsUJS.handleEvent('turbo:frame-load', ReactRailsUJS.handleMount)
 ReactRailsUJS.handleEvent('turbo:frame-render', ReactRailsUJS.handleUnmount)
 
-// Remove modals triggered by <turbo-frames> when the frame is unloaded.
-// Bad stuff happens if you don't do this. Trust me. ~ @cjdenio
-// Modals containing the rendered frame (e.g. a lazy-loaded form) are kept.
-document.addEventListener('turbo:frame-render', ({ target }) => {
-  // prettier-ignore
-  $('.jquery-modal [data-behavior~=modal].turbo-frame-modal:not(.modal--popover)').not($(target).parents()).remove()
-})
-
 document.addEventListener('turbo:before-cache', () => {
-  const currentModal = $.modal.getCurrent()
-
-  if (currentModal) {
-    currentModal.options.doFade = false
-    currentModal.close()
-  }
-
   $('.field_with_errors').removeClass('field_with_errors')
 })
 
 import './controllers'
 import './confirm'
+import './modal'
 
 import { Turbo } from '@hotwired/turbo-rails'
 window.Turbo = Turbo
+import './turbo_frame_abort'
 
 // Runs the `data-herb-*` actions and state in our reactive views. It
 // follows Turbo visits, frames and streams on its own.
@@ -56,8 +40,12 @@ import { Runtime } from 'reactionview'
 Runtime.start({ state: { debounce: 150 } })
 
 import LocalTime from 'local-time'
+// The full date shown when hovering a time (see DateFormatHelper)
+LocalTime.config.i18n.en.datetime.formats.default =
+  '%A, %B %e, %Y at %l:%M%P %Z'
+LocalTime.config.i18n.en.datetime.formats.default_24h =
+  '%A, %B %e, %Y at %H:%M %Z'
 LocalTime.start()
 
 import '@github/text-expander-element'
-import '@oddbird/popover-polyfill'
 import 'emoji-picker-element'
