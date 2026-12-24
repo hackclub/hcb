@@ -167,7 +167,7 @@ RSpec.describe "Static pages", type: :request do
       assert_select ".gift-counter span:last-child", text: "$1,275.00"
       assert_select ".hcb-choice button[data-show=cards]", text: /Manage team spending/
       assert_select ".gift-receipts .receipts-gallery .receipt--card"
-      assert_select ".hcb-directory", text: /Browse all public projects/
+      assert_select ".hcb-directory[href=?]", directory_path, text: "Browse the directory"
       assert_select ".hcb-choice button[data-show=reimbursements]", text: /Reimburse your team/
       assert_select ".hcb-choice button[data-show=contractors]", text: /Pay people/
       assert_select "#how-it-works a[href='https://hcb.hackclub.com/reboot']", count: 1

@@ -99,7 +99,7 @@ RSpec.describe "Funders landing page", type: :request do
       get funders_path
 
       assert_select ".hcb-sub-sections a[href=?]", root_path(anchor: "how-it-works")
-      assert_select ".hcb-sub-sections a[href=?]", root_path(anchor: "organizations")
+      assert_select ".hcb-sub-sections a[href=?]", directory_path
       assert_select ".hcb-sub-sections a[href=?]", root_path(anchor: "fees")
       assert_select ".hcb-sub-sections a[href=?]", root_path(anchor: "comparison")
       assert_select ".hcb-subnav a[href=?]", new_application_path, text: "Apply"

@@ -13,7 +13,7 @@
     <div class="hcb-sub-links">
       <div class="hcb-sub-sections">
         <a href="<%= sections_path %>#how-it-works">How it works</a>
-        <a href="<%= sections_path %>#organizations">Projects</a>
+        <%= link_to "Directory", directory_path, aria: { current: ("page" if controller_name == "directory") } %>
         <a href="<%= sections_path %>#fees">Pricing</a>
         <a href="<%= sections_path %>#comparison">Compare</a>
       </div>

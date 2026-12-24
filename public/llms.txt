@@ -23,7 +23,7 @@ HCB is operated by The Hack Foundation, d.b.a Hack Club, a 501(c)(3) public char
 - [Apply for fiscal sponsorship](https://hackclub.com/fiscal-sponsorship/apply/): Open to adult-led and student-led charitable projects, including AI safety teams, hackathons, FIRST Robotics teams, mutual aid groups, open-source projects, and community spaces in the US and Canada. Application takes under 10 minutes.
 - [HCB Mobile](https://hackclub.com/fiscal-sponsorship/mobile/): iOS and Android apps to manage finances on the go — track balances and transactions, issue and provision cards directly to Apple and Google Wallet, upload receipts by photo, and accept Tap to Pay donations with no extra hardware.
 - [For FIRST Robotics teams](https://hackclub.com/fiscal-sponsorship/first/): Built by FIRST alumni for FRC and FTC teams, with testimonials and team examples.
-- [Directory of organizations](https://hackclub.com/fiscal-sponsorship/directory/): Browse real nonprofits, hackathons, robotics teams, and clubs running on the platform.
+- [Directory of organizations](https://hcb.hackclub.com/directory): Browse real nonprofits, hackathons, robotics teams, and clubs running on the platform.
 
 ## Who HCB is for
 

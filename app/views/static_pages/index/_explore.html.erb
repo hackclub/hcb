@@ -101,7 +101,7 @@
       <h2 class="user-home-section mb-2">
         Explore HCB
       </h2>
-      <%= link_to "https://hackclub.com/fiscal-sponsorship/directory?utm_source=hcb&utm_medium=web&utm_campaign=explore", class: "muted", target: :_blank do %>
+      <%= link_to directory_path(utm_source: "hcb", utm_medium: "web", utm_campaign: "explore"), class: "muted", target: :_blank do %>
         View all organizations
         <%= inline_icon "external", size: 18, class: "ml-1 align-text-top", style: "transform: scale(1.2)" %>
       <% end %>
