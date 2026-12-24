@@ -698,7 +698,6 @@ RSpec.describe CardGrantsController do
     let(:event) { create(:event, :with_positive_balance, plan_type: Event::Plan::HackClubAffiliate) }
 
     before do
-      Flipper.enable(:new_ledger_everywhere_2026_07_13)
       organizer = create(:user)
       create(:organizer_position, user: organizer, event:)
       create_session(organizer, verified: true)
@@ -718,6 +717,12 @@ RSpec.describe CardGrantsController do
 
       expect(menu.at_css("a[href='#{event_card_grant_transaction_overview_path(event, missing_receipts: true, page: 1)}']")).to be_present
       expect(page.css("a[href^='#{event_ledger_path(event)}']")).to be_empty
+    end
+
+    it "opens a tab it shows when the URL filters by the hidden type" do
+      get(:transaction_index, params: { event_id: event.friendly_id, type: "card_charge" })
+
+      expect(response.parsed_body.at_css("[data-controller='tabs']")["data-tabs-default-tab-value"]).to eq("user")
     end
 
     it "shows the applied filters as chips that clear back to the overview", :aggregate_failures do
