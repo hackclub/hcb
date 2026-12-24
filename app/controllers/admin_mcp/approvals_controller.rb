@@ -2,20 +2,25 @@
 
 module AdminMcp
   class ApprovalsController < ApplicationController
+    protect_from_forgery with: :exception
+
     layout "admin_mcp"
     before_action :load_batch
 
     def show
       items = @batch.items.order(:position).to_a
       @items = items.filter_map do |item|
-        target = ActionBatch.review_target!(@batch, item, current_user, user_session: current_session)
+        target = review_target(item)
         requested = ActionBatch.requested_parameters(item)
         references = item.parameters.fetch("step_references", {})
-        current_summary = if @batch.action? && references.empty?
+        current_summary = if @batch.action? && @batch.pending? && references.empty?
                             ActionRegistry.summarize_item(action_name: item.action_name, target:, parameters: requested)
                           end
         funding_step = ActionBatch.funding_step(items, item)&.position&.next if item.action_name == "create_organization" && requested["unfreeze"]
-        { item:, live: live_state(target), requested:, current_summary:, funding_step:, organizations: live_organizations(item, target, requested, references) }
+        { item:, live: live_state(target, action_name: item.action_name), requested:, current_summary:, funding_step:,
+          action_state: review_state(item, target, requested), demo: @batch.pending? && DemoProvider.for_action?(item.action_name, target),
+          organizations: live_organizations(item, target, requested, references)
+}
       rescue Authz::NotAuthorized, ActiveRecord::RecordNotFound, ArgumentError, KeyError
         nil
       end
@@ -52,6 +57,44 @@ module AdminMcp
 
     private
 
+    def review_target(item)
+      ActionBatch.review_target!(@batch, item, current_user, user_session: current_session)
+    rescue Authz::NotAuthorized, ActiveRecord::RecordNotFound, ArgumentError, KeyError
+      raise unless @batch.action? && !@batch.pending? && @batch.approved_by_user_id == current_user.id
+
+      nil
+    end
+
+    def review_state(item, target, requested)
+      if @batch.pending? && item.action_name == "bulk_verify_workspaces"
+        return { "workspaces_awaiting_verification" => GSuite.verifying.count }
+      end
+
+      return {} unless @batch.action? && target&.persisted?
+
+      context = Context.new(connection: @batch.connection, user: current_user)
+      return {} unless live_state_visible?(target, context)
+
+      state = if item.action_name == "create_disbursement"
+                {}
+              else
+                ActionRegistry.state(item.action_name, target, requested).except("email", "content", "public_message", "updated_at")
+              end
+      case target
+      when Event
+        state.merge!("archived" => target.hidden?, "financially_frozen" => target.financially_frozen?)
+      when CardGrant
+        state["issued_card_status"] = target.stripe_card&.stripe_status || "Not issued"
+      when Reimbursement::Report
+        if item.action_name.in?(%w[retry_reimbursement_payout reverse_reimbursement_payout])
+          state = { "payout_status" => target.payout_holding&.aasm_state, "payout_amount_cents" => target.payout_holding&.amount_cents }
+        end
+      when Contract
+        state["parties"] = target.parties.map { |party| [party.role, party.user&.name].compact.join(": ") }.join(", ")
+      end
+      state
+    end
+
     def load_batch
       authorize! current_user, to: :show?
       raise Authz::Forbidden if current_session.impersonated? || current_user.locked?
@@ -60,7 +103,7 @@ module AdminMcp
       response.headers["Cache-Control"] = "no-store"
     end
 
-    def live_state(target)
+    def live_state(target, action_name: nil)
       return unless target&.persisted?
 
       context = Context.new(connection: @batch.connection, user: current_user)
@@ -82,12 +125,23 @@ module AdminMcp
           record_type: "check_deposit", id: target.id, url: admin_check_deposit_path(target.id), status: target.increase_status,
           amount_cents: target.amount_cents,
         }
+      when StripeCard
+        { record_type: "stripe_card", id: target.id, url: stripe_card_path(target), status: target.stripe_status }
+      when OrganizerPositionInvite
+        { record_type: "organizer_position_invite", id: target.id, url: event_team_path(target.event), status: ActionRegistry.invitation_pending?(target) ? "pending" : "not pending" }
       when Ledger::Item
         {
           record_type: "ledger_item", id: target.id, url: ledger_item_path(target),
           comments: RecordSerializer.comments(target, context:),
           tags: RecordSerializer.tags(target, context:),
         }
+      when Reimbursement::Report
+        detail = RecordSerializer.serialize_detail(target, context:)
+        if action_name.in?(%w[retry_reimbursement_payout reverse_reimbursement_payout])
+          detail.except(:status, :amount_cents)
+        else
+          detail
+        end
       when HcbCode
         live_state(target.ledger_item) if target.ledger_item
       else
@@ -103,6 +157,8 @@ module AdminMcp
       case target
       when Contract then Records.readable?(target, context:)
       when OrganizerPosition then Records.readable?(target.event, context:)
+      when OrganizerPositionInvite then Records.readable?(target.event, context:)
+      when RecurringDonation then context.authz.allowed_to?(:cancel_for_donor?, target) && Records.readable?(target.event, context:)
       when IncreaseCheck then context.authz.allowed_to?(:view_processing_tools?, target)
       when PaypalTransfer then context.staff_read? && Records.readable?(target.event, context:)
       else context.authz.allowed_to?(:show?, target)
@@ -114,11 +170,13 @@ module AdminMcp
                when "create_disbursement"
                  destination = Event.find(requested["destination_event_id"] || requested["event_id"]) unless references.key?("destination_event_id") || references.key?("event_id")
                  { "Source organization" => target, "Destination organization" => destination }
-               when "approve_disbursement"
-                 { "Source organization" => target.source_event, "Destination organization" => target.event }
+               when "approve_disbursement", "cancel_disbursement"
+                 { "Source organization" => target&.source_event, "Destination organization" => target&.event }
                when "approve_ach_transfer", "reject_ach_transfer", "send_wire", "reject_wire", "approve_workspace",
                     "submit_check_deposit", "reject_check_deposit", "remove_user_from_organization"
-                 { "Source organization" => target.event }
+                 { "Source organization" => target&.event }
+               when "add_contract_comment", "void_contract", "resend_contract"
+                 { "Organization" => target&.event }
                else {}
                end
       context = Context.new(connection: @batch.connection, user: current_user, base_url: request.base_url)

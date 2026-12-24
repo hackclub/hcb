@@ -16,6 +16,7 @@ module AdminMcp
         error_code = case error
                      when ActiveRecord::RecordNotFound then "not_found"
                      when Authz::NotAuthorized then "not_authorized"
+                     when ActionBatch::IdempotencyConflict then "idempotency_conflict"
                      when ArgumentError, ActiveRecord::RecordInvalid then "invalid_argument"
                      else "internal_error"
                      end

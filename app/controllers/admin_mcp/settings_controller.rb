@@ -2,6 +2,8 @@
 
 module AdminMcp
   class SettingsController < ApplicationController
+    protect_from_forgery with: :exception
+
     layout "admin_mcp"
     before_action :authorize_settings
 

@@ -2,6 +2,31 @@
 
 module AdminMcp
   module ActionRegistry
+    ADDITIONAL_DASHBOARD = {
+      "freeze_organization"           => ["Event", :change_admin_settings?],
+      "delete_demo_organization"      => ["Event", :destroy?],
+      "update_event_settings"         => ["Event", :change_admin_settings?, %w[plan country postal_code risk_level point_of_contact_id parent_id wire_minimum_exempt custom_fee_cents custom_fee_memo stripe_card_shipping_type]],
+      "add_event_to_group"            => ["Event", :change_admin_settings?, %w[event_group_id]],
+      "remove_event_from_group"       => ["Event", :change_admin_settings?, %w[event_group_id]],
+      "cancel_invitation"             => ["OrganizerPositionInvite", :cancel?],
+      "resend_invitation"             => ["OrganizerPositionInvite", :resend?],
+      "cancel_ach_transfer"           => ["AchTransfer", :cancel?],
+      "approve_wise_transfer"         => ["WiseTransfer", :approve?],
+      "reject_wise_transfer"          => ["WiseTransfer", :reject?],
+      "reject_paypal_transfer"        => ["PaypalTransfer", :reject?],
+      "cancel_disbursement"           => ["Disbursement", :cancel?],
+      "request_reimbursement_changes" => ["Reimbursement::Report", :request_changes?, %w[content]],
+      "archive_invoice"               => ["Invoice", :archive?],
+      "unarchive_invoice"             => ["Invoice", :unarchive?],
+      "void_contract"                 => ["Contract", :void?],
+      "resend_contract"               => ["Contract", :void?, %w[party_id]],
+      "revoke_workspace"              => ["GSuite", :update?, %w[reason]],
+      "activate_event_application"    => ["Event::Application", :admin_activate?, %w[risk_level]],
+      "cancel_recurring_donation"     => ["RecurringDonation", :cancel_for_donor?],
+      "update_card_controls"          => ["StripeCard", :enable_cash_withdrawal?, %w[cash_withdrawal_enabled]],
+      "bulk_verify_workspaces"        => [nil, :update?],
+      "create_invoice"                => ["Event", :create?, %w[sponsor_id amount_cents item_description due_date]],
+    }.freeze
     DASHBOARD_RULES = {
       "activate_card_grant" => :activate?, "cancel_card_grant" => :cancel?,
       "top_up_card_grant" => :topup?, "withdraw_card_grant" => :withdraw?, "cancel_card" => :cancel?,
@@ -9,7 +34,7 @@ module AdminMcp
       "retry_reimbursement_payout" => :retry?, "reverse_reimbursement_payout" => :reverse?,
       "send_real_time_ach" => :approve?, "send_wise_transfer" => :mark_sent?, "send_paypal_transfer" => :approve?,
       "verify_workspace" => :update?,
-    }.freeze
+    }.merge(ADDITIONAL_DASHBOARD.transform_values(&:second)).freeze
     DASHBOARD_CREATIONS = %w[create_card_grant create_check].freeze
     DASHBOARD_MONEY = %w[create_card_grant top_up_card_grant withdraw_card_grant create_check approve_check retry_reimbursement_payout reverse_reimbursement_payout send_real_time_ach send_wise_transfer send_paypal_transfer].freeze
     INTERNAL = %w[add_internal_comment update_internal_comment delete_internal_comment add_tag remove_tag].freeze
@@ -26,8 +51,8 @@ module AdminMcp
       impersonate_user change_user_email change_user_password reset_user_2fa issue_login_code bypass_sign_in
       grant_admin change_access_level promote_user create_api_token create_user_session
     ].freeze
-    MONEY_MOVEMENT = (%w[approve_ach_transfer create_disbursement approve_disbursement approve_reimbursement_report send_wire refund_donation] + DASHBOARD_MONEY).freeze
-    SUDO_ACTIONS = %w[approve_ach_transfer approve_disbursement approve_reimbursement_report send_wire update_transfer_limit create_check approve_check retry_reimbursement_payout send_real_time_ach].freeze
+    MONEY_MOVEMENT = (%w[approve_ach_transfer approve_wise_transfer create_disbursement approve_disbursement approve_reimbursement_report send_wire refund_donation] + DASHBOARD_MONEY).freeze
+    SUDO_ACTIONS = %w[approve_ach_transfer approve_disbursement approve_reimbursement_report send_wire update_transfer_limit create_check approve_check retry_reimbursement_payout send_real_time_ach approve_wise_transfer].freeze
     COMMENT_TARGETS = %w[Event AchTransfer Disbursement Ledger::Item CardGrant Reimbursement::Report User HcbCode].freeze
     TARGETS = {
       "add_internal_comment"          => COMMENT_TARGETS,
@@ -91,7 +116,7 @@ module AdminMcp
       "send_wise_transfer"            => %w[WiseTransfer],
       "send_paypal_transfer"          => %w[PaypalTransfer],
       "verify_workspace"              => %w[GSuite],
-    }.freeze
+    }.merge(ADDITIONAL_DASHBOARD.transform_values { |type,| Array(type) }).freeze
     PARAMETERS = {
       "add_internal_comment"        => %w[content],
       "update_internal_comment"     => %w[content],
@@ -118,12 +143,14 @@ module AdminMcp
       "create_check"                => %w[amount_cents memo payment_for payment_recipient_id],
       "send_wise_transfer"          => %w[amount_cents wise_id wise_recipient_id],
       "send_paypal_transfer"        => %w[confirmed_manually_sent],
-    }.freeze
+    }.merge(ADDITIONAL_DASHBOARD.transform_values { |_, _, parameters| parameters || [] }).freeze
     PARAMETER_TYPES = {
       "amount_cents" => "integer", "tag_id" => "integer or string", "unfreeze" => "boolean", "is_public" => "boolean", "max_accounts" => "integer",
       "event_id" => "integer or string", "source_event_id" => "integer or string", "destination_event_id" => "integer or string",
       "bypassed" => "boolean", "confirmed_manually_sent" => "boolean",
-      "payment_recipient_id" => "integer or string",
+      "payment_recipient_id" => "integer or string", "event_group_id" => "integer", "point_of_contact_id" => "integer", "party_id" => "integer",
+      "parent_id" => "integer or null", "wire_minimum_exempt" => "boolean", "custom_fee_cents" => "integer", "cash_withdrawal_enabled" => "boolean",
+      "sponsor_id" => "integer",
     }.freeze
     REVIEW_RULES = {
       "archive_organization" => :toggle_hidden?, "unarchive_organization" => :toggle_hidden?,
@@ -167,7 +194,8 @@ module AdminMcp
       reasons << "Money movement" if !high && MONEY_MOVEMENT.include?(action_name)
       reasons << "Organization creation" if action_name == "create_organization"
       reasons << "Card access change" if action_name.in?(%w[freeze_card_grant unfreeze_card_grant lock_user_cards unlock_user_cards lock_card unlock_card])
-      reasons << "Organization financial access change" if action_name == "unfreeze_organization" || parameters["unfreeze"]
+      reasons << "Organization financial access change" if action_name.in?(%w[freeze_organization unfreeze_organization]) || parameters["unfreeze"]
+      reasons << "Organization deletion" if action_name == "delete_demo_organization"
       reasons << "Rejection" if action_name.start_with?("reject_")
       reasons << "First time approving this action type" if user && !AuditLog.exists?(approved_by_user_id: user.id, action_name:)
       risk_level = if high
@@ -184,7 +212,7 @@ module AdminMcp
       types = TARGETS.fetch(action_name)
       return if types.empty? && type.blank? && id.blank?
 
-      type = "Contract" if action_name == "add_contract_comment" && type.to_s.start_with?("Contract::")
+      type = "Contract" if types.include?("Contract") && type.to_s.start_with?("Contract::")
       type = types.find { |name| [name, name.underscore.tr("/", "_")].include?(type) }
       raise ArgumentError, "Invalid target type" unless type
 
@@ -253,8 +281,29 @@ module AdminMcp
         raise Authz::Forbidden unless user.admin? && user.superadmin?
 
         checker.authorize!(transfer_limit(target), to: :update?) if user_session
+      when "resend_contract"
+        checker.authorize!(target.parties.find(parameters.fetch("party_id")), to: :resend?)
+      when "revoke_workspace"
+        checker.authorize!(GSuite::Revocation.new(g_suite_id: target.id), to: :create?)
+      when "bulk_verify_workspaces"
+        raise Authz::Forbidden unless user.admin?
+      when "create_invoice"
+        checker.authorize!(target, to: :create?, with: InvoicePolicy)
+      when "update_event_settings"
+        checker.authorize!(target, to: :change_admin_settings?)
+        raise Authz::Forbidden if parameters.key?("parent_id") && !Flipper.enabled?(:parent_event_assignment_2025_09_18, user)
+
+        if parameters.key?("wire_minimum_exempt")
+          checker.authorize!(target, to: :enable_feature?)
+          checker.authorize!(:staff, to: :toggle_any_feature_flag?)
+        end
+        checker.authorize!(target.fees.build, to: :create?) if parameters.key?("custom_fee_cents")
       else
         rule = REVIEW_RULES.fetch(action_name) { action_name == "approve_reimbursement_report" ? :admin_approve? : :"#{action_name.split('_').first}?" }
+        if action_name.in?(%w[add_event_to_group remove_event_from_group]) && !user.admin?
+          raise Authz::Forbidden
+        end
+
         checker.authorize!(target, to: rule)
         if action_name.in?(%w[approve_disbursement reject_disbursement]) && target.repayment_split_id?
           raise ArgumentError, "Review repayment splits on the HCB transfer dashboard"
@@ -264,6 +313,7 @@ module AdminMcp
 
     def execution_effect(action_name)
       case action_name
+      when "revoke_workspace" then "Schedules a revocation warning; it does not delete the Workspace immediately."
       when "send_paypal_transfer" then "Records a manually sent PayPal payment; HCB does not send it."
       when "send_wise_transfer" then "Records the actual amount and reference for a transfer sent in Wise; HCB does not send it."
       when "stop_check_payment" then "Requests a stop-payment on an issued check."
@@ -313,6 +363,7 @@ module AdminMcp
                 else [scope_record(target)]
                 end
       records << disbursement_for(target, parameters).event if action_name == "create_disbursement"
+      records << Event.find(parameters["parent_id"]) if action_name == "update_event_settings" && parameters["parent_id"]
       raise Authz::Forbidden if records.empty? || records.any? { |record| !record || !context.record_in_scope?(record) }
     end
 
@@ -435,12 +486,12 @@ module AdminMcp
         after["outcome"] = outcome if outcome
         after.merge!(provider_details) if provider_details
         log = AuditLog.create!(
-          connection:, user: connection.user, action_name:, target_type: result.class.name, target_id: result.id,
+          connection:, user: connection.user, action_name:, target_type: result&.class&.name, target_id: result&.id,
           before_state: before, after_state: after, needed_approval: approved_by.present?,
           reversible: classification == :internal_reversible && before != after,
           approved_by_user: approved_by, approval_item:, agent_reason:
         )
-        { id: result.id, audit_log_id: log.id, target_type: log.target_type, target_id: log.target_id, outcome: outcome || "executed" }.merge(provider_details || {})
+        { id: result&.id, audit_log_id: log.id, target_type: log.target_type, target_id: log.target_id, outcome: outcome || "executed" }.merge(provider_details || {})
       end
     end
 
@@ -497,7 +548,7 @@ module AdminMcp
     end
 
     def state(action_name, target, parameters)
-      return dashboard_state(action_name, target) if DASHBOARD_CREATIONS.include?(action_name) || DASHBOARD_RULES.key?(action_name)
+      return dashboard_state(action_name, target, parameters) if DASHBOARD_CREATIONS.include?(action_name) || DASHBOARD_RULES.key?(action_name)
 
       case target
       when Comment
@@ -670,7 +721,7 @@ module AdminMcp
         invite.run!
         return [invite.model]
       when "remove_user_from_organization"
-        cards = target.stripe_cards.where(card_grant_id: nil).reject(&:canceled?)
+        cards = target.stripe_cards.includes(:card_grant).reject { |card| card.canceled? || card.card_grant.present? }
         return [target, "deferred_external_provider"] if cards.any? && !provider_available?(Stripe.api_key)
 
         target.destroy!
@@ -784,14 +835,16 @@ module AdminMcp
       when "submit_check_deposit"
         raise ArgumentError, "Check deposit is not awaiting manual submission" unless target.manual_submission_required? && target.column_id.nil? && target.increase_id.nil?
 
+        column_id = parameters.fetch("column_id")
+        raise ArgumentError, "Invalid Column check ID" unless column_id.is_a?(String) && column_id.match?(/\A[a-z]+_[A-Za-z0-9]+\z/)
+
         column_key = Credentials.fetch(:COLUMN, ColumnService::ENVIRONMENT, :API_KEY)
         if DemoProvider.eligible?(target, column_key)
-          target.update!(column_id: "chk_adminmcpdemo#{target.id}", status: :submitted)
+          target.update!(column_id:, status: :submitted)
           return [target, nil, DemoProvider::SYNC]
         end
         return [target, "deferred_external_provider"] unless provider_available?(column_key)
 
-        column_id = parameters.fetch("column_id")
         ColumnService.get("/transfers/checks/#{column_id}")
         target.update!(column_id:, status: :submitted)
       when "refund_donation"
@@ -861,11 +914,44 @@ module AdminMcp
     end
 
     def dashboard_facts(action_name, target, parameters)
-      facts = dashboard_state(action_name, target).merge("record_version" => target.updated_at.iso8601(6))
+      if action_name == "bulk_verify_workspaces"
+        return { "record" => "All workspaces currently awaiting verification", "workspace_count" => GSuite.verifying.count }
+      end
+
+      facts = dashboard_state(action_name, target, parameters).merge("record_version" => target.updated_at&.iso8601(6))
       facts["source"] = target.is_a?(Event) ? target.name : target.try(:event)&.name
       facts["record"] = "#{target.class.name} ##{target.id}"
       facts["recipient"] = target.try(:recipient_name) || target.try(:name) || target.try(:user)&.name
       case action_name
+      when "create_invoice"
+        sponsor = target.sponsors.find(parameters.fetch("sponsor_id"))
+        date = Date.iso8601(parameters.fetch("due_date"))
+        raise ArgumentError, "Invoice due date must be in the future" unless date > Date.current
+
+        facts.merge!("recipient" => sponsor.name, "amount_cents" => positive_cents!(parameters), "sponsor_version" => sponsor.updated_at.iso8601(6))
+      when "update_event_settings"
+        raise ArgumentError, "Supply at least one setting" if parameters.empty?
+        if parameters.key?("plan") && Event::Plan.available_plans.none? { |plan| plan.name == parameters["plan"] }
+          raise ArgumentError, "Invalid organization plan"
+        end
+        if parameters.key?("wire_minimum_exempt") && ![true, false].include?(parameters["wire_minimum_exempt"])
+          raise ArgumentError, "Wire minimum exemption must be a boolean"
+        end
+
+        if parameters.key?("custom_fee_cents") || parameters.key?("custom_fee_memo")
+          amount = parameters["custom_fee_cents"]
+          memo = parameters["custom_fee_memo"]
+          raise ArgumentError, "Supply a positive fee in cents and a memo" unless amount.is_a?(Integer) && amount >= 100 && memo.is_a?(String) && memo.present?
+        end
+      when "update_card_controls"
+        raise ArgumentError, "Cash withdrawal control must be a boolean" unless [true, false].include?(parameters["cash_withdrawal_enabled"])
+      when "activate_event_application"
+        raise ArgumentError, "Invalid risk level" unless Event.risk_levels.key?(parameters["risk_level"])
+        raise ArgumentError, "Only an approved application with a signed contract can be activated" unless target.approved? && target.contract&.signed? && target.event.nil?
+      when "approve_wise_transfer"
+        facts["amount_cents"] = target.quoted_usd_amount_cents
+      when "revoke_workspace"
+        raise ArgumentError, "Revocation reason is required" if !parameters["reason"].is_a?(String) || parameters["reason"].blank?
       when "create_card_grant", "create_check", "top_up_card_grant", "withdraw_card_grant", "send_wise_transfer"
         facts["amount_cents"] = positive_cents!(parameters)
         facts["recipient"] = parameters["email"] || facts["recipient"]
@@ -882,6 +968,9 @@ module AdminMcp
       when "override_phone_verification", "send_paypal_transfer"
         key = action_name == "override_phone_verification" ? "bypassed" : "confirmed_manually_sent"
         raise ArgumentError, "#{key} must be a boolean" unless [true, false].include?(parameters[key])
+        if action_name == "send_paypal_transfer" && !parameters[key]
+          raise ArgumentError, "Confirm the PayPal payment before recording its approval"
+        end
 
         facts["record"] = "#{facts['record']} (#{key.humanize}: #{parameters[key]})"
         facts["amount_cents"] = target.amount_cents if action_name == "send_paypal_transfer"
@@ -894,11 +983,35 @@ module AdminMcp
       facts
     end
 
-    def dashboard_state(action_name, target)
-      return {} if target.is_a?(Event)
-
+    def dashboard_state(action_name, target, parameters = {})
       case action_name
-      when "create_card_grant", "activate_card_grant", "cancel_card_grant", "top_up_card_grant", "withdraw_card_grant"
+      when "bulk_verify_workspaces" then {}
+      when "create_invoice" then target.is_a?(Invoice) ? { "status" => target.status } : {}
+      when "add_event_to_group", "remove_event_from_group"
+        group = Event::Group.find(parameters.fetch("event_group_id"))
+        { "group" => group.name, "group_member" => group.memberships.exists?(event: target) }
+      when "update_event_settings"
+        target.attributes.slice(*parameters.keys).merge(
+          "plan" => target.plan&.type, "wire_minimum_exempt" => Flipper.enabled?(:exempt_from_wire_minimum, target),
+          "minimum_wire_amount_cents" => target.minimum_wire_amount_cents
+        )
+      when "update_card_controls"
+        { "card_status" => target.stripe_status, "cash_withdrawal_enabled" => target.cash_withdrawal_enabled? }
+      when "cancel_recurring_donation"
+        { "status" => target.stripe_status, "cancelled_at" => target.canceled_at&.iso8601 }
+      when "activate_event_application"
+        { "status" => target.aasm_state, "contract_status" => target.contract&.aasm_state, "organization_id" => target.event&.id }
+      when "freeze_organization" then { "financially_frozen" => target.financially_frozen? }
+      when "delete_demo_organization" then { "demo_mode" => target.demo_mode?, "deleted" => target.deleted? }
+      when "resend_contract"
+        party = target.parties.find(parameters.fetch("party_id"))
+        { "status" => target.aasm_state, "party_role" => party.role, "party_status" => party.aasm_state }
+      when "revoke_workspace" then { "status" => target.aasm_state, "revocation_status" => target.revocation&.aasm_state }
+      when "archive_invoice", "unarchive_invoice" then { "archived" => target.archived_at.present? }
+      when "cancel_invitation", "resend_invitation" then { "pending" => invitation_pending?(target), "cancelled" => target.cancelled? }
+      when "create_card_grant", "create_check"
+        target.is_a?(Event) ? {} : { "status" => target.try(:status) || target.aasm_state }
+      when "activate_card_grant", "cancel_card_grant", "top_up_card_grant", "withdraw_card_grant"
         { "status" => target.status, "amount_cents" => target.amount_cents, "card_id" => target.stripe_card_id, "card_status" => target.stripe_card&.stripe_status }
       when "cancel_card"
         { "card_status" => target.stripe_status, "grant_status" => target.card_grant&.status }
@@ -906,7 +1019,7 @@ module AdminMcp
         { "bypassed" => target.phone_number_verification_bypassed? }
       when "retry_reimbursement_payout", "reverse_reimbursement_payout"
         { "status" => target.aasm_state, "payout_status" => target.payout_holding&.reload&.aasm_state }
-      when "create_check", "approve_check", "stop_check_payment"
+      when "approve_check", "stop_check_payment"
         { "status" => target.aasm_state, "provider_status" => target.column_status }
       else
         { "status" => target.aasm_state }
@@ -916,6 +1029,98 @@ module AdminMcp
     def perform_dashboard!(action_name, target, parameters, actor, user_session:)
       column_key = Credentials.fetch(:COLUMN, ColumnService::ENVIRONMENT, :API_KEY)
       case action_name
+      when "bulk_verify_workspaces"
+        unless provider_available?(Credentials.fetch(:GVERIFY))
+          workspaces = GSuite.verifying.includes(:event).select { |workspace| DemoProvider.for_action?("verify_workspace", workspace) }
+          return [nil, "deferred_external_provider"] if workspaces.empty?
+
+          workspaces.each(&:mark_verified!)
+          return [nil, nil, DemoProvider::SYNC]
+        end
+
+        GSuite::VerifyAllJob.perform_later
+        return [nil, "queued"]
+      when "create_invoice"
+        sponsor = target.sponsors.find(parameters.fetch("sponsor_id"))
+        amount = positive_cents!(parameters)
+        due_date = Date.iso8601(parameters.fetch("due_date")).in_time_zone
+        item_description = parameters.fetch("item_description")
+        if DemoProvider.for_action?(action_name, target)
+          invoice = sponsor.invoices.create!(creator: actor, due_date:, item_description:, item_amount: amount, status: :open)
+          return [invoice, nil, DemoProvider::SYNC]
+        end
+        return [target, "deferred_external_provider"] unless provider_available?(Stripe.api_key)
+
+        invoice = InvoiceService::Create.new(
+          event_id: target.id, due_date:, item_description:, item_amount: Money.from_cents(amount, "USD").to_d,
+          current_user: actor, sponsor_id: sponsor.id, sponsor_name: sponsor.name, sponsor_email: sponsor.contact_email,
+          sponsor_address_line1: sponsor.address_line1, sponsor_address_line2: sponsor.address_line2,
+          sponsor_address_city: sponsor.address_city, sponsor_address_state: sponsor.address_state,
+          sponsor_address_postal_code: sponsor.address_postal_code, sponsor_address_country: sponsor.address_country
+        ).run
+        return [invoice]
+      when "freeze_organization" then target.update!(financially_frozen: true)
+      when "delete_demo_organization" then target.destroy!
+      when "update_event_settings"
+        target.update!(parameters.except("plan", "wire_minimum_exempt", "custom_fee_cents", "custom_fee_memo"))
+        target.plan.mark_inactive!(parameters["plan"]) if parameters.key?("plan") && target.plan.type != parameters["plan"]
+        if parameters.key?("wire_minimum_exempt")
+          if parameters["wire_minimum_exempt"]
+            Flipper.enable_actor(:exempt_from_wire_minimum, target)
+          else
+            Flipper.disable_actor(:exempt_from_wire_minimum, target)
+          end
+        end
+        if parameters.key?("custom_fee_cents")
+          target.fees.create!(memo: parameters.fetch("custom_fee_memo"), amount_cents_as_decimal: parameters.fetch("custom_fee_cents"),
+                              event_sponsorship_fee: target.revenue_fee, reason: :manual)
+        end
+      when "add_event_to_group", "remove_event_from_group"
+        group = Event::Group.find(parameters.fetch("event_group_id"))
+        if action_name == "add_event_to_group"
+          group.memberships.find_or_create_by!(event: target)
+        else
+          group.memberships.find_by!(event: target).destroy!
+        end
+      when "cancel_invitation", "resend_invitation"
+        raise ArgumentError, "Invitation is no longer pending" unless invitation_pending?(target)
+
+        if action_name == "cancel_invitation"
+          raise ActiveRecord::RecordInvalid, target unless target.cancel
+        else
+          target.deliver
+        end
+      when "cancel_ach_transfer", "reject_wise_transfer", "reject_paypal_transfer", "cancel_disbursement"
+        target.mark_rejected!
+      when "approve_wise_transfer"
+        ensure_dashboard_payable!(target)
+        ensure_dashboard_transfer_limit!(target, target.quoted_usd_amount_cents, actor)
+        target.mark_approved!
+      when "request_reimbursement_changes"
+        if parameters["content"].present?
+          target.comments.create!(content: parameters["content"], user: actor, action: :changes_requested)
+        end
+        target.mark_draft!
+      when "archive_invoice" then target.update!(archived_at: Time.current, archived_by: actor)
+      when "unarchive_invoice" then target.update!(archived_at: nil, archived_by: nil)
+      when "void_contract" then target.mark_voided!
+      when "activate_event_application" then target.activate_event!(risk_level: parameters.fetch("risk_level"), point_of_contact: actor)
+      when "cancel_recurring_donation"
+        raise ArgumentError, "Recurring donation is already canceled" if target.canceled?
+
+        if DemoProvider.for_action?(action_name, target)
+          target.update!(stripe_status: :canceled, canceled_at: Time.current)
+          return [target, nil, DemoProvider::SYNC]
+        end
+        return [target, "deferred_external_provider"] unless provider_available?(Stripe.api_key)
+
+        target.cancel!
+      when "update_card_controls" then target.update!(cash_withdrawal_enabled: parameters.fetch("cash_withdrawal_enabled"))
+      when "resend_contract" then target.parties.find(parameters.fetch("party_id")).notify
+      when "revoke_workspace"
+        raise ArgumentError, "Workspace already has a revocation" if target.revocation
+
+        target.create_revocation!(reason: :other, other_reason: parameters.fetch("reason"))
       when *DASHBOARD_CREATIONS
         record = dashboard_record(action_name, target, parameters, actor)
         record.save!
@@ -967,7 +1172,7 @@ module AdminMcp
         raise ArgumentError, "PayPal transfer is no longer pending" unless target.pending?
 
         demo = DemoProvider.eligible?(target, column_key)
-        raise ArgumentError, "Confirm the payment was manually sent in PayPal" unless parameters["confirmed_manually_sent"] || demo
+        raise ArgumentError, "Confirm the PayPal payment before recording its approval" unless parameters["confirmed_manually_sent"] == true
 
         ensure_dashboard_transfer_limit!(target, target.amount_cents, actor)
         target.mark_approved!
@@ -1024,7 +1229,7 @@ module AdminMcp
           method = report.payout_method
           raise ArgumentError, "A supported, active, non-Wise payout method is required" if !method || method.unsupported? || method.archived? || method.details.is_a?(LegalEntity::PayoutMethod::WiseTransfer)
 
-          holding.mark_settled!
+          holding.queue_retry!
           return [report, nil, DemoProvider::SYNC] if DemoProvider.eligible?(report, key)
         elsif DemoProvider.eligible?(report, key)
           DemoProvider.reverse_payout!(report, holding, actor:)
@@ -1044,6 +1249,10 @@ module AdminMcp
 
       entity = payment.legal_entity
       raise ArgumentError, "The payment recipient is not payable" if entity.tin_banned? || entity.archived? || !entity.payable?(requires_tax_form: payment.requires_tax_form)
+    end
+
+    def invitation_pending?(invite)
+      !invite.accepted? && !invite.rejected? && !invite.cancelled?
     end
 
     def ensure_dashboard_transfer_limit!(target, amount_cents, actor)

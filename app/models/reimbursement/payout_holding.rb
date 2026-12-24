@@ -69,6 +69,7 @@ module Reimbursement
 
     aasm do
       state :pending, initial: true
+      state :retry_queued
       state :in_transit
       state :settled
       state :sent
@@ -80,7 +81,11 @@ module Reimbursement
       end
 
       event :mark_settled do
-        transitions from: [:in_transit, :failed], to: :settled
+        transitions from: [:in_transit, :failed, :retry_queued], to: :settled
+      end
+
+      event :queue_retry do
+        transitions from: :failed, to: :retry_queued
       end
 
       event :mark_sent do

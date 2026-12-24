@@ -10,10 +10,32 @@ module AdminMcp
 
     module_function
 
+    def for_action?(name, target)
+      case name
+      when "freeze_card_grant", "unfreeze_card_grant", "cancel_card_grant"
+        card = target&.stripe_card
+        card.present? && !card.canceled? && eligible?(card, Stripe.api_key)
+      when "activate_card_grant", "lock_card", "unlock_card", "cancel_card", "refund_donation"
+        eligible?(target, Stripe.api_key)
+      when "create_invoice"
+        target&.slug == SOURCE_SLUG && placeholder?(Stripe.api_key) && local_environment?
+      when "cancel_recurring_donation"
+        eligible?(target, Stripe.api_key)
+      when "approve_workspace", "verify_workspace"
+        eligible?(target, Credentials.fetch(:GVERIFY))
+      when "bulk_verify_workspaces"
+        GSuite.verifying.includes(:event).any? { |workspace| for_action?("verify_workspace", workspace) }
+      when "send_wire", "submit_check_deposit", "approve_check", "stop_check_payment", "send_real_time_ach",
+           "retry_reimbursement_payout", "reverse_reimbursement_payout", "send_wise_transfer", "send_paypal_transfer"
+        eligible?(target, Credentials.fetch(:COLUMN, ColumnService::ENVIRONMENT, :API_KEY))
+      else false
+      end
+    end
+
     def eligible?(target, key)
       return false unless local_environment?
-      return false unless key.blank? || key.match?(/fake|placeholder|\.\.\./i)
-      return false unless target.event&.slug == SOURCE_SLUG
+      return false unless placeholder?(key)
+      return false unless target&.event&.slug == SOURCE_SLUG
 
       case target
       when StripeCard
@@ -42,12 +64,18 @@ module AdminMcp
           target.column_id.nil? && target.payment_attempt.nil? && !target.send_email_notification?
       when Donation
         target.stripe_payment_intent_id == "pi_admin_mcp_demo"
+      when RecurringDonation
+        target.stripe_subscription_id == "sub_admin_mcp_demo"
       when GSuite
         target.domain.in?(%w[admin-mcp-demo.example.org admin-mcp-demo-verify.example.org]) && target.remote_org_unit_id.nil?
       when CheckDeposit
         target.created_by&.email == DEMO_OWNER && target.amount_cents == 5425 && !target.front.attached? && !target.back.attached?
       else false
       end
+    end
+
+    def placeholder?(key)
+      key.blank? || key.match?(/fake|placeholder|\.\.\./i)
     end
 
     def local_environment?

@@ -147,6 +147,12 @@ namespace :admin_mcp do
       end
       sponsor_id = Sponsor.find_by(slug: "admin-mcp-demo-sponsor")&.id ||
                    Sponsor.insert_all!([{ name: "#{prefix} Sponsor", event_id: source.id, slug: "admin-mcp-demo-sponsor", contact_email: "sponsor@example.com" }]).rows.sole.sole
+      unless RecurringDonation.exists?(stripe_subscription_id: "sub_admin_mcp_demo")
+        RecurringDonation.insert_all!([{
+          event_id: source.id, name: "#{prefix} recurring donor", email: "recurring@example.com",
+          amount: 500, stripe_status: "active", stripe_subscription_id: "sub_admin_mcp_demo",
+        }])
+      end
       ["workshop sponsorship", "workshop reimbursement sponsorship"].each do |purpose|
         item_description = "#{prefix} #{purpose}"
         next if Invoice.exists?(sponsor_id:, item_description:)

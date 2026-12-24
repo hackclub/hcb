@@ -40,20 +40,140 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
   end
 
   def approve_dashboard_action(name, record, **parameters)
-    batch = request_actions([{ action_name: name, target_type: record.class.name, target_id: record.id, parameters: }], key: name)
+    batch = request_actions([{ action_name: name, target_type: record&.class&.name, target_id: record&.id, parameters: }], key: name)
     expect(batch.fetch("status")).to eq("pending")
     get admin_mcp_approval_path(batch.fetch("batch_id"))
     expect(response).to have_http_status(:ok)
+    review = response.body
     post approve_admin_mcp_approval_path(batch.fetch("batch_id"))
     item = AdminMcp::ApprovalBatch.find(batch.fetch("batch_id")).items.sole
     expect(item.status).to eq("succeeded"), "#{name}: #{item.error_message}"
     expect(item.result).to include("outcome" => "executed")
+    expect(review).to include("Local demo adapter") if item.result["provider_mode"] == "demo_adapter"
+    if name.in?(%w[retry_reimbursement_payout reverse_reimbursement_payout])
+      state = Nokogiri::HTML(review).at_css("section[aria-label='Current action state']").text
+      expect(state).to include("Payout status", "failed", "Payout amount cents", "$20.00")
+      expect(review).not_to include("Current amount: $0.00")
+    end
+    if name.in?(%w[cancel_card_grant stop_check_payment])
+      get admin_mcp_approval_path(batch.fetch("batch_id"))
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Executed", "Audit record")
+    end
     expect(AdminMcp::AuditLog.find(item.result.fetch("audit_log_id"))).to have_attributes(needed_approval: true, approved_by_user: user)
     item.result
   end
 
+  it "requires approval for additional organization, invoice, invitation, and Workspace actions" do
+    invite = create(:organizer_position_invite, event:)
+    allow(StripeService::Customer).to receive(:create).and_return(Stripe::Customer.construct_from(id: "cus_admin_mcp_test"))
+    invoice = create(:invoice, sponsor: create(:sponsor, event:))
+    group = Event::Group.create!(name: "Review cohort", user:)
+    workspace = GSuite.create!(event:, domain: "revoke.example.org")
+    sign_in(user)
+
+    approve_dashboard_action("add_event_to_group", event, event_group_id: group.id)
+    expect(group.events).to include(event)
+    approve_dashboard_action("remove_event_from_group", event, event_group_id: group.id)
+    expect(group.events.reload).not_to include(event)
+    approve_dashboard_action("update_event_settings", event, risk_level: "high")
+    expect(event.reload.risk_level).to eq("high")
+    approve_dashboard_action("freeze_organization", event)
+    expect(event.reload).to be_financially_frozen
+    expect { approve_dashboard_action("resend_invitation", invite) }.to have_enqueued_mail(OrganizerPositionInvitesMailer, :notify)
+    approve_dashboard_action("cancel_invitation", invite)
+    expect(invite.reload).to be_cancelled
+    approve_dashboard_action("archive_invoice", invoice)
+    expect(invoice.reload.archived_at).to be_present
+    approve_dashboard_action("unarchive_invoice", invoice)
+    expect(invoice.reload.archived_at).to be_nil
+    approve_dashboard_action("revoke_workspace", workspace, reason: "Domain no longer managed")
+    expect(workspace.reload.revocation).to be_pending
+  end
+
+  it "creates a demo invoice and verifies demo workspaces without contacting providers" do
+    source = demo_source
+    source.plan.mark_inactive!(Event::Plan::Internal.sti_name)
+    sponsor_id = Sponsor.insert_all!([{ event_id: source.id, name: "Demo Sponsor", contact_email: "sponsor@example.com", slug: "admin-mcp-demo-sponsor" }]).rows.sole.sole
+    workspace = GSuite.create!(event: source, domain: "admin-mcp-demo-verify.example.org", aasm_state: "verifying")
+    attributes = {
+      event_id: source.id, name: "Demo recurring donor", email: "recurring@example.com",
+      amount: 500, stripe_status: "active", stripe_subscription_id: "sub_admin_mcp_demo",
+    }
+    subscription_id = RecurringDonation.insert_all!([attributes]).rows.sole.sole
+    subscription = RecurringDonation.find(subscription_id)
+    sign_in(user)
+    expect(StripeService::Invoice).not_to receive(:create)
+    expect(StripeService::Subscription).not_to receive(:cancel)
+
+    invoice = approve_dashboard_action("create_invoice", source, sponsor_id:, amount_cents: 1200, item_description: "Workshop supplies", due_date: Date.tomorrow.iso8601)
+    expect(Invoice.find(invoice.fetch("id"))).to have_attributes(item_amount: 1200, status: "open")
+    approve_dashboard_action("bulk_verify_workspaces", nil)
+    expect(workspace.reload).to be_verified
+    approve_dashboard_action("cancel_recurring_donation", subscription)
+    expect(subscription.reload).to be_canceled
+  end
+
   def demo_source
     create(:event, :with_positive_balance, slug: "admin-mcp-demo-supply-lab")
+  end
+
+  it "resends and voids contracts, activates signed applications, and deletes only demo organizations" do
+    allow(User).to receive(:system_user).and_return(user)
+    application = create(:event_application, aasm_state: "approved", description: "A local workshop")
+    contract = Contract::FiscalSponsorship.create!(contractable: application, include_videos: false)
+    party = contract.parties.create!(user: application.user, role: :signee)
+    demo = create(:event, demo_mode: true)
+    sign_in(user)
+
+    expect { approve_dashboard_action("resend_contract", contract, party_id: party.id) }.to have_enqueued_mail(Contract::PartyMailer, :notify)
+    approve_dashboard_action("void_contract", contract)
+    expect(contract.reload).to be_voided
+
+    agreement = Contract::FiscalSponsorship.create!(contractable: application, include_videos: false)
+    agreement.parties.create!(user: application.user, role: :signee)
+    agreement.update_column(:aasm_state, "signed")
+    allow_any_instance_of(Contract::Party).to receive(:sync_with_docuseal)
+    allow_any_instance_of(Contract::FiscalSponsorship).to receive(:create_document!)
+    allow(ApplicationsTable).to receive(:all).and_return([])
+    approve_dashboard_action("activate_event_application", application, risk_level: "zero")
+    expect(application.reload.event).to have_attributes(description: "A local workshop", point_of_contact: user)
+
+    approve_dashboard_action("delete_demo_organization", demo)
+    expect(Event.with_deleted.find(demo.id)).to be_deleted
+    tool("request_actions", actions: [{ action_name: "delete_demo_organization", target_type: "Event", target_id: event.id }],
+                            idempotency_key: "not-demo", reason: "Review")
+    expect(response.parsed_body.dig("result", "isError")).to be(true)
+    expect(event.reload).not_to be_deleted
+  end
+
+  it "cancels pending transfers and requests reimbursement changes after approval" do
+    source = demo_source
+    create(:governance_admin_transfer_limit, user:, amount_cents: 100_000)
+    ach = create(:ach_transfer, event: source, creator: user)
+    disbursement = create(:disbursement, source_event: source, aasm_state: "reviewing")
+    report = create(:reimbursement_report, event: source, aasm_state: :submitted)
+    attributes = { event_id: source.id, user_id: user.id, recipient_name: "Demo vendor", recipient_email: "payments@example.com", amount_cents: 2000 }
+    wise = WiseTransfer.find(WiseTransfer.insert_all!([attributes.merge(ledger_id: source.ledger.id, currency: "GBP",
+                                                                        aasm_state: "pending", quoted_usd_amount_cents: 2500, recipient_country: "GB", payment_for: "Admin MCP Demo Wise")]).rows.sole.sole)
+    wise.create_canonical_pending_transaction!(event: source, amount_cents: -2500, memo: "Demo Wise", date: Date.current)
+    paypal = PaypalTransfer.find(PaypalTransfer.insert_all!([attributes.merge(payment_for: "Admin MCP Demo PayPal", memo: "Synthetic manual payout", aasm_state: "pending")]).rows.sole.sole)
+    paypal.create_canonical_pending_transaction!(event: source, amount_cents: -2000, memo: "Demo PayPal", date: Date.current)
+    sign_in(user)
+
+    approve_dashboard_action("cancel_ach_transfer", ach)
+    expect(ach.reload).to be_rejected
+    approve_dashboard_action("cancel_disbursement", disbursement)
+    expect(disbursement.reload).to be_rejected
+    approve_dashboard_action("approve_wise_transfer", wise)
+    expect(wise.reload).to be_approved
+    approve_dashboard_action("reject_wise_transfer", wise)
+    expect(wise.reload).to be_rejected
+    approve_dashboard_action("reject_paypal_transfer", paypal)
+    expect(paypal.reload).to be_rejected
+    approve_dashboard_action("request_reimbursement_changes", report, content: "Please attach the receipt")
+    expect(report.reload).to be_draft
+    expect(report.comments.sole).to be_changes_requested
   end
 
   it "advertises each final dashboard action and its approval parameter contract" do
@@ -69,6 +189,14 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
       approve_check: "none", stop_check_payment: "none", retry_reimbursement_payout: "none", reverse_reimbursement_payout: "none",
       send_real_time_ach: "none", send_wise_transfer: "amount_cents: integer, wise_id: string, wise_recipient_id: string",
       send_paypal_transfer: "confirmed_manually_sent: boolean", verify_workspace: "none",
+      freeze_organization: "none", delete_demo_organization: "none", update_event_settings: "plan: string, country: string",
+      add_event_to_group: "event_group_id: integer", remove_event_from_group: "event_group_id: integer",
+      cancel_invitation: "none", resend_invitation: "none", cancel_ach_transfer: "none", approve_wise_transfer: "none",
+      reject_wise_transfer: "none", reject_paypal_transfer: "none", cancel_disbursement: "none",
+      request_reimbursement_changes: "content: string", archive_invoice: "none", unarchive_invoice: "none",
+      void_contract: "none", resend_contract: "party_id: integer", revoke_workspace: "reason: string",
+      activate_event_application: "risk_level: string", cancel_recurring_donation: "none",
+      update_card_controls: "cash_withdrawal_enabled: boolean", bulk_verify_workspaces: "none", create_invoice: "sponsor_id: integer",
     }
     contracts.each do |name, contract|
       expect(properties.dig("action_name", "enum")).to include(name.to_s)
@@ -106,6 +234,8 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
       stripe_exp_month: "12", stripe_exp_year: "2099", last4: "0000",
     }
     card = StripeCard.find(StripeCard.insert_all!([attributes]).rows.sole.sole)
+    approve_dashboard_action("update_card_controls", card, cash_withdrawal_enabled: true)
+    expect(card.reload).to be_cash_withdrawal_enabled
     expect(approve_dashboard_action("cancel_card", card)).to include("provider_mode" => "demo_adapter")
     expect(card.reload).to be_canceled
   end
@@ -147,9 +277,9 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     expect(GSuiteService::Verify).not_to receive(:new)
 
     expect(approve_dashboard_action("retry_reimbursement_payout", retry_report)).to include("provider_mode" => "demo_adapter")
-    expect(holdings.first.reload).to be_settled
+    expect(holdings.first.reload).to be_retry_queued
     Reimbursement::PayoutHoldingService::Nightly.new.run
-    expect(holdings.first.reload).to be_settled
+    expect(holdings.first.reload).to be_retry_queued
     expect(approve_dashboard_action("reverse_reimbursement_payout", reverse_report)).to include("provider_mode" => "demo_adapter")
     expect(reverse_report.reload).to be_reversed
     expect(holdings.last.reload).to be_reversed
@@ -171,7 +301,7 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
                                     wise_recipient_id: "00000000-0000-0000-0000-000000000001")).to include("provider_mode" => "demo_adapter")
     expect(wise.reload).to be_sent
     expect(wise.canonical_pending_transaction.reload.amount_cents).to eq(-2550)
-    expect(approve_dashboard_action("send_paypal_transfer", paypal, confirmed_manually_sent: false)).to include("provider_mode" => "demo_adapter")
+    expect(approve_dashboard_action("send_paypal_transfer", paypal, confirmed_manually_sent: true)).to include("provider_mode" => "demo_adapter")
     expect(paypal.reload).to be_approved
   end
 
@@ -183,10 +313,8 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     paypal = PaypalTransfer.find(PaypalTransfer.insert_all!([attributes]).rows.sole.sole)
     sign_in(user)
     action = { action_name: "send_paypal_transfer", target_type: "PaypalTransfer", target_id: paypal.id, parameters: { confirmed_manually_sent: false } }
-    batch = request_actions([action])
-    post approve_admin_mcp_approval_path(batch.fetch("batch_id"))
-    item = AdminMcp::ApprovalBatch.find(batch.fetch("batch_id")).items.sole
-    expect(item).to have_attributes(status: "failed", error_message: "Confirm the payment was manually sent in PayPal")
+    tool("request_actions", actions: [action], idempotency_key: "paypal", reason: "Review")
+    expect(response.parsed_body.dig("result", "isError")).to be(true)
     expect(paypal.reload).to be_pending
   end
 
@@ -268,6 +396,34 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     expect(response).to redirect_to(admin_mcp_settings_path)
     expect(event.comments).to be_empty
     expect(audit.reload).to have_attributes(undone_by_user: user, undone_at: be_present)
+  end
+
+  it "refuses conflicting action payloads for an existing idempotency key" do
+    result = request_actions([comment_action])
+    expect(request_actions([comment_action])).to eq(result)
+
+    tool("request_actions", actions: [comment_action("Different content")], idempotency_key: "review", reason: "Reconcile the ledger")
+    error = response.parsed_body.fetch("result")
+    expect(error).to include("isError" => true)
+    expect(JSON.parse(error.fetch("content").sole.fetch("text"))).to include("error" => "idempotency_conflict")
+    expect(event.comments.sole.content).to eq("Verified against the ledger")
+  end
+
+  it "rejects an approval without an authenticity token before executing it" do
+    original = AdminMcp::ApprovalsController.allow_forgery_protection
+    connection.update!(action_permissions: { "add_internal_comment" => "require_approval" })
+    result = request_actions([comment_action])
+    batch = connection.approval_batches.find(result.fetch("batch_id"))
+    sign_in(user)
+    AdminMcp::ApprovalsController.allow_forgery_protection = true
+
+    expect do
+      post approve_admin_mcp_approval_path(batch)
+    end.not_to(change { event.comments.count })
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(batch.reload).to be_pending
+  ensure
+    AdminMcp::ApprovalsController.allow_forgery_protection = original
   end
 
   it "lets owners tighten policies, never loosen them, and rejects prohibited actions" do
@@ -438,6 +594,9 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     page = Nokogiri::HTML(response.body).at_css("#action-0")
     expect(page.at_css("a[href='#{event_team_path(event)}']").text).to eq(position.user.name)
     expect(page.text).to include("Member", "Balance:")
+    post approve_admin_mcp_approval_path(result.fetch("batch_id"))
+    expect(connection.approval_batches.find(result.fetch("batch_id")).items.sole).to be_succeeded
+    expect(OrganizerPosition.with_deleted.find(position.id)).to be_deleted
   end
 
   it "shows the effect of freezing and unfreezing a grant's issued card" do
@@ -618,6 +777,7 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
       expect(changed_record.reload.public_send(predicate)).to be(true)
     end
     expect(transaction.fee.reload.reason).to eq("donation_refunded")
+    expect(deposit.reload.column_id).to eq("chk_example")
   end
 
   it "changes account lock and Workspace settings only after approval" do

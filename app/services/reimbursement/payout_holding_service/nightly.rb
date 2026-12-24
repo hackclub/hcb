@@ -5,10 +5,12 @@ module Reimbursement
     class Nightly
       def run
         clearinghouse = Event.find_by(id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING)
-        Reimbursement::PayoutHolding.settled.find_each(batch_size: 100) do |payout_holding|
+        Reimbursement::PayoutHolding.where(aasm_state: %w[settled retry_queued]).find_each(batch_size: 100) do |payout_holding|
           payout_holding.with_lock do
-            next unless payout_holding.settled?
-            next if AdminMcp::DemoProvider.synthetic_payout?(payout_holding.report)
+            next unless payout_holding.settled? || payout_holding.retry_queued?
+            next if AdminMcp::DemoProvider.eligible?(payout_holding.report, Credentials.fetch(:COLUMN, ColumnService::ENVIRONMENT, :API_KEY))
+
+            payout_holding.mark_settled! if payout_holding.retry_queued?
 
             payout_method = payout_holding.report.payout_method&.details
 

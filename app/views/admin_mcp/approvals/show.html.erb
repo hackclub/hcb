@@ -48,10 +48,14 @@
           <p>Current details have changed: <strong><%= current_summary %></strong></p>
         <% end %>
         <p>Status: <%= item.status.humanize %></p>
-        <% if entry[:funding_step] %>
+        <% if entry[:demo] %>
+          <p><strong>Local demo adapter:</strong> This approval updates local demo state without contacting an external provider.</p>
+        <% elsif entry[:funding_step] %>
           <p><strong>Execution effect:</strong> Creates and unfreezes the new organization so step <%= entry[:funding_step] %> can fund it</p>
         <% elsif item.action_name == "create_organization" && requested["unfreeze"] %>
           <p><strong>Execution effect:</strong> Creates and unfreezes the new organization</p>
+        <% elsif item.action_name == "create_organization" %>
+          <p><strong>Execution effect:</strong> Creates a private, financially frozen organization.</p>
         <% elsif (effect = AdminMcp::ActionRegistry.execution_effect(item.action_name)) %>
           <p><strong>Execution effect:</strong> <%= effect %></p>
         <% end %>
@@ -71,6 +75,21 @@
         <% elsif item.result["outcome"] == "deferred_external_provider" %>
           <p>Recorded in this environment; no external provider operation was performed.</p>
         <% end %>
+        <% if item.result["outcome"] == "executed" %>
+          <p>Executed · Audit record #<%= item.result["audit_log_id"] %></p>
+        <% elsif item.result["outcome"] == "queued" %>
+          <p>Queued · Audit record #<%= item.result["audit_log_id"] %></p>
+        <% end %>
+        <% if entry[:action_state].present? %>
+          <section aria-label="Current action state">
+            <dl>
+              <% entry[:action_state].each do |field, value| %>
+                <dt><%= field == "amount_cents" && item.action_name == "update_transfer_limit" ? "Current transfer limit" : field.humanize %></dt>
+                <dd><%= field.end_with?("_cents") && !value.nil? ? Money.from_cents(value, live&.fetch(:currency, nil) || "USD").format(with_currency: true) : (value.nil? ? "Not set" : value.to_s) %></dd>
+              <% end %>
+            </dl>
+          </section>
+        <% end %>
         <% if item.action_name == "update_event_public_message" %>
           <dl>
             <dt>Current public message (untrusted)</dt>
@@ -84,7 +103,7 @@
             <summary>Requested parameters (untrusted)</summary>
             <dl>
               <% requested.each do |field, value| %>
-                <dt><%= field.humanize %></dt>
+                <dt><%= entry[:demo] && field == "confirmed_manually_sent" ? "Simulate manual PayPal confirmation" : field.humanize %></dt>
                 <dd><%= Array(value).join(", ") %></dd>
               <% end %>
             </dl>

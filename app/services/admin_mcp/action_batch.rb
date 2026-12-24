@@ -2,6 +2,8 @@
 
 module AdminMcp
   module ActionBatch
+    class IdempotencyConflict < ArgumentError; end
+
     RISK_RANK = { "routine" => 0, "elevated" => 1, "high" => 2 }.freeze
     STEP_REFERENCE = /\A\$step\.(0|[1-9]\d*)\.(id|target_id)\z/
 
@@ -12,12 +14,15 @@ module AdminMcp
         raise Authz::Forbidden
       end
 
+      fingerprint = Digest::SHA256.hexdigest(canonical_request({ actions:, reason: }.deep_stringify_keys).to_json)
       connection.with_lock do
         raise Authz::Forbidden if connection.revoked_at?
 
         existing = connection.approval_batches.find_by(idempotency_key:)
         if existing
-          raise ArgumentError, "Idempotency key already used" unless existing.action?
+          unless existing.action? && existing.items.find_by(position: 0)&.parameters&.fetch("request_fingerprint", nil) == fingerprint
+            raise IdempotencyConflict, "Idempotency key already used for another request"
+          end
 
           return existing
         end
@@ -28,11 +33,20 @@ module AdminMcp
 
         needs_approval = actions.each_with_index.map { |action, position| build_item!(batch, context, action, position) }.include?("require_approval")
         prepare_funding_plans!(batch, context)
+        batch.items.first.parameters["request_fingerprint"] = fingerprint
         batch.risk_level = batch.items.map(&:risk_level).max_by { |risk| RISK_RANK.fetch(risk) }
         batch.risk_reasons = batch.items.flat_map(&:risk_reasons).uniq
         batch.save!
         execute_items!(batch, actor: context.effective_user) unless needs_approval
         batch
+      end
+    end
+
+    def canonical_request(value)
+      case value
+      when Hash then value.sort.to_h.transform_values { |entry| canonical_request(entry) }
+      when Array then value.map { |entry| canonical_request(entry) }
+      else value
       end
     end
 
@@ -100,7 +114,7 @@ module AdminMcp
     end
 
     def requested_parameters(item)
-      item.parameters.except("reviewed_facts", "step_references", "pending_reason")
+      item.parameters.except("reviewed_facts", "step_references", "pending_reason", "request_fingerprint")
     end
 
     def prepare_funding_plans!(batch, context)
