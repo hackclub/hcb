@@ -38,6 +38,17 @@ RSpec.describe CardGrantsController do
       expect(response.body).not_to include("Billing address")
     end
 
+    it "shows the name that will be on the card before it's activated" do
+      card_grant = create(:card_grant, event:)
+      card_grant.update!(stripe_card: nil)
+      card_grant.user.update!(full_name: "Dead Name", card_name: "Fiona H")
+      create_session(card_grant.user, verified: true)
+
+      get(:show, params: { id: card_grant.hashid })
+
+      expect(response.parsed_body.text.squish).to include("The name on this card will be Fiona H. It can't be changed after your first card is issued, so edit it now if it's not right.")
+    end
+
     it "shows an organizer the masked card but not the grantee's billing address or PIN" do
       organizer = create(:user)
       card_grant = create(:card_grant, event:, merchant_lock: ["abc123"])

@@ -133,6 +133,86 @@ RSpec.describe UsersController do
     end
   end
 
+  describe "the name on cards" do
+    render_views
+
+    let(:user) { create(:user, full_name: "Fiona Hackworth", preferred_name: "Fi Hacks", phone_number: "+18556254225") }
+
+    def preview
+      response.parsed_body.at_css("[data-card-name-target=preview]")
+    end
+
+    it "is previewed with a way to change it" do
+      create_session(user, verified: true)
+
+      get(:edit, params: { id: user.id })
+
+      expect(preview.text.squish).to eq("Your name will appear as Fi Hacks on cards.")
+      expect(preview["hidden"]).to be_nil
+      expect(response.parsed_body.at_css("#card_name_editor")["hidden"]).not_to be_nil
+      expect(response.parsed_body.at_css("#card_name_editor").text).to include("until your first card is issued")
+      expect(response.parsed_body.at_css("input[name='user[card_name]']")["placeholder"]).to eq("Fi Hacks")
+    end
+
+    it "is asked for while setting up an account" do
+      new_user = create(:user, full_name: nil)
+      create_session(new_user, verified: true)
+
+      get(:edit, params: { id: new_user.id })
+
+      expect(preview["hidden"]).not_to be_nil
+      expect(response.parsed_body.at_css("[data-card-name-target=problem]").text).to eq(User::CardName::PROBLEMS[:blank])
+
+      patch(:update, params: { id: new_user.id, user: { full_name: "Dead Name", card_name: "Fiona H" } })
+
+      expect(new_user.reload).to have_attributes(full_name: "Dead Name", card_name: "Fiona H")
+    end
+
+    it "can be set and cleared" do
+      create_session(user, verified: true)
+
+      patch(:update, params: { id: user.id, user: { card_name: "Fiona H" } })
+      expect(user.reload.name_on_cards).to eq("Fiona H")
+
+      patch(:update, params: { id: user.id, user: { card_name: "" } })
+      expect(user.reload.name_on_cards).to eq("Fi Hacks")
+    end
+
+    it "keeps the editor open with an error when it can't be printed" do
+      create_session(user, verified: true)
+
+      patch(:update, params: { id: user.id, user: { card_name: "Demon Slayer 69" } })
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body.at_css(".error-card").text).to include(User::CardName::PROBLEMS[:characters])
+      expect(response.parsed_body.at_css("#card_name_editor")["hidden"]).to be_nil
+      expect(user.reload.card_name).to be_nil
+    end
+
+    it "is final once a card has been issued" do
+      create(:stripe_cardholder, user:, stripe_name: "Original Name")
+      create_session(user, verified: true)
+
+      get(:edit, params: { id: user.id })
+
+      expect(response.parsed_body.text.squish).to include("Your name appears as Original Name on cards. This was set when your first card was issued and can't be changed.")
+      expect(response.parsed_body.at_css("input[name='user[card_name]']")).to be_nil
+
+      patch(:update, params: { id: user.id, user: { card_name: "New Name" } })
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(user.reload.card_name).to be_nil
+    end
+
+    it "can't be changed by someone else" do
+      create_session(create(:user), verified: true)
+
+      patch(:update, params: { id: user.id, user: { card_name: "Hacked" } })
+
+      expect(user.reload.card_name).to be_nil
+    end
+  end
+
   describe "#edit phone number label" do
     render_views
 

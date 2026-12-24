@@ -116,14 +116,68 @@ RSpec.describe User, type: :model do
     end
   end
 
-  describe "#safe_name" do
-    context "when initial name is really long" do
-      it "returns safe_name max of 24 chars" do
-        user = create(:user, full_name: "Thisisareallyreallylongfirstnamethatembursewillnotlike Last")
+  describe "#card_name" do
+    let(:user) { create(:user, full_name: "Fiona Hackworth", preferred_name: "Demon Slayer") }
 
-        expect(user.safe_name).to eql("Thisisareallyreallylo L")
-        expect(user.safe_name.length).to eql(23)
+    it "follows the preferred name until one is chosen" do
+      expect(user.name_on_cards).to eq("Demon Slayer")
+
+      user.update!(preferred_name: "Fi Hacks")
+      expect(user.name_on_cards).to eq("Fi Hacks")
+
+      user.update!(card_name: "Fiona H")
+      expect(user.name_on_cards).to eq("Fiona H")
+
+      user.update!(preferred_name: "Someone Else")
+      expect(user.name_on_cards).to eq("Fiona H")
+    end
+
+    it "is tidied up, and cleared when blank" do
+      user.update!(card_name: "  Fiona   O\u2019Hack ")
+      expect(user.card_name).to eq("Fiona O'Hack")
+
+      user.update!(card_name: "  ")
+      expect(user.card_name).to be_nil
+      expect(user.name_on_cards).to eq("Demon Slayer")
+    end
+
+    it "must be printable" do
+      { "F" * 25 => :too_long, "Fiona 69" => :characters, "小明" => :non_latin }.each do |card_name, problem|
+        user.card_name = card_name
+
+        expect(user).not_to be_valid
+        expect(user.errors.full_messages).to eq([User::CardName::PROBLEMS.fetch(problem)])
       end
+
+      user.card_name = "F" * 24
+      expect(user).to be_valid
+    end
+
+    context "after the first card is issued" do
+      before do
+        user.update!(card_name: "Fiona H")
+        create(:stripe_cardholder, user:, stripe_name: "Fiona H")
+        user.reload
+      end
+
+      it "can't be changed or cleared" do
+        expect(user.card_name_finalized?).to be(true)
+        expect(user.update(card_name: "Other Name")).to be(false)
+        expect(user.errors.full_messages).to eq(["The name on your cards can't be changed after your first card is issued."])
+        expect(user.reload.update(card_name: "")).to be(false)
+        expect(user.reload.card_name).to eq("Fiona H")
+      end
+
+      it "doesn't get in the way of other changes" do
+        expect(user.update(card_name: "Fiona H", preferred_name: "New Name")).to be(true)
+        expect(user.name_on_cards).to eq("Fiona H")
+      end
+    end
+
+    it "shows what's really on the cards of someone issued one before they could choose" do
+      create(:stripe_cardholder, user:, stripe_name: "Old Name")
+
+      expect(user.reload.name_on_cards).to eq("Old Name")
     end
   end
 

@@ -110,6 +110,26 @@ RSpec.describe "Event::ApplicationsController", type: :request do
     end
   end
 
+  describe "the applicant's name on cards" do
+    it "is previewed and can be changed along with their name" do
+      application = create(:event_application, user: create(:user, full_name: "Dead Name"))
+
+      [application.user, create(:user, :make_admin)].each do |user|
+        session = create(:user_session, user:, verified: true, expiration_at: 1.hour.from_now)
+        allow_any_instance_of(SessionsHelper).to receive(:find_current_session).and_return(session)
+
+        get user.admin? ? edit_application_path(application) : personal_info_application_path(application)
+
+        expect(response.parsed_body.at_css("[data-card-name-target=preview]").text.squish).to eq("#{user.admin? ? "Their" : "Your"} name will appear as Dead Name on cards.")
+        expect(response.parsed_body.at_css("input[name='event_application[card_name]']")).to be_present
+      end
+
+      patch application_path(application), params: { event_application: { preferred_name: "Fiona Hackworth", card_name: "Fiona H" } }
+
+      expect(application.user.reload).to have_attributes(preferred_name: "Fiona Hackworth", card_name: "Fiona H")
+    end
+  end
+
   describe "budget labels" do
     it "points at the budget and committed amount inputs on the project info and edit pages" do
       application = create(:event_application, teen_led: false)

@@ -68,15 +68,63 @@ RSpec.describe StripeCardholderService::Create do
       expect(StripeCardholder.where(user:)).to be_empty
     end
 
-    it "blames the legal name when a long preferred name makes Stripe use the legal name instead" do
+    it "blames the legal name when there's no preferred name" do
       user = create(:user, phone_number: "+18556254225")
-      # A preferred name over 24 characters makes safe_name fall back to the legal name.
-      user.update_columns(phone_number_verified: true, preferred_name: "Alexandria Montgomery-Smith", full_name: "李 Smith")
+      user.update_columns(phone_number_verified: true, full_name: "李 Smith")
 
       expect(StripeService::Issuing::Cardholder).not_to receive(:create)
 
       expect { described_class.new(current_user: user, ip_address:, event_id: event.id).run }
         .to raise_error(Errors::StripeInvalidNameError, /legal name has non-Latin characters \(李\)/)
+    end
+
+    it "raises before reaching Stripe when the name has characters Stripe won't print" do
+      user = create(:user, phone_number: "+18556254225")
+      user.update_columns(phone_number_verified: true, preferred_name: "Demon Slayer 69")
+
+      expect(StripeService::Issuing::Cardholder).not_to receive(:create)
+
+      expect { described_class.new(current_user: user, ip_address:, event_id: event.id).run }
+        .to raise_error(Errors::StripeInvalidNameError, /preferred name can't be used on cards/)
+      expect(StripeCardholder.where(user:)).to be_empty
+    end
+
+    describe "the name sent to Stripe" do
+      let(:user) do
+        create(:user, phone_number: "+18556254225", full_name: "Dead Name").tap { |user| user.update_column(:phone_number_verified, true) }
+      end
+
+      def expect_name_sent(name)
+        allow(StripeService::Issuing::Cardholder).to receive(:update)
+        expect(StripeService::Issuing::Cardholder).to receive(:create)
+          .with(hash_including(name:, individual: hash_including(first_name: "Dead", last_name: "Name")))
+          .and_return(double(id: "ich_123"))
+
+        cardholder = described_class.new(current_user: user, ip_address:, event_id: event.id).run
+
+        expect(cardholder.stripe_name).to eq(name)
+        expect(user.reload.name_on_cards).to eq(name)
+        expect(user.card_name_finalized?).to be(true)
+      end
+
+      it "is the card name when there is one" do
+        user.update!(preferred_name: "Demon Slayer", card_name: "Fiona H")
+        expect_name_sent("Fiona H")
+      end
+
+      it "is the preferred name otherwise" do
+        user.update!(preferred_name: "Fiona Hackworth")
+        expect_name_sent("Fiona Hackworth")
+      end
+
+      it "is never the legal name when the preferred name is too long" do
+        user.update!(preferred_name: "Alexandria Montgomery-Smith")
+        expect_name_sent("Alexandria M")
+      end
+
+      it "is the legal name without a preferred one" do
+        expect_name_sent("Dead Name")
+      end
     end
   end
 end

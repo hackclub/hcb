@@ -29,6 +29,38 @@ RSpec.describe StripeCardsController do
       .map { |el| el.text.squish }
   end
 
+  describe "#new" do
+    let(:user) { create(:user, full_name: "Fiona Hackworth") }
+    let(:event) { create(:event) }
+
+    before do
+      create(:organizer_position, user:, event:)
+      create_session(user, verified: true)
+    end
+
+    def page_text
+      get(:new, params: { event_id: event.slug })
+      response.parsed_body.text.squish
+    end
+
+    it "shows the name that will be on the first card, and that it's final" do
+      expect(page_text).to include("The name on this card will be Fiona Hackworth. It can't be changed after your first card is issued")
+    end
+
+    it "asks for another name when theirs can't be printed" do
+      user.update_columns(preferred_name: "Demon Slayer 69")
+
+      expect(page_text).to include("#{User::CardName::PROBLEMS[:characters]} Choose the name on your cards before continuing.")
+    end
+
+    it "only shows the name after the first card" do
+      create(:stripe_cardholder, user:, stripe_name: "Original Name")
+
+      expect(page_text).to include("The name on this card will be Original Name.")
+      expect(page_text).not_to include("It can't be changed after")
+    end
+  end
+
   describe "#show" do
     it "renders a stripe card" do
       setup_context => { card:, user: }
