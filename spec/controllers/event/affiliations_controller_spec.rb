@@ -6,8 +6,8 @@ RSpec.describe Event::AffiliationsController do
   include SessionSupport
 
   describe "#create" do
-    let(:user) { create(:user) }
-    let(:application) { create(:event_application, user:) }
+    let_it_be(:user) { create(:user) }
+    let_it_be(:application) { create(:event_application, user:) }
 
     before do
       create_session(user, verified: true)

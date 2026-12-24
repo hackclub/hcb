@@ -5,7 +5,7 @@ require "rails_helper"
 RSpec.describe ReceiptablePolicy, type: :policy do
   describe "#upload?" do
     context "when the record is a Ledger::Item" do
-      let(:ledger_item) { create(:ledger_item, :with_primary_ledger) }
+      let_it_be(:ledger_item) { create(:ledger_item, :with_primary_ledger) }
       let(:event) { ledger_item.primary_ledger.event }
 
       it "authorizes a member of the item's primary ledger event" do
@@ -56,7 +56,12 @@ RSpec.describe ReceiptablePolicy, type: :policy do
     context "when the record is a Ledger::Item with an HCB code" do
       include_context "card locking charges"
 
-      let(:charge) do
+      # One charge for the group: the examples only ask the policy about it.
+      let_it_be(:user) { create(:user) }
+      let_it_be(:event) { create(:event, plan_type: Event::Plan::Standard) }
+      let_it_be(:charge) do
+        # As the shared context's `before` does, but in time for this charge.
+        Flipper.enable(:card_locking_enabled_on_07_17_2026, user)
         charge = create_settled_card_charge(user:, settled_at: 3.days.ago)
         # The Stripe payload the factory builds names the cardholder by database
         # id; HcbCodePolicy#user_made_purchase? resolves them by Stripe id.
@@ -94,6 +99,25 @@ RSpec.describe ReceiptablePolicy, type: :policy do
 
       it "does not authorize a signed out user" do
         expect(described_class.new(charge, user: nil).apply(:upload?)).to be_falsey
+      end
+    end
+
+    context "when the record is a reimbursement expense" do
+      let(:expense) { create(:reimbursement_expense) }
+      let(:report) { expense.report }
+      let(:manager) { create(:organizer_position, event: report.event, role: :manager).user }
+
+      %i[upload? link?].each do |rule|
+        it "authorizes #{rule} for the creator and managers only until the report is submitted" do
+          expect(described_class.new(expense, user: report.user).apply(rule)).to be(true)
+          expect(described_class.new(expense, user: manager).apply(rule)).to be(true)
+
+          report.update!(aasm_state: "submitted")
+
+          expect(described_class.new(expense, user: report.user).apply(rule)).to be(false)
+          expect(described_class.new(expense, user: manager).apply(rule)).to be(false)
+          expect(described_class.new(expense, user: create(:user, :make_admin)).apply(rule)).to be(true)
+        end
       end
     end
 

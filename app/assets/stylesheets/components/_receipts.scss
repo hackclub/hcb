@@ -15,6 +15,9 @@
 
   [data-dark='true'] & {
     --paper: #252429; // $darkless, as on .card
+    // Restated to beat dark mode's own `.card` background, so a tinted
+    // (selected) card's paper matches its teeth
+    background-color: var(--paper);
   }
 
   &::before {
@@ -30,48 +33,120 @@
   }
 }
 
+// The teeth of a zigzag edge, as an SVG to tile along the bottom of a card.
+// Each 16×11 tile is three rows of paper, then one tooth pointing down from its
+// centre, with its tip and the notches either side rounded off. The shapes
+// run past the tile's sides, so its own edges aren't antialiased into seams.
+//
+// With no `$line`, the tile is the solid paper shape. With one (SVG stroke
+// attributes), it's that line along the zigzag, centred on the paper's edge;
+// `$inside` clips away the half of it that falls outside the paper.
+@function zigzag-teeth($line: null, $inside: false) {
+  $svg: "%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 11' preserveAspectRatio='none'%3E";
+  $paper: "%3Cpath d='M-1 0H17V3H16Q15 3 14.3 3.9L9.2 10Q8 11.2 6.8 10L1.7 3.9Q1 3 0 3H-1Z'/%3E";
+
+  @if $line {
+    @if $inside {
+      $svg: $svg + "%3CclipPath id='c'%3E" + $paper + '%3C/clipPath%3E';
+      $line: $line + " clip-path='url(%23c)'";
+    }
+
+    $svg: $svg +
+      "%3Cpath d='M-1 3H0Q1 3 1.7 3.9L6.8 10Q8 11.2 9.2 10L14.3 3.9Q15 3 16 3H17' fill='none' #{$line}/%3E";
+  } @else {
+    $svg: $svg + $paper;
+  }
+
+  @return url('data:image/svg+xml,#{$svg}%3C/svg%3E');
+}
+
 // A receipt card ends in a zigzag edge, like paper torn off a till, with the
-// same paper, hairline edge and soft shadow as the flat card. The edge is drawn
-// with drop-shadows so it follows the teeth; a focus or drop ring
-// (--surface-ring) does the same. Leave var(--tooth) of space below.
+// same paper, hairline border and soft shadow as the flat card. The border
+// overlay grows to cover the teeth, where the hairline and any focus or drop
+// ring (--surface-ring) follow the zigzag. Leave var(--tooth) of space below.
 @mixin zigzag-edge {
   --tooth: 8px;
-  // Reads as the same weight as `--shadow-border` once blurred
-  --edge: rgba(0, 0, 0, 0.25);
+  // A tile: the teeth and the paper above them, which overlaps the card
+  --teeth-height: calc(var(--tooth) + 3px);
+  // `--shadow-border`, as an image: custom properties don't reach into one.
+  // The line is 1px wide, and the overlay's mask keeps the half on the paper.
+  --teeth-hairline: #{zigzag-teeth(
+      "stroke='black' stroke-opacity='0.125' stroke-width='1'"
+    )};
 
   border-bottom-left-radius: 0;
   border-bottom-right-radius: 0;
   margin-bottom: var(--tooth);
   box-shadow: none;
-  filter: drop-shadow(0 0 0.5px var(--edge))
-    drop-shadow(0 0 1px var(--surface-ring))
-    drop-shadow(0 0 1px var(--surface-ring))
-    drop-shadow(0 2px 2px rgba(0, 0, 0, 0.04));
+  // `--shadow-sm`, but following the teeth. A drop-shadow's radius is a
+  // standard deviation: half a box-shadow's blur.
+  filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.04));
 
   [data-dark='true'] & {
-    --edge: rgba(255, 255, 255, 0.5);
+    --teeth-hairline: #{zigzag-teeth(
+        "stroke='white' stroke-opacity='0.25' stroke-width='1'"
+      )};
   }
 
-  // The drop-shadows draw the edge, so not the flat card's border
+  // `round` stretches the teeth a touch so a whole number fits the card,
+  // whatever its width: no sliver of a tooth at either corner
+  $tile: calc(2 * var(--tooth)) var(--teeth-height);
+
+  // The overlay runs 3px past the teeth, so the bottom side of its inset
+  // shadows lands outside the mask. Above the teeth it's the flat card's
+  // overlay; over them, the mask keeps only a band inside the zigzag, holding
+  // the ring (when there is one) over the hairline.
   &::before {
-    display: none;
+    $teeth: 0 calc(100% - 3px) / #{$tile} round no-repeat;
+    // Tiles stretched to a fraction of a pixel leave a hairline gap between
+    // them in Safari, which would nick the ring at the top of every notch.
+    // These fill the gaps: a dot per notch, on tiles offset by half a tooth so
+    // their own gaps fall where the band is empty.
+    $plugs: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 11' preserveAspectRatio='none'%3E%3Cpath d='M7.25 1h1.5v2h-1.5z'/%3E%3C/svg%3E");
+    $mask:
+      // Overlaps the teeth's first row, so no seam shows in the sides
+      linear-gradient(#000, #000) 0 0 / 100% calc(100% - var(--tooth) - 5px)
+        no-repeat,
+      zigzag-teeth("stroke='black' stroke-width='4'", true) $teeth,
+      $plugs var(--tooth) calc(100% - 3px) / #{$tile} round no-repeat;
+
+    bottom: calc(-1 * var(--tooth) - 3px);
+    background:
+      // Starts below that first row, which is unmasked
+      linear-gradient(var(--surface-ring), var(--surface-ring)) 0
+        calc(100% - 3px) / 100% calc(var(--tooth) + 2px) no-repeat,
+      var(--teeth-hairline) $teeth;
+    -webkit-mask: $mask;
+    mask: $mask;
+    // The inset shadow's sides would run on past the corners, where the
+    // teeth's hairline takes over: a stub of doubled line, longer wherever the
+    // mask is rasterized coarsely (Safari). Cut them off where the card's
+    // bottom edge was, half a hairline up, so the two meet without overlapping.
+    $corner: calc(100% - var(--tooth) - 3.5px);
+    clip-path: polygon(
+      0 0,
+      100% 0,
+      100% $corner,
+      calc(100% - 0.5px) $corner,
+      calc(100% - 0.5px) 100%,
+      0.5px 100%,
+      0.5px $corner,
+      0 $corner
+    );
   }
 
   &::after {
+    $teeth: zigzag-teeth() 0 0 / #{$tile} round no-repeat;
+
     content: '';
     position: absolute;
-    // Overlaps the paper by a pixel so no seam shows
-    top: calc(100% - 1px);
+    // The notches reach up to the card's bottom edge, so the paper between
+    // them is the card's own, and no seam shows
+    top: calc(100% - 3px);
     left: 0;
     right: 0;
-    height: calc(var(--tooth) + 1px);
+    height: var(--teeth-height);
     background-color: var(--paper);
-    // Each tile is one tooth pointing down from its centre, with its tip and
-    // the notches either side rounded off, so the paper ends in a soft zigzag.
-    // `round` stretches the teeth a touch so a whole number fits the card,
-    // whatever its width: no sliver of a tooth at either corner.
-    $teeth: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 8' preserveAspectRatio='none'%3E%3Cpath d='M0 0H16V1Q15 1 14.3 1.9L9.2 7Q8 8.2 6.8 7L1.7 1.9Q1 1 0 1Z'/%3E%3C/svg%3E")
-      0 0 / calc(2 * var(--tooth)) 100% round no-repeat;
     -webkit-mask: $teeth;
     mask: $teeth;
     pointer-events: none;

@@ -56,7 +56,7 @@ class LegalEntity < ApplicationRecord
   has_many :linked_managed_legal_entities, class_name: "LegalEntity", foreign_key: :tax_legal_entity_id, inverse_of: :tax_legal_entity
 
   # An archived entity points at the one that took over its payees and pending
-  # work. See MigratesLegalEntityPayees#replace_managed_legal_entity!.
+  # work. See LegalEntity::Linking#replace_managed_legal_entity!.
   belongs_to :replaced_by, class_name: "LegalEntity", optional: true, inverse_of: :replaced_legal_entities
   has_many :replaced_legal_entities, class_name: "LegalEntity", foreign_key: :replaced_by_id, inverse_of: :replaced_by
 
@@ -78,6 +78,37 @@ class LegalEntity < ApplicationRecord
 
   scope :managed, -> { where.not(managing_event_id: nil) }
   scope :not_archived, -> { where(archived_at: nil) }
+
+  # Imported managed entities the import couldn't link with certainty, for an
+  # admin to link. See Maintenance::ImportPaymentRecipientPayeesTask. Only
+  # those where a candidate already has a completed tax form, which the link
+  # would share (the Tax1099 backfill's, or one the recipient filled in).
+  # Without one, the recipient has to fill one in on HCB anyway, and is asked
+  # to choose who's being paid then. Leaves out those that are banned
+  # themselves, which can't be linked.
+  #
+  # Recipients with no completed form are ruled out in SQL. The bans are then
+  # checked in Ruby, a few queries per entity left, so #tin_banned? stays the
+  # only definition of a ban.
+  def self.needs_tax_link
+    # Called on a relation (the admin page's other filters), this runs inside
+    # that relation's scope, and so would every LegalEntity query the ban
+    # checks make: a recipient's own banned entity isn't "managed", say. So
+    # the entities are found outside it, and then narrow whatever was asked for.
+    linkable_ids = unscoped do
+      # Banned or not, in SQL. Ruby then drops the banned ones.
+      with_form = where(archived_at: nil, managing_event_id: nil)
+                  .where(id: Tax::Form.completed.select(:legal_entity_id))
+      recipients = User.where(id: LegalEntityUser.where(legal_entity_id: with_form.select(:id)).select(:user_id))
+
+      unlinked = managed.not_archived.where(tax_legal_entity_id: nil)
+                        .where(id: Payee.where.not(imported_at: nil).select(:legal_entity_id))
+                        .where(id: Payee.where(email: recipients.select(:email)).select(:legal_entity_id))
+      unlinked.reject { |le| le.tin_banned? || le.tax_link_candidates.none?(&:completed_tax_form?) }.map(&:id)
+    end
+
+    where(id: linkable_ids)
+  end
 
   validate :managing_event_cannot_change, on: :update
   validate :tin_hash_cannot_change, on: :update
@@ -129,6 +160,13 @@ class LegalEntity < ApplicationRecord
     refresh_pending_contractors_payments!
   end
 
+  # Whether two names are the same, ignoring case, spacing and punctuation.
+  # Blank names never match.
+  def self.names_match?(a, b)
+    a, b = [a, b].map { |name| name.to_s.downcase.gsub(/[^[:alnum:][:space:]]/, "").squish }
+    a.present? && a == b
+  end
+
   def self.active_owned_by(user)
     return none if user.nil?
 
@@ -153,6 +191,19 @@ class LegalEntity < ApplicationRecord
 
   def managed_recipient_legal_entities
     LegalEntity.active_owned_by(managed_recipient)
+  end
+
+  # The recipient's own entities this managed entity may be linked to. Takes
+  # them preloaded, to share one load with #managed_recipient_banned?.
+  def tax_link_candidates(recipient_les = managed_recipient_legal_entities.to_a)
+    recipient_les.reject(&:tin_banned?)
+  end
+
+  # Whether the recipient has legal entities of their own and every one is
+  # banned. A new business would have no TIN to carry the ban, so none is
+  # created for such a recipient.
+  def managed_recipient_banned?(recipient_les = managed_recipient_legal_entities.to_a)
+    recipient_les.any? && tax_link_candidates(recipient_les).empty?
   end
 
   # The active entity that ended up replacing this one, following replacements
@@ -224,7 +275,7 @@ class LegalEntity < ApplicationRecord
 
   # Its own ban reason, or that of an entity sharing its TIN.
   def effective_banned_reason
-    banned_reason.presence || tax_identification_number.legal_entities.where.not(banned_reason: [nil, ""]).pick(:banned_reason)
+    banned_reason.presence || tax_identification_number.banned_legal_entities.pick(:banned_reason)
   end
 
   def display_name

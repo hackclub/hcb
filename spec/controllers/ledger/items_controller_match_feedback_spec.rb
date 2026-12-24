@@ -7,13 +7,16 @@ require "rails_helper"
 RSpec.describe Ledger::ItemsController, type: :controller do
   include SessionSupport
 
-  let(:event) { create(:event) }
-  let(:item) { create(:ledger_item) }
-  let(:user) { create(:user) }
+  let_it_be(:event) { create(:event) }
+  let_it_be(:item) { create(:ledger_item) }
+  let_it_be(:user) { create(:user) }
 
-  before do
+  before_all do
     create(:ledger_mapping, :on_primary, ledger: event.ledger, ledger_item: item)
     create(:organizer_position, event:, user:, role: :member)
+  end
+
+  before do
     create_session(user, verified: true)
     create_bin_receipt(user:, suggested_memo: "☕ Coffee from Cafe").update!(receiptable: item)
   end

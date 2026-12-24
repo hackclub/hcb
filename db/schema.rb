@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_21_012233) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_23_045530) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -560,6 +560,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_012233) do
     t.string "increase_status"
     t.string "rejection_reason"
     t.datetime "updated_at", null: false
+    t.index ["column_id"], name: "index_check_deposits_on_column_id", unique: true
     t.index ["created_by_id"], name: "index_check_deposits_on_created_by_id"
     t.index ["event_id"], name: "index_check_deposits_on_event_id"
     t.index ["increase_id"], name: "index_check_deposits_on_increase_id", unique: true
@@ -731,6 +732,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_012233) do
     t.string "name"
     t.datetime "pending_at", precision: nil
     t.datetime "rejected_at", precision: nil
+    t.bigint "repayment_split_id"
     t.bigint "requested_by_id"
     t.date "scheduled_on"
     t.boolean "should_charge_fee", default: false
@@ -745,6 +747,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_012233) do
     t.index ["destination_transaction_category_id"], name: "index_disbursements_on_destination_transaction_category_id"
     t.index ["event_id"], name: "index_disbursements_on_event_id"
     t.index ["fulfilled_by_id"], name: "index_disbursements_on_fulfilled_by_id"
+    t.index ["repayment_split_id"], name: "index_disbursements_on_repayment_split_id"
     t.index ["requested_by_id"], name: "index_disbursements_on_requested_by_id"
     t.index ["source_event_id"], name: "index_disbursements_on_source_event_id"
     t.index ["source_ledger_id"], name: "index_disbursements_on_source_ledger_id"
@@ -1650,6 +1653,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_012233) do
     t.index ["slug"], name: "index_invoices_on_slug", unique: true
     t.index ["sponsor_id"], name: "index_invoices_on_sponsor_id"
     t.index ["status"], name: "index_invoices_on_status"
+    t.index ["stripe_charge_id"], name: "index_invoices_on_stripe_charge_id"
     t.index ["stripe_invoice_id"], name: "index_invoices_on_stripe_invoice_id", unique: true
     t.index ["voided_by_id"], name: "index_invoices_on_voided_by_id"
   end
@@ -1804,6 +1808,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_012233) do
 
   create_table "login_codes", force: :cascade do |t|
     t.text "code"
+    t.text "code_digest"
     t.datetime "created_at", null: false
     t.inet "ip_address"
     t.datetime "updated_at", null: false
@@ -2091,6 +2096,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_012233) do
     t.string "display_name", null: false
     t.string "email", null: false
     t.bigint "event_id", null: false
+    t.datetime "imported_at"
     t.bigint "legal_entity_id"
     t.datetime "updated_at", null: false
     t.index ["archived_at"], name: "index_payees_on_archived_at"
@@ -2190,6 +2196,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_012233) do
     t.string "currency", default: "USD", null: false
     t.text "description", null: false
     t.date "end_date", null: false
+    t.datetime "expired_at"
     t.bigint "manager_id"
     t.datetime "onboarded_at"
     t.datetime "onboarding_at"
@@ -2239,6 +2246,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_012233) do
     t.text "description"
     t.integer "transaction_index"
     t.datetime "updated_at", null: false
+    t.index "((column_transaction ->> 'account_number_id'::text))", name: "index_raw_column_transactions_on_account_number_id"
     t.index ["column_report_id", "transaction_index"], name: "index_raw_column_txs_on_report_and_index"
   end
 
@@ -2421,6 +2429,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_012233) do
     t.datetime "updated_at", null: false
     t.index "(((stripe_transaction -> 'card'::text) ->> 'id'::text))", name: "index_raw_stripe_transactions_on_card_id_text", using: :hash
     t.index "((stripe_transaction ->> 'card'::text))", name: "index_raw_stripe_transactions_on_card"
+    t.index "((stripe_transaction ->> 'cardholder'::text))", name: "index_raw_stripe_transactions_on_cardholder"
     t.index ["stripe_authorization_id"], name: "index_raw_stripe_transactions_on_stripe_authorization_id"
     t.index ["stripe_transaction_id"], name: "index_raw_stripe_transactions_on_stripe_transaction_id"
     t.index ["updated_at"], name: "index_raw_stripe_transactions_on_updated_at"
@@ -2602,6 +2611,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_012233) do
     t.index ["reviewer_id"], name: "index_reimbursement_reports_on_reviewer_id"
     t.index ["updated_at"], name: "index_reimbursement_reports_on_updated_at"
     t.index ["user_id"], name: "index_reimbursement_reports_on_user_id"
+  end
+
+  create_table "repayment_splits", force: :cascade do |t|
+    t.datetime "canceled_at"
+    t.datetime "created_at", null: false
+    t.bigint "original_disbursement_id", null: false
+    t.bigint "requested_by_id"
+    t.datetime "updated_at", null: false
+    t.index ["original_disbursement_id"], name: "index_repayment_splits_on_original_disbursement_id_active", unique: true, where: "(canceled_at IS NULL)"
+    t.index ["requested_by_id"], name: "index_repayment_splits_on_requested_by_id"
   end
 
   create_table "repayments", force: :cascade do |t|
@@ -2826,6 +2845,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_012233) do
     t.string "tin_type"
     t.boolean "tin_verified", default: false, null: false
     t.datetime "updated_at", null: false
+    t.index ["external_id"], name: "index_tax_forms_unique_live_taxbandits_external_id", unique: true, where: "(((external_service)::text = 'taxbandits'::text) AND ((aasm_state)::text <> 'discarded'::text) AND (deleted_at IS NULL))"
     t.index ["legal_entity_id"], name: "index_tax_forms_on_legal_entity_id"
     t.index ["tin_hash"], name: "index_tax_forms_on_tin_hash"
     t.index ["tin_hash"], name: "index_tax_forms_unique_live_tax1099_tin_hash", unique: true, where: "(((source)::text = 'tax1099'::text) AND ((aasm_state)::text <> 'discarded'::text) AND (deleted_at IS NULL))"
@@ -3170,6 +3190,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_012233) do
     t.index ["event_id"], name: "index_wires_on_event_id"
     t.index ["ledger_id"], name: "index_wires_on_ledger_id"
     t.index ["payment_recipient_id"], name: "index_wires_on_payment_recipient_id"
+    t.index ["uetr"], name: "index_wires_on_uetr"
     t.index ["user_id"], name: "index_wires_on_user_id"
   end
 
@@ -3254,6 +3275,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_012233) do
   add_foreign_key "disbursements", "events", column: "source_event_id"
   add_foreign_key "disbursements", "ledgers", column: "destination_ledger_id"
   add_foreign_key "disbursements", "ledgers", column: "source_ledger_id"
+  add_foreign_key "disbursements", "repayment_splits"
   add_foreign_key "disbursements", "transaction_categories", column: "destination_transaction_category_id"
   add_foreign_key "disbursements", "transaction_categories", column: "source_transaction_category_id"
   add_foreign_key "disbursements", "users", column: "fulfilled_by_id"
@@ -3406,6 +3428,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_012233) do
   add_foreign_key "reimbursement_reports", "legal_entity_payout_methods", on_delete: :nullify
   add_foreign_key "reimbursement_reports", "users"
   add_foreign_key "reimbursement_reports", "users", column: "invited_by_id"
+  add_foreign_key "repayment_splits", "disbursements", column: "original_disbursement_id"
+  add_foreign_key "repayment_splits", "users", column: "requested_by_id"
   add_foreign_key "repayments", "disbursements"
   add_foreign_key "repayments", "ledger_items"
   add_foreign_key "repayments", "ledger_items", column: "repaying_ledger_item_id"

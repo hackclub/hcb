@@ -1004,7 +1004,10 @@ class Event < ApplicationRecord
     StripeService::StatementDescriptor.format(short_name, as: :full)
   end
 
-  monetize :minimum_wire_amount_cents
+  # A computed amount (always 100 or 500_00), so it can't hold an invalid
+  # value. money-rails would otherwise validate it on every save, running the
+  # wire_fee_waived? sum and a Flipper check just to see it's a number.
+  monetize :minimum_wire_amount_cents, disable_validation: true
 
   # Organizations that have raised over $50,000 in the past year don't get
   # charged for the $25 per wire our partner bank charges us. Hack Club's own
@@ -1021,6 +1024,14 @@ class Event < ApplicationRecord
     return 100 if Flipper.enabled?(:exempt_from_wire_minimum, self)
 
     return 500_00
+  end
+
+  # Whether the org gets Payments and Contractors in place of Transfers. An org
+  # that has sent a payment or hired a contractor keeps them after it leaves
+  # the rollout, so its pending payments and contractors aren't stranded.
+  def payments_and_contractors_enabled?
+    Flipper.enabled?(:payments_contractors_refresh_2026_06_26, self) ||
+      payments.exists? || payroll_positions.exists?
   end
 
   def omit_stats?

@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "Wise payout method date of birth", type: :system do
-  let(:user) { create(:user) }
+  let_it_be(:user) { create(:user) }
   let!(:payout_method) do
     user.personal_legal_entity.payout_methods.create!(default: true, details: create(:wise_transfer_payout_method_details))
   end

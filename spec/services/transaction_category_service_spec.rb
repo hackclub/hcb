@@ -209,11 +209,11 @@ RSpec.describe TransactionCategoryService do
     end
   end
   describe "sync_from_card_charge!" do
-    let(:stripe_card) { create(:stripe_card, :with_stripe_id) }
-    let(:raw_pending_stripe_transaction) { create(:raw_pending_stripe_transaction, stripe_transaction_id: "iauth_refunded") }
-    let(:original) { create(:raw_stripe_transaction, stripe_authorization_id: "iauth_refunded", stripe_card:) }
-    let(:refund) { create(:raw_stripe_transaction, :refund, stripe_authorization_id: "iauth_refunded", stripe_card:) }
-    let(:refund_transaction) { create(:canonical_transaction, transaction_source: refund) }
+    let_it_be(:stripe_card) { create(:stripe_card, :with_stripe_id) }
+    let_it_be(:raw_pending_stripe_transaction) { create(:raw_pending_stripe_transaction, stripe_transaction_id: "iauth_refunded") }
+    let_it_be(:original) { create(:raw_stripe_transaction, stripe_authorization_id: "iauth_refunded", stripe_card:) }
+    let_it_be(:refund) { create(:raw_stripe_transaction, :refund, stripe_authorization_id: "iauth_refunded", stripe_card:) }
+    let_it_be(:refund_transaction) { create(:canonical_transaction, transaction_source: refund) }
 
     before do
       create(:canonical_pending_transaction, raw_pending_stripe_transaction:, category_slug: "rent")

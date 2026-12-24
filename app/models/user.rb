@@ -713,6 +713,12 @@ class User < ApplicationRecord
     @manageable_events ||= accessible_events(roles: ["manager"])
   end
 
+  # Organizations this user is a member or manager of, including through a
+  # parent organization.
+  def member_events
+    @member_events ||= accessible_events(roles: ["member", "manager"])
+  end
+
   # Organizations this user can send an HCB transfer from.
   def disbursement_source_events
     manageable_events.not_hidden.not_demo_mode
