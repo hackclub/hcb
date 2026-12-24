@@ -1,16 +1,7 @@
 <%# locals: (css_class: nil, sign_in_label: "Sign in", show_icon: false) %>
 
-<%# Keep a working link to the full sign-in page if JavaScript is unavailable. %>
-<% if signed_in? %>
-  <% destination = root_path %>
-<% else %>
-  <% destination = auth_users_path(return_to: @login.return_to, purpose: @login.purpose, referral: @login.referral_link&.slug, email: @prefill_email) %>
-  <% dialog = !@signup %>
-<% end %>
-<%= link_to destination,
-      class: css_class,
-      aria: ({ haspopup: "dialog", controls: "home-login" } if dialog),
-      data: ({ modal: "home-login" } if dialog) do %>
+<% destination = signed_in? ? root_path : auth_users_path(params.permit(:return_to, :purpose, :referral)) %>
+<%= link_to destination, class: css_class do %>
   <%= signed_in? ? "Dashboard" : sign_in_label %>
   <% if show_icon %>
     <svg class="hcb-sub-ext" viewBox="0 0 16 16" aria-hidden="true"><use href="#hcb-er" /></svg>

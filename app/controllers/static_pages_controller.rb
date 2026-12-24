@@ -3,8 +3,6 @@
 require "net/http"
 
 class StaticPagesController < ApplicationController
-  include LoginForm
-
   skip_verify_authorized
   skip_before_action :signed_in_user, only: [:index, :home, :mobile, :branding, :roles, :security]
   skip_before_action :redirect_to_onboarding, only: [:home, :mobile, :branding, :roles, :security]
@@ -59,7 +57,10 @@ class StaticPagesController < ApplicationController
   end
 
   def home
-    prepare_login_form unless signed_in?
+    if !signed_in? && (params[:signup] == "true" || params[:email].present?)
+      return redirect_to auth_users_path(params.permit(:signup, :email, :purpose, :referral, :return_to))
+    end
+
     render :home, layout: "marketing", locals: { home: true }
   end
 

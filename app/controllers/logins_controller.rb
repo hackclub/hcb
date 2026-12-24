@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
 class LoginsController < ApplicationController
-  include LoginForm
-
   skip_before_action :signed_in_user, except: [:reauthenticate]
   skip_verify_authorized
   before_action :set_login, except: [:new, :create, :reauthenticate]
@@ -20,7 +18,11 @@ class LoginsController < ApplicationController
   def new
     return render "users/logout" if current_user
 
-    prepare_login_form
+    referral_link = Referral::Link.find_by(slug: params[:referral]) if params[:referral].present?
+    @login = Login.new(state: { return_to: url_from(params[:return_to]), purpose: params[:purpose] }, referral_link:)
+
+    @prefill_email = params[:email].presence || current_user(allow_unverified: true)&.email.presence
+    @signup = params[:signup] == "true"
   end
 
   # when you submit your email

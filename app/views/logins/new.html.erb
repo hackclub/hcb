@@ -1,9 +1,49 @@
 <% turbo_page_requires_reload if params[:require_reload].present? %>
-<% title @login_title %>
+<% title_text = @login.for_application? ? "Verify your email" : @signup ? "Sign up for HCB" : "Sign in to HCB" %>
+<% title title_text %>
 
 <div class="flex flex-col flex-1 justify-center w-full <%= @login.for_application? ? "card apply-login mx-auto" : "max-w-md" %>">
   <div class="my-auto">
-    <%= render "logins/form" %>
+    <% if @login.for_application? %>
+      <h1 class="border-0 m-0 p-0 text-3xl">Sign in to HCB</h1>
+      <p class="mt-2 mb-5 muted">Verify your email to save your application and come back to it later.</p>
+    <% else %>
+      <%= render "logins/header", header_label: "Hack Club" do %>
+        <%= title_text %>
+      <% end %>
+    <% end %>
+
+    <%= form_for @login, class: "mt-1", id: "login", 'data-action': "webauthn-auth#submit", 'data-webauthn-auth-target': "authForm" do |form| %>
+      <div data-webauthn-auth-target="error" class="mb2 display-none">
+        <p class="flash error mb1 mx-auto">Security key authentication failed.</p>
+      </div>
+
+      <%= form.hidden_field :return_to %>
+      <%= form.hidden_field :purpose %>
+      <%= form.hidden_field :referral_link_id, value: @login.referral_link&.slug %>
+
+      <% if @login.for_application? %>
+        <%= label_tag :email, "Email address", class: "font-semibold block mb-1" %>
+      <% end %>
+      <%= email_field_tag :email, @prefill_email, placeholder: "Enter your email...", autofocus: true, autocomplete: "username", class: "!max-w-full w-full", style: "padding: 12px 15px", required: true, "data-webauthn-auth-target" => "loginEmailInput" %>
+      <%= invisible_captcha :remember_me %>
+
+      <div class="flex justify-between items-center gap-4">
+        <% unless @login.for_application? %>
+          <% if @signup %>
+            <%= link_to "Sign in", auth_users_path(return_to: @login.return_to, referral: @login.referral_link&.slug), class: "mt-3" %>
+          <% else %>
+            <%= link_to "Sign up", auth_users_path(signup: true, return_to: @login.return_to, referral: @login.referral_link&.slug), class: "mt-3" %>
+          <% end %>
+        <% end %>
+
+        <button data-webauthn-auth-target="continueButton" type="submit" class="mt-4 gap-2 btn <%= "bg-blue w-full justify-center" if @login.for_application? %>">
+          Continue
+        </button>
+      </div>
+
+      <%= link_to "Sign in another way", choose_login_preference_logins_path(return_to: @login.return_to), class: "display-none block mt2 no-underline", data: { "webauthn-auth-target" => "loginCode" } %>
+    <% end %>
   </div>
 
   <%= render partial: "logins/environment_banner" %>

@@ -7,7 +7,7 @@
     <%= stylesheet_link_tag "marketing", "data-turbo-track": "reload" %>
     <%= stylesheet_link_tag "home", "data-turbo-track": "reload" if home %>
   </head>
-  <body class="marketing" data-turbo="false" data-controller="<%= "home--login" unless signed_in? %>">
+  <body class="marketing" data-turbo="false">
     <a class="skip-to-main" href="#main">Skip to main content</a>
     <%= render "marketing/icons" %>
     <%= render "static_pages/home/welcome_back" if home && returning_visitor? %>
@@ -16,7 +16,6 @@
     <main id="main" tabindex="-1">
       <%= yield %>
     </main>
-    <%= render "marketing/login" unless signed_in? %>
     <%= render "application/footer", help_message: false, marketing: true %>
     <div id="tooltip-container"></div>
   </body>

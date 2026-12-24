@@ -13,16 +13,15 @@ RSpec.describe "LoginsController", type: :request do
     assert_select ".eyebrow", text: "Hack Club"
   end
 
-  it "keeps referrals on both sign-in forms" do
-    [root_path, auth_users_path].each do |path|
-      get path, params: { referral: link.slug, return_to: apply_path }
+  it "carries the referral and return destination from the home page through sign-in and sign-up" do
+    get root_path, params: { referral: link.slug, return_to: apply_path }
 
-      assert_select "input#login_referral_link_id[value=?]", link.slug
-      assert_select "input#login_return_to[value=?]", apply_path
-      if path == root_path
-        assert_select ".hcb-sub-signin[href=?]", auth_users_path(referral: link.slug, return_to: apply_path)
-      end
-    end
+    sign_in_path = auth_users_path(referral: link.slug, return_to: apply_path)
+    assert_select ".hcb-sub-signin[href=?]", sign_in_path
+    get sign_in_path
+    assert_select "input#login_referral_link_id[value=?]", link.slug
+    assert_select "input#login_return_to[value=?]", apply_path
+    assert_select "a[href=?]", auth_users_path(signup: true, referral: link.slug, return_to: apply_path), text: "Sign up"
   end
 
   it "keeps application verification on the existing login page" do
@@ -31,7 +30,6 @@ RSpec.describe "LoginsController", type: :request do
     assert_select ".apply-login h1", text: "Sign in to HCB"
     assert_select "p", text: /Verify your email to save your application/
     assert_select "input#login_purpose[value=application]"
-    assert_select ".home-login", count: 0
   end
 
   describe "POST /logins" do
