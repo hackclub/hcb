@@ -2943,6 +2943,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045601) do
     t.text "twilio_account_sid"
     t.text "twilio_sid"
     t.datetime "updated_at", null: false
+    t.index ["to"], name: "index_twilio_messages_on_to"
   end
 
   create_table "user_backup_codes", force: :cascade do |t|
@@ -3116,6 +3117,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045601) do
     t.string "webauthn_id"
     t.index ["discord_id"], name: "index_users_on_discord_id", unique: true
     t.index ["email"], name: "index_users_on_email", unique: true
+    t.index ["phone_number"], name: "index_users_on_phone_number"
     t.index ["slug"], name: "index_users_on_slug", unique: true
     t.index ["updated_at"], name: "index_users_on_updated_at"
   end
