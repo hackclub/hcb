@@ -4,7 +4,7 @@ class DiscordController < ApplicationController
   protect_from_forgery except: [:event_webhook, :interaction_webhook]
   skip_before_action :signed_in_user, only: [:event_webhook, :interaction_webhook]
   before_action :verify_discord_signature, only: [:event_webhook, :interaction_webhook]
-  skip_after_action :verify_authorized, only: [:event_webhook, :interaction_webhook]
+  skip_verify_authorized only: [:event_webhook, :interaction_webhook]
 
   rescue_from ActiveSupport::MessageVerifier::InvalidSignature do |e|
     Rails.error.report(e)
@@ -49,7 +49,7 @@ class DiscordController < ApplicationController
   end
 
   def link
-    authorize nil, policy_class: DiscordPolicy
+    authorize! nil, with: DiscordPolicy
     @signed_discord_id = params[:signed_discord_id]
     redirect_to_discord_bot_install_link and return if @signed_discord_id.nil?
 
@@ -61,12 +61,12 @@ class DiscordController < ApplicationController
 
   def create_link
     discord_id = Discord.verify_signed(params[:signed_discord_id], purpose: :link_user)
-    authorize nil, policy_class: DiscordPolicy
+    authorize! nil, with: DiscordPolicy
 
     redirect_to_discord_bot_install_link unless Discord::Bot.bot.user(discord_id).present?
 
     if current_user.update(discord_id:)
-      flash[:success] = "Successfully linked Discord account"
+      flash[:success] = "Discord account linked"
     else
       flash[:error] = current_user.errors.full_messages.to_sentence
     end
@@ -75,7 +75,7 @@ class DiscordController < ApplicationController
   end
 
   def setup
-    authorize nil, policy_class: DiscordPolicy
+    authorize! nil, with: DiscordPolicy
 
     @signed_guild_id = params[:signed_guild_id]
     @signed_channel_id = params[:signed_channel_id]
@@ -92,7 +92,7 @@ class DiscordController < ApplicationController
 
   def create_server_link
     event = Event.find(params[:event_id])
-    authorize event, policy_class: DiscordPolicy
+    authorize! event, with: DiscordPolicy
 
     @guild_id = Discord.verify_signed(params[:signed_guild_id], purpose: :link_server)
     @channel_id = Discord.verify_signed(params[:signed_channel_id], purpose: :link_server)
@@ -108,7 +108,7 @@ class DiscordController < ApplicationController
 
     if event.update(discord_guild_id: @guild_id, discord_channel_id: @channel_id)
       Discord::Bot.bot.send_message(@channel_id, "The HCB organization #{event.name} has been successfully linked to this Discord server by #{current_user.name}! Notifications and announcements will be sent in this channel, <\##{@channel_id}>.")
-      flash[:success] = "Successfully linked the organization #{event.name} to your Discord server"
+      flash[:success] = "#{event.name} linked to your Discord server"
     else
       flash[:error] = event.errors.full_messages.to_sentence
     end
@@ -126,14 +126,14 @@ class DiscordController < ApplicationController
   def unlink_user
     @user = Discord::Bot.bot.user(current_user.discord_id)
 
-    authorize nil, policy_class: DiscordPolicy
+    authorize! nil, with: DiscordPolicy
   end
 
   def unlink_user_action
-    authorize nil, policy_class: DiscordPolicy
+    authorize! nil, with: DiscordPolicy
 
     if current_user.update(discord_id: nil)
-      flash[:success] = "Successfully unlinked your Discord user"
+      flash[:success] = "Discord account unlinked"
     else
       flash[:error] = event.errors.full_messages.to_sentence
     end
@@ -151,20 +151,20 @@ class DiscordController < ApplicationController
     @guild = Discord::Bot.bot.server(@guild_id)
     @event = Event.find_by(discord_guild_id: @guild_id)
 
-    authorize @event, policy_class: DiscordPolicy
+    authorize! @event, with: DiscordPolicy
   end
 
   def unlink_server_action
     @guild_id = Discord.verify_signed(params[:signed_guild_id], purpose: :unlink_server)
 
     event = Event.find_by!(discord_guild_id: @guild_id)
-    authorize event, policy_class: DiscordPolicy
+    authorize! event, with: DiscordPolicy
 
     cid = event.discord_channel_id
 
     if event.update(discord_guild_id: nil, discord_channel_id: nil)
       Discord::Bot.bot.send_message(cid, "The HCB organization #{event.name} has been unlinked from this Discord server by #{current_user.name}, and notifications/announcements will no longer be sent here.")
-      flash[:success] = "Successfully unlinked the organization #{event.name} from your Discord server"
+      flash[:success] = "#{event.name} unlinked from your Discord server"
     else
       flash[:error] = event.errors.full_messages.to_sentence
     end

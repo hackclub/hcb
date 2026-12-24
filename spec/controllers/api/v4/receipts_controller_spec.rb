@@ -5,13 +5,16 @@ require "rails_helper"
 RSpec.describe Api::V4::ReceiptsController do
   render_views
 
-  let(:user) { create(:user) }
-  let(:event) { create(:event) }
+  let_it_be(:user) { create(:user) }
+  let_it_be(:event) { create(:event) }
+
+  before_all do
+    create(:organizer_position, user:, event:)
+  end
 
   before do
-    create(:organizer_position, user:, event:)
     token = create(:api_token, user:)
-    request.headers["Authorization"] = "Bearer #{token.token}"
+    request.headers["Authorization"] = "Bearer #{token.plaintext_token}"
   end
 
   describe "#create" do

@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "The admin redesign's shared document drop zone", type: :system do
-  let(:admin) { create(:user, :make_admin) }
+  let_it_be(:admin) { create(:user, :make_admin) }
 
   before do
     Flipper.enable(Admin::SidebarLayout::FLAG, admin)

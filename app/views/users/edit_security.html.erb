@@ -1,6 +1,6 @@
 <% title "Account settings" %>
 <% page_md %>
-<% disabled = !policy(@user).update? %>
+<% disabled = !allowed_to?(:update?, @user) %>
 
 <%= render "users/nav", selected: :settings_security %>
 
@@ -199,7 +199,7 @@
     <div class="grid grid--split">
       <% @all_sessions.each do |session| %>
         <% if session.is_a? User::Session %>
-          <%= render "users/user_session", session: %>
+          <%= render "users/user_session", session:, last_reauthenticated_at: @last_reauthenticated_at[session.id] %>
         <% elsif session.respond_to? :authorization_count %>
           <%= render "users/oauth_authorization", authorization: session, disabled: %>
         <% end %>
@@ -214,7 +214,7 @@
       <div class="grid grid--split">
         <% @expired_sessions.each do |session| %>
           <% if session.is_a? User::Session %>
-            <%= render "users/user_session", session: %>
+            <%= render "users/user_session", session:, last_reauthenticated_at: @last_reauthenticated_at[session.id] %>
           <% elsif session.respond_to? :authorization_count %>
             <%= render "users/oauth_authorization", authorization: session, disabled: %>
           <% end %>

@@ -104,7 +104,12 @@ export default class extends Controller {
     this.graphTarget.innerHTML = ''
     this.graphTarget.classList.add(`sparkline--${this.balanceTrend}`)
 
+    // Sparkline divides by the highest plotted value. With no positive
+    // balance, mirror a full-height line to zero and keep the real hover data.
+    const atBaseline = this.balances.every(({ value }) => value <= 0)
+    this.graphTarget.classList.toggle('sparkline--baseline', atBaseline)
     sparkline(this.graphTarget, this.balances, {
+      fetch: atBaseline ? () => 1 : undefined,
       interactive: true,
       onmousemove: this.update.bind(this),
       onmouseout: this.clear.bind(this),

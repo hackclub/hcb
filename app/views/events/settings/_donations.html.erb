@@ -6,7 +6,7 @@
     browser throw the response away, and the errors and unsaved edits with it. %>
 <% turbo_page_requires_reload if event.errors.none? %>
 
-<% disabled = !policy(event).update? %>
+<% disabled = !allowed_to?(:update?, event) %>
 
 <%= form_with(model: event, local: true, class: frame ? "" : "card", data: autosave_form_data(event)) do |form| %>
   <% if event.errors.any? %>

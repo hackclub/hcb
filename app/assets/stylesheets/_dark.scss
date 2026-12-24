@@ -64,7 +64,6 @@ html[data-dark='true'] {
   .border-left,
   .details-horiz > p:not(:last-of-type),
   .details-horiz > div:not(:last-of-type),
-  .details-horiz > .details-horiz__col,
   tr {
     border-color: rgba(255, 255, 255, 0.125);
   }
@@ -142,7 +141,6 @@ html[data-dark='true'] {
     }
   }
 
-  .retrofees,
   .card,
   .menu__content,
   .table-footer,
@@ -162,10 +160,6 @@ html[data-dark='true'] {
   .modal--scroll:not(.modal--popover) > footer,
   .modal--scroll:not(.modal--popover) > * > footer {
     background-color: $darkless;
-  }
-  .mini-calendar strong {
-    background-color: map-get($palette, smoke);
-    color: map-get($palette, black);
   }
 
   .modal,
@@ -299,10 +293,6 @@ html[data-dark='true'] {
 
   .shade-yellow {
     background-color: rgba(map-get($palette, pending), 0.125);
-  }
-
-  .card--sunset {
-    background-image: url('https://cdn.hackclub.com/019c256a-b6b7-7765-94b8-edec148ffa72/image.png');
   }
 
   .badge {

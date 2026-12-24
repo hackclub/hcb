@@ -1,25 +1,18 @@
 # frozen_string_literal: true
 
-class Event
-  class AffiliationPolicy < ApplicationPolicy
-    def create?
-      return true if user.admin?
-      return OrganizerPosition.role_at_least?(user, record, :manager) if record.is_a?(Event)
-      return user == record.user if record.is_a?(Event::Application)
-    end
+class Event::AffiliationPolicy < ApplicationPolicy
+  # create? is asked about the org or application; the rest about an affiliation on one.
+  def create? = admin_or_owner?(record)
+  def update? = staff?(:write) || admin_or_owner?(record.affiliable)
+  def destroy? = staff?(:write) || admin_or_owner?(record.affiliable)
 
-    def update?
-      return true if user.admin?
-      return OrganizerPosition.role_at_least?(user, record.affiliable, :manager) if record.affiliable.is_a?(Event)
-      return user == record.affiliable.user if record.affiliable.is_a?(Event::Application)
-    end
+  private
 
-    def destroy?
-      return true if user.admin?
-      return OrganizerPosition.role_at_least?(user, record.affiliable, :manager) if record.affiliable.is_a?(Event)
-      return user == record.affiliable.user if record.affiliable.is_a?(Event::Application)
-    end
+  def admin_or_owner?(affiliable)
+    return true if staff?(:write)
+    return manager?(affiliable) if affiliable.is_a?(Event)
 
+    affiliable.is_a?(Event::Application) && user.present? && user == affiliable.user
   end
 
 end

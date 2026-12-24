@@ -3,11 +3,7 @@
 <% title "Choose login method" %>
 <% content_for(:page_class) %>
 
-<% content_for :info_pane do %>
-  <%= render partial: "logins/apply_info_pane" %>
-<% end %>
-
-<div class="flex flex-col flex-1 justify-center <%= @login.for_application? ? "card" : "max-w-md" %> w-full">
+<div class="flex flex-col flex-1 justify-center <%= @login.for_application? ? "card apply-login mx-auto" : "max-w-md" %> w-full">
   <%= render "logins/header" do %>
     How would you like to sign in?
   <% end %>
