@@ -27,7 +27,7 @@
 
           <div data-menu-target="content" class="menu__content menu__content--2 text-sm">
             <div data-controller="file-upload" class="justify-center">
-              <%= form.file_field :background_image, accept: "image/png,image/jpeg", data: { file_upload_target: "input", controller: "mirror-files", action: "input->mirror-files#mirror", mirror_files_to_value: "event_background_image" } %>
+              <%= form.file_field :background_image, accept: "image/png,image/jpeg,image/webp,image/gif", data: { file_upload_target: "input", controller: "mirror-files", action: "input->mirror-files#mirror", mirror_files_to_value: "event_background_image" } %>
               <button data-file-upload-target="preview" type="button"></button>
               <div data-file-upload-target="clear"></div>
             </div>
@@ -205,7 +205,7 @@
     <%= form.submit "Update", disabled: %>
   </div>
 
-  <h3 class="mb1" id="cards_heading">Contact information</h3>
+  <h3 class="mb1" id="contact_information_heading">Contact information</h3>
   <div class="card mb3">
     <div class="field">
       <%= form.fields_for :config do |config| %>

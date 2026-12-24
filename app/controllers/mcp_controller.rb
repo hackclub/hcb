@@ -61,7 +61,7 @@ class McpController < ActionController::API
   end
 
   def authenticate!
-    token = authenticate_with_http_token { |t, _options| ApiToken.find_by(token: t) }
+    token = authenticate_with_http_token { |t, _options| ApiToken.by_token(t) }
 
     unless self.class.usable_token?(token)
       # Points MCP clients at the metadata that tells them how to sign in.

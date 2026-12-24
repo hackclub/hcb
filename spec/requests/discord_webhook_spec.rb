@@ -150,8 +150,8 @@ RSpec.describe "Discord Webhook", type: :request do
 
     describe "attach receipt modal submission" do
       let(:discord_user_id) { "111111111111111111" }
-      let(:event) { create(:event, discord_guild_id: "222222222222222222", discord_channel_id: "333333333333333333") }
-      let(:item) { create(:canonical_pending_transaction, event:, amount_cents: -1000).ledger_item }
+      let_it_be(:event) { create(:event, discord_guild_id: "222222222222222222", discord_channel_id: "333333333333333333") }
+      let_it_be(:item) { create(:canonical_pending_transaction, event:, amount_cents: -1000).ledger_item }
       let(:receipt_url) { "https://cdn.discordapp.com/attachments/1/2/receipt.png" }
       let(:payload) do
         {

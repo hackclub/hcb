@@ -22,8 +22,8 @@
       <div class="details m0">
         <% organization = safe_join([link_to(wire.event.name, wire.event, target: "_top"), tag.span("balance #{render_money wire.event.balance_available_v2_cents}", class: "muted")], " · ") %>
         <%= render "admin/review_fact", label: "Organization", value: organization %>
-        <%= render "admin/review_fact", label: "Payee", value: wire.recipient_name, copy: wire.recipient_name %>
-        <%= render "admin/review_fact", label: "Email", value: wire.recipient_email, copy: wire.recipient_email %>
+        <%= render "admin/review_fact", label: "Payee", value: wire.recipient_name, copy: wire.recipient_name, fs_exclude: true %>
+        <%= render "admin/review_fact", label: "Email", value: wire.recipient_email, copy: wire.recipient_email, fs_exclude: true %>
         <%= render "admin/review_fact", label: "Payment for", value: wire.payment_for %>
         <% if wire.payment.present? %>
           <%= render "admin/review_fact", label: "Payment", value: render(partial: "admin/payment_link", locals: { payout: wire }) %>
@@ -47,11 +47,11 @@
         <% end %>
 
         <% address = admin_recipient_address(wire) %>
-        <%= render "admin/review_fact", label: "Address", value: address, copy: address %>
+        <%= render "admin/review_fact", label: "Address", value: address, copy: address, fs_exclude: true %>
 
         <% wire.recipient_information&.each do |key, value| %>
           <% if value.present? %>
-            <%= render "admin/review_fact", label: key.humanize, value: value, copy: value %>
+            <%= render "admin/review_fact", label: key.humanize, value: value, copy: value, fs_exclude: true %>
           <% end %>
         <% end %>
       </div>
@@ -97,9 +97,12 @@
         <p class="m0">
           This wire <%= wire.failed? ? "" : "is " %><strong><%= wire.aasm.current_state.to_s.humanize(capitalize: false) %></strong><% if wire.failed? %><%= wire.return_reason.presence ? ": #{wire.return_reason}" : " for an unknown reason" %><% end %>.
           Processed by <%= @approver.present? ? user_mention(@approver) : "an unknown user" %>.
+          <% if (invoice_approver = admin_invoice_approver(wire)) %>
+            Invoice approved by <%= user_mention(invoice_approver) %>.
+          <% end %>
         </p>
 
-        <% unless wire.failed? %>
+        <% if wire.may_mark_rejected? && allowed_to?(:reject?, wire) %>
           <div>
             <%= button_to "Reject as failed", reject_wire_path(wire), class: "btn btn--destroy", form_class: "contents", data: { turbo_frame: "_top" } %>
           </div>

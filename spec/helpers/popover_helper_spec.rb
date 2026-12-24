@@ -189,8 +189,8 @@ RSpec.describe PopoverHelper, type: :helper do
   end
 
   describe "#stripe_card_popover_data" do
-    let(:stripe_card) { create(:stripe_card, :with_stripe_id) }
-    let(:viewer) { create(:user) }
+    let_it_be(:stripe_card) { create(:stripe_card, :with_stripe_id) }
+    let_it_be(:viewer) { create(:user) }
 
     before do
       # Helper specs don't run through a controller, so wire up
@@ -234,9 +234,9 @@ RSpec.describe PopoverHelper, type: :helper do
   end
 
   describe "#ledger_item_popover_data" do
-    let(:event) { create(:event) }
-    let(:item) { create(:ledger_item) }
-    let(:user) { create(:user) }
+    let_it_be(:event) { create(:event) }
+    let_it_be(:item) { create(:ledger_item) }
+    let_it_be(:user) { create(:user) }
 
     before do
       create(:ledger_mapping, :on_primary, ledger: event.ledger, ledger_item: item)

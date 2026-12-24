@@ -3,12 +3,15 @@
 require "rails_helper"
 
 RSpec.describe "Editing an announcement", type: :request do
-  let(:event) { create(:event) }
-  let(:author) { create(:user) }
+  let_it_be(:event) { create(:event) }
+  let_it_be(:author) { create(:user) }
   let(:announcement) { Announcement.create!(event:, author:, title: "Update", content: { type: "doc", content: [] }) }
 
-  before do
+  before_all do
     create(:organizer_position, user: author, event:, role: :manager)
+  end
+
+  before do
     allow_any_instance_of(SessionsHelper).to receive(:find_current_session).and_return(create(:user_session, user: author))
   end
 
