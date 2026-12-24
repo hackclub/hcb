@@ -3,6 +3,8 @@
 require "rails_helper"
 
 RSpec.describe "LoginsController", type: :request do
+  include WebAuthnSupport
+
   let_it_be(:creator) { create(:user, verified: true) }
   let(:program) { Referral::Program.create!(name: "Referral test program", creator:) }
   let(:link)    { program.links.create!(name: "Primary", creator:) }
@@ -71,6 +73,94 @@ RSpec.describe "LoginsController", type: :request do
       post "/logins/#{login.hashid}/complete", params: { method: "totp", code: ROTP::TOTP.new(totp.secret, issuer: User::Totp::ISSUER).now }
 
       expect(login.reload).to be_complete
+    end
+  end
+
+  describe "POST /logins/passkey" do
+    let(:user) do
+      create(:user, phone_number: "+18556254225").tap do |u|
+        create_webauthn_credential(user: u)
+        u.update!(use_two_factor_authentication: true)
+      end
+    end
+
+    it "binds a prior referral click to the user signing in with a passkey" do
+      get "/referrals/#{link.slug}"
+      attribution = Referral::Attribution.last
+      expect(attribution.user).to be_nil
+
+      get "/logins/passkey_options"
+      challenge = response.parsed_body.fetch("challenge")
+      credential = get_passkey_credential(user:, challenge:, user_verified: true, sign_count: 0)
+
+      post "/logins/passkey", params: { credential: JSON.dump(credential) }
+
+      expect(response).to redirect_to(root_path)
+      expect(attribution.reload.user).to eq(user)
+    end
+
+    it "rejects replaying the original challenge cookie even for a synced passkey with sign_count 0" do
+      original_cache = Rails.cache
+      Rails.cache = ActiveSupport::Cache::MemoryStore.new
+
+      get "/logins/passkey_options"
+      challenge = response.parsed_body.fetch("challenge")
+      original_cookie = cookies["passkey_challenges"]
+      credential = get_passkey_credential(user:, challenge:, user_verified: true, sign_count: 0)
+
+      post "/logins/passkey", params: { credential: JSON.dump(credential) }
+      expect(response).to redirect_to(root_path)
+      expect(user.logins.count).to eq(1)
+
+      # Replay the exact original cookie and assertion (e.g. captured request or concurrent race)
+      cookies["passkey_challenges"] = original_cookie
+      post "/logins/passkey", params: { credential: JSON.dump(credential) }
+      expect(response).to redirect_to(auth_users_path)
+      expect(flash[:error]).to eq("Your passkey sign-in expired. Please try again.")
+      expect(user.logins.count).to eq(1)
+    ensure
+      Rails.cache = original_cache
+    end
+
+    it "fails closed if the challenge is evicted from the cache before completion" do
+      original_cache = Rails.cache
+      Rails.cache = ActiveSupport::Cache::MemoryStore.new
+
+      get "/logins/passkey_options"
+      challenge = response.parsed_body.fetch("challenge")
+      credential = get_passkey_credential(user:, challenge:, user_verified: true, sign_count: 0)
+
+      Rails.cache.clear
+
+      post "/logins/passkey", params: { credential: JSON.dump(credential) }
+      expect(response).to redirect_to(auth_users_path)
+      expect(flash[:error]).to eq("Your passkey sign-in expired. Please try again.")
+      expect(user.logins).to be_empty
+    ensure
+      Rails.cache = original_cache
+    end
+
+    it "allows only one of two concurrent requests to consume the same challenge" do
+      original_cache = Rails.cache
+      Rails.cache = ActiveSupport::Cache::MemoryStore.new
+
+      get "/logins/passkey_options"
+      challenge = response.parsed_body.fetch("challenge")
+      cache_key = "passkey_challenge:#{Digest::SHA256.hexdigest(challenge)}"
+
+      # Two threads racing to atomically delete the server-side challenge entry
+      queue = Queue.new
+      results = Array.new(2) do
+        Thread.new do
+          queue.pop
+          Rails.cache.delete(cache_key) == true
+        end
+      end
+      2.times { queue << :go }
+
+      expect(results.map(&:value).count(true)).to eq(1)
+    ensure
+      Rails.cache = original_cache
     end
   end
 end

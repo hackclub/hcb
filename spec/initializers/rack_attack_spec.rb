@@ -191,6 +191,13 @@ RSpec.describe Rack::Attack, type: :request do
       end
     end
 
+    it "throttles GET /logins/passkey_options and its path variants" do
+      ["/logins/passkey_options", "/logins/passkey_options/", "/logins/passkey_options.json", "/logins//passkey_options"].each do |variant|
+        expect(discriminator("logins/passkey_options/ip", variant, method: "GET")).to eq("203.0.113.7"), variant
+      end
+      expect(discriminator("logins/passkey_options/ip", "/logins/passkey_options", method: "POST")).to be_nil
+    end
+
     it "ignores GETs of the login pages" do
       expect(discriminator("logins/ip", "/first.json")).to be_nil
       expect(discriminator("logins/complete/login", "/logins/abc123/complete")).to be_nil

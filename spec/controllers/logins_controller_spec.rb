@@ -797,6 +797,45 @@ RSpec.describe LoginsController do
       expect(user.logins).to be_empty
     end
 
+    it "rejects a passkey with a missing user handle" do
+      user = passkey_user
+      challenge = request_passkey_challenge
+      credential = get_webauthn_credential(challenge:)
+
+      expect_counted_towards_ban
+      post_passkey(credential)
+
+      expect(response).to redirect_to(auth_users_path)
+      expect(flash[:error]).to eq("That passkey isn't linked to an HCB account. Try signing in with your email instead.")
+      expect(user.logins).to be_empty
+    end
+
+    it "redirects to the referral link when referral_link_id is provided" do
+      user = passkey_user
+      creator = create(:user, verified: true)
+      program = Referral::Program.create!(name: "Passkey referral program", creator:)
+      referral_link = program.links.create!(name: "Primary", creator:)
+      challenge = request_passkey_challenge
+      credential = get_passkey_credential(user:, challenge:, user_verified: true)
+
+      post_passkey(credential, login: { referral_link_id: referral_link.slug })
+
+      expect(response).to redirect_to(referral_link_path(referral_link))
+      expect(user.logins.sole.referral_link).to eq(referral_link)
+    end
+
+    it "skips profile completion redirect when purpose is application" do
+      user = create(:user, full_name: nil, phone_number: nil)
+      create_webauthn_credential(user:)
+      challenge = request_passkey_challenge
+      credential = get_passkey_credential(user:, challenge:, user_verified: true)
+
+      post_passkey(credential, login: { purpose: "application", return_to: "/applications/new" })
+
+      expect(response).to redirect_to("/applications/new")
+      expect(user.logins.sole).to be_for_application
+    end
+
     it "redirects to the auth page with a flash message if the user's account is locked" do
       user = passkey_user
       user.lock!

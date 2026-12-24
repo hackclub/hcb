@@ -10,6 +10,9 @@ export default class extends Controller {
   static targets = ['option', 'error']
 
   connect() {
+    this.activeMediation = null
+    this.cancelledForEmail = false
+
     if (!window.PublicKeyCredential) {
       this.optionTargets.forEach(option => option.remove())
       return
@@ -22,43 +25,80 @@ export default class extends Controller {
 
   disconnect() {
     this.abortController?.abort()
+    this.abortController = null
+    this.activeMediation = null
   }
 
   signIn(event) {
     event.preventDefault()
+    if (this.activeMediation == 'optional') return
+
+    this.cancelledForEmail = false
     this.authenticate('optional')
   }
 
+  cancel() {
+    this.cancelledForEmail = true
+    if (this.activeMediation == 'conditional') {
+      this.abortController?.abort()
+      this.abortController = null
+      this.activeMediation = null
+    }
+  }
+
   async startAutofill() {
+    if (this.activeMediation || this.cancelledForEmail) return
+
     const available =
       await PublicKeyCredential.isConditionalMediationAvailable?.()
-    if (available && this.element.isConnected) this.authenticate('conditional')
+    if (
+      !available ||
+      !this.element.isConnected ||
+      this.activeMediation ||
+      this.cancelledForEmail
+    )
+      return
+
+    this.authenticate('conditional')
   }
 
   async authenticate(mediation) {
     this.abortController?.abort()
     const abortController = new AbortController()
     this.abortController = abortController
+    this.activeMediation = mediation
 
     this.errorTarget.classList.add('display-none')
     if (mediation != 'conditional') this.setBusy(true)
 
     try {
-      const { timeout, ...publicKey } = await this.options()
+      const { timeout, ...publicKey } = await this.options(
+        abortController.signal
+      )
+      if (abortController.signal.aborted) return
+
       const credential = await get({
         publicKey:
           mediation == 'conditional' ? publicKey : { timeout, ...publicKey },
         mediation,
         signal: abortController.signal,
       })
+      if (abortController.signal.aborted) return
 
       this.setBusy(true)
+      const fingerprintData = await fingerprint()
+      if (abortController.signal.aborted) return
+
       submitForm('/logins/passkey', {
         credential: JSON.stringify(credential),
         ...this.loginParams(),
-        ...(await fingerprint()),
+        ...fingerprintData,
       })
     } catch (e) {
+      if (this.abortController === abortController) {
+        this.activeMediation = null
+      }
+
       if (abortController.signal.aborted) return
 
       this.setBusy(false)
@@ -74,8 +114,8 @@ export default class extends Controller {
     }
   }
 
-  async options() {
-    const response = await fetch('/logins/passkey_options')
+  async options(signal) {
+    const response = await fetch('/logins/passkey_options', { signal })
     if (!response.ok)
       throw new Error(`Failed to load passkey options (${response.status})`)
 

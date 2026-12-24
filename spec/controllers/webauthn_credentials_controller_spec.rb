@@ -26,9 +26,15 @@ RSpec.describe WebauthnCredentialsController do
       expect(response).to have_http_status(:ok)
       expect(response.parsed_body["challenge"]).to be_present
       expect(response.parsed_body.dig("user", "id")).to eq(owner.reload.webauthn_id)
+      expect(response.parsed_body.dig("authenticatorSelection", "residentKey")).to eq("preferred")
+      expect(response.parsed_body.dig("authenticatorSelection", "userVerification")).to eq("preferred")
 
       expect { register(owner) }.to change { owner.webauthn_credentials.count }.by(1)
       expect(flash[:success]).to eq("Registered security key!")
+
+      get(:register_options, params: { user_id: owner.friendly_id, type: "platform" }, format: :json)
+      excluded_ids = response.parsed_body.fetch("excludeCredentials").map { |cred| cred["id"] }
+      expect(excluded_ids).to include(owner.webauthn_credentials.last.webauthn_id)
     end
   end
 

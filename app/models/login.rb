@@ -40,6 +40,8 @@ class Login < ApplicationRecord
   has_encrypted :browser_token
   before_validation :ensure_browser_token
 
+  # `user_verification` is stored alongside the login factors so a passkey that
+  # verifies the user (biometric/PIN + possession) satisfies 2FA in one step.
   AUTHENTICATION_FACTORS = %i[webauthn email sms totp backup_code].freeze
   store_accessor :authentication_factors, *AUTHENTICATION_FACTORS, :user_verification, prefix: :authenticated_with
 

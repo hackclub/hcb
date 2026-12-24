@@ -13,7 +13,7 @@
       <% end %>
     <% end %>
 
-    <%= form_for @login, class: "mt-1", id: "login", 'data-action': "webauthn-auth#submit", 'data-webauthn-auth-target': "authForm", html: { data: { controller: "passkey-auth" } } do |form| %>
+    <%= form_for @login, class: "mt-1", id: "login", 'data-action': "webauthn-auth#submit", 'data-webauthn-auth-target': "authForm", html: { data: { controller: "passkey-auth", action: "submit->passkey-auth#cancel" } } do |form| %>
       <div data-webauthn-auth-target="error" class="mb2 display-none">
         <p class="flash error mb1 mx-auto">Security key authentication failed.</p>
       </div>

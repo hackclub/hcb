@@ -39,12 +39,7 @@ class LoginsController < ApplicationController
       return redirect_to auth_users_path
     end
 
-    # An anonymous visitor only has a session if they arrived via a referral
-    # link (see Referral::LinksController#show). No session means no clicks to
-    # attribute, so there is nothing to transfer.
-    current_session&.referral_attributions&.each do |attribution|
-      attribution.update!(user: @user)
-    end
+    transfer_referral_attributions(@user)
 
     @login.user = @user
     @login.save!
@@ -63,6 +58,7 @@ class LoginsController < ApplicationController
   def passkey_options
     options = WebAuthn::Credential.options_for_get(user_verification: "preferred")
 
+    Rails.cache.write(passkey_challenge_cache_key(options.challenge), true, expires_in: Login::EXPIRATION)
     challenges = passkey_challenges.last(PASSKEY_CHALLENGE_LIMIT - 1) << [options.challenge, Time.now.to_i]
     cookies.encrypted[:passkey_challenges] = { value: challenges, expires: Login::EXPIRATION, httponly: true }
 
@@ -79,12 +75,15 @@ class LoginsController < ApplicationController
     end
 
     challenges = passkey_challenges
-    unless challenges.any? { |issued, _| issued == challenge }
+    issued_in_cookie = challenges.any? { |issued, _| issued == challenge }
+    if issued_in_cookie
+      cookies.encrypted[:passkey_challenges] = { value: challenges.reject { |issued, _| issued == challenge }, expires: Login::EXPIRATION, httponly: true }
+    end
+
+    unless issued_in_cookie && consume_passkey_challenge?(challenge)
       record_failed_completion
       return redirect_to(auth_users_path(return_to: login_params[:return_to]), flash: { error: "Your passkey sign-in expired. Please try again." })
     end
-
-    cookies.encrypted[:passkey_challenges] = { value: challenges.reject { |issued, _| issued == challenge }, expires: Login::EXPIRATION, httponly: true }
 
     stored_credential = WebauthnCredential.includes(:user).find_by(webauthn_id: credential.id) if credential.id.present? && credential.user_handle.present?
     user = stored_credential&.user
@@ -104,6 +103,7 @@ class LoginsController < ApplicationController
       return redirect_to(auth_users_path(return_to: @login.return_to), flash: { error: service.errors.full_messages.to_sentence })
     end
 
+    transfer_referral_attributions(@user)
     cookies.signed["browser_token_#{@login.hashid}"] = { value: @login.browser_token, expires: Login::EXPIRATION.from_now }
 
     finish_login
@@ -318,6 +318,31 @@ class LoginsController < ApplicationController
 
   def passkey_challenges
     Array(cookies.encrypted[:passkey_challenges]).select { |_, issued_at| issued_at.to_i > Login::EXPIRATION.ago.to_i }
+  end
+
+  def passkey_challenge_cache_key(challenge)
+    "passkey_challenge:#{Digest::SHA256.hexdigest(challenge)}"
+  end
+
+  def consume_passkey_challenge?(challenge)
+    # Development (without `rails dev:cache`) and test default to NullStore,
+    # which discards writes so `delete` always returns false. Everywhere a real
+    # cache store is configured (Redis in production/staging, or MemoryStore in
+    # specs), require an atomic server-side delete so replaying the original
+    # cookie header or sending concurrent POSTs cannot reuse a challenge, and
+    # cache eviction or unavailability fails closed.
+    return true if Rails.cache.is_a?(ActiveSupport::Cache::NullStore)
+
+    Rails.cache.delete(passkey_challenge_cache_key(challenge)) == true
+  end
+
+  # An anonymous visitor only has a session if they arrived via a referral
+  # link (see Referral::LinksController#show). No session means no clicks to
+  # attribute, so there is nothing to transfer.
+  def transfer_referral_attributions(user)
+    current_session&.referral_attributions&.each do |attribution|
+      attribution.update!(user:)
+    end
   end
 
   def login_preference

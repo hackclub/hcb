@@ -1,6 +1,7 @@
 <% title "Account settings" %>
 <% page_md %>
 <% disabled = !allowed_to?(:update?, @user) %>
+<% can_register_webauthn = allowed_to?(:register_webauthn?, @user) %>
 
 <%= render "users/nav", selected: :settings_security %>
 
@@ -77,7 +78,7 @@
               <span class="muted ml-auto text-right">
                 <% if @user.webauthn_credentials.any? %>
                   <%= pluralize @user.webauthn_credentials.count, "key" %> registered
-                <% elsif disabled %>
+                <% elsif !can_register_webauthn %>
                   Not set up
                 <% else %>
                   <%= link_to "Set up", "#security-keys", class: "info", data: { turbo: false } %>
@@ -116,10 +117,10 @@
 
     <div class="card border mb3" id="security-keys">
       <%= render layout: "users/security_card_header", locals: { title: "Security keys", icon: "fingerprint", count: @user.webauthn_credentials.count } do %>
-        <button class="btn px2 h4 <%= "disabled" if disabled %>" data-modal="webauthn_register">
+        <%= tag.button type: "button", class: "btn px2 h4", disabled: !can_register_webauthn, data: (can_register_webauthn ? { modal: "webauthn_register" } : {}) do %>
           <%= inline_icon "plus", size: home_action_size %>
           <%= @user.webauthn_credentials.any? ? "Add key" : "Set up" %>
-        </button>
+        <% end %>
       <% end %>
       <% if @user.webauthn_credentials.any? %>
         <div class="divide-y divide-gray-200 dark:divide-neutral-700">
@@ -131,7 +132,7 @@
         </p>
       <% end %>
     </div>
-    <%= render "webauthn_credentials/modal" %>
+    <%= render "webauthn_credentials/modal" if can_register_webauthn %>
 
     <div class="card border mb3" id="backup-codes">
       <%= render layout: "users/security_card_header", locals: { title: "Backup codes", icon: "list" } do %>
