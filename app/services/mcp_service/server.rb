@@ -76,7 +76,29 @@ module McpService
         use_file_tool?(params, server_context) ? TOOLS_WITH_FILE_UPLOAD : TOOLS
       end
 
+      instrument_analytics(server, user:) if PosthogService.tracking_enabled_for?(user)
+
       server
+    end
+
+    def instrument_analytics(server, user:)
+      client = PosthogService.client
+      return unless client
+
+      require "posthog/mcp"
+
+      PostHog::MCP.instrument(
+        server,
+        client,
+        identify: PosthogService.user_identity(user),
+        # HCB tools handle financial records, card details, donor/sponsor info,
+        # and signed receipt upload URLs. Keep raw arguments, results, and error
+        # messages out of PostHog while still capturing tool usage, latency,
+        # error types, agent intent (PII-redacted), model, and session correlation.
+        capture_parameters: false,
+        capture_responses: false,
+        capture_error_messages: false
+      )
     end
 
     def icons
