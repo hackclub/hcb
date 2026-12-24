@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe "Turbo-stream flashes", type: :sysytem do
+RSpec.describe "Turbo-stream flashes", type: :system do
   let_it_be(:user) { create(:user, phone_number: "+18556254225") }
 
   before { sign_in(user) }
