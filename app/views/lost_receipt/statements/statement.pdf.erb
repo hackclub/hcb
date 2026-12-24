@@ -55,7 +55,7 @@
 
     <div class="meta">
       <% if cardholder %>
-        <div><b>Cardholder:</b> <%= cardholder.full_name %></div>
+        <div><b>Cardholder:</b> <%= cardholder.name %></div>
       <% end %>
       <div><b>Merchant:</b> <%= @statement.merchant %></div>
       <div><b>Purchase date:</b> <%= @statement.date.strftime("%B %-d, %Y") %></div>

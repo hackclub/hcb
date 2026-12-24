@@ -3,8 +3,12 @@
 require "rails_helper"
 
 RSpec.describe "Transaction popovers", type: :system do
-  let(:user) { create(:user, phone_number: "+18556254225") }
-  let(:event) { create(:event, :with_positive_balance) }
+  let_it_be(:user) { create(:user, phone_number: "+18556254225") }
+  let_it_be(:event) { create(:event, :with_positive_balance) }
+  let_it_be(:organizer_position) do
+    create(:organizer_position_invite, :accepted, event:, user:)
+    event.organizer_positions.find_by!(user:).tap { |position| position.update!(first_time: false) }
+  end
   let(:hcb_code) { event.canonical_transactions.sole.local_hcb_code }
   let(:popover) { "#shared_popover" }
 
@@ -21,13 +25,8 @@ RSpec.describe "Transaction popovers", type: :system do
   end
 
   before do
-    create(:organizer_position_invite, :accepted, event:, user:)
-
     sign_in(user)
     visit event_transactions_path(event)
-    click_on "No thanks, bring me straight to HCB"
-    # The overlay fades out over a second and intercepts clicks until it is gone
-    expect(page).to have_no_css(".welcome")
   end
 
   it "loads the transaction into the popover and shows its URL" do
@@ -75,7 +74,9 @@ RSpec.describe "Transaction popovers", type: :system do
   it "lets the transaction it showed be garbage collected once closed" do
     execute_script(<<~JS)
       window.loadedFrames = []
-      document.addEventListener('turbo:frame-load', ({ target }) => window.loadedFrames.push(new WeakRef(target)))
+      document.addEventListener('turbo:frame-load', ({ target }) => {
+        if (target.closest('#shared_popover')) window.loadedFrames.push(new WeakRef(target))
+      })
     JS
     open_popover
     # Waited on in JS: a Capybara node handle would itself keep the frame alive
@@ -127,7 +128,7 @@ RSpec.describe "Transaction popovers", type: :system do
   end
 
   it "opens a comment's edit history from its edited link" do
-    comment = hcb_code.comments.create!(user:, content: "Was for snacks", has_untracked_edit: true)
+    comment = hcb_code.ledger_item.comments.create!(user:, content: "Was for snacks", has_untracked_edit: true)
     open_popover
 
     within(popover) { click_on "edited" }

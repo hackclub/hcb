@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe LostReceipt::Statement do
-  let(:hcb_code) { create(:canonical_pending_transaction, amount_cents: -879).local_hcb_code }
+  let_it_be(:hcb_code) { create(:canonical_pending_transaction, amount_cents: -879).local_hcb_code }
   let(:details) do
     { date: Date.current, merchant: "Stationery Shop", purpose: "Workshop supplies", signer_name: "Alex Example", confirmed: true,
       items_attributes: [{ description: "Notebooks", quantity: 3, unit_amount_cents: 127 },
@@ -83,6 +83,25 @@ RSpec.describe LostReceipt::Statement do
 
     statement.signer_name = "Jordan Cardholder"
     expect(statement.submit(receiptable: ledger_item)).to eq(true)
+  end
+
+  it "uses preferred name and also accepts legal name for signing" do
+    user = create(:user, full_name: "Jordan Cardholder", preferred_name: "Jordy")
+    stripe_card = create(:stripe_card, :with_stripe_id, stripe_cardholder: create(:stripe_cardholder, user:))
+    cpt = create(:canonical_pending_transaction, amount_cents: -879, raw_pending_stripe_transaction: create(:raw_pending_stripe_transaction, stripe_card:))
+    ledger_item = cpt.local_hcb_code.reload.ledger_item
+
+    statement = described_class.new(details.merge(signer_name: "Someone Else"))
+    expect(statement.submit(receiptable: ledger_item)).to eq(false)
+    expect(statement.expected_signer_names).to eq(["Jordy", "Jordan Cardholder"])
+
+    statement.signer_name = "Jordy"
+    expect(statement.valid?).to eq(true)
+
+    statement.signer_name = "Jordan Cardholder"
+    expect(statement.submit(receiptable: ledger_item)).to eq(true)
+    statement.attach_pdf!
+    expect(CloudflareBrowserRun).to have_received(:pdf).with(a_string_including("<b>Cardholder:</b> Jordy", "<b>Jordan Cardholder</b>"))
   end
 
   it "still attaches the PDF if the signer's account name changes after submitting" do

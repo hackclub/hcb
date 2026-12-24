@@ -9,18 +9,22 @@ module Api
       before_action :set_organizer_position, only: [:removal_request]
 
       def index
-        authorize @event, :show_in_v4?
+        authorize! @event, to: :show_in_v4?
         positions = @event.organizer_positions.includes(:user).order(created_at: :desc).to_a
         @organizer_positions = paginate_cursor(positions, &:public_id)
       end
 
       def removal_request
-        authorize @organizer_position, :can_request_removal?
+        authorize! @organizer_position, to: :can_request_removal?
 
         @deletion_request = @organizer_position.organizer_position_deletion_requests.build(
           submitted_by: current_user,
           reason: params.require(:reason)
         )
+
+        unless allowed_to?(:create?, @deletion_request)
+          return render json: { error: "invalid_operation", messages: ["There is already an open removal request for this team member."] }, status: :bad_request
+        end
 
         @deletion_request.save!
 

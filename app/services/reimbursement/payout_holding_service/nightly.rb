@@ -65,7 +65,7 @@ module Reimbursement
                   payout_holding.save!
                   payout_holding.mark_sent!
                 rescue => e
-                  check.mark_rejected!
+                  check.mark_rejected!(User.system_user)
                   payout_holding.increase_check = check
                   payout_holding.save!
                   payout_holding.mark_failed!

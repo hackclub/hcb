@@ -4,7 +4,7 @@ require "rails_helper"
 
 RSpec.describe "Modals in transaction popovers", type: :system do
   let(:user) { create(:user, phone_number: "+18556254225") }
-  let(:event) { create(:event) }
+  let_it_be(:event) { create(:event) }
   let(:card) { create(:stripe_card, :with_stripe_id, event:, stripe_cardholder: create(:stripe_cardholder, user:)) }
   let(:popover) { "#shared_popover" }
   let!(:charge) do

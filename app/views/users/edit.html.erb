@@ -48,7 +48,7 @@
 
           <div class="md:flex items-center gap-2">
             <div class="field flex-1">
-              <%= form.label :phone_number, "Mobile phone number" %>
+              <%= form.label :phone_number, "Mobile phone number", for: "phone_raw" %>
               <%= form.hidden_field :phone_number, required: true, placeholder: "555-555-5555", id: "phone_number" %>
               <input type="tel" id="phone_raw" style="max-width:100%;" value="<%= @user.phone_number.presence %>" required="required">
               <% if @user.phone_number_in_database.present? && !@user.phone_number_verified? %>
@@ -121,11 +121,12 @@
   <% title "Account settings" %>
   <% page_md %>
   <%= render "users/nav", selected: :settings_home %>
-  <% disabled = !policy(@user).update? %>
+  <% disabled = !allowed_to?(:update?, @user) %>
   <turbo-frame id="settings" autoscroll data-autoscroll-behavior="smooth">
     <%= render "users/settings_header", active: "general" unless @onboarding %>
     <section>
-      <%= form_with(model: @user, local: true, data: { turbo_frame: "_top" }) do |form| %>
+      <%# overflow-visible so the phone field's country dropdown isn't clipped by the card. %>
+      <%= form_with(model: @user, local: true, class: "card !overflow-visible", data: { turbo_frame: "_top" }) do |form| %>
         <%= form_errors @user, "profile", "We couldn't update your" %>
         <% if current_season(override_preference: true) %>
           <div class="field field--checkbox">
@@ -148,7 +149,7 @@
         </div>
 
         <div class="field">
-          <%= form.label :phone_number, "Mobile phone number" %>
+          <%= form.label :phone_number, "Mobile phone number", for: "phone_raw" %>
           <% if @user.phone_number_verified? %>
             <p class="h5 muted mt0 mb1">
               Changing your number will turn off SMS login codes.
@@ -172,7 +173,7 @@
           <p class="h5 muted mt0 mb1">
             Used for card issuing.
           </p>
-          <div class="flex items-center space-x-1">
+          <div class="flex items-center gap-2">
             <%= form.date_select :birthday,
                                  start_year: Date.today.year,
                                  end_year: Date.today.year - 100,
@@ -180,7 +181,7 @@
                                  prompt: @user.birthday.nil?,
                                  disabled: %>
             <% unless @user.birthday.nil? %>
-              <% admin_tool("p-1.5 !ml-2") do %>
+              <% admin_tool("p-1.5") do %>
                 <%= @user.is_teenager? ? "✅ Teenager" : "Not a teenager" %>
               <% end %>
             <% end %>

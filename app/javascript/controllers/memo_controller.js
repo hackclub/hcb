@@ -86,8 +86,10 @@ export default class extends Controller {
   }
 
   save() {
-    // showDisplay's hidden toggle can force a blur that re-enters here; ignore it.
-    if (this.closingForm) return
+    // Hiding the still-focused input (showDisplay, after Enter or Escape) blurs
+    // it, but on the browser's next frame rather than right away. By then the
+    // rename has been sent or cancelled, so don't send it (again).
+    if (this.formTarget.hidden) return
 
     this.formTarget.requestSubmit()
   }
@@ -100,12 +102,8 @@ export default class extends Controller {
   }
 
   showDisplay() {
-    // Hiding a still-focused input (e.g. after confirming with Enter) forces
-    // a blur, which would otherwise re-trigger save() with a stale value.
-    this.closingForm = true
     this.formTarget.hidden = true
     this.displayTarget.hidden = false
-    this.closingForm = false
   }
 
   flashRenamed() {
