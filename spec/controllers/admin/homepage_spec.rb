@@ -6,7 +6,7 @@ RSpec.describe AdminController, type: :controller do
   include SessionSupport
   render_views
 
-  let(:admin) { create(:user, :make_admin) }
+  let_it_be(:admin) { create(:user, :make_admin) }
 
   before { create_session(admin, verified: true) }
 
@@ -176,7 +176,7 @@ RSpec.describe StaticPagesController, type: :controller do
   include SessionSupport
 
   describe "#admin_tools" do
-    let(:admin) { create(:user, :make_admin) }
+    let_it_be(:admin) { create(:user, :make_admin) }
 
     before { create_session(admin, verified: true) }
 
@@ -201,7 +201,7 @@ RSpec.describe AdminController, type: :controller do
   render_views
 
   describe "#task_size" do
-    let(:admin) { create(:user, :make_admin) }
+    let_it_be(:admin) { create(:user, :make_admin) }
 
     before do
       create_session(admin, verified: true)

@@ -20,8 +20,6 @@
 #  donation_reply_to_email                      :text
 #  donation_thank_you_message                   :text
 #  donation_tiers_enabled                       :boolean          default(FALSE), not null
-#  fee_waiver_applied                           :boolean          default(FALSE), not null
-#  fee_waiver_eligible                          :boolean          default(FALSE), not null
 #  financially_frozen                           :boolean          default(FALSE), not null
 #  hidden_at                                    :datetime
 #  holiday_features                             :boolean          default(TRUE), not null
@@ -544,7 +542,7 @@ class Event < ApplicationRecord
   # one from before its type was restricted (HEIC, WebP, ...), and checking it
   # on every save would reject all of their other changes.
   has_one_attached :donation_header_image
-  validates :donation_header_image, content_type: [:png, :jpeg], if: -> { attachment_changes["donation_header_image"].present? }
+  validates :donation_header_image, content_type: [:png, :jpeg, :webp, :gif], if: -> { attachment_changes["donation_header_image"].present? }
   validates :donation_header_image, size: { less_than_or_equal_to: 10.megabytes }, if: -> { attachment_changes["donation_header_image"].present? }
 
   DONATION_HEADER_IMAGE_DEFAULT_FOCAL_X = 50.0
@@ -569,7 +567,7 @@ class Event < ApplicationRecord
   end
 
   has_one_attached :background_image
-  validates :background_image, content_type: [:png, :jpeg, :gif], if: -> { attachment_changes["background_image"].present? }
+  validates :background_image, content_type: [:png, :jpeg, :webp, :gif], if: -> { attachment_changes["background_image"].present? }
   validates :background_image, size: { less_than_or_equal_to: 10.megabytes }, if: -> { attachment_changes["background_image"].present? }
 
   has_one_attached :logo
@@ -901,8 +899,13 @@ class Event < ApplicationRecord
     event_tags.where(name: EventTag::Tags::HACKATHON).exists?
   end
 
+  def tag_item_counts
+    @tag_item_counts ||= Ledger::Item::Tag.where(tag_id: tags.select(:id)).group(:tag_id).count
+  end
+
   def reload(**args)
     @total_fee_payments_v2_cents = nil
+    @tag_item_counts = nil
     @assigned_donation_header_image_crop_attrs = nil
     super(**args)
   end
@@ -996,7 +999,10 @@ class Event < ApplicationRecord
     StripeService::StatementDescriptor.format(short_name, as: :full)
   end
 
-  monetize :minimum_wire_amount_cents
+  # A computed amount (always 100 or 500_00), so it can't hold an invalid
+  # value. money-rails would otherwise validate it on every save, running the
+  # wire_fee_waived? sum and a Flipper check just to see it's a number.
+  monetize :minimum_wire_amount_cents, disable_validation: true
 
   # Organizations that have raised over $50,000 in the past year don't get
   # charged for the $25 per wire our partner bank charges us. Hack Club's own
@@ -1013,6 +1019,14 @@ class Event < ApplicationRecord
     return 100 if Flipper.enabled?(:exempt_from_wire_minimum, self)
 
     return 500_00
+  end
+
+  # Whether the org gets Payments and Contractors in place of Transfers. An org
+  # that has sent a payment or hired a contractor keeps them after it leaves
+  # the rollout, so its pending payments and contractors aren't stranded.
+  def payments_and_contractors_enabled?
+    Flipper.enabled?(:payments_contractors_refresh_2026_06_26, self) ||
+      payments.exists? || payroll_positions.exists?
   end
 
   def omit_stats?
@@ -1085,6 +1099,20 @@ class Event < ApplicationRecord
     emails
   end
 
+  # The users a ledger's user filter offers, by name: the organization's
+  # members, and anyone who authored an item on `ledgers`, so that someone who
+  # has since left the team can still be filtered by.
+  def ledger_users(ledgers: [ledger])
+    author_ids = Ledger::Item
+                 .where(id: Ledger::Mapping.where(ledger: ledgers).select(:ledger_item_id))
+                 .where.not(author_id: nil)
+                 .distinct
+                 .select(:author_id)
+
+    User.where("users.id IN (#{author_ids.to_sql} UNION #{users.select(:id).to_sql})")
+        .order(Arel.sql("CONCAT(preferred_name, full_name) ASC"))
+  end
+
   # The merchants the organization's cards have been charged at, most charged
   # first: one row per network id with its name and its number of ledger
   # items. Grouped in Postgres over the ledger's card charge items (the
@@ -1104,7 +1132,7 @@ class Event < ApplicationRecord
     charges = CardCharge.includes(:raw_stripe_transactions, :raw_pending_stripe_transaction).where(id: unknown_charge_ids).index_by(&:id)
 
     rows.map do |network_id, count, charge_id|
-      { id: network_id, name: names[network_id].presence || stripe_merchant_name(charges[charge_id]) || network_id, count: }
+      { id: network_id, name: names[network_id].presence || charges[charge_id]&.stripe_merchant_name || network_id, count: }
     end
   end
 
@@ -1115,13 +1143,15 @@ class Event < ApplicationRecord
     return name if name.present?
 
     charge_id = BreakdownEngine.card_charge_items(self, statuses: nil).where(card_charges: { merchant_network_id: network_id }).pick("card_charges.id")
-    stripe_merchant_name(CardCharge.find(charge_id)) if charge_id
+    CardCharge.find(charge_id).stripe_merchant_name if charge_id
   end
 
   def point_of_contact_history
-    @point_of_contact_history ||= versions
-                                  .filter_map { |v| v.changeset["point_of_contact_id"].presence }
-                                  .filter_map { |(old_id, _new_id)| User.find_by(id: old_id) }
+    @point_of_contact_history ||= begin
+      old_ids = versions.where_attribute_changes(:point_of_contact_id).filter_map { |v| v.object_changes["point_of_contact_id"]&.first }
+      users_by_id = User.where(id: old_ids).index_by(&:id)
+      users_by_id.values_at(*old_ids).compact
+    end
   end
 
   def has_discord_guild?
@@ -1236,10 +1266,6 @@ class Event < ApplicationRecord
     return if plan&.default_values.blank?
 
     update!(plan.default_values)
-  end
-
-  def stripe_merchant_name(charge)
-    charge&.merchant_data&.dig("name")&.strip.presence&.titleize
   end
 
   def parent_id_is_acyclical

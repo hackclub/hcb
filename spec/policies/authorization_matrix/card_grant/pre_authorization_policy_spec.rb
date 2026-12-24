@@ -22,6 +22,15 @@ RSpec.describe CardGrant::PreAuthorizationPolicy, type: :policy do
       rule_matrix :show?, record: theirs, web: staff_and_org
     end
 
+    # The org reviews what the grantee submits, and doesn't fill it in for them.
+    describe "update?" do
+      rule_matrix :update?, record: theirs, web: %i[admin]
+    end
+
+    describe "clear_screenshots?" do
+      rule_matrix :clear_screenshots?, record: theirs, web: %i[admin]
+    end
+
     describe "organizer_approve?" do
       rule_matrix :organizer_approve?, record: theirs, web: managers + %i[admin]
     end
@@ -41,6 +50,10 @@ RSpec.describe CardGrant::PreAuthorizationPolicy, type: :policy do
 
     describe "update?" do
       rule_matrix :update?, record: own, web: signed_in
+    end
+
+    describe "clear_screenshots?" do
+      rule_matrix :clear_screenshots?, record: own, web: signed_in
     end
 
     # Grantees don't approve their own purchases.
@@ -75,7 +88,7 @@ RSpec.describe CardGrant::PreAuthorizationPolicy, type: :policy do
       expect(described_class.new(orphan, user: nil).apply(:show?)).to be(false)
     end
 
-    # As with Pundit, an admin can still decide it.
+    # An admin can still decide it.
     %i[organizer_approve? organizer_reject?].each do |rule|
       it "still allows #{rule} for an admin" do
         admin = create(:user, :make_admin)

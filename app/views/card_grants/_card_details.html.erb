@@ -35,11 +35,6 @@
         <div class="grant-panel__group">
           <h3 class="grant-subheading">Card</h3>
 
-          <div class="grant-row fs-mask">
-            <span class="grant-row__label">Name on card</span>
-            <span class="grant-row__value"><%= copy_to_clipboard(stripe_card.user.name, tooltip_direction: "w") %></span>
-          </div>
-
           <% if stripe_card.frozen? && stripe_card.last_frozen_by && stripe_card.last_frozen_by != User.system_user %>
             <div class="grant-row fs-mask">
               <span class="grant-row__label">Frozen by</span>
@@ -51,7 +46,7 @@
             <span class="grant-row__label">Card number</span>
             <span class="grant-row__value font-mono flex items-center gap-2 justify-end">
               <% if revealed %>
-                <%= copy_to_clipboard(stripe_card.full_card_number, tooltip_direction: "w") { stripe_card.formatted_card_number } %>
+                <%= copy_to_clipboard(stripe_card.full_card_number, class: "fs-exclude", tooltip_direction: "w") { stripe_card.formatted_card_number } %>
               <% else %>
                 <%= stripe_card.hidden_card_number_with_last_four %>
               <% end %>
@@ -67,7 +62,7 @@
               </span>
             </span>
             <span class="grant-row__value font-mono">
-              <%= copy_to_clipboard(render_short_exp_date(stripe_card), tooltip_direction: "w") { render_exp_date stripe_card } %>
+              <%= copy_to_clipboard(render_short_exp_date(stripe_card), class: "fs-exclude", tooltip_direction: "w") { render_exp_date stripe_card } %>
             </span>
           </div>
 
@@ -75,7 +70,7 @@
             <span class="grant-row__label">CVC</span>
             <span class="grant-row__value font-mono flex items-center gap-2 justify-end">
               <% if revealed %>
-                <%= copy_to_clipboard(stripe_card.cvc, tooltip_direction: "w") { stripe_card.cvc } %>
+                <%= copy_to_clipboard(stripe_card.cvc, class: "fs-exclude", tooltip_direction: "w") { stripe_card.cvc } %>
               <% else %>
                 <%= stripe_card.hidden_cvc %>
               <% end %>
@@ -102,6 +97,13 @@
         <% admin_tool_if(card_grant.user != current_user) do %>
           <div class="grant-panel__group">
             <h3 class="grant-subheading">Billing address</h3>
+
+            <% if cardholder.stripe_name.present? %>
+              <div class="grant-row fs-mask">
+                <span class="grant-row__label">Name</span>
+                <span class="grant-row__value"><%= copy_to_clipboard(cardholder.stripe_name, tooltip_direction: "w") %></span>
+              </div>
+            <% end %>
 
             <div class="grant-row fs-mask">
               <span class="grant-row__label">

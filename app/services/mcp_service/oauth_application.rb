@@ -55,6 +55,28 @@ module McpService
       false
     end
 
+    # Whether `resource` (RFC 8707), the server an MCP client asked for a token
+    # for, is HCB's MCP server: the same address the protected resource
+    # metadata gives, on the host this request came in on. Clients from before
+    # the spec required it may leave it out, which is fine, since these tokens
+    # only work on /mcp anyway.
+    def resource_allowed?(resource)
+      return true if resource.blank?
+
+      expected = normalize_resource("#{Current.request_base_url}/mcp")
+      Array(resource).all? { |value| value.is_a?(String) && normalize_resource(value) == expected }
+    end
+
+    def normalize_resource(value)
+      uri = URI.parse(value)
+      return unless uri.is_a?(URI::HTTP) && uri.host.present? && uri.query.nil? && uri.fragment.nil? && uri.userinfo.nil?
+
+      port = ":#{uri.port}" unless uri.port == uri.default_port
+      "#{uri.scheme.downcase}://#{uri.host.downcase}#{port}#{uri.path.chomp("/")}"
+    rescue URI::InvalidURIError
+      nil
+    end
+
     def loopback?(uri)
       uri.scheme == "http" && LOOPBACK_HOSTS.include?(uri.host)
     end

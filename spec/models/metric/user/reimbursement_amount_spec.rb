@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe Metric::User::ReimbursementAmount do
-  let(:user) { create(:user) }
+  let_it_be(:user) { create(:user) }
 
   # A paid report in `currency`, and the US dollars that left the organization
   # for it. Payout holdings are inserted directly, since creating one for real

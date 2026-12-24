@@ -32,10 +32,6 @@ class Login
 
     scope :counted, -> { where(status: [:pending, :failed]) }
 
-    def clear_ip_metadata!
-      update!(ip_address: nil, user_agent: nil)
-    end
-
   end
 
 end
