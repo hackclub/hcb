@@ -254,10 +254,9 @@ module AdminMcp
 
     def classify_risk(action_name:, parameters:, user: nil)
       moves_money = MONEY_MOVEMENT.include?(action_name) || (action_name == "update_wise_transfer" && parameters.key?("proposed_usd_amount_cents"))
-      amount = parameters.with_indifferent_access[:proposed_usd_amount_cents] || parameters.with_indifferent_access[:amount_cents]
-      large = moves_money && amount.to_i >= 100_000
+      large = reviewed_risk_amount(parameters) >= 100_000
       reasons = []
-      reasons << "Money movement of $1,000 or more" if large
+      reasons << "Financial amount of $1,000 or more" if large
       reasons << "ACH transfer approval" if action_name == "approve_ach_transfer"
       reasons << "Manual bank transaction entry" if action_name == "create_raw_transaction"
       high = reasons.any?
@@ -276,6 +275,20 @@ module AdminMcp
                      "elevated"
                    end
       { risk_level:, risk_reasons: reasons }
+    end
+
+    def risk_amount_cents(*sources)
+      sources.flat_map do |source|
+        source.filter_map do |key, value|
+          next unless key.to_s.match?(/(?:\A|_)(?:amount|total|limit|fee)_cents\z/) && (value.is_a?(Numeric) || value.to_s.match?(/\A-?\d+(?:\.\d+)?\z/))
+
+          value.to_i.abs
+        end
+      end.max.to_i
+    end
+
+    def reviewed_risk_amount(facts)
+      facts.fetch("risk_amount_cents") { risk_amount_cents(facts) }
     end
 
     def resolve_target(action_name, type, id)
@@ -309,9 +322,7 @@ module AdminMcp
       when "add_contract_comment"
         checker.authorize!(Contract, to: :create?)
         checker.authorize!(Comment.new(commentable: target, user:, admin_only: true), to: :create?)
-      when "cancel_check"
-        raise Authz::Forbidden unless user.admin?
-
+      when "cancel_check", "reject_wire"
         checker.authorize!(target, to: :reject?)
       when "approve_workspace", "edit_workspace"
         checker.authorize!(target, to: :update?)
@@ -319,10 +330,8 @@ module AdminMcp
         checker.authorize!(target, to: :change_admin_settings?)
         raise Authz::Forbidden if target == user || (target.superadmin? && action_name == "lock_user_account")
         raise Authz::Forbidden if target.admin? && (!user.superadmin? || (user_session && !checker.allowed_to?(:lock_admin_accounts?, target)))
-      when "submit_check_deposit", "reject_check_deposit", "reject_wire"
+      when "submit_check_deposit", "reject_check_deposit"
         raise Authz::Forbidden unless user.admin?
-
-        checker.authorize!(target, to: :reject?) if action_name == "reject_wire"
       when "add_internal_comment"
         raise Authz::Forbidden unless user.admin?
 
@@ -503,6 +512,40 @@ module AdminMcp
     end
 
     def facts(action_name, target, parameters, destination: nil)
+      details = action_facts(action_name, target, parameters, destination:)
+      amounts = %i[amount_cents].filter_map do |method|
+        [method, target.public_send(method)] if target.respond_to?(method)
+      end.to_h
+      amounts[:amount_cents] = target.amount_to_reimburse_cents if target.is_a?(Reimbursement::Report)
+      if target.is_a?(Disbursement) || target.is_a?(AchTransfer) || target.is_a?(IncreaseCheck) || target.is_a?(Donation)
+        amounts[:amount_cents] ||= target.amount
+      end
+      amounts[:total_cents] = target.total if target.is_a?(Invoice)
+      if action_name == "bulk_map_canonical_transactions"
+        amounts[:total_cents] = bulk_mapping_records(parameters).sum { |transaction| transaction.amount_cents.abs }
+      end
+      local_amount = risk_amount_cents(details, parameters, amounts)
+      currency = if action_name.in?(%w[send_wire reject_wire approve_wise_transfer])
+                   "USD"
+                 else
+                   details["currency"] || target.try(:currency)
+                 end
+      if currency.present? && currency.to_s != "USD"
+        usd_amount = risk_amount_cents(details.slice("usd_amount_cents", "proposed_usd_amount_cents"), parameters.slice("usd_amount_cents"))
+        usd_amount = [usd_amount, target.usd_amount_cents_or_quoted.to_i.abs].max if target.is_a?(WiseTransfer)
+        local_amount = if usd_amount.positive?
+                         usd_amount
+                       elsif local_amount.positive?
+                         100_000
+                       else
+                         0
+                       end
+      end
+      details["risk_amount_cents"] = local_amount
+      details
+    end
+
+    def action_facts(action_name, target, parameters, destination: nil)
       case action_name
       when *DASHBOARD_CREATIONS, *DASHBOARD_RULES.keys
         dashboard_facts(action_name, target, parameters)
@@ -625,8 +668,16 @@ module AdminMcp
         target.fee&.lock! if action_name.in?(%w[waive_fee reinstate_fee])
         check_recipient(target, parameters).lock! if action_name == "create_check"
         reviewed_facts ||= approval_item&.parameters&.fetch("reviewed_facts")
-        if approved_by && approval_item && facts(action_name, target, parameters) != reviewed_facts
-          raise ArgumentError, "The reviewed details changed; submit a new request"
+        if approved_by && approval_item
+          current_facts = facts(action_name, target, parameters)
+          if current_facts.except("risk_amount_cents") != reviewed_facts.except("risk_amount_cents")
+            raise ArgumentError, "The reviewed details changed; submit a new request"
+          end
+
+          current_amount = reviewed_risk_amount(current_facts)
+          if current_amount >= 100_000 && current_amount > reviewed_risk_amount(reviewed_facts)
+            raise ArgumentError, "The reviewed amount changed; submit a new request"
+          end
         end
 
         before = action_name == "create_disbursement" || DASHBOARD_CREATIONS.include?(action_name) ? {} : state(action_name, target, parameters)
@@ -830,8 +881,7 @@ module AdminMcp
           raise ArgumentError, "The payment recipient is not payable"
         end
 
-        column_key = Credentials.fetch(:COLUMN, ColumnService::ENVIRONMENT, :API_KEY)
-        return [target, "deferred_external_provider"] unless target.scheduled_on.present? || provider_available?(column_key)
+        return [target, "deferred_external_provider"] if live_provider_mode(action_name, target, parameters) == "unavailable"
 
         target.approve!(actor)
       when "approve_reimbursement_report"
@@ -956,11 +1006,12 @@ module AdminMcp
         locking = action_name == "lock_card"
         raise ArgumentError, "Card status no longer permits this action" unless locking ? target.active? : target.frozen?
 
-        if DemoProvider.eligible?(target, Stripe.api_key)
+        mode = live_provider_mode(action_name, target, parameters)
+        if mode == "demo_adapter"
           DemoProvider.change_card!(target, locking:, actor:)
           return [target, nil, DemoProvider::SYNC]
         end
-        return [target, "deferred_external_provider"] unless provider_available?(Stripe.api_key)
+        return [target, "deferred_external_provider"] if mode == "unavailable"
 
         if locking
           target.freeze!(frozen_by: actor)
@@ -1048,6 +1099,44 @@ module AdminMcp
       return "demo_adapter" if DemoProvider.for_action?(action_name, target)
 
       key = action_name == "reissue_contract" ? Credentials.fetch(:DOCUSEAL) : Stripe.api_key
+      provider_available?(key) ? "live" : "unavailable"
+    end
+
+    def live_provider_mode(action_name, target, parameters)
+      return "demo_adapter" if DemoProvider.for_action?(action_name, target, parameters:)
+
+      key = case action_name
+            when "approve_ach_transfer"
+              return if target&.scheduled_on.present?
+
+              Credentials.fetch(:COLUMN, ColumnService::ENVIRONMENT, :API_KEY)
+            when "send_wire", "submit_check_deposit", "approve_check", "stop_check_payment", "send_real_time_ach", "reverse_reimbursement_payout"
+              Credentials.fetch(:COLUMN, ColumnService::ENVIRONMENT, :API_KEY)
+            when "approve_workspace", "verify_workspace"
+              Credentials.fetch(:GVERIFY)
+            when "reissue_contract"
+              Credentials.fetch(:DOCUSEAL)
+            when "issue_standalone_card", "activate_standalone_card", "lock_card", "unlock_card", "freeze_card_grant",
+                 "unfreeze_card_grant", "refund_donation", "create_invoice", "cancel_recurring_donation", "activate_card_grant"
+              Stripe.api_key
+            when "cancel_card_grant", "cancel_card"
+              return unless target.is_a?(StripeCard) || target&.stripe_card
+
+              Stripe.api_key
+            when "lock_user_account"
+              return unless target&.stripe_cards&.active&.exists?
+
+              Stripe.api_key
+            when "remove_user_from_organization"
+              return unless target&.stripe_cards&.any? { |card| !card.canceled? && card.card_grant.nil? }
+
+              Stripe.api_key
+            when "void_invoice", "mark_invoice_paid"
+              return if target&.stripe_invoice_id.blank?
+
+              Stripe.api_key
+            else return
+            end
       provider_available?(key) ? "live" : "unavailable"
     end
 
@@ -1735,11 +1824,12 @@ module AdminMcp
         amount = positive_cents!(parameters)
         due_date = Date.iso8601(parameters.fetch("due_date")).in_time_zone
         item_description = parameters.fetch("item_description")
-        if DemoProvider.for_action?(action_name, target, parameters:)
+        mode = live_provider_mode(action_name, target, parameters)
+        if mode == "demo_adapter"
           invoice = sponsor.invoices.create!(creator: actor, due_date:, item_description:, item_amount: amount, status: :open)
           return [invoice, nil, DemoProvider::SYNC]
         end
-        return [target, "deferred_external_provider"] unless provider_available?(Stripe.api_key)
+        return [target, "deferred_external_provider"] if mode == "unavailable"
 
         invoice = InvoiceService::Create.new(
           event_id: target.id, due_date:, item_description:, item_amount: Money.from_cents(amount, "USD").to_d,

@@ -547,6 +547,15 @@ The independent grader tested `c5aec1bbd` live: R1 C, R2 B, R3 C, R4 B, R5 B, R6
 - R4: curated relation qualification and composite field projections and two reporting functions are supported; wildcard notices list omitted reporting columns without listing protected columns. The 1 MiB cap already landed in 12A.
 - Remaining parity differences: card-grant reader email stays hidden because the current dashboard policy explicitly denies it. The legacy mailed check has a dashboard-visible street address (now approval-gated) but no recipient email in its model or dashboard; the Increase mailed-check variant has an email. A fresh seed reloads the application's contract after insertion.
 
+### Iteration 12D — Action corrections and surface freeze
+
+The independent Actions grader tested `c5aec1bbd`: A1 C; A3, A4, A6, A9, A10 and A13 B; A2, A5, A7, A8, A11, A12 and A14–A17 A. The R2, R3, R7 and R8 disclosure fixes and the fresh-database seed fix already landed in 12C.
+
+- After twelve rounds without converging, no more actions, record types, response fields or SQL views are being added. A1 inventory expansion is paused. Until Ian resolves the R1/A1 scope question, only the named spec workflows are in scope; the inventory above does not claim full dashboard parity.
+- Fix confirmed authorization, disclosure and state defects before other parity gaps. Prefer reusable enforcement: approval-gated and dashboard-only values are stripped at the record serialization boundary, hidden associations carry a consistent reason, and the high-risk amount threshold applies independently of whether an action is classified as money movement.
+- A3: check and wire rejections use the dashboard policies for the reviewer. A4/A6: approval pages distinguish execution effect from demo or unavailable-provider mode, disclose when approval assigns the reviewer, and show live counterparties and human-readable transaction and organization details. A10: a provider deferral has an explicit item status and still cannot satisfy a dependent step. A13: amount and recipient summaries no longer suppress the recorded field diff.
+- The independently authored acceptance suite will be supplied separately and must run before pushing. No builder-authored rubric was added.
+
 ## How to Run & Test
 
 From the repository root with the usual HCB local services and dependencies running:

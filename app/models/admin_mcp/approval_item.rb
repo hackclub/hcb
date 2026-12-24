@@ -38,11 +38,16 @@ module AdminMcp
     enum :status, {
       pending: "pending",
       succeeded: "succeeded",
+      deferred: "deferred",
       failed: "failed",
       skipped_dependency: "skipped_dependency",
       rejected: "rejected",
       canceled: "canceled",
     }, validate: true
+
+    def reported_status
+      succeeded? && result["outcome"] == "deferred_external_provider" ? "deferred" : status
+    end
 
     validates :action_name, :summary, presence: true
     validates :depends_on_position, numericality: { only_integer: true, greater_than_or_equal_to: 0, less_than: :position }, allow_nil: true

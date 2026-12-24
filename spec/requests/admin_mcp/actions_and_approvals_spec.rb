@@ -143,7 +143,7 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     expect(response).to have_http_status(:ok)
     review = response.body
     yield Nokogiri::HTML(review) if block_given?
-    post approve_admin_mcp_approval_path(batch.fetch("batch_id"))
+    post approve_admin_mcp_approval_path(batch.fetch("batch_id")), params: { high_risk_confirmation: "1" }
     item = AdminMcp::ApprovalBatch.find(batch.fetch("batch_id")).items.sole
     expect(item.status).to eq("succeeded"), "#{name}: #{item.error_message}"
     expect(item.result).to include("outcome" => "executed")
@@ -324,7 +324,7 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     sign_in(user)
 
     approve_dashboard_action("replace_event_groups", event, event_group_ids: [new_group.id], new_event_group_name: "Another cohort") do |review|
-      expect(review.at_css("#action-0").text).to include("Group ids", new_group.id.to_s, "Another cohort")
+      expect(review.at_css("#action-0").text).to include("Old cohort", "New cohort", "Another cohort")
     end
     expect(Event::GroupMembership.where(event:).map { |membership| membership.group.name }).to contain_exactly("New cohort", "Another cohort")
     approve_dashboard_action("bulk_map_canonical_transactions", destination, transaction_ids: transactions.map(&:id))
@@ -1285,13 +1285,15 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     %w[waive_fee reinstate_fee].each do |action_name|
       result = request_actions([{ action_name:, target_type: "canonical_transaction", target_id: transaction.id }], key: action_name)
       expect(result.fetch("status")).to eq("pending")
-      post approve_admin_mcp_approval_path(result.fetch("batch_id"))
+      post approve_admin_mcp_approval_path(result.fetch("batch_id")), params: { high_risk_confirmation: "1" }
       item = connection.approval_batches.find(result.fetch("batch_id")).items.sole
       expect(item.status).to eq("succeeded"), item.error_message
       expect(fee.reload.reason).to eq(action_name == "waive_fee" ? "revenue_waived" : "revenue")
     end
     expect(fee.amount_cents_as_decimal).to eq(BigDecimal("100000") * BigDecimal(event.revenue_fee.to_s))
     expect(connection.audit_logs.find_by!(action_name: "waive_fee").after_state).to include("fee_cents" => "0.0", "fee_reason" => "revenue_waived")
+    get admin_mcp_settings_path
+    expect(Nokogiri::HTML(response.body).text).to include("$1,000.00", "Fee reason: revenue → revenue_waived")
   end
 
   it "rejects forward output references and forged approval parameters" do
@@ -1398,11 +1400,61 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     result = request_actions([{ action_name: "send_wire", target_type: "wire", target_id: wire.id }])
     expect(result).to include("status" => "pending")
     sign_in(user)
+    get admin_mcp_approval_path(result.fetch("batch_id"))
+    expect(response.body).to include("Provider unavailable", "Execution effect", wire.recipient_email)
     expect_any_instance_of(Wire).not_to receive(:send_wire!)
-    post approve_admin_mcp_approval_path(result.fetch("batch_id"))
+    post approve_admin_mcp_approval_path(result.fetch("batch_id")), params: { high_risk_confirmation: "1" }
     item = connection.approval_batches.find(result.fetch("batch_id")).items.sole
     expect(item.result).to include("outcome" => "deferred_external_provider")
+    expect(item).to be_deferred
+    status = run_tool("get_request_status", batch_id: result.fetch("batch_id"))
+    expect(status.fetch("items").sole).to include("status" => "deferred")
+    get admin_mcp_approval_path(result.fetch("batch_id"))
+    expect(response.body).to include("Status: Deferred")
     expect(wire.reload).to be_pending
+  end
+
+  it "allows an organization manager to approve pending check and wire rejections, but not an outsider" do
+    stub_request(:get, "https://api.column.com/institutions/DEUTDEDB").to_return_json(status: 200, body: { country_code: "DE" })
+    manager = create(:user)
+    create(:organizer_position, event:, user: manager, role: :manager)
+    check = IncreaseCheck.create!(event:, user:, memo: "Workshop check", payment_for: "Workshop", amount: 4500,
+                                  recipient_name: "Supplier", recipient_email: "supplier@example.com",
+                                  address_line1: "123 Main St", address_city: "San Francisco", address_state: "CA", address_zip: "94105")
+    wire = create(:wire, :pending, event:)
+    result = request_actions([
+                               { action_name: "cancel_check", target_type: "increase_check", target_id: check.id },
+                               { action_name: "reject_wire", target_type: "wire", target_id: wire.id },
+                             ])
+    batch = connection.approval_batches.find(result.fetch("batch_id"))
+    sign_in(create(:user))
+    post approve_admin_mcp_approval_path(batch), params: { high_risk_confirmation: "1" }
+    expect(batch.reload).to be_pending
+
+    sign_in(manager)
+    post approve_admin_mcp_approval_path(batch), params: { high_risk_confirmation: "1" }
+    expect(batch.reload).to be_approved
+    expect(check.reload).to be_rejected
+    expect(wire.reload).to be_rejected
+  end
+
+  it "requires high-risk confirmation for high-value fulfillment and canonical mappings" do
+    transfer = create(:disbursement, source_event: event, aasm_state: "pending", amount: 250_000)
+    transaction = create(:canonical_transaction, event:, amount_cents: -100_000)
+    smaller = create_list(:canonical_transaction, 2, event:, amount_cents: -50_000)
+    actions = [
+      { action_name: "fulfill_disbursement", target_type: "disbursement", target_id: transfer.id },
+      { action_name: "assign_canonical_transaction", target_type: "canonical_transaction", target_id: transaction.id, parameters: { event_id: event.id } },
+      { action_name: "bulk_map_canonical_transactions", target_type: "event", target_id: event.id, parameters: { transaction_ids: smaller.map(&:id) } },
+    ]
+    result = request_actions(actions)
+    expect(result.fetch("items").pluck("risk_level")).to eq(%w[high high high])
+    sign_in(user)
+    get admin_mcp_approval_path(result.fetch("batch_id"))
+    expect(Nokogiri::HTML(response.body).at_css("input[name='high_risk_confirmation']")).to be_present
+    post approve_admin_mcp_approval_path(result.fetch("batch_id"))
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(transfer.reload).to be_pending
   end
 
   it "refuses to send when the reviewed Column provider mode changed" do
@@ -1423,12 +1475,12 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     user.update!(access_level: :superadmin)
     target = create(:user, :make_admin)
     result = request_actions([{ action_name: "update_transfer_limit", target_type: "user", target_id: target.id, parameters: { amount_cents: 500_000 } }])
-    expect(result).to include("status" => "pending")
+    expect(result).to include("status" => "pending", "risk_level" => "high")
     sign_in(create(:user, :make_admin))
     post approve_admin_mcp_approval_path(result.fetch("batch_id"))
     expect(connection.approval_batches.find(result.fetch("batch_id"))).to be_pending
     sign_in(user)
-    post approve_admin_mcp_approval_path(result.fetch("batch_id"))
+    post approve_admin_mcp_approval_path(result.fetch("batch_id")), params: { high_risk_confirmation: "1" }
     expect(connection.approval_batches.find(result.fetch("batch_id"))).to be_approved
     expect(Governance::Admin::Transfer::Limit.find_by!(user: target).amount_cents).to eq(500_000)
     expect(target.reload).not_to be_locked
@@ -1786,7 +1838,7 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     sign_in(user)
     expect(StripeCardService::Create).not_to receive(:new)
     approve_dashboard_action("issue_standalone_card", source) do |review|
-      expect(review.text).to include("Requested provider mode:", "Local demo adapter")
+      expect(review.text).to include("Requested provider mode:", "Local demo adapter", "Execution effect:", "The signed-in person who approves this request")
     end
     expect(source.stripe_cards.sole).to have_attributes(user:, stripe_status: "active", card_type: "virtual")
 

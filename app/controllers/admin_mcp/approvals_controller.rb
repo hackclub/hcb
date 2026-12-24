@@ -22,8 +22,9 @@ module AdminMcp
         if item.action_name == "create_raw_transaction"
           live = { record_type: "Bank ledger", url: raw_transactions_admin_index_path(unique_bank_identifier: requested.fetch("unique_bank_identifier")) }
         end
-        { item:, live:, requested:, current_summary:, funding_step:, workspaces:,
-          action_state: review_state(item, target, requested, workspaces:), demo: @batch.pending? && DemoProvider.for_action?(item.action_name, target, parameters: requested),
+        provider_mode = ActionRegistry.live_provider_mode(item.action_name, target, requested) if @batch.pending?
+        { item:, live:, requested:, current_summary:, funding_step:, workspaces:, provider_mode:,
+          action_state: review_state(item, target, requested, workspaces:), demo: provider_mode == "demo_adapter",
           organizations: live_organizations(item, target, requested, references)
         }
       rescue Authz::NotAuthorized, ActiveRecord::RecordNotFound, ArgumentError, KeyError
@@ -93,11 +94,45 @@ module AdminMcp
               else
                 ActionRegistry.state(item.action_name, target, requested).except("email", "content", "public_message", "updated_at")
               end
+      case item.action_name
+      when "bulk_map_canonical_transactions"
+        state.delete("transaction_mappings")
+        state["transactions"] = ActionRegistry.bulk_mapping_records(requested).filter_map { |record| transaction_label(record, context) }.join("; ")
+      when "assign_canonical_transaction"
+        state.delete("organization_id")
+        state.delete("primary_ledger_id")
+        current_organization = target.event
+        state["current_organization"] = current_organization.name if current_organization && Records.readable?(current_organization, context:)
+        destination = Event.find_by(id: requested["event_id"])
+        state["destination_organization"] = destination.name if destination && Records.readable?(destination, context:)
+      when "create_ledger_audit_task"
+        state.delete("flagged_task_id")
+        state["transaction"] = transaction_label(target, context)
+      when "claim_point_of_contact"
+        state.delete("point_of_contact_id")
+        state["point_of_contact"] = target.point_of_contact&.name
+      when "approve_check", "send_real_time_ach", "send_wire", "approve_wise_transfer", "send_paypal_transfer"
+        if context.staff_read?
+          state["recipient_email"] = target.recipient_email
+          state["memo"] = target.try(:memo) || target.try(:payment_for)
+          state["recipient_address"] = target.address if target.is_a?(IncreaseCheck)
+          if target.is_a?(Wire)
+            state["recipient_address"] = target.slice(:address_line1, :address_line2, :address_city, :address_state, :address_postal_code, :recipient_country).values.compact_blank.join(", ")
+            state["bic_code"] = target.bic_code
+          end
+          state["account_number"] = target.account_number if target.is_a?(Wire) || target.is_a?(AchTransfer)
+          state["routing_number"] = target.routing_number if target.is_a?(AchTransfer)
+        end
+      when "resend_contract"
+        state["recipient_email"] = target.parties.find(requested.fetch("party_id")).email
+      end
       case target
       when Event
         state.merge!("archived" => target.hidden?, "financially_frozen" => target.financially_frozen?)
         if item.action_name == "replace_event_groups"
-          state["proposed_group_ids"] = requested.fetch("event_group_ids")
+          state.delete("group_ids")
+          state["current_groups"] = Event::GroupMembership.where(event: target).includes(:group).map { |membership| membership.group.name }.join(", ")
+          state["proposed_groups"] = (Event::Group.where(id: requested.fetch("event_group_ids")).pluck(:name) + [requested["new_event_group_name"]].compact_blank).join(", ")
         end
       when WiseTransfer
         state["proposed_usd_amount_cents"] = requested["usd_amount_cents"] if requested.key?("usd_amount_cents")
@@ -114,8 +149,28 @@ module AdminMcp
         end
       when Contract
         state["parties"] = target.parties.map { |party| [party.role, party.user&.name].compact.join(": ") }.join(", ")
+        state["organization"] = target.event_name
+      when Event::Group
+        state.delete("organization_ids")
+        state["organizations"] = Event.where(id: target.memberships.select(:event_id)).select { |event| Records.readable?(event, context:) }.map(&:name).join(", ")
+      when Admin::LedgerAudit::Task
+        state.delete("ledger_item_id")
+        state.delete("reviewer_id")
+        state.delete("audit_id")
+        state["reviewer"] = target.reviewer&.name
+        state["transaction"] = transaction_label(target.ledger_item || target.hcb_code&.ledger_item, context)
+      when OrganizerPositionDeletionRequest
+        state.delete("assignee_id")
+        state["assignee"] = target.assignee&.name
+        state["organizer"] = target.organizer_position.user.name
       end
       state
+    end
+
+    def transaction_label(record, context)
+      return unless record && Records.readable?(record, context:)
+
+      [Money.from_cents(record.amount_cents, "USD").format, record.try(:memo) || record.try(:smart_memo)].compact.join(" · ")
     end
 
     def load_batch
@@ -156,7 +211,7 @@ module AdminMcp
           amount_cents: target.amount_cents, currency: target.currency, payee_name: target.payee.display_name,
         }
       when OrganizerPositionDeletionRequest
-        { record_type: "organizer_removal_request", url: organizer_position_deletion_request_path(target), status: target.status }
+        { record_type: "organizer_removal_request", url: organizer_position_deletion_request_path(target), name: target.organizer_position.user.name, status: target.status }
       when StripeCard::PersonalizationDesign
         { record_type: "card_design", url: stripe_cards_personalization_design_path(target), status: target.stripe_status }
       when RecurringDonation
@@ -241,7 +296,7 @@ module AdminMcp
                when "create_disbursement"
                  destination = Event.find(requested["destination_event_id"] || requested["event_id"]) unless references.key?("destination_event_id") || references.key?("event_id")
                  { "Source organization" => target, "Destination organization" => destination }
-               when "approve_disbursement", "cancel_disbursement", "update_disbursement_category"
+               when "approve_disbursement", "cancel_disbursement", "update_disbursement_category", "fulfill_disbursement"
                  { "Source organization" => target&.source_event, "Destination organization" => target&.event }
                when "approve_ach_transfer", "reject_ach_transfer", "send_wire", "reject_wire", "approve_workspace",
                     "submit_check_deposit", "reject_check_deposit", "remove_user_from_organization"

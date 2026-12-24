@@ -64,7 +64,7 @@
             </td>
             <td>
               <%= log.target_type %> #<%= log.target_id %>
-              <% fields = (log.before_state.keys | log.after_state.keys).reject { |field| log.before_state[field] == log.after_state[field] } %>
+              <% fields = (log.before_state.keys | log.after_state.keys).reject { |field| field.start_with?("audit_") || log.before_state[field] == log.after_state[field] } %>
               <% if log.action_name == "create_disbursement" && log.after_state["destination_event_id"] %>
                 <p>Created disbursement: <%= Money.from_cents(log.after_state.fetch("amount_cents"), "USD").format(with_currency: true) %> to <%= log.after_state.fetch("destination_event_name") %> (<%= log.after_state.fetch("status") %>)</p>
               <% elsif log.action_name == "invite_user" %>
@@ -81,9 +81,10 @@
               <% elsif log.after_state["audit_amount_cents"] %>
                 <p><%= Money.from_cents(log.after_state.fetch("audit_amount_cents"), log.after_state.fetch("audit_currency", "USD")).format(with_currency: true) %> · <%= log.after_state["audit_recipient"] %></p>
                 <p>Status: <%= log.after_state["outcome"]&.humanize || log.after_state["status"] %></p>
-              <% elsif fields.empty? %>
+              <% end %>
+              <% if fields.empty? && !log.after_state["audit_amount_cents"] %>
                 <p>No recorded change</p>
-              <% else %>
+              <% elsif fields.any? %>
                 <ul>
                   <% fields.each do |field| %>
                     <li><%= field.humanize %>: <%= log.before_state[field].nil? ? "—" : log.before_state[field].to_s %> → <%= log.after_state[field].nil? ? "—" : log.after_state[field].to_s %></li>

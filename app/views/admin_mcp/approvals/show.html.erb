@@ -47,7 +47,7 @@
         <% if current_summary && current_summary != item.summary %>
           <p>Current details have changed: <strong><%= current_summary %></strong></p>
         <% end %>
-        <p>Status: <%= item.status.humanize %></p>
+        <p>Status: <%= item.reported_status.humanize %></p>
         <% if (provider_mode = item.parameters.fetch("reviewed_facts", {})["provider_mode"]) %>
           <p><strong>Requested provider mode:</strong> <%= provider_mode.humanize %></p>
         <% end %>
@@ -56,9 +56,10 @@
           <% if item.action_name == "retry_reimbursement_payout" %>
             <p>The local demo payout remains <code>retry_queued</code>; the nightly worker does not auto-settle this fixture.</p>
           <% end %>
-        <% elsif provider_mode == "unavailable" %>
+        <% elsif entry[:provider_mode] == "unavailable" %>
           <p><strong>Provider unavailable:</strong> Approval records a deferral. It will not perform this operation in this environment.</p>
-        <% elsif entry[:funding_step] %>
+        <% end %>
+        <% if entry[:funding_step] %>
           <p><strong>Execution effect:</strong> Creates and unfreezes the new organization so step <%= entry[:funding_step] %> can fund it</p>
         <% elsif item.action_name == "create_organization" && requested["unfreeze"] %>
           <p><strong>Execution effect:</strong> Creates and unfreezes the new organization</p>
@@ -66,6 +67,9 @@
           <p><strong>Execution effect:</strong> Creates a private, financially frozen organization.</p>
         <% elsif (effect = AdminMcp::ActionRegistry.execution_effect(item.action_name)) %>
           <p><strong>Execution effect:</strong> <%= effect %></p>
+        <% end %>
+        <% if item.pending? && item.action_name.in?(%w[issue_standalone_card claim_point_of_contact assign_organizer_removal]) %>
+          <p><strong>Recipient or assignee:</strong> The signed-in person who approves this request, not the requester.</p>
         <% end %>
         <% references = item.parameters.fetch("step_references", {}).values.map(&:first) %>
         <% AdminMcp::ActionBatch.prerequisites(item).each do |position| %>

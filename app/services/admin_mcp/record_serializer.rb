@@ -13,6 +13,11 @@ module AdminMcp
       manually_marked_as_paid_by last_frozen_by locked_by transfer_sides payout_timeline pending_reimbursements cardholder card_grant recent_activities
       counterparty_history card_grants stripe_cards
     ].freeze
+    STAFF_FIELDS = {
+      "paypal_transfer"   => %i[memo],
+      "stripe_card"       => %i[exp_month exp_year expiry card_type network spending_limit lifetime_spend_cents],
+      "event_application" => %i[referral_code airtable_synced_at airtable_record_id airtable_status airtable_sync_status contract_status],
+    }.freeze
     DisbursementExpansion = Struct.new(:histories, :event_summaries, :recent_transactions, :ledger_codes, :comments, keyword_init: true)
 
     module_function
@@ -22,6 +27,10 @@ module AdminMcp
       _, _, status, = Records.definition(type)
       data = summary_fields(record, context:, expansion:)
       hidden_fields = data.delete(:_hidden_fields) || {}
+      hidden_fields.merge!(enforce_field_visibility!(data, record, context:))
+      if record.is_a?(User) && !context.authz.allowed_to?(:show?, record)
+        hidden_fields.merge!(policy_markers(status: false, role: false))
+      end
       untrusted = data.keys & UNTRUSTED_FIELDS
       data.merge(
         record_type: type, id: record.id, url: context.dashboard_url(Records.dashboard_path(record, context:)),
@@ -34,11 +43,35 @@ module AdminMcp
     def serialize_detail(record, context:, expansion: nil)
       summary = serialize_summary(record, context:, expansion:)
       detail = detail_fields(record, context:, expansion:)
+      hidden_fields = detail.delete(:_hidden_fields) || {}
+      hidden_fields.merge!(enforce_field_visibility!(detail, record, context:))
       markers = detail.keys & UNTRUSTED_FIELDS
       summary.merge(detail).merge(
         _untrusted_content_fields: summary[:_untrusted_content_fields] | markers.map(&:to_s),
-        _hidden_fields: summary[:_hidden_fields].merge(detail.fetch(:_hidden_fields, {}))
+        _hidden_fields: summary[:_hidden_fields].merge(hidden_fields)
       )
+    end
+
+    def enforce_field_visibility!(data, record, context:)
+      type = Records.type_for(record)
+      protected_fields = SensitiveFields.rules(record).keys + SensitiveFields::DASHBOARD_ONLY.fetch(type, {}).keys
+      protected_fields.each do |field|
+        data.delete(field)
+        data.delete(field.to_sym)
+      end
+      return {} if context.staff_read?
+
+      STAFF_FIELDS.fetch(type, []).index_with do |field|
+        data.delete(field)
+        data.delete(field.to_s)
+        hidden_marker("not_authorized")
+      end.stringify_keys
+    end
+
+    def policy_markers(**visibility)
+      visibility.each_with_object({}) do |(field, allowed), markers|
+        markers[field.to_s] = hidden_marker("not_authorized") unless allowed
+      end
     end
 
     def summary_fields(record, context:, expansion: nil)
@@ -57,7 +90,7 @@ module AdminMcp
           source_event: event_summary(record.source_event, context:, expansion:),
           destination_event: event_summary(record.event, context:, expansion:),
           requested_by: visible_summary(record.requested_by, context:),
-          _hidden_fields: scope_markers(context, source_event: record.source_event, destination_event: record.event, requested_by: record.requested_by),
+          _hidden_fields: association_markers(context, source_event: record.source_event, destination_event: record.event, requested_by: record.requested_by),
         }
       when CanonicalTransaction then { amount_cents: record.amount_cents, memo: record.custom_memo.presence || record.memo, date: record.date }
       when CardGrant then { amount_cents: record.amount_cents, purpose: record.purpose }
@@ -100,10 +133,12 @@ module AdminMcp
       when Disbursement then disbursement_detail(record, context:, expansion:)
       when AchTransfer
         item, code = ledger_panel_sources(record.hcb_code, record.ledger_item, context:)
+        recipient_visible = context.authz.allowed_to?(:view_recipient_details?, record)
+        hidden = association_markers(context, creator: record.creator, event: record.event, processor: record.processor)
+        hidden.merge!(policy_markers(bank_name: recipient_visible))
         transfer_history(record, item, code, context:).merge(
           event: event_activity(record.event, context:), creator: visible_summary(record.creator, context:),
-          _hidden_fields: association_markers(context, creator: record.creator),
-          bank_name: (record.bank_name if context.authz.allowed_to?(:view_recipient_details?, record)), recipient_email: record.recipient_email,
+          _hidden_fields: hidden, bank_name: (record.bank_name if recipient_visible), recipient_email: record.recipient_email,
           sent_at: record.created_at, status_label: record.status_text,
           status_description: (record.status_text_long unless record.status == :scheduled && record.scheduled_on.nil?),
           processor: visible_summary(record.processor, context:),
@@ -117,7 +152,7 @@ module AdminMcp
         source = item || code
         {
           event: event_activity(record.event, context:), author: visible_summary(source&.author, context:),
-          _hidden_fields: association_markers(context, author: source&.author),
+          _hidden_fields: association_markers(context, author: source&.author, event: record.event),
           display_name: record.display_name, fee_payment: record.fee_payment?,
           comments: comments(source, context:), tags: tags(source, context:),
         }.merge(ledger_panel(record.hcb_code, item, code, context:))
@@ -125,7 +160,7 @@ module AdminMcp
       when Reimbursement::Report
         {
           event: event_activity(record.event, context:), creator: visible_summary(record.user, context:),
-          _hidden_fields: association_markers(context, creator: record.user, reviewer: record.reviewer),
+          _hidden_fields: association_markers(context, creator: record.user, reviewer: record.reviewer, event: record.event),
           reviewer: visible_summary(record.reviewer, context:), comments: comments(record, context:),
           timeline: reimbursement_timeline(record, context:),
           tags: tags(payout_ledger_item(record.payout_holding, context:), context:), submitted_at: record.submitted_at, reimbursed_at: record.reimbursed_at,
@@ -150,6 +185,7 @@ module AdminMcp
         item, code = ledger_panel_sources(record.hcb_code, record.ledger_item, context:)
         {
           event: visible_summary(record.event, context:), collected_by: visible_summary(record.collected_by, context:),
+          _hidden_fields: association_markers(context, event: record.event, collected_by: record.collected_by),
           comments: comments(item || code, context:), tags: tags(item || code, context:),
           donor_name: record.name(show_anonymous: context.authz.allowed_to?(:view_donor_details?, record)),
           anonymous: record.anonymous?, in_person: record.in_person?, donated_at: record.donated_at,
@@ -160,7 +196,7 @@ module AdminMcp
         creator = record.try(:creator) || record.try(:user)
         transfer_history(record, item, code, context:).merge(
           event: event_activity(record.event, context:), creator: visible_summary(creator, context:),
-          _hidden_fields: association_markers(context, creator:),
+          _hidden_fields: association_markers(context, creator:, event: record.event),
           payment_for: record.payment_for, approved_at: record.approved_at,
           expected_delivery_date: record.try(:expected_delivery_date),
           comments: comments(item || code, context:), tags: tags(item || code, context:),
@@ -200,7 +236,6 @@ module AdminMcp
         when PaypalTransfer
           fields.merge!(sender:, purpose: record.payment_for) if recipient_details
           fields[:memo] = record.memo if context.staff_read?
-          fields[:_hidden_fields]["memo"] = { "_hidden" => true, "reason" => "not_authorized" } unless context.staff_read?
         when CheckDeposit
           fields[:depositor] = fields[:requested_by]
           fields[:_hidden_fields].merge!(association_markers(context, depositor: record.created_by))
@@ -222,7 +257,9 @@ module AdminMcp
         end
         fields
       when StripeCard
-        fields = { event: visible_summary(record.event, context:), created_at: record.created_at }
+        fields = { event: visible_summary(record.event, context:), created_at: record.created_at,
+                   _hidden_fields: association_markers(context, event: record.event, cardholder: record.user, card_grant: record.card_grant)
+}
         fields[:user_id] = record.stripe_cardholder.user_id
         fields[:card_grant_id] = record.card_grant&.id
         fields[:cardholder] = visible_summary(record.user, context:)
@@ -237,7 +274,10 @@ module AdminMcp
         fields
       when Invoice, Event::Application, Receipt, Contract, Tax::Form
         actor = record.try(:creator) || record.try(:user)
-        fields = { event: visible_summary(Records.event_for(record), context:), creator: visible_summary(actor, context:) }
+        event = Records.event_for(record)
+        fields = { event: visible_summary(event, context:), creator: visible_summary(actor, context:),
+                   _hidden_fields: association_markers(context, event:, creator: actor)
+}
         case record
         when Invoice then fields.merge!(invoice_detail(record, context:))
         when Event::Application
@@ -452,6 +492,11 @@ module AdminMcp
                {}
              end
       financial_counts.merge(
+        _hidden_fields: policy_markers(event_groups: context.authz.allowed_to?(:view_as_team?, event),
+                                       affiliations: context.authz.allowed_to?(:view_as_team?, event),
+                                       balance_history_summary: context.authz.allowed_to?(:balance_by_date?, event),
+                                       change_history: context.authz.allowed_to?(:audit_log?, event),
+                                       service_level: context.authz.allowed_to?(:view_admin_tools?, :staff)),
         card_grants: grants.first(10).map { |grant| serialize_summary(grant, context:) },
         stripe_cards: event.stripe_cards.order(created_at: :desc, id: :desc).each.lazy.filter_map { |card| visible_summary(card, context:) }.first(10),
         event_groups: (Event::Group.joins(:memberships).where(event_group_memberships: { event_id: event.id }).order(:id).map { |group| { id: group.id, name: group.name } } if context.authz.allowed_to?(:view_as_team?, event)),
@@ -473,6 +518,8 @@ module AdminMcp
       grants = visible_records(user.card_grants.order(id: :desc), context:)
       reports = visible_records(user.reimbursement_reports.order(id: :desc), context:)
       staff_details = context.authz.allowed_to?(:admin_details?, user)
+      hidden = policy_markers(audit_history: staff_details, transfer_limit: staff_details)
+      hidden.merge!(association_markers(context, locked_by: user.locked_by)) if staff_details && user.locked?
       fields = {
         organizations: user.organizer_positions.includes(:event).filter_map do |position|
           visible_summary(position.event, context:)&.merge(role: position.role)
@@ -486,6 +533,7 @@ module AdminMcp
         card_grants_count: grants.size, reimbursement_reports_count: reports.size,
         card_grant_links: record_links(grants, context:), reimbursement_report_links: record_links(reports, context:),
         card_locking: { locked: user.cards_locked?, suppressed_until: user.card_locking_suppressed_until },
+        _hidden_fields: hidden,
         audit_history: (version_history(user) if staff_details),
         transfer_limit: (Governance::Admin::Transfer::Limit.find_by(user_id: user.id)&.amount_cents if staff_details),
       }
@@ -531,7 +579,7 @@ module AdminMcp
         instructions: record.instructions, expires_at: record.expiration_at, recent_transactions: transactions, stripe_card:,
         created_at: record.created_at, status_label: record.state_text,
         remaining_balance_cents: record.balance_cents,
-        unspent_funds_policy: ("Return to #{record.event.name}" if context.record_in_scope?(record.event)),
+        unspent_funds_policy: ("Return to #{record.event.name}" if Records.readable?(record.event, context:)),
         spending_controls: {
           allowed_merchants: record.allowed_merchants, disallowed_merchants: record.disallowed_merchants,
           allowed_categories: record.allowed_categories, disallowed_categories: record.disallowed_categories,
@@ -689,22 +737,16 @@ module AdminMcp
       serialize_summary(record, context:) if record && Records.readable?(record, context:)
     end
 
-    def scope_markers(context, **associations)
-      associations.each_with_object({}) do |(field, record), markers|
-        if record && !context.record_in_scope?(record)
-          markers[field.to_s] = { "_hidden" => true, "reason" => "out_of_scope" }
-        end
-      end
+    def hidden_marker(reason)
+      { "_hidden" => true, "reason" => reason }
     end
 
     def association_markers(context, **associations)
-      markers = scope_markers(context, **associations)
-      associations.each do |field, record|
-        if record && !markers.key?(field.to_s) && !Records.readable?(record, context:)
-          markers[field.to_s] = { "_hidden" => true, "reason" => "not_authorized" }
-        end
+      associations.each_with_object({}) do |(field, record), markers|
+        next if !record || Records.readable?(record, context:)
+
+        markers[field.to_s] = hidden_marker(context.record_in_scope?(record) ? "not_authorized" : "out_of_scope")
       end
-      markers
     end
 
     def visible_records(relation, context:)
@@ -737,7 +779,7 @@ module AdminMcp
         {
           id: comment.id, content: comment.content, admin_only: comment.admin_only?, created_at: comment.created_at,
           author: ({ id: comment.user.id, name: comment.user.name } if comment.user && context.record_in_scope?(comment.user)),
-          _hidden_fields: scope_markers(context, author: comment.user),
+          _hidden_fields: association_markers(context, author: comment.user),
           added_by_mcp: actions.intersect?(%w[add_internal_comment add_internal_note add_contract_comment]),
           edited_by_mcp: actions.include?("update_internal_comment"),
         }

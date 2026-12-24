@@ -179,7 +179,7 @@ module AdminMcp
                     item.parameters["pending_reason"] || (batch.sensitive_data? ? "HCB requires approval to share sensitive data" : "Waiting for a reviewer to approve the batch")
                   end
         item.as_json(only: %i[id position action_name target_type target_id depends_on_position summary status risk_level risk_reasons result error_message])
-            .merge(pending_reasons: Array(reasons), depends_on_positions: prerequisites(item), _untrusted_content_fields: ["summary"])
+            .merge("status" => item.reported_status, pending_reasons: Array(reasons), depends_on_positions: prerequisites(item), _untrusted_content_fields: ["summary"])
       end
       {
         batch_id: batch.id, kind: batch.kind, status: batch.status, approval_url: context.approval_url(batch),
@@ -299,7 +299,7 @@ module AdminMcp
         else
           execute_item!(batch, item, actor:, approved_by:, user_session:)
         end
-        statuses[item.position] = item.result["outcome"] == "deferred_external_provider" ? "deferred" : item.status
+        statuses[item.position] = item.status
       end
       completed = statuses.values.count { |status| status.in?(%w[succeeded deferred]) }
       status = if completed == statuses.size
@@ -333,7 +333,7 @@ module AdminMcp
           user_session:,
           acting_user: actor, connection: batch.connection, approved_by:, approval_item: item, agent_reason: batch.agent_reason
         )
-        item.update!(status: :succeeded, result:, executed_at: Time.current)
+        item.update!(status: result[:outcome] == "deferred_external_provider" ? :deferred : :succeeded, result:, executed_at: Time.current)
       end
     rescue Authz::NotAuthorized, ActiveRecord::RecordNotFound, ActiveRecord::RecordInvalid, AASM::InvalidTransition, Governance::Error, ArgumentError, KeyError => error
       message = case error
