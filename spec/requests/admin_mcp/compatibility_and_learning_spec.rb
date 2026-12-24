@@ -39,7 +39,9 @@ RSpec.describe "Admin MCP compatibility and learning", type: :request do
     expect(connection.tool_call_logs.last).to have_attributes(
       status: "error", error_code: "unknown_tool", intent: "Test unknown tool", sequence_id: "retry", duration_ms: be >= 0
     )
-    expect(tool("get_usage_logs").dig("structuredContent", "friction")).to include("error_count" => 3, "retries" => 1)
+    usage = tool("get_usage_logs").fetch("structuredContent")
+    expect(usage.fetch("friction")).to include("error_count" => 3, "retries" => 1)
+    expect(usage.fetch("calls").pluck("validation_message").uniq).to eq(["The requested tool is not available"])
   end
 
   it "publishes protected resource metadata and challenges unauthenticated clients" do

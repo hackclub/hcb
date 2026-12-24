@@ -89,7 +89,8 @@ module AdminMcp
       arguments = parameters[:arguments]
       BaseTool.log_call_for(
         context:, tool_name: Redactor.redact_arguments(name), arguments: arguments.is_a?(Hash) ? arguments : {},
-        duration_ms: BaseTool.elapsed_ms(started_at), error_code: "unknown_tool"
+        duration_ms: BaseTool.elapsed_ms(started_at), error_code: "unknown_tool",
+        metadata: { validation_message: "The requested tool is not available" }
       )
     rescue JSON::ParserError
       nil

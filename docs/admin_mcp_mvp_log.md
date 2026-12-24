@@ -572,6 +572,17 @@ The independent suite's first report at `9dd63225a` recorded 119 PASS, 34 FAIL, 
 - Request specs cover scope narrowing, demotion with access preserved by membership, membership removal, and a private disbursement destination.
 - Full local `run_suite.py` from a fresh out-of-tree snapshot: **153 PASS, 1 FAIL, 83 ERROR, 765 MANUAL**. R3-02, R5-02 and R7-15 passed. R6-03 remained the only failure: the same owner's unscoped, authorized sibling connection can still read status under the existing cross-connection policy. The snapshot included the updated module-aware runner, but no `checks_*.py` files were available. No shared suite files were modified.
 
+### Iteration 13C — Jobs acceptance and dashboard links
+
+- L1-01/L1-03: unknown-tool usage now records a safe diagnostic alongside its existing error code and latency. The request regression checks the diagnostic through `get_usage_logs`.
+- J1-05: the application dashboard no longer asks DocuSeal to synchronize an unsent contract without a submission. Model specs cover the unsent and missing-ID cases and confirm that a completed DocuSeal submission still marks its party signed.
+- J3-03 expects the ordinary member credential to open the demo organizer's user record, but the fixture does not give the organizer or the member a shared organization membership. The endpoint correctly returns `not_found`; the check needs a real teammate or self lookup to exercise hidden fields.
+- W1-04 passed. W1-02 and W1-08 passed before W1-08 disconnected the test account's shared OAuth link; a repeat on that same account returned 401 even for newly issued tokens. Reused state, not a PKCE or consent failure, explains the differing results. This MVP intentionally does not reactivate a disconnected link automatically.
+- J4-04 passed the full 36-shape comparison in one run; another run overlapped with checks that changed the data after the SQL oracle snapshot. J4-06 passed in the jobs run; a concurrent run correctly refused approval when a separate check renamed the source organization after the request. No drift checks were relaxed.
+- The final jobs-only run reported **73 PASS, 3 FAIL, 0 ERROR, 6 MANUAL**. The three failures were W1-02, W1-08, and J3-03.
+- The Admin MCP surface is unchanged. The snapshot's `run_suite.py` requires a `run_checks(ctx)` module entry point that `checks_jobs.py` does not export, so the jobs script runs directly and the base runner uses a separate local snapshot without the module. Shared suite files were not changed.
+- The base runner reported **153 PASS, 1 FAIL, 83 ERROR, 765 MANUAL**. The sole failure was the existing R6-03 mismatch: the same owner's authorized, unscoped sibling connection can read the status. The errors were checks without complete live coverage or a required fixture.
+
 ## How to Run & Test
 
 From the repository root with the usual HCB local services and dependencies running:

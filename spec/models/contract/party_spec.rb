@@ -3,6 +3,41 @@
 require "rails_helper"
 
 RSpec.describe Contract::Party, type: :model do
+  describe "#sync_with_docuseal" do
+    let(:application) { create(:event_application, aasm_state: "under_review") }
+    let(:contract) { Contract::FiscalSponsorship.create!(contractable: application, include_videos: false) }
+    let(:party) { contract.parties.create!(user: application.user, role: :signee) }
+
+    before do
+      allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL))
+    end
+
+    it "does not request a submission for a contract that was never sent" do
+      party.sync_with_docuseal
+
+      expect(party).to be_pending
+    end
+
+    it "does not request a submission when the DocuSeal submission ID is missing" do
+      contract.update!(external_service: :docuseal)
+      party.sync_with_docuseal
+
+      expect(party).to be_pending
+    end
+
+    it "records a completed submission for a DocuSeal contract" do
+      contract.update!(external_service: :docuseal, external_id: "123")
+      stub_request(:get, "https://api.docuseal.co/submissions/123").to_return(
+        headers: { "Content-Type" => "application/json" },
+        body: { submitters: [{ role: party.docuseal_role, status: "completed" }] }.to_json
+      )
+
+      party.sync_with_docuseal
+
+      expect(party).to be_signed
+    end
+  end
+
   describe "role scoping to contract type" do
     # Unsaved contracts are enough here: the validation only reads
     # #permitted_roles and #model_name, so we avoid the contractable +
