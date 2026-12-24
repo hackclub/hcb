@@ -714,6 +714,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045601) do
     t.datetime "void_at"
     t.index ["contractable_type", "contractable_id"], name: "index_contracts_on_contractable"
     t.index ["document_id"], name: "index_contracts_on_document_id"
+    t.index ["external_id"], name: "index_contracts_on_external_id"
     t.index ["reissue_of_id"], name: "index_contracts_on_reissue_of_id"
   end
 
