@@ -482,6 +482,52 @@ The independent grader tested `b50ea6b9a` against the running MCP endpoint, Post
 - The SSE poll rechecks authorization without the previous membership cache. Pending money movement now also includes mailed checks, check deposits, and disbursements. Approval-gated sensitive reads label bank and other text values as untrusted.
 - The reporting projection notice and curated relation field selection landed in 11A. 11D supports literal row fields and text length on literal casts. General expression attribute access, the remaining SQL compatibility examples, and a SQL response byte cap are still open. Full dashboard mutation parity and expanded-event query cost remain open as noted above.
 
+### Iteration 12A — A1 dashboard mutation inventory
+
+The independent 11 Actions report is still the baseline: 228 staff mutations in scope (73 covered, 37 partial, 118 absent), and 56 out. The report did not include its full handler-by-handler classification. The route inventory was deduplicated by `controller#action` across POST, PUT, PATCH, DELETE, and mixed GET/POST routes, then checked against controller branches, policy gates, and the registry for the following families. A route count is not a coverage count: routes include public/API/provider traffic, and a single handler can have several independently gated mutation branches.
+
+| Dashboard handler | Status and variants |
+| --- | --- |
+| `admin#set_event_multiple_transactions`, `admin#set_wise_transfer`, `admin/event_groups#update_event` | Covered: bulk mapping, Wise settlement link, and atomic group replacement respectively. |
+| `admin/ledger_audits/tasks#create`, `#flagged`, `#reviewed` | Covered: flagged task creation and review transitions. |
+| `admin/check_deposits#submit`, `#reject`; `admin#ach_approve`, `#ach_reject`, `#ach_send_realtime` | Covered for supported transfer states, subject to the existing provider gates. |
+| `documents#update` | Partial in 12A: name/category edit. Moving a document and replacing its uploaded file are open. |
+| `documents#toggle_archive`, `documents#destroy` | Covered in 12A: explicit archive, restore, and delete. |
+| `documents#create` | Open: upload and scoped organization/common document creation. |
+| `reimbursement/expenses#update` | Partial in 12A: staff move into an existing draft report, including a different payee, with approval reset. Ordinary edits, inline new report creation, and the change-organization form branch are open. |
+| `reimbursement/expenses#create`, `#destroy`, `#approve`, `#unapprove` | Open: per-expense creation, deletion and review; whole-report approval does not cover these. |
+| `reimbursement/reports#admin_approve`, `#retry`, `#reverse`, `#request_changes`, `#reject` | Registry has corresponding report-level actions. |
+| `reimbursement/reports#update`, `#update_currency`, `#update_payout_method`, `#admin_send_wise_transfer`, `#convert_to_wise_transfer` | Open: shared report edits and payout variants need separate reviewed state and provider handling. |
+| `donations#refund` | Registry has `refund_donation`. |
+| `donations#update` | Partial in 12A: one-time donor edits and optional eligible receipt resend; updating recurring donors also synchronizes the Stripe customer and is still open. |
+| `event/applications#admin_approve`, `#admin_reject`, `#admin_activate` | Registry has the three staff transitions. |
+| `event/applications#archive`, `#unarchive` | Covered in 12A through the model transitions, including their contract behavior. |
+| `event/applications#update`, `#resend_to_cosigner`, `#mark_videos_watched` | Text edits are partial in 12A; other application fields, cosigner resend and review of videos remain open. Edits to the applicant's identity/contact record are assessed separately below. |
+| `tags#create`, `#update`, `#destroy`, `#set_index` | Metadata create/update/delete in 12A. Creating and attaching a tag in one operation, create-or-reuse behavior, and reordering are open. Existing add/remove actions cover attaching existing tags. |
+| `events#toggle_event_tag` | Open: staff classification of organizations is distinct from transaction tags. |
+| `organizer_position/spending/controls#create`, `#destroy`; `organizer_position/spending/control/allowances#create` | Open: enabling/disabling an active control and granting an allowance are distinct from Stripe cash-withdrawal controls. |
+| `column/account_number#create`, `#update`; `bank_accounts#update` | Open: Column account provisioning and deposit-only changes are separate from toggling bank-account synchronization flags. |
+| `fees#create` | Covered in 12A by `charge_standalone_fee`: human-approved amount/memo and fee rate, no settings changes. |
+| `events#update`, `#create_sub_organization`, `#remove_background_image`, `#remove_header_image`, `#remove_logo` | Partial: registry covers some settings/name/public message and parent assignment. Remaining settings, creation of a sub-organization, and asset mutations are open. |
+| `announcements#create`, `#update`, `#publish`, `#destroy`; `announcements/blocks#create`, `#update` | Open: Reads exposes metadata only; no review/execution contract for publishing or editing content. |
+
+Out-of-scope handlers and branches checked in this pass:
+
+| Dashboard handler | Exclusion reason |
+| --- | --- |
+| `users#impersonate`, `users#unimpersonate` | Switch browser identity; no delegated impersonation or staff-session switching. |
+| `users#generate_totp`, `#enable_totp`, `#disable_totp`, `#generate_backup_codes`, `#activate_backup_codes`, `#disable_backup_codes`, `#start_sms_auth_verification`, `#complete_sms_auth_verification`; `webauthn_credentials#create`, `#destroy` | Enrollment, disabling or replacing sign-in factors and recovery secrets are account-security operations. |
+| `logins#create`, `#email`, `#sms`, `#totp`, `#backup_code`, `#security_key`, `#complete`, `#reauthenticate`, `#set_login_preference`; `bank_accounts#reauthenticate` | Browser authentication, second-factor verification, or step-up authentication rather than delegation of a business mutation. |
+| `bank_accounts#create` | Plaid Link handoff: consumes a browser-issued authorization token and replaces the stored Plaid credential. Do not accept those tokens through the action contract. |
+| `users#logout`, `#logout_all`, `#logout_session`, `#toggle_pretend_is_not_admin` | Session-owner operations; the registry's staff account lock is a separate audited operation, not a general session API. |
+| `oauth_applications#create`, `#update`, `#regenerate_secret`, `#destroy`; `oauth_tokens#create`, `#introspect`, `#revoke`; `users#make_oauth_authorization_eternal`, `#revoke_oauth_application` | Credential/client lifecycle and authorization grants use their own authenticated interface; action approval cannot mint or extend credentials. |
+| `users#update` identity/access branches; `event/applications#update` applicant phone/birthday fields | Editing sign-in identity, access level or verification factors is prohibited. This does not exclude safe independently authorized business fields on the same routes. |
+| `donations#make_donation`; `event/applications#create`, `#submit`, `#unsubscribe` | Donor or applicant workflows, not staff dashboard mutation authority. |
+| `stripe#webhook`, `column/webhooks#webhook`, `docuseal#webhook`, `twilio#webhook`, `taxbandits#webhook` | Provider-authenticated callbacks, not staff-initiated writes. |
+| `admin#request_balance_export`, `admin#request_canonical_transaction_balance_export` | Launches a report export rather than mutating a business entity; track separately under reporting. |
+
+The table does not reclassify the grader's full 228/56 inventory. Untouched route families and remaining variants above are open, not inferred out of scope. SQL now rejects results above 1 MiB with a narrowing hint, checking both database rows and the serialized structured result. The other SQL compatibility cases and expanded-event query cost remain open.
+
 ## How to Run & Test
 
 From the repository root with the usual HCB local services and dependencies running:

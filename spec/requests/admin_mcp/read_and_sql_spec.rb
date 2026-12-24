@@ -51,6 +51,22 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     expect(tool("query_sql", sql: "SELECT (row(1,'a')).f3")).to include("isError" => true)
   end
 
+  it "bounds both individual SQL rows and the combined result without breaking empty results" do
+    expect(run_tool("query_sql", sql: "SELECT repeat('x', 10) WHERE false")).to include("rows" => [])
+    expect(run_tool("query_sql", sql: "SELECT repeat('é', 10)")).to include("rows" => [["é" * 10]])
+    [
+      "SELECT repeat('é', 550000)",
+      "SELECT repeat('x', 300000) FROM generate_series(1, 4)",
+    ].each do |sql|
+      result = tool("query_sql", sql:)
+      expect(result).to include("isError" => true)
+      expect(result).not_to have_key("structuredContent")
+      expect(JSON.parse(result.fetch("content").sole.fetch("text"))).to include(
+        "error" => "invalid_argument", "hint" => AdminMcp::SqlReader::RESULT_SIZE_ERROR
+      )
+    end
+  end
+
   it "does not grant sensitive relations or functions to the reporting role" do
     adapter = ActiveRecord::Base.connection
     grants = adapter.select_one(<<~SQL)

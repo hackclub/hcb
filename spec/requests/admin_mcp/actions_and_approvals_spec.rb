@@ -39,6 +39,103 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     run_tool("request_actions", actions:, idempotency_key: key, reason:)
   end
 
+  it "reviews and applies document metadata, archive, restore and deletion" do
+    document = Document.create!(event:, user:, name: "Handbook", file: fixture_file_upload("receipt.png", "image/png"))
+    expect(AdminMcp::ActionRegistry.classify("update_document")).to eq(:requires_approval)
+    sign_in(user)
+    approve_dashboard_action("update_document", document, name: "New handbook", category: "forms") do |review|
+      expect(review.at_css("section[aria-label='Current action state']").text).to include("Handbook")
+      expect(review.at_css("a[href$='#{document_path(document)}']")).to be_present
+      expect(document.reload.name).to eq("Handbook")
+    end
+    expect(document.reload).to have_attributes(name: "New handbook", category: "forms")
+    approve_dashboard_action("archive_document", document)
+    expect(document.reload).to be_archived
+    approve_dashboard_action("unarchive_document", document)
+    expect(document.reload).to be_active
+    approve_dashboard_action("delete_document", document)
+    expect(Document.exists?(document.id)).to be(false)
+  end
+
+  it "reviews expense reassignment and records the destination payee and amount" do
+    source = create(:reimbursement_report, event:)
+    destination = create(:reimbursement_report, event:)
+    expense = create(:reimbursement_expense, report: source, aasm_state: "approved", approved_by: user)
+    sign_in(user)
+    approve_dashboard_action("move_reimbursement_expense", expense, report_id: destination.id) do |review|
+      expect(review.at_css("a[href$='#{reimbursement_report_path(source)}']")).to be_present
+      expect(review.at_css("section[aria-label='Current action state']").text).to include("approved")
+      expect(expense.reload.report).to eq(source)
+    end
+    expect(expense.reload).to have_attributes(report: destination, aasm_state: "pending", approved_by_id: nil)
+    expect(connection.audit_logs.find_by!(action_name: "move_reimbursement_expense").after_state).to include(
+      "audit_recipient" => destination.user.name, "audit_amount_cents" => expense.amount_cents
+    )
+  end
+
+  it "does not allow moving an expense across a scoped organization boundary" do
+    source = create(:reimbursement_report, event:)
+    destination = create(:reimbursement_report, event: create(:event))
+    expense = create(:reimbursement_expense, report: source)
+    connection.update!(scoped_records: { event_ids: [event.id] })
+
+    expect do
+      tool("request_actions", idempotency_key: "outside-scope", reason: "Verify scope", actions: [
+             { action_name: "move_reimbursement_expense", target_type: expense.class.name, target_id: expense.id, parameters: { report_id: destination.id } },
+           ])
+    end.not_to change(AdminMcp::ApprovalBatch, :count)
+    expect(response.parsed_body.fetch("result")).to include("isError" => true)
+    expect(expense.reload.report).to eq(source)
+  end
+
+  it "updates one-time donors and queues a receipt addressed to the reviewed recipient" do
+    attributes = {
+      event_id: event.id, aasm_state: "deposited", amount: 5000,
+      stripe_payment_intent_id: "pi_admin_mcp_demo", name: "Example Donor", email: "donor@example.com",
+    }
+    donation_id = Donation.insert_all!([attributes]).rows.sole.sole
+    donation = Donation.find(donation_id)
+    sign_in(user)
+    expect do
+      approve_dashboard_action("update_donation_donor", donation, name: "Robin Donor", anonymous: true, email: "reviewed@example.com", resend_receipt: true)
+    end.to have_enqueued_mail(DonationMailer, :donor_receipt)
+    expect(donation.reload.email).to eq("reviewed@example.com")
+    expect(donation.name(show_anonymous: true)).to eq("Robin Donor")
+    expect(donation).to be_anonymous
+    expect(connection.audit_logs.find_by!(action_name: "update_donation_donor").after_state).to include(
+      "audit_recipient" => donation.email, "delivery_status" => "queued", "audit_amount_cents" => donation.amount
+    )
+  end
+
+  it "reviews application edits and archive status changes" do
+    application = create(:event_application)
+    sign_in(user)
+    approve_dashboard_action("update_event_application", application, name: "New public name")
+    expect(application.reload.name).to eq("New public name")
+    approve_dashboard_action("archive_event_application", application)
+    expect(application.reload).to be_archived
+    approve_dashboard_action("unarchive_event_application", application)
+    expect(application.reload).not_to be_archived
+  end
+
+  it "reviews tag metadata and standalone fees without changing organization settings" do
+    sign_in(user)
+    approve_dashboard_action("create_organization_tag", event, label: "Equipment", color: "blue", emoji: "⚙️")
+    tag = event.tags.find_by!(label: "Equipment")
+    approve_dashboard_action("update_organization_tag", tag, label: "Tools")
+    expect(tag.reload.label).to eq("Tools")
+    approve_dashboard_action("delete_organization_tag", tag)
+    expect(event.tags).to be_empty
+
+    expect do
+      approve_dashboard_action("charge_standalone_fee", event, amount_cents: 725, memo: "Reviewed fee")
+    end.to change { event.fees.manual.count }.by(1)
+    expect(event.fees.manual.last.amount_cents_as_decimal).to eq(725)
+    expect(connection.audit_logs.find_by!(action_name: "charge_standalone_fee").after_state).to include(
+      "audit_recipient" => event.name, "audit_amount_cents" => 725
+    )
+  end
+
   def approve_dashboard_action(name, record, **parameters)
     batch = request_actions([{ action_name: name, target_type: record&.class&.name, target_id: record&.id, parameters: }], key: name)
     expect(batch.fetch("status")).to eq("pending")
@@ -534,6 +631,8 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
       approve_check: "none", stop_check_payment: "none", retry_reimbursement_payout: "none", reverse_reimbursement_payout: "none",
       send_real_time_ach: "none", send_wise_transfer: "amount_cents: integer, wise_id: string, wise_recipient_id: string",
       send_paypal_transfer: "confirmed_manually_sent: boolean", verify_workspace: "none",
+      move_reimbursement_expense: "report_id: integer", update_document: "name: string, category: string",
+      update_donation_donor: "name: string, anonymous: boolean, email: string, resend_receipt: boolean",
       freeze_organization: "none", delete_demo_organization: "none", update_event_settings: "plan: string, country: string",
       add_event_to_group: "event_group_id: integer", remove_event_from_group: "event_group_id: integer",
       cancel_invitation: "none", resend_invitation: "none", cancel_ach_transfer: "none", approve_wise_transfer: "none",

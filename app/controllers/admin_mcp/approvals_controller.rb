@@ -107,6 +107,11 @@ module AdminMcp
         if item.action_name.in?(%w[retry_reimbursement_payout reverse_reimbursement_payout])
           state = { "payout_status" => target.payout_holding&.aasm_state, "payout_amount_cents" => target.payout_holding&.amount_cents }
         end
+      when Reimbursement::Expense
+        destination = Reimbursement::Report.find_by(id: requested["report_id"])
+        if destination && context.allowed_to_read?(destination)
+          state.merge!("destination_currency" => destination.currency, "destination_status" => destination.aasm_state)
+        end
       when Contract
         state["parties"] = target.parties.map { |party| [party.role, party.user&.name].compact.join(": ") }.join(", ")
       end
@@ -191,6 +196,13 @@ module AdminMcp
         end
       when HcbCode
         live_state(target.ledger_item) if target.ledger_item
+      when Reimbursement::Expense
+        {
+          record_type: "reimbursement_expense", id: target.id, url: reimbursement_report_path(target.report),
+          status: target.aasm_state, amount_cents: target.amount_cents, currency: target.report.currency, name: target.report.user.name
+        }
+      when Tag
+        { record_type: "tag", id: target.id, name: target.label, url: edit_event_path(target.event, tab: :tags) }
       else
         if Records::TYPES.values.any? { |model, *| target.is_a?(model) }
           detail = RecordSerializer.serialize_detail(target, context:)
@@ -219,6 +231,7 @@ module AdminMcp
       when WiseTransfer, PaypalTransfer then Records.readable?(target, context:)
       when Event::Group, Admin::LedgerAudit::Task then context.staff_write?
       when Referral::Program then context.staff_read?
+      when Reimbursement::Expense then context.authz.allowed_to?(:show?, target.report)
       else context.authz.allowed_to?(:show?, target)
       end
     end
@@ -237,6 +250,8 @@ module AdminMcp
                  { "Organization" => target&.event }
                when "link_wise_to_canonical_transaction"
                  { "Current organization" => target&.event, "Destination organization" => WiseTransfer.find_by(id: requested["wise_transfer_id"])&.event }
+               when "move_reimbursement_expense"
+                 { "Current organization" => target&.report&.event, "Destination organization" => Reimbursement::Report.find_by(id: requested["report_id"])&.event }
                else {}
                end
       context = Context.new(connection: @batch.connection, user: current_user, base_url: request.base_url)

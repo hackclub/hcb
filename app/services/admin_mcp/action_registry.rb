@@ -5,6 +5,7 @@ module AdminMcp
     class MissingTargetType < ArgumentError; end
 
     SPONSOR_FIELDS = %w[name contact_email address_line1 address_line2 address_city address_state address_postal_code address_country].freeze
+    APPLICATION_TEXT_FIELDS = %w[name description political_description website_url accessibility_notes planning_duration funding_source].freeze
     ADDITIONAL_DASHBOARD = {
       "freeze_organization"                => ["Event", :change_admin_settings?],
       "delete_demo_organization"           => ["Event", :destroy?],
@@ -26,6 +27,19 @@ module AdminMcp
       "revoke_workspace"                   => ["GSuite", :update?, %w[reason]],
       "activate_event_application"         => ["Event::Application", :admin_activate?, %w[risk_level]],
       "cancel_recurring_donation"          => ["RecurringDonation", :cancel_for_donor?],
+      "update_donation_donor"              => ["Donation", :update?, %w[name anonymous email resend_receipt]],
+      "move_reimbursement_expense"         => ["Reimbursement::Expense", :admin_move?, %w[report_id]],
+      "update_document"                    => ["Document", :update?, %w[name category]],
+      "archive_document"                   => ["Document", :toggle_archive?],
+      "unarchive_document"                 => ["Document", :toggle_archive?],
+      "delete_document"                    => ["Document", :destroy?],
+      "update_event_application"           => ["Event::Application", :update?, APPLICATION_TEXT_FIELDS],
+      "archive_event_application"          => ["Event::Application", :archive?],
+      "unarchive_event_application"        => ["Event::Application", :unarchive?],
+      "create_organization_tag"            => ["Event", :create?, %w[label color emoji]],
+      "update_organization_tag"            => ["Tag", :update?, %w[label color emoji]],
+      "delete_organization_tag"            => ["Tag", :destroy?],
+      "charge_standalone_fee"              => ["Event", :create?, %w[amount_cents memo]],
       "update_card_controls"               => ["StripeCard", :enable_cash_withdrawal?, %w[cash_withdrawal_enabled]],
       "bulk_verify_workspaces"             => [nil, :update?],
       "create_invoice"                     => ["Event", :create?, %w[sponsor_id amount_cents item_description due_date]],
@@ -82,7 +96,7 @@ module AdminMcp
     }.merge(ADDITIONAL_DASHBOARD.transform_values(&:second)).freeze
     DASHBOARD_CREATIONS = %w[create_card_grant create_check].freeze
     REVIEWED_PROVIDER_ACTIONS = %w[issue_standalone_card activate_standalone_card reissue_contract].freeze
-    DASHBOARD_MONEY = %w[create_card_grant top_up_card_grant withdraw_card_grant create_check approve_check retry_reimbursement_payout reverse_reimbursement_payout send_real_time_ach send_wise_transfer send_paypal_transfer reverse_ach_transfer].freeze
+    DASHBOARD_MONEY = %w[create_card_grant top_up_card_grant withdraw_card_grant create_check approve_check retry_reimbursement_payout reverse_reimbursement_payout send_real_time_ach send_wise_transfer send_paypal_transfer reverse_ach_transfer charge_standalone_fee].freeze
     INTERNAL = %w[add_internal_comment update_internal_comment delete_internal_comment add_tag remove_tag].freeze
     APPROVAL = %w[
       approve_ach_transfer reject_ach_transfer create_disbursement approve_disbursement create_organization
@@ -202,6 +216,7 @@ module AdminMcp
       "usd_amount_cents" => "integer",
       "hours" => "integer (1–720; defaults to 24)", "running_balance_enabled" => "boolean", "immune_to_revocation" => "boolean",
       "same_day" => "boolean",
+      "anonymous" => "boolean", "resend_receipt" => "boolean", "report_id" => "integer",
       "reissue_messages" => "object keyed by contract party role", "last4" => "four-digit string",
     }.freeze
     REVIEW_RULES = {
@@ -339,6 +354,18 @@ module AdminMcp
         checker.authorize!(transfer_limit(target), to: :update?) if user_session
       when "resend_contract"
         checker.authorize!(target.parties.find(parameters.fetch("party_id")), to: :resend?)
+      when "update_donation_donor"
+        checker.authorize!(target, to: :update?)
+        checker.authorize!(target, to: :update_email?) if parameters.key?("email")
+        checker.authorize!(target, to: :resend_receipt?) if parameters["resend_receipt"]
+      when "move_reimbursement_expense"
+        checker.authorize!(target, to: :admin_move?)
+        checker.authorize!(target, to: :update?)
+        checker.authorize!(target.dup.tap { |expense| expense.report = expense_destination(parameters) }, to: :update?)
+      when "create_organization_tag"
+        checker.authorize!(target, to: :create?, with: TagPolicy)
+      when "charge_standalone_fee"
+        checker.authorize!(target.fees.build, to: :create?)
       when "revoke_workspace"
         checker.authorize!(GSuite::Revocation.new(g_suite_id: target.id), to: :create?)
       when "bulk_verify_workspaces"
@@ -434,6 +461,13 @@ module AdminMcp
       when "reverse_ach_transfer" then "Requests a reversal of a deposited ACH through Column; it does not settle the returned funds."
       when "create_raw_transaction" then "Records a manual bank transaction for reconciliation; it does not move money."
       when "reissue_contract" then "Voids the current contract and sends a replacement to its parties."
+      when "update_donation_donor" then "Updates a one-time donor and queues a replacement receipt if requested and eligible."
+      when "move_reimbursement_expense" then "Moves the expense to an existing draft report and resets its approval. It does not initiate a payout."
+      when "delete_document" then "Removes the document from dashboard listings."
+      when "archive_event_application" then "Archives the application and voids its existing contract if it can be voided."
+      when "unarchive_event_application" then "Unarchives the application and sends a contract if it is approved and has none."
+      when "delete_organization_tag" then "Deletes the tag and removes it from all tagged transactions."
+      when "charge_standalone_fee" then "Charges a manual fee to the organization without editing its settings."
       when "issue_standalone_card" then "Issues a virtual card to the signed-in reviewer. The reviewer must already have a Stripe cardholder."
       when "activate_standalone_card" then "Activates the reviewer's physical card for the first time."
       when "mark_invoice_paid" then "Closes the invoice (including on Stripe if linked) and records an out-of-band payment in HCB."
@@ -456,11 +490,13 @@ module AdminMcp
       records << Event.find(parameters.fetch("event_id")) if action_name == "assign_canonical_transaction"
       records.concat(bulk_mapping_records(parameters)) if action_name == "bulk_map_canonical_transactions"
       records << WiseTransfer.find(parameters.fetch("wise_transfer_id")) if action_name == "link_wise_to_canonical_transaction"
+      records << expense_destination(parameters) if action_name == "move_reimbursement_expense"
       raise Authz::Forbidden if records.empty? || records.any? { |record| !record || !context.record_in_scope?(record) }
     end
 
     def scope_record(target)
       target = target.ledger_item if target.is_a?(Admin::LedgerAudit::Task)
+      target = target.report if target.is_a?(Reimbursement::Expense)
       return target unless target.is_a?(Ledger::Item)
 
       target.primary_ledger&.card_grant || target.primary_ledger&.event
@@ -572,10 +608,14 @@ module AdminMcp
       parameters = parameters_for(action_name, parameters)
       AuditLog.transaction(requires_new: true) do
         target&.reload(lock: "FOR NO KEY UPDATE")
-        if action_name == "bulk_map_canonical_transactions"
+        case action_name
+        when "bulk_map_canonical_transactions"
           bulk_mapping_records(parameters, lock: true)
-        elsif action_name == "link_wise_to_canonical_transaction"
+        when "link_wise_to_canonical_transaction"
           WiseTransfer.lock.find(parameters.fetch("wise_transfer_id"))
+        when "move_reimbursement_expense"
+          Reimbursement::Report.where(id: [target.reimbursement_report_id, parameters.fetch("report_id")]).order(:id).lock.load
+          target.association(:report).reset
         end
         enforce_scope!(context, action_name, target, parameters)
         authorize!(action_name, target, parameters, user: context.effective_user)
@@ -1028,12 +1068,16 @@ module AdminMcp
                                     when PaypalTransfer then [result.amount_cents, result.recipient_name]
                                     when CardGrant then [result.amount_cents, result.user&.name || result.email]
                                     when Invoice then [result.total || result.item_amount, result.sponsor.name]
-                                    when Donation, RecurringDonation then [result.amount, result.name]
+                                    when Donation, RecurringDonation then [result.amount, parameters["resend_receipt"] ? result.email : result.name]
                                     when Payment then [result.amount_cents, result.payee.display_name, result.currency]
+                                    when Fee then [result.amount_cents_as_decimal.to_i, result.event.name]
+                                    when Reimbursement::Expense then [result.amount_cents, result.report.user.name, result.report.currency]
                                     when Reimbursement::Report then [result.amount_to_reimburse_cents, result.user.name, result.currency]
                                     end
       amount = if action_name == "update_wise_transfer"
                  parameters["usd_amount_cents"] || amount
+               elsif action_name == "move_reimbursement_expense"
+                 amount
                elsif action_name.in?(%w[refund_invoice refund_donation top_up_card_grant withdraw_card_grant])
                  parameters.fetch("amount_cents")
                else
@@ -1045,6 +1089,10 @@ module AdminMcp
       { "audit_amount_cents" => amount, "audit_recipient" => recipient || reviewed["recipient"] || reviewed["source"],
         "audit_currency" => currency || reviewed["currency"] || "USD",
       }
+    end
+
+    def expense_destination(parameters)
+      Reimbursement::Report.find(parameters.fetch("report_id"))
     end
 
     def dashboard_record(action_name, event, parameters, actor)
@@ -1111,6 +1159,45 @@ module AdminMcp
       facts["recipient"] = target.try(:recipient_name) || target.try(:name) || target.try(:user)&.name
       facts["provider_mode"] = dashboard_provider_mode(action_name, target) if action_name.in?(REVIEWED_PROVIDER_ACTIONS)
       case action_name
+      when "update_donation_donor"
+        raise ArgumentError, "Edit recurring donors on the HCB dashboard" if target.recurring_donation_id?
+        raise ArgumentError, "Provide donor changes or request a receipt resend" if parameters.except("resend_receipt").empty? && parameters["resend_receipt"] != true
+        unless parameters.slice("name", "email").values.all?(String) &&
+               parameters.slice("anonymous", "resend_receipt").values.all? { |value| [true, false].include?(value) }
+          raise ArgumentError, "Provide text donor details and boolean anonymity and receipt settings"
+        end
+        if parameters["resend_receipt"] &&
+           (!(target.in_transit? || target.deposited?) || parameters.fetch("email", target.email).blank?)
+          raise ArgumentError, "A receipt can only be resent for an eligible donation with a recipient email"
+        end
+
+        facts["recipient"] = parameters.fetch("email", target.email).strip.downcase if parameters["resend_receipt"]
+      when "move_reimbursement_expense"
+        report = expense_destination(parameters)
+        raise ArgumentError, "Choose a different draft report" if !report.draft? || report.locked? || report == target.report
+
+        facts.merge!("destination_report_id" => report.id, "destination_status" => report.aasm_state,
+                     "destination_version" => report.updated_at.iso8601(6), "recipient" => report.user.name,
+                     "destination_organization" => report.event&.name, "destination_currency" => report.currency,
+                     "source" => target.report.event&.name)
+      when "update_document", "update_event_application"
+        raise ArgumentError, "Provide at least one text field" if parameters.empty? || !parameters.values.all?(String)
+        if action_name == "update_document" && parameters.key?("category") && !Document.categories.key?(parameters["category"])
+          raise ArgumentError, "Choose a valid document category"
+        end
+      when "archive_document", "unarchive_document", "archive_event_application", "unarchive_event_application"
+        raise ArgumentError, "Record is already in the requested archive state" if target.archived? == action_name.start_with?("archive_")
+      when "create_organization_tag", "update_organization_tag"
+        raise ArgumentError, "Provide tag attributes as text" if parameters.empty? || !parameters.values.all?(String)
+
+        tag = target.is_a?(Tag) ? Tag.find(target.id) : Tag.new(event: target)
+        tag.assign_attributes(parameters)
+        tag.label = tag.label&.strip
+        raise ActiveRecord::RecordInvalid, tag unless tag.valid?
+      when "charge_standalone_fee"
+        raise ArgumentError, "Provide a fee memo" unless parameters["memo"].is_a?(String) && parameters["memo"].present?
+
+        facts["amount_cents"] = positive_cents!(parameters)
       when "reissue_contract"
         messages = parameters.fetch("reissue_messages")
         unless target.may_mark_voided? && target.contractable.respond_to?(:send_contract) && messages.is_a?(Hash) &&
@@ -1340,6 +1427,33 @@ module AdminMcp
 
     def dashboard_state(action_name, target, parameters = {})
       case action_name
+      when "update_donation_donor"
+        {
+          "name" => target.name(show_anonymous: true), "anonymous" => target.anonymous?, "status" => target.aasm_state,
+          "receipt_resendable" => target.receipt_resendable?, "amount_cents" => target.amount
+        }
+      when "move_reimbursement_expense"
+        {
+          "report_id" => target.reimbursement_report_id, "status" => target.aasm_state, "amount_cents" => target.amount_cents,
+          "currency" => target.report.currency, "approved_by_id" => target.approved_by_id, "source_report_status" => target.report.aasm_state
+        }
+      when "update_document", "archive_document", "unarchive_document", "delete_document"
+        { "name" => target.name, "category" => target.category, "archived" => target.archived?, "deleted" => target.deleted? }
+      when "update_event_application", "archive_event_application", "unarchive_event_application"
+        target.attributes.slice(*parameters.keys).merge("archived" => target.archived?, "status" => target.aasm_state,
+                                                        "contract_id" => target.contract&.id, "contract_status" => target.contract&.aasm_state)
+      when "create_organization_tag", "update_organization_tag", "delete_organization_tag"
+        if target.is_a?(Tag)
+          target.attributes.slice("label", "color", "emoji").merge("tagged_transactions" => target.ledger_items.count, "deleted" => target.destroyed?)
+        else
+          { "existing_tags" => target.tags.count }
+        end
+      when "charge_standalone_fee"
+        if target.is_a?(Fee)
+          { "amount_cents" => target.amount_cents_as_decimal.to_i, "memo" => target.memo, "organization_id" => target.event_id }
+        else
+          { "organization_id" => target.id, "sponsorship_fee_rate" => target.revenue_fee.to_s }
+        end
       when "create_raw_transaction"
         target ? { "bank_identifier" => target.unique_bank_identifier, "date" => target.date_posted.iso8601, "amount_cents" => target.amount_cents } : {}
       when "reissue_contract"
@@ -1442,6 +1556,50 @@ module AdminMcp
     def perform_dashboard!(action_name, target, parameters, actor, user_session:, provider_mode: nil)
       column_key = Credentials.fetch(:COLUMN, ColumnService::ENVIRONMENT, :API_KEY)
       case action_name
+      when "update_donation_donor"
+        edits = parameters.except("resend_receipt")
+        raise ActiveRecord::RecordInvalid, target unless edits.empty? || target.update_donor_details(edits)
+
+        if parameters["resend_receipt"]
+          raise ArgumentError, "The donation cannot resend its receipt" unless target.receipt_resendable?
+
+          target.send_receipt!
+          return [target, nil, { "delivery_status" => "queued" }]
+        end
+        return [target]
+      when "move_reimbursement_expense"
+        target.update!(report: expense_destination(parameters), expense_number: nil, aasm_state: :pending, approved_by_id: nil)
+        return [target]
+      when "update_document", "update_event_application"
+        target.update!(parameters)
+        return [target]
+      when "archive_document"
+        target.mark_archive!(actor)
+        return [target]
+      when "unarchive_document"
+        target.mark_unarchive!
+        return [target]
+      when "delete_document"
+        target.destroy!
+        return [target]
+      when "archive_event_application"
+        target.archive!
+        return [target]
+      when "unarchive_event_application"
+        target.unarchive!
+        return [target]
+      when "create_organization_tag", "update_organization_tag"
+        tag = target.is_a?(Tag) ? target : target.tags.build
+        tag.assign_attributes(parameters)
+        tag.label = tag.label&.strip
+        tag.save!
+        return [tag]
+      when "delete_organization_tag"
+        target.destroy!
+        return [target]
+      when "charge_standalone_fee"
+        return [target.fees.create!(memo: parameters.fetch("memo"), amount_cents_as_decimal: parameters.fetch("amount_cents"),
+                                    event_sponsorship_fee: target.revenue_fee, reason: :manual)]
       when "create_raw_transaction"
         return [RawCsvTransactionService::Create.new(
           unique_bank_identifier: parameters.fetch("unique_bank_identifier"), date: parameters.fetch("date"),

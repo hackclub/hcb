@@ -111,6 +111,9 @@ module AdminMcp
     HISTORY_KEY_OPERATORS = %w[? -> ->>].freeze
     HISTORY_PATH_OPERATORS = %w[#> #>>].freeze
     HISTORY_KEYS_OPERATORS = %w[?| ?&].freeze
+    MAX_RESULT_BYTES = 1.megabyte
+    RESULT_SIZE_ERROR = "SQL results exceed the 1 MiB limit. Select fewer columns, aggregate, or use a smaller row limit."
+    OVERSIZE_RESULT_MARKER = "admin_mcp_result_too_large"
 
     module_function
 
@@ -152,6 +155,8 @@ module AdminMcp
         notices << "versions.object_changes includes only two-value changes of supported types for: #{HISTORY_FIELDS.keys.join(', ')}. Other keys and values are omitted, including when inspecting keys dynamically. Missing keys or zero matches do not establish that those changes never occurred."
       end
       payload[:_projection_notice] = notices.join(" ") if notices.any?
+      raise InvalidQuery, RESULT_SIZE_ERROR if payload.to_json.bytesize > MAX_RESULT_BYTES
+
       payload
     rescue InvalidQuery
       raise
@@ -159,6 +164,9 @@ module AdminMcp
       raise QueryTimeout
     rescue ActiveRecord::StatementInvalid => error
       raise QueryTimeout if error.cause.is_a?(PG::QueryCanceled)
+      if error.cause.is_a?(PG::InvalidTextRepresentation) && error.cause.message.include?(%("#{OVERSIZE_RESULT_MARKER}"))
+        raise InvalidQuery, RESULT_SIZE_ERROR
+      end
 
       raise InvalidQuery, QUERY_HINT
     rescue ArgumentError, PgQuery::ParseError
@@ -568,7 +576,19 @@ module AdminMcp
         connection.execute("SET LOCAL statement_timeout = '5000ms'")
         connection.execute("SET LOCAL search_path = pg_catalog, admin_mcp_sql, pg_temp")
         connection.execute("SET LOCAL ROLE admin_mcp_readonly")
-        connection.exec_query("SELECT * FROM (#{sql}\n) AS admin_mcp_result LIMIT #{Integer(row_limit)}", "Admin MCP SQL")
+        connection.exec_query(<<~SQL, "Admin MCP SQL")
+          WITH admin_mcp_result AS MATERIALIZED (
+            SELECT * FROM (#{sql}
+            ) AS requested_rows LIMIT #{Integer(row_limit)}
+          )
+          SELECT admin_mcp_result.*
+          FROM admin_mcp_result
+          WHERE CAST(CASE
+            WHEN (SELECT sum(octet_length(row_to_json(result_row)::text)) FROM admin_mcp_result AS result_row) > #{MAX_RESULT_BYTES}
+              THEN '#{OVERSIZE_RESULT_MARKER}'
+            ELSE '1'
+          END AS integer) = 1
+        SQL
       end
     end
 
