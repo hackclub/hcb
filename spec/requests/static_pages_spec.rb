@@ -80,6 +80,7 @@ RSpec.describe "Static pages", type: :request do
 
       assert_select "#questions details a[href=?]", ai_safety_grantmakers_path, text: "the guide for grantmakers"
 
+      assert_select ".hcb-subnav a use[href='#hcb-er']", count: 0
       assert_select ".hcb-sub-links a[href=?]", funders_path
       assert_select ".hcb-sub-links a[href=?]", ai_safety_path
       [funders_path, ai_safety_path, ai_safety_grantmakers_path].each do |path|

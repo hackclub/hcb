@@ -198,8 +198,8 @@ RSpec.describe "AI safety landing page", type: :request do
     it "shows the shared guide navigation and HCB footer on both pages" do
       [ai_safety_path, ai_safety_grantmakers_path].each do |path|
         get path
-        assert_select ".hcb-subnav a.is-ai[href=?]", ai_safety_path
-        assert_select ".hcb-subnav a.is-ai[aria-current=page]" if path == ai_safety_path
+        assert_select ".hcb-sub-links a[href=?]", ai_safety_path, text: "For AI safety"
+        assert_select ".hcb-sub-links a[aria-current=page][href=?]", ai_safety_path if path == ai_safety_path
         assert_select ".hcb-subnav a[href=?]", root_path(anchor: "fees")
         assert_select ".hcb-subnav a[href=?]", new_application_path, text: "Apply"
         assert_select ".hcb-sub-signin[href=?]:not([data-modal])", auth_users_path, text: "Sign in"

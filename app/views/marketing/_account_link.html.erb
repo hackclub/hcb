@@ -1,9 +1,4 @@
-<%# locals: (css_class: nil, sign_in_label: "Sign in", show_icon: false) %>
+<%# locals: (css_class: nil, sign_in_label: "Sign in") %>
 
 <% destination = signed_in? ? root_path : auth_users_path(params.permit(:return_to, :purpose, :referral)) %>
-<%= link_to destination, class: css_class do %>
-  <%= signed_in? ? "Dashboard" : sign_in_label %>
-  <% if show_icon %>
-    <svg class="hcb-sub-ext" viewBox="0 0 16 16" aria-hidden="true"><use href="#hcb-er" /></svg>
-  <% end %>
-<% end %>
+<%= link_to signed_in? ? "Dashboard" : sign_in_label, destination, class: css_class %>
