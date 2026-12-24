@@ -30,19 +30,26 @@ module CanonicalPendingTransactionService
 
       return unless stripe_capture
 
-      if @canonical_pending_transaction.amount_cents != @canonical_transaction.amount_cents
-        CanonicalPendingTransactionMailer.with(
-          canonical_pending_transaction_id: @canonical_pending_transaction.id,
-          canonical_transaction_id: @canonical_transaction.id,
-        ).notify_settled.deliver_later
-      end
+      # Card charges settle inside the canonical transaction's insert (see
+      # CanonicalTransaction), so wait for it to commit. Until then a job can't
+      # look the transaction up, and the balance check would sum a ledger item
+      # that still shows the hold: it's refreshed by the records' own commit
+      # callbacks, which run before this block.
+      ActiveRecord.after_all_transactions_commit do
+        if @canonical_pending_transaction.amount_cents != @canonical_transaction.amount_cents
+          CanonicalPendingTransactionMailer.with(
+            canonical_pending_transaction_id: @canonical_pending_transaction.id,
+            canonical_transaction_id: @canonical_transaction.id,
+          ).notify_settled.deliver_later
+        end
 
-      if spending_control = @canonical_transaction.stripe_card.active_spending_control
-        SpendingControlService.check_low_balance(
-          spending_control,
-          ledger_item_id: @canonical_pending_transaction.ledger_item_id,
-          balance_change_cents: @canonical_transaction.amount_cents - held_cents
-        )
+        if spending_control = @canonical_transaction.stripe_card.active_spending_control
+          SpendingControlService.check_low_balance(
+            spending_control,
+            ledger_item_id: @canonical_pending_transaction.ledger_item_id,
+            balance_change_cents: @canonical_transaction.amount_cents - held_cents
+          )
+        end
       end
     end
 

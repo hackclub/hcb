@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe Ledger::Item::CanDispute do
-  let(:item) { create(:ledger_item, :with_primary_ledger) }
+  let_it_be(:item) { create(:ledger_item, :with_primary_ledger) }
 
   def run(ledger_item)
     described_class.new(ledger_item:).run
@@ -34,8 +34,8 @@ RSpec.describe Ledger::Item::CanDispute do
   end
 
   context "for a card charge" do
-    let(:event) { create(:event) }
-    let(:stripe_card) { create(:stripe_card, :with_stripe_id, event:) }
+    let_it_be(:event) { create(:event) }
+    let_it_be(:stripe_card) { create(:stripe_card, :with_stripe_id, event:) }
 
     def charge(created_at:)
       pending = create(:canonical_pending_transaction, event:, amount_cents: -1000, date: created_at, created_at:, raw_pending_stripe_transaction: create(:raw_pending_stripe_transaction, stripe_card:))

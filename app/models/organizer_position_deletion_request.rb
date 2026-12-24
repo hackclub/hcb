@@ -44,6 +44,8 @@ class OrganizerPositionDeletionRequest < ApplicationRecord
   has_one :event, through: :organizer_position
 
   scope :under_review, -> { where(closed_at: nil, assignee_id: nil) }
+  # Under review, or assigned to an admin who hasn't closed it yet
+  scope :not_closed, -> { where(closed_at: nil) }
 
   after_create_commit { OrganizerPositionDeletionRequestMailer.with(opdr: self).notify_operations.deliver_later }
 
@@ -55,6 +57,11 @@ class OrganizerPositionDeletionRequest < ApplicationRecord
 
   def under_review?
     closed_at.nil? && assignee.nil?
+  end
+
+  # Still waiting on an admin: unassigned and open, or assigned to someone.
+  def pending?
+    under_review? || assigned?
   end
 
   def status
@@ -72,7 +79,7 @@ class OrganizerPositionDeletionRequest < ApplicationRecord
   def status_badge_type
     if organizer_position.deleted_at.present?
       :primary
-    elsif under_review? || assigned?
+    elsif pending?
       :pending
     else
       :success

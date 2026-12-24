@@ -22,7 +22,7 @@ RSpec.describe Ledger::Item, type: :model do
     end
 
     describe "primary_ledger association" do
-      let(:primary_ledger) do
+      let_it_be(:primary_ledger) do
         # Event automatically creates a primary ledger
         create(:event).ledger
       end
@@ -766,6 +766,163 @@ RSpec.describe Ledger::Item, type: :model do
       receipt.destroy!
 
       expect(item.reload.receipt_count).to eq(0)
+    end
+  end
+
+  describe "as a commentable" do
+    let(:event) { create(:event) }
+    let(:item) { create(:ledger_item) }
+
+    before { create(:ledger_mapping, :on_primary, ledger: event.ledger, ledger_item: item) }
+
+    describe "#comments" do
+      it "holds the comments left on the item itself, not on its HCB code" do
+        hcb_code = create(:hcb_code, ledger_item: item)
+        own = create(:comment, commentable: item)
+        create(:comment, commentable: hcb_code)
+
+        expect(item.reload.comments).to contain_exactly(own)
+      end
+
+      it "keeps the item from being destroyed while it has comments" do
+        item = create(:ledger_item)
+        create(:comment, commentable: item)
+
+        expect(item.reload.destroy).to be(false)
+        expect(item.errors[:base]).to be_present
+        expect(item.reload).to be_persisted
+      end
+    end
+
+    describe "#shared_commentable" do
+      let(:disbursement) { create(:disbursement) }
+
+      it "is the transfer for the item on either side of it" do
+        outgoing = create(:ledger_item, linked_object: disbursement.outgoing_disbursement)
+        incoming = create(:ledger_item, linked_object: disbursement.incoming_disbursement)
+
+        expect(outgoing.shared_commentable).to eq(disbursement)
+        expect(incoming.shared_commentable).to eq(disbursement)
+        expect(outgoing).to be_shared_commentable
+      end
+
+      it "is nil for any other item" do
+        expect(item.shared_commentable).to be_nil
+        expect(item).not_to be_shared_commentable
+      end
+
+      context "when the item is a payment's payout" do
+        let(:funded_event) { create(:event, :with_positive_balance) }
+        let(:payee) { create(:payee, event: funded_event, legal_entity: create(:legal_entity, :business)) }
+        let(:payment) { create(:payment, :rejected, payee:) }
+        let(:wire) { create(:wire, account_number: "DE89370400440532013000", event: funded_event) }
+
+        before do
+          stub_request(:get, /api\.column\.com\/institutions/).to_return_json(status: 200, body: { country_code: "DE" })
+        end
+
+        def item_for(wire)
+          wire.ledger_item || create(:ledger_item, linked_object: wire)
+        end
+
+        it "is the payment" do
+          create(:payment_attempt, :wire, payment:, payout: wire, aasm_state: "rejected", payout_method: create(:legal_entity_payout_method_wire, details: build(:wire_payout_method_details, account_number: "DE89370400440532013000", bic_code: "DEUTDEDB", recipient_country: :DE, address_city: "Berlin", address_postal_code: "10115", address_state: "Berlin")))
+          payout_item = item_for(wire)
+
+          expect(payout_item).to be_shared_commentable
+          expect(payout_item.shared_commentable).to eq(payment)
+        end
+
+        it "is nil for a wire outside of a payment" do
+          payout_item = item_for(wire)
+
+          expect(payout_item).not_to be_shared_commentable
+          expect(payout_item.shared_commentable).to be_nil
+        end
+      end
+    end
+
+    describe "#all_comments" do
+      let(:disbursement) { create(:disbursement) }
+      let(:item) { create(:ledger_item, linked_object: disbursement.outgoing_disbursement) }
+
+      it "includes comments on the item and those shared with the other side of the transfer" do
+        own = create(:comment, commentable: item)
+        shared = create(:comment, commentable: disbursement)
+        create(:comment, commentable: disbursement.incoming_disbursement.local_hcb_code)
+
+        expect(item.reload.all_comments).to contain_exactly(own, shared)
+      end
+    end
+
+    describe "#refresh!" do
+      it "counts the item's comments, split by admin visibility" do
+        create(:comment, commentable: item)
+        create(:comment, commentable: item)
+        create(:comment, commentable: item, admin_only: true)
+
+        item.refresh!
+
+        expect(item.comment_count).to eq(3)
+        expect(item.not_admin_only_comment_count).to eq(2)
+      end
+    end
+
+    describe "#comment_recipients_for" do
+      let(:organizer) { create(:user).tap { |u| create(:organizer_position, user: u, event:) } }
+
+      it "notifies the event's organizers and earlier commenters, except whoever left the comment" do
+        organizer
+        earlier_commenter = create(:user)
+        create(:comment, commentable: item, user: earlier_commenter)
+        comment = create(:comment, commentable: item, user: create(:user))
+
+        expect(item.reload.comment_recipients_for(comment)).to contain_exactly(
+          organizer.email_address_with_name,
+          earlier_commenter.email_address_with_name
+        )
+      end
+
+      it "doesn't notify people who only commented on the other side of a transfer" do
+        disbursement = create(:disbursement)
+        item = create(:ledger_item, linked_object: disbursement.outgoing_disbursement)
+        create(:comment, commentable: disbursement, user: create(:user))
+        comment = create(:comment, commentable: item, user: create(:user))
+
+        expect(item.reload.comment_recipients_for(comment)).to be_empty
+      end
+
+      it "skips organizers who only want threads they're part of" do
+        organizer.update!(comment_notifications: :my_threads)
+        comment = create(:comment, commentable: item, user: create(:user))
+
+        expect(item.reload.comment_recipients_for(comment)).to be_empty
+      end
+
+      it "only notifies auditors about an admin-only comment" do
+        organizer
+        admin = create(:user, :make_admin)
+        create(:comment, commentable: item, user: admin)
+        comment = create(:comment, commentable: item, user: create(:user, :make_admin), admin_only: true)
+
+        expect(item.reload.comment_recipients_for(comment)).to contain_exactly(admin.email_address_with_name)
+      end
+    end
+
+    describe "#comment_mentionable" do
+      it "offers the event's organizers and earlier commenters" do
+        organizer = create(:user).tap { |u| create(:organizer_position, user: u, event:) }
+        commenter = create(:user)
+        create(:comment, commentable: item, user: commenter)
+
+        expect(item.reload.comment_mentionable).to include(organizer, commenter)
+      end
+    end
+
+    describe "#comment_mailer_subject" do
+      it "names the transaction" do
+        expect(item.comment_mailer_subject).to eq("New comment on #{item.memo}.")
+      end
     end
   end
 end

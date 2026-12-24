@@ -42,7 +42,7 @@ module SetLedgerFilters
     # transaction engines. Anonymous readers get the unfiltered page.
     #
     # Runs before the filters are resolved, because resolving them is most of the
-    # cost: `Event#merchants` alone loads every transaction for the organization.
+    # cost.
     def reject_disabled_filters
       @ledger_filters_disabled = !signed_in?
       return unless @ledger_filters_disabled
@@ -106,23 +106,11 @@ module SetLedgerFilters
                    [@ledger]
                  end
 
-      author_ids = Ledger::Item
-                   .where(id: Ledger::Mapping.where(ledger: @ledgers).select(:ledger_item_id))
-                   .where.not(author_id: nil)
-                   .distinct
-                   .select(:author_id)
-      organizer_ids = @event.users.select(:id)
-      @users = User.where("users.id IN (#{author_ids.to_sql} UNION #{organizer_ids.to_sql})")
-                   .with_attached_profile_picture
-                   .order(Arel.sql("CONCAT(preferred_name, full_name) ASC"))
+      @users = @event.ledger_users(ledgers: @ledgers).with_attached_profile_picture
 
       @user = @users.friendly.find(params[:user], allow_nil: true) if params[:user]
 
-      if @merchant
-        merchant = @event.merchants.find { |merchant| merchant[:id] == @merchant }
-
-        @merchant_name = merchant.present? ? merchant[:name] : "Merchant #{@merchant}"
-      end
+      @merchant_name = @event.merchant_name(@merchant) || "Merchant #{@merchant}" if @merchant
     end
 
     def ledger_query

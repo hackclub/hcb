@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe BreakdownEngine::MoneyFlow do
-  let(:event) { create(:event, name: "Hack Night") }
+  let_it_be(:event) { create(:event, name: "Hack Night") }
 
   # Categories live on the item's transactions, not on the item itself
   def add_item(linked_object_type, amount_cents, date: Date.current, settled: [], pending: [])
@@ -38,7 +38,7 @@ RSpec.describe BreakdownEngine::MoneyFlow do
     expect(run).to eq(nodes: [], links: [], money_in_cents: 0, money_out_cents: 0)
   end
 
-  it "routes income through the event to expenses and the remaining balance" do
+  it "routes income through the event to expenses and net income" do
     add_item("Invoice", 1_000_00)
     add_item("AchTransfer", -300_00, settled: "rent")
 
@@ -49,18 +49,28 @@ RSpec.describe BreakdownEngine::MoneyFlow do
     expect(node_names(result, "hub")).to eq(["Hack Night"])
     expect(link_value(result, "Invoices", "Hack Night")).to eq(1_000.0)
     expect(link_value(result, "Hack Night", "Rent")).to eq(300.0)
-    expect(link_value(result, "Hack Night", "Balance")).to eq(700.0)
+    expect(node_names(result, "net_income")).to eq(["Net income"])
+    expect(link_value(result, "Hack Night", "Net income")).to eq(700.0)
   end
 
-  it "draws from the balance when spending exceeds income" do
+  it "adds nothing for the balance when spending exceeds income" do
     add_item("Donation", 100_00)
     add_item("Wire", -250_00, settled: "rent")
 
     result = run
 
-    expect(node_names(result, "balance")).to eq(["Balance"])
-    expect(link_value(result, "Balance", "Hack Night")).to eq(150.0)
-    expect(link_value(result, "Hack Night", "Balance")).to be_nil
+    expect(node_names(result, "income")).to eq(["Donations"])
+    expect(node_names(result, "net_income")).to be_empty
+    expect(result[:nodes].map { |node| node[:kind] }).not_to include("balance")
+    expect(link_value(result, "Donations", "Hack Night")).to eq(100.0)
+    expect(link_value(result, "Hack Night", "Rent")).to eq(250.0)
+  end
+
+  it "adds no net income when income and spending are equal" do
+    add_item("Donation", 100_00)
+    add_item("Wire", -100_00, settled: "rent")
+
+    expect(node_names(run, "net_income")).to be_empty
   end
 
   it "breaks income down by linked object type, merging types that share a label" do

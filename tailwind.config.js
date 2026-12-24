@@ -1,7 +1,11 @@
+const plugin = require('tailwindcss/plugin')
+
 /** @type {import('tailwindcss').Config} */
 module.exports = {
   content: [
     './app/views/**/*.html.erb',
+    // Request variants, e.g. the admin redesign's foo.html+sidebar.erb.
+    './app/views/**/*.html+*.erb',
     './app/helpers/**/*.rb',
     './app/assets/stylesheets/**/*.css',
     './app/javascript/**/*.js',
@@ -102,4 +106,16 @@ module.exports = {
     },
   },
   darkMode: ['selector', '[data-dark="true"]'],
+  plugins: [
+    plugin(({ addVariant, theme }) => {
+      // Where ledger rows get their full set of columns. Popovers are narrower
+      // than the window, so rows inside one keep the mobile layout at any
+      // window size. Use this instead of `sm:` in ledger tables, so a row and
+      // its header always switch together.
+      addVariant(
+        'ledger-wide',
+        `@media (min-width: ${theme('screens.sm')}) { &:not(.modal--popover *) }`
+      )
+    }),
+  ],
 }

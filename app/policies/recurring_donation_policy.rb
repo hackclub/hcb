@@ -1,32 +1,18 @@
 # frozen_string_literal: true
 
 class RecurringDonationPolicy < ApplicationPolicy
-  def create?
-    record.event.donation_page_available? && !record.event.demo_mode?
-  end
+  def create? = record.event.donation_page_available? && !record.event.demo_mode?
 
-  def pay?
-    true
-  end
+  def show? = true
+  alias_rule :pay?, :finished?, to: :show?
 
-  def finished?
-    true
-  end
+  def update? = !record.canceled?
+  alias_rule :cancel?, to: :update?
+  # The cancel button on the org's donations page.
+  alias_rule :cancel_for_donor?, to: :admin_or_manager?
 
-  def show?
-    true
-  end
-
-  def edit?
-    !record.canceled?
-  end
-
-  def update?
-    !record.canceled?
-  end
-
-  def cancel?
-    !record.canceled?
-  end
+  # The admin recurring donations popover: the donor's name (even when
+  # anonymous), email and card. A person's own information, so its own rule.
+  def view_donor_popover? = staff?(:write)
 
 end

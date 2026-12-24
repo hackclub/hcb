@@ -1,0 +1,57 @@
+<%# locals: () %>
+<%# Modal for requesting the due-diligence packet on /for/ai-safety/grantmakers.
+    Submits to MarketingController#ai_safety_inquiry with request="diligence" so the
+    diligence prefill and any optional note are combined server-side in the background. %>
+<% modal_prefill = flash[:ai_safety_modal_form] || {} %>
+<% modal_error = flash[:ai_safety_modal_error] %>
+<dialog class="ais-modal"
+        data-diligence-modal-target="dialog"
+        data-action="pointerdown->diligence-modal#backdropPointerDown click->diligence-modal#backdropClick"
+        aria-labelledby="diligence-modal-title">
+  <div class="ais-modal__sheet">
+    <div class="ais-modal__head">
+      <h2 id="diligence-modal-title">Request due-diligence packet</h2>
+      <button type="button" class="ais-modal__close" data-action="click->diligence-modal#close" aria-label="Close">×</button>
+    </div>
+    <p class="ais-modal__sub">Includes our IRS determination letter, Form W-9, recent Form 990s, audited financial statements, and sample fiscal sponsorship agreement.</p>
+
+    <% if modal_error.present? %>
+      <p id="diligence-modal-error" class="ais-modal__error" role="alert"><%= modal_error %></p>
+    <% end %>
+
+    <%= form_with url: ai_safety_inquiry_path, scope: :ai_safety_inquiry, method: :post, data: { turbo: false },
+          class: "ais-modal__form plausible-event-name=AIS+Diligence+Submit" do |f| %>
+      <%= invisible_captcha :subtitle, nil, id: "diligence_modal_subtitle" %>
+      <%= f.hidden_field :audience, value: "funder", id: nil %>
+      <%= f.hidden_field :source, value: "grantmakers", id: nil %>
+      <%= f.hidden_field :request, value: "diligence", id: nil %>
+      <%= f.hidden_field :from_modal, value: "1", id: nil %>
+      <%= f.hidden_field :ref, value: modal_prefill["ref"].presence || @ref, id: nil %>
+
+      <div class="ais-modal__field">
+        <label for="diligence_modal_name">Name</label>
+        <%= f.text_field :name, id: "diligence_modal_name", value: modal_prefill["name"], required: true, maxlength: 100, autocomplete: "name",
+              class: "ais-modal__input", data: { diligence_modal_target: "name" } %>
+      </div>
+
+      <div class="ais-modal__field">
+        <label for="diligence_modal_email">Email</label>
+        <%= f.email_field :email, id: "diligence_modal_email", value: modal_prefill["email"], required: true, maxlength: 254, autocomplete: "email",
+              placeholder: "you@foundation.org",
+              class: ["ais-modal__input", ("ais-modal__input--error" if modal_error.present?)],
+              data: { diligence_modal_target: "email" },
+              aria: { invalid: (modal_error.present? ? "true" : nil), describedby: (modal_error.present? ? "diligence-modal-error" : nil) } %>
+      </div>
+
+      <div class="ais-modal__field">
+        <label for="diligence_modal_message">Notes <span class="ais-modal__optional">(optional)</span></label>
+        <%= f.text_area :message, id: "diligence_modal_message", value: modal_prefill["message"], rows: 3, maxlength: 1000,
+              placeholder: "Grant size, timeline, or any specific compliance questions.",
+              class: "ais-modal__input ais-modal__textarea" %>
+      </div>
+
+      <button type="submit" class="ais-button ais-modal__submit">Send packet request</button>
+      <p class="ais-modal__hint">Melanie, Paul, or Gary will reply within one business day.</p>
+    <% end %>
+  </div>
+</dialog>

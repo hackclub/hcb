@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe CanonicalPendingTransactionService::Settle do
-  let(:canonical_pending_transaction) { create(:canonical_pending_transaction) }
-  let(:canonical_transaction) { create(:canonical_transaction) }
+  let_it_be(:canonical_pending_transaction) { create(:canonical_pending_transaction) }
+  let_it_be(:canonical_transaction) { create(:canonical_transaction) }
 
   let(:service) {
     CanonicalPendingTransactionService::Settle.new(

@@ -3,9 +3,9 @@
 require "rails_helper"
 
 RSpec.describe "Renaming a transaction from its page", type: :system do
-  let(:user) { create(:user, phone_number: "+18556254225") }
-  let(:event) { create(:event) }
-  let(:card) { create(:stripe_card, :with_stripe_id, event:, stripe_cardholder: create(:stripe_cardholder, user:)) }
+  let_it_be(:user) { create(:user, phone_number: "+18556254225") }
+  let_it_be(:event) { create(:event) }
+  let_it_be(:card) { create(:stripe_card, :with_stripe_id, event:, stripe_cardholder: create(:stripe_cardholder, user:)) }
   let(:charge) do
     raw_pending_stripe_transaction = create(:raw_pending_stripe_transaction, stripe_card: card, amount_cents: -1234, stripe_merchant_category_code: "5462")
     create(:canonical_pending_transaction, raw_pending_stripe_transaction:, amount_cents: -1234, event:)
@@ -15,8 +15,11 @@ RSpec.describe "Renaming a transaction from its page", type: :system do
   let(:ai_memo_button) { "#{heading} [data-memo-suggestion-param]" }
   let(:memo_input) { "##{ActionView::RecordIdentifier.dom_id(item)}_heading_memo" }
 
-  before do
+  before_all do
     create(:organizer_position_invite, :accepted, event:, user:)
+  end
+
+  before do
     Receipt.create!(receiptable: item, user:, upload_method: :api, suggested_memo: "☕ Coffee from Cafe",
                     file: { io: file_fixture("receipt.png").open, filename: "receipt.png" })
 

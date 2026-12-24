@@ -1,8 +1,12 @@
 # frozen_string_literal: true
 
 class LedgerPolicy < ApplicationPolicy
-  def show?
-    user&.auditor? || OrganizerPosition.role_at_least?(user, record.event || record.card_grant&.event, :reader)
-  end
+  def show? = staff?(:read) || reader?
+  # Filtering the ledger with a raw JSON query.
+  alias_rule :run_raw_query?, to: :auditor?
+
+  private
+
+  def membership_event = record.event || record.card_grant&.event
 
 end
