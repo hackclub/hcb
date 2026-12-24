@@ -1,6 +1,6 @@
 <%# locals: () %>
 
-<ul class="list-reset comments w-100 my-0 p-3 activity overflow-y-visible overflow-x-hidden">
+<ul class="list-reset comments w-100 my-0 p-3 activity overflow-y-visible overflow-x-hidden ph-mask">
   <turbo-frame id="activities-<%= @activities.current_page %>" target="_top">
     <%# The toggle in users/_nav swaps only this frame, so the subscription lives
         inside it to reconnect to the right stream when the setting changes. %>

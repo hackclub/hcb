@@ -133,7 +133,7 @@
               <td>
                 <%= format_date d.created_at %>
               </td>
-              <td style="max-width: 15ch" class="overflow-hidden truncate" title="<%= d.try(:name) || d.try(:purpose) %>">
+              <td style="max-width: 15ch" class="overflow-hidden truncate ph-mask" title="<%= d.try(:name) || d.try(:purpose) %>">
                 <% if d.is_a?(Disbursement::Outgoing) %>
                   <strong>
                     <% if allowed_to?(:show?, d.destination_event) %>
@@ -146,7 +146,7 @@
                   <%= d.try(:name) || d.payee.display_name %>
                 <% end %>
               </td>
-              <td style="max-width: 25ch;" class="overflow-hidden truncate">
+              <td style="max-width: 25ch;" class="overflow-hidden truncate ph-mask">
                 <% if d.is_a?(Disbursement::Outgoing) %>
                   <%= d.name %>
                 <% else %>
