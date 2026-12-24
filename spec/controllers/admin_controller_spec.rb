@@ -845,6 +845,16 @@ RSpec.describe AdminController do
       end
     end
 
+    describe "#ach" do
+      it "finds a transfer by an amount with cents" do
+        transfer = create(:ach_transfer, event: create(:event, :with_positive_balance), amount: 19_99)
+
+        get :ach, params: { q: "19.99" }
+
+        expect(controller.instance_variable_get(:@ach_transfers)).to contain_exactly(transfer)
+      end
+    end
+
     describe "#events" do
       it "goes straight to the only organization found" do
         event = create(:event, name: "Singular Quick Org")
