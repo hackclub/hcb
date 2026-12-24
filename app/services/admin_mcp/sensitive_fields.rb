@@ -3,6 +3,7 @@
 module AdminMcp
   module SensitiveFields
     ADDRESS_FIELDS = %w[address_line1 address_line2 address_city address_state address_postal_code address_country].freeze
+    USER_SUPPLIED_FIELDS = (ADDRESS_FIELDS + %w[address street_address billing_address birthday email phone_number recipient_address recipient_email]).freeze
     TIN_STATUS_FIELDS = %w[tin_type tin_verified].freeze
     TIN_FIELDS = %w[tax_id tin].freeze
     RULES = {
@@ -11,6 +12,7 @@ module AdminMcp
       "user"              => { "birthday" => :edit?, "phone_number" => :edit?, "email" => :edit?, "billing_address" => :edit_address? },
       "card_grant"        => { "recipient_email" => :view_email?, "billing_address" => :edit_address? },
       "check"             => { "street_address" => :show? },
+      "increase_check"    => { "recipient_address" => :view_processing_tools?, "recipient_email" => :view_processing_tools? },
       "event_application" => ADDRESS_FIELDS.index_with(:show?),
       "tax_form"          => (ADDRESS_FIELDS + TIN_STATUS_FIELDS).index_with(:download?).merge(TIN_FIELDS.index_with(:show_masked_tin?)),
     }.freeze
@@ -19,7 +21,6 @@ module AdminMcp
       "donation"          => { "donor_email" => :view_donor_details?, "payment_card_expiration" => :view_donor_details?, "payment_details" => :show? },
       "event"             => { "bank_details" => :account_number? },
       "event_application" => { "cosigner_email" => :show? },
-      "increase_check"    => { "recipient_address" => :view_processing_tools?, "recipient_email" => :view_processing_tools? },
       "invoice"           => {
         "sponsor_contact_email"   => :view_sponsor_details?, "sponsor_address" => :view_sponsor_details?,
         "payment_card_expiration" => :view_sponsor_details?, "manual_payment_evidence" => :view_sponsor_details?,
@@ -80,7 +81,8 @@ module AdminMcp
         return "Not on file" unless masked
 
         "XXXX#{masked.last(4)}"
-      when "recipient_email" then record.email
+      when "recipient_email" then record.is_a?(CardGrant) ? record.email : record.recipient_email
+      when "recipient_address" then record.address
       when "street_address" then record.is_a?(Check) ? record.lob_address&.address_text : record.address
       when "billing_address"
         user = record.is_a?(CardGrant) ? record.user : record

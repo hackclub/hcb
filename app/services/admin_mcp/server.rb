@@ -48,6 +48,14 @@ module AdminMcp
         title: "HCB Admin",
         version: "0.1.0",
         tools: TOOLS,
+        configuration: MCP::Configuration.new(around_request: ->(data, &dispatch) do
+          start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+          begin
+            dispatch.call
+          ensure
+            log_validation_failure(data, context:, start:)
+          end
+        end),
         resources: Resources::STATIC.dup,
         resource_templates: Resources::TEMPLATES.dup,
         capabilities: MCP::Server::Capabilities.new.tap do |capabilities|
@@ -61,6 +69,16 @@ module AdminMcp
         server.resources_subscribe_handler { |params| ResourceSubscription.subscribe!(params.fetch(:uri), context:, session_key:) }
         server.resources_unsubscribe_handler { |params| ResourceSubscription.unsubscribe!(params.fetch(:uri), context:, session_key:) }
       end
+    end
+
+    def self.log_validation_failure(data, context:, start:)
+      return unless data[:method] == "tools/call" && data[:error].in?(%i[invalid_schema missing_required_arguments invalid_params])
+
+      tool = TOOLS.find { |entry| entry.name_value == data[:tool_name] }
+      return unless tool
+
+      duration_ms = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - start) * 1000).round
+      tool.log_call(context:, arguments: data[:tool_arguments] || {}, duration_ms:, error_code: "invalid_argument")
     end
 
   end

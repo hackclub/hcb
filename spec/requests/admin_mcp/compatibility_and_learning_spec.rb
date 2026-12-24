@@ -106,6 +106,23 @@ RSpec.describe "Admin MCP compatibility and learning", type: :request do
     end
   end
 
+  it "logs invalid tool arguments and counts a pending batch once across idempotent requests" do
+    bad = tool("list_records", record_type: "invalid", intent: "Investigate", sequence_id: "read")
+    expect(bad).to include("isError" => true)
+    expect(connection.tool_call_logs.sole).to have_attributes(
+      tool_name: "list_records", intent: "Investigate", sequence_id: "read", status: "error", error_code: "invalid_argument"
+    )
+    connection.update!(action_permissions: { "add_internal_comment" => "require_approval" })
+    event = create(:event)
+    action = { action_name: "add_internal_comment", target_type: "event", target_id: event.id, parameters: { content: "Review" } }
+    2.times { expect(tool("request_actions", actions: [action], reason: "Test", idempotency_key: "pending").dig("structuredContent", "status")).to eq("pending") }
+    usage = tool("get_usage_logs").fetch("structuredContent")
+    expect(usage.fetch("calls")).to include(a_hash_including("tool_name" => "list_records", "error_code" => "invalid_argument"))
+    expect(usage.fetch("friction")).to include("abandoned_attempts" => 2, "pending_action_batches" => 1)
+    AdminMcp::ActionBatch.reject!(connection.approval_batches.sole, user:, reason: "Not needed")
+    expect(tool("get_usage_logs").dig("structuredContent", "friction")).to include("abandoned_attempts" => 1, "pending_action_batches" => 0)
+  end
+
   it "summarizes retry, abandonment and chain signals and displays escaped capability gap details" do
     now = Time.current
     10.times do |index|

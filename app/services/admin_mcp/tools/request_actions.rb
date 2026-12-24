@@ -39,9 +39,12 @@ module AdminMcp
                    ))
 
       def self.call(server_context:, **arguments)
-        execute_with_logging(server_context:, arguments:) do |context|
+        metadata = {}
+        execute_with_logging(server_context:, arguments:, metadata:) do |context|
           actions, reason, idempotency_key = arguments.values_at(:actions, :reason, :idempotency_key)
-          ActionBatch.payload(ActionBatch.request!(connection: context.connection, actions:, reason:, idempotency_key:), context:)
+          batch = ActionBatch.request!(connection: context.connection, actions:, reason:, idempotency_key:)
+          metadata[:batch_id] = batch.id
+          ActionBatch.payload(batch, context:)
         end
       end
 

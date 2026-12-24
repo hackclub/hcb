@@ -9,6 +9,11 @@ module AdminMcp
     TABLES = {
       "events"                     => %w[id name slug description public_message aasm_state created_at updated_at activated_at is_public],
       "ach_transfers"              => %w[id event_id amount aasm_state created_at approved_at],
+      "wires"                      => %w[id event_id amount_cents currency aasm_state created_at approved_at],
+      "wise_transfers"             => %w[id event_id amount_cents currency quoted_usd_amount_cents usd_amount_cents aasm_state created_at approved_at sent_at],
+      "paypal_transfers"           => %w[id event_id amount_cents aasm_state created_at approved_at],
+      "check_deposits"             => %w[id event_id amount_cents increase_status created_at updated_at],
+      "sponsors"                   => %w[id event_id name created_at updated_at],
       "disbursements"              => %w[id event_id source_event_id amount aasm_state transfer_type created_at],
       "canonical_transactions"     => %w[id hcb_code ledger_item_id memo amount_cents date created_at],
       "canonical_event_mappings"   => %w[id event_id canonical_transaction_id],
@@ -61,6 +66,7 @@ module AdminMcp
       "json_object_keys" => %w[json_object_keys], "jsonb_object_keys" => %w[jsonb_object_keys],
       "jsonb_path_query" => %w[jsonb_path_query], "jsonb_path_query_tz" => %w[jsonb_path_query_tz],
       "unnest" => %w[unnest], "generate_series" => %w[generate_series],
+      "string_to_table" => %w[string_to_table],
     }.freeze
     JSON_INSPECTION_FUNCTIONS = %w[
       json_typeof jsonb_typeof json_array_length jsonb_array_length jsonb_exists jsonb_exists_any jsonb_exists_all
@@ -83,13 +89,20 @@ module AdminMcp
       json_extract_path json_extract_path_text jsonb_extract_path jsonb_extract_path_text
       jsonb_path_query_first jsonb_path_query_first_tz jsonb_path_query_array jsonb_path_query_array_tz
       json_strip_nulls jsonb_strip_nulls jsonb_pretty to_json to_jsonb
+      format md5 starts_with overlay quote_literal row_to_json like_escape similar_to_escape xmlagg
     ] + JSON_INSPECTION_FUNCTIONS + TABLE_FUNCTIONS.keys).freeze
     NON_CONTENT_FUNCTIONS = (%w[
       abs avg count date_part date_trunc extract now round sum row_number rank dense_rank percent_rank cume_dist ntile
       bool_and bool_or every length char_length character_length octet_length bit_length strpos position
       array_length array_lower array_upper cardinality array_position array_positions regexp_count regexp_instr
+      md5 starts_with
     ] + JSON_INSPECTION_FUNCTIONS).freeze
     PREDICATE_OPERATORS = %w[= <> != < <= > >= ~~ !~~ ~~* !~~* ~ !~ ~* !~* @> <@ ? ?| ?& @? @@ &&].freeze
+    HISTORY_FIELDS = {
+      "amount_cents" => "number", "cards_locked" => "boolean", "financially_frozen" => "boolean",
+      "transparent" => "boolean", "demo_mode" => "boolean", "aasm_state" => "string",
+      "status" => "string", "name" => "string", "description" => "string",
+    }.freeze
     SAFE_TYPES = %w[bool bpchar date float4 float8 int2 int4 int8 interval json jsonb jsonpath numeric text time timestamp timestamptz timetz uuid varchar].freeze
 
     module_function
@@ -107,25 +120,30 @@ module AdminMcp
       raise ArgumentError unless parsed.tree.stmts.size == 1 && parsed.tree.stmts.first.stmt.select_stmt
 
       tables = validate_nodes!(parsed)
-      result = execute(parsed.deparse, tables:, row_limit: max_rows + 1)
-      keep = result.columns.each_index.reject { |index| blocked_column?(result.columns[index]) }
-      columns = result.columns.values_at(*keep)
+      statement = parsed.tree.stmts.first
+      length = statement.stmt_len.nonzero? || sql.bytesize - statement.stmt_location
+      result = execute(sql.byteslice(statement.stmt_location, length), tables:, row_limit: max_rows + 1)
+      columns = result.columns
       truncated = result.rows.size > max_rows
-      rows = result.rows.first(max_rows).map { |row| row.values_at(*keep) }
-      {
+      rows = result.rows.first(max_rows)
+      payload = {
         columns:, rows:, row_count: rows.size, truncated:,
-        _untrusted_content_columns: untrusted_content_columns(parsed, result, keep),
+        _untrusted_content_columns: untrusted_content_columns(parsed, result),
         how_to_get_rest: ("Refine the query or page with an ORDER BY and OFFSET." if truncated)
       }
+      if tables.include?("versions")
+        payload[:_projection_notice] = "versions.object_changes includes only two-value changes of supported types for: #{HISTORY_FIELDS.keys.join(', ')}. Other keys and values are omitted."
+      end
+      payload
     rescue InvalidQuery
       raise
     rescue ArgumentError, PgQuery::ParseError, ActiveRecord::StatementInvalid
       raise InvalidQuery, QUERY_HINT
     end
 
-    def untrusted_content_columns(parsed, result, keep)
+    def untrusted_content_columns(parsed, result)
       output = select_columns(parsed.tree.stmts.first.stmt.select_stmt, {}, [])
-      keep.filter_map do |index|
+      result.columns.each_index.filter_map do |index|
         result.columns.fetch(index) if output.size != result.columns.size || output.fetch(index).last
       end.uniq
     end
@@ -191,7 +209,7 @@ module AdminMcp
         columns = table.functions.flat_map do |entry|
           function = entry.list.items.first.func_call
           name = builtin_name(function.funcname)
-          untrusted = untrusted_expression?(function.args.first, ctes, scopes)
+          untrusted = untrusted_expression?(function, ctes, scopes)
           TABLE_FUNCTIONS.fetch(name).map { |column| [column, untrusted] }
         end
         if table.alias && columns.size == 1 && !table.is_rowsfrom && columns.first.first != "value"
@@ -258,7 +276,8 @@ module AdminMcp
           select_columns(expression.subselect.select_stmt, ctes, scopes).any?(&:last)
       when PgQuery::FuncCall
         !NON_CONTENT_FUNCTIONS.include?(builtin_name(expression.funcname)) &&
-          expression.args.any? { |argument| untrusted_expression?(argument, ctes, scopes) }
+          (expression.args.any? { |argument| untrusted_expression?(argument, ctes, scopes) } ||
+            (expression.agg_within_group && expression.agg_order.any? { |sort| untrusted_expression?(sort.sort_by.node, ctes, scopes) }))
       when PgQuery::CaseExpr
         untrusted_expression?(expression.defresult, ctes, scopes) ||
           expression.args.any? { |branch| untrusted_expression?(branch.case_when.result, ctes, scopes) }
@@ -310,8 +329,6 @@ module AdminMcp
           raise ArgumentError unless TABLES.key?(node.relname)
 
           tables << node.relname
-        when PgQuery::ColumnRef
-          raise ArgumentError if node.fields.any? { |field| field.string && blocked_column?(field.string.sval) }
         when PgQuery::FuncCall
           raise ArgumentError unless REPORTING_FUNCTIONS.include?(builtin_name(node.funcname))
         when PgQuery::RangeFunction
@@ -407,7 +424,7 @@ module AdminMcp
         connection.execute("SET LOCAL TRANSACTION READ ONLY")
         connection.execute("SET LOCAL statement_timeout = '5000ms'")
         connection.execute("SET LOCAL search_path = pg_catalog, pg_temp")
-        connection.exec_query("#{ctes}SELECT * FROM (#{sql}) AS admin_mcp_result LIMIT #{Integer(row_limit)}", "Admin MCP SQL")
+        connection.exec_query("#{ctes}SELECT * FROM (#{sql}\n) AS admin_mcp_result LIMIT #{Integer(row_limit)}", "Admin MCP SQL")
       end
     end
 
@@ -415,11 +432,7 @@ module AdminMcp
       <<~SQL.squish
         COALESCE((
           SELECT jsonb_object_agg(field, change)
-          FROM (VALUES
-            ('amount_cents', 'number'), ('cards_locked', 'boolean'), ('financially_frozen', 'boolean'),
-            ('transparent', 'boolean'), ('demo_mode', 'boolean'), ('aasm_state', 'string'),
-            ('status', 'string'), ('name', 'string')
-          ) AS allowed(field, value_type)
+          FROM (VALUES #{HISTORY_FIELDS.map { |field, type| "('#{field}', '#{type}')" }.join(', ')}) AS allowed(field, value_type)
           CROSS JOIN LATERAL (SELECT object_changes -> field AS change) AS version_change
           WHERE CASE WHEN jsonb_typeof(change) = 'array' THEN jsonb_array_length(change) = 2 ELSE false END
             AND jsonb_typeof(change -> 0) IN (value_type, 'null')

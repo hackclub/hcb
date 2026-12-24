@@ -89,7 +89,11 @@ module AdminMcp
       unless action_permissions.is_a?(Hash) && action_permissions.values.all? { |value| value.in?(%w[allow require_approval block]) }
         errors.add(:action_permissions, :invalid)
       end
-      errors.add(:scoped_records, :invalid) unless scoped_records.is_a?(Hash)
+      unless scoped_records.is_a?(Hash) && scoped_records.all? { |key, ids|
+        key.in?(%w[event_ids card_grant_ids contract_ids user_ids]) && ids.is_a?(Array) && ids.all?(Integer)
+      }
+        errors.add(:scoped_records, :invalid)
+      end
     end
 
   end

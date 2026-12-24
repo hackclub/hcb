@@ -52,6 +52,19 @@ module AdminMcp
     enum :risk_level, { routine: "routine", elevated: "elevated", high: "high" }, validate: true
 
     validates :idempotency_key, :agent_reason, presence: true
+    validate :sensitive_approval_belongs_to_connection_user, if: -> { sensitive_data? && approved? }
+
+    def reviewer_allowed?(user)
+      !sensitive_data? || user.id == connection.user_id
+    end
+
+    private
+
+    def sensitive_approval_belongs_to_connection_user
+      unless approved_by_user_id == connection.user_id
+        errors.add(:approved_by_user, "must own the connection for sensitive data sharing")
+      end
+    end
 
   end
 end

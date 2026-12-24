@@ -46,6 +46,7 @@ module AdminMcp
       case record
       when Event then includes_id?("event_ids", record.id)
       when CardGrant then includes_id?("card_grant_ids", record.id) || includes_id?("event_ids", record.event_id)
+      when Disbursement then includes_id?("event_ids", record.source_event_id) || includes_id?("event_ids", record.event_id)
       when Contract
         if connection.scoped_records.key?("contract_ids")
           includes_id?("contract_ids", record.id)
@@ -75,7 +76,7 @@ module AdminMcp
 
     def includes_id?(key, id)
       ids = connection.scoped_records[key]
-      id.present? && ids.is_a?(Array) && ids.any? { |allowed_id| allowed_id.to_s == id.to_s }
+      id.present? && ids.is_a?(Array) && ids.include?(id)
     end
 
   end

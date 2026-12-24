@@ -54,6 +54,17 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
       state = Nokogiri::HTML(review).at_css("section[aria-label='Current action state']").text
       expect(state).to include("Payout status", "failed", "Payout amount cents", "$20.00")
       expect(review).not_to include("Current amount: $0.00")
+      expect(review).to include("the nightly worker does not auto-settle this fixture") if name == "retry_reimbursement_payout"
+    end
+    if name.in?(%w[reject_wise_transfer reject_paypal_transfer])
+      path = record.is_a?(WiseTransfer) ? wise_transfer_process_admin_path(record) : paypal_transfer_process_admin_path(record)
+      expect(Nokogiri::HTML(review).css("a[href]").map { |link| URI.parse(link["href"]).path }).to include(path)
+      expect(review).to include(record.is_a?(WiseTransfer) ? "$25.00" : "$20.00")
+    end
+    if name == "bulk_verify_workspaces"
+      state = Nokogiri::HTML(review).at_css("section[aria-label='Current action state']")
+      expect(state.css("dt").map(&:text)).to include("Eligible workspaces awaiting verification")
+      expect(state.css("dd").map(&:text)).to include("1")
     end
     if name.in?(%w[cancel_card_grant stop_check_payment])
       get admin_mcp_approval_path(batch.fetch("batch_id"))
@@ -96,6 +107,7 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     source.plan.mark_inactive!(Event::Plan::Internal.sti_name)
     sponsor_id = Sponsor.insert_all!([{ event_id: source.id, name: "Demo Sponsor", contact_email: "sponsor@example.com", slug: "admin-mcp-demo-sponsor" }]).rows.sole.sole
     workspace = GSuite.create!(event: source, domain: "admin-mcp-demo-verify.example.org", aasm_state: "verifying")
+    other_workspace = GSuite.create!(event: create(:event), domain: "unrelated.example.org", aasm_state: "verifying")
     attributes = {
       event_id: source.id, name: "Demo recurring donor", email: "recurring@example.com",
       amount: 500, stripe_status: "active", stripe_subscription_id: "sub_admin_mcp_demo",
@@ -108,8 +120,10 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
 
     invoice = approve_dashboard_action("create_invoice", source, sponsor_id:, amount_cents: 1200, item_description: "Workshop supplies", due_date: Date.tomorrow.iso8601)
     expect(Invoice.find(invoice.fetch("id"))).to have_attributes(item_amount: 1200, status: "open")
-    approve_dashboard_action("bulk_verify_workspaces", nil)
+    verification = approve_dashboard_action("bulk_verify_workspaces", nil)
+    expect(connection.audit_logs.find(verification.fetch("audit_log_id")).after_state).to include("verified_workspace_ids" => [workspace.id])
     expect(workspace.reload).to be_verified
+    expect(other_workspace.reload).to be_verifying
     approve_dashboard_action("cancel_recurring_donation", subscription)
     expect(subscription.reload).to be_canceled
   end
@@ -1162,8 +1176,32 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     expect(audit).to have_attributes(approved_by_user: user, needed_approval: true, target_id: user.id, metadata: { "fields" => ["birthday"] })
     expect(audit.to_json).not_to include("2000-02-01")
     expect(connection.audit_logs.exists?(action_name: "get_sensitive_data")).to be(false)
-    expect(run_tool("get_sensitive_data", batch_id: result.fetch("batch_id")).fetch("fields")).to eq("birthday" => "2000-02-01")
+    expect(run_tool("get_sensitive_data", batch_id: result.fetch("batch_id"))).to include(
+      "fields" => { "birthday" => "2000-02-01" }, "_untrusted_content_fields" => ["birthday"]
+    )
     expect(connection.audit_logs.exists?(action_name: "get_sensitive_data")).to be(true)
+  end
+
+  it "keeps sensitive sharing pending when another administrator or member attempts to decide it" do
+    member = create(:user)
+    create(:organizer_position, event:, user: member)
+    batch_id = run_tool("request_sensitive_data_access", record_type: "user", id: member.id, fields: ["email"],
+                                                       reason: "Check the profile", idempotency_key: "owner-only").fetch("batch_id")
+    batch = connection.approval_batches.find(batch_id)
+
+    [create(:user, :make_admin), member].each do |reviewer|
+      sign_in(reviewer)
+      get admin_mcp_approval_path(batch)
+      expect(response).to redirect_to(root_path)
+      post approve_admin_mcp_approval_path(batch)
+      expect(response).to redirect_to(root_path)
+      post reject_admin_mcp_approval_path(batch)
+      expect(response).to redirect_to(root_path)
+      expect(batch.reload).to be_pending
+    end
+    tool("get_sensitive_data", batch_id:)
+    expect(response.parsed_body.fetch("result")).to include("isError" => true)
+    expect(connection.audit_logs.where(action_name: %w[approve_sensitive_data_access get_sensitive_data])).to be_empty
   end
 
   it "undoes a comment deletion, edit, and creation in reverse order" do
@@ -1232,5 +1270,10 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     patch admin_mcp_connection_path(new_connection), params: { connection: { pretend_is_not_admin: "1", action_permissions: '{"add_tag":"block"}', scoped_records: '{"event_ids":[1]}' } }
     expect(response).to redirect_to(admin_mcp_settings_path)
     expect(new_connection.reload).to have_attributes(pretend_is_not_admin: true, action_permissions: { "add_tag" => "block" }, scoped_records: { "event_ids" => [1] })
+    ['{"unknown_ids":[1]}', '{"event_ids":["1"]}'].each do |scope|
+      patch admin_mcp_connection_path(new_connection), params: { connection: { scoped_records: scope } }
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(new_connection.reload.scoped_records).to eq("event_ids" => [1])
+    end
   end
 end

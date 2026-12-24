@@ -16,6 +16,8 @@ module AdminMcp
       calls = scope.to_a.sort_by { |call| call_order(call) }
       sequences = calls.select { |call| call.sequence_id.present? }.group_by { |call| [call.connection_id, call.sequence_id] }
       errors = calls.select(&:error?)
+      batch_ids = calls.filter_map { |call| call.metadata["batch_id"] if call.ok? && call.tool_name == "request_actions" }
+      pending_batches = ApprovalBatch.action.pending.where(id: batch_ids, connection_id: calls.map(&:connection_id).uniq).count
       codes = errors.filter_map(&:error_code).tally
       previous = {}
       retries = calls.count do |call|
@@ -29,7 +31,8 @@ module AdminMcp
         error_rate_pct: calls.empty? ? 0.0 : (100.0 * errors.size / calls.size).round(1),
         top_error_codes: codes.sort_by { |code, count| [-count, code] }.first(5).to_h,
         retries:,
-        abandoned_attempts: sequences.values.count { |sequence| sequence.last.error? },
+        abandoned_attempts: sequences.values.count { |sequence| sequence.last.error? } + pending_batches,
+        pending_action_batches: pending_batches,
         long_chains: sequences.filter_map do |(connection_id, sequence_id), sequence|
           { connection_id:, sequence_id:, call_count: sequence.size } if sequence.size >= 10
         end,

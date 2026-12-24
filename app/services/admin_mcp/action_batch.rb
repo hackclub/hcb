@@ -189,7 +189,7 @@ module AdminMcp
     end
 
     def can_review?(batch, user, all: true, user_session: nil)
-      return false if user.locked?
+      return false if user.locked? || !batch.reviewer_allowed?(user)
 
       matches = batch.items.map do |item|
         review_target!(batch, item, user, user_session:)
@@ -206,6 +206,8 @@ module AdminMcp
 
         return nil
       elsif batch.sensitive_data?
+        raise Authz::Forbidden unless batch.reviewer_allowed?(user)
+
         target = Records.find!(item.parameters.fetch("record_type"), item.target_id)
         context = Context.new(connection: batch.connection, user:)
         if item.target_type != target.class.name || !Records.readable?(target, context:) ||
@@ -238,7 +240,7 @@ module AdminMcp
           approve_improvement!(batch, user)
         elsif batch.sensitive_data?
           item = batch.items.sole
-          review_target!(batch, item, batch.connection.user)
+          review_target!(batch, item, user, user_session:)
           item.update!(status: :succeeded, executed_at: Time.current)
           batch.update!(status: :approved, approved_by_user: user, decided_at: Time.current)
           AuditLog.create!(

@@ -67,7 +67,11 @@ module AdminMcp
 
     def review_state(item, target, requested)
       if @batch.pending? && item.action_name == "bulk_verify_workspaces"
-        return { "workspaces_awaiting_verification" => GSuite.verifying.count }
+        reviewed_count = item.parameters.fetch("reviewed_facts")["workspace_count"]
+        current_count = ActionRegistry.dashboard_facts(item.action_name, target, requested).fetch("workspace_count")
+        state = { "eligible_workspaces_awaiting_verification" => current_count }
+        state["reviewed_workspace_count"] = reviewed_count if reviewed_count != current_count
+        return state
       end
 
       return {} unless @batch.action? && target&.persisted?
@@ -160,7 +164,7 @@ module AdminMcp
       when OrganizerPositionInvite then Records.readable?(target.event, context:)
       when RecurringDonation then context.authz.allowed_to?(:cancel_for_donor?, target) && Records.readable?(target.event, context:)
       when IncreaseCheck then context.authz.allowed_to?(:view_processing_tools?, target)
-      when PaypalTransfer then context.staff_read? && Records.readable?(target.event, context:)
+      when WiseTransfer, PaypalTransfer then Records.readable?(target, context:)
       else context.authz.allowed_to?(:show?, target)
       end
     end

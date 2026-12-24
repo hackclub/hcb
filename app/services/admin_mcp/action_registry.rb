@@ -515,7 +515,11 @@ module AdminMcp
         end
 
         before = action_name == "create_disbursement" || DASHBOARD_CREATIONS.include?(action_name) ? {} : state(action_name, target, parameters)
-        result, outcome, provider_details = perform!(action_name, target, parameters, acting_user, connection.user, user_session:)
+        result, outcome, provider_details = if action_name == "bulk_verify_workspaces"
+                                              verify_workspaces!(reviewed_facts || approval_item.parameters.fetch("reviewed_facts"))
+                                            else
+                                              perform!(action_name, target, parameters, acting_user, connection.user, user_session:)
+                                            end
         after = state(action_name, result, parameters)
         after["outcome"] = outcome if outcome
         after.merge!(provider_details) if provider_details
@@ -949,7 +953,13 @@ module AdminMcp
 
     def dashboard_facts(action_name, target, parameters)
       if action_name == "bulk_verify_workspaces"
-        return { "record" => "All workspaces currently awaiting verification", "workspace_count" => GSuite.verifying.count }
+        workspaces = GSuite.verifying.order(:id)
+        ids = if provider_available?(Credentials.fetch(:GVERIFY))
+                workspaces.ids
+              else
+                workspaces.includes(:event).select { |workspace| DemoProvider.for_action?("verify_workspace", workspace) }.map(&:id)
+              end
+        return { "record" => "Eligible workspaces awaiting verification", "workspace_count" => ids.size, "workspace_ids" => ids }
       end
 
       facts = dashboard_state(action_name, target, parameters).merge("record_version" => target.updated_at&.iso8601(6))
@@ -998,6 +1008,13 @@ module AdminMcp
         raise ArgumentError, "Only an approved application with a signed contract can be activated" unless target.approved? && target.contract&.signed? && target.event.nil?
       when "approve_wise_transfer"
         facts["amount_cents"] = target.quoted_usd_amount_cents
+      when "reject_wise_transfer", "reject_paypal_transfer"
+        if target.is_a?(WiseTransfer) && target.usd_amount_cents_or_quoted
+          facts["amount_cents"] = target.usd_amount_cents_or_quoted
+        else
+          facts["amount_cents"] = target.amount_cents
+          facts["currency"] = target.currency if target.is_a?(WiseTransfer)
+        end
       when "revoke_workspace"
         raise ArgumentError, "Revocation reason is required" if !parameters["reason"].is_a?(String) || parameters["reason"].blank?
       when "create_card_grant", "create_check", "top_up_card_grant", "withdraw_card_grant", "send_wise_transfer"
@@ -1116,17 +1133,6 @@ module AdminMcp
         ledger = Ledger.find_or_create_by!(primary: true, event:)
         Ledger::Mapping.map_primary!(ledger:, ledger_item: record.ledger_item, mapped_by: actor)
         return [record.reload]
-      when "bulk_verify_workspaces"
-        unless provider_available?(Credentials.fetch(:GVERIFY))
-          workspaces = GSuite.verifying.includes(:event).select { |workspace| DemoProvider.for_action?("verify_workspace", workspace) }
-          return [nil, "deferred_external_provider"] if workspaces.empty?
-
-          workspaces.each(&:mark_verified!)
-          return [nil, nil, DemoProvider::SYNC]
-        end
-
-        GSuite::VerifyAllJob.perform_later
-        return [nil, "queued"]
       when "create_invoice"
         sponsor = target.sponsors.find(parameters.fetch("sponsor_id"))
         amount = positive_cents!(parameters)
@@ -1277,6 +1283,24 @@ module AdminMcp
         target.reload
       end
       [target]
+    end
+
+    def verify_workspaces!(reviewed)
+      ids = reviewed.fetch("workspace_ids")
+      return [nil, "no_eligible_workspaces"] if ids.empty?
+
+      if provider_available?(Credentials.fetch(:GVERIFY))
+        GSuite::VerifyAllJob.perform_later(ids)
+        return [nil, "queued", { queued_workspace_ids: ids }]
+      end
+
+      workspaces = GSuite.verifying.where(id: ids).order(:id).lock
+      unless workspaces.map(&:id) == ids && workspaces.all? { |workspace| DemoProvider.for_action?("verify_workspace", workspace) }
+        raise ArgumentError, "The reviewed details changed; submit a new request"
+      end
+
+      workspaces.each(&:mark_verified!)
+      [nil, nil, DemoProvider::SYNC.merge(verified_workspace_ids: ids)]
     end
 
     def perform_column_dashboard!(action_name, target, actor, key)

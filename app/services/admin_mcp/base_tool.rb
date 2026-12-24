@@ -26,21 +26,25 @@ module AdminMcp
       end
 
       duration_ms = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started_at) * 1000).round
+      log_call(context:, arguments:, metadata:, error_code:, duration_ms:)
+      response
+    end
+
+    def self.log_call(context:, arguments:, duration_ms:, error_code: nil, metadata: {})
       redacted = Redactor.redact_arguments(arguments).with_indifferent_access
       ToolCallLog.create!(
         connection: context.connection,
         user: context.user,
         tool_name: name_value,
         arguments_redacted: redacted,
-        intent: redacted[:intent].presence || inferred_intent(redacted),
-        sequence_id: redacted[:sequence_id],
+        intent: (redacted[:intent].presence if redacted[:intent].is_a?(String)) || inferred_intent(redacted),
+        sequence_id: (redacted[:sequence_id] if redacted[:sequence_id].is_a?(String)),
         status: error_code ? :error : :ok,
         error_code:,
         duration_ms:,
         metadata: Redactor.redact_arguments(metadata)
       )
 
-      response
     end
 
     def self.inferred_intent(arguments)

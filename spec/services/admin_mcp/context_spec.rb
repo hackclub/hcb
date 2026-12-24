@@ -33,7 +33,7 @@ RSpec.describe AdminMcp::Context do
 
     expect(context.record_in_scope?(other_event)).to be true
 
-    connection.update!(scoped_records: { event_ids: [event.id.to_s], card_grant_ids: [scoped_grant.id], user_ids: [user.id] })
+    connection.update!(scoped_records: { event_ids: [event.id], card_grant_ids: [scoped_grant.id], user_ids: [user.id] })
 
     [event, event_grant, scoped_grant, transfer, user].each { |record| expect(context.record_in_scope?(record)).to be true }
     [other_event, other_grant, other_user, Object.new].each { |record| expect(context.record_in_scope?(record)).to be false }

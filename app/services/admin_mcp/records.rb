@@ -17,6 +17,11 @@ module AdminMcp
       "contract"              => [Contract, %i[type], :aasm_state, nil],
       "check"                 => [Check, %i[memo payment_for], :aasm_state, :check_path],
       "increase_check"        => [IncreaseCheck, %i[memo payment_for], :aasm_state, :increase_check_process_admin_path],
+      "wire"                  => [Wire, %i[memo payment_for], :aasm_state, :wire_path],
+      "wise_transfer"         => [WiseTransfer, %i[payment_for], :aasm_state, :wise_transfer_process_admin_path],
+      "paypal_transfer"       => [PaypalTransfer, %i[memo payment_for], :aasm_state, :paypal_transfer_process_admin_path],
+      "check_deposit"         => [CheckDeposit, [], :increase_status, :admin_check_deposit_path],
+      "stripe_card"           => [StripeCard, [], :stripe_status, :stripe_card_path],
       "tax_form"              => [Tax::Form, %i[form_type entity_type], :aasm_state, :tax_form_path],
     }.freeze
 
@@ -46,6 +51,12 @@ module AdminMcp
       when Receipt then context.staff_read? || record.user_id == context.effective_user.id
       when Contract then context.staff_read? || contract_party(record, context:).present?
       when IncreaseCheck then context.authz.allowed_to?(:view_processing_tools?, record)
+      when PaypalTransfer then context.authz.allowed_to?(:view_processing_tools?, record)
+      when AchTransfer, Check, Disbursement
+        context.authz.allowed_to?(:show?, record) ||
+          [event_for(record), (record.source_event if record.is_a?(Disbursement))].compact.any? do |event|
+            context.record_in_scope?(event) && context.authz.allowed_to?(:view_as_team?, event)
+          end
       else context.authz.allowed_to?(:show?, record)
       end
     end
@@ -103,7 +114,9 @@ module AdminMcp
       end
 
       records = status_field ? records.where(status_field => status) : records.none if status.present?
-      if query.present?
+      if query.present? && query_fields.empty?
+        records = records.none
+      elsif query.present?
         match = "%#{model.sanitize_sql_like(query)}%"
         records = records.where(query_fields.map { |field| "#{model.quoted_table_name}.#{field} ILIKE :match" }.join(" OR "), match:)
       end

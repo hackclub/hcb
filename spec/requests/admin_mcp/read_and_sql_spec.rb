@@ -169,6 +169,51 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     expect(detail.fetch("transfer_history").size).to eq(10)
   end
 
+  it "lets a reader list and read outgoing disbursements and ACH transfers for a scoped team" do
+    source, destination = create_list(:event, 2, :with_positive_balance, is_public: false)
+    create(:organizer_position, event: source, user:, role: :reader)
+    transfer = create(:disbursement, source_event: source, event: destination)
+    ach = create(:ach_transfer, event: source, creator: user)
+    connection.update!(pretend_is_not_admin: true, scoped_records: { event_ids: [source.id] })
+
+    expect(run_tool("list_records", record_type: "disbursement").fetch("records").sole).to include("id" => transfer.id)
+    expect(run_tool("get_record", record_type: "disbursement", id: transfer.id)).to include("destination_event" => nil)
+    expect(run_tool("list_records", record_type: "ach_transfer").fetch("records").sole).to include("id" => ach.id)
+    expect(run_tool("get_record", record_type: "ach_transfer", id: ach.id)).to include("comments" => [], "tags" => [])
+    expect(run_tool("get_record", record_type: "event", id: source.id)).to include("pending_transfer_count" => 2)
+    connection.update!(scoped_records: { event_ids: [destination.id] })
+    expect(run_tool("list_records", record_type: "disbursement").fetch("records")).to be_empty
+    expect(tool("get_record", record_type: "ach_transfer", id: ach.id)).to include("isError" => true)
+  end
+
+  it "keeps outgoing check contact details hidden until the owner approves sharing" do
+    event = create(:event, :with_positive_balance)
+    check = event.increase_checks.create!(
+      user:, amount: 5400, memo: "Workshop supplies", payment_for: "Workshop", recipient_name: "Example Recipient",
+      recipient_email: "recipient@example.com", address_line1: "15 Falls Rd.", address_city: "Shelburne", address_state: "VT", address_zip: "05482"
+    )
+    pending = check.reload.canonical_pending_transaction
+    item = pending.ledger_item
+    expect(check.ledger_item).to eq(item)
+    expect(check.local_hcb_code.ledger_item).to eq(item)
+    comment = create(:comment, commentable: item, admin_only: true)
+    tag = create(:tag, event:)
+    item.tags << tag
+    detail = run_tool("get_record", record_type: "increase_check", id: check.id)
+    expect(detail.fetch("comments").pluck("id")).to include(comment.id)
+    expect(detail.fetch("tags").pluck("id")).to include(tag.id)
+    expect(detail).not_to include("recipient_email", "recipient_address")
+    expect(detail.dig("_hidden_fields", "recipient_email")).to include("reason" => "sensitive_data_requires_approval")
+    batch_id = run_tool("request_sensitive_data_access", record_type: "increase_check", id: check.id, fields: %w[recipient_address recipient_email],
+                                                        reason: "Verify delivery details", idempotency_key: "check-contact").fetch("batch_id")
+    expect(tool("get_sensitive_data", batch_id:)).to include("isError" => true)
+    AdminMcp::ActionBatch.approve!(connection.approval_batches.find(batch_id), user:)
+    expect(run_tool("get_sensitive_data", batch_id:)).to include(
+      "fields"                    => { "recipient_address" => check.address, "recipient_email" => check.recipient_email },
+      "_untrusted_content_fields" => %w[recipient_address recipient_email]
+    )
+  end
+
   it "reads transparent organizations without granting access to private ones or bypassing scopes" do
     public_event = create(:event, is_public: true, public_message: "Come build with us")
     private_event = create(:event, is_public: false)
@@ -180,6 +225,24 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     expect(tool("get_record", record_type: "event", id: private_event.id)).to include("isError" => true)
     connection.update!(scoped_records: { event_ids: [private_event.id] })
     expect(tool("get_record", record_type: "event", id: public_event.id)).to include("isError" => true)
+  end
+
+  it "links organization roles, memberships, applications and active standalone cards in detail records" do
+    event = create(:event)
+    person = create(:user)
+    create(:organizer_position, event:, user: person, role: :reader)
+    application = create(:event_application, user: person)
+    card = create(:stripe_card, :with_stripe_id, event:, stripe_cardholder: create(:stripe_cardholder, user: person))
+    group = Event::Group.create!(user:, name: "Robotics cohort")
+    group.memberships.create!(event:)
+
+    profile = run_tool("get_record", record_type: "user", id: person.id)
+    expect(profile.fetch("organizations")).to include(a_hash_including("id" => event.id, "role" => "reader"))
+    expect(profile.fetch("event_applications").sole).to include("id" => application.id)
+    expect(profile.fetch("stripe_cards").sole).to include("id" => card.id, "last4" => "9876")
+    expect(run_tool("list_records", record_type: "stripe_card", event_id: event.id).fetch("records").sole).to include("id" => card.id)
+    expect(run_tool("get_record", record_type: "stripe_card", id: card.id)).to include("status" => "active")
+    expect(run_tool("get_record", record_type: "event", id: event.id).fetch("event_groups")).to eq([{ "id" => group.id, "name" => group.name }])
   end
 
   it "lists and reads invoices, applications, receipts, contracts, checks, and tax forms" do
@@ -458,12 +521,37 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     data = run_tool("query_sql", sql: "SELECT COUNT(*) AS total, aasm_state FROM events GROUP BY aasm_state ORDER BY total DESC;")
     expect(data).to include("columns" => %w[total aasm_state], "truncated" => false)
     data = run_tool("query_sql", sql: "SELECT 1 AS total, 'fake' AS api_key UNION ALL SELECT 2, 'fake'", max_rows: 1)
-    expect(data).to include("columns" => ["total"], "rows" => [[1]], "row_count" => 1, "truncated" => true)
+    expect(data).to include("columns" => %w[total api_key], "rows" => [[1, "fake"]], "row_count" => 1, "truncated" => true)
+    expect(run_tool("query_sql", sql: "SELECT count(*) AS secret FROM users").fetch("columns")).to eq(["secret"])
+    expect(run_tool("query_sql", sql: "SELECT id AS email FROM users ORDER BY email").fetch("columns")).to eq(["email"])
+  end
+
+  it "allows reporting expressions and preserves ordered aggregate and table function provenance" do
+    data = run_tool("query_sql", sql: <<~SQL)
+      SELECT mode() WITHIN GROUP (ORDER BY name) AS mode_name,
+             percentile_disc(0.5) WITHIN GROUP (ORDER BY name) AS median_name,
+             percentile_disc(0.5) WITHIN GROUP (ORDER BY id) AS median_id
+      FROM events
+    SQL
+    expect(data.fetch("_untrusted_content_columns")).to eq(%w[mode_name median_name])
+    data = run_tool("query_sql", sql: <<~SQL)
+      SELECT v FROM jsonb_path_query('{}', '$n', jsonb_build_object('n', (SELECT name FROM events ORDER BY id LIMIT 1))) v
+    SQL
+    expect(data.fetch("_untrusted_content_columns")).to eq(["v"])
+    data = run_tool("query_sql", sql: <<~SQL)
+      SELECT format('%s', v), md5(v), starts_with(v, 'a'), overlay(v placing 'b' from 1),
+             translate(reverse(repeat(lpad(rpad(initcap(v), 2), 3), 2)), 'a', 'b'), quote_literal(v),
+             (ARRAY[v])[1], v SIMILAR TO '_%', v LIKE 'a!_' ESCAPE '!', row_to_json(e)
+      FROM string_to_table('a,b', ',') v CROSS JOIN events e WHERE false
+    SQL
+    expect(data).to include("rows" => [], "row_count" => 0)
+    expect(run_tool("query_sql", sql: "SELECT object_changes FROM versions WHERE false").fetch("_projection_notice")).to include("description", "Other keys")
   end
 
   it "queries the expanded metadata schema, supports IN, and labels aliased untrusted content" do
     %w[versions session_activity api_authorizations oauth_application_metadata checks ledger_items stripe_cards activities
-       hcb_codes event_applications invoices contracts receipts tax_forms reimbursement_reports card_grants users].each do |table|
+       hcb_codes event_applications invoices contracts receipts tax_forms reimbursement_reports card_grants users
+       wires wise_transfers paypal_transfers check_deposits sponsors].each do |table|
       result = run_tool("query_sql", sql: "SELECT * FROM #{table} WHERE id IN (7, 8)")
       expect(result.fetch("columns")).to include("id")
     end
@@ -672,7 +760,10 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     }
     projection = AdminMcp::SqlReader.safe_version_changes_projection
     [changes, { amount_cents: [100, { api_key: "secret" }], cards_locked: ["private", false] }, nil].zip(
-      [{ "amount_cents" => [100, 200], "cards_locked" => [nil, true], "aasm_state" => ["pending", "approved"], "financially_frozen" => [true, false] }, {}, {}]
+      [{
+        "amount_cents" => [100, 200], "cards_locked" => [nil, true], "description" => ["old", "new"],
+        "aasm_state" => ["pending", "approved"], "financially_frozen" => [true, false],
+      }, {}, {}]
     ).each do |raw, expected|
       quoted = connection.quote(raw.to_json)
       result = connection.select_value("SELECT #{projection} FROM (SELECT #{quoted}::jsonb AS object_changes) AS versions")

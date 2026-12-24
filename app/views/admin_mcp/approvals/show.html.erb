@@ -50,6 +50,9 @@
         <p>Status: <%= item.status.humanize %></p>
         <% if entry[:demo] %>
           <p><strong>Local demo adapter:</strong> This approval updates local demo state without contacting an external provider.</p>
+          <% if item.action_name == "retry_reimbursement_payout" %>
+            <p>The local demo payout remains <code>retry_queued</code>; the nightly worker does not auto-settle this fixture.</p>
+          <% end %>
         <% elsif entry[:funding_step] %>
           <p><strong>Execution effect:</strong> Creates and unfreezes the new organization so step <%= entry[:funding_step] %> can fund it</p>
         <% elsif item.action_name == "create_organization" && requested["unfreeze"] %>
