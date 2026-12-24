@@ -55,6 +55,9 @@ const SAFE_SVG_PAINT_ATTRIBUTES = new Set([
   'filter',
   'clip-path',
   'mask',
+  'marker-start',
+  'marker-mid',
+  'marker-end',
 ])
 
 // Explicit allowlist of non-sensitive visual, structural, ARIA, rrweb, and SVG
@@ -83,7 +86,6 @@ const SAFE_REPLAY_ATTRIBUTES = new Set(
     'clip-rule opacity d cx cy r rx ry x y x1 y1 x2 y2 points transform',
     'preserveaspectratio focusable offset stop-color stop-opacity',
     'gradientunits gradienttransform vector-effect pathlength',
-    'marker-start marker-mid marker-end',
   ]
     .join(' ')
     .split(' ')
