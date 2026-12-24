@@ -3,7 +3,9 @@ import { yearOneCosts } from '../../common/home_pricing'
 import { USDollarNoCents as dollars } from '../../common/money'
 
 function range(amounts) {
-  return [...new Set(amounts)].map(dollars.format).join(' – ')
+  return [...new Set(amounts)]
+    .map(dollars.format)
+    .join(amounts[0] < 0 ? ' to ' : ' – ')
 }
 
 export default class extends Controller {
@@ -32,8 +34,23 @@ export default class extends Controller {
     for (const row of this.rowTargets) {
       const cost = costs[row.dataset.plan]
       const kept = cost.map(value => raised - value).reverse()
-      row.querySelector('[data-cost]').textContent = range(cost)
-      row.querySelector('[data-kept]').textContent = range(kept)
+      const minimum = row.querySelector('[data-minimum]')
+      const unknown = minimum && raised === 0
+      if (minimum) {
+        minimum.classList.toggle('is-caution', !this.caveatTarget.hidden)
+        minimum.textContent = unknown
+          ? 'Minimum fees may apply even at $0.'
+          : 'A minimum fee may apply.'
+      }
+      row.querySelector('[data-cost]').textContent = unknown
+        ? 'Varies'
+        : range(cost)
+      const net = row.querySelector('[data-kept]')
+      net.parentElement.hidden = Boolean(unknown)
+      net.parentElement.classList.toggle('is-caution', kept[0] < 0)
+      row.querySelector('[data-net-label]').textContent =
+        kept[0] < 0 ? 'Net' : 'You keep'
+      net.textContent = range(kept)
     }
     for (const button of this.presetTargets) {
       button.setAttribute(
@@ -48,12 +65,18 @@ export default class extends Controller {
       const name = row.querySelector('dt > span').textContent
       const amounts = selector =>
         row.querySelector(selector).textContent.replace(' – ', ' to ')
-      return `${name} costs ${amounts('[data-cost]')}. You keep ${amounts('[data-kept]')}.`
+      if (row.querySelector('[data-kept]').parentElement.hidden) {
+        return `${name} costs vary. Minimum fees may apply even at $0.`
+      }
+      const label = row.querySelector('[data-net-label]').textContent
+      return `${name} costs ${amounts('[data-cost]')}. ${label} ${amounts('[data-kept]')}.`
     })
     this.statusTarget.textContent = [
       `Estimated year-one costs for ${this.raisedTarget.textContent} raised.`,
       ...summary,
-      'Another fiscal sponsor may charge a minimum fee.',
+      this.caveatTarget.hidden
+        ? 'Another fiscal sponsor may charge a minimum fee.'
+        : '',
       this.caveatTarget.hidden ? '' : this.caveatTarget.textContent.trim(),
     ]
       .join(' ')

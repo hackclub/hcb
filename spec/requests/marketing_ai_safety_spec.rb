@@ -18,7 +18,7 @@ RSpec.describe "AI safety landing page", type: :request do
       get ai_safety_path
 
       expect(response).to have_http_status(:ok)
-      assert_select ".hcb-sub-brand[href=?]", root_path, text: "HCB"
+      assert_select ".hcb-sub-brand[href=?] .hcb-sub-word", root_path, text: "HCB"
       expect(page.at_css("h1").text.squish).to eq("Accept research grants without forming a nonprofit.")
       expect(page.at_css(".mk-ais__qualifier").text.squish).to eq("For committed grants or grants in final diligence.")
       expect(response.headers["X-Robots-Tag"]).to be_nil
@@ -198,7 +198,8 @@ RSpec.describe "AI safety landing page", type: :request do
     it "shows the shared guide navigation and HCB footer on both pages" do
       [ai_safety_path, ai_safety_grantmakers_path].each do |path|
         get path
-        assert_select ".hcb-subnav a[aria-current=page][href=?]", path
+        assert_select ".hcb-subnav a.is-ai[href=?]", ai_safety_path
+        assert_select ".hcb-subnav a.is-ai[aria-current=page]" if path == ai_safety_path
         assert_select ".hcb-subnav a[href=?]", root_path(anchor: "fees")
         assert_select ".hcb-subnav a[href=?]", new_application_path, text: "Apply"
         assert_select ".hcb-subnav a[aria-controls=home-login]", text: "Sign in"

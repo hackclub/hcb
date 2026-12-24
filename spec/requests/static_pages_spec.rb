@@ -19,7 +19,7 @@ RSpec.describe "Static pages", type: :request do
 
       expect(response).to have_http_status(:ok)
       assert_select "title", text: "HCB – Fiscal sponsorship by Hack Club"
-      assert_select ".hcb-sub-brand[href=?]", root_path, text: "HCB"
+      assert_select ".hcb-sub-brand[href=?] .hcb-sub-word", root_path, text: "HCB"
       assert_select "h1", text: /Raise more through\s+fiscal sponsorship/
       assert_select "a[href=?]", new_application_path
       assert_select ".hcb-hero form", count: 0
@@ -83,10 +83,11 @@ RSpec.describe "Static pages", type: :request do
 
       assert_select "#questions a.btn[href=?]", ai_safety_path, text: "HCB for AI safety teams"
 
-      assert_select "#questions a.btn[href=?]", ai_safety_grantmakers_path, text: "HCB for AI safety grantmakers"
+      assert_select "#questions details a[href=?]", ai_safety_grantmakers_path, text: "the guide for grantmakers"
 
+      assert_select ".hcb-sub-links a[href=?]", funders_path
+      assert_select ".hcb-sub-links a[href=?]", ai_safety_path
       [funders_path, ai_safety_path, ai_safety_grantmakers_path].each do |path|
-        assert_select ".hcb-sub-links a[href=?]", path
         assert_select "a[href=?][target]", path, count: 0
         assert_select "a[href=?][rel]", path, count: 0
       end
@@ -159,17 +160,19 @@ RSpec.describe "Static pages", type: :request do
     it "pairs each tour choice with its animation and links to the real ledger from Share your books" do
       get home_path
 
-      %w[donations cards reimbursements contractors books].each do |panel|
+      %w[donations integrations cards reimbursements contractors books].each do |panel|
         assert_select ".hcb-choice button[data-show=?][aria-controls=?]", panel, "hc-t-#{panel}"
         assert_select ".hcb-demo [data-img=?] [data-controller=home--story]", panel
       end
       assert_select ".hcb-demo [data-img=donations] [data-step]", count: 3
+      assert_select ".hcb-demo [data-img=integrations] [data-step]", count: 4
+      assert_select "#hc-t-integrations a[href=?]", docs_api_index_path
       assert_select ".gift-counter span:last-child", text: "$1,275.00"
-      assert_select ".hcb-choice button[data-show=cards]", text: /Manage team spending/
+      assert_select ".hcb-choice button[data-show=cards]", text: /Issue team cards/
       assert_select ".gift-receipts .receipts-gallery .receipt--card"
-      assert_select ".hcb-directory", text: /Browse all public projects/
-      assert_select ".hcb-choice button[data-show=reimbursements]", text: /Reimburse your team/
-      assert_select ".hcb-choice button[data-show=contractors]", text: /Pay people/
+      assert_select ".hcb-directory", text: /Browse all projects/
+      assert_select ".hcb-choice button[data-show=reimbursements]", text: /Reimburse volunteers/
+      assert_select ".hcb-choice button[data-show=contractors]", text: /Pay contractors/
       assert_select "#how-it-works a[href='https://hcb.hackclub.com/reboot']", count: 1
       assert_select "#hc-t-books a[href='https://hcb.hackclub.com/reboot']"
     end

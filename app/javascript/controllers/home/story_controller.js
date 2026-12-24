@@ -47,6 +47,52 @@ const stories = {
       ])
     },
   },
+  integrations: {
+    steps: [0, 3780, 7340, 9750, 13340],
+    stills: [3200, 6640, 9650, 11790],
+    draw({ screen, type, press, track, fade }) {
+      screen('.hcb-chat-request', 0, 7340)
+      screen('.hcb-chat-results', 7340, 13340)
+      fade('.hcb-chat-lookup', 480)
+      fade('.hcb-chat-ledger', 980)
+      fade('.hcb-chat-total', 2530)
+      fade('.hcb-chat-idle', 3580, false)
+      track('.hcb-chat-attachments', [
+        [3730, enter],
+        [4080, shown],
+      ])
+      fade('.hcb-chat-results .hcb-chat-activity', 7800)
+      track('.hcb-chat-request .hcb-chat-file', [
+        [4080, enter],
+        [4480, shown],
+      ])
+      fade('.hcb-chat-working', 8450, false)
+      fade('.hcb-chat-used', 8630)
+      fade('.hcb-chat-table', 8650)
+      for (let i = 0; i < 3; i++) {
+        const row = ' .hcb-chat-row:nth-child(' + (i + 2) + ')'
+        track('.hcb-chat-ledger' + row, [
+          [1180 + i * 420, enter],
+          [1530 + i * 420, shown],
+        ])
+        track('.hcb-chat-table' + row, [
+          [8750 + i * 280, enter],
+          [9050 + i * 280, shown],
+        ])
+      }
+      type('.hcb-chat-prompt', 4530, 6440)
+      press('.hcb-chat-attachments .hcb-chat-round', 6750)
+      track('.hcb-chat-uploading', [
+        [9650, hidden],
+        [9850, visible],
+        [10590, visible],
+        [10770, hidden],
+      ])
+      fade('.hcb-chat-stop', 10590, false)
+      fade('.hcb-chat-voice, .hcb-chat-done', 10770)
+      fade('.hcb-chat-actions', 11190)
+    },
+  },
   cards: {
     steps: [0, 3200, 6100, 9200, 13200],
     stills: [2400, 5150, 8070, 12650],

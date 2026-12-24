@@ -1,8 +1,8 @@
-<%# locals: (steps:, description:) %>
+<%# locals: (steps:, description:, stage_class: nil) %>
 
 <div class="gift-story" data-controller="home--story">
   <span class="gift-description"><%= description %></span>
-  <div class="gift-stage" aria-hidden="true">
+  <div class="<%= class_names("gift-stage", stage_class) %>" aria-hidden="true">
     <%= yield %>
   </div>
   <div class="gift-controls">

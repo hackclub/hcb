@@ -46,7 +46,7 @@
     gap: 0.45em;
     align-items: center;
     font-size: var(--hcb-small);
-    font-weight: 500;
+    font-weight: 700;
     min-height: 36px;
   }
   .hcb-compare {
@@ -59,14 +59,14 @@
   }
   .hcb-compare strong {
     color: var(--hcb-ink);
-    font-weight: 500;
+    font-weight: 600;
   }
   .hcb-compare-brand {
     display: flex;
     align-items: center;
     justify-content: center;
     gap: max(12px, 0.5em);
-    font-weight: 500;
+    font-weight: 700;
     letter-spacing: -0.02em;
   }
   .hcb-compare-brand img {
@@ -96,7 +96,7 @@
     display: block;
     width: 100%;
     height: 44px;
-    accent-color: var(--primary);
+    accent-color: var(--hcb-link);
     cursor: pointer;
     margin: 6px 0;
   }
@@ -123,7 +123,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.6em 1.2em;
-    font-weight: 500;
+    font-weight: 700;
     align-items: center;
     font-size: var(--hcb-small);
   }
@@ -160,7 +160,7 @@
     gap: 1em;
     padding: 0.85em 0;
     font-size: 1.125rem;
-    font-weight: 500;
+    font-weight: 600;
     letter-spacing: -0.019em;
   }
   .hcb-faq summary::-webkit-details-marker {
@@ -247,7 +247,7 @@
     display: grid;
     grid-template-columns: minmax(0, 44fr) minmax(0, 56fr);
     gap: 5%;
-    align-items: start;
+    align-items: center;
   }
   .hcb-fee-intro .hcb-title span {
     display: block;
@@ -265,7 +265,7 @@
     align-items: baseline;
     gap: 8px;
     flex-wrap: wrap;
-    font-weight: 500;
+    font-weight: 600;
   }
   .hcb-amount strong {
     font-size: clamp(30px, 2.7cqw, 40px);
@@ -287,7 +287,7 @@
     margin: 24px 14px 10px;
     text-align: right;
     font-size: 18px;
-    font-weight: 500;
+    font-weight: 700;
     line-height: 1.25;
   }
   .hcb-costs > div {
@@ -308,7 +308,7 @@
   }
   .hcb-costs dt {
     font-size: 17px;
-    font-weight: 500;
+    font-weight: 700;
   }
   .hcb-costs small {
     display: block;
@@ -318,8 +318,13 @@
     font-weight: 400;
     margin-top: 3px;
   }
+  .hcb-costs small.is-caution {
+    color: var(--red-text);
+    font-weight: 600;
+    white-space: normal;
+  }
   .hcb-costs dd {
-    font-weight: 500;
+    font-weight: 600;
     text-align: right;
     font-size: clamp(18px, 3.8cqw, 23px);
     line-height: 1.2;
@@ -327,7 +332,7 @@
   }
   .hcb-costs [data-plan='hcb'] dd {
     font-size: clamp(28px, 5.6cqw, 34px);
-    font-weight: 500;
+    font-weight: 700;
   }
   .hcb-tip-content {
     text-align: left;
@@ -419,6 +424,11 @@
     --plan-width: 19%;
     --plan-edge: light-dark(#326ada, #80afff);
     --plan-surface: light-dark(#f3f8ff, #202d45);
+    --plan-divider: color-mix(
+      in srgb,
+      var(--plan-edge) 28%,
+      var(--plan-surface)
+    );
     --plan-shadow: 0 6px 22px #16438726;
     position: relative;
     isolation: isolate;
@@ -455,11 +465,11 @@
   }
   .hcb-compare thead th {
     color: var(--hcb-ink);
-    font-weight: 500;
+    font-weight: 600;
   }
   .hcb-compare tbody th {
     color: var(--hcb-text);
-    font-weight: 500;
+    font-weight: 600;
   }
   .hcb-compare thead th {
     font-size: 1.08em;
@@ -492,9 +502,26 @@
       border: 2px solid var(--plan-edge);
     }
   }
+  /* Keep the blue dividers aligned across full-width group headings too. */
+  .hcb-compare tr {
+    position: relative;
+  }
+  .hcb-compare tr::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: var(--label-width);
+    width: var(--plan-width);
+    height: 1px;
+    background: var(--plan-divider);
+    pointer-events: none;
+  }
+  .hcb-compare tbody:last-of-type tr:last-child::after {
+    content: none;
+  }
   .hcb-compare tr > :nth-child(2) {
     color: light-dark(#133b81, #e0ebff);
-    font-weight: 500;
+    font-weight: 800;
   }
   .hcb-compare :is(a, button):focus-visible {
     outline: 2px solid var(--hcb-link);
@@ -503,14 +530,14 @@
   }
   .hcb-compare .hcb-group th:first-child {
     padding-block: 1.1em 0.55em;
-    font-weight: 500;
+    font-weight: 700;
     font-size: 1.04em;
     color: var(--hcb-link);
     border-bottom: 1px solid var(--hcb-line);
   }
   .hcb-compare thead th:first-child {
     color: var(--hcb-link);
-    font-weight: 500;
+    font-weight: 700;
   }
   .hcb-compare td small {
     display: block;
@@ -662,7 +689,7 @@
     z-index: -1;
     inset: 0;
     mask: url('/hcb-home/desk.svg') center / cover no-repeat;
-    background: radial-gradient(ellipse, transparent 35%, #fcc8bf70);
+    background: radial-gradient(ellipse, transparent 35%, #d5e7ff70);
   }
   .hcb-closing .hcb-title {
     font-size: clamp(2rem, 4cqw, 3.5rem);
@@ -670,19 +697,22 @@
     max-width: 20ch;
     margin: auto;
   }
-  :is(.hcb-act, .hcb-closing-actions) .btn {
-    --button-fill: #fffaf4;
-    --button-tint: #17171d;
-    color: #17171d !important;
-    border-radius: 9999px;
+  .hcb-closing .btn {
+    --button-fill: #fff6eb;
+    --button-tint: black;
+    color: #103985 !important;
     min-height: 48px;
-    padding-inline: clamp(0.75em, 3cqw, 1.4em);
+    padding-inline: 1.4em;
   }
   .hcb-closing .hcb-closing-sub {
     margin: 18px auto 0;
     max-width: 44ch;
     line-height: 1.45;
     color: #fff;
+  }
+  .hcb-closing-actions .hcb-foot-link {
+    font-weight: 700;
+    color: white;
   }
   .hcb-closing .hcb-closing-actions {
     margin-top: 26px;

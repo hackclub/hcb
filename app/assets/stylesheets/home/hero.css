@@ -4,10 +4,10 @@
     display: flex;
     flex-direction: column;
     --header-height: calc(
-      var(--hcb-nav-height) + var(--hcb-welcome-height, 0px)
+      var(--hcb-welcome-height, 0px) + var(--hcb-nav-height)
     );
     min-height: calc(100vh - var(--header-height));
-    min-height: calc(100svh - var(--header-height));
+    min-height: calc(100dvh - var(--header-height));
     overflow: clip;
   }
   .hcb-hero-in {
@@ -20,6 +20,7 @@
   }
   .hcb-hero-in::before {
     content: '';
+    opacity: 0.85;
     position: absolute;
     pointer-events: none;
     /* Center the 1440-unit composition with bleed for wide displays. */
@@ -31,26 +32,33 @@
     /* .hcb-hero-in clips at 76% of this box; fade out fully before that edge. */
     mask:
       linear-gradient(90deg, transparent, #000 8% 92%, transparent),
-      linear-gradient(transparent 7%, #000 43% 54%, transparent 73.5%),
-      url('/hcb-home/desk.svg') center/contain no-repeat;
+      linear-gradient(transparent 18%, #000 47% 70%, transparent 76%),
+      url('/hcb-home/hero-grid.svg') center/contain no-repeat;
     mask-composite: intersect;
-    background: radial-gradient(
-      ellipse 32% 62% at 50% 23%,
-      transparent 64%,
-      currentColor 85%
-    );
-    color: #ffdfed66;
+    /* Keep the illustration outside the centered copy and action links. */
+    background:
+      radial-gradient(
+        ellipse 350px 64% at 50% 28%,
+        transparent 70%,
+        currentColor 96%
+      ),
+      radial-gradient(
+        ellipse 340px 6% at 50% 76%,
+        currentColor 55%,
+        transparent
+      );
+    color: #fff2f5aa;
   }
   @container hcb-page (max-width:695px) {
     .hcb-hero-in::before {
       height: 80cqw;
       mask:
         linear-gradient(90deg, transparent, #000 8% 92%, transparent),
-        linear-gradient(transparent 7%, #000 43% 58%, transparent 76%),
-        url('/hcb-home/desk.svg') center/contain no-repeat;
+        linear-gradient(transparent 12%, #000 45% 64%, transparent 76%),
+        url('/hcb-home/hero-grid.svg') center/contain no-repeat;
       mask-composite: intersect;
       background: linear-gradient(transparent 26%, currentColor 54%);
-      color: #ffdfed90;
+      color: #fff2f5c0;
     }
   }
   .hcb-act {
@@ -62,6 +70,10 @@
     display: inline-flex;
     align-items: center;
     gap: 0.24em;
+  }
+  .hcb-ext {
+    width: 0.84em;
+    flex: none;
   }
   .hcb-quick {
     display: flex;
@@ -89,18 +101,15 @@
   }
   .hcb-act {
     justify-content: center;
-    font-weight: 500;
+    font-weight: 600;
   }
   .hcb-link {
-    background: #2706421f;
-    border: 1px solid #fffc;
-    border-radius: 9999px;
-    padding-inline: 1em;
-    &:is(:hover, :focus-visible) {
-      background: #27064240;
-    }
     gap: 0.41em;
     min-height: 44px;
+  }
+  .hcb-arrow {
+    width: 0.95em;
+    flex: none;
   }
   .hcb-objects {
     position: absolute;
@@ -145,11 +154,11 @@
         transition-delay: 0s;
       }
     }
-    .hcb-objects > div.is-peeking {
+    .hcb-objects > div:is(.is-peeking, :hover) {
       z-index: 3;
       transition-delay: 0s;
     }
-    .hcb-objects > div.is-peeking > :first-child {
+    .hcb-objects > div:is(.is-peeking, :hover) > :first-child {
       transform: var(--slide) rotate(calc(var(--angle) * 0.3))
         scale(var(--zoom, 1.15));
       box-shadow:
@@ -158,7 +167,7 @@
       transition-delay: 0s;
     }
   }
-  /* Use HCB’s physical card template with a sample GeoPattern.generate("HCB-243") background. */
+  /* Use HCB’s physical card template with a sample GeoPattern.generate('HCB-243') background. */
   .hcb-plastic {
     left: 1.8%;
     top: 2.85em;
@@ -258,9 +267,9 @@
     justify-content: center;
     gap: 0.25em;
     font-size: clamp(0.75rem, 1.1cqw, 1rem);
-    font-weight: 500;
+    font-weight: 600;
     line-height: 1.15;
-    color: var(--hcb-ink);
+    color: var(--hcb-hero-copy);
     text-align: center;
     text-wrap: balance;
   }
@@ -346,18 +355,8 @@
     --zoom: 1.23;
     width: 17em;
     height: 12.2em;
-    top: 21.6em;
+    top: 20em;
     left: 4.5%;
-  }
-  .hcb-robot {
-    background: center/cover var(--hcb-robot);
-    height: 100%;
-    width: 100%;
-  }
-  .hcb-forum {
-    background: 86% center/cover var(--hcb-forum);
-    height: 100%;
-    width: 100%;
   }
   .hcb-photo-right {
     right: 4.2%;
@@ -445,17 +444,16 @@
   }
 }
 #hcb-home {
-  /* Keep the sky continuous across the illustration and funder logos. */
   .hcb-hero {
     --hcb-link: white;
-    --hcb-ink: white;
-    color: var(--hcb-ink);
+    --logo-filter: brightness(0) invert(1);
     background: var(--hcb-sky);
     padding-bottom: clamp(14px, 1.8cqw, 30px);
   }
   .hcb-hero-in {
     max-width: none;
     overflow: clip;
+    --hcb-link: white;
     --hcb-muted: var(--hcb-link);
   }
   .hcb-heading {
@@ -470,7 +468,7 @@
     font-size: 1.25rem;
     margin-top: 22px;
     text-wrap: balance;
-    color: var(--hcb-ink);
+    color: var(--hcb-hero-copy);
   }
   .hcb-act {
     margin-top: 26px;
@@ -479,13 +477,13 @@
   }
   .hcb-quick {
     margin-top: 12px;
-    gap: 18px;
+    gap: 9px;
     font-size: 0.875rem;
     justify-content: center;
     flex-wrap: wrap;
   }
   .hcb-quick a {
-    font-weight: 500;
+    font-weight: 600;
   }
   @container hcb-page (max-width:960px) {
     .hcb-lead {
@@ -505,12 +503,12 @@
       margin-top: 16px;
     }
     .hcb-act {
-      gap: 8px 10px;
+      gap: 8px 14px;
       margin-top: 20px;
     }
     .hcb-quick {
       margin-top: 10px;
-      gap: 0 16px;
+      gap: 0 6px;
       font-size: 14px;
     }
     .hcb-quick a {
@@ -570,21 +568,16 @@
     position: relative;
     text-align: center;
     color: var(--hcb-link);
-    padding-top: 16px;
-  }
-  .hcb-proof h2 {
-    max-width: calc(100% - 100px);
-    font-size: 0.875rem;
-    line-height: 1.5;
-    letter-spacing: normal;
+    display: flex;
+    align-items: center;
+    padding-right: 4%;
   }
   .hcb-motion {
     background-color: transparent;
     color: inherit;
     box-shadow: inset 0 0 0 1px currentColor;
-    position: absolute;
-    right: 4%;
-    top: 8px;
+    order: 1;
+    flex: none;
     width: 36px;
     padding: 0;
   }
@@ -601,9 +594,6 @@
   @media (prefers-reduced-motion: reduce) {
     .hcb-motion {
       display: none;
-    }
-    .hcb-proof h2 {
-      max-width: 100%;
     }
   }
   .hcb-logo-strip {
@@ -653,7 +643,7 @@
   .hcb-logos li img {
     width: var(--cap);
     max-width: none;
-    filter: brightness(0) invert(1);
+    filter: var(--logo-filter, brightness(0) opacity(80%));
   }
   .hcb-logos [data-mark='coefficient'] {
     --cap: 224px;
@@ -702,7 +692,7 @@
     line-height: 1.35;
   }
   .hcb-audits a.hcb-foot-link {
-    font-weight: 500;
+    font-weight: 600;
     text-decoration: underline;
     text-underline-offset: 4px;
     gap: 5px;
@@ -725,9 +715,6 @@
   }
 
   .hcb-guide {
-    transition:
-      background-color 200ms ease,
-      filter 200ms ease;
     color: var(--hcb-link);
     background: light-dark(#08163a4d, #0a162e85);
     box-shadow: inset 0 0 0 1px #ffffff3d;
@@ -735,22 +722,20 @@
     align-items: center;
     gap: 16px;
   }
-  .hcb-guide:is(:hover, :focus-visible) {
-    background: #27064285;
-  }
   .hcb-guide:is(:hover, :focus-visible) .hcb-guide-cta {
-    text-decoration-color: currentColor;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
   }
   .hcb-guide .hcb-orbit {
+    flex: none;
     width: 40px;
     color: inherit;
   }
   .hcb-guide-copy {
     max-width: none;
     display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 2px 14px;
+    flex-direction: column;
+    gap: 4px;
   }
   .hcb-guide h2 {
     font-size: 1.25rem;
@@ -758,16 +743,21 @@
   .hcb-guide :is(h2, p) {
     color: inherit;
   }
+  .hcb-guide p {
+    text-wrap: balance;
+  }
+  @container hcb-page (min-width:1100px) {
+    .hcb-guide p span {
+      display: block;
+    }
+  }
   .hcb-guide-cta {
-    text-decoration: underline transparent;
-    text-underline-offset: 0.2em;
-    transition: text-decoration-color 200ms ease;
     display: flex;
     align-items: center;
     flex: none;
     gap: 6px;
     margin-left: auto;
-    font-weight: 500;
+    font-weight: 600;
   }
   @container hcb-page (max-width:695px) {
     .hcb-guide {
@@ -788,7 +778,6 @@
       line-height: 1.2;
     }
     .hcb-guide p {
-      text-wrap: balance;
       grid-column: 1/-1;
       font-size: 15px;
       line-height: 1.35;

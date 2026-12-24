@@ -1,12 +1,12 @@
-// The first segment runs from zero to the smallest preset. Beyond that,
+// At zero raised a new nonprofit still has setup costs. Beyond that,
 // interpolate each scenario independently between adjacent budgets.
 export function yearOneCosts(
   raised,
-  { hcbPercent, sponsorPercent, nonprofit }
+  { hcbPercent, sponsorPercent, setupEstimate, nonprofit }
 ) {
   const index = nonprofit.findIndex(point => point.raised >= raised)
   const upper = nonprofit[index]
-  const lower = nonprofit[index - 1] ?? { raised: 0, lean: 0, funderReady: 0 }
+  const lower = nonprofit[index - 1] ?? { raised: 0, ...setupEstimate }
   const fraction = (raised - lower.raised) / (upper.raised - lower.raised)
   const interpolate = key =>
     Math.round(lower[key] + fraction * (upper[key] - lower[key]))

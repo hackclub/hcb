@@ -7,8 +7,9 @@
      data-action="hashchange@window->home--navigation#reveal click@document->home--navigation#openEligibility">
   <div class="hcb-subnav-in">
     <a class="hcb-sub-brand" href="<%= marketing_home_path %>">
-      <img src="/brand/hcb-icon-icon-original.svg" alt="">
-      <span class="text-xl font-medium tracking-tight">HCB</span>
+      <img src="/hcb-home/hcb.svg" alt="">
+      <span class="hcb-sub-word">HCB</span>
+      <span class="hcb-sub-crumb">Fiscal sponsorship</span>
     </a>
     <div class="hcb-sub-links">
       <div class="hcb-sub-sections">
@@ -18,18 +19,18 @@
         <a href="<%= sections_path %>#comparison">Compare</a>
       </div>
       <%= link_to funders_path(ref: @ref), aria: { current: ("page" if funders) } do %>
-        For funders
+        For funders <svg class="hcb-sub-ext" viewBox="0 0 16 16" aria-hidden="true"><use href="#hcb-er" /></svg>
       <% end %>
-      <%= link_to ai_safety_path(ref: @ref), aria: { current: ("page" if action_name == "ai_safety") } do %>
-        For AI safety
-      <% end %>
-      <%= link_to ai_safety_grantmakers_path(ref: @ref), aria: { current: ("page" if action_name == "ai_safety_grantmakers") } do %>
-        For grantmakers
+      <%= link_to ai_safety_path(ref: @ref), class: "is-ai", aria: { current: ("page" if action_name == "ai_safety") } do %>
+        For AI safety <svg class="hcb-sub-ext" viewBox="0 0 16 16" aria-hidden="true"><use href="#hcb-er" /></svg>
       <% end %>
     </div>
     <div class="hcb-sub-end">
+      <%= link_to ai_safety_path(ref: @ref), class: "hcb-sub-mob-ai" do %>
+        AI safety <svg class="hcb-sub-ext" viewBox="0 0 16 16" aria-hidden="true"><use href="#hcb-er" /></svg>
+      <% end %>
       <a class="hcb-sub-apply" href="<%= new_application_path %>">Apply</a>
-      <%= render "marketing/account_link", css_class: "hcb-sub-signin btn bg-primary" %>
+      <%= render "marketing/account_link", css_class: "hcb-sub-signin", show_icon: true %>
     </div>
   </div>
 </nav>

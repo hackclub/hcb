@@ -13,12 +13,20 @@
       </p>
       <a class="btn hcb-secondary gap-2" href="<%= ai_safety_path %>">
         HCB for AI safety teams
-      </a>
-      <a class="btn hcb-secondary" href="<%= ai_safety_grantmakers_path %>">
-        HCB for AI safety grantmakers
+        <svg class="hcb-arrow" viewBox="0 0 16 16" aria-hidden="true"><use href="#hcb-rt" /></svg>
       </a>
     </div>
     <div class="hcb-faq">
+      <details>
+        <summary>What is HCB?</summary>
+        <div class="hcb-acc-body">
+          <p>
+            HCB is Hack Club’s fiscal sponsorship platform. Charitable projects led by adults, students, or teens
+            use it to accept grants and donations, issue team cards, pay people, and keep their books without
+            starting their own <span class="whitespace-nowrap">501(c)(3)</span>.
+          </p>
+        </div>
+      </details>
       <details id="who-can-apply">
         <summary>Who can apply?</summary>
         <div class="hcb-acc-body">
@@ -43,6 +51,28 @@
             </li>
           </ul>
           <p><a href="<%= new_application_path %>">See the application</a></p>
+        </div>
+      </details>
+      <details>
+        <summary>Does HCB work with adult-led organizations?</summary>
+        <div class="hcb-acc-body">
+          <p>
+            Yes. HCB isn’t only for teens. Adult-led projects can apply with an annual budget of <strong>$50,000
+            or more</strong>, or with an introduction from a partner funder. If your project serves young people,
+            you can apply at any budget.
+          </p>
+        </div>
+      </details>
+      <details>
+        <summary>Does HCB sponsor AI safety projects?</summary>
+        <div class="hcb-acc-body">
+          <p>
+            Yes. HCB has sponsored AI safety research, policy, and event teams since 2023, including teams funded
+            by Coefficient Giving, SFF, Longview, and BlueDot. Use your grant to run payroll, buy compute, and pay
+            contractors worldwide. Apply once a grant is committed or in final diligence.
+            <a href="<%= ai_safety_path %>">Read the guide for AI safety teams</a> or
+            <a href="<%= ai_safety_grantmakers_path %>">the guide for grantmakers</a>.
+          </p>
         </div>
       </details>
       <details>
