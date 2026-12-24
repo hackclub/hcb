@@ -7,22 +7,32 @@ module McpService
   module Server
     TOOLS = [
       Tools::ListOrganizations,
+      Tools::GetOrganization,
       Tools::ListTransactions,
       Tools::ListFilterValues,
       Tools::GetTransaction,
+      Tools::ListCards,
+      Tools::GetCard,
       Tools::ListMissingReceipts,
       Tools::UploadReceipt,
       Tools::UploadReceiptFromUrl,
+      Tools::ListInvoices,
+      Tools::ListDonations,
     ].freeze
 
     TOOLS_WITH_FILE_UPLOAD = [
       Tools::ListOrganizations,
+      Tools::GetOrganization,
       Tools::ListTransactions,
       Tools::ListFilterValues,
       Tools::GetTransaction,
+      Tools::ListCards,
+      Tools::GetCard,
       Tools::ListMissingReceipts,
       Tools::UploadReceiptFile,
       Tools::UploadReceiptFromUrl,
+      Tools::ListInvoices,
+      Tools::ListDonations,
     ].freeze
 
     INSTRUCTIONS = <<~TEXT.squish
@@ -30,7 +40,7 @@ module McpService
       and upload receipts for them. Start with list_organizations to find an organization's ID.
       To filter transactions by person, tag, category or merchant, get the values from list_filter_values.
       Amounts are in cents; negative amounts are money leaving the organization.
-      Transaction IDs look like txn_... and organization IDs like org_...
+      Transaction IDs look like lit_... and organization IDs like org_... Older txn_... transaction IDs still work but are deprecated; use lit_... IDs.
       To upload a receipt, use upload_receipt (following its input schema and description). If you only
       have a link that downloads the receipt without signing in, give the link to upload_receipt_from_url
       instead; HCB downloads it.
@@ -50,6 +60,7 @@ module McpService
         title: "HCB",
         version: "1.0.0",
         website_url: Rails.application.routes.url_helpers.root_url,
+        icons: icons,
         instructions: INSTRUCTIONS,
         tools: TOOLS,
         capabilities:,
@@ -66,6 +77,17 @@ module McpService
       end
 
       server
+    end
+
+    def icons
+      base_url = Rails.application.routes.url_helpers.root_url(protocol: FileUpload.target_protocol).chomp("/")
+
+      [
+        MCP::Icon.new(src: "#{base_url}/brand/hcb-icon-icon-original.svg", mime_type: "image/svg+xml", sizes: ["any"], theme: "light"),
+        MCP::Icon.new(src: "#{base_url}/brand/hcb-icon-icon-original.png", mime_type: "image/png", sizes: ["512x512"], theme: "light"),
+        MCP::Icon.new(src: "#{base_url}/brand/hcb-icon-icon-dark.svg", mime_type: "image/svg+xml", sizes: ["any"], theme: "dark"),
+        MCP::Icon.new(src: "#{base_url}/brand/hcb-icon-icon-dark.png", mime_type: "image/png", sizes: ["512x512"], theme: "dark"),
+      ]
     end
 
     def use_file_tool?(params, server_context)

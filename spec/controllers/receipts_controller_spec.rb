@@ -239,7 +239,7 @@ RSpec.describe ReceiptsController do
   describe "with a Ledger::Item receiptable" do
     render_views
 
-    let(:hcb_code) { create(:canonical_pending_transaction).local_hcb_code.reload }
+    let_it_be(:hcb_code) { create(:canonical_pending_transaction).local_hcb_code.reload }
     let(:ledger_item) { hcb_code.ledger_item }
 
     before { create_session(create(:user, :make_admin), verified: true) }
@@ -500,6 +500,131 @@ RSpec.describe ReceiptsController do
       expect(receipt.reload.receiptable).to eq(ledger_item)
       expect(hcb_code.receipts).to contain_exactly(receipt)
       expect(flash[:success][:link]).to eq(hcb_code_path(hcb_code))
+    end
+  end
+
+  describe "#create with a signed upload link" do
+    render_views
+
+    let(:event) { create(:event) }
+    let(:hcb_code) do
+      cpt = create(:canonical_pending_transaction, amount_cents: -1234, raw_pending_stripe_transaction: create(:raw_pending_stripe_transaction))
+      create(:canonical_pending_event_mapping, canonical_pending_transaction: cpt, event:)
+      cpt.local_hcb_code.reload
+    end
+    let(:ledger_item) { hcb_code.ledger_item }
+    let(:secret) { hcb_code.signed_id(purpose: :receipt_upload, expires_in: 1.day) }
+
+    before do
+      ::ReceiptService::Create.new(
+        receiptable: ledger_item,
+        uploader: create(:user, full_name: "Existing Uploader"),
+        attachments: [Rack::Test::UploadedFile.new(file_fixture("receipt.png"), "image/png", original_filename: "existing-secret.png")],
+        upload_method: :receipts_page
+      ).run!
+    end
+
+    def upload(format: :turbo_stream, **overrides)
+      post(:create, params: {
+        receiptable_type: "Ledger::Item",
+        receiptable_id: ledger_item.id,
+        upload_method: "attach_receipt_page",
+        popover: "x",
+        s: secret,
+        file: [fixture_file_upload("receipt.png", "image/png")]
+      }.merge(overrides), format:)
+    end
+
+    def streams
+      Nokogiri::HTML5.fragment(response.body).css("turbo-stream")
+    end
+
+    def expect_only_flash_and_form
+      expect(streams.pluck("target")).to eq(["flash-container", "#{ledger_item.id}_receipt_upload_form"])
+      expect(response.body).not_to include("existing-secret.png")
+      expect(response.body).not_to include("Existing")
+      expect(response.body).not_to include("/rails/active_storage/blobs")
+      form = streams.last
+      expect(form.at_css("input[name='s']")["value"]).to eq(secret)
+      expect(form.at_css("input[name='upload_method']")["value"]).to eq("attach_receipt_page")
+      expect(form.at_css("input[type='file']")["disabled"]).to be_nil
+    end
+
+    %w[attach_receipt_page transaction_popover receipts_page transaction_page].each do |upload_method|
+      it "only confirms a signed-out #{upload_method} upload, and lets them upload again" do
+        2.times do
+          expect { upload(upload_method:) }.to change { ledger_item.receipts.count }.by(1)
+
+          expect(response).to have_http_status(:ok)
+          expect_only_flash_and_form
+          expect(streams.first.text).to include("Receipt added!")
+        end
+      end
+    end
+
+    it "shows nothing more when the request comes from the transaction's own page" do
+      [hcb_code_url(hcb_code), ledger_item_url(ledger_item)].each do |referrer|
+        request.headers["Referer"] = referrer
+        upload(popover: nil)
+
+        expect_only_flash_and_form
+      end
+    end
+
+    it "shows nothing more to a signed-in user who only has the link" do
+      create_session(create(:user), verified: true)
+
+      upload
+
+      expect_only_flash_and_form
+    end
+
+    it "shows nothing more when the upload fails" do
+      allow(::ReceiptService::Create).to receive(:new).and_raise(ActiveRecord::RecordInvalid)
+
+      upload
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect_only_flash_and_form
+      expect(streams.first.text).to include("There was an error uploading your receipt")
+      expect(streams.last.text).to include("Upload failed. Try again.")
+    end
+
+    it "goes back to the link's page after an HTML upload, even without a referrer" do
+      upload(format: :html)
+
+      expect(response).to redirect_to(attach_receipt_hcb_code_path(hcb_code, s: secret))
+      expect(flash[:success]).to eq("Receipt added!")
+    end
+
+    it "goes back to the link's page rather than the card grant" do
+      card_grant = build_stubbed(:card_grant)
+      allow_any_instance_of(HcbCode).to receive(:stripe_card).and_return(instance_double(StripeCard, card_grant:))
+
+      upload(format: :html)
+
+      expect(response).to redirect_to(attach_receipt_hcb_code_path(hcb_code, s: secret))
+    end
+
+    it "refuses a link for another transaction" do
+      other = create(:canonical_pending_transaction).local_hcb_code
+
+      expect { upload(s: other.signed_id(purpose: :receipt_upload)) }.not_to change(Receipt, :count)
+
+      expect(streams.pluck("target")).to eq(["flash-container"])
+    end
+
+    it "still updates the receipt list for a member of the organization" do
+      user = create(:user)
+      create(:organizer_position, user:, event:)
+      create_session(user, verified: true)
+
+      upload(popover: "HcbCode:#{hcb_code.hashid}", upload_method: "transaction_popover")
+
+      list_id = ActionView::RecordIdentifier.dom_id(hcb_code, :popover_receipts_list)
+      expect(streams.find { it["target"] == list_id }.inner_html).to include("existing-secret.png")
+      expect(streams.pluck("target")).to include(hcb_code.hashid, "#{ledger_item.id}_receipt_upload_form")
+      expect(streams.pluck("target")).not_to include("flash-container")
     end
   end
 

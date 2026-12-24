@@ -24,6 +24,7 @@ class GSuiteMailer < ApplicationMailer
 
   def notify_operations_of_entering_created_state
     @g_suite = GSuite.find(params[:g_suite_id])
+    @previous_domain = params[:previous_domain] # only given when the domain was changed
     @delivery_reason = "you are on the HCB operations team."
     attrs = {
       to: ::ApplicationMailer::OPERATIONS_EMAIL,

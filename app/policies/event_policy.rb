@@ -26,6 +26,8 @@ class EventPolicy < ApplicationPolicy
   # updates, and quick actions.
   alias_rule :view_as_team?, :link_to_team_pages?, :subscribe_to_updates?, to: :auditor_or_reader?
   alias_rule :view_quick_actions?, to: :admin_or_member?
+  # Rejected transfers and card grants in the homepage's recent activity.
+  alias_rule :view_rejected_transfers?, to: :auditor_or_reader?
 
   def toggle_hidden? = staff?(:write)
   def new? = staff?(:write)
@@ -51,11 +53,14 @@ class EventPolicy < ApplicationPolicy
   # unpin button shows to the same viewers; unpin? decides whether it works.
   alias_rule :link_transactions?, :view_unpin_button?, to: :auditor_or_reader?
 
-  def permit_merchant? = admin_or_member?
+  # Memos from the org's other transactions, suggested when renaming one.
+  alias_rule :view_memo_suggestions?, to: :admin_or_member?
+
+  def permit_merchant? = admin_or_manager?
 
   def update? = admin_or_manager?
   alias_rule :remove_header_image?, :remove_background_image?, :remove_logo?, :enable_feature?,
-             :disable_feature?, :toggle_fee_waiver_eligible?, to: :update?
+             :disable_feature?, to: :update?
   # The link that resets when the donation goal starts counting: managers of
   # the org or a parent org, not admins.
   def reset_donation_goal? = Authz::Membership.role_at_least?(user, record, :manager)
@@ -104,9 +109,19 @@ class EventPolicy < ApplicationPolicy
   def async_balance? = show?
   def async_sub_organization_balance? = sub_organizations?
   def async_sub_organization_balances? = sub_organizations?
-  # Hack Club HQ shows its total revenue and expenses, money flow chart and
-  # yearly insights only to these viewers.
+  # Hack Club HQ shows yearly insights only to these viewers.
   alias_rule :view_full_history?, to: :auditor_or_reader?
+
+  # Organizations on plans that hide income and expenses (Hack Club HQ and
+  # Hack Club Affiliates) omit Total revenue, Total expenses, and Money Flow
+  # for everyone except users with the Flipper flag enabled.
+  def view_income_and_expenses?
+    return false unless show?
+    return true unless record.plan&.hides_income_and_expenses?
+
+    user.present? && Flipper.enabled?(:view_hq_income_and_expenses, user)
+  end
+
   def create_transfer? = admin_or_manager? && !record.demo_mode?
   def new_transfer? = auditor_or_reader? && !record.demo_mode?
   def g_suite_overview? = auditor_or_reader? && is_not_demo_mode? && record.plan.google_workspace_enabled?
@@ -118,22 +133,24 @@ class EventPolicy < ApplicationPolicy
   alias_rule :view_get_started_guides?, to: :auditor_or_reader?
 
   def payments?
-    Flipper.enabled?(:payments_contractors_refresh_2026_06_26, record) && show? && record.plan.transfers_enabled?
+    show? && record.plan.transfers_enabled? && record.payments_and_contractors_enabled?
   end
 
   # The contractors list is visible in transparency mode (public events),
   # but only shows status/name/period/purpose to the public. Sensitive
   # details (email, rate, totals, invoices) are gated by contractor_details?.
   def contractors?
-    Flipper.enabled?(:payments_contractors_refresh_2026_06_26, record) && show? &&
-      record.plan.transfers_enabled? && record.plan.contractors_enabled?
+    show? && record.plan.transfers_enabled? && record.plan.contractors_enabled? &&
+      record.payments_and_contractors_enabled?
   end
 
   # Contractor PII, pay rates, payment totals, and invoices — org members only.
   def contractor_details? = contractors? && auditor_or_reader?
 
-  def new_payment? = payments? && new_transfer?
-  def create_payment? = payments? && create_transfer?
+  # A frozen org can't start payments, but can still cancel the ones it has.
+  def new_payment? = payments? && new_transfer? && !record.financially_frozen?
+  def create_payment? = manage_payments? && !record.financially_frozen?
+  def manage_payments? = payments? && create_transfer?
   def transfers_in_v4? = show_in_v4? && transfers?
   # The org's saved recipients to pick from on the transfer forms, and
   # matching recipients' emails when searching the transfers and payments pages.
@@ -199,6 +216,9 @@ class EventPolicy < ApplicationPolicy
   # The org's own team gets a blank donation form rather than one filled in
   # with their name and email.
   alias_rule :skip_donor_prefill?, to: :auditor_or_reader?
+  # Public on transparent orgs: the tab lists each invoice's status, date,
+  # contact name and amount. Contact emails and addresses are in the invoice
+  # form, which InvoicePolicy#new? keeps to the team.
   def invoices? = show? && record.approved? && (record.plan.invoices_enabled? || record.invoices.any?)
   def export_invoices? = invoices? && auditor_or_reader?
   def sponsors? = invoices? && auditor_or_reader?
@@ -232,8 +252,6 @@ class EventPolicy < ApplicationPolicy
   alias_rule :sort_tables?, :filter_by_tag?, to: :auditor_or_reader?
   # Linking this organization's name in a sub-organization's breadcrumb.
   alias_rule :link_from_breadcrumb?, to: :auditor_or_reader?
-  # The team's ledger has links and tag controls the cached public one doesn't.
-  alias_rule :view_team_ledger?, to: :auditor_or_reader?
 
   private
 

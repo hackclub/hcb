@@ -3,11 +3,14 @@
 require "rails_helper"
 
 RSpec.describe "Event ledger export menu", type: :request do
-  let(:event) { create(:event) }
-  let(:user) { create(:user) }
+  let_it_be(:event) { create(:event) }
+  let_it_be(:user) { create(:user) }
+
+  before_all do
+    create(:organizer_position, user:, event:, role: :member)
+  end
 
   before do
-    create(:organizer_position, user:, event:, role: :member)
     allow_any_instance_of(SessionsHelper)
       .to receive(:find_current_session)
       .and_return(create(:user_session, user:, expiration_at: 1.hour.from_now))

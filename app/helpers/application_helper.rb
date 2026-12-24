@@ -103,11 +103,10 @@ module ApplicationHelper
   end
 
   def render_address(obj)
-    content = []
-    content << [obj.address_line1, tag.br].join("")
-    content << [obj.address_line2 + tag.br].join("") if obj.address_line2.present?
-    content << [obj.address_city, obj.address_state, obj.address_postal_code].join(", ")
-    content_tag(:span, sanitize(content.join))
+    lines = [obj.address_line1]
+    lines << obj.address_line2 if obj.address_line2.present?
+    lines << [obj.address_city, obj.address_state, obj.address_postal_code].join(", ")
+    content_tag(:span, safe_join(lines, tag.br))
   end
 
   def blankslate(text, **options)
@@ -438,12 +437,12 @@ module ApplicationHelper
       end) +
       (content_tag :div, class: "dropdown-button__menu fade-card-hide #{options[:menu_class]}", data: { "dropdown-button-target": "menu" } do
         content_tag :div do
-          options[:options].map.with_index do |option, index|
-            (options[:form].radio_button sanitize(options[:name]), option[1], { checked: index == 0, data: { action: "change->dropdown-button#change", "dropdown-button-target": "select", "label": sanitize(template.call(option[1])) } }) +
-            (options[:form].label sanitize(options[:name]), value: option[1] do
-              (tag.strong sanitize(option[0])) + (tag.p sanitize(option[2]))
+          safe_join(options[:options].map.with_index do |option, index|
+            (options[:form].radio_button options[:name], option[1], { checked: index == 0, data: { action: "change->dropdown-button#change", "dropdown-button-target": "select", "label": template.call(option[1]) } }) +
+            (options[:form].label options[:name], value: option[1] do
+              (tag.strong option[0]) + (tag.p option[2])
             end)
-          end.join.html_safe
+          end)
         end
       end)
     end

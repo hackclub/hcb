@@ -44,7 +44,6 @@
   <div class="mt-auto"></div>
 
   <% if allowed_to?(:view_last_active?, organizer_position) %>
-    <br>
     <div class="warning m0">
       Last active:
       <% if organizer_position.user.last_seen_at.present? %>

@@ -1,4 +1,5 @@
 <% title @user.name %>
+<% content_for :head_title, "User ##{@user.id}" %>
 
 <% actions = capture do %>
   <%= link_to @user == current_user ? my_settings_path : edit_user_path(@user), class: "btn bg-muted" do %>
@@ -19,7 +20,7 @@
 <% content_for(:admin_actions) { actions } unless turbo_frame_request? %>
 
 <%# Admin tables open this page in a popover (`user_admin_popover_data`), which shows this frame. %>
-<%= turbo_frame_tag user_admin_frame_id(@user), target: "_top" do %>
+<%= turbo_frame_tag user_admin_frame_id(@user), target: "_top", class: "fs-mask" do %>
   <% if turbo_frame_request? %>
     <div class="flex flex-wrap gap-2 mb-4 [&>.btn]:whitespace-nowrap"><%= actions %></div>
   <% end %>
@@ -29,8 +30,8 @@
         <h3 class="eyebrow m-0">User</h3>
 
         <div class="details m0">
-          <%= render "admin/review_fact", label: "Name", value: user_mention(@user) %>
-          <%= render "admin/review_fact", label: "Email", value: mail_to(@user.email), copy: @user.email %>
+          <%= render "admin/review_fact", label: "Name", value: user_mention(@user), fs_exclude: true %>
+          <%= render "admin/review_fact", label: "Email", value: mail_to(@user.email), copy: @user.email, fs_exclude: true %>
           <%= render "admin/review_fact", label: "User ID", value: "#{@user.id} (#{@user.public_id})", copy: @user.public_id %>
           <%= render "admin/review_fact", label: "Created", value: @user.created_at.strftime("%B %d, %Y at %I:%M %P") %>
           <% if @user.locked? %>
@@ -196,7 +197,7 @@
         <% end %>
       </details>
 
-      <details class="card group">
+      <details class="card group fs-exclude">
         <summary class="flex items-center gap-2 list-none font-semibold [&::-webkit-details-marker]:hidden">
           <span class="flex-1">Inspect record</span>
           <%= inline_icon "down-caret", size: 24, class: "muted shrink-0 transition-transform group-open:rotate-180" %>
