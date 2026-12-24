@@ -98,9 +98,10 @@ module Payroll
     # invoice (e.g. for their last stretch of work) within this window.
     FINAL_INVOICE_GRACE_PERIOD = 30.days
 
-    after_create_commit do
-      Payroll::Position::ExpireJob.set(wait_until: end_date.end_of_day).perform_later(self)
-    end
+    # Scheduled when the position is created, and swept nightly for any it missed.
+    performs :expire, queue_as: :low, wait_until: ->(position) { position.end_date.end_of_day }
+
+    after_create_commit { expire_later }
 
     validates :title, :description, :start_date, :end_date, presence: true
     validates :rate_unit, presence: true, length: { maximum: 30 }
@@ -285,6 +286,11 @@ module Payroll
       days = ONBOARDING_REMINDER_DAYS.dup
       days << days.last + ONBOARDING_REMINDER_INTERVAL_DAYS while days.last + ONBOARDING_REMINDER_INTERVAL_DAYS < days_remaining
       days.select { |day| day < days_remaining }
+    end
+
+    # By the time the scheduled job runs, the position may have been rejected or terminated instead.
+    def expire
+      mark_expired! if onboarded?
     end
 
     def refresh_onboarding_state!

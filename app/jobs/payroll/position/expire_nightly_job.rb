@@ -6,9 +6,7 @@ module Payroll
       queue_as :low
 
       def perform
-        Payroll::Position.onboarded.where(end_date: ...Date.current).find_each do |position|
-          Payroll::Position::ExpireJob.perform_later(position)
-        end
+        Payroll::Position.onboarded.where(end_date: ...Date.current).find_each(&:expire_later)
       end
 
     end
