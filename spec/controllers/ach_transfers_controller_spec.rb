@@ -20,8 +20,10 @@ describe AchTransfersController do
   end
 
   describe "reverse" do
-    let(:event) { create(:event) }
-    let(:ach_transfer) do
+    # Funded, then sent, once for the group; each example reverses a refound
+    # copy, which rolls back.
+    let_it_be(:event) { create(:event) }
+    let_it_be(:ach_transfer) do
       create(:canonical_pending_transaction, amount_cents: 1000, event:, fronted: true)
       create(:ach_transfer, event:, column_id: "acht_original", aasm_state: :deposited)
     end
@@ -257,7 +259,7 @@ describe AchTransfersController do
           },
           _sudo: {
             submit_method: "email",
-            login_code: user.login_codes.last.code,
+            login_code: last_emailed_login_code,
             login_id: user.logins.last.hashid,
           }
         }

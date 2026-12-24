@@ -49,7 +49,7 @@
       <% if ach_transfer.recipient_tel.present? %>
         <p class="fs-mask">
           <strong>Recipient phone</strong>
-          <%= organizer_signed_in? ? ach_transfer.recipient_tel : restricted_detail_label %>
+          <%= allowed_to?(:view_recipient_details?, ach_transfer) ? ach_transfer.recipient_tel : restricted_detail_label %>
         </p>
       <% end %>
 
@@ -62,7 +62,7 @@
 
       <p>
         <strong>Bank name</strong>
-        <%= organizer_signed_in? ? ach_transfer.bank_name : restricted_detail_label %>
+        <%= allowed_to?(:view_recipient_details?, ach_transfer) ? ach_transfer.bank_name : restricted_detail_label %>
       </p>
 
       <% if allowed_to?(:view_account_routing_numbers?, ach_transfer) %>
@@ -118,7 +118,7 @@
     </section>
   </turbo-frame>
 
-  <% if ach_transfer.may_mark_rejected? || auditor_signed_in? %>
+  <% if ach_transfer.may_mark_rejected? || allowed_to?(:view_processing_tools?, ach_transfer) %>
     <div class="card__banner card__darker border-top overflow-hidden flex items-center g2">
       <% if ach_transfer.may_mark_rejected? %>
         <% cancel_button = button_to "Cancel transfer", cancel_ach_transfer_path(ach_transfer), class: "btn bg-error #{"disabled" unless allowed_to?(:cancel?, ach_transfer)}" %>

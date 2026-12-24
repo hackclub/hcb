@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe Payroll::Position::OnboardingReminderJob, type: :job do
-  let(:payee) { create(:payee) }
-  let(:position) { create(:payroll_position, payee:, aasm_state: :onboarding) }
+  let_it_be(:payee) { create(:payee) }
+  let_it_be(:position) { create(:payroll_position, payee:, aasm_state: :onboarding) }
 
   it "reminds an onboarding contractor who still has steps outstanding" do
     allow(position).to receive(:contractor_onboarding_incomplete?).and_return(true)

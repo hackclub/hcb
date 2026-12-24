@@ -20,7 +20,7 @@
 
   <div class="md:flex items-center gap-2">
     <div class="field flex-1">
-      <%= form.label :phone_number do %>
+      <%= form.label :phone_number, for: "phone_raw" do %>
         Mobile phone number <span class="text-primary">*</span>
       <% end %>
       <%= form.hidden_field :phone_number, value: application.user.phone_number.presence, required: true, placeholder: "555-555-5555", id: "phone_number" %>

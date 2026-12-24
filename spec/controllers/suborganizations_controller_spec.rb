@@ -8,11 +8,14 @@ RSpec.describe SuborganizationsController do
   describe "#new" do
     render_views
 
-    let(:user) { create(:user) }
-    let(:event) { create(:event) }
+    let_it_be(:user) { create(:user) }
+    let_it_be(:event) { create(:event) }
+
+    before_all do
+      create(:organizer_position, user:, event:)
+    end
 
     before do
-      create(:organizer_position, user:, event:)
       event.config.update!(subevent_plan: Event::Plan::Standard.name)
       create_session(user, verified: true)
     end

@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe TransactionGroupingEngine::Transaction::FilterTypePreloader do
-  let(:event) { create(:event) }
+  let_it_be(:event) { create(:event) }
 
   def settled_for(event)
     TransactionGroupingEngine::Transaction::All.new(event_id: event.id).run
@@ -73,7 +73,7 @@ RSpec.describe TransactionGroupingEngine::Transaction::FilterTypePreloader do
       ct
     end
 
-    %w[card_charge hcb_transfer ach_transfer donation invoice].each do |type|
+    %w[card_charge hcb_transfer ach_transfer donation invoice refund fiscal_sponsorship_fee].each do |type|
       it "produces the same filter result as without preload (type=#{type})" do
         # Mix of plain CTs and a disbursement-flavored row, to exercise the
         # different code paths.
@@ -155,6 +155,55 @@ RSpec.describe TransactionGroupingEngine::Transaction::FilterTypePreloader do
         allow(RawStripeTransaction).to receive(:find).and_call_original
         expect(cts.first.raw_stripe_transaction.id).to eq(rst.id)
         expect(RawStripeTransaction).not_to have_received(:find)
+      end
+    end
+
+    def query_count(&block)
+      count = 0
+      callback = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" }
+      ActiveSupport::Notifications.subscribed(callback, "sql.active_record", &block)
+      count
+    end
+
+    def filtered_hcb_codes(type, settled)
+      ::EventsController.filter_transaction_type(type, settled_transactions: settled, pending_transactions: [])[:settled_transactions].map(&:hcb_code).sort
+    end
+
+    context "with type: 'refund'" do
+      it "matches the lazy path without querying per row" do
+        refund = create(:canonical_transaction, amount_cents: 500, transaction_source: create(:raw_stripe_transaction, :refund))
+        charge = create(:canonical_transaction, amount_cents: -500, transaction_source: create(:raw_stripe_transaction))
+        [refund, charge].each { |ct| create(:canonical_event_mapping, event:, canonical_transaction: ct) }
+        create(:canonical_event_mapping, event:, canonical_transaction: create(:canonical_transaction))
+
+        baseline = filtered_hcb_codes("refund", settled_for(event))
+        expect(baseline).to eq([refund.reload.hcb_code])
+
+        settled = settled_for(event)
+        described_class.new(settled_transactions: settled, type: "refund").run!
+
+        preloaded = nil
+        expect(query_count { preloaded = filtered_hcb_codes("refund", settled) }).to eq(0)
+        expect(preloaded).to eq(baseline)
+      end
+    end
+
+    context "with type: 'fiscal_sponsorship_fee'" do
+      it "matches the lazy path without querying per row" do
+        fee_payment = create(:canonical_transaction, amount_cents: -700)
+        other = create(:canonical_transaction, amount_cents: -300)
+        [fee_payment, other].each { |ct| create(:canonical_event_mapping, event:, canonical_transaction: ct) }
+        fee_payment.reload.fee.update!(reason: :hack_club_fee)
+
+        baseline = filtered_hcb_codes("fiscal_sponsorship_fee", settled_for(event))
+        expect(baseline).to eq([fee_payment.reload.hcb_code])
+
+        settled = settled_for(event)
+        described_class.new(settled_transactions: settled, type: "fiscal_sponsorship_fee").run!
+
+        preloaded = nil
+        expect(query_count { preloaded = filtered_hcb_codes("fiscal_sponsorship_fee", settled) }).to eq(0)
+        expect(preloaded).to eq(baseline)
       end
     end
 

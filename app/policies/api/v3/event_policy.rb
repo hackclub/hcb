@@ -18,7 +18,6 @@ class Api::V3::EventPolicy < ApplicationPolicy
 
   def create_stripe_card? = admin_or_user? && is_not_demo_mode?
   def admin_or_user? = admin? || user?
-  def admin? = staff?(:write)
   def user? = reader?
   def is_not_demo_mode? = !record.demo_mode?
 

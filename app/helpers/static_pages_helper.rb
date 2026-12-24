@@ -93,7 +93,7 @@ module StaticPagesHelper
   # (users/_nav). The pins cookie outlives admin access and the flag, so both
   # are checked here.
   def users_nav_admin_pins
-    return [] unless Admin::SidebarLayout.enabled_for?(current_user) && auditor_signed_in?
+    return [] unless Admin::SidebarLayout.enabled_for?(current_user) && allowed_to?(:view_admin_pins?, :staff)
 
     admin_pinned_cards
   end

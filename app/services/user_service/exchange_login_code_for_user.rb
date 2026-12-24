@@ -32,12 +32,18 @@ module UserService
     end
 
     def exchange_login_code_by_email
-      login_code = LoginCode.active.find_by(code: @login_code.delete("-"), user_id: @user_id)
+      # Requesting a code invalidates the user's earlier ones, so only the
+      # newest active code needs checking.
+      login_code = LoginCode.active.where(user_id: @user_id).order(created_at: :desc).first
 
       raise ::Errors::InvalidLoginCode if login_code.nil?
-      raise ::Errors::InvalidLoginCode if login_code.created_at < (Time.current - 15.minutes)
+      raise ::Errors::InvalidLoginCode unless login_code.matches_code?(@login_code.delete("-"))
 
-      login_code.update(used_at: Time.current)
+      # Claim the code in one conditional UPDATE, so if two requests submit it
+      # at once, only the one that marks it used succeeds.
+      now = Time.current
+      claimed = LoginCode.active.where(id: login_code.id).update_all(used_at: now, updated_at: now)
+      raise ::Errors::InvalidLoginCode unless claimed == 1
 
       login_code.user
     end

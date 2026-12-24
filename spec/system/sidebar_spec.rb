@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe "Mobile sidebar", type: :system do
-  let(:user) { create(:user, phone_number: "+18556254225") }
-  let!(:event) { create(:event, organizers: [user]) }
+  let_it_be(:user) { create(:user, phone_number: "+18556254225") }
+  let_it_be(:event) { create(:event, organizers: [user]) }
 
   before { sign_in(user) }
 
