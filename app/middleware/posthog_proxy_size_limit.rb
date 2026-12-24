@@ -11,7 +11,7 @@ class PosthogProxySizeLimit
   def call(env)
     request = Rack::Request.new(env)
 
-    if proxy_path?(request.path_info) && request.content_length.to_i > max_bytes
+    if proxy_path?(request.path_info) && oversized?(request, env)
       return [413, { "content-type" => "text/plain" }, []]
     end
 
@@ -19,6 +19,14 @@ class PosthogProxySizeLimit
   end
 
   private
+
+  def oversized?(request, env)
+    limit = max_bytes
+    return true if request.content_length.to_i > limit
+
+    input = env["rack.input"]
+    input.respond_to?(:size) && input.size.to_i > limit
+  end
 
   def proxy_path?(path)
     prefix = Rails.configuration.constants[:posthog_proxy_path]

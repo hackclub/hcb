@@ -45,6 +45,7 @@ class ApplicationController < ActionController::Base
   before_action { Current.session&.update_session_timestamps }
 
   before_action :attach_appsignal_tags
+  before_action :set_posthog_state_header
   after_action :set_posthog_admin_route_header
 
   before_action do
@@ -251,13 +252,20 @@ class ApplicationController < ActionController::Base
   end
   helper_method :posthog_route_context
 
+  def set_posthog_state_header
+    return unless PosthogService.enabled?
+
+    response.set_header("X-HCB-PostHog-State", posthog_tracking_state_token)
+  end
+
   def consume_posthog_admin_action
     return unless posthog_admin_tracking_active? && !turbo_frame_request?
 
     stored = session[:_posthog_admin_action]
     return unless stored.is_a?(Hash)
 
-    if stored["actor_id"] != current_user.public_id
+    if stored["actor_id"] != current_user.public_id ||
+       (stored["expires_at"].present? && stored["expires_at"].to_i < Time.current.to_i)
       session.delete(:_posthog_admin_action)
       return
     end
@@ -265,12 +273,17 @@ class ApplicationController < ActionController::Base
     return if stored["redirect_path"].present? && stored["redirect_path"] != request.path
 
     session.delete(:_posthog_admin_action)
-    stored.except("actor_id", "redirect_path")
+    stored.except("actor_id", "redirect_path", "expires_at")
   end
   helper_method :consume_posthog_admin_action
 
   def set_posthog_admin_route_header
-    return unless posthog_admin_tracking_active?
+    set_posthog_state_header
+
+    unless posthog_admin_tracking_active?
+      session.delete(:_posthog_admin_action)
+      return
+    end
 
     context = posthog_route_context
     return unless context
@@ -286,7 +299,8 @@ class ApplicationController < ActionController::Base
       session[:_posthog_admin_action] = context.stringify_keys.merge(
         "id"            => SecureRandom.uuid,
         "actor_id"      => current_user.public_id,
-        "redirect_path" => redirect_path
+        "redirect_path" => redirect_path,
+        "expires_at"    => 30.seconds.from_now.to_i
       ).compact
     end
   end

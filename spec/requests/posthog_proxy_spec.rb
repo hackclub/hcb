@@ -135,6 +135,11 @@ RSpec.describe "PostHog Reverse Proxy", type: :request do
          params: "_method=GET",
          headers: { "Content-Type" => "application/x-www-form-urlencoded" }
     expect(response).to have_http_status(:method_not_allowed)
+
+    post "#{proxy_path}/static/recorder.js",
+         params: "{}",
+         headers: { "X-Http-Method-Override" => "GET" }
+    expect(response).to have_http_status(:method_not_allowed)
   end
 
   it "does not log form-encoded base64 analytics payloads to Rails.logger" do

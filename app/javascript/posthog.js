@@ -255,6 +255,7 @@ const TOKEN_PATH_PREFIXES = new Set([
 ])
 
 const REVOKED_STORAGE_KEY = 'hcb_posthog_revoked'
+const STATE_STORAGE_KEY = 'hcb_posthog_state'
 
 const seenQueryParams = new Set(BASE_PERSONAL_DATA_QUERY_PARAMS)
 const consumedCompletedActionIds = new Set()
@@ -286,6 +287,25 @@ function isRevokedFlagSet() {
     return window.sessionStorage?.getItem(REVOKED_STORAGE_KEY) === '1'
   } catch {
     return false
+  }
+}
+
+function broadcastStateToken(state) {
+  if (!state) return
+  try {
+    if (window.localStorage?.getItem(STATE_STORAGE_KEY) !== state) {
+      window.localStorage?.setItem(STATE_STORAGE_KEY, state)
+    }
+  } catch {
+    // Ignore storage access errors in restricted browsing contexts
+  }
+}
+
+function readBroadcastStateToken() {
+  try {
+    return window.localStorage?.getItem(STATE_STORAGE_KEY) ?? null
+  } catch {
+    return null
   }
 }
 
@@ -334,8 +354,11 @@ function isRouteTemplateParam(segment) {
 export function sanitizePath(rawPath) {
   if (typeof rawPath !== 'string' || !rawPath) return rawPath
 
-  if (/^\/rails\/active_storage\//i.test(rawPath)) {
-    return '/rails/active_storage/[redacted]'
+  if (/^\/(?:rails\/active_storage|storage)(?:\/|$)/i.test(rawPath)) {
+    const prefix = rawPath.toLowerCase().startsWith('/storage')
+      ? '/storage'
+      : '/rails/active_storage'
+    return `${prefix}/[redacted]`
   }
 
   // Redact nested invite/invitation/emburse_card slugs (may contain email/name/last4)
@@ -735,8 +758,13 @@ function stripCompletedActionFromMeta(root = document) {
   }
 }
 
-function teardownPosthog({ clearCache = true, markRevoked = false } = {}) {
+function teardownPosthog({
+  clearCache = true,
+  markRevoked = false,
+  broadcastState = null,
+} = {}) {
   if (markRevoked) setRevokedFlag(true)
+  if (broadcastState) broadcastStateToken(broadcastState)
   if (clearCache) clearTurboCache()
 
   currentPageContext = null
@@ -799,7 +827,11 @@ function handleTurboBeforeRender() {
     !nextConfig ||
     (activeStateToken !== null && nextState !== activeStateToken)
   ) {
-    teardownPosthog({ clearCache: true, markRevoked: !nextConfig })
+    teardownPosthog({
+      clearCache: true,
+      markRevoked: !nextConfig,
+      broadcastState: nextState || 'off',
+    })
   }
 }
 
@@ -808,17 +840,60 @@ function handleTurboBeforeCache() {
 }
 
 function handlePageShow(event) {
-  if (event.persisted && isRevokedFlagSet()) {
+  if (!event.persisted) return
+
+  const sharedState = readBroadcastStateToken()
+  const pageState = readStateToken()
+  if (
+    isRevokedFlagSet() ||
+    sharedState === 'off' ||
+    (sharedState && pageState && sharedState !== pageState)
+  ) {
     teardownPosthog({ clearCache: true, markRevoked: true })
   }
 }
 
+function handleStorageEvent(event) {
+  if (event.key !== STATE_STORAGE_KEY) return
+
+  const nextState = event.newValue
+  if (
+    nextState === 'off' ||
+    (activeStateToken !== null && nextState && nextState !== activeStateToken)
+  ) {
+    teardownPosthog({
+      clearCache: true,
+      markRevoked: nextState === 'off',
+    })
+  }
+}
+
 function handleTurboFetchResponse(event) {
+  const fetchResponse = event.detail?.fetchResponse
+  if (!fetchResponse) return
+
+  // Enforce server-authoritative consent/identity transitions before Turbo
+  // renders an incoming Turbo Frame, Turbo Stream, or Turbo Drive response.
+  const serverState = fetchResponse.response?.headers?.get(
+    'X-HCB-PostHog-State'
+  )
+  if (
+    serverState &&
+    (serverState === 'off' ||
+      (activeStateToken !== null && serverState !== activeStateToken))
+  ) {
+    teardownPosthog({
+      clearCache: true,
+      markRevoked: serverState === 'off',
+      broadcastState: serverState,
+    })
+    return
+  }
+
   if (!initialized || posthog.has_opted_out_capturing()) return
 
   const target = event.target
-  const fetchResponse = event.detail?.fetchResponse
-  if (!target || !fetchResponse) return
+  if (!target) return
 
   let via = null
   const extra = {}
@@ -847,11 +922,16 @@ function syncPosthog() {
   const stateToken = readStateToken()
 
   if (!config) {
-    teardownPosthog({ clearCache: true, markRevoked: true })
+    teardownPosthog({
+      clearCache: true,
+      markRevoked: true,
+      broadcastState: stateToken || 'off',
+    })
     return
   }
 
   setRevokedFlag(false)
+  if (stateToken) broadcastStateToken(stateToken)
   currentPageContext = config.page ?? null
   activeStateToken = stateToken
   syncPersonalDataParams()
@@ -958,6 +1038,7 @@ export function startPosthog() {
     handleTurboFetchResponse
   )
   window.addEventListener('pageshow', handlePageShow)
+  window.addEventListener('storage', handleStorageEvent)
 }
 
 export function captureEvent(name, properties = {}) {

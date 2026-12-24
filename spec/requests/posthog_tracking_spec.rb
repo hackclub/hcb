@@ -51,6 +51,7 @@ RSpec.describe "PostHog tracking config", type: :request do
 
     expect(posthog_state_meta["content"]).to eq("user:#{user.public_id}")
     expect(posthog_state_meta["data-turbo-track"]).to eq("reload")
+    expect(response.headers["X-HCB-PostHog-State"]).to eq("user:#{user.public_id}")
 
     expect(posthog_config).to eq(
       "apiKey"  => api_key,
@@ -134,6 +135,7 @@ RSpec.describe "PostHog tracking config", type: :request do
     expect(posthog_config).to be_nil
     expect(posthog_state_meta["content"]).to eq("off")
     expect(posthog_state_meta["data-turbo-track"]).to eq("reload")
+    expect(response.headers["X-HCB-PostHog-State"]).to eq("off")
   end
 
   it "does not render config on non-donation pages for logged-out visitors" do
@@ -152,6 +154,7 @@ RSpec.describe "PostHog tracking config", type: :request do
     expect(posthog_config).to be_nil
     expect(posthog_state_meta["content"]).to eq("off")
     expect(posthog_state_meta["data-turbo-track"]).to eq("reload")
+    expect(response.headers["X-HCB-PostHog-State"]).to eq("off")
   end
 
   it "renders config and X-HCB-Route in the admin layout for an opted-in admin and omits it when opted out" do

@@ -47,7 +47,7 @@ class PosthogProxyEndpoint
 
   def call(env)
     return empty_response(404) unless PosthogService.enabled?
-    return empty_response(405) if env["rack.methodoverride.original_method"].present?
+    return empty_response(405) if env["rack.methodoverride.original_method"].present? || env["HTTP_X_HTTP_METHOD_OVERRIDE"].present?
 
     request = ActionDispatch::Request.new(env)
     method = request.request_method
