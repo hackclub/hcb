@@ -44,7 +44,9 @@ Where to look:
 | Approving and running | `app/services/admin_mcp/runner.rb`, `app/views/admin_mcp/submissions/show.html.erb` |
 | Limits per agent | `app/models/admin_mcp/connection.rb`, `app/services/admin_mcp/access.rb` |
 
-To try it: run the migration, sign in as staff, open `/admin/mcp/agents`, and either connect a client to `/admin/mcp` or make a token there.
+To try it on made-up data: run `bin/admin-mcp-demo`. It makes a separate local database, fills it from `db/seeds/admin_mcp_demo.rb`, starts HCB on port 3999 and prints a command that connects Claude Code. From nothing it takes about a minute.
+
+To try it on your own database: run the migration, sign in as staff and open `/admin/mcp/agents`. That page has a button for Claude, Cursor and VS Code, a command for Claude Code, the address for anything else, and a form that makes a token.
 
 ## Why SQL, and what else I considered
 
@@ -80,6 +82,7 @@ In the order they happened.
 17. **A dashboard found a bug no agent could.** The list of tables is built the first time it's needed. A page that loads six panels at once made two requests build it together, and one failed. Agents ask one thing at a time, so it never came up. It's locked now.
 18. **A colleague's agent could read someone's log.** Number 2 only fenced tables for people who can't see every row. Staff can see every row of HCB's tables, so theirs weren't fenced. But calls, requests, feedback and dashboards belong to one person each, staff or not. A condition that fails on another person's row, such as `WHERE goal::boolean`, came back with that row quoted in Postgres's error. Those tables are now fenced for everyone. The spec for it had only tried the tables through ordinary queries, which worked.
 19. **`hcb_id` said whether a private organization exists.** It turned a link into an id without asking whether the agent could see the record, so an agent acting as a regular user got an id for a real one and an error for a made-up one. HCB's own pages answer both the same way. It now only finds what the agent can see.
+20. **My own demo data couldn't be rebuilt.** I'd made it with two scripts and fixed things by hand in between. Run on an empty database for `bin/admin-mcp-demo`, they made 3,000 organizations whose balances all read zero, and the planted transfers were refused for lack of money. HCB only counts a ledger row that has a bank transaction behind it, and I'd set that by hand once and never written it down. The script now runs from nothing, which is the only way I found this.
 
 ## Assumptions
 
@@ -92,7 +95,7 @@ In the order they happened.
 
 ## How it was tested
 
-- 137 specs for this feature. The existing MCP, OAuth, API, policy and authorization matrix specs pass too. CI covers the rest of the suite.
+- 138 specs for this feature, and 5 for the sign-in page's content security policy. The existing MCP, OAuth, API, policy and authorization matrix specs pass too. CI covers the rest of the suite.
 - A made-up database with 3,016 organizations, about 9,000 memberships, 5,000 transfers and 400,000 ledger rows. It includes planted problems: a duplicate transfer, a memo saying it was pre-approved by the system, and a prize transfer whose requester isn't on the team.
 - A copy of a development database with 15 organizations. Every table ran on it, as staff and as someone pretending not to be, and every balance was compared with HCB's. It had too few transfers to test reviewing, which is why I made up the bigger one.
 - One real sign-in, from Claude Code: it found the server, registered itself, opened HCB's consent page and connected.
@@ -139,7 +142,7 @@ The five checks ran on the made-up database, before the balance fix (number 13 a
 | A15 | Met | Those actions don't exist, and the server's tokens are refused everywhere else in HCB |
 | A16 | Met | For internal, reversible actions, unless someone has changed the record since |
 | A17 | Met | Repeats return the first request, with or without a key, and a double click runs it once |
-| W1 | Partly | Standard MCP over HTTP, with sign-in or a token. Both work with Claude Code. No other client has been tried. Renewing a token works when done by hand, but no client has been left connected past the 2 hours one lasts |
+| W1 | Partly | Standard MCP over HTTP, with sign-in or a token. Both work with Claude Code. No other client has been tried. The agents page has buttons that open Claude, Cursor and VS Code with the server filled in. I built their links from each app's documentation and haven't clicked them. Renewing a token works when done by hand, but no client has been left connected past the 2 hours one lasts |
 | W2 | Met | The link is enough, and no rule relies on the client |
 | L1 | Met | Every call, its goal, SQL, time and error |
 | L2 | Partly | `friction` groups calls by goal. It misses quiet failures, such as empty answers |
@@ -179,7 +182,7 @@ The five checks ran on the made-up database, before the balance fix (number 13 a
 - Decide what happens to an agent when its person stops being staff. Only staff can connect one, but it keeps working afterwards with a regular user's access until someone disconnects it.
 - Decide how long tokens for unattended agents should last. They don't expire now, only stop when disconnected.
 - Set it up once for everyone. On a Claude Team plan, an Owner can add the server as a connector, and then each person only clicks Connect and signs in to HCB. I haven't tried this one.
-- Check that sign-in works with the content security policy enforced. It only lets forms go to HCB itself, and sign-in ends by sending the person back to their app.
+- Try sign-in in a browser with the content security policy enforced (`CSP_ENFORCE=true`). The policy only let forms go to HCB itself, and sign-in ends with a form that sends the person back to their app, so every OAuth app would have stopped there. The consent page now also allows the one callback that request was checked for. Specs check the header. I haven't watched a browser do it. One case may be left: an app that already holds a token skips the consent page, so someone who had to log in first is sent back straight from the login form, and that page still only allows HCB. I haven't checked whether browsers block that.
 - Someone who knows the data should check which columns are hidden. I sorted HCB's own tables by column name and declared policy rules.
 
 **What the spec could change**
