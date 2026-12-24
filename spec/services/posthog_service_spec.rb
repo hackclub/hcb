@@ -141,12 +141,17 @@ RSpec.describe PosthogService do
       ENV["POSTHOG__KEY"] = "phc_test_key"
       ENV["POSTHOG_ENABLED"] = "true"
 
+      require "posthog"
+      expect(PostHog::Client).to receive(:new)
+        .with(hash_including(api_key: "phc_test_key", host: "https://us.i.posthog.com", test_mode: true))
+        .twice
+        .and_call_original
+
       first = described_class.client
       second = described_class.client
 
       expect(first).to be_a(PostHog::Client)
       expect(second).to equal(first)
-      expect(first.instance_variable_get(:@worker)).to be_a(PostHog::NoopWorker)
 
       expect(first).to receive(:shutdown).with(timeout: 5).and_call_original
       described_class.shutdown!

@@ -9,8 +9,15 @@ RSpec.describe "MCP PostHog analytics", type: :request do
   let(:user) { create(:user, full_name: "Ada Lovelace", email: "ada@example.com", sessions_reported: true) }
   let(:token) { create(:api_token, user:, scopes: "mcp") }
 
+  let(:recorded_events) { [] }
+
   before do
     create(:organizer_position, user:, event:)
+    require "posthog"
+    original_new = PostHog::Client.method(:new)
+    allow(PostHog::Client).to receive(:new) do |opts = {}|
+      original_new.call(opts.merge(before_send: ->(payload) { recorded_events << payload; payload }))
+    end
   end
 
   around do |example|
@@ -36,15 +43,7 @@ RSpec.describe "MCP PostHog analytics", type: :request do
   end
 
   def captured_events
-    client = PosthogService.client
-    return [] unless client
-
-    queue = client.instance_variable_get(:@queue)
-    events = []
-    events << queue.pop(true) until queue.empty?
-    events
-  rescue ThreadError
-    events
+    recorded_events.shift(recorded_events.length)
   end
 
   def create_transaction(amount_cents: -4250, memo: "Confidential Pizza Party")
@@ -243,7 +242,7 @@ RSpec.describe "MCP PostHog analytics", type: :request do
       expect(serialized).not_to include("hunter2")
     end
 
-    it "captures unhandled tool exceptions without leaking exception messages while still reporting to Rails.error" do
+    it "captures unhandled tool exceptions without leaking exception messages or source lines while still reporting to Rails.error" do
       allow(McpService::Tools::ListOrganizations).to receive(:call).and_raise(RuntimeError, "db password leaked")
       expect(Rails.error).to receive(:report).with(an_instance_of(RuntimeError), hash_including(:context))
 
@@ -252,8 +251,42 @@ RSpec.describe "MCP PostHog analytics", type: :request do
       events = captured_events
       expect(events.map { |e| e[:event] }).to eq(%w[$mcp_tool_call $exception])
       expect(events.to_json).not_to include("db password leaked")
-      expect(events.first[:properties]["$mcp_is_error"]).to be(true)
-      expect(events.first[:properties]["$mcp_error_message"]).to eq("Tool list_organizations returned an error")
+
+      tool_event, exception_event = events
+      expect(tool_event[:properties]["$mcp_is_error"]).to be(true)
+      expect(tool_event[:properties]["$mcp_error_message"]).to eq("Tool list_organizations returned an error")
+
+      exception_entries = exception_event[:properties]["$exception_list"]
+      expect(exception_entries).to be_present
+      expect(exception_entries.map { |entry| entry["value"] }).to all(eq("Tool list_organizations returned an error"))
+      frames = exception_entries.flat_map { |entry| entry.dig("stacktrace", "frames") || [] }
+      frames.each do |frame|
+        expect(frame.keys).not_to include("pre_context", "context_line", "post_context")
+      end
+    end
+
+    it "keeps user identities isolated across different users sharing the singleton PostHog client" do
+      other_user = create(:user, full_name: "Grace Hopper", email: "grace@example.com", sessions_reported: true)
+      other_token = create(:api_token, user: other_user, scopes: "mcp")
+
+      mcp("tools/call", { name: "list_organizations", arguments: { context: "Ada check" } }, token:)
+      mcp("tools/call", { name: "list_organizations", arguments: { context: "Grace check" } }, token: other_token)
+
+      events = captured_events
+      expect(events.map { |e| e[:distinct_id] }).to eq([user.public_id, other_user.public_id])
+      expect(events.map { |e| e[:properties].dig("$set", "email") }).to eq(["ada@example.com", "grace@example.com"])
+    end
+
+    it "reports a handled warning to Rails.error if PostHog::MCP.instrument falls back to NoopAnalytics" do
+      require "posthog/mcp"
+      allow(PostHog::MCP).to receive(:instrument).and_return(PostHog::MCP::NoopAnalytics.new)
+      expect(Rails.error).to receive(:report).with(
+        an_instance_of(RuntimeError),
+        hash_including(handled: true, severity: :warning, context: { mcp_server: "hcb" })
+      )
+
+      body = mcp("tools/call", { name: "list_organizations", arguments: {} })
+      expect(body.dig("result", "isError")).to be_falsey
     end
   end
 

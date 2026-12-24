@@ -87,7 +87,7 @@ module McpService
 
       require "posthog/mcp"
 
-      PostHog::MCP.instrument(
+      analytics = PostHog::MCP.instrument(
         server,
         client,
         identify: PosthogService.user_identity(user),
@@ -99,6 +99,17 @@ module McpService
         capture_responses: false,
         capture_error_messages: false
       )
+
+      if analytics.is_a?(PostHog::MCP::NoopAnalytics)
+        Rails.error.report(
+          RuntimeError.new("PostHog::MCP.instrument fell back to NoopAnalytics"),
+          handled: true,
+          severity: :warning,
+          context: { mcp_server: server.name }
+        )
+      end
+
+      analytics
     end
 
     def icons
