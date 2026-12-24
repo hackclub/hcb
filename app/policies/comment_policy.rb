@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class CommentPolicy < ApplicationPolicy
-  # Signed out, Pundit's Scope raised; this shows nothing instead.
+  # Signed-out visitors see no comments.
   relation_scope do |relation|
     if staff?(:read)
       relation.all
@@ -23,14 +23,14 @@ class CommentPolicy < ApplicationPolicy
   def update?
     return false if record.admin_only && !staff?(:read)
 
-    staff?(:write) || (teammember? && record.user == user) || (staff?(:read) && record.user == user)
+    staff?(:write) || (record.user == user && teammember?) || (staff?(:read) && record.user == user)
   end
 
   def edit? = update?
   def set_admin_only? = staff?(:read)
   def react? = show?
   def show? = staff?(:read) || (teammember? && !record.admin_only)
-  def destroy? = staff?(:write) || (teammember? && record.user == user) || (staff?(:read) && record.user == user)
+  def destroy? = staff?(:write) || (record.user == user && teammember?) || (staff?(:read) && record.user == user)
 
   # A member shut out of an organization for not enabling two-factor
   # authentication can't take part in its comments either.
@@ -38,12 +38,14 @@ class CommentPolicy < ApplicationPolicy
     return false unless users.include?(user)
 
     commentable = record.commentable
-    events = commentable.respond_to?(:events) ? commentable.events : [commentable.try(:event)].compact
+    events = commentable.respond_to?(:events) ? commentable.events : [Comment.activity_event_for(commentable)].compact
     events.none? { |event| event.two_factor_authentication_overdue_for?(user) }
   end
 
   # Everyone who can see the comment's thread.
   def users
+    return @users if defined?(@users)
+
     user_list = []
 
     if record.commentable.respond_to?(:events)
@@ -56,6 +58,11 @@ class CommentPolicy < ApplicationPolicy
       end
     elsif record.commentable.is_a?(Event)
       user_list = []
+    elsif record.commentable.is_a?(Ledger::Item)
+      # Same reach as an HcbCode: the item's event and its parent organizations
+      ledger = record.commentable.primary_ledger
+      event = ledger&.event || ledger&.card_grant&.event
+      user_list = event&.ancestor_users.to_a || []
     else
       user_list = record.commentable.event.users
     end
@@ -68,7 +75,7 @@ class CommentPolicy < ApplicationPolicy
       user_list += [record.commentable.author]
     end
 
-    user_list
+    @users = user_list
   end
 
 end

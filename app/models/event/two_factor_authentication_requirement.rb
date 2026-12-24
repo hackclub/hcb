@@ -70,8 +70,8 @@ class Event
     # Whether the user is out of time to enable two-factor authentication for
     # this organization, because it or an organization above it requires it
     # of them and the grace period has passed. Users in this state are shut
-    # out of the organization (see `OrganizerPosition.role_at_least?` and
-    # `SessionsHelper#organizer_signed_in?`) until they enable it.
+    # out of the organization (see `Authz::Membership.role_at_least?`) until
+    # they enable it.
     def two_factor_authentication_overdue_for?(user)
       return false if user.use_two_factor_authentication?
       return false if Event.ids_requiring_two_factor_authentication.empty?

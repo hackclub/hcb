@@ -22,6 +22,10 @@ class ApplicationController < ActionController::Base
   include SetGovernanceRequestContext
   include ThemeDetection
 
+  # Policies see the signed-in User::Session as user_session (`session` is
+  # Rails's cookie session). v4 controllers have none to pass.
+  authorize :user_session, through: :current_session
+
   protect_from_forgery
 
   # Ensure users are signed in. Create one-off exceptions to this on routes
@@ -55,7 +59,8 @@ class ApplicationController < ActionController::Base
 
   # Enable Rack::MiniProfiler for auditors
   before_action do
-    if current_user&.auditor?
+    # Not allowed_to?, which would keep this user for the rest of a request that signs someone in.
+    if Authz.for(current_user).allowed_to?(:use_mini_profiler?, :staff)
       Rack::MiniProfiler.authorize_request
     end
   end
@@ -122,7 +127,7 @@ class ApplicationController < ActionController::Base
 
   # Called by the audits1984 engine (mounted at /console) to authenticate auditors.
   def find_current_auditor
-    current_user if auditor_signed_in?
+    current_user if allowed_to?(:audit_console_sessions?, :staff)
   end
 
   def safe_per(default, max: 200)
@@ -196,7 +201,7 @@ class ApplicationController < ActionController::Base
     session_id = Current.session&.id
     ip_address = request.remote_ip
     user_agent = request.user_agent
-    referrer = request.referrer
+    referrer = request.parameter_filter.filter_param("referrer", request.referrer)
     unverified_user = Current.session&.unverified?
 
     Appsignal.add_tags(error_reference:, user_id:, session_id:, ip_address:, user_agent:, referrer:, unverified_user:)

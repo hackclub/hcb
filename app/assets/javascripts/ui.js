@@ -178,6 +178,9 @@ $(document).keydown(function (e) {
       if (trigger.classList.contains(cls)) container.classList.add(cls)
     })
 
+    if (trigger.classList.contains('tooltipped--multiline'))
+      container.classList.add('whitespace-pre-wrap')
+
     updateTooltipPosition(trigger)
 
     // Observe trigger for aria-label changes
@@ -202,12 +205,22 @@ $(document).keydown(function (e) {
     return trigger && !trigger.contains(relatedTarget) ? trigger : null
   }
 
+  document.addEventListener('focusin', ({ target }) => {
+    if (target.matches('.tooltipped--tappable')) showTooltip(target)
+  })
+  document.addEventListener('focusout', ({ target }) => {
+    if (target === activeTrigger) removeTooltips()
+  })
+  document.addEventListener('keydown', ({ key }) => {
+    if (key === 'Escape' && activeTrigger) removeTooltips()
+  })
   document.addEventListener('mouseover', event => {
     if (window.innerWidth < 768) return
     const trigger = crossed(event)
     if (trigger) showTooltip(trigger)
   })
   document.addEventListener('mouseout', event => {
+    if (window.innerWidth < 768) return
     if (crossed(event)) removeTooltips()
   })
   document.addEventListener(
@@ -219,14 +232,6 @@ $(document).keydown(function (e) {
     },
     { passive: true }
   )
-  // Keyboard users reach a tooltip by focusing the `.tooltipped` element
-  // itself (a link, or a focusable wrapper around a disabled button).
-  document.addEventListener('focusin', ({ target }) => {
-    if (target.matches?.('.tooltipped')) showTooltip(target)
-  })
-  document.addEventListener('focusout', ({ target }) => {
-    if (target.matches?.('.tooltipped')) removeTooltips()
-  })
   document.addEventListener('click', ({ target }) => {
     // Prevent tooltip removal when clicking on a tooltip trigger or the tooltip itself
     if (!target.closest?.('.tooltipped--tappable, #tooltip-container'))
@@ -514,9 +519,17 @@ $(document).on(
   'keydown',
   '[data-behavior~=ctrl_enter_submit]',
   function (event) {
-    if ((event.ctrlKey || event.metaKey) && event.key == 'Enter') {
-      $(this).closest('form').get(0).requestSubmit()
-    }
+    if (!(event.ctrlKey || event.metaKey) || event.key != 'Enter') return
+
+    const form = this.form || this.closest('form')
+    if (!form) return
+    event.preventDefault()
+
+    // Submit with the form's default button, as Enter in a text field does,
+    // so its data-turbo-confirm still asks and a disabled one still blocks
+    const submitter = [...form.elements].find(el => el.type === 'submit')
+    if (submitter?.disabled) return
+    form.requestSubmit(submitter)
   }
 )
 
@@ -578,7 +591,10 @@ $(document).on('wheel', 'input[type=number]', e => {
   e.target.blur()
 })
 
-if (navigator.setAppBadge) {
+if (
+  navigator.setAppBadge &&
+  window.matchMedia('(display-mode: standalone)').matches
+) {
   window.addEventListener('load', async () => {
     const response = await fetch('/my/tasks.json')
     if (!response.redirected) {

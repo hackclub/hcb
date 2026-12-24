@@ -31,7 +31,11 @@ class CommentsController < ApplicationController
 
   def edit
     @commentable = @comment.commentable
-    @event = @commentable.is_a?(Event) ? @commentable : @commentable.event
+    @event = case @commentable
+             when Event then @commentable
+             when Ledger::Item then @commentable.primary_ledger&.event
+             else @commentable.event
+             end
 
     authorize! @comment
   end
@@ -44,7 +48,7 @@ class CommentsController < ApplicationController
     authorize! @comment, to: :set_admin_only? if @comment.admin_only_changed?
 
     if @comment.save
-      flash[:success] = "Comment successfully updated"
+      flash[:success] = "Comment updated"
       # @commentable is not guaranteed to have a #show,
       # but all commentables effectively have a #show
       # because that's the only place comments show up as a list.
@@ -67,17 +71,20 @@ class CommentsController < ApplicationController
             "comments",
             partial: "comments/list",
             locals: {
-              comments: commentable.comments,
-              show_blankslate: commentable.comments.empty?
+              comments: commentable.all_comments,
+              show_blankslate: commentable.all_comments.empty?
             }
           )
         ]
 
         # Update the comment count on the item's ledger row, if it's behind the
-        # popover. A ledger item's comments are still stored on its HCB code;
-        # ones shared with the other side of a transfer aren't, and don't
-        # refresh the item's count yet, so there's nothing to stream for them.
-        ledger_item = commentable.ledger_item if commentable.is_a?(HcbCode)
+        # popover. Comments shared with the other side of a transfer live on the
+        # transfer and don't refresh the item's count yet, so there's nothing
+        # to stream for them.
+        ledger_item = case commentable
+                      when Ledger::Item then commentable
+                      when HcbCode then commentable.ledger_item
+                      end
         if ledger_item.present?
           streams << turbo_stream.replace([ledger_item, :badges], partial: "ledger/items/badges", locals: { item: ledger_item })
         end
@@ -113,6 +120,9 @@ class CommentsController < ApplicationController
 
     klass = COMMENTABLE_TYPE_MAP[resource.singularize.classify]
     @commentable = klass.find(id)
+
+    # A transaction's comments live on its ledger item (#14105)
+    @commentable = @commentable.ledger_item || @commentable if @commentable.is_a?(HcbCode)
 
     # On a transfer between two organizations, the form can share the comment
     # with the other side, which puts it on the transfer itself.

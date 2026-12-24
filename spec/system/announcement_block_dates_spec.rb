@@ -3,11 +3,14 @@
 require "rails_helper"
 
 RSpec.describe "Announcement block dates", type: :system do
-  let(:user) { create(:user) }
-  let(:event) { create(:event) }
+  let_it_be(:user) { create(:user) }
+  let_it_be(:event) { create(:event) }
+
+  before_all do
+    create(:organizer_position_invite, :accepted, event:, user:, role: :manager)
+  end
 
   before do
-    create(:organizer_position_invite, :accepted, event:, user:, role: :manager)
     sign_in(user)
   end
 

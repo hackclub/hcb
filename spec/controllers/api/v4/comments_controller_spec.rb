@@ -8,13 +8,13 @@ RSpec.describe Api::V4::CommentsController do
   describe "#index" do
     render_views
 
-    let(:hcb_code) { create(:hcb_code) }
+    let_it_be(:hcb_code) { create(:hcb_code) }
     let!(:comment)       { create(:comment, commentable: hcb_code) }
-    let!(:admin_comment) { create(:comment, commentable: hcb_code, admin_only: true) }
+    let_it_be(:admin_comment) { create(:comment, commentable: hcb_code, admin_only: true) }
 
     def get_index(viewer:, scopes:)
       token = create(:api_token, user: viewer, scopes:)
-      request.headers["Authorization"] = "Bearer #{token.token}"
+      request.headers["Authorization"] = "Bearer #{token.plaintext_token}"
       get(:index, params: { transaction_id: hcb_code.public_id }, as: :json)
     end
 
@@ -49,13 +49,22 @@ RSpec.describe Api::V4::CommentsController do
       expect(response).to have_http_status(:ok)
     end
 
+    it "lists the ledger item's comments when the transaction has one" do
+      hcb_code.update!(ledger_item: create(:ledger_item))
+      item_comment = create(:comment, commentable: hcb_code.ledger_item)
+
+      get_index(viewer: create(:user, access_level: :admin), scopes: "admin:comments:read")
+
+      expect(response.parsed_body.map { |c| c["id"] }).to contain_exactly(item_comment.public_id)
+    end
+
     it "hides admin-only comments from a member of the organization" do
       event = create(:event)
       member = create(:user)
       create(:organizer_position, user: member, event:)
       member_hcb_code = create(:canonical_pending_transaction, event:).local_hcb_code
-      visible = create(:comment, commentable: member_hcb_code)
-      create(:comment, commentable: member_hcb_code, admin_only: true)
+      visible = create(:comment, commentable: member_hcb_code.ledger_item)
+      create(:comment, commentable: member_hcb_code.ledger_item, admin_only: true)
 
       request.headers["Authorization"] = "Bearer #{create(:api_token, user: member).token}"
       get(:index, params: { transaction_id: member_hcb_code.public_id }, as: :json)
@@ -66,11 +75,11 @@ RSpec.describe Api::V4::CommentsController do
   end
 
   describe "#create" do
-    let(:hcb_code) { create(:hcb_code) }
+    let_it_be(:hcb_code) { create(:hcb_code) }
 
     def post_admin_comment(viewer:, scopes:)
       token = create(:api_token, user: viewer, scopes:)
-      request.headers["Authorization"] = "Bearer #{token.token}"
+      request.headers["Authorization"] = "Bearer #{token.plaintext_token}"
       post(:create, params: { transaction_id: hcb_code.public_id, content: "hi", admin_only: true }, as: :json)
     end
 
@@ -93,19 +102,29 @@ RSpec.describe Api::V4::CommentsController do
 
       expect(response).to have_http_status(:created)
     end
+
+    it "puts the comment on the transaction's ledger item when it has one" do
+      hcb_code.update!(ledger_item: create(:ledger_item))
+
+      post_admin_comment(viewer: create(:user, access_level: :admin), scopes: "admin:read admin:write")
+
+      expect(response).to have_http_status(:created)
+      expect(hcb_code.ledger_item.comments.sole).to be_admin_only
+      expect(hcb_code.comments).to be_empty
+    end
   end
 
   describe "#destroy" do
-    let(:event) { create(:event) }
-    let(:hcb_code) { create(:canonical_pending_transaction, event:).local_hcb_code }
-    let(:author) { create(:user) }
+    let_it_be(:event) { create(:event) }
+    let_it_be(:hcb_code) { create(:canonical_pending_transaction, event:).local_hcb_code }
+    let_it_be(:author) { create(:user) }
     let!(:comment) { create(:comment, commentable: hcb_code, user: author) }
 
     before { create(:organizer_position, user: author, event:) }
 
     def delete_comment(viewer:, scopes: "")
       token = create(:api_token, user: viewer, scopes:)
-      request.headers["Authorization"] = "Bearer #{token.token}"
+      request.headers["Authorization"] = "Bearer #{token.plaintext_token}"
       delete(:destroy, params: { id: comment.public_id }, as: :json)
     end
 
@@ -144,13 +163,13 @@ RSpec.describe Api::V4::CommentsController do
   describe "#update", versioning: true do
     render_views
 
-    let(:event) { create(:event) }
-    let(:hcb_code) { create(:disbursement, source_event: event).outgoing_disbursement.local_hcb_code }
+    let_it_be(:event) { create(:event) }
+    let_it_be(:hcb_code) { create(:disbursement, source_event: event).outgoing_disbursement.local_hcb_code }
     let(:comment) { create(:comment, commentable: hcb_code, user:, content: "Original content", admin_only: false) }
 
     def authenticate_as(user, scopes: nil)
       token = create(:api_token, user:, scopes:)
-      request.headers["Authorization"] = "Bearer #{token.token}"
+      request.headers["Authorization"] = "Bearer #{token.plaintext_token}"
     end
 
     def update_comment(params)
@@ -158,7 +177,7 @@ RSpec.describe Api::V4::CommentsController do
     end
 
     context "as an admin with admin:comments:read and admin:comments:write" do
-      let(:user) { create(:user, access_level: :admin) }
+      let_it_be(:user) { create(:user, access_level: :admin) }
 
       before { authenticate_as(user, scopes: "admin:comments:read admin:comments:write") }
 
@@ -247,10 +266,13 @@ RSpec.describe Api::V4::CommentsController do
     end
 
     context "as an organizer who is not an auditor" do
-      let(:user) { create(:user) }
+      let_it_be(:user) { create(:user) }
+
+      before_all do
+        create(:organizer_position, user:, event:)
+      end
 
       before do
-        create(:organizer_position, user:, event:)
         authenticate_as(user)
       end
 
@@ -312,7 +334,7 @@ RSpec.describe Api::V4::CommentsController do
     end
 
     context "as an auditor whose token only carries admin:read" do
-      let(:user) { create(:user, :make_auditor) }
+      let_it_be(:user) { create(:user, :make_auditor) }
 
       before { authenticate_as(user, scopes: "admin:read") }
 
@@ -331,10 +353,13 @@ RSpec.describe Api::V4::CommentsController do
     end
 
     context "when a file is passed" do
-      let(:user) { create(:user) }
+      let_it_be(:user) { create(:user) }
+
+      before_all do
+        create(:organizer_position, user:, event:)
+      end
 
       before do
-        create(:organizer_position, user:, event:)
         authenticate_as(user)
       end
 
@@ -352,7 +377,7 @@ RSpec.describe Api::V4::CommentsController do
     end
 
     context "when the comment belongs to someone else" do
-      let(:user) { create(:user) }
+      let_it_be(:user) { create(:user) }
 
       before do
         create(:organizer_position, user:, event:)

@@ -11,16 +11,19 @@ class InvoicePolicy < ApplicationPolicy
     event = ::Event.find(event_ids.first)
     return false unless event.plan.invoices_enabled?
     return false if same_event && event.unapproved?
-    return true if event.is_public?
 
     same_event && reader?(event)
   end
 
-  def new? = !unapproved? && (is_public? || reader?(record&.sponsor&.event))
+  # Not public on transparent orgs: the form lists every sponsor's email and
+  # address.
+  def new? = !unapproved? && (staff?(:read) || reader?(record&.sponsor&.event))
   def create? = !record.unapproved? && record.plan.invoices_enabled? && member?(record)
 
   def show? = is_public? || auditor_or_reader?
   def hosted? = auditor_or_reader?
+  # The last four digits of the card the sponsor paid with.
+  alias_rule :view_card_number?, to: :auditor_or_reader?
   def show_in_v4? = auditor_or_reader?
 
   def archive? = admin_or_manager?
@@ -28,8 +31,13 @@ class InvoicePolicy < ApplicationPolicy
 
   def refund? = staff?(:write)
 
-  def auditor_or_reader? = staff?(:read) || reader?
-  def admin_or_manager? = staff?(:write) || manager?
+  # The org's managers are emailed about invoices sent by anyone who isn't
+  # one. Asked as the invoice's creator.
+  alias_rule :send_without_notifying_managers?, to: :admin_or_manager?
+
+  # The sponsor's email and address, the card expiry, and the attachment
+  # given when the invoice was marked as paid.
+  alias_rule :view_sponsor_details?, to: :auditor_or_reader?
 
   private
 

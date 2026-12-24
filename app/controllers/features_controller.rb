@@ -20,7 +20,7 @@ class FeaturesController < ApplicationController
         @actor.notify_two_factor_authentication_required(whodunnit: current_user)
         flash[:success] = "Two-factor authentication is now required for #{@actor.name}. We've emailed your team; members without it have #{Event::TwoFactorAuthenticationRequirement::GRACE_PERIOD.in_days.to_i} days to enable it."
       end
-    elsif FEATURES.key?(@feature.to_sym) || admin_signed_in?
+    elsif FEATURES.key?(@feature.to_sym) || allowed_to?(:toggle_any_feature_flag?, :staff)
       Flipper.enable_actor(@feature, @actor)
       confetti!(emojis: FEATURES[@feature.to_sym])
       flash[:success] = "You've opted into this beta; let us know if you have any feedback."
@@ -40,7 +40,7 @@ class FeaturesController < ApplicationController
       Flipper.disable_actor(@feature, @actor)
       @actor.create_activity(key: "event.two_factor_authentication_unrequired", owner: current_user, event_id: @actor.id)
       flash[:success] = "Two-factor authentication is no longer required for #{@actor.name}."
-    elsif FEATURES.key?(@feature.to_sym) || admin_signed_in?
+    elsif FEATURES.key?(@feature.to_sym) || allowed_to?(:toggle_any_feature_flag?, :staff)
       Flipper.disable_actor(@feature, @actor)
       flash[:success] = "You've opted out of this beta; please let us know if you had any feedback."
     else

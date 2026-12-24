@@ -89,6 +89,15 @@ RSpec.describe "Authorization matrix: v4 API", type: :request do
       end
     end
 
+    describe "GET /organizations/:id/invoices" do
+      before { allow_any_instance_of(Sponsor).to receive(:create_stripe_customer).and_return(true) }
+
+      role_matrix(interface: :v4, allowed: org_members, org: transparent) do |user, event|
+        create(:invoice, sponsor: create(:sponsor, event:))
+        get api_v4_invoices_path(event_id: event.public_id), headers: authz_v4_headers(user)
+      end
+    end
+
     describe "GET /organizations/:id/sub_organizations" do
       role_matrix(interface: :v4, allowed: org_members,
                   org: -> { authz_org(transparent: true).tap { create(:event, parent: it, is_public: true) } },
@@ -135,7 +144,7 @@ RSpec.describe "Authorization matrix: v4 API", type: :request do
       token = create(:api_token, user: authz_user(:manager, event), scopes: "read write")
       token.revoke
 
-      get api_v4_event_path(event), headers: { "Authorization" => "Bearer #{token.token}" }
+      get api_v4_event_path(event), headers: { "Authorization" => "Bearer #{token.plaintext_token}" }
 
       expect(response).to have_http_status(:unauthorized)
     end

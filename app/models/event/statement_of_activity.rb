@@ -11,6 +11,7 @@ class Event
 
     INTERNAL_TRANSFER_SLUG = "internal-transfer"
     DISBURSEMENT_HCB_CODE_REGEX = /\AHCB-(?:500|550)-(\d+)\z/
+    MAX_XLSX_LINKS = 65_530 # Excel's limit per worksheet
 
     attr_reader(:event, :event_group, :include_descendants)
 
@@ -108,13 +109,32 @@ class Event
 
       worksheet = workbook.add_worksheet("Statement of Activity")
       subject_name = @event_group&.name || @event.name
-      worksheet.write("A1", "#{subject_name}'s Statement of Activity", bold)
+      # write_string keeps user-provided values (e.g. a memo starting with "=")
+      # from being interpreted as formulas or links.
+      worksheet.write_string("A1", "#{subject_name}'s Statement of Activity", bold)
 
       worksheet.set_column("A:A", 40) # Set first column width to 40
 
       current_row = 2
-      write_row = ->(*column_values, level: nil, format: nil) do
-        worksheet.write_row(current_row, 0, column_values, format)
+      link_count = 0
+      write_row = ->(*column_values, url: nil, level: nil, format: nil) do
+        column_values.each_with_index do |value, column|
+          if value.is_a?(Numeric)
+            worksheet.write_number(current_row, column, value, format)
+          else
+            worksheet.write_string(current_row, column, value, format)
+          end
+        end
+
+        if url
+          link_count += 1
+          # write_url raises past the limit, so any further URLs are plain text
+          if link_count <= MAX_XLSX_LINKS
+            worksheet.write_url(current_row, column_values.size, url)
+          else
+            worksheet.write_string(current_row, column_values.size, url)
+          end
+        end
 
         if level
           # Syntax: set_row(row, height, format, hidden, level, collapsed)
@@ -148,11 +168,11 @@ class Event
         transactions.each do |transaction|
           memo = transaction.memo
           amount_cents = transaction.amount_cents / 100.0
-          url = Rails.application.routes.url_helpers.url_for(transaction.local_hcb_code.hashid)
+          url = Rails.application.routes.url_helpers.hcb_code_url(transaction.local_hcb_code)
           if @event_group.present?
-            write_row.call(memo, amount_cents, transaction.event.name, url, level: 1)
+            write_row.call(memo, amount_cents, transaction.event.name, url:, level: 1)
           else
-            write_row.call(memo, amount_cents, url, level: 1)
+            write_row.call(memo, amount_cents, url:, level: 1)
           end
         end
 
