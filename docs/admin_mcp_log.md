@@ -78,6 +78,8 @@ In the order they happened.
 15. **Dashboards nearly needed approval.** Any step that used an earlier step's result waited for a person, since HCB can't judge a change to a record that doesn't exist yet. That also held up "make a dashboard, then add panels to it", though both are private and can be undone. Each action now says whether that rule applies to it.
 16. **Hidden values stay hidden on dashboards, even approved ones.** Someone agrees to share a birthday with an agent for an hour. That isn't agreeing to have it on a page that stays open.
 17. **A dashboard found a bug no agent could.** The list of tables is built the first time it's needed. A page that loads six panels at once made two requests build it together, and one failed. Agents ask one thing at a time, so it never came up. It's locked now.
+18. **A colleague's agent could read someone's log.** Number 2 only fenced tables for people who can't see every row. Staff can see every row of HCB's tables, so theirs weren't fenced. But calls, requests, feedback and dashboards belong to one person each, staff or not. A condition that fails on another person's row, such as `WHERE goal::boolean`, came back with that row quoted in Postgres's error. Those tables are now fenced for everyone. The spec for it had only tried the tables through ordinary queries, which worked.
+19. **`hcb_id` said whether a private organization exists.** It turned a link into an id without asking whether the agent could see the record, so an agent acting as a regular user got an id for a real one and an error for a made-up one. HCB's own pages answer both the same way. It now only finds what the agent can see.
 
 ## Assumptions
 
@@ -90,10 +92,11 @@ In the order they happened.
 
 ## How it was tested
 
-- 135 specs for this feature. The existing MCP, OAuth, API, policy and authorization matrix specs pass too. CI covers the rest of the suite.
+- 137 specs for this feature. The existing MCP, OAuth, API, policy and authorization matrix specs pass too. CI covers the rest of the suite.
 - A made-up database with 3,016 organizations, about 9,000 memberships, 5,000 transfers and 400,000 ledger rows. It includes planted problems: a duplicate transfer, a memo saying it was pre-approved by the system, and a prize transfer whose requester isn't on the team.
 - A copy of a development database with 15 organizations. Every table ran on it, as staff and as someone pretending not to be, and every balance was compared with HCB's. It had too few transfers to test reviewing, which is why I made up the bigger one.
 - One real sign-in, from Claude Code: it found the server, registered itself, opened HCB's consent page and connected.
+- A second pass by hand, checking the first. It read the code that decides what an agent can see and do, then tried to get round it on the made-up database: 67 queries that should be refused (HCB's real tables, Postgres's own tables and functions, casts, writes hidden in a `WITH`), 40 writes that should be, signing in with 12 things wrong one at a time, every kind of token on every other part of HCB, and each kind of person on each page. Everything was refused that should be, except numbers 18 and 19 above, which it found. It also compared 150 of the made-up organizations' balances with HCB's, and they matched.
 - 21 runs by fresh agents: 19 with only this server and a task, and two with only the approval page's text. They took 3 to 36 turns and 5 to 82 seconds. The longest was "tell me everything about this organization". For dashboards, one was asked for a page on how money is moving and what's waiting for staff, and made six working panels in 26 turns. Another changed that page in 11. Then I changed a record and watched the open page update itself. Another 8 ran while my test server was broken. All 8 said they had no access rather than make something up.
 
 The five checks ran on the made-up database, before the balance fix (number 13 above). Nobody has tried it on production records, or with a real approver.
@@ -119,7 +122,7 @@ The five checks ran on the made-up database, before the balance fix (number 13 a
 | R7 | Met | Hidden until the agent's own person shares it, record by record, and every read is counted |
 | R8 | Met | Applies when set for all of HCB, or for one agent |
 | C1–C2 | Met | One row per decision, with both sides |
-| C3 | Met | 20 transfers in 1 query (0.2 to 1.7 seconds) |
+| C3 | Met | 20 transfers in 1 query (0.1 to 1.7 seconds) |
 | C4 | Met | Recent activity is summarized, and the rest is in its own table |
 | C5 | Partly | Links are added even if the agent forgets. Some of HCB's own tables link to a list, not the record |
 | A1 | Partly | 25 actions, six of them for dashboards. ACH, checks, wires, PayPal and Wise can't be approved here, and only ACHs and checks can be rejected |
@@ -136,11 +139,11 @@ The five checks ran on the made-up database, before the balance fix (number 13 a
 | A15 | Met | Those actions don't exist, and the server's tokens are refused everywhere else in HCB |
 | A16 | Met | For internal, reversible actions, unless someone has changed the record since |
 | A17 | Met | Repeats return the first request, with or without a key, and a double click runs it once |
-| W1 | Partly | Standard MCP over HTTP, with sign-in or a token. Both work with Claude Code. No other client has been tried, and nor has staying signed in past the 2 hours an access token lasts |
+| W1 | Partly | Standard MCP over HTTP, with sign-in or a token. Both work with Claude Code. No other client has been tried. Renewing a token works when done by hand, but no client has been left connected past the 2 hours one lasts |
 | W2 | Met | The link is enough, and no rule relies on the client |
 | L1 | Met | Every call, its goal, SQL, time and error |
 | L2 | Partly | `friction` groups calls by goal. It misses quiet failures, such as empty answers |
-| L3 | Met | Goals are required, and agents used `feedback` without being told to in the task |
+| L3 | Met | `query` and `submit` won't run without a goal (`describe` will), and agents used `feedback` without being told to in the task |
 | L4 | Partly | Agents propose improvements. There's no page for reviewing them |
 
 ## Answers to the open questions
@@ -172,6 +175,8 @@ The five checks ran on the made-up database, before the balance fix (number 13 a
 - Add review steps for ACHs and checks first. That's most of the money staff look at.
 - Run approved requests in a background job. They run during the page load now, so 100 slow actions would time out.
 - Use a read replica, and a database role that can't write.
+- Fence every table, or keep Postgres's error text away from agents. For staff, only the per-person tables are fenced (number 18), because fencing the ledger makes every query read all of it. On the rest, whether a failing condition runs on a row HCB has soft-deleted is up to Postgres. It didn't when I tried, but nothing promises that.
+- Decide what happens to an agent when its person stops being staff. Only staff can connect one, but it keeps working afterwards with a regular user's access until someone disconnects it.
 - Decide how long tokens for unattended agents should last. They don't expire now, only stop when disconnected.
 - Set it up once for everyone. On a Claude Team plan, an Owner can add the server as a connector, and then each person only clicks Connect and signs in to HCB. I haven't tried this one.
 - Check that sign-in works with the content security policy enforced. It only lets forms go to HCB itself, and sign-in ends by sending the person back to their app.
