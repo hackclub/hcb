@@ -47,7 +47,11 @@
   <% content_for :footer do %>
     <div class="flex justify-between items-center w-full">
       <%= link_to "Cancel", @application.persisted? ? project_info_application_path(@application) : new_application_path, class: "btn" %>
-      <button class="btn bg-blue" form="review-project"><%= @sign_in_url ? "Sign in to save" : "Save and continue" %></button>
+      <% if @sign_in_url.present? %>
+        <button class="btn bg-blue" form="review-project" formnovalidate>Sign in to save</button>
+      <% else %>
+        <button class="btn bg-blue" form="review-project">Save and continue</button>
+      <% end %>
     </div>
   <% end %>
   <% if @sign_in_url %>

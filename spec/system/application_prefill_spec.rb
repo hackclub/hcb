@@ -21,14 +21,11 @@ RSpec.describe "Continuing an application from an agent link", type: :system do
       })
     JS
     visit new_application_path
-    click_button "Draft with AI"
-    prompt = find("textarea[aria-label='Application prompt']").value
-    expect(prompt).to include(apply_llms_path, "clickable link")
-    expect(prompt).not_to include("draft=")
+    expect(page).to have_no_button("Draft with AI")
 
-    visit "#{prefill_applications_path}#teen_led=true&name=Robots+%26+Friends&description=Free+workshops&political_description=Lobbying"
-    expect(page).to have_field("Project name", with: "Robots & Friends")
-    expect(page).to have_field("Tell us about your project", with: "Free workshops")
+    visit "#{prefill_applications_path}#teen_led=false&name=Community+Science&description=Free+workshops&political_description=Lobbying"
+    expect(page).to have_field("Project name", with: "Community Science")
+    expect(page).to have_field("Describe your mission's charitable purpose", with: "Free workshops")
     expect(page).to have_no_field("Email address")
     expect(page.current_url).not_to include("Robots")
     expect(User.find_by(email: "applicant@example.org")).to be_nil
@@ -47,27 +44,13 @@ RSpec.describe "Continuing an application from an agent link", type: :system do
 
     expect(page).to have_text("Tell us about yourself.")
     expect(evaluate_script("Object.keys(sessionStorage).filter(key => key.startsWith('hcb-application:'))")).to be_empty
-    expect(applicant.applications.reload.sole).to have_attributes(name: "Robotics Club", teen_led: true, aasm_state: "draft",
+    expect(applicant.applications.reload.sole).to have_attributes(name: "Robotics Club", teen_led: false, aasm_state: "draft",
                                                                   description: "Free workshops", political_description: nil, previously_applied: true, ai_assisted: true)
   end
 
-  it "asks for a missing age group and keeps the answers from an older query-string link" do
-    sign_in(user)
-    visit prefill_applications_path(name: "Community lab", description: "Weekend science", email: "ignored@example.org")
-    expect(page).to have_text("How old are you?")
-    choose "18 or under", allow_label_click: true
-    click_button "Review answers"
-    expect(page).to have_field("Project name", with: "Community lab")
-    expect(page).to have_field("Tell us about your project", with: "Weekend science")
-    expect(URI(page.current_url).query).to be_nil
-  end
-
-  it "lets applicants correct their age group without saving the suggested answers" do
-    open_link(teen_led: true, name: "Community lab")
-    click_button "Change age group"
-    expect(page).to have_field("Annual budget")
-    expect(page).to have_field("Project name", with: "Community lab")
-    expect(Event::Application.count).to eq(0)
+  it "rejects links that are not for adult applicants" do
+    visit "#{prefill_applications_path}#teen_led=true&name=Robotics"
+    expect(page).to have_text("ActionController::BadRequest")
   end
 
   it "previews the agent's edits without saving them and continues the same draft" do
@@ -76,7 +59,7 @@ RSpec.describe "Continuing an application from an agent link", type: :system do
     description = (["We run free science workshops for students."] * 8).join(" ")
     open_link(draft: application.to_param, description:, website_url: "https://example.org/?a=1&b=2",
               planning_duration: "4 months", team_size: 5, annual_budget: "65000", committed_amount: "4500.25",
-              funding_source: "Community Fund", teen_led: true, full_name: "Ignored", address_city: "Ignored")
+              funding_source: "Community Fund", teen_led: false, full_name: "Ignored", address_city: "Ignored")
 
     expect(page).to have_field("Project name", with: application.name)
     expect(page).to have_field("website_url_field", with: "https://example.org/?a=1&b=2")
@@ -94,7 +77,7 @@ RSpec.describe "Continuing an application from an agent link", type: :system do
   end
 
   it "requires sign-in before loading a saved draft" do
-    draft = create(:event_application, user:, name: "Private project", description: "Original", teen_led: true)
+    draft = create(:event_application, user:, name: "Private project", description: "Original", teen_led: false)
     visit "#{prefill_applications_path}#draft=#{draft.to_param}&description=Updated"
     expect(page).to have_field("Email address")
     expect(page).to have_no_text("Private project")
@@ -102,13 +85,13 @@ RSpec.describe "Continuing an application from an agent link", type: :system do
     sign_in(user)
     visit resume_path
     expect(page).to have_field("Project name", with: "Private project")
-    expect(page).to have_field("Tell us about your project", with: "Updated")
+    expect(page).to have_field("Describe your mission's charitable purpose", with: "Updated")
     expect(draft.reload).to have_attributes(description: "Original", ai_assisted: false)
   end
 
   it "never saves answers from a link pretending to resume a sign-in" do
     sign_in(user)
-    visit "#{prefill_applications_path}?resume=missing#name=Example&teen_led=true"
+    visit "#{prefill_applications_path}?resume=missing#name=Example&teen_led=false"
     expect(page).to have_text("We couldn’t open")
     expect(user.applications).to be_empty
   end

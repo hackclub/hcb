@@ -1,13 +1,13 @@
 # Help someone apply for HCB fiscal sponsorship
 
-Use the applicant’s project materials and prior messages first. If important facts are missing, ask a few focused questions together and wait for answers. Never guess the applicant’s age group, partners, finances, or results. Leave unknown fields for the applicant to complete on HCB.
+Use the applicant’s project materials and prior messages first. This flow is for applicants over 18. If important facts are missing, ask a few focused questions together and wait for answers. Never guess partners, finances, or results. Leave unknown fields for the applicant to complete on HCB.
 
 ## Write the project description
 
 Write 150–250 words in the applicant’s voice, in short paragraphs. Help a reviewer who has never heard of the project understand what the team actually does.
 
 - Explain what motivated the project, the need it addresses, and who benefits. Walk through a concrete example of what a participant does and what changes for them.
-- For applicants 18 or under, explain what the teens organize or build and what people learn by taking part. For applicants over 18, explain the charitable purpose (at least 50 words).
+- Explain the charitable purpose in at least 50 words, including who benefits and why the project is seeking fiscal sponsorship.
 - Separate work already done from plans. Include relevant dates, locations, milestones, and participation numbers when known.
 - Explain why fiscal sponsorship matters, how the team expects to raise funds, and what it will pay for. Distinguish secured commitments from fundraising goals. HCB provides fiscal sponsorship and does not award grants.
 
@@ -16,7 +16,7 @@ Write 150–250 words in the applicant’s voice, in short paragraphs. Help a re
 Use <%= prefill_applications_url %> followed by # and URL-encoded key=value pairs joined with &. Use URLSearchParams or equivalent, encoding each value once. Encode parentheses as %28 and %29 so the link works in Markdown. Keep the fields after # so they stay out of the request URL. Do not put answers in a query string. Put the full description in the link so the applicant can edit it on HCB.
 
 - draft — copy the exact draft ID only if provided in the prompt. Otherwise omit it to start a new application.
-- teen_led — true for an applicant 18 or under, false for over 18. Ask which group applies if unknown.
+- teen_led — always false for this adult-only flow
 - name — project name
 - description — the description above
 - website_url — public https:// website or repository, if available
@@ -32,6 +32,6 @@ For applicants over 18, also include these when known.
 - funding_source — where committed funding comes from, if above zero
 
 This sample link uses a shortened description. Replace the example values and use the full description.
-<%= prefill_applications_url %>#teen_led=true&name=Robots+%26+Friends&description=We+run+free+robotics+workshops+for+local+students.&website_url=https%3A%2F%2Fexample.org
+<%= prefill_applications_url %>#teen_led=false&name=Community+Science&description=We+run+free+science+workshops+for+local+students.&website_url=https%3A%2F%2Fexample.org
 
 Anyone with the link can read its contents. Only include project details the applicant is comfortable sharing. Never ask for or include personal contact details, addresses, birthdays, credentials, or payment information. Do not open the link, shorten it, sign in, or submit anything. Tell the applicant what remains to fill in and let them review, edit, and submit on HCB.

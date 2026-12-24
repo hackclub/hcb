@@ -88,16 +88,8 @@ RSpec.describe "Application project info page", type: :system do
 
     before { visit project_info_application_path(application) }
 
-    it "selects the teen-led prompt for manual copying if clipboard access is blocked" do
-      execute_script("navigator.clipboard.writeText = () => Promise.reject(new Error('Blocked'))")
-      click_button "Draft with AI"
-      prompt = find("textarea[aria-label='Application prompt']")
-      expect(prompt.value).to include("18 or under", "draft=#{application.to_param}")
-
-      click_button "Copy prompt"
-      expect(page).to have_text("Copy the selected prompt manually")
-      expect(prompt.evaluate_script("this.value.slice(this.selectionStart, this.selectionEnd)")).to eq(prompt.value)
-      expect(page).to have_no_button("Copied!")
+    it "does not offer the AI prompt" do
+      expect(page).to have_no_button("Draft with AI")
     end
 
     it "doesn't count the description's words" do

@@ -32,7 +32,7 @@
       <% unless application.teen_led? %>
         <p class="muted m-0"><%= word_count_hint %></p>
       <% end %>
-      <%= render("event/applications/agent_prompt", application:) if show_prompt %>
+      <%= render("event/applications/agent_prompt", application:) if show_prompt && !application.teen_led? %>
     </div>
   </div>
 

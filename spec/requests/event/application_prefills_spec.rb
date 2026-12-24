@@ -9,15 +9,15 @@ RSpec.describe "Application prefills", type: :request do
     expect(response).to have_http_status(:ok)
     expect(response.headers["X-Robots-Tag"]).to be_nil
     expect(response.media_type).to eq("text/plain")
-    expect(response.body).to include("150–250 words", "charitable purpose", "#{prefill_applications_url}#teen_led=true")
+    expect(response.body).to include("150–250 words", "charitable purpose", "#{prefill_applications_url}#teen_led=false")
   end
 
   it "allows a new project preview before sign-in but requires authentication to save" do
-    post preview_prefill_applications_path, params: { application_prefill: { name: "Example", teen_led: "true" } }
+    post preview_prefill_applications_path, params: { application_prefill: { name: "Example", teen_led: "false" } }
     expect(response).to have_http_status(:ok)
     expect(response.body).to include("Example")
 
-    post save_prefill_applications_path, params: { application_prefill: { name: "Example", teen_led: "true" } }
+    post save_prefill_applications_path, params: { application_prefill: { name: "Example", teen_led: "false" } }
     expect(response).to have_http_status(:redirect)
     expect(response.location).to include(auth_users_path)
     expect(Event::Application.count).to eq(0)
@@ -58,18 +58,11 @@ RSpec.describe "Application prefills", type: :request do
       expect(user.applications.sole).to have_attributes(committed_amount: nil, funding_source: nil)
     end
 
-    it "ignores account, submission and adult-only fields for a teen-led project" do
-      fields = {
-        name: "Robotics", teen_led: "true", annual_budget: 75000, team_size: 99, full_name: "Ignored",
-        aasm_state: "approved", address_line1: "Ignored", previously_applied: "false"
-      }
-      post save_prefill_applications_path, params: { application_prefill: fields }
+    it "rejects teen-led prefill links" do
+      post preview_prefill_applications_path, params: { application_prefill: { name: "Robotics", teen_led: "true" } }
 
-      draft = user.applications.sole
-      expect(response).to redirect_to(personal_info_application_path(draft))
-      expect(draft).to have_attributes(name: "Robotics", teen_led: true, team_size: nil, annual_budget: nil,
-                                       address_line1: nil, aasm_state: "draft", previously_applied: false)
-      expect(user.reload.full_name).not_to eq("Ignored")
+      expect(response).to have_http_status(:bad_request)
+      expect(user.applications).to be_empty
     end
   end
 end

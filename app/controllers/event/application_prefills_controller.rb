@@ -43,6 +43,8 @@ class Event
 
     def load_project
       fields = params.expect(application_prefill: FIELDS)
+      raise ActionController::BadRequest unless fields[:draft].present? || fields[:teen_led] == "false"
+
       if fields[:draft].present?
         # Anonymous previews must never load data from a saved application.
         raise ActiveRecord::RecordNotFound unless signed_in?
