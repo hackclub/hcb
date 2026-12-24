@@ -30,7 +30,7 @@ class AnnouncementsController < ApplicationController
       @announcement.mark_published!
     end
 
-    flash[:success] = "Announcement successfully #{params[:announcement][:draft] == "true" ? "drafted" : "published"}!"
+    flash[:success] = "Announcement #{params[:announcement][:draft] == "true" ? "drafted" : "published"}!"
     confetti! if @announcement.published?
     redirect_to announcement_path(@announcement)
   rescue => e

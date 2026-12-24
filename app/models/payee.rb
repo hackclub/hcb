@@ -17,6 +17,7 @@
 # Indexes
 #
 #  index_payees_on_archived_at                                (archived_at)
+#  index_payees_on_email                                      (email)
 #  index_payees_on_event_id                                   (event_id)
 #  index_payees_on_legal_entity_id                            (legal_entity_id)
 #  index_payees_on_legal_entity_id_and_event_id_not_archived  (legal_entity_id,event_id) UNIQUE WHERE (archived_at IS NULL)

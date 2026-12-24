@@ -10,6 +10,22 @@ Rails.application.config.filter_parameters += [
   # Anchored: filter keys match as substrings, so a bare :tin would also redact
   # `routing_number` and `destination_*`, and a bare :ein would redact `being`.
   /\A(us_?)?f?tin\z/i, /\Aein\z/i,
+  # Codes that sign someone in, including `_sudo[login_code]`. Authenticator app
+  # and SMS verification codes are sent as `code`, which Doorkeeper filters.
+  /\A(login|backup)_code\z/,
+  # Bank and personal details of who a transfer goes to. Anchored so params like
+  # `account_number_type` stay readable. The Wise and wire forms submit every
+  # `recipient_information_accessors` field as its own param; they're listed here
+  # because calling the models would load them during boot. The spec checks that
+  # none are missing.
+  /\A(local_)?account_number\z/,
+  /\A(routing|branch|institution|rut|mobile_wallet|paynow_phone)_number\z/,
+  /\A(bic|local_bank|purpose)_code\z/,
+  /\A(account_holder|account_type|bank_name|branch_name|remittance_info)\z/,
+  /\A(tax|legal|alipay|duitnow)_id\z/,
+  /\A(legal_type|paynow_nric|phone)\z/,
+  /\Arecipient_(name|birthday|information)\z/,
+  /\Aaddress_(line1|line2|city|state|postal_code|zip)\z/,
   # Contact details from the public AI safety inquiry form (name, message, ref).
   /\Aai_safety_inquiry\z/,
   # The signed ID in links that work without signing in, like the emailed

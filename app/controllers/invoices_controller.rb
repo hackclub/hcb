@@ -113,7 +113,7 @@ class InvoicesController < ApplicationController
       sponsor_address_country: sponsor_attrs[:address_country]
     ).run
 
-    flash[:success] = "Invoice successfully created and emailed to #{@invoice.sponsor.contact_email}."
+    flash[:success] = "Invoice created and emailed to #{@invoice.sponsor.contact_email}."
 
     redirect_to @invoice
   rescue Authz::NotAuthorized

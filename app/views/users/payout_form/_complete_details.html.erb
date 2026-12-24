@@ -5,7 +5,7 @@
   <% details.required_field_definitions(payout_method.missing_required_fields).each do |field| %>
     <%# Unique per method, since several can need completing on one page %>
     <% id = form.field_id(field[:key], payout_method.id) %>
-    <div class="field">
+    <div class="field fs-exclude">
       <%= form.label field[:key], field[:label], for: field[:type] == :segmented_date ? "#{id}_month" : id %>
       <% if field[:type] == :segmented_date %>
         <div class="max-w-[14rem]">

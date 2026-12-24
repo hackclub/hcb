@@ -48,7 +48,7 @@ class CommentsController < ApplicationController
     authorize! @comment, to: :set_admin_only? if @comment.admin_only_changed?
 
     if @comment.save
-      flash[:success] = "Comment successfully updated"
+      flash[:success] = "Comment updated"
       # @commentable is not guaranteed to have a #show,
       # but all commentables effectively have a #show
       # because that's the only place comments show up as a list.

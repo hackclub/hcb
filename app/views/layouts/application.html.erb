@@ -2,7 +2,6 @@
 <html lang="en" data-dark="<%= @is_dark %>">
   <head>
     <%= render "layouts/head" %>
-    <%= render "application/helpscout_beacon" %>
   </head>
   <body <%= yield(:body_attributes) if content_for?(:body_attributes) %> class="bg-snow embedded <%= content_for :page_class %> <%= "season-#{current_season}" if current_season %>">
     <% if content_for?(:nav) %>
