@@ -104,8 +104,11 @@ module AdminMcp
       twilio_messages outgoing_twilio_messages action_mailbox_inbound_emails versions flipper_features flipper_gates
     ].freeze
 
+    BUILDING = Monitor.new
+
     class << self
-      def tables = @tables ||= build
+      # Locked, since building isn't safe in two requests at once.
+      def tables = @tables || BUILDING.synchronize { @tables ||= build }
       # Rebuilt when code reloads in development, since the constant is.
       def build = [Tables, RawTables, Reviews, OwnRecords].reduce({}) { |all, source| source.add_to(all) }
 

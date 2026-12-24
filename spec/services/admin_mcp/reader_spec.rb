@@ -277,6 +277,14 @@ RSpec.describe AdminMcp::Reader do
     end
   end
 
+  it "builds its tables once, even when the first requests arrive together" do
+    whole = AdminMcp::Catalog.tables
+    AdminMcp::Catalog.instance_variable_set(:@tables, nil)
+    built = Array.new(4) { Thread.new { AdminMcp::Catalog.tables } }.map(&:value)
+    expect(built.uniq(&:object_id).size).to eq(1)
+    expect(built.first.keys).to eq(whole.keys)
+  end
+
   it "turns links and public IDs into ids" do
     expect(values(agent, "SELECT name FROM organizations WHERE id = hcb_id('#{mine.public_id}')")).to eq(["Lakeside Robotics"])
     expect(values(agent, "SELECT name FROM organizations WHERE id = hcb_id('https://hcb.hackclub.com/#{mine.slug}')")).to eq(["Lakeside Robotics"])

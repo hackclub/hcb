@@ -6,7 +6,7 @@
 
 <div class="card mb-4">
   <div class="flex gap-2 mb-3" data-controller="clipboard" data-clipboard-text-value="<%= @token %>">
-    <input type="text" value="<%= @token %>" readonly class="select-all fs-exclude" aria-label="Token">
+    <input type="text" value="<%= @token %>" readonly class="select-all ph-no-capture" aria-label="Token">
     <button type="button" class="pointer pop tooltipped tooltipped--n" aria-label="Copy token" data-action="clipboard#copy:prevent"><%= inline_icon "copy", size: 28 %></button>
   </div>
   <p class="mb-0">Send it to <code><%= admin_mcp_url %></code> as the header <code>Authorization: Bearer ...</code></p>
