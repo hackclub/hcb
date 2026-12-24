@@ -872,6 +872,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045601) do
     t.text "referrer"
     t.string "status"
     t.string "stripe_client_secret"
+    t.string "stripe_dispute_status"
     t.string "stripe_payment_intent_id"
     t.boolean "tax_deductible", default: true, null: false
     t.datetime "updated_at", precision: nil, null: false
@@ -1636,6 +1637,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045601) do
     t.text "statement_descriptor"
     t.text "status"
     t.text "stripe_charge_id"
+    t.string "stripe_dispute_status"
     t.text "stripe_invoice_id"
     t.bigint "subtotal"
     t.bigint "tax"

@@ -1,0 +1,23 @@
+<p>
+  A payer disputed a payment, and HCB couldn't handle this step automatically. Please <%= @manual_step %> by hand.
+</p>
+
+<p>
+  <b>Dispute:</b> <%= link_to @dispute_id, "https://dashboard.stripe.com/disputes/#{@dispute_id}" %>
+</p>
+
+<p>
+  <b>Amount:</b> <%= @amount.format %>
+</p>
+
+<% if @payment %>
+  <p>
+    <b>Organization:</b> <%= @payment.event.name %>
+  </p>
+
+  <%= link_to "View transaction", hcb_code_url(@payment.local_hcb_code) %>
+<% else %>
+  <p>
+    No donation or invoice in HCB matches this dispute.
+  </p>
+<% end %>
