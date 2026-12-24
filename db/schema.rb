@@ -2101,6 +2101,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045601) do
     t.bigint "legal_entity_id"
     t.datetime "updated_at", null: false
     t.index ["archived_at"], name: "index_payees_on_archived_at"
+    t.index ["email"], name: "index_payees_on_email"
     t.index ["event_id"], name: "index_payees_on_event_id"
     t.index ["legal_entity_id", "event_id"], name: "index_payees_on_legal_entity_id_and_event_id_not_archived", unique: true, where: "(archived_at IS NULL)"
     t.index ["legal_entity_id"], name: "index_payees_on_legal_entity_id"
