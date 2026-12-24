@@ -19,8 +19,8 @@ module ActivitiesHelper
   def activity_organization_link(activity, organization, viewer:)
     linked = if viewer&.id == User::SYSTEM_USER_ID
                # Discord::ProcessNotificationJob renders as the system user, who is an
-               # admin, but posts to the channel of the activity's organization.
-               organization.is_public? || organization.id == activity.serialized_event_id
+               # admin, but posts to the channel of the organization in `event_id`.
+               organization.is_public? || organization.id == activity.event_id
              else
                Authz.for(viewer).allowed_to?(:show?, organization, with: EventPolicy)
              end

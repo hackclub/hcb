@@ -276,7 +276,7 @@ class DisbursementsController < ApplicationController
       end
     end
 
-    flash[:success] = separated ? "#{disbursements.size} transfers requested, one for each expense." : "Transfer successfully requested."
+    flash[:success] = separated ? "#{disbursements.size} transfers requested, one for each expense." : "Transfer requested."
 
     if allowed_to?(:return_to_admin_list?, @disbursement)
       redirect_to disbursements_admin_index_path
@@ -344,7 +344,7 @@ class DisbursementsController < ApplicationController
       @disbursement.update!(updates)
     end
 
-    message = "Transaction category was successfully updated."
+    message = "Transaction category updated."
 
     respond_to do |format|
       format.turbo_stream do

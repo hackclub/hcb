@@ -7,8 +7,8 @@ class StaticPagesController < ApplicationController
   skip_before_action :signed_in_user, only: [:index, :mobile, :branding, :roles, :security]
   skip_before_action :redirect_to_onboarding, only: [:mobile, :branding, :roles, :security]
 
-  after_action only: [:index, :branding, :security] do
-    # Allow indexing home and branding pages
+  after_action only: [:index, :branding, :roles, :security] do
+    # Allow indexing home and public information pages
     response.delete_header("X-Robots-Tag")
   end
 
