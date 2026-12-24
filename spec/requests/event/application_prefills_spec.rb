@@ -9,7 +9,11 @@ RSpec.describe "Application prefills", type: :request do
     expect(response).to have_http_status(:ok)
     expect(response.headers["X-Robots-Tag"]).to be_nil
     expect(response.media_type).to eq("text/plain")
+    expect(response.body).to include("Ask one or two related questions", "Offer a first pass", "wait for my reply")
     expect(response.body).to include("150–250 words", "charitable purpose", "#{prefill_applications_url}#teen_led=false")
+    Event::ApplicationPrefillsController::FIELDS.each do |field|
+      expect(response.body).to include("- #{field} —")
+    end
   end
 
   it "allows a new project preview before sign-in but requires authentication to save" do

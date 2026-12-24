@@ -1,13 +1,11 @@
 <%# locals: (application: nil, start_page: false) %>
 
 <% prompt = capture do %>
-Fill out my HCB fiscal sponsorship application and return one clickable “Continue on HCB” link with all my project answers prefilled. I’m over 18. Read <%= apply_llms_url %> for the field names and link format.
+Interview me to fill out my whole HCB fiscal sponsorship application. I’m over 18. Read and follow <%= apply_llms_url %> before you start. If you can’t access it, ask me to paste the guide.
 
-Use our project materials and prior conversations. Ask me about missing facts before building the link. Cover the project name, website, political activity, prior HCB applications, planning timeline, team size, annual budget, committed funds and sources. Don’t guess.
+Use what you know about my project to suggest answers I can edit. Ask one or two questions at a time and wait for my replies. Cover the mission, website, political activity, prior HCB applications, planning, team size, annual budget and committed funds.
 
-For the description, write 150–250 words in our voice. Explain our charitable purpose, who benefits, a concrete example, what we’ve done so far, why we need fiscal sponsorship and how we’ll use the funds.
-
-Start the link with <%= prefill_applications_url %>#teen_led=false<% if application %>&draft=<%= application.to_param %><% end %> and append every confirmed answer as a URL-encoded field. Leave personal details and submission to me.
+Show me the proposed answers, including a description of 150–250 words, and ask what I’d change. Then return one clickable “Continue on HCB” link with all confirmed answers prefilled. Start with <%= prefill_applications_url %>#teen_led=false<% if application %>&draft=<%= application.to_param %><% end %>. Leave personal details and submission to me.
 <% end.strip %>
 
 <div class="<%= start_page ? "flex justify-center mt-2 text-sm" : "flex justify-end mt-3" %>" data-controller="menu" data-menu-placement-value="<%= start_page ? "bottom" : "bottom-end" %>">
@@ -19,7 +17,7 @@ Start the link with <%= prefill_applications_url %>#teen_led=false<% if applicat
     <div class="menu__content menu__content--2 application-prompt" role="dialog" aria-label="Apply with AI" data-controller="clipboard" data-clipboard-confirm-text-value="Copied!">
       <div class="mb-3 text-base text-pretty">
         <p class="m-0" role="alert" data-clipboard-target="error" hidden>Couldn’t copy automatically. Copy the selected prompt manually.</p>
-        <p class="m-0">Give this prompt to your AI agent. It’ll fill out your application and send you a link to review it on HCB.</p>
+        <p class="m-0">Your AI agent will ask questions, suggest answers and send you a link to your prefilled application.</p>
       </div>
       <div class="bg-snow dark:bg-dark rounded-md shadow-border py-2.5">
         <textarea readonly aria-label="Application prompt" rows="6" data-clipboard-target="source"><%= prompt %></textarea>
