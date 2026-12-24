@@ -8,21 +8,21 @@ module Api
       before_action :set_api_event, only: [:index, :create]
 
       def index
-        @invoices = authorize(@event.invoices.includes(:sponsor).order(created_at: :desc))
+        @invoices = authorize!(@event.invoices.includes(:sponsor).order(created_at: :desc))
       end
 
       def show
         @invoice = Invoice.find_by_public_id!(params[:id])
-        authorize @invoice
+        authorize! @invoice
       end
 
       def create
-        authorize @event, :create?, policy_class: InvoicePolicy
+        authorize! @event, to: :create?, with: InvoicePolicy
 
         due_date = invoice_params["due_date"].to_datetime
 
         sponsor = Sponsor.find_by_public_id!(params[:sponsor_id])
-        authorize sponsor
+        authorize! sponsor
 
         @invoice = ::InvoiceService::Create.new(
           event_id: @event.id,

@@ -2,8 +2,8 @@
 
 require "rails_helper"
 
-# Who can open the busiest org pages today (by AppSignal traffic), so moving
-# their policies to Authz can't change it unnoticed.
+# Who can open the busiest org pages today (by AppSignal traffic), so
+# reworking their policies can't change it unnoticed.
 RSpec.describe "Authorization matrix: web pages", type: :request do
   org_members = %i[reader member manager parent_reader parent_member parent_manager auditor admin]
   org_not_found = "We couldn’t find that organization!"
@@ -35,7 +35,7 @@ RSpec.describe "Authorization matrix: web pages", type: :request do
 
   describe "GET /:id/payments" do
     role_matrix(interface: :web, allowed: org_members,
-                org: -> { authz_org.tap { Flipper.enable(:payments_contractors_refresh_2026_06_26, it) } },
+                flags: %i[payments_contractors_refresh_2026_06_26],
                 authorizes: ->(event) { [:payments?, event] }) do |_user, event|
       get event_payments_path(event)
     end
@@ -101,6 +101,29 @@ RSpec.describe "Authorization matrix: web pages", type: :request do
       role_matrix(interface: :web, allowed: AuthorizationMatrix::PERSONAS, org: transparent,
                   authorizes: ->(event) { [:transfers?, event] }) do |_user, event|
         get event_transfers_path(event)
+      end
+    end
+
+    # The invoices tab is public, but it doesn't carry the invoice form, which
+    # lists every sponsor's email and mailing address.
+    describe "GET /:id/invoices" do
+      before { allow_any_instance_of(Sponsor).to receive(:create_stripe_customer).and_return(true) }
+
+      role_matrix(interface: :web, allowed: AuthorizationMatrix::PERSONAS, org: transparent,
+                  authorizes: ->(event) { [:invoices?, event] }) do |user, event|
+        sponsor = create(:sponsor, event:, contact_email: "sponsor-contact@example.com")
+        create(:invoice, sponsor:)
+        get event_invoices_path(event)
+        unless Authz.for(user).allowed_to?(:auditor_or_reader?, event)
+          expect(response.body).not_to include("sponsor-contact@example.com")
+        end
+      end
+    end
+
+    describe "GET /:id/invoices/new" do
+      role_matrix(interface: :web, allowed: org_members, org: transparent,
+                  authorizes: ->(_event) { [:new?, Invoice] }) do |_user, event|
+        get new_event_invoice_path(event)
       end
     end
 

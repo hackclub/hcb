@@ -12,7 +12,7 @@
           </tr>
           <% @emburse_cards.each do |card| %>
             <tr>
-              <td><%= card.last_four %></td>
+              <td class="fs-exclude"><%= card.last_four %></td>
               <td class="inline-flex">
                 <% if card.status_text == "active" %>
                   Active

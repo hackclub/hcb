@@ -30,7 +30,7 @@ RSpec.describe Raffle, type: :model do
   end
 
   describe "confirmation state" do
-    let(:user) { create(:user) }
+    let_it_be(:user) { create(:user) }
 
     it "auto-confirms raffles for programs that don't require confirmation" do
       raffle = described_class.create!(user:, program: "first-worlds-2026-printer")

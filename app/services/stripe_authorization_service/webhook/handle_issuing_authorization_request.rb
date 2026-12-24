@@ -60,13 +60,13 @@ module StripeAuthorizationService
       end
 
       def cash_withdrawal?
-        auth[:merchant_data][:category_code] == "6011"
+        StripeAuthorizationService::CASH_WITHDRAWAL_CATEGORY_CODES.include?(auth[:merchant_data][:category_code])
       end
 
       def approve?
         return decline_with_reason!("event_frozen") if event.financially_frozen?
 
-        if forbidden_merchant? && !card.user&.admin? && !Flipper.enabled?(:allowlist_for_blocked_merchants, card.user)
+        if forbidden_merchant? && !Authz.for(card.user).allowed_to?(:buy_from_blocked_merchants?, card) && !Flipper.enabled?(:allowlist_for_blocked_merchants, card.user)
           AdminMailer
             .with(stripe_card: card, merchant_category:)
             .blocked_authorization
@@ -132,9 +132,19 @@ module StripeAuthorizationService
 
         return true if allowed_categories&.include?(merchant_category)
         return true if allowed_merchants&.include?(merchant_network_id)
-        return true if keyword_lock.present? && Regexp.new(keyword_lock).match?(merchant_name)
+        return true if keyword_lock.present? && keyword_lock_matches?(keyword_lock)
 
         false # decline transaction if none of the above match
+      end
+
+      # Patterns saved before they were validated may not compile, and a valid
+      # one can still hit `Regexp.timeout`. Neither counts as a match.
+      def keyword_lock_matches?(keyword_lock)
+        Regexp.new(keyword_lock).match?(merchant_name)
+      rescue RegexpError => e # includes Regexp::TimeoutError
+        Rails.error.report(e, handled: true, context: { card_grant_id: card.card_grant.id })
+
+        false
       end
 
     end

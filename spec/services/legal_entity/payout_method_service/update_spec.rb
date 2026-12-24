@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe LegalEntity::PayoutMethodService::Update do
-  let(:user) { create(:user) }
+  let_it_be(:user) { create(:user) }
 
   def valid_ach_attrs
     { account_number: "12345678", routing_number: "021000021" }
@@ -12,7 +12,8 @@ RSpec.describe LegalEntity::PayoutMethodService::Update do
   def valid_wise_attrs
     {
       address_line1: "1 Main St", address_city: "Toronto", address_state: "ON",
-      address_postal_code: "M5V2T6", recipient_country: "CA", currency: "CAD"
+      address_postal_code: "M5V2T6", recipient_country: "CA", currency: "CAD",
+      recipient_birthday: "01/15/1990"
     }
   end
 
@@ -205,7 +206,7 @@ RSpec.describe LegalEntity::PayoutMethodService::Update do
       wise_transfer = WiseTransfer.create!(
         event: create(:event), user:, amount_cents: 10_00, currency: "CAD", recipient_country: "CA",
         address_postal_code: "M5V2T6", recipient_name: "Fiona Hackworth", recipient_email: "fiona@example.com",
-        payment_for: "Reimbursement", quoted_usd_amount_cents: 7_50 # skips generate_quote!, which needs a live exchange rate
+        payment_for: "Reimbursement", recipient_birthday: "01/15/1990", quoted_usd_amount_cents: 7_50 # skips generate_quote!, which needs a live exchange rate
       )
       payout_holding = failed_payout_holding_for(report, wise_transfer:)
 

@@ -6,9 +6,8 @@ RSpec.describe SensitiveFields, type: :controller do
   include SessionSupport
   render_views
 
-  # spec/support/sensitive_fields.rb declares AchTransfer#routing_number,
-  # visible if AchTransferPolicy#view_account_routing_numbers? (admins and
-  # managers).
+  # AchTransferPolicy declares AchTransfer#routing_number sensitive,
+  # visible if view_account_routing_numbers? (admins and managers).
   controller(ApplicationController) do
     skip_after_action :verify_authorized
 
@@ -19,11 +18,11 @@ RSpec.describe SensitiveFields, type: :controller do
       when "unchecked"
         render inline: "<%= @transfer.routing_number %>"
       when "checked"
-        render inline: "<% if policy(@transfer).view_account_routing_numbers? %><%= @transfer.routing_number %><% end %>"
+        render inline: "<% if allowed_to?(:view_account_routing_numbers?, @transfer) %><%= @transfer.routing_number %><% end %>"
       when "ignores_answer"
-        render inline: "<% policy(@transfer).view_account_routing_numbers? %><%= @transfer.routing_number %>"
+        render inline: "<% allowed_to?(:view_account_routing_numbers?, @transfer) %><%= @transfer.routing_number %>"
       when "checked_in_controller"
-        @show_numbers = policy(@transfer).view_account_routing_numbers?
+        @show_numbers = allowed_to?(:view_account_routing_numbers?, @transfer)
         render inline: "<%= @transfer.routing_number if @show_numbers %>"
       when "none"
         render plain: @transfer.routing_number
@@ -34,10 +33,10 @@ RSpec.describe SensitiveFields, type: :controller do
     end
   end
 
-  let(:event) { create(:event, :with_positive_balance) }
-  let(:transfer) { create(:ach_transfer, event:) }
-  let(:member) { create(:organizer_position, event:, role: :member).user }
-  let(:manager) { create(:organizer_position, event:, role: :manager).user }
+  let_it_be(:event) { create(:event, :with_positive_balance) }
+  let_it_be(:transfer) { create(:ach_transfer, event:) }
+  let_it_be(:member) { create(:organizer_position, event:, role: :member).user }
+  let_it_be(:manager) { create(:organizer_position, event:, role: :manager).user }
 
   it "raises when a view shows the field without asking its rule, even to someone the rule allows" do
     create_session(manager, verified: true)

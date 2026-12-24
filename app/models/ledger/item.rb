@@ -59,6 +59,7 @@ class Ledger
     has_paper_trail
 
     include Commentable
+    include Commenting
     include Receiptable
     # Card-locking scopes, columns, and the materializer. See the concern.
     include CardLocking::ChargeBehavior
@@ -92,8 +93,6 @@ class Ledger
       WiseTransfer
     ].freeze
 
-    # TODO: THIS IS SO TEMPORARY REMOVE ASAP
-    has_many :comments, -> { order(:created_at) }, as: :commentable, inverse_of: :commentable, through: :hcb_code
     has_many :ledger_item_tags, class_name: "Ledger::Item::Tag", foreign_key: :ledger_item_id, inverse_of: :ledger_item, dependent: :destroy
     has_many :tags, through: :ledger_item_tags, source: :tag
 
@@ -106,8 +105,7 @@ class Ledger
     # Receipt bin suggestions for this item. The database drops them with it.
     has_many :suggested_pairings, foreign_key: "ledger_item_id", inverse_of: :ledger_item
     has_many :all_ledgers, through: :ledger_mappings, source: :ledger, class_name: "::Ledger"
-    has_many :repayment_allocations, class_name: "Repayment::Allocation", foreign_key: :ledger_item_id, inverse_of: :repaid_ledger_item
-    has_many :repayments, through: :repayment_allocations
+    has_many :repayments, foreign_key: :ledger_item_id, inverse_of: :repaid_ledger_item
     has_many :repayment_disbursements, through: :repayments, source: :disbursement
     has_one :repaying_repayment, class_name: "Repayment", foreign_key: :repaying_ledger_item_id, inverse_of: :repaying_ledger_item
 
@@ -136,8 +134,12 @@ class Ledger
 
     after_create_commit :assign_linked_object!
 
+    # Set when creating an item whose creator maps it itself once it has
+    # given the item its transactions, so it isn't mapped while still empty.
+    attr_accessor :skip_map_on_create
+
     # map! calls refresh!
-    after_create :map!
+    after_create :map!, unless: :skip_map_on_create
     after_touch :map!
 
     after_update if: -> { linked_object_type == "CardCharge" && saved_change_to_status? && status.in?(%w[reversed released]) } do
@@ -146,6 +148,12 @@ class Ledger
 
     scope :missing_receipt, -> { where(receipt_required: true, marked_no_or_lost_receipt_at: nil, receipt_count: 0) }
     scope :unmapped, -> { where.missing(:primary_mapping) }
+
+    # How much of this expense live repayments haven't covered yet. Read fresh
+    # each time, since it's checked right after locking the item.
+    def unrepaid_cents
+      Repayment.unrepaid_cents_by_item([self]).fetch(id)
+    end
 
     def status_text
       status.humanize
@@ -260,9 +268,8 @@ class Ledger
       # Counter caches
       self.ct_count = canonical_transactions.size
       self.cpt_count = canonical_pending_transactions.size
-      shown_comments = hcb_code&.all_comments || Comment.none
-      self.comment_count = shown_comments.size
-      self.not_admin_only_comment_count = shown_comments.not_admin_only.size
+      self.comment_count = all_comments.size
+      self.not_admin_only_comment_count = all_comments.not_admin_only.size
       self.receipt_count = calculate_receipt_count
 
       # Timestamps
@@ -423,8 +430,10 @@ class Ledger
       primary_mapping&.pinned? || false
     end
 
-    private
-
+    # Links the item to what its transactions belong to (a transfer, an
+    # invoice, ...). Runs once the item's creation has been committed; code that
+    # assigns transactions inside a database transaction can call it there
+    # instead, so the item is committed already linked.
     def assign_linked_object!
       # Once a linked object is assigned, it should never be changed.
       # In the event of a merger of ledger items (e.g. mapping a CT to an LI with an existing CPT),
@@ -436,6 +445,8 @@ class Ledger
 
       update!(linked_object:) if linked_object.present?
     end
+
+    private
 
     # When the item became "intended" — a linked object with no transactions yet
     # (e.g. an unpaid invoice). Unlike pending_at/settled_at there's no

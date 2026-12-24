@@ -1,3 +1,7 @@
 # frozen_string_literal: true
 
-Referral::LinkPolicy = Authz::PunditFacade.for(Authz::Referral::LinkPolicy)
+class Referral::LinkPolicy < ApplicationPolicy
+  def show? = true
+  def create? = staff?(:read)
+
+end

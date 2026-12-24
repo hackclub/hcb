@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe "CheckDepositsController#index", type: :request do
-  let(:event) { create(:event, :with_positive_balance) }
-  let(:user) { create(:user) }
+  let_it_be(:event) { create(:event, :with_positive_balance) }
+  let_it_be(:user) { create(:user) }
 
   before do
     create(:organizer_position_invite, :accepted, event:, user:)
