@@ -1,10 +1,10 @@
 <% title "Grant to #{@card_grant.user.name}" %>
-<%= render "events/nav", selected: :transfers if organizer_signed_in? %>
-<%= render "users/nav", selected: :home unless organizer_signed_in? %>
+<%= render "events/nav", selected: :transfers if allowed_to?(:view_org_nav?, @event) %>
+<%= render "users/nav", selected: :home unless allowed_to?(:view_org_nav?, @event) %>
 
 <%= turbo_stream_from @pre_authorization %>
 
-<% draft = @pre_authorization.draft? %>
+<% editable = @pre_authorization.draft? && allowed_to?(:update?, @pre_authorization) %>
 
 <%# The hero doubles as the page header: same grant summary the grantee sees on
     the grant itself, with the pre-authorization step called out underneath. %>
@@ -54,7 +54,7 @@
 
 <%= form_with model: @pre_authorization, id: "pre_authorization_form", url: card_grant_pre_authorizations_path(@card_grant), method: :patch, data: { turbo: true } do |form| %>
   <div class="card">
-    <% if draft %>
+    <% if editable %>
       <div class="field flex items-center justify-between m-0">
         <%= form.label :product_url, "Product page URL" %>
         <%= form.text_field :product_url, required: true, placeholder: "https://example.com/product" %>
@@ -82,7 +82,7 @@
 
 <section class="card grant-upload">
   <div class="grant-upload__grid">
-    <% if draft %>
+    <% if editable %>
       <%= render partial: "card_grant/pre_authorizations/screenshot_form", locals: { turbo: true } %>
     <% end %>
 
@@ -94,7 +94,7 @@
   <%= render partial: "card_grant/pre_authorizations/screenshot_count", locals: {
         count: @pre_authorization.screenshots.count,
         card_grant: @card_grant,
-        disabled: !draft
+        disabled: !editable
       } %>
 </section>
 
@@ -105,7 +105,7 @@
     Once you've provided the product link and uploaded the screenshot, our review process will screen your submission and activate your grant.
   </p>
 
-  <% if draft %>
+  <% if editable %>
     <input type="submit" class="btn" value="Submit for review" form="pre_authorization_form">
   <% elsif @pre_authorization.submitted? %>
     <input type="submit" class="btn bg-warning" value="Submitted" form="pre_authorization_form" disabled>

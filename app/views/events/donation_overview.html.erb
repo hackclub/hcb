@@ -2,13 +2,13 @@
 <% page_md %>
 <%= render "events/nav", selected: :donations %>
 
-<% if @donations.any? || @recurring_donations.any? || !organizer_signed_in? || params[:q].present? || params[:filter].present? %>
+<% if @donations.any? || @recurring_donations.any? || !allowed_to?(:edit?, @event) || params[:q].present? || params[:filter].present? %>
   <h1 class="heading gap-2 border-0 mb-2" data-controller="walkthrough" data-walkthrough-key-value="donations">
     <span class="flex items-center flex-grow">
       Donations
       <%= badge_for @donations.count, class: "bg-muted" %>
     </span>
-    <% if organizer_signed_in? %>
+    <% if allowed_to?(:view_donor_details?, @event) %>
       <div class="tooltipped tooltipped--s" style="line-height: 0;" aria-label="<%= @all_donations.not_pending.any? ? "Email all donors" : "You can't email donors when you don't have any donations!" %>">
         <%= pop_icon_to "email",
           "mailto:?bcc=#{@all_donations.pluck(:email).uniq.compact.join(',')}",
@@ -74,7 +74,7 @@
     <%= render "application/loading_container", klass: "mt-8" %>
   <% end %>
 
-  <% if organizer_signed_in? %>
+  <% if allowed_to?(:edit?, @event) %>
     <%= modal "Settings", id: "donation_settings", external_link: edit_event_path(@event, tab: "donations") do %>
       <%= turbo_frame_tag :donations_settings, src: edit_event_path(@event, tab: "donations", params: { frame: true }), loading: "lazy" do %>
         <strong>Loading...</strong>
@@ -111,7 +111,7 @@
     <% end %>
     <div class="flex flex-row-reverse gap-2 justify-end">
       <%= pop_icon_to "settings", edit_event_path(@event, tab: "donations") %>
-      <%= render partial: "events/donations/share_page", is_blankslate: true %>
+      <%= render partial: "events/donations/share_page", locals: { is_blankslate: true } %>
     </div>
   <% end %>
 <% end %>

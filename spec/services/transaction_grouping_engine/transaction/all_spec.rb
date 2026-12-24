@@ -75,7 +75,7 @@ RSpec.describe TransactionGroupingEngine::Transaction::All do
   end
 
   describe "#run with missing_receipts" do
-    let(:event) { create(:event) }
+    let_it_be(:event) { create(:event) }
 
     def settled_expense
       ct = create(:canonical_transaction, amount_cents: -1000)

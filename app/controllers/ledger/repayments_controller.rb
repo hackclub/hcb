@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
 class Ledger
-  # Marks a transaction as a repayment of another on the same ledger. Repayment transfers between organizations live in
+  # Marks a transaction as a repayment of another on the same ledger, or splits
+  # a transfer from another organization into repayments of several expenses.
+  # Repayment transfers sent from the transfer form live in
   # DisbursementsController.
   class RepaymentsController < ApplicationController
     before_action :set_item
@@ -18,6 +20,7 @@ class Ledger
                              .order(datetime: :desc)
                              .preload(:linked_object, :tags, :hcb_code, primary_ledger: [:event, { card_grant: :event }])
                              .page(params[:page]).per(CANDIDATES_PER_PAGE)
+      @unrepaid_cents = @item.amount_cents.negative? ? {} : Repayment.unrepaid_cents_by_item(@candidates.to_a)
 
       render layout: false
     end
@@ -26,9 +29,14 @@ class Ledger
       authorize! @item, to: :mark_repayment?
 
       begin
-        RepaymentService::Mark.new(ledger_item: @item, other_ledger_item_hashid: params[:other_ledger_item_id], created_by: current_user).run
-        flash[:success] = @item.amount_cents.negative? ? "Marked as repaid." : "Marked as a repayment."
-      rescue RepaymentService::Mark::UserError => e
+        if split_request?
+          split = RepaymentService::Split.new(ledger_item: @item, amounts_by_hashid: amounts, created_by: current_user).run
+          flash[:success] = split_success_message(split)
+        else
+          mark
+          flash[:success] = @item.amount_cents.negative? ? "Marked as repaid." : "Marked as a repayment."
+        end
+      rescue RepaymentService::Mark::UserError, RepaymentService::Split::UserError => e
         flash[:error] = e.message
       end
 
@@ -36,6 +44,40 @@ class Ledger
     end
 
     private
+
+    # A transfer's picker sends each picked expense's hashid => amount, so
+    # several can share it (or part of the transfer can remain an internal
+    # transfer); other pickers send the one transaction picked.
+    def amounts
+      @amounts ||= params.slice(:repaid_amounts).permit(repaid_amounts: {})[:repaid_amounts].to_h
+    end
+
+    def split_request?
+      return true if amounts.size > 1
+      return false unless amounts.one? && Repayment.splittable_transfer?(@item)
+
+      Monetize.parse(amounts.values.first.to_s)&.cents.to_i != @item.amount_cents
+    end
+
+    def split_success_message(split)
+      count = split.repayments.size
+      resent = "#{count} #{"repayment".pluralize(count)}"
+      resent += " and a #{Money.from_cents(split.remainder.amount).format} transfer" if split.remainder
+      "Marked as a repayment. The original transfer was reversed and re-sent as #{resent}; balances are unchanged."
+    end
+
+    def mark
+      hashid = params[:other_ledger_item_id]
+      if amounts.one?
+        hashid, amount = amounts.first
+        # A transaction is linked for the whole amount of the money in.
+        if Monetize.parse(amount.to_s)&.cents.to_i != @item.amount_cents
+          raise RepaymentService::Mark::UserError, "The amount needs to match the transfer's #{@item.amount.format}."
+        end
+      end
+
+      RepaymentService::Mark.new(ledger_item: @item, other_ledger_item_hashid: hashid, created_by: current_user).run
+    end
 
     def set_item
       @item = Ledger::Item.find_by_hashid!(params[:item_id])

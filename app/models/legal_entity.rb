@@ -15,11 +15,26 @@
 #  created_at            :datetime         not null
 #  updated_at            :datetime         not null
 #  managing_event_id     :bigint
+#  replaced_by_id        :bigint
+#  tax_legal_entity_id   :bigint
 #
 # Indexes
 #
-#  index_legal_entities_on_managing_event_id  (managing_event_id)
-#  index_legal_entities_on_tin_hash           (tin_hash)
+#  index_legal_entities_on_managing_event_id    (managing_event_id)
+#  index_legal_entities_on_replaced_by_id       (replaced_by_id)
+#  index_legal_entities_on_tax_legal_entity_id  (tax_legal_entity_id)
+#  index_legal_entities_on_tin_hash             (tin_hash)
+#
+# Foreign Keys
+#
+#  fk_rails_...  (replaced_by_id => legal_entities.id)
+#  fk_rails_...  (tax_legal_entity_id => legal_entities.id)
+#
+# Check Constraints
+#
+#  legal_entities_replaced_by_not_self                (replaced_by_id IS NULL OR replaced_by_id <> id)
+#  legal_entities_tax_legal_entity_not_self           (tax_legal_entity_id IS NULL OR tax_legal_entity_id <> id)
+#  legal_entities_tax_legal_entity_only_when_managed  (tax_legal_entity_id IS NULL OR managing_event_id IS NOT NULL)
 #
 class LegalEntity < ApplicationRecord
   include Hashid::Rails
@@ -29,17 +44,26 @@ class LegalEntity < ApplicationRecord
 
   has_paper_trail
 
+  include TaxInformation
+
   # Some legal entities will be managed by events,
   # if a payment was sent by manually inputting details
   belongs_to :managing_event, class_name: "Event", optional: true
+
+  # A managed legal entity can take its tax information from one of the
+  # recipient's own legal entities. See LegalEntity::TaxInformation.
+  belongs_to :tax_legal_entity, class_name: "LegalEntity", optional: true, inverse_of: :linked_managed_legal_entities
+  has_many :linked_managed_legal_entities, class_name: "LegalEntity", foreign_key: :tax_legal_entity_id, inverse_of: :tax_legal_entity
+
+  # An archived entity points at the one that took over its payees and pending
+  # work. See LegalEntity::Linking#replace_managed_legal_entity!.
+  belongs_to :replaced_by, class_name: "LegalEntity", optional: true, inverse_of: :replaced_legal_entities
+  has_many :replaced_legal_entities, class_name: "LegalEntity", foreign_key: :replaced_by_id, inverse_of: :replaced_by
 
   enum :entity_type, { person: "person", business: "business", corporation: "corporation" }
 
   has_many :legal_entity_users
   has_many :users, through: :legal_entity_users
-
-  has_many :tax_forms, class_name: "Tax::Form"
-  has_one :latest_tax_form, -> { where.not(aasm_state: :discarded).order(completed_at: :desc, created_at: :desc) }, inverse_of: :legal_entity, class_name: "Tax::Form"
 
   has_many :payees
   has_many :payments, through: :payees
@@ -55,8 +79,43 @@ class LegalEntity < ApplicationRecord
   scope :managed, -> { where.not(managing_event_id: nil) }
   scope :not_archived, -> { where(archived_at: nil) }
 
+  # Imported managed entities the import couldn't link with certainty, for an
+  # admin to link. See Maintenance::ImportPaymentRecipientPayeesTask. Only
+  # those where a candidate already has a completed tax form, which the link
+  # would share (the Tax1099 backfill's, or one the recipient filled in).
+  # Without one, the recipient has to fill one in on HCB anyway, and is asked
+  # to choose who's being paid then. Leaves out those that are banned
+  # themselves, which can't be linked.
+  #
+  # Recipients with no completed form are ruled out in SQL. The bans are then
+  # checked in Ruby, a few queries per entity left, so #tin_banned? stays the
+  # only definition of a ban.
+  def self.needs_tax_link
+    # Called on a relation (the admin page's other filters), this runs inside
+    # that relation's scope, and so would every LegalEntity query the ban
+    # checks make: a recipient's own banned entity isn't "managed", say. So
+    # the entities are found outside it, and then narrow whatever was asked for.
+    linkable_ids = unscoped do
+      # Banned or not, in SQL. Ruby then drops the banned ones.
+      with_form = where(archived_at: nil, managing_event_id: nil)
+                  .where(id: Tax::Form.completed.select(:legal_entity_id))
+      recipients = User.where(id: LegalEntityUser.where(legal_entity_id: with_form.select(:id)).select(:user_id))
+
+      unlinked = managed.not_archived.where(tax_legal_entity_id: nil)
+                        .where(id: Payee.where.not(imported_at: nil).select(:legal_entity_id))
+                        .where(id: Payee.where(email: recipients.select(:email)).select(:legal_entity_id))
+      unlinked.reject { |le| le.tin_banned? || le.tax_link_candidates.none?(&:completed_tax_form?) }.map(&:id)
+    end
+
+    where(id: linkable_ids)
+  end
+
   validate :managing_event_cannot_change, on: :update
   validate :tin_hash_cannot_change, on: :update
+  validate :tax_legal_entity_cannot_change, on: :update
+  validate :tax_legal_entity_constraints, if: -> { tax_legal_entity_id.present? && (tax_legal_entity_id_changed? || entity_type_changed? || tin_hash_changed?) }
+  validate :entity_type_matches_linked_managed_legal_entities, on: :update, if: :entity_type_changed?
+  validate :entity_type_cannot_change_after_payments_sent, on: :update, if: :entity_type_changed?
 
   delegate :address_city, :address_country, :address_line1, :address_postal_code, :address_state, to: :latest_tax_form, allow_nil: true
 
@@ -66,10 +125,103 @@ class LegalEntity < ApplicationRecord
     end
   end
 
-  def tax_identification_number = Tax::IdentificationNumber.new(tin_hash:, legal_entity: self)
+  # Linked managed entities (and the unlinked ones they replaced) pick up the
+  # TIN once it's set, so their payments land on the same 1099.
+  after_update if: -> { tin_hash_previously_changed?(from: nil) } do
+    linked_managed_legal_entities.where(tin_hash: nil).find_each { |le| le.update!(tin_hash:) }
+    replaced_legal_entities.managed.where(tin_hash: nil, tax_legal_entity_id: nil).find_each { |le| le.update!(tin_hash:) }
+  end
 
   def managed?
     managing_event_id.present?
+  end
+
+  def needs_tax_legal_entity?
+    can_link_tax_legal_entity? && tax_form_required? && !completed_tax_form?
+  end
+
+  def can_link_tax_legal_entity?
+    managed? && !linked_tax_legal_entity? && !archived?
+  end
+
+  # Takes the target's entity type and TIN, and discards any form the payee
+  # started on this entity. Lock order (target, self, payees) must match every
+  # other path that links or replaces, to avoid deadlocks.
+  def link_tax_legal_entity!(target)
+    transaction do
+      target.lock!
+      lock!
+      payees.lock.load
+
+      own_tax_forms.where(aasm_state: [:pending, :sent]).find_each(&:mark_discarded!)
+      update!(tax_legal_entity: target, entity_type: target.entity_type, tin_hash: tin_hash || target.tin_hash)
+    end
+
+    refresh_pending_contractors_payments!
+  end
+
+  # Whether two names are the same, ignoring case, spacing and punctuation.
+  # Blank names never match.
+  def self.names_match?(a, b)
+    a, b = [a, b].map { |name| name.to_s.downcase.gsub(/[^[:alnum:][:space:]]/, "").squish }
+    a.present? && a == b
+  end
+
+  def self.active_owned_by(user)
+    return none if user.nil?
+
+    user.legal_entities.not_archived.where(managing_event_id: nil)
+  end
+
+  # Older managed entities may have more than one payee: prefer the active one.
+  def managed_payee
+    return unless managed?
+
+    payees.order(Arel.sql("payees.archived_at DESC NULLS FIRST"), id: :desc).first
+  end
+
+  def managed_recipient_email
+    managed_payee&.email
+  end
+
+  def managed_recipient
+    email = managed_recipient_email
+    User.find_by(email:) if email.present?
+  end
+
+  def managed_recipient_legal_entities
+    LegalEntity.active_owned_by(managed_recipient)
+  end
+
+  # The recipient's own entities this managed entity may be linked to. Takes
+  # them preloaded, to share one load with #managed_recipient_banned?.
+  def tax_link_candidates(recipient_les = managed_recipient_legal_entities.to_a)
+    recipient_les.reject(&:tin_banned?)
+  end
+
+  # Whether the recipient has legal entities of their own and every one is
+  # banned. A new business would have no TIN to carry the ban, so none is
+  # created for such a recipient.
+  def managed_recipient_banned?(recipient_les = managed_recipient_legal_entities.to_a)
+    recipient_les.any? && tax_link_candidates(recipient_les).empty?
+  end
+
+  # The active entity that ended up replacing this one, following replacements
+  # of replacements. Nil if it was never replaced or the chain ends archived.
+  def current_replacement
+    seen = [id]
+    le = replaced_by
+
+    while le&.archived? && le.replaced_by_id.present? && seen.exclude?(le.id)
+      seen << le.id
+      le = le.replaced_by
+    end
+
+    le unless le.nil? || le.archived?
+  end
+
+  def default_payout_method_ready?
+    default_payout_method&.ready_for_payout? || false
   end
 
   # Re-check onboarding for any of this entity's contractor positions that are
@@ -81,6 +233,8 @@ class LegalEntity < ApplicationRecord
     Payroll::Position.joins(:payee)
                      .where(payees: { legal_entity_id: id }, aasm_state: :onboarding)
                      .find_each(&:refresh_onboarding_state!)
+
+    linked_managed_legal_entities.not_archived.find_each(&:refresh_pending_contractors_payments!)
   end
 
   def payable?(requires_tax_form: true)
@@ -95,78 +249,40 @@ class LegalEntity < ApplicationRecord
 
     {
       not_tin_banned: !tin_banned?,
-      not_archived: !archived?,
+      not_archived: !archived? && !tax_entity.archived?,
       form_present: !requires_tax_form || form.present?,
       form_not_mismatched: !requires_tax_form || mismatched_tax_form.nil? && entity_type_mismatched_tax_form.nil?,
       form_verified: !requires_tax_form || form&.tin_verified? || !requires_tax_verification?,
     }.reject { |k, done| done }.keys
   end
 
-  def requires_tax_verification?
-    form = latest_completed_tax_form
-    form&.form_type == "W9" && tax_identification_number.predicted_to_be_over_threshold?
-  end
-
-  def latest_completed_tax_form
-    @latest_completed_tax_form ||= tax_forms.completed.order(completed_at: :desc, created_at: :desc).first
-  end
-
+  # Its own payments, or those of the managed entities that report under it.
+  # One query, so it's cheap enough to call per row.
   def tax_form_required?
-    payments.where(aasm_state: [:pending_legal_entity, :under_review], requires_tax_form: true).exists? || payroll_positions.onboarding.exists?
+    Payee.where(legal_entity_id: id)
+         .or(Payee.where(legal_entity_id: linked_managed_legal_entities.not_archived.select(:id)))
+         .where(payee_needs_tax_form_sql)
+         .exists?
   end
 
-  # Whether tax info has ever been completed. Distinct from latest_tax_form, which
-  # a freshly started (still pending) form outranks, so it must drive the UI's
-  # "you're set up" state or starting a new form would look like losing the old one.
-  def completed_tax_form?
-    latest_completed_tax_form.present?
+  def tax_form_required_by_own_payments?
+    payees.where(payee_needs_tax_form_sql).exists?
   end
 
   def tin_banned?
     tax_identification_number.banned?
   end
 
+  # Its own ban reason, or that of an entity sharing its TIN.
+  def effective_banned_reason
+    banned_reason.presence || tax_identification_number.banned_legal_entities.pick(:banned_reason)
+  end
+
   def display_name
     person? ? "Personal" : (name.presence || "Business")
   end
 
-  # A completed form whose TIN is not the TIN this entity is already identified by.
-  # Only forms that actually carry a fingerprint can mismatch: a pending form, a
-  # failed one, and every form that predates TIN import all have a nil tin_hash,
-  # and treating those as a mismatch would make the entity unpayable for no reason.
-  def mismatched_tax_form
-    return nil if tin_hash.nil?
-
-    @mismatched_tax_form ||= tax_forms.not_discarded
-                                      .completed
-                                      .where.not(tin_hash: [nil, tin_hash])
-                                      .order(completed_at: :desc, created_at: :desc)
-                                      .first
-  end
-
-  # A completed, non-discarded form whose entity type disagrees with this entity's.
-  # entity_type is fixed when the legal entity is created (a personal LE for a user,
-  # a business payee created manually), so a form of the wrong type — a W-8BEN-E
-  # filed against a personal legal entity, say — is a filing mistake that can never
-  # identify it, and it blocks payability until the payee discards it. Forms that
-  # predate entity-type import carry a nil entity_type and are ignored.
-  def entity_type_mismatched_tax_form
-    @entity_type_mismatched_tax_form ||= tax_forms.not_discarded
-                                                  .completed
-                                                  .where.not(entity_type: [nil, entity_type])
-                                                  .order(completed_at: :desc, created_at: :desc)
-                                                  .first
-  end
-
-  # Forms 1099 are furnished as pages on HCB, so consenting on HCB itself
-  # demonstrates the recipient can access them, as IRS Publication 1179 requires.
-  # We record the time along with when they consented/refused so we know
-  # who hasn't seen the page yet. If electronic_consent is null, they haven't
-  # said yes or no yet.
-  def record_electronic_consent!(consented)
-    update!(electronic_consent: consented, electronic_consent_at: Time.current)
-  end
-
+  # Leaves linked managed entities alone; callers replace them instead.
   def archive!
     update!(archived_at: Time.current)
   end
@@ -175,21 +291,27 @@ class LegalEntity < ApplicationRecord
     archived_at.present?
   end
 
-  def latest_usable_tax_form
-    @latest_usable_tax_form ||= tax_forms.completed.where(tin_hash:).order(completed_at: :desc, created_at: :desc).first
-  end
-
   delegate :masked_tin, to: :latest_usable_tax_form, allow_nil: true
 
   def emails
     if managed?
-      [payees.first.email]
+      [managed_recipient_email].compact
     else
       users.map(&:email)
     end
   end
 
   private
+
+  # Whether a payee (correlated on payees.id) has a payment or payroll position
+  # still waiting on a tax form.
+  def payee_needs_tax_form_sql
+    pending_payment = Payment.where("payments.payee_id = payees.id")
+                             .where(aasm_state: [:pending_legal_entity, :under_review], requires_tax_form: true)
+    onboarding_position = Payroll::Position.onboarding.where("payroll_positions.payee_id = payees.id")
+
+    pending_payment.arel.exists.or(onboarding_position.arel.exists)
+  end
 
   def managing_event_cannot_change
     if managing_event_id_changed?
@@ -200,6 +322,47 @@ class LegalEntity < ApplicationRecord
   def tin_hash_cannot_change
     if tin_hash_changed? && tin_hash_was.present?
       errors.add(:tin_hash, "cannot change once set")
+    end
+  end
+
+  def tax_legal_entity_cannot_change
+    if tax_legal_entity_id_changed? && tax_legal_entity_id_was.present?
+      errors.add(:tax_legal_entity, "cannot change once set")
+    end
+  end
+
+  # Sent payments keep the type they went out under (it decides requires_tax_form).
+  def entity_type_cannot_change_after_payments_sent
+    if payments.successful_or_sent.exists?
+      errors.add(:entity_type, "can't change once payments have gone out under it")
+    end
+  end
+
+  def tax_legal_entity_constraints
+    target = tax_legal_entity
+
+    errors.add(:tax_legal_entity, "can only be linked from a managed legal entity") unless managed?
+    errors.add(:tax_legal_entity, "can't be a managed legal entity") if target.managed?
+    errors.add(:tax_legal_entity, "must be the same type of legal entity") if entity_type != target.entity_type
+
+    if tin_hash.present? && tin_hash != target.tin_hash
+      errors.add(:tax_legal_entity, "has a different TIN than this legal entity")
+    end
+
+    return unless tax_legal_entity_id_changed?
+
+    errors.add(:tax_legal_entity, "can't be archived") if target.archived?
+
+    # Payees are created after the entity, so skip this until one exists.
+    email = managed_recipient_email if persisted?
+    if email.present? && !target.users.exists?(email:)
+      errors.add(:tax_legal_entity, "must belong to the recipient")
+    end
+  end
+
+  def entity_type_matches_linked_managed_legal_entities
+    if linked_managed_legal_entities.not_archived.where.not(entity_type:).exists?
+      errors.add(:entity_type, "must match the managed legal entities linked to this one")
     end
   end
 

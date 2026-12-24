@@ -7,8 +7,8 @@ class OrganizerPositionDeletionRequestPolicy < ApplicationPolicy
     return false unless reader?
 
     target_is_in_event = record.event.organizer_positions.include?(record.organizer_position)
-    target_has_no_pending_request = record.organizer_position.organizer_position_deletion_requests.under_review.none?
-    staff?(:write) || (target_is_in_event && target_has_no_pending_request && manager?) || record.organizer_position.user == user
+    target_has_no_open_request = record.organizer_position.organizer_position_deletion_requests.not_closed.none?
+    staff?(:write) || (target_is_in_event && target_has_no_open_request && (manager? || record.organizer_position.user == user))
   end
 
   def show? = staff?(:read)

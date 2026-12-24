@@ -6,8 +6,8 @@ RSpec.describe ReceiptablesController do
   include SessionSupport
   render_views
 
-  let(:event) { create(:event) }
-  let(:cpt) { create(:canonical_pending_transaction, amount_cents: -1234, raw_pending_stripe_transaction: create(:raw_pending_stripe_transaction)) }
+  let_it_be(:event) { create(:event) }
+  let_it_be(:cpt) { create(:canonical_pending_transaction, amount_cents: -1234, raw_pending_stripe_transaction: create(:raw_pending_stripe_transaction)) }
   let(:hcb_code) { cpt.local_hcb_code }
   let(:base_params) { { receiptable_type: "HcbCode", receiptable_id: hcb_code.id } }
   let(:secret) { hcb_code.signed_id(expires_in: 2.weeks, purpose: :receipt_upload) }
@@ -17,7 +17,7 @@ RSpec.describe ReceiptablesController do
 }
   end
 
-  before { create(:canonical_pending_event_mapping, canonical_pending_transaction: cpt, event:) }
+  before_all { create(:canonical_pending_event_mapping, canonical_pending_transaction: cpt, event:) }
   before { allow(CloudflareBrowserRun).to receive(:pdf).and_return("%PDF-1.4") }
   # The PDF is attached by a job; run it inline so these see the finished receipt.
   around { |example| perform_enqueued_jobs(only: LostReceipt::Statement::AttachPdfJob) { example.run } }

@@ -14,7 +14,6 @@
         <thead>
           <tr>
             <th>ID</th>
-            <th>Token</th>
             <th>Authorized At</th>
             <th>Scopes</th>
             <th class="text-right">Expires</th>
@@ -25,7 +24,6 @@
           <% authorization.tokens.each do |token| %>
             <tr>
               <td><%= token.id %></td>
-              <td><code><%= token.abbreviated %></code></td>
               <td><%= local_time_ago token.created_at %></td>
               <td><%= token.scopes %></td>
               <td class="text-right">

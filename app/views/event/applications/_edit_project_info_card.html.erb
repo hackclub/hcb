@@ -72,7 +72,7 @@
 
   <%= tag.div class: "md:flex gap-4", hidden: application.teen_led? do %>
     <div class="field flex-1">
-      <%= form.label :annual_budget do %>
+      <%= form.label :annual_budget, for: "annual_budget_field" do %>
         Annual budget <span class="text-primary">*</span>
       <% end %>
       <div class="flex items-center">
@@ -84,7 +84,7 @@
     </div>
 
     <div class="field flex-1">
-      <%= form.label :committed_amount do %>
+      <%= form.label :committed_amount, for: "committed_amount_field" do %>
         Committed amount <span class="text-primary">*</span>
       <% end %>
       <div class="flex items-center">

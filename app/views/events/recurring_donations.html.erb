@@ -20,11 +20,11 @@
               <td style="width: 1%"><span class="ml0 mr1 badge bg-success"><%= recurring_donation.stripe_status.humanize %></span></td>
               <td class="leading-[1.25]">
                 <% if recurring_donation.is_a? RecurringDonation %>
-                  <%= recurring_donation.name(show_anonymous: organizer_signed_in?) %><br>
+                  <%= recurring_donation.name(show_anonymous: allowed_to?(:view_donor_details?, @event)) %><br>
                 <% else %>
                   <%= recurring_donation.name %>
                 <% end %>
-                <% if organizer_signed_in? %>
+                <% if allowed_to?(:view_donor_details?, @event) %>
                   <%= mail_to recurring_donation.email, class: "muted h5" %>
                 <% end %>
               </td>
@@ -35,7 +35,7 @@
               <td class="text-right">
                 <%= render_money recurring_donation.total_donated %>
               </td>
-              <% if recurring_donation.is_a?(RecurringDonation) && OrganizerPosition.role_at_least?(current_user, @event, :manager) %>
+              <% if recurring_donation.is_a?(RecurringDonation) && allowed_to?(:cancel_for_donor?, recurring_donation) %>
                 <td class="text-right">
                   <%= pop_icon_to "view-close", cancel_recurring_donation_path(recurring_donation.url_hash), data: { turbo_method: :post, turbo_confirm: "Are you sure you want to cancel this recurring donation?", turbo_confirm_danger: true, turbo_frame: "_top" }, class: "error" %>
                 </td>

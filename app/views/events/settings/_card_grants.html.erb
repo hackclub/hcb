@@ -4,10 +4,11 @@
 
 <%= form_with(model: event, local: true, class: "mb3") do |form| %>
   <%= form_errors event, "organization" %>
+  <%= form.hidden_field :tab, value: "card_grants" %>
   <% if event.card_grant_setting.present? %>
 
     <%= form.fields_for :card_grant_setting, event.card_grant_setting do |card_grant_setting_fields| %>
-      <h3 class="mb1" id="transparency_mode_heading">Grant settings</h3>
+      <h3 class="mb1" id="grant_settings_heading">Grant settings</h3>
       <div class="card">
 
         <%= card_grant_setting_fields.hidden_field :id, value: event.card_grant_setting.id %>
@@ -89,7 +90,7 @@
 
       </div>
 
-      <h3 class="mb1" id="transparency_mode_heading">Support</h3>
+      <h3 class="mb1" id="support_heading">Support</h3>
       <div class="card">
         <div class="field">
           <%= card_grant_setting_fields.label :support_message, "Support message" %>
@@ -108,7 +109,7 @@
         <div class="field mb-0">
           <%= card_grant_setting_fields.label :support_url, "Support URL" %>
           <p class="h5 muted m-0">
-            HCB will automatically detect email addresses and Slack channel links.
+            A link starting with https://, or mailto: followed by an email address. HCB will automatically detect email and Slack channel links.
           </p>
 
           <%= card_grant_setting_fields.text_field :support_url, placeholder: "mailto:orpheus@hackclub.com", value: event.card_grant_setting.support_url, disabled: %>
@@ -117,7 +118,7 @@
         <%= form.submit "Update", disabled:, class: "mt-4" %>
       </div>
 
-      <h3 class="mb1" id="transparency_mode_heading">Spending restrictions</h3>
+      <h3 class="mb1" id="spending_restrictions_heading">Spending restrictions</h3>
       <div class="card mb-4">
         <div class="flex flex-col md:flex-row gap-4">
           <div class="w-full flex-grow">

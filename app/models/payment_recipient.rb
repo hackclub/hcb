@@ -32,7 +32,7 @@ class PaymentRecipient < ApplicationRecord
   belongs_to :event
   has_many :ach_transfers
 
-  scope :order_by_last_used, -> { includes(:ach_transfers).order("ach_transfers.created_at DESC") }
+  scope :order_by_last_used, -> { order(Arel.sql("(SELECT MAX(ach_transfers.created_at) FROM ach_transfers WHERE ach_transfers.payment_recipient_id = payment_recipients.id) DESC"), id: :desc) }
 
   validates_email_format_of :email
   normalizes :email, with: ->(email) { email.strip.downcase }

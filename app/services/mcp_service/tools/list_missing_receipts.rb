@@ -28,6 +28,9 @@ module McpService
           items = context.user.card_charges_missing_receipt
                          .where.associated(:hcb_code)
                          .includes(:hcb_code, :tags, primary_ledger: [:event, { card_grant: :event }])
+                         # preload, not includes: where.associated JOINs hcb_code, which turns the includes above
+                         # into one eager-loading JOIN, and a polymorphic linked_object can't be JOINed.
+                         .preload(:author, :linked_object, canonical_transactions: :category, canonical_pending_transactions: :category)
                          .order(datetime: :desc, id: :desc)
 
           page = items.offset(offset).limit(limit + 1).to_a
