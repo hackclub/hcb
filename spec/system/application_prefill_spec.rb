@@ -27,7 +27,7 @@ RSpec.describe "Continuing an application from an agent link", type: :system do
     click_button "Apply with AI"
     prompt = find("textarea[aria-label='Application prompt']").value
     expect(prompt).to include("#{prefill_applications_path}#teen_led=false", "team size", "annual budget", "committed funds")
-    expect(prompt).to include(apply_llms_path, "suggest answers", "wait for my replies")
+    expect(prompt).to include(apply_llms_path, "send me the link right away", "Skip questions you can already answer", "suggest answers")
     expect(prompt).not_to include("draft=")
 
     open_link(teen_led: false, name: "Community Science", description: "Free workshops", political_description: "Lobbying",
