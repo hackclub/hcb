@@ -5,6 +5,8 @@ class GSuiteAccountMailer < ApplicationMailer
   # (ActiveJob::DeserializationError is matched through its cause.)
   rescue_from(ActiveRecord::RecordNotFound) {}
 
+  before_action(except: :notify_creator_of_bulk_upload) { @delivery_reason = "a Google Workspace account was created for you through HCB." }
+
   # The password must never be passed in: job arguments are stored in Redis and
   # logged in plaintext.
   #
@@ -30,6 +32,7 @@ class GSuiteAccountMailer < ApplicationMailer
     @created = @results.select { |r| r[:status] == "created" }
     @skipped = @results.select { |r| r[:status] == "skipped" }
     @failed = @results.select { |r| r[:status] == "failed" }
+    @delivery_reason = "you uploaded a list of Google Workspace accounts to create for #{@g_suite.event.name}."
 
     subject = "Bulk Google Workspace upload for #{@g_suite.event.name}: #{@created.size} created"
     subject += ", #{@failed.size} failed" if @failed.any?

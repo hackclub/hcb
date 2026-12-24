@@ -9,6 +9,7 @@ class MarketingInquiryMailer < ApplicationMailer
   def confirmation
     @first_name = @name.split.first if @name.present? && @name.split.first.length <= 40 && !@name.match?(MarketingInquiry::LINKISH)
     subject = @request_type == "diligence" ? "We received your due-diligence request" : "Thanks for reaching out to HCB"
+    @delivery_reason = "you submitted an inquiry through HCB's website."
 
     mail(to: @email, reply_to: team_email, subject:) do |format|
       format.html { render layout: "mailer/no_footer" }
@@ -19,6 +20,7 @@ class MarketingInquiryMailer < ApplicationMailer
   def notify_team
     @audience_label = MarketingInquiry::AUDIENCES.fetch(@audience, "No answer")
     @page_url = page_url
+    @delivery_reason = "you are on the HCB team that answers inquiries from #{@page_url}."
 
     mail(
       to: team_email,

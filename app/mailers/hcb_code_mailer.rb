@@ -2,6 +2,7 @@
 
 class HcbCodeMailer < ApplicationMailer
   include RepliesToInboundMail
+  before_action :set_delivery_reason
 
   def bounce_missing_user
     mail subject: "Unknown email address"
@@ -31,6 +32,12 @@ class HcbCodeMailer < ApplicationMailer
 
   def bounce_error
     mail subject: "An unknown error occurred"
+  end
+
+  private
+
+  def set_delivery_reason
+    @delivery_reason = "you tried to email a receipt to an HCB transaction-specific upload address."
   end
 
 end
