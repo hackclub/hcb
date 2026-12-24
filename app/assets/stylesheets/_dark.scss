@@ -308,7 +308,8 @@ html[data-dark='true'] {
     color: map-get($palette, success);
   }
   .badge.bg-warning {
-    color: map-get($palette, warning);
+    background-color: rgba(map-get($palette, warning), 0.2);
+    color: map-get($palette, warning-light);
   }
   .badge.bg-purple {
     background-color: rgba(map-get($palette, purple), 0.125);
@@ -372,7 +373,6 @@ html[data-dark='true'] {
   }
 
   .flash.warning,
-  .badge.bg-warning,
   .pop.warning {
     background-color: rgba(map-get($palette, warning), 0.3);
   }

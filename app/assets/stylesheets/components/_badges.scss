@@ -44,8 +44,8 @@
     color: map-get($palette, pending);
   }
   &.bg-warning {
-    background-color: rgba(map-get($palette, warning), 0.125);
-    color: map-get($palette, warning);
+    background-color: rgba(map-get($palette, warning), 0.18);
+    color: map-get($palette, warning-dark);
   }
   &.bg-purple {
     background-color: rgba(map-get($palette, purple), 0.125);

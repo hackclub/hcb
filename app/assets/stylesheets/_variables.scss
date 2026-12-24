@@ -11,6 +11,7 @@ $white: #fff;
 
 $red: #ec3750;
 $orange: #ff8c37;
+$orange-dark: #a34700;
 $yellow: #f1c40f;
 $green: #33d6a6;
 $green-dark: #1f8164;
@@ -43,6 +44,8 @@ $palette: (
   divider: $smoke-dark,
   ai: $purple,
   warning: $orange,
+  'warning-dark': $orange-dark,
+  'warning-light': lighten($orange, 10%),
   pending: $yellow,
   purple: $purple,
   black: $black,
