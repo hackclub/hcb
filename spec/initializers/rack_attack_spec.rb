@@ -478,4 +478,25 @@ RSpec.describe Rack::Attack, type: :request do
       expect(discriminator("mcp/receipts/ip", "/mcp", method: "POST")).to be_nil
     end
   end
+
+  describe "posthog-proxy" do
+    let(:path) { Rails.configuration.constants[:posthog_proxy_path] }
+    let(:cap) { Rails.configuration.constants[:posthog_proxy_max_bytes] }
+
+    it "gives proxy traffic its own budget instead of the shared req/ip budget" do
+      expect(discriminator("req/ip", "#{path}/e/", method: "POST")).to be_nil
+      expect(discriminator("posthog-proxy/ip", "#{path}/e/", method: "POST")).to eq("203.0.113.7")
+      expect(discriminator("posthog-proxy/global", "#{path}/e/", method: "POST")).to eq("global")
+    end
+
+    it "does not match unrelated paths sharing a prefix" do
+      expect(discriminator("req/ip", "#{path}ion")).to eq("203.0.113.7")
+      expect(discriminator("posthog-proxy/ip", "#{path}ion")).to be_nil
+    end
+
+    it "rejects payloads over the cap before Rails buffers them" do
+      expect(blocklisted?("oversized posthog proxy payloads", "#{path}/s/", method: "POST", content_length: cap + 1)).to be true
+      expect(blocklisted?("oversized posthog proxy payloads", "#{path}/s/", method: "POST", content_length: cap)).to be false
+    end
+  end
 end

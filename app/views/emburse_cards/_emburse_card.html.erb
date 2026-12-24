@@ -3,7 +3,7 @@
   <% if emburse_card.canceled? %>
     <div class="canceled-card-wrapper">
     <div class="emburse-card <%= emburse_card.is_virtual ? "virtual" : "" %>  deactivated canceled-right" data-behavior="hover_tilt">
-      <p class="emburse-card__number fs-mask">
+      <p class="emburse-card__number ph-mask">
         <span><%= allowed_to?(:view_card_number?, emburse_card) ? emburse_card.formatted_card_number : emburse_card.hidden_card_number %></span>
       </p>
       <p class="emburse-card__name flex justify-between items-end">
@@ -14,7 +14,7 @@
       </p>
     </div>
     <div class="emburse-card <%= emburse_card.is_virtual ? "virtual" : "" %> deactivated canceled-left" data-behavior="hover_tilt">
-      <p class="emburse-card__number fs-mask">
+      <p class="emburse-card__number ph-mask">
         <span><%= allowed_to?(:view_card_number?, emburse_card) ? emburse_card.formatted_card_number : emburse_card.hidden_card_number %></span>
       </p>
       <p class="emburse-card__name flex justify-between items-end">
@@ -27,7 +27,7 @@
     </div>
   <% else %>
     <div class="emburse-card <%= emburse_card.is_virtual ? "virtual" : "" %> <%= emburse_card.suspended? || emburse_card.canceled? ? "deactivated" : "" %>" data-behavior="hover_tilt">
-      <p class="emburse-card__number fs-mask">
+      <p class="emburse-card__number ph-mask">
         <span><%= allowed_to?(:view_card_number?, emburse_card) ? emburse_card.formatted_card_number : emburse_card.hidden_card_number %></span>
       </p>
       <p class="emburse-card__name flex justify-between items-end">
