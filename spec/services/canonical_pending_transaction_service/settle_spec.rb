@@ -51,6 +51,62 @@ RSpec.describe CanonicalPendingTransactionService::Settle do
     end
   end
 
+  # A transaction that arrives before it is matched to its pending transaction
+  # gets a ledger item of its own (CanonicalTransaction#assign_ledger_item).
+  context "when the canonical transaction is on a ledger item of its own" do
+    let!(:canonical_pending_transaction) { create(:canonical_pending_transaction, amount_cents: -500) }
+    let!(:canonical_transaction) { create(:canonical_transaction, amount_cents: -500) }
+    let(:pending_item) { canonical_pending_transaction.reload.ledger_item }
+    let(:own_item) { canonical_transaction.reload.ledger_item }
+
+    it "merges that item into the pending transaction's item rather than leaving it empty" do
+      comment = create(:comment, commentable: own_item)
+
+      service.run!
+
+      expect(canonical_transaction.reload.ledger_item).to eq(pending_item)
+      expect(Ledger::Item.exists?(own_item.id)).to be(false)
+      expect(comment.reload.commentable).to eq(pending_item)
+    end
+
+    it "moves only the canonical transaction when its item holds other transactions" do
+      other_ct = create(:canonical_transaction, amount_cents: -100, ledger_item_id: own_item.id)
+
+      service.run!
+
+      expect(canonical_transaction.reload.ledger_item).to eq(pending_item)
+      expect(own_item.reload.canonical_transactions).to contain_exactly(other_ct)
+    end
+
+    it "moves only the canonical transaction when something else still references its item" do
+      Admin::LedgerAudit::Task.create!(ledger_item: own_item)
+      allow(Rails.error).to receive(:report)
+
+      service.run!
+
+      expect(canonical_transaction.reload.ledger_item).to eq(pending_item)
+      expect(Ledger::Item.exists?(own_item.id)).to be(true)
+      expect(Rails.error).to have_received(:report).with(instance_of(ActiveRecord::InvalidForeignKey), anything)
+    end
+  end
+
+  # RawColumnTransaction#canonize creates the canonical transaction and settles
+  # it in one database transaction, so the item the canonical transaction is
+  # given on commit is the one the settle mapping moves it off.
+  it "leaves no empty ledger item when the canonical transaction is created and settled together" do
+    canonical_pending_transaction = create(:canonical_pending_transaction, amount_cents: -500)
+    canonical_transaction = nil
+
+    expect {
+      ActiveRecord::Base.transaction do
+        canonical_transaction = create(:canonical_transaction, amount_cents: -500)
+        described_class.new(canonical_transaction:, canonical_pending_transaction:).run!
+      end
+    }.not_to change(Ledger::Item, :count)
+
+    expect(canonical_transaction.reload.ledger_item).to eq(canonical_pending_transaction.reload.ledger_item)
+  end
+
   context "when the canonical pending transaction has a transaction category" do
     let(:canonical_pending_transaction) do
       cpt = create(:canonical_pending_transaction, category_slug: "rent")
