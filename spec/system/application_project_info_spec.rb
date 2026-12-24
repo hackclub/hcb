@@ -29,6 +29,31 @@ RSpec.describe "Application project info page", type: :system do
 
     before { visit project_info_application_path(application) }
 
+    it "offers the same prompt to copy or open in an assistant without sharing application answers" do
+      execute_script("navigator.clipboard.writeText = async text => { window.copiedPrompt = text }")
+      click_button "Draft with AI"
+
+      prompt = find("textarea[aria-label='Project description prompt']").value
+      expect(prompt).to include("charitable purpose", "fiscal sponsorship")
+      expect(prompt).not_to include(application.name)
+      expect(prompt).not_to include(application.description)
+
+      ["ChatGPT", "Claude"].each do |assistant|
+        url = URI(find("a[aria-label='Open in #{assistant}']")[:href])
+        expect(Rack::Utils.parse_query(url.query)).to eq("q" => prompt)
+      end
+
+      click_button "Copy prompt"
+      expect(page).to have_button("Copied!")
+      expect(evaluate_script("window.copiedPrompt")).to eq(prompt)
+
+      page.driver.browser.keyboard.type(:Escape)
+      expect(page).to have_no_css("[role='dialog'][aria-label='Draft with AI']")
+      expect(page).to have_css("button[aria-expanded='false']:focus", text: "Draft with AI")
+      expect(description_field.value).to eq(application.description)
+      expect(page).to have_text("48 more words required")
+    end
+
     it "counts the description's words up to the 50 it needs" do
       expect(page).to have_text("48 more words required")
       expect(description_field.evaluate_script("this.validationMessage")).to eq("Please enter at least 50 words")
@@ -62,6 +87,19 @@ RSpec.describe "Application project info page", type: :system do
     let(:application) { create(:event_application, user:, teen_led: true, description: "Our robotics team", website_url: "https://hackclub.com") }
 
     before { visit project_info_application_path(application) }
+
+    it "selects the teen-led prompt for manual copying if clipboard access is blocked" do
+      execute_script("navigator.clipboard.writeText = () => Promise.reject(new Error('Blocked'))")
+      click_button "Draft with AI"
+      prompt = find("textarea[aria-label='Project description prompt']")
+      expect(prompt.value).to include("teens on our team")
+      expect(prompt.value).not_to include("charitable purpose")
+
+      click_button "Copy prompt"
+      expect(page).to have_text("Copy the selected prompt manually")
+      expect(prompt.evaluate_script("this.value.slice(this.selectionStart, this.selectionEnd)")).to eq(prompt.value)
+      expect(page).to have_no_button("Copied!")
+    end
 
     it "doesn't count the description's words" do
       expect(page).to have_no_text("more word")

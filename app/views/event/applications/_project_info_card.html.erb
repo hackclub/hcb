@@ -28,9 +28,12 @@
     </p>
     <%# Adult-run projects need at least 50 words, which the controller counts. %>
     <%= form.text_area :description, class: "w-full max-w-full", required: true, data: application.teen_led? ? {} : { application_project_info_target: "description", action: "application-project-info#count" } %>
-    <% unless application.teen_led? %>
-      <p class="text-sm muted mt-1 mb-2"><%= word_count_hint %></p>
-    <% end %>
+    <div class="flex flex-wrap items-center gap-x-2 mt-1 text-sm">
+      <% unless application.teen_led? %>
+        <p class="muted m-0"><%= word_count_hint %></p>
+      <% end %>
+      <%= render "event/applications/description_prompt", teen_led: application.teen_led? %>
+    </div>
   </div>
 
   <div class="field">

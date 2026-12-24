@@ -1,0 +1,50 @@
+<%# locals: (teen_led:) %>
+
+<% prompt = capture do %>
+I’m applying for fiscal sponsorship through HCB at Hack Club. Help me describe my project to a reviewer who’s never heard of us.
+
+Start with the project materials I’ve shared, like a README, website, or planning notes. If you lack context, ask me a few focused questions and wait for my answers before drafting. Never invent facts, numbers, or partners. Leave out private details.
+
+<% if teen_led %>
+Explain what we’re building or organizing, how we got started, and what the teens on our team do. Walk through a specific example of what someone can do or learn by taking part.
+<% else %>
+Explain our charitable purpose, the need we saw, and who benefits. Walk through a specific example of how someone takes part in our work and what changes for them.
+<% end %>
+
+Describe what we’ve done so far and our next milestone. Include dates, locations, or the number of people we reach when known. Explain why we need fiscal sponsorship, where we expect funding to come from, and what it would pay for. Distinguish confirmed support from plans.
+
+Once you have enough context, give me just the description to review and paste. Aim for 150–250 words in short paragraphs, in my own voice. Use concrete details and plain language. Don’t submit anything.
+<% end.strip %>
+
+<div class="ml-auto" data-controller="menu" data-menu-placement-value="bottom-end">
+  <button type="button" class="application-prompt__toggle" aria-expanded="false" aria-haspopup="dialog" data-menu-target="toggle" data-action="menu#toggle">
+    <%= inline_icon "wand-stars", size: 20 %> Draft with AI
+  </button>
+
+  <template data-menu-target="content">
+    <div class="menu__content menu__content--2 application-prompt" role="dialog" aria-label="Draft with AI" data-controller="clipboard" data-clipboard-confirm-text-value="Copied!">
+      <div class="mb-3 text-base text-pretty">
+        <p class="m-0" role="alert" data-clipboard-target="error" hidden>Couldn’t copy automatically. Copy the selected prompt manually.</p>
+        <p class="m-0">Give this to your AI agent. Review the draft before pasting it here.</p>
+      </div>
+      <div class="bg-snow dark:bg-dark rounded-md shadow-border py-2.5">
+        <textarea readonly aria-label="Project description prompt" rows="6" data-clipboard-target="source"><%= prompt %></textarea>
+      </div>
+      <div class="flex items-center justify-between mt-3">
+        <button type="button" class="btn bg-blue" data-behavior="autofocus" data-action="clipboard#copy">
+          <%= inline_icon "copy", size: 20 %>
+          <span aria-live="polite" data-clipboard-target="label">Copy prompt</span>
+        </button>
+        <div class="flex items-center">
+          <span class="muted mr-1">or open in</span>
+          <%# Only the generic prompt goes into these links. Keep application answers out of the URL. %>
+          <% [["ChatGPT", "openai", "https://chatgpt.com/"], ["Claude", "claude", "https://claude.ai/new"]].each do |name, icon, url| %>
+            <%= link_to "#{url}?q=#{ERB::Util.url_encode(prompt)}", target: "_blank", rel: "noopener noreferrer", aria: { label: "Open in #{name}" }, title: name, class: "flex items-center justify-center size-9 rounded-md !text-inherit hover:bg-smoke dark:hover:bg-slate" do %>
+              <%= inline_icon icon, size: 20 %>
+            <% end %>
+          <% end %>
+        </div>
+      </div>
+    </div>
+  </template>
+</div>
