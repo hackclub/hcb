@@ -46,7 +46,7 @@
             <span class="grant-row__label">Card number</span>
             <span class="grant-row__value font-mono flex items-center gap-2 justify-end">
               <% if revealed %>
-                <%= copy_to_clipboard(stripe_card.full_card_number, tooltip_direction: "w") { stripe_card.formatted_card_number } %>
+                <%= copy_to_clipboard(stripe_card.full_card_number, class: "fs-exclude", tooltip_direction: "w") { stripe_card.formatted_card_number } %>
               <% else %>
                 <%= stripe_card.hidden_card_number_with_last_four %>
               <% end %>
@@ -62,7 +62,7 @@
               </span>
             </span>
             <span class="grant-row__value font-mono">
-              <%= copy_to_clipboard(render_short_exp_date(stripe_card), tooltip_direction: "w") { render_exp_date stripe_card } %>
+              <%= copy_to_clipboard(render_short_exp_date(stripe_card), class: "fs-exclude", tooltip_direction: "w") { render_exp_date stripe_card } %>
             </span>
           </div>
 
@@ -70,7 +70,7 @@
             <span class="grant-row__label">CVC</span>
             <span class="grant-row__value font-mono flex items-center gap-2 justify-end">
               <% if revealed %>
-                <%= copy_to_clipboard(stripe_card.cvc, tooltip_direction: "w") { stripe_card.cvc } %>
+                <%= copy_to_clipboard(stripe_card.cvc, class: "fs-exclude", tooltip_direction: "w") { stripe_card.cvc } %>
               <% else %>
                 <%= stripe_card.hidden_cvc %>
               <% end %>

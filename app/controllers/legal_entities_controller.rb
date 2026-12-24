@@ -135,7 +135,7 @@ class LegalEntitiesController < ApplicationController
       payee.update!(legal_entity: le)
     end
 
-    flash[:success] = "Legal entity successfully created"
+    flash[:success] = "Legal entity created"
 
     redirect_to legal_entity_path(le)
   end

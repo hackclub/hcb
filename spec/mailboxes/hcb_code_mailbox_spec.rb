@@ -56,6 +56,23 @@ RSpec.describe HcbCodeMailbox, type: :mailbox do
     expect(mail_processed).to have_bounced
   end
 
+  it "doesn't repeat the subject or send replies elsewhere when From and To are forged" do
+    mail = Mail.new do |m|
+      m.from "victim@example.com"
+      m.to "receipts+hcb-#{hcb.hashid}@evil.example"
+      m.subject "Verify your card at https://evil.example"
+    end
+
+    expect { expect(process(mail)).to have_bounced }.to have_enqueued_mail(HcbCodeMailer, :bounce_missing_attachment)
+    perform_enqueued_jobs
+
+    bounce = ActionMailer::Base.deliveries.last
+    expect(bounce.to).to eq(["victim@example.com"])
+    expect(bounce.subject).to eq("Missing attachment(s)")
+    expect(bounce.reply_to).to be_nil
+    expect(bounce.encoded).not_to include("evil.example")
+  end
+
   describe "when the sender may not upload to the transaction" do
     let(:mail) do
       Mail.new do |m|
