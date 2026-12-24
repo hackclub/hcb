@@ -35,6 +35,7 @@ Beyond the standard [`object_shape`](./standards.md#object-shape) fields (`id`, 
 | `preview_url` | string \| null | URL to a generated image preview. For CSV uploads, this is an image of the first rows of the file. `null` for files with no preview or if preview generation fails. |
 | `filename` | string | Original filename. |
 | `uploader` | object \| null | The `user` who uploaded it, or `null`. |
+| `suggested_transaction_id` | string \| null | The `txn_…` ID HCB thinks a receipt in the Receipt Bin belongs to. Only set when listing the Receipt Bin and after ignoring a suggestion; `null` when there is no suggestion. With `expand=suggested_transaction`, this is replaced by `suggested_transaction`, the full transaction. |
 
 ---
 
@@ -46,12 +47,14 @@ OAuth Bearer tokens as described in [Authentication](./standards.md#authenticati
 |--------|----------|----------------|
 | List receipts | `GET /api/v4/receipts` | `receipts:read` |
 | Upload a receipt | `POST /api/v4/receipts` | `receipts:write` |
+| Attach a receipt in the Receipt Bin to a transaction | `PATCH /api/v4/receipts/:id` | `receipts:write` |
+| Ignore a suggested transaction | `POST /api/v4/receipts/:id/ignore_suggestion` | `receipts:write` |
 | Delete a receipt | `DELETE /api/v4/receipts/:id` | `receipts:write` |
 | Mark a transaction no/lost receipt | `POST /api/v4/transactions/:id/mark_no_receipt` | `receipts:write` |
 | Read transactions | `GET /api/v4/transactions/...` | `ledgers:read` |
 | Find transactions missing a receipt | `GET /api/v4/user/transactions/missing_receipt` | `ledgers:read` |
 
-> ⚠️ **`receipts:write` is broad.** A single `receipts:write` scope authorizes uploading **and** deleting receipts **and** marking transactions as no/lost receipt. The scope does not distinguish them.
+> ⚠️ **`receipts:write` is broad.** A single `receipts:write` scope authorizes uploading, attaching, **and** deleting receipts **and** marking transactions as no/lost receipt. The scope does not distinguish them.
 
 > A `restricted` token is **deny-by-default**: it can only reach actions that declare a scope it holds. Scopes gate the token; [policies](#delete-a-receipt) gate the user. Both must pass.
 
@@ -74,7 +77,7 @@ This is the one endpoint that uses **`multipart/form-data`** rather than JSON, b
 | Param | Required | Description |
 |-------|----------|-------------|
 | `file` | yes | The receipt file (`image/*`, `application/pdf`, `text/csv`, ≤ 50 MB). |
-| `transaction_id` | strongly recommended | A `txn_…` ID. Attaches the receipt to that transaction (user must pass `ReceiptablePolicy#upload?`, i.e. member+ on the org). **If omitted, the receipt goes to the [Receipt Bin](#the-receipt-bin)**, which can only be linked to a transaction via the [re-upload workaround](#linking-a-receipt-in-the-receipt-bin-to-a-transaction). |
+| `transaction_id` | strongly recommended | A `txn_…` ID. Attaches the receipt to that transaction (user must pass `ReceiptablePolicy#upload?`, i.e. member+ on the org). **If omitted, the receipt goes to the [Receipt Bin](#the-receipt-bin)**, and can be [attached to a transaction](#attach-a-receipt-in-the-receipt-bin-to-a-transaction) later. |
 
 ```bash
 # Attach to a transaction
@@ -97,6 +100,36 @@ GET /api/v4/receipts?transaction_id=txn_abc   # receipts attached to a transacti
 **Required scope:** `receipts:read`
 
 Returns an array of [receipt objects](#the-receipt-object).
+
+**Expandable:** `suggested_transaction` (Receipt Bin only). A `restricted` token also needs `ledgers:read` to expand it. Suggestions are found in the background after an upload, so a new receipt may not have one for a few seconds.
+
+### Attach a Receipt in the Receipt Bin to a Transaction
+
+```
+PATCH /api/v4/receipts/:id     # :id is an rct_… ID
+```
+
+**Required scope:** `receipts:write`
+
+| Param | Required | Description |
+|-------|----------|-------------|
+| `transaction_id` | yes | The `txn_…` ID to attach the receipt to. It doesn't have to be the suggested one. |
+
+The receipt must be in the user's own Receipt Bin (`ReceiptPolicy#link?`), and the user must be able to add receipts to the transaction (`ReceiptablePolicy#link?`). Otherwise it returns `403`, including when the receipt is already attached to a transaction. Returns the [receipt object](#the-receipt-object).
+
+### Ignore a Suggested Transaction
+
+```
+POST /api/v4/receipts/:id/ignore_suggestion     # :id is an rct_… ID
+```
+
+**Required scope:** `receipts:write`
+
+| Param | Required | Description |
+|-------|----------|-------------|
+| `transaction_id` | yes | The suggested `txn_…` ID to dismiss. |
+
+HCB won't suggest that transaction for this receipt again. Returns the [receipt object](#the-receipt-object) with the next suggestion, if there is one. After two ignored suggestions, HCB stops suggesting transactions for the receipt. Returns `404` if the transaction isn't an open suggestion for the receipt.
 
 ### Delete a Receipt
 
@@ -129,24 +162,6 @@ POST /api/v4/transactions/:id/mark_no_receipt    # :id is a txn_… ID
 Removes the transaction from the missing-receipt list when no receipt exists. Requires `ReceiptablePolicy#mark_no_or_lost?` (member+). Returns `{ "message": "Transaction marked as no/lost receipt" }`.
 
 > An automated agent must never call this without explicit, per-transaction human authorization. See the playbook's [Guardrails](../for-agents/receipt-upload.md#guardrails).
-
----
-
-## Linking a Receipt in the Receipt Bin to a Transaction
-
-There is no single endpoint that moves a receipt out of the [Receipt Bin](#the-receipt-bin) onto a transaction. You can get the same result by re-uploading the file and deleting the original:
-
-1. **List the Receipt Bin** with `GET /receipts` (`receipts:read`) and identify the receipt to move.
-2. **Read its `url`** from the receipt object. This is a signed file URL, downloadable directly with **no `Authorization` header**.
-3. **Download the file** from that `url`. Use the `filename` field for the local name.
-4. **Upload it to the transaction** with `POST /receipts` (`receipts:write`), passing `transaction_id` and the downloaded `file`. Confirm a `201` before continuing.
-5. **Delete the original** from the Receipt Bin with `DELETE /receipts/:id` (`receipts:write`). A receipt in the Receipt Bin can be deleted by its uploader.
-
-**Caveats:**
-
-- **Order matters: delete only after a `201` upload.** If you delete first, or the upload fails, the file is gone.
-- **Step 4 needs upload permission on the target organization** (`ReceiptablePolicy#upload?`, member+). If the user isn't a member of the transaction's org, the upload returns `403`; do not delete the original in that case.
-- **The result is a new receipt** (`rct_…`) recorded as an `api` upload, with `uploader` set to the token's user. The original's uploader and any extracted text do not carry over.
 
 ---
 

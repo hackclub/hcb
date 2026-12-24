@@ -13,4 +13,7 @@ object_shape(json, receipt) do
       json.nil!
     end
   end
+
+  suggested_transaction = @suggested_pairings&.dig(receipt.id)&.ledger_item&.hcb_code
+  expand_association(json, :suggested_transaction, suggested_transaction, partial: "api/v4/transactions/transaction", as: :tx)
 end

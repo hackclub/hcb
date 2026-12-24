@@ -117,10 +117,10 @@ Combining the signals:
 
 ## Linking a Receipt-Bin Receipt to a Transaction
 
-There is no endpoint that moves a receipt out of the [Receipt Bin](../v4-api/receipts.md#the-receipt-bin) onto a transaction. The mechanism — re-upload the file with a `transaction_id`, then delete the original from the Receipt Bin — is documented step by step in [the reference](../v4-api/receipts.md#linking-a-receipt-in-the-receipt-bin-to-a-transaction). For an agent, the rules that matter:
+Attach a receipt that is already in the [Receipt Bin](../v4-api/receipts.md#the-receipt-bin) with [`PATCH /receipts/:id`](../v4-api/receipts.md#attach-a-receipt-in-the-receipt-bin-to-a-transaction) and a `transaction_id`. For an agent, the rules that matter:
 
-- **Order matters: delete only after a confirmed `201`.** If you delete first, or the re-upload fails, the file is gone.
-- **A `403` on the re-upload** means the user isn't a member of the transaction's organization. Leave the original in the Receipt Bin and skip it.
+- **A `403`** means the receipt is no longer in the user's Receipt Bin, or the user can't add receipts to that transaction. Skip it.
+- **A `suggested_transaction_id` is a hint, not a match.** Check it against [Matching Receipts to Transactions](#matching-receipts-to-transactions) before attaching.
 - This is a **fallback**. The primary path is to **always pass `transaction_id` on upload** so a receipt never lands in the Receipt Bin in the first place (see [Guardrails](#guardrails)).
 
 ---
@@ -129,12 +129,12 @@ There is no endpoint that moves a receipt out of the [Receipt Bin](../v4-api/rec
 
 The agent's scopes permit more than it should ever do. These boundaries are **behavioral**, not enforced by the token:
 
-- **Always pass `transaction_id`.** A receipt uploaded without one lands in the user's [Receipt Bin](../v4-api/receipts.md#the-receipt-bin), and the only way to attach it afterward is the [re-upload workaround](#linking-a-receipt-bin-receipt-to-a-transaction). If you cannot confidently match a file to a transaction, **skip it and flag it for a human** rather than uploading it to the Receipt Bin.
+- **Always pass `transaction_id`.** A receipt uploaded without one lands in the user's [Receipt Bin](../v4-api/receipts.md#the-receipt-bin), and has to be [attached separately](#linking-a-receipt-bin-receipt-to-a-transaction). If you cannot confidently match a file to a transaction, **skip it and flag it for a human** rather than uploading it to the Receipt Bin.
 - **Never move money.** The recommended scope set carries no money-movement scopes by design. Do not request more than `receipts:write`, `ledgers:read`, `receipts:read`.
 - **Never `mark_no_receipt` autonomously.** Marking a transaction no/lost suppresses the missing-receipt signal before anyone has searched for the receipt. It must require explicit, per-transaction authorization from a human who has confirmed the receipt cannot be found. Your `receipts:write` scope permits the call, so the boundary is yours to honor.
-- **Never delete** except as the final step of the [re-upload workaround](#linking-a-receipt-bin-receipt-to-a-transaction), and only after a confirmed `201`.
+- **Never delete** a receipt unless a human has authorized deleting that one.
 - **Uploads aren't deduped.** The same file uploaded twice creates two receipts. Use `GET /receipts?transaction_id=…` (`receipts:read`) to check whether a transaction already has one before uploading.
 - **Store tokens securely.** Both the access token (`hcb_…`) and the refresh token grant API access — treat them as secrets. Keep them in a secret manager or environment variable; never hard-code, log, print, or commit them, and restrict file permissions on anything that persists them. On refresh the previous token may be invalidated, so store the new pair the same way. See [Token Expiry & Refresh](../v4-api/standards.md#token-expiry--refresh).
 - **Resumability is yours to solve.** Uploads aren't deduped and the API keeps no per-agent state, so re-running over the same source can create duplicate receipts. Track which `txn_…` IDs (and which local files) you have already handled, and skip them on the next run. HCB does not do this for you; it is an integrator responsibility, out of scope for this API.
-- **Keep a local paper trail of every mutation.** Log each mutative call you make — uploads (the resulting `rct_…` and the `txn_…` it attached to, plus the source file), deletions, re-uploads — with enough detail to reverse it. If the user later finds a mistake (a receipt attached to the wrong transaction, say), this log is the only way to know what to undo: delete the `rct_…` you created and re-attach the file to the correct transaction. The API keeps no per-agent history, so anything you don't record yourself is unrecoverable.
+- **Keep a local paper trail of every mutation.** Log each mutative call you make — uploads (the resulting `rct_…` and the `txn_…` it attached to, plus the source file), attachments, deletions — with enough detail to reverse it. If the user later finds a mistake (a receipt attached to the wrong transaction, say), this log is the only way to know what to undo: delete the `rct_…` you created and re-attach the file to the correct transaction. The API keeps no per-agent history, so anything you don't record yourself is unrecoverable.
 - **A `403` can mean two things, indistinguishably.** See [Interpreting a `403`](../v4-api/receipts.md#interpreting-a-403). Operationally: rule out a scope failure up front — a `403` on a call your scopes cover (e.g. `GET /user/transactions/missing_receipt`) means the token is missing a scope or `restricted` is misconfigured; fix the token, don't retry per record. Once the token is known good, treat a `403` on a specific `POST /receipts` as a per-record skip — it almost always means the user isn't a member of that transaction's organization. Skip and continue.
