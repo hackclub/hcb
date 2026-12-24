@@ -528,6 +528,16 @@ Out-of-scope handlers and branches checked in this pass:
 
 The table does not reclassify the grader's full 228/56 inventory. Untouched route families and remaining variants above are open, not inferred out of scope. SQL now rejects results above 1 MiB with a narrowing hint, checking both database rows and the serialized structured result. The other SQL compatibility cases and expanded-event query cost remain open.
 
+### Iteration 12B — Independent Jobs/Logs regrade
+
+The independent grader tested `c5aec1bbd` live. W1, W2, L2, L4 and Core Job 3 graded A. L1, L3 and Core Jobs 1, 2 and 4 graded B. The following changes address those gaps:
+
+- L1: invalid resource unsubscriptions and authenticated oversized MCP session headers now produce usage rows; the raw session header is not retained.
+- L3: each Settings call entry shows its own sequence ID when provided.
+- Core Job 1: high- and elevated-risk approvals still lead. All other candidates compete globally by absolute amount plus a $1-per-hour age weight (time overdue for missing receipts), rather than receiving category slots.
+- Core Job 2: ACH, wire, Wise and PayPal histories match normalized recipient names across all visible organizations, including connection scope checks. Name matching is not proof of counterparty identity. Expanded disbursements batch ledger code and comment retrieval.
+- Core Job 4: ambiguous whole-document predicates on curated version changes now return a narrowing hint with the supported keys, instead of silently reporting zero matches for the grader's examples.
+
 ## How to Run & Test
 
 From the repository root with the usual HCB local services and dependencies running:

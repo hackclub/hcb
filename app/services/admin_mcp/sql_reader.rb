@@ -135,7 +135,7 @@ module AdminMcp
         parsed = PgQuery.parse(sql)
       end
       tables = validate_nodes!(parsed)
-      validate_history_keys!(parsed) if tables.include?("versions")
+      select_columns(parsed.tree.stmts.first.stmt.select_stmt, {}, [], history: true) if tables.include?("versions")
       statement = parsed.tree.stmts.first
       length = statement.stmt_len.nonzero? || sql.bytesize - statement.stmt_location
       result = execute(sql.byteslice(statement.stmt_location, length), row_limit: max_rows + 1)
@@ -233,68 +233,77 @@ module AdminMcp
       end.uniq
     end
 
-    def select_columns(select, ctes, outer_scopes)
+    def select_columns(select, ctes, outer_scopes, history: false)
       if select.with_clause
         ctes = ctes.dup
         if select.with_clause.recursive
           select.with_clause.ctes.each do |entry|
             cte = entry.common_table_expr
             body = cte.ctequery.select_stmt
-            ctes[cte.ctename] = alias_columns(select_columns(body.larg || body, ctes, outer_scopes), cte.aliascolnames)
-                                .map { |name, _| [name, true] }
+            columns = alias_columns(select_columns(body.larg || body, ctes, outer_scopes, history:), cte.aliascolnames)
+            ctes[cte.ctename] = history ? columns : columns.map { |name, _| [name, true] }
           end
         end
         select.with_clause.ctes.each do |entry|
           cte = entry.common_table_expr
-          ctes[cte.ctename] = alias_columns(select_columns(cte.ctequery.select_stmt, ctes, outer_scopes), cte.aliascolnames)
+          ctes[cte.ctename] = alias_columns(select_columns(cte.ctequery.select_stmt, ctes, outer_scopes, history:), cte.aliascolnames)
         end
       end
 
       if select.values_lists.any?
         rows = select.values_lists.map { |entry| entry.list.items.to_a }
         return rows.first.each_index.map do |index|
-          ["column#{index + 1}", rows.any? { |row| untrusted_expression?(row[index], ctes, outer_scopes) }]
+          marked = rows.any? { |row| projected_expression?(row[index], ctes, outer_scopes, history:) }
+          ["column#{index + 1}", marked]
         end
       end
 
       if select.larg
-        left = select_columns(select.larg, ctes, outer_scopes)
-        right = select_columns(select.rarg, ctes, outer_scopes)
+        left = select_columns(select.larg, ctes, outer_scopes, history:)
+        right = select_columns(select.rarg, ctes, outer_scopes, history:)
         return left.zip(right).map { |(name, untrusted), other| [name, untrusted || other&.last] }
       end
 
       scope = { columns: [], relations: {} }
       select.from_clause.each do |source|
-        relation = from_columns(source, ctes, [scope, *outer_scopes])
+        relation = from_columns(source, ctes, [scope, *outer_scopes], history:)
         scope[:columns].concat(relation[:columns])
         scope[:relations].merge!(relation[:relations])
       end
       scopes = [scope, *outer_scopes]
+      if history
+        select.class.descriptor.each do |field|
+          next if field.type != :message || %w[with_clause from_clause larg rarg].include?(field.name)
+
+          validate_history_expression!(field.get(select), ctes, scopes)
+        end
+      end
       select.target_list.flat_map do |entry|
         target = entry.res_target
         fields = target.val.column_ref&.fields
         if fields&.last&.a_star
           fields.size == 1 ? scope[:columns] : scope[:relations].fetch(fields.first.string.sval, [])
         else
-          [[target.name.presence || expression_name(target.val), untrusted_expression?(target.val, ctes, scopes)]]
+          [[target.name.presence || expression_name(target.val), projected_expression?(target.val, ctes, scopes, history:)]]
         end
       end
     end
 
-    def from_columns(source, ctes, scopes)
+    def from_columns(source, ctes, scopes, history: false)
       case source.node
       when :range_var
         table = source.range_var
         columns = ctes.fetch(table.relname) do
           schema.fetch(table.relname).map do |name|
-            [name, UNTRUSTED_COLUMNS.include?(name) || (table.relname == "versions" && name == "object_changes")]
+            raw_history = table.relname == "versions" && name == "object_changes"
+            [name, raw_history || (!history && UNTRUSTED_COLUMNS.include?(name))]
           end
         end
         columns = alias_columns(columns, table.alias.colnames) if table.alias
         { columns:, relations: { table.alias&.aliasname || table.relname => columns } }
       when :range_subselect
         subquery = source.range_subselect
-        columns = select_columns(subquery.subquery.select_stmt, ctes, subquery.lateral ? scopes : scopes.drop(1))
+        columns = select_columns(subquery.subquery.select_stmt, ctes, subquery.lateral ? scopes : scopes.drop(1), history:)
         columns = alias_columns(columns, subquery.alias.colnames) if subquery.alias
         { columns:, relations: subquery.alias ? { subquery.alias.aliasname => columns } : {} }
       when :range_function
@@ -302,10 +311,11 @@ module AdminMcp
         columns = table.functions.flat_map do |entry|
           function, definitions = entry.list.items.to_a
           name = expression_name(function)
+          validate_history_expression!(function, ctes, scopes, range: true) if history
           explicit = definitions.list&.items || table.coldeflist
           names = explicit.map { |column| column.column_def.colname }
           names = TABLE_FUNCTIONS.fetch(name, [name]) if names.empty?
-          names.map { |column| [column, untrusted_expression?(function, ctes, scopes)] }
+          names.map { |column| [column, !history && untrusted_expression?(function, ctes, scopes)] }
         end
         if table.alias && columns.size == 1 && !table.is_rowsfrom && columns.first.first != "value"
           columns.first[0] = table.alias.aliasname
@@ -315,11 +325,12 @@ module AdminMcp
         name = table.alias&.aliasname || expression_name(table.functions.first.list.items.first)
         { columns:, relations: (name ? { name => columns } : {}) }
       when :range_table_sample
-        from_columns(source.range_table_sample.relation, ctes, scopes)
+        from_columns(source.range_table_sample.relation, ctes, scopes, history:)
       when :join_expr
         join = source.join_expr
-        left = from_columns(join.larg, ctes, scopes)
-        right = from_columns(join.rarg, ctes, [left, *scopes])
+        left = from_columns(join.larg, ctes, scopes, history:)
+        right = from_columns(join.rarg, ctes, [left, *scopes], history:)
+        validate_history_expression!(join.quals, ctes, [left, right, *scopes]) if history
         columns = left[:columns] + right[:columns]
         using = if join.is_natural
                   left[:columns].map(&:first) & right[:columns].map(&:first)
@@ -343,6 +354,10 @@ module AdminMcp
 
     def alias_columns(columns, aliases)
       columns.each_with_index.map { |(name, untrusted), index| [aliases[index]&.string&.sval || name, untrusted] }
+    end
+
+    def projected_expression?(expression, ctes, scopes, history:)
+      history ? history_document?(expression, ctes, scopes) : untrusted_expression?(expression, ctes, scopes)
     end
 
     def expression_name(node)
@@ -460,38 +475,109 @@ module AdminMcp
       end
     end
 
-    def validate_history_keys!(parsed)
-      parsed.walk! do |_parent, _field, node, _location|
-        keys = case node
-               when PgQuery::A_Expr
-                 operator = builtin_name(node.name)
-                 object, argument = node.lexpr, node.rexpr
-                 next unless history_column?(object)
-
-                 if HISTORY_KEY_OPERATORS.include?(operator)
-                   [sql_string(argument)]
-                 elsif HISTORY_PATH_OPERATORS.include?(operator) || HISTORY_KEYS_OPERATORS.include?(operator)
-                   elements = without_cast(argument)&.a_array_expr&.elements
-                   (HISTORY_PATH_OPERATORS.include?(operator) ? elements&.first(1) : elements)&.map { |entry| sql_string(entry) }
-                 end
-               when PgQuery::FuncCall
-                 next unless history_column?(node.args.first)
-
-                 case builtin_name(node.funcname)
+    def validate_history_expression!(expression, ctes, scopes, range: false)
+      case expression
+      when PgQuery::SelectStmt
+        select_columns(expression, ctes, scopes, history: true)
+        return
+      when PgQuery::A_Expr
+        operator = builtin_name(expression.name)
+        if history_document?(expression.lexpr, ctes, scopes)
+          keys = history_operator_keys(operator, expression.rexpr)
+          validate_projected_keys!(keys)
+        elsif history_document?(expression.rexpr, ctes, scopes)
+          validate_projected_keys!(operator == "<@" ? history_containment_keys(expression.lexpr) : nil)
+        end
+      when PgQuery::FuncCall
+        if history_document?(expression.args.first, ctes, scopes)
+          function = builtin_name(expression.funcname)
+          argument = expression.args[1]
+          keys = case function
                  when "jsonb_exists", "jsonb_extract_path", "jsonb_extract_path_text"
-                   [sql_string(node.args[1])]
+                   [sql_string(argument)]
                  when "jsonb_exists_any", "jsonb_exists_all"
-                   without_cast(node.args[1])&.a_array_expr&.elements&.map { |entry| sql_string(entry) }
+                   history_array_keys(argument)
+                 when "jsonb_path_exists", "jsonb_path_match", "jsonb_path_query", "jsonb_path_query_array", "jsonb_path_query_first"
+                   history_jsonpath_keys(argument)
+                 when "jsonb_object_keys"
+                   [] unless range
+                 when "jsonb_typeof", "jsonb_each", "count"
+                   []
                  end
-               end
-        key = keys&.compact&.find { |field| !HISTORY_FIELDS.key?(field) }
-        raise InvalidQuery, "The versions.object_changes key #{key.inspect} is outside the curated projection." if key
+          validate_projected_keys!(keys)
+        end
+      when Google::Protobuf::RepeatedField
+        expression.each { |entry| validate_history_expression!(entry, ctes, scopes, range:) }
+        return
+      end
+      return unless expression.class.respond_to?(:descriptor)
+
+      expression.class.descriptor.each do |field|
+        validate_history_expression!(field.get(expression), ctes, scopes, range:) if field.type == :message
       end
     end
 
-    def history_column?(node)
-      without_cast(node)&.column_ref&.fields&.last&.string&.sval == "object_changes"
+    def history_document?(expression, ctes, scopes)
+      node = without_cast(expression)
+      if node&.sub_link&.sub_link_type == :EXPR_SUBLINK
+        return select_columns(node.sub_link.subselect.select_stmt, ctes, scopes, history: true).first&.last
+      end
+      if node&.coalesce_expr
+        return node.coalesce_expr.args.any? { |arg| history_document?(arg, ctes, scopes) }
+      end
+
+      fields = node&.column_ref&.fields
+      return false unless fields
+
+      name = fields.last&.string&.sval
+      qualifier = fields[-2]&.string&.sval if fields.size > 1
+      scopes.each do |scope|
+        columns = qualifier ? scope[:relations][qualifier] : scope[:columns]
+        matches = columns&.select { |column, _| column == name }
+        return matches.any?(&:last) if matches.present?
+        return false if qualifier && columns
+      end
+      false
     end
+
+    def history_operator_keys(operator, argument)
+      case operator
+      when *HISTORY_KEY_OPERATORS then [sql_string(argument)]
+      when *HISTORY_PATH_OPERATORS then history_array_keys(argument)&.first(1)
+      when *HISTORY_KEYS_OPERATORS then history_array_keys(argument)
+      when "@>" then history_containment_keys(argument)
+      when "@?", "@@" then history_jsonpath_keys(argument)
+      end
+    end
+
+    def history_array_keys(argument)
+      without_cast(argument)&.a_array_expr&.elements&.map { |entry| sql_string(entry) }
+    end
+
+    def history_containment_keys(argument)
+      json = JSON.parse(sql_string(argument).to_s)
+      json.keys if json.is_a?(Hash)
+    rescue JSON::ParserError
+      nil
+    end
+
+    def history_jsonpath_keys(argument)
+      key = sql_string(argument)&.match(/\A\$\.([a-z_]+)(?=\s|\[|\z)/)&.[](1)
+      return unless key
+
+      [key]
+    end
+
+    def validate_projected_keys!(keys)
+      available = "Curated keys: #{HISTORY_FIELDS.keys.join(', ')}."
+      if keys.nil? || keys.include?(nil)
+        raise InvalidQuery, "Use literal curated keys when inspecting versions.object_changes. #{available}"
+      end
+
+      key = keys.find { |field| !HISTORY_FIELDS.key?(field) }
+      raise InvalidQuery, "The versions.object_changes key #{key.inspect} is outside the curated projection. #{available}" if key
+    end
+
 
     def sql_string(node)
       without_cast(node)&.a_const&.sval&.sval

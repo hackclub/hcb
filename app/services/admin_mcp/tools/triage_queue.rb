@@ -4,7 +4,7 @@ module AdminMcp
   module Tools
     class TriageQueue < BaseTool
       tool_name "triage_queue"
-      HIGH_VALUE_CENTS = 100_000
+      AGE_CENTS_PER_HOUR = 100
       description "List pending approvals, transfers, reimbursements, applications, outstanding checks and missing receipts."
       input_schema(properties: CONTEXT_PROPERTIES.merge(limit: { type: "integer", minimum: 1, maximum: 100 }))
 
@@ -23,9 +23,10 @@ module AdminMcp
         end
         urgent.sort_by! { |batch| [batch.high? ? 0 : 1, batch.created_at, batch.id] }
         category_counts = { approval_batch: approvals.routine.count + urgent.size }
-        candidates = {
-          approval_batch: approvals.routine.order(:created_at, :id).limit(limit).to_a,
-        }
+        now = Time.current
+        candidates = approvals.routine.order(:created_at, :id).limit(limit).map do |batch|
+          [urgency(batch, category: :approval_batch, now:), batch]
+        end
         relations = {
           ach_transfer: AchTransfer.pending,
           disbursement: Disbursement.pending.or(Disbursement.reviewing),
@@ -40,23 +41,20 @@ module AdminMcp
           missing_receipt: Ledger::Item.missing_receipt,
         }
         relations.each do |category, relation|
-          rows = candidates[category] = []
-          order = category == :missing_receipt ? :receipt_due_at : :created_at
           category_counts[category] = relation.find_each.count do |record|
             next false unless Records.readable?(record, context:)
 
-            rank = urgency(record, order:)
-            position = rows.bsearch_index { |entry| (entry.first <=> rank).positive? } || rows.size
+            rank = urgency(record, category:, now:)
+            position = candidates.bsearch_index { |entry| (entry.first <=> rank).positive? } || candidates.size
             if position < limit
-              rows.insert(position, [rank, record])
-              rows.pop if rows.size > limit
+              candidates.insert(position, [rank, record])
+              candidates.pop if candidates.size > limit
             end
             true
           end
-          rows.map!(&:last)
         end
 
-        queue = (urgent + interleave(candidates, limit))
+        queue = (urgent + candidates.map(&:last))
                 .first(limit).map { |record| queue_entry(record, context:) }
         total = category_counts.values.sum
         truncated = total > queue.size
@@ -66,19 +64,12 @@ module AdminMcp
         }
       end
 
-      def self.interleave(candidates, limit)
-        limit.times.flat_map do |index|
-          candidates.filter_map { |category, rows| [category, rows[index]] if rows[index] }
-                    .sort_by do |category, record|
-            priority = { check_deposit: 0, wise_transfer: 1 }.fetch(category, 2)
-            [priority, *urgency(record, order: category == :missing_receipt ? :receipt_due_at : :created_at)]
-          end.map(&:last)
-        end
-      end
-
-      def self.urgency(record, order:)
+      def self.urgency(record, category:, now:)
         amount = record.try(:usd_amount_cents_or_quoted) || record.try(:amount_cents) || record.try(:amount)
-        [amount.to_i.abs >= HIGH_VALUE_CENTS ? 0 : 1, (record.public_send(order) || record.created_at).to_time, -amount.to_i.abs, record.id]
+        since = (category == :missing_receipt ? record.receipt_due_at : record.created_at) || record.created_at
+        age_hours = [(now - since.to_time) / 1.hour, 0].max
+        score = amount.to_i.abs + age_hours * AGE_CENTS_PER_HOUR
+        [-score, since.to_time, category.to_s, record.id]
       end
 
       def self.queue_entry(record, context:)

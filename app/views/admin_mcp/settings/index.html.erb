@@ -182,6 +182,9 @@
         <% if call.intent.present? %>
           <p>Agent intent (untrusted): <%= call.intent %></p>
         <% end %>
+        <% if call.sequence_id.present? %>
+          <p>Sequence ID (untrusted): <%= call.sequence_id %></p>
+        <% end %>
       </li>
     <% end %>
   </ul>

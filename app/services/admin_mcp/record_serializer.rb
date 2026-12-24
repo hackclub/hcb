@@ -13,7 +13,7 @@ module AdminMcp
       manually_marked_as_paid_by last_frozen_by locked_by transfer_sides payout_timeline pending_reimbursements cardholder card_grant recent_activities
       counterparty_history card_grants stripe_cards
     ].freeze
-    DisbursementExpansion = Struct.new(:histories, :event_summaries, :recent_transactions, keyword_init: true)
+    DisbursementExpansion = Struct.new(:histories, :event_summaries, :recent_transactions, :ledger_codes, :comments, keyword_init: true)
 
     module_function
 
@@ -305,9 +305,18 @@ module AdminMcp
       name = record.try(:recipient_name).to_s.strip
       return { records: [], unavailable_reason: "No counterparty name is recorded for this transfer" } if name.empty?
 
-      matches = record.class.where(event_id: record.event_id).where.not(id: record.id)
-                      .where("lower(btrim(recipient_name)) = lower(?)", name).order(created_at: :desc, id: :desc)
-      { records: matches.each.lazy.filter_map { |transfer| visible_summary(transfer, context:) }.first(10), matched_by: "recipient_name_and_event" }
+      types = [AchTransfer, Wire, WiseTransfer, PaypalTransfer]
+      matches = types.flat_map do |type|
+        relation = type.where("lower(btrim(recipient_name)) = lower(?)", name)
+        if context.connection.scoped_records.present?
+          relation = relation.where(event_id: context.connection.scoped_records.fetch("event_ids", []))
+        end
+        relation = relation.where.not(id: record.id) if type == record.class
+        relation.find_each(cursor: %i[created_at id], order: %i[desc desc], batch_size: 100)
+                .lazy.select { |transfer| Records.readable?(transfer, context:) }.first(10)
+      end
+      recent = matches.sort_by { |transfer| [-transfer.created_at.to_f, -transfer.id, transfer.class.name] }.first(10)
+      { records: recent.map { |transfer| serialize_summary(transfer, context:) }, matched_by: "recipient_name" }
     end
 
     def transfer_history(record, item, code, context:)
@@ -325,8 +334,8 @@ module AdminMcp
       )
     end
 
-    def ledger_panel_sources(hcb_code, item, context:)
-      code = HcbCode.find_by(hcb_code:) if hcb_code.present?
+    def ledger_panel_sources(hcb_code, item, context:, expansion: nil)
+      code = expansion ? expansion.ledger_codes[hcb_code] : HcbCode.find_by(hcb_code:) if hcb_code.present?
       [visible_ledger_item(item || code&.ledger_item, context:), (code if code && context.authz.allowed_to?(:show?, code))]
     end
 
@@ -479,11 +488,38 @@ module AdminMcp
       events = visible_records(records.flat_map { |record| [record.source_event, record.event] }.compact.uniq, context:)
       event_summaries = events.to_h { |event| [event.id, serialize_summary(event, context:)] }
       visible_pairs = records.select { |record| event_summaries.key?(record.source_event_id) && event_summaries.key?(record.event_id) }
+      sides_by_id = records.to_h do |record|
+        [record.id, disbursement_hcb_codes(record, event_summaries).values]
+      end
+      codes = HcbCode.where(hcb_code: sides_by_id.values.flatten).includes(:ledger_item).index_by(&:hcb_code)
+      sources = records.to_h do |record|
+        sides = sides_by_id.fetch(record.id).filter_map do |hcb_code|
+          code = codes[hcb_code]
+          visible_ledger_item(code&.ledger_item, context:) || (code if code && context.authz.allowed_to?(:show?, code))
+        end
+        [record.id, [record, *sides]]
+      end
+      threads = Comment.where(commentable: sources.values.flatten.uniq).includes(:user).order(created_at: :desc, id: :desc)
+      grouped = threads.group_by { |comment| [comment.commentable_type, comment.commentable_id] }
+      comments_by_id = sources.transform_values do |sides|
+        comments = sides.flat_map { |side| grouped.fetch([side.class.polymorphic_name, side.id], []) }.uniq
+        visible_comments(comments.sort_by { |comment| [-comment.created_at.to_f, -comment.id] }, context:)
+      end
+      audit_actions = comment_audit_actions(comments_by_id.values.flatten.uniq)
       DisbursementExpansion.new(
         histories: disbursement_histories(visible_pairs, context:),
         event_summaries:,
-        recent_transactions: expanded_recent_transactions(event_summaries.keys, context:)
+        recent_transactions: expanded_recent_transactions(event_summaries.keys, context:),
+        ledger_codes: codes,
+        comments: comments_by_id.transform_values { |comments| format_comments(comments, audit_actions, context:) }
       )
+    end
+
+    def disbursement_hcb_codes(record, event_summaries)
+      {
+        outgoing: (record.outgoing_hcb_code if event_summaries[record.source_event_id]),
+        incoming: (record.incoming_hcb_code if event_summaries[record.event_id]),
+      }.compact
     end
 
     def expanded_recent_transactions(event_ids, context:)
@@ -529,7 +565,7 @@ module AdminMcp
       side_details = { outgoing: (record.outgoing_hcb_code if source), incoming: (record.incoming_hcb_code if destination) }.filter_map do |direction, hcb_code|
         next unless hcb_code
 
-        item, code = ledger_panel_sources(hcb_code, nil, context:)
+        item, code = ledger_panel_sources(hcb_code, nil, context:, expansion:)
         sides << (item || code) if item || code
         ledger_panel(hcb_code, item, code, context:).merge(direction:)
       end
@@ -541,7 +577,7 @@ module AdminMcp
         requested_by: visible_summary(record.requested_by, context:), fulfilled_by: visible_summary(record.fulfilled_by, context:),
         _hidden_fields: association_markers(context, requested_by: record.requested_by, fulfilled_by: record.fulfilled_by),
         status_label: record.state_text, scheduled_on: record.scheduled_on, transfer_sides: side_details,
-        comments: serialize_comments(Comment.where(commentable: sides), context:),
+        comments: expansion ? expansion.comments.fetch(record.id) : serialize_comments(Comment.where(commentable: sides), context:),
       }
     end
 
@@ -625,18 +661,28 @@ module AdminMcp
     end
 
     def serialize_comments(threads, context:)
-      visible = threads.includes(:user).reorder(created_at: :desc, id: :desc).each.lazy.select do |comment|
-        context.authz.allowed_to?(:show?, comment)
-      end.first(10)
+      visible = visible_comments(threads.includes(:user).reorder(created_at: :desc, id: :desc), context:)
+      format_comments(visible, comment_audit_actions(visible), context:)
+    end
+
+    def visible_comments(threads, context:)
+      threads.lazy.select { |comment| context.authz.allowed_to?(:show?, comment) }.first(10)
+    end
+
+    def comment_audit_actions(visible)
       logs = AuditLog.where(target_type: "Comment", target_id: visible.map(&:id), undone_at: nil)
-      added_ids = logs.where(action_name: %w[add_internal_comment add_internal_note add_contract_comment]).pluck(:target_id).to_set
-      edited_ids = logs.where(action_name: "update_internal_comment").pluck(:target_id).to_set
+      logs.pluck(:target_id, :action_name).group_by(&:first)
+    end
+
+    def format_comments(visible, audit_actions, context:)
       visible.map do |comment|
+        actions = audit_actions.fetch(comment.id, []).map(&:last)
         {
           id: comment.id, content: comment.content, admin_only: comment.admin_only?, created_at: comment.created_at,
           author: ({ id: comment.user.id, name: comment.user.name } if comment.user && context.record_in_scope?(comment.user)),
           _hidden_fields: scope_markers(context, author: comment.user),
-          added_by_mcp: added_ids.include?(comment.id), edited_by_mcp: edited_ids.include?(comment.id),
+          added_by_mcp: actions.intersect?(%w[add_internal_comment add_internal_note add_contract_comment]),
+          edited_by_mcp: actions.include?("update_internal_comment"),
         }
       end
     end

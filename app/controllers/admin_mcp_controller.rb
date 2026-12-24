@@ -181,7 +181,7 @@ class AdminMcpController < ActionController::API
       if method == "tools/call"
         name = message["params"]["name"] if message["params"].is_a?(Hash)
         ["invalid_argument", "Tool name must be a nonblank string"] unless name.is_a?(String) && name.present?
-      elsif %w[resources/read resources/subscribe].include?(method)
+      elsif %w[resources/read resources/subscribe resources/unsubscribe].include?(method)
         ["invalid_argument", "Invalid or unavailable resource for #{method}"]
       end
     else
@@ -238,8 +238,6 @@ class AdminMcpController < ActionController::API
   end
 
   def authenticate!
-    return head :bad_request if session_key.bytesize > 128
-
     raw_token = request.authorization&.match(/\ABearer +([^\s]+)\z/i)&.[](1)
     @connection = AdminMcp::Connection.authenticate(raw_token)
     if !@connection && raw_token.present?
@@ -250,6 +248,11 @@ class AdminMcpController < ActionController::API
     unless @connection
       response.headers["WWW-Authenticate"] = %(Bearer resource_metadata="#{admin_mcp_protected_resource_metadata_url}", scope="#{SCOPE}")
       return render json: { error: "invalid_token" }, status: :unauthorized
+    end
+
+    if request.get_header("HTTP_MCP_SESSION_ID").to_s.bytesize > 128
+      log_rpc_failure("invalid_request", "Mcp-Session-Id must be at most 128 bytes", summary: request.request_method)
+      return head :bad_request
     end
 
     @connection.touch(:last_used_at)

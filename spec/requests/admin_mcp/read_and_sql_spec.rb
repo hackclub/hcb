@@ -150,7 +150,9 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
       run_tool("list_records", record_type: "disbursement", expand: true)
     end
     expect(history_queries.size).to eq(1)
-    expect(page.fetch("records").find { |record| record["id"] == transfer.id }.fetch("transfer_history").pluck("id")).to eq([previous.id])
+    expanded = page.fetch("records").find { |record| record["id"] == transfer.id }
+    expect(expanded.fetch("transfer_history").pluck("id")).to eq([previous.id])
+    expect(expanded.fetch("comments")).to eq(detail.fetch("comments"))
     connection.update!(scoped_records: { event_ids: [source.id] })
     scoped = run_tool("get_record", record_type: "disbursement", id: transfer.id)
     expect(scoped).to include("destination_event" => nil, "transfer_history" => [])
@@ -190,6 +192,8 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     expect(page.fetch("records").first.fetch("pair_history_total")).to eq(19)
     expect(queries.count { |sql| sql.include?('FROM "disbursements" WHERE') && sql.include?('"disbursements"."source_event_id"') }).to eq(1)
     expect(queries.count { |sql| sql.include?("AS recent_rank") }).to eq(1)
+    expect(queries.count { |sql| sql.include?('FROM "hcb_codes"') }).to eq(1)
+    expect(queries.count { |sql| sql.include?('FROM "comments"') }).to eq(1)
     expect(queries.size).to be < 500
   end
 
@@ -410,7 +414,7 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     expect(detail.dig("_hidden_fields", "cosigner_email")).to include("_hidden" => true)
   end
 
-  it "reserves triage space for reimbursements, applications, and outstanding checks" do
+  it "counts reimbursements, applications, and outstanding checks even when triage is truncated" do
     event = create(:event, :with_positive_balance)
     create_list(:ach_transfer, 11, event:, creator: user)
     report = create(:reimbursement_report, event:, aasm_state: :submitted, submitted_at: 1.day.ago)
@@ -422,8 +426,8 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     queue = run_tool("triage_queue")
     expect(queue).to include("total_count" => 25, "truncated" => true, "how_to_get_rest" => include("list_records"),
                              "category_counts" => a_hash_including("ach_transfer" => 11, "reimbursement_report" => 1, "check" => 1))
-    records = queue.fetch("records")
-    expect(records.size).to eq(10)
+    expect(queue.fetch("records").size).to eq(10)
+    records = run_tool("triage_queue", limit: 100).fetch("records")
     expect(run_tool("get_record", record_type: "event", id: event.id)).to include(
       "pending_reimbursement_count" => 1,
       "pending_reimbursements"      => [a_hash_including("id" => report.id, "url" => include(reimbursement_report_path(report)))]
@@ -510,7 +514,7 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     )
   end
 
-  it "prioritizes elevated approvals and operational blockers over routine triage" do
+  it "prioritizes elevated approvals, then ranks items globally by amount and age" do
     organization = create(:event)
     connection.approval_batches.create!(requested_by_user: user, idempotency_key: "routine", agent_reason: "Routine", risk_level: :routine)
     elevated = connection.approval_batches.create!(requested_by_user: user, idempotency_key: "elevated", agent_reason: "Elevated", risk_level: :elevated)
@@ -520,12 +524,38 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
 }
     wise = WiseTransfer.insert_all!([attributes.merge(aasm_state: "approved")]).rows.sole.sole
     WiseTransfer.insert_all!([attributes.merge(aasm_state: "sent", sent_at: Time.current)])
+    old_attributes = { event_id: organization.id, created_by_id: user.id, increase_status: "manual_submission_required", amount_cents: 19_861_400, created_at: 111.hours.ago }
+    older_deposit = CheckDeposit.insert_all!([old_attributes]).rows.sole.sole
+    missing_receipt = create(:ledger_item)
+    Ledger::Mapping.create!(ledger: organization.ledger, ledger_item: missing_receipt, on_primary_ledger: true)
+    missing_receipt.update_columns(amount_cents: -19_861_400, receipt_required: true, receipt_due_at: 100.hours.ago)
 
-    queue = run_tool("triage_queue", limit: 3)
-    expect(queue.fetch("category_counts")).to include("check_deposit" => 1, "wise_transfer" => 1)
+    queue = run_tool("triage_queue", limit: 5)
+    expect(queue.fetch("category_counts")).to include("check_deposit" => 2, "wise_transfer" => 1)
     expect(queue.fetch("records").map { |entry| entry.values_at("record_type", "id") }).to eq(
-      [["approval_batch", elevated.id], ["check_deposit", deposit], ["wise_transfer", wise]]
+      [["approval_batch", elevated.id], ["check_deposit", older_deposit], ["ledger_item", missing_receipt.id], ["wise_transfer", wise], ["check_deposit", deposit]]
     )
+  end
+
+  it "matches counterparty names across visible organizations and transfer types" do
+    first_event = create(:event, :with_positive_balance)
+    second_event = create(:event)
+    ach = create(:ach_transfer, event: first_event, creator: user, recipient_name: "Equipment Vendor")
+    fields = {
+      user_id: user.id, recipient_name: "equipment vendor", recipient_email: "vendor@example.com",
+      amount_cents: 2000, payment_for: "Supplies", memo: "Equipment", aasm_state: "pending",
+    }
+    same = PaypalTransfer.insert_all!([fields.merge(event_id: first_event.id)]).rows.sole.sole
+    other = PaypalTransfer.insert_all!([fields.merge(event_id: second_event.id, created_at: 1.day.from_now)]).rows.sole.sole
+    PaypalTransfer.insert_all!([fields.merge(event_id: first_event.id, recipient_name: "Different vendor")])
+
+    history = -> { run_tool("get_record", record_type: "ach_transfer", id: ach.id).fetch("counterparty_history") }
+    expect(history.call).to include("matched_by" => "recipient_name", "records" => [
+                                      a_hash_including("id" => other, "record_type" => "paypal_transfer"),
+                                      a_hash_including("id" => same, "record_type" => "paypal_transfer")
+                                    ])
+    connection.update!(scoped_records: { event_ids: [first_event.id] })
+    expect(history.call.fetch("records")).to contain_exactly(a_hash_including("id" => same, "record_type" => "paypal_transfer"))
   end
 
   it "prioritizes a reviewable urgent approval from another connection" do
@@ -868,18 +898,31 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     expect(run_tool("query_sql", sql: "SELECT changed_fields FROM versions").fetch("columns")).to eq(["changed_fields"])
   end
 
-  it "reports qualified wildcards and dynamic history projection limits without treating counts as wildcards" do
+  it "reports qualified wildcards without treating counts as wildcards" do
     expect(run_tool("query_sql", sql: "SELECT e.* FROM events e WHERE false").fetch("_projection_notice")).to include("curated columns")
     expect(run_tool("query_sql", sql: "SELECT count(*) FROM events")).not_to have_key("_projection_notice")
-    result = run_tool("query_sql", sql: <<~SQL)
-      WITH requested(field) AS (VALUES ('updated_at'))
-      SELECT v.id FROM versions v CROSS JOIN requested WHERE v.object_changes ? requested.field
-    SQL
-    expect(result).to include("rows" => [], "_projection_notice" => include(AdminMcp::SqlReader::HISTORY_FIELDS.keys.join(", "), "dynamically"))
-    result = run_tool("query_sql", sql: <<~SQL)
-      SELECT field FROM versions v CROSS JOIN LATERAL jsonb_object_keys(v.object_changes) field WHERE field = 'updated_at'
-    SQL
-    expect(result).to include("rows" => [], "_projection_notice" => include("dynamically"))
+  end
+
+  it "rejects out-of-projection history predicates even with aliases and computed keys" do
+    queries = [
+      "WITH requested(field) AS (VALUES ('updated_at')) SELECT v.id FROM versions v CROSS JOIN requested WHERE v.object_changes ? requested.field",
+      "SELECT field FROM versions v CROSS JOIN LATERAL jsonb_object_keys(v.object_changes) field WHERE field = 'updated_at'",
+      "WITH v(changes) AS (SELECT object_changes FROM versions) SELECT * FROM v WHERE changes ? 'updated_at'",
+      "SELECT id FROM versions WHERE object_changes ? ('updated' || '_at')",
+      "SELECT id FROM versions WHERE object_changes::text LIKE '%updated_at%'",
+      "SELECT id FROM versions WHERE jsonb_path_exists(object_changes, '$.updated_at')",
+      "SELECT id FROM versions WHERE object_changes ->> (SELECT 'updated_at') IS NOT NULL",
+    ]
+    queries.each do |sql|
+      result = tool("query_sql", sql:)
+      expect(result).to include("isError" => true)
+      expect(JSON.parse(result.fetch("content").sole.fetch("text"))).to include(
+        "error" => "invalid_argument", "hint" => include("Curated keys:", AdminMcp::SqlReader::HISTORY_FIELDS.keys.join(", "))
+      )
+    end
+
+    expect(run_tool("query_sql", sql: "WITH v(changes) AS (SELECT object_changes FROM versions) SELECT changes -> 'name' FROM v WHERE false"))
+      .to include("rows" => [])
   end
 
   it "normalizes curated composite targets and retains their untrusted label" do

@@ -97,6 +97,34 @@ RSpec.describe "Admin MCP compatibility and learning", type: :request do
     expect(response.body).to include("Missing target_type for update_event_name")
   end
 
+  it "logs invalid unsubscribe requests and oversized authenticated session IDs without storing the header" do
+    [{ uri: {} }, { uri: "hcb://unknown" }, {}].each do |params|
+      mcp(rpc("resources/unsubscribe", params))
+      expect(response.parsed_body.dig("error", "code")).to eq(-32602)
+    end
+
+    oversized = "a" * 129
+    mcp(rpc("tools/list"), "Mcp-Session-Id" => oversized)
+    expect(response).to have_http_status(:bad_request)
+    mcp(rpc("tools/list"), "Mcp-Session-Id" => "a" * 128)
+    expect(response).to have_http_status(:ok)
+    mcp(rpc("tools/list"), "Mcp-Session-Id" => oversized, "Authorization" => "Bearer invalid-token")
+    expect(response).to have_http_status(:unauthorized)
+    expect(connection.tool_call_logs.pluck(:error_code)).to match_array(%w[invalid_argument invalid_argument invalid_argument invalid_request])
+    expect(connection.tool_call_logs.last.metadata).to include("validation_message" => "Mcp-Session-Id must be at most 128 bytes")
+    expect(connection.tool_call_logs.as_json.to_json).not_to include(oversized)
+  end
+
+  it "shows an escaped sequence ID on its individual Settings call entry" do
+    tool("whoami", sequence_id: "workflow <tag>")
+    sign_in(user)
+    get admin_mcp_settings_path
+
+    entry = Nokogiri::HTML(response.body).at_css("section[aria-labelledby='calls-title'] li")
+    expect(entry.text).to include("whoami", "Sequence ID (untrusted): workflow <tag>")
+    expect(entry.at_css("tag")).to be_nil
+  end
+
   it "does not confuse distinct malformed inputs with identical redacted arguments" do
     %w[first second second].each { |secret| tool("get_record", password: secret) }
     calls = connection.tool_call_logs.order(:id).to_a
