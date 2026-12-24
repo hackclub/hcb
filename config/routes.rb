@@ -8,7 +8,7 @@ Rails.application.routes.draw do
   get "up" => "rails/health#show", as: :rails_health_check
   post Rails.configuration.constants[:csp_violation_report_path], to: "csp_violation_reports#create"
   match "#{Rails.configuration.constants[:posthog_proxy_path]}(/*path)",
-        to: "posthog_proxy#proxy",
+        to: PosthogProxyEndpoint.new,
         via: [:get, :post, :head, :options],
         format: false
   get "/my_ip", to: "admin#my_ip"

@@ -2,7 +2,9 @@
 <% page_md %>
 <%= render "users/nav", selected: :settings_admin %>
 
-<%= render "users/settings_header", active: "admin" %>
+<div class="ph-mask">
+  <%= render "users/settings_header", active: "admin" %>
+</div>
 <turbo-frame id="settings" autoscroll data-autoscroll-behavior="smooth" class="flex flex-col gap-4 ph-mask">
   <%= render partial: "application/admin_viewer", locals: { record: @user } %>
 

@@ -1,13 +1,187 @@
 import posthog from 'posthog-js'
 
+const DENIED_PROPERTIES = [
+  '$referrer',
+  '$initial_referrer',
+  '$session_entry_referrer',
+  '$referring_domain',
+  '$initial_referring_domain',
+  '$session_entry_referring_domain',
+  '$search_engine',
+  '$initial_search_engine',
+  '$session_entry_search_engine',
+  'ph_keyword',
+  '$initial_ph_keyword',
+  'title',
+  '$title',
+]
+
+const PERSISTED_REFERRER_KEYS = [
+  '$initial_person_info',
+  '$initial_referrer_info',
+  '$initial_campaign_params',
+  '$referrer',
+  '$referring_domain',
+  '$search_engine',
+  'ph_keyword',
+]
+
 const URL_PROPERTIES = [
   '$current_url',
-  '$referrer',
   '$initial_current_url',
-  '$initial_referrer',
   '$session_entry_url',
   '$external_click_url',
 ]
+
+const PATHNAME_PROPERTIES = [
+  '$pathname',
+  '$initial_pathname',
+  '$session_entry_pathname',
+  '$prev_pageview_pathname',
+]
+
+const REPLAY_BLOCK_SELECTOR = [
+  'meta[name="csrf-token"]',
+  'meta[name="csp-nonce"]',
+  'meta[name="posthog-config"]',
+  'turbo-cable-stream-source',
+].join(', ')
+
+const URL_ATTRIBUTES = new Set([
+  'href',
+  'src',
+  'action',
+  'formaction',
+  'xlink:href',
+  'poster',
+])
+
+// Explicit allowlist of non-sensitive visual, structural, and SVG attributes
+// needed for faithful rrweb replay rendering. All other attributes (including
+// content, signed-stream-name, value, title, alt, placeholder, aria-label,
+// nonce, on*, and arbitrary data-* attributes) are masked to '***'.
+const SAFE_REPLAY_ATTRIBUTES = new Set([
+  'class',
+  'id',
+  'dir',
+  'lang',
+  'role',
+  'tabindex',
+  'hidden',
+  'open',
+  'disabled',
+  'checked',
+  'selected',
+  'multiple',
+  'readonly',
+  'required',
+  'colspan',
+  'rowspan',
+  'scope',
+  'headers',
+  'type',
+  'name',
+  'for',
+  'method',
+  'target',
+  'rel',
+  'media',
+  'charset',
+  'crossorigin',
+  'as',
+  'sizes',
+  'width',
+  'height',
+  'loading',
+  'decoding',
+  'draggable',
+  'inert',
+  'popover',
+  'slot',
+  'part',
+  'is',
+  // Visual CSS data-* selectors used in app/assets/stylesheets
+  'data-dark',
+  'data-active',
+  'data-nav-group-header',
+  'data-tabs-target',
+  'data-state',
+  'data-open',
+  // Safe boolean and structural ARIA attributes (excludes aria-label/valuetext/etc.)
+  'aria-hidden',
+  'aria-expanded',
+  'aria-selected',
+  'aria-current',
+  'aria-disabled',
+  'aria-checked',
+  'aria-pressed',
+  'aria-controls',
+  'aria-haspopup',
+  'aria-modal',
+  'aria-live',
+  'aria-atomic',
+  'aria-busy',
+  'aria-invalid',
+  'aria-required',
+  'aria-readonly',
+  'aria-orientation',
+  'aria-sort',
+  'aria-level',
+  'aria-posinset',
+  'aria-setsize',
+  'aria-colcount',
+  'aria-rowcount',
+  'aria-colindex',
+  'aria-rowindex',
+  'aria-owns',
+  'aria-activedescendant',
+  'aria-labelledby',
+  'aria-describedby',
+  // SVG geometry and paint attributes
+  'viewbox',
+  'xmlns',
+  'fill',
+  'stroke',
+  'stroke-width',
+  'stroke-linecap',
+  'stroke-linejoin',
+  'stroke-dasharray',
+  'stroke-dashoffset',
+  'stroke-opacity',
+  'fill-opacity',
+  'fill-rule',
+  'clip-rule',
+  'opacity',
+  'd',
+  'cx',
+  'cy',
+  'r',
+  'rx',
+  'ry',
+  'x',
+  'y',
+  'x1',
+  'y1',
+  'x2',
+  'y2',
+  'points',
+  'transform',
+  'preserveaspectratio',
+  'focusable',
+  'offset',
+  'stop-color',
+  'stop-opacity',
+  'gradientunits',
+  'gradienttransform',
+  'clip-path',
+  'mask',
+  'filter',
+  'vector-effect',
+  'pathlength',
+  'marker-start',
+  'marker-mid',
+  'marker-end',
+])
 
 const BASE_PERSONAL_DATA_QUERY_PARAMS = [
   'q',
@@ -50,56 +224,77 @@ const BASE_PERSONAL_DATA_QUERY_PARAMS = [
   'utm_term',
 ]
 
-const IGNORED_AUTOCAPTURE_ATTRIBUTES = [
-  'aria-label',
-  'title',
-  'placeholder',
-  'alt',
-  'data-clipboard-text-value',
-  'value',
-]
-
-const IGNORED_AUTOCAPTURE_ATTRIBUTE_SET = new Set(
-  IGNORED_AUTOCAPTURE_ATTRIBUTES
-)
-
-const SAFE_DATA_ATTRIBUTES = new Set([
-  'data-controller',
-  'data-action',
-  'data-turbo-frame',
-  'data-turbo-method',
-  'data-testid',
+const STATIC_USER_SEGMENTS = new Set([
+  'auth',
+  'logout',
+  'logout_session',
+  'wrapped',
+  'webauthn',
+  'toggle_pretend_is_not_admin',
+  'start_sms_auth_verification',
+  'complete_sms_auth_verification',
+  'exchange_login_code',
+  'login_code',
 ])
 
-const SAFE_REPLAY_DATA_ATTRIBUTES = new Set([
-  ...SAFE_DATA_ATTRIBUTES,
-  'data-dark',
+const PUBLIC_DONATION_SEGMENTS = new Set([
+  'start',
+  'qr',
+  'jwks',
+  'export',
+  'export_donors',
 ])
 
-const URL_ATTRIBUTES = new Set(['href', 'action', 'src', 'formaction'])
-
-const URL_ELEMENT_KEYS = new Set([
-  'href',
-  'attr__href',
-  'attr__action',
-  'attr__formaction',
-  'attr__src',
+const TOKEN_PATH_PREFIXES = new Set([
+  'invites',
+  'invitations',
+  'card_grants',
+  'recurring_donations',
+  'contracts',
+  'emburse_cards',
 ])
 
-const REPLAY_MASKED_ATTRIBUTES_IN_PH_MASK = new Set([
-  'title',
-  'aria-label',
-  'placeholder',
-  'alt',
-])
+const REVOKED_STORAGE_KEY = 'hcb_posthog_revoked'
 
 const seenQueryParams = new Set(BASE_PERSONAL_DATA_QUERY_PARAMS)
+const consumedCompletedActionIds = new Set()
+const wrappedPersistences = new WeakSet()
 
 let initialized = false
 let identifiedUserId = null
+let activeStateToken = null
+let currentPageContext = null
 
 function isIdentified() {
   return identifiedUserId !== null || Boolean(posthog._isIdentified?.())
+}
+
+function setRevokedFlag(revoked) {
+  try {
+    if (revoked) {
+      window.sessionStorage?.setItem(REVOKED_STORAGE_KEY, '1')
+    } else {
+      window.sessionStorage?.removeItem(REVOKED_STORAGE_KEY)
+    }
+  } catch {
+    // Ignore storage access errors in restricted browsing contexts
+  }
+}
+
+function isRevokedFlagSet() {
+  try {
+    return window.sessionStorage?.getItem(REVOKED_STORAGE_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function clearTurboCache() {
+  try {
+    window.Turbo?.cache?.clear?.()
+  } catch {
+    // Ignore if Turbo cache is unavailable
+  }
 }
 
 function collectUrlParamKeys(rawUrl) {
@@ -125,9 +320,6 @@ function syncPersonalDataParams() {
   if (typeof window !== 'undefined' && window.location?.href) {
     changed = collectUrlParamKeys(window.location.href) || changed
   }
-  if (typeof document !== 'undefined' && document.referrer) {
-    changed = collectUrlParamKeys(document.referrer) || changed
-  }
   if (changed && initialized) {
     posthog.set_config({
       custom_personal_data_properties: Array.from(seenQueryParams),
@@ -135,63 +327,210 @@ function syncPersonalDataParams() {
   }
 }
 
-export function redactUrlQueryValues(rawUrl) {
-  if (typeof rawUrl !== 'string' || !rawUrl.includes('?')) return rawUrl
+function isRouteTemplateParam(segment) {
+  return typeof segment === 'string' && segment.startsWith(':')
+}
+
+export function sanitizePath(rawPath) {
+  if (typeof rawPath !== 'string' || !rawPath) return rawPath
+
+  if (/^\/rails\/active_storage\//i.test(rawPath)) {
+    return '/rails/active_storage/[redacted]'
+  }
+
+  // Redact nested invite/invitation/emburse_card slugs (may contain email/name/last4)
+  let path = rawPath.replace(
+    /(\/(?:invites|invitations|emburse_cards)\/)(?!:)([^/?#]+)/gi,
+    '$1[redacted]'
+  )
+
+  const segments = path.split('/')
+  // segments[0] is '' for leading-slash paths
+  const first = segments[1]?.toLowerCase()
+
+  if (first === 'donations' && segments.length >= 3 && segments[2]) {
+    const second = segments[2].toLowerCase()
+    if (!PUBLIC_DONATION_SEGMENTS.has(second)) {
+      if (segments.length >= 4 && segments[3]) {
+        // /donations/:event_name/:donation(/finished)
+        if (!isRouteTemplateParam(segments[3])) segments[3] = '[redacted]'
+      } else if (!isRouteTemplateParam(segments[2])) {
+        // /donations/:id
+        segments[2] = '[redacted]'
+      }
+      return segments.join('/')
+    }
+  }
+
+  if (first === 'users' && segments.length >= 3 && segments[2]) {
+    const second = segments[2].toLowerCase()
+    if (
+      !STATIC_USER_SEGMENTS.has(second) &&
+      !isRouteTemplateParam(segments[2])
+    ) {
+      segments[2] = '[redacted]'
+      return segments.join('/')
+    }
+  }
+
+  if (
+    TOKEN_PATH_PREFIXES.has(first) &&
+    segments.length >= 3 &&
+    segments[2] &&
+    !isRouteTemplateParam(segments[2])
+  ) {
+    segments[2] = '[redacted]'
+    return segments.join('/')
+  }
+
+  return path
+}
+
+function redactedQueryString(search) {
+  if (typeof search !== 'string' || !search || search === '?') return ''
+
+  try {
+    const params = new URLSearchParams(search)
+    const keys = Array.from(params.keys())
+    if (keys.length === 0) return ''
+    return `?${keys.map(key => `${encodeURIComponent(key)}=[redacted]`).join('&')}`
+  } catch {
+    return ''
+  }
+}
+
+export function sanitizeUrl(rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl) return rawUrl
+
+  const trimmed = rawUrl.trim()
+  if (/^mailto:/i.test(trimmed)) return 'mailto:[redacted]'
+  if (/^tel:/i.test(trimmed)) return 'tel:[redacted]'
+  if (/^(data|javascript|blob):/i.test(trimmed)) return '[redacted]'
 
   try {
     const origin =
       typeof window !== 'undefined' && window.location?.origin
         ? window.location.origin
         : 'https://hcb.hackclub.com'
-    const parsed = new URL(rawUrl, origin)
-    if (!parsed.search) return rawUrl
-
-    const redactedParams = Array.from(parsed.searchParams.keys())
-      .map(key => `${encodeURIComponent(key)}=[redacted]`)
-      .join('&')
-
-    const isAbsolute = /^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(rawUrl)
-    const base = isAbsolute
-      ? `${parsed.origin}${parsed.pathname}`
-      : parsed.pathname
-    return `${base}?${redactedParams}${parsed.hash}`
+    const parsed = new URL(trimmed, origin)
+    const cleanPath = sanitizePath(parsed.pathname)
+    const cleanQuery = redactedQueryString(parsed.search)
+    const isAbsolute = /^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(trimmed)
+    const base = isAbsolute ? `${parsed.origin}${cleanPath}` : cleanPath
+    return `${base}${cleanQuery}`
   } catch {
-    return rawUrl.split('?')[0]
+    return sanitizePath(trimmed.split(/[?#]/)[0])
   }
 }
 
-function isSensitiveAttribute(attrName) {
-  if (IGNORED_AUTOCAPTURE_ATTRIBUTE_SET.has(attrName)) return true
-  if (attrName.startsWith('data-') && !SAFE_DATA_ATTRIBUTES.has(attrName)) {
-    return true
-  }
-  return false
+export function redactUrlQueryValues(rawUrl) {
+  return sanitizeUrl(rawUrl)
 }
 
-export function sanitizeElementsChain(chain) {
-  if (typeof chain !== 'string') return chain
+function currentAnalyticsPathname() {
+  if (currentPageContext?.route) return currentPageContext.route
+  if (typeof window !== 'undefined' && window.location?.pathname) {
+    return sanitizePath(window.location.pathname)
+  }
+  return ''
+}
 
-  return chain.replace(
-    /(attr__[a-zA-Z0-9_-]+|href)="((?:\\.|[^"\\])*)"/g,
-    (match, key, value) => {
-      if (URL_ELEMENT_KEYS.has(key)) {
-        return `${key}="${redactUrlQueryValues(value)}"`
+function currentAnalyticsUrl() {
+  if (typeof window === 'undefined' || !window.location?.origin) {
+    return currentAnalyticsPathname()
+  }
+  const pathname = currentAnalyticsPathname()
+  const query = redactedQueryString(window.location.search)
+  return `${window.location.origin}${pathname}${query}`
+}
+
+function sanitizeEventUrl(rawUrl, preferCurrentRoute = false) {
+  if (typeof rawUrl !== 'string' || !rawUrl) return rawUrl
+
+  if (
+    preferCurrentRoute &&
+    currentPageContext?.route &&
+    typeof window !== 'undefined' &&
+    window.location?.origin
+  ) {
+    try {
+      const parsed = new URL(rawUrl, window.location.origin)
+      if (
+        parsed.origin === window.location.origin &&
+        parsed.pathname === window.location.pathname
+      ) {
+        return `${parsed.origin}${currentPageContext.route}${redactedQueryString(parsed.search)}`
       }
-      if (key.startsWith('attr__')) {
-        const attrName = key.slice('attr__'.length)
-        if (isSensitiveAttribute(attrName)) return ''
-      }
-      return match
+    } catch {
+      // Fall through to generic URL sanitization
     }
-  )
+  }
+
+  return sanitizeUrl(rawUrl)
 }
 
-function redactUrlProperties(record) {
+function sanitizeEventPathname(rawPath, preferCurrentRoute = false) {
+  if (typeof rawPath !== 'string' || !rawPath) return rawPath
+
+  if (
+    preferCurrentRoute &&
+    currentPageContext?.route &&
+    typeof window !== 'undefined' &&
+    rawPath === window.location?.pathname
+  ) {
+    return currentPageContext.route
+  }
+
+  return sanitizePath(rawPath)
+}
+
+function sanitizeElementStruct(element) {
+  if (!element || typeof element !== 'object') return null
+
+  const clean = {}
+  if (typeof element.tag_name === 'string') clean.tag_name = element.tag_name
+  if (typeof element.nth_child === 'number') clean.nth_child = element.nth_child
+  if (typeof element.nth_of_type === 'number') {
+    clean.nth_of_type = element.nth_of_type
+  }
+  return clean
+}
+
+function buildSafeElementsChain(elements) {
+  return elements
+    .filter(el => el && typeof el.tag_name === 'string')
+    .map(el => {
+      const parts = [el.tag_name]
+      if (typeof el.nth_child === 'number') {
+        parts.push(`nth-child="${el.nth_child}"`)
+      }
+      if (typeof el.nth_of_type === 'number') {
+        parts.push(`nth-of-type="${el.nth_of_type}"`)
+      }
+      return parts.join(':')
+    })
+    .join(';')
+}
+
+function sanitizeRecord(record) {
   if (!record || typeof record !== 'object') return
+
+  for (const prop of DENIED_PROPERTIES) {
+    delete record[prop]
+  }
 
   for (const prop of URL_PROPERTIES) {
     if (typeof record[prop] === 'string') {
-      record[prop] = redactUrlQueryValues(record[prop])
+      record[prop] = sanitizeEventUrl(record[prop], prop === '$current_url')
+    }
+  }
+
+  for (const prop of PATHNAME_PROPERTIES) {
+    if (typeof record[prop] === 'string') {
+      record[prop] = sanitizeEventPathname(
+        record[prop],
+        prop === '$pathname' || prop === '$prev_pageview_pathname'
+      )
     }
   }
 }
@@ -201,50 +540,35 @@ function sanitizeHeatmapData(heatmapData) {
 
   const sanitized = {}
   for (const [url, entries] of Object.entries(heatmapData)) {
-    const redactedUrl = redactUrlQueryValues(url)
-    if (Array.isArray(sanitized[redactedUrl]) && Array.isArray(entries)) {
-      sanitized[redactedUrl] = sanitized[redactedUrl].concat(entries)
+    const cleanUrl = sanitizeEventUrl(url, true)
+    if (Array.isArray(sanitized[cleanUrl]) && Array.isArray(entries)) {
+      sanitized[cleanUrl] = sanitized[cleanUrl].concat(entries)
     } else {
-      sanitized[redactedUrl] = entries
+      sanitized[cleanUrl] = entries
     }
   }
   return sanitized
-}
-
-function sanitizeElement(element) {
-  if (!element || typeof element !== 'object') return
-
-  for (const key of Object.keys(element)) {
-    if (URL_ELEMENT_KEYS.has(key)) {
-      if (typeof element[key] === 'string') {
-        element[key] = redactUrlQueryValues(element[key])
-      }
-    } else if (key.startsWith('attr__')) {
-      const attrName = key.slice('attr__'.length)
-      if (isSensitiveAttribute(attrName)) {
-        delete element[key]
-      }
-    }
-  }
 }
 
 export function sanitizeEvent(event) {
   if (!event) return event
 
   if (event.properties) {
-    delete event.properties.title
-    delete event.properties.$title
-
-    if (typeof event.properties.$elements_chain === 'string') {
-      event.properties.$elements_chain = sanitizeElementsChain(
-        event.properties.$elements_chain
-      )
+    if (event.properties.org_id === null) {
+      delete event.properties.org_id
     }
 
     if (Array.isArray(event.properties.$elements)) {
-      for (const element of event.properties.$elements) {
-        sanitizeElement(element)
+      const cleanElements = event.properties.$elements
+        .map(sanitizeElementStruct)
+        .filter(Boolean)
+      event.properties.$elements = cleanElements
+      if (typeof event.properties.$elements_chain === 'string') {
+        event.properties.$elements_chain = buildSafeElementsChain(cleanElements)
       }
+    } else if (typeof event.properties.$elements_chain === 'string') {
+      // Never retain raw attribute chains if structured $elements are absent
+      delete event.properties.$elements_chain
     }
 
     if (event.properties.$heatmap_data) {
@@ -254,61 +578,175 @@ export function sanitizeEvent(event) {
     }
   }
 
-  redactUrlProperties(event.properties)
-  redactUrlProperties(event.$set)
-  redactUrlProperties(event.$set_once)
-  redactUrlProperties(event.properties?.$set)
-  redactUrlProperties(event.properties?.$set_once)
+  sanitizeRecord(event.properties)
+  sanitizeRecord(event.$set)
+  sanitizeRecord(event.$set_once)
+  sanitizeRecord(event.properties?.$set)
+  sanitizeRecord(event.properties?.$set_once)
 
   return event
 }
 
-export function maskReplayAttribute(name, value, element) {
+function sanitizeStyleAttribute(value) {
+  if (!/url\s*\(/i.test(value)) return value
+
+  return value.replace(/url\(\s*(['"]?)([^)'"]+)\1\s*\)/gi, (_, quote, url) => {
+    return `url(${quote}${sanitizeUrl(url)}${quote})`
+  })
+}
+
+export function maskReplayAttribute(name, value) {
   if (typeof value !== 'string') return value
 
-  if (URL_ATTRIBUTES.has(name) && value.includes('?')) {
-    return redactUrlQueryValues(value)
+  const lowerName = name.toLowerCase()
+
+  if (URL_ATTRIBUTES.has(lowerName)) {
+    return sanitizeUrl(value)
   }
 
-  if (
-    name === 'value' &&
-    element?.tagName === 'INPUT' &&
-    element.type?.toLowerCase() === 'hidden'
-  ) {
-    return '***'
+  if (lowerName === 'style') {
+    return sanitizeStyleAttribute(value)
   }
 
-  if (name.startsWith('data-') && !SAFE_REPLAY_DATA_ATTRIBUTES.has(name)) {
-    return '***'
+  if (SAFE_REPLAY_ATTRIBUTES.has(lowerName)) {
+    return value
   }
 
-  if (
-    REPLAY_MASKED_ATTRIBUTES_IN_PH_MASK.has(name) &&
-    element?.closest?.('.ph-mask')
-  ) {
-    return '***'
-  }
-
-  return value
+  return '***'
 }
 
 export function maskCapturedNetworkRequest(request) {
-  if (!request || typeof request.name !== 'string') return request
+  if (!request || typeof request !== 'object') return request
 
+  const safeRequest = { ...request }
+  delete safeRequest.requestHeaders
+  delete safeRequest.responseHeaders
+  delete safeRequest.requestBody
+  delete safeRequest.responseBody
+
+  if (typeof safeRequest.name === 'string') {
+    safeRequest.name = sanitizeEventUrl(safeRequest.name, true)
+  }
+
+  return safeRequest
+}
+
+function sanitizeClientSessionPropsEntry(entry) {
+  if (!entry || typeof entry !== 'object') return entry
+
+  const rawProps = entry.props
+  if (!rawProps || typeof rawProps !== 'object') return entry
+
+  const cleanProps = {
+    ...rawProps,
+    r: '$direct',
+  }
+  if (typeof rawProps.u === 'string') {
+    cleanProps.u = sanitizeEventUrl(rawProps.u, true)
+  }
   return {
-    ...request,
-    name: redactUrlQueryValues(request.name),
+    ...entry,
+    props: cleanProps,
   }
 }
 
-function readConfig() {
-  const meta = document.querySelector('meta[name="posthog-config"]')
-  if (!meta?.content) return null
+function hardenPersistence(ph) {
+  const persistences = [ph.persistence, ph.sessionPersistence].filter(Boolean)
+
+  for (const store of persistences) {
+    for (const key of PERSISTED_REFERRER_KEYS) {
+      store.unregister?.(key)
+    }
+
+    if (store.props?.$client_session_props) {
+      store.props.$client_session_props = sanitizeClientSessionPropsEntry(
+        store.props.$client_session_props
+      )
+      store.save?.()
+    }
+
+    if (!wrappedPersistences.has(store)) {
+      const sanitizePersistedProps = props => {
+        if (!props || typeof props !== 'object') return props
+        const next = { ...props }
+        for (const key of PERSISTED_REFERRER_KEYS) {
+          delete next[key]
+        }
+        if (next.$client_session_props) {
+          next.$client_session_props = sanitizeClientSessionPropsEntry(
+            next.$client_session_props
+          )
+        }
+        return next
+      }
+
+      if (typeof store.register === 'function') {
+        const originalRegister = store.register.bind(store)
+        store.register = (props, days) =>
+          originalRegister(sanitizePersistedProps(props), days)
+      }
+
+      if (typeof store.register_once === 'function') {
+        const originalRegisterOnce = store.register_once.bind(store)
+        store.register_once = (props, defaultValue, days) =>
+          originalRegisterOnce(
+            sanitizePersistedProps(props),
+            defaultValue,
+            days
+          )
+      }
+
+      wrappedPersistences.add(store)
+    }
+  }
+}
+
+function readMetaContent(name, root = document) {
+  return root.querySelector?.(`meta[name="${name}"]`)?.content ?? null
+}
+
+function readStateToken(root = document) {
+  return readMetaContent('posthog-state', root)
+}
+
+function readConfig(root = document) {
+  const raw = readMetaContent('posthog-config', root)
+  if (!raw) return null
 
   try {
-    return JSON.parse(meta.content)
+    return JSON.parse(raw)
   } catch {
     return null
+  }
+}
+
+function stripCompletedActionFromMeta(root = document) {
+  const meta = root.querySelector?.('meta[name="posthog-config"]')
+  if (!meta?.content) return
+
+  try {
+    const parsed = JSON.parse(meta.content)
+    if (parsed && 'completedAction' in parsed) {
+      delete parsed.completedAction
+      meta.content = JSON.stringify(parsed)
+    }
+  } catch {
+    // Ignore malformed config
+  }
+}
+
+function teardownPosthog({ clearCache = true, markRevoked = false } = {}) {
+  if (markRevoked) setRevokedFlag(true)
+  if (clearCache) clearTurboCache()
+
+  currentPageContext = null
+  activeStateToken = null
+
+  if (initialized) {
+    posthog.stopSessionRecording()
+    posthog.reset()
+    posthog.opt_out_capturing()
+    identifiedUserId = null
   }
 }
 
@@ -344,11 +782,35 @@ function captureAdminAction(routeContext, via, extra = {}) {
     route: routeContext.route,
     viewer_role: routeContext.viewer_role,
     via,
+    // Explicitly null org_id when absent so a completed redirect action never
+    // inherits the destination page's org_id super-property (stripped in before_send).
+    org_id: routeContext.org_id ?? null,
     ...extra,
   }
-  if (routeContext.org_id) props.org_id = routeContext.org_id
 
   posthog.capture('admin_action', props)
+}
+
+function handleTurboBeforeRender() {
+  const nextState = readStateToken()
+  const nextConfig = readConfig()
+
+  if (
+    !nextConfig ||
+    (activeStateToken !== null && nextState !== activeStateToken)
+  ) {
+    teardownPosthog({ clearCache: true, markRevoked: !nextConfig })
+  }
+}
+
+function handleTurboBeforeCache() {
+  stripCompletedActionFromMeta()
+}
+
+function handlePageShow(event) {
+  if (event.persisted && isRevokedFlagSet()) {
+    teardownPosthog({ clearCache: true, markRevoked: true })
+  }
 }
 
 function handleTurboFetchResponse(event) {
@@ -382,17 +844,16 @@ function handleTurboFetchResponse(event) {
 
 function syncPosthog() {
   const config = readConfig()
+  const stateToken = readStateToken()
 
   if (!config) {
-    if (initialized) {
-      posthog.stopSessionRecording()
-      posthog.reset()
-      posthog.opt_out_capturing()
-      identifiedUserId = null
-    }
+    teardownPosthog({ clearCache: true, markRevoked: true })
     return
   }
 
+  setRevokedFlag(false)
+  currentPageContext = config.page ?? null
+  activeStateToken = stateToken
   syncPersonalDataParams()
 
   if (!initialized) {
@@ -404,18 +865,30 @@ function syncPosthog() {
       capture_pageview: false,
       capture_pageleave: true,
       disable_session_recording: false,
+      save_referrer: false,
+      save_campaign_params: false,
+      disable_capture_url_hashes: true,
+      advanced_disable_feature_flags: true,
+      advanced_disable_feature_flags_on_first_load: true,
+      disable_surveys: true,
+      disable_conversations: true,
+      disable_product_tours: true,
+      disable_web_experiments: true,
       mask_all_text: true,
+      mask_all_element_attributes: true,
       mask_personal_data_properties: true,
       custom_personal_data_properties: Array.from(seenQueryParams),
-      autocapture: {
-        element_attribute_ignorelist: IGNORED_AUTOCAPTURE_ATTRIBUTES,
-      },
+      property_denylist: DENIED_PROPERTIES,
       before_send: sanitizeEvent,
+      loaded: hardenPersistence,
       session_recording: {
         maskAllInputs: true,
         maskTextClass: 'ph-mask',
-        maskTextSelector: 'title',
+        maskTextSelector: '*',
         blockClass: 'ph-no-capture',
+        blockSelector: REPLAY_BLOCK_SELECTOR,
+        recordHeaders: false,
+        recordBody: false,
         maskAttributeFn: maskReplayAttribute,
         maskCapturedNetworkRequestFn: maskCapturedNetworkRequest,
       },
@@ -433,6 +906,12 @@ function syncPosthog() {
     identifiedUserId = null
   }
 
+  hardenPersistence(posthog)
+
+  // Register route super-properties after identity reset and before opt-in /
+  // identify so initial $opt_in and $identify carry the current route context.
+  syncPageSuperProperties(config.page)
+
   if (posthog.has_opted_out_capturing()) {
     posthog.opt_in_capturing()
     posthog.startSessionRecording()
@@ -448,11 +927,15 @@ function syncPosthog() {
     identifiedUserId = config.user.id
   }
 
-  syncPageSuperProperties(config.page)
-
   const isStaff = Boolean(config.user?.admin || config.user?.auditor)
   if (isStaff && config.completedAction) {
-    captureAdminAction(config.completedAction, 'form')
+    const actionId = config.completedAction.id
+    const alreadyConsumed = actionId && consumedCompletedActionIds.has(actionId)
+    if (!alreadyConsumed) {
+      if (actionId) consumedCompletedActionIds.add(actionId)
+      captureAdminAction(config.completedAction, 'form')
+    }
+    stripCompletedActionFromMeta()
   }
 
   if (isStaff && config.page) {
@@ -460,17 +943,21 @@ function syncPosthog() {
   }
 
   posthog.capture('$pageview', {
-    $current_url: redactUrlQueryValues(window.location.href),
+    $current_url: currentAnalyticsUrl(),
+    $pathname: currentAnalyticsPathname(),
     ...pagePropertiesFromContext(config.page),
   })
 }
 
 export function startPosthog() {
+  document.addEventListener('turbo:before-render', handleTurboBeforeRender)
+  document.addEventListener('turbo:before-cache', handleTurboBeforeCache)
   document.addEventListener('turbo:load', syncPosthog)
   document.addEventListener(
     'turbo:before-fetch-response',
     handleTurboFetchResponse
   )
+  window.addEventListener('pageshow', handlePageShow)
 }
 
 export function captureEvent(name, properties = {}) {

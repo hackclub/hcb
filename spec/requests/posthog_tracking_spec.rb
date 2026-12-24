@@ -18,6 +18,10 @@ RSpec.describe "PostHog tracking config", type: :request do
     meta ? JSON.parse(meta["content"]) : nil
   end
 
+  def posthog_state_meta
+    Nokogiri::HTML(response.body).at_css('meta[name="posthog-state"]')
+  end
+
   before do
     allow(TurnstileService).to receive_messages(site_key: "0x0000site", secret_key: "0x0000secret")
     allow(PosthogService).to receive_messages(
@@ -36,6 +40,7 @@ RSpec.describe "PostHog tracking config", type: :request do
     get my_settings_path
 
     expect(posthog_config).to be_nil
+    expect(posthog_state_meta).to be_nil
   end
 
   it "renders config with user public_id and page context when the signed-in user opted into sessions_reported" do
@@ -43,6 +48,9 @@ RSpec.describe "PostHog tracking config", type: :request do
     sign_in_with(create(:user_session, user:, expiration_at: 1.hour.from_now))
 
     get my_settings_path
+
+    expect(posthog_state_meta["content"]).to eq("user:#{user.public_id}")
+    expect(posthog_state_meta["data-turbo-track"]).to eq("reload")
 
     expect(posthog_config).to eq(
       "apiKey"  => api_key,
@@ -110,6 +118,22 @@ RSpec.describe "PostHog tracking config", type: :request do
         "viewer_role" => "anonymous",
       }
     )
+    expect(posthog_state_meta["content"]).to eq("anon")
+    expect(posthog_state_meta["data-turbo-track"]).to eq("reload")
+  end
+
+  it "disables PostHog on donation finish and finished pages whose URL carries bearer url_hash" do
+    user = create(:user, sessions_reported: true)
+    sign_in_with(create(:user_session, user:, expiration_at: 1.hour.from_now))
+    allow_any_instance_of(Donation).to receive(:create_stripe_payment_intent)
+    donation = create(:donation, event:, amount: 2500, email: "donor@example.com")
+
+    get finished_donation_donations_path(event.slug, donation.url_hash)
+
+    expect(response).to have_http_status(:ok)
+    expect(posthog_config).to be_nil
+    expect(posthog_state_meta["content"]).to eq("off")
+    expect(posthog_state_meta["data-turbo-track"]).to eq("reload")
   end
 
   it "does not render config on non-donation pages for logged-out visitors" do
@@ -126,6 +150,8 @@ RSpec.describe "PostHog tracking config", type: :request do
     get my_settings_path
 
     expect(posthog_config).to be_nil
+    expect(posthog_state_meta["content"]).to eq("off")
+    expect(posthog_state_meta["data-turbo-track"]).to eq("reload")
   end
 
   it "renders config and X-HCB-Route in the admin layout for an opted-in admin and omits it when opted out" do
@@ -174,11 +200,11 @@ RSpec.describe "PostHog tracking config", type: :request do
     expect(posthog_config["page"]["route"]).not_to include(user.id.to_s)
   end
 
-  it "carries a redirecting staff mutation across the redirect via completedAction without touching flash" do
+  it "carries a redirecting staff mutation across its redirect via completedAction with a one-shot id" do
     admin = create(:user, :make_admin, sessions_reported: true)
     sign_in_with(create(:user_session, user: admin, expiration_at: 1.hour.from_now))
 
-    post toggle_admin_activities_path
+    post toggle_admin_activities_path, headers: { "HTTP_REFERER" => "http://www.example.com#{admin_w9s_path}" }
 
     expect(response).to have_http_status(:found)
     expect(JSON.parse(response.headers["X-HCB-Route"])).to eq(
@@ -198,18 +224,38 @@ RSpec.describe "PostHog tracking config", type: :request do
       "method"     => "GET"
     )
 
-    get admin_w9s_path
+    # An unrelated full-page route must not consume a completedAction bound to my_activities_path.
+    get admin_legal_entities_path
+    expect(posthog_config["completedAction"]).to be_nil
 
-    expect(posthog_config["completedAction"]).to eq(
+    get my_activities_path
+
+    expect(posthog_config["completedAction"]).to include(
       "controller"  => "my",
       "action"      => "toggle_admin_activities",
       "method"      => "POST",
       "route"       => "/my/toggle_admin_activities",
       "viewer_role" => "admin"
     )
+    expect(posthog_config["completedAction"]["id"]).to be_present
+    expect(posthog_config["completedAction"]).not_to have_key("actor_id")
+    expect(posthog_config["completedAction"]).not_to have_key("redirect_path")
 
     # Consumed once so subsequent page loads do not replay the mutation.
-    get admin_w9s_path
+    get my_activities_path
+
+    expect(posthog_config["completedAction"]).to be_nil
+  end
+
+  it "does not stash completedAction when a redirecting mutation happens inside a Turbo Frame" do
+    admin = create(:user, :make_admin, sessions_reported: true)
+    sign_in_with(create(:user_session, user: admin, expiration_at: 1.hour.from_now))
+
+    post toggle_admin_activities_path, headers: { "Turbo-Frame" => "admin_nav" }
+
+    expect(response).to have_http_status(:found)
+
+    get my_activities_path
 
     expect(posthog_config["completedAction"]).to be_nil
   end

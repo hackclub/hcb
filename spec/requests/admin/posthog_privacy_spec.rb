@@ -396,10 +396,11 @@ RSpec.describe "Admin PostHog privacy masking", type: :request do
       end
     end
 
-    it "excludes the bank line printed on a paper check" do
-      html = ApplicationController.render(partial: "increase_checks/paper_check", locals: { check_number: "1024", date: "", recipient_name: "", amount: 0, memo: "", account_details: OpenStruct.new(routing_number: "121145433", account_number: "987654321098") })
+    it "excludes the entire paper check preview including payee, amount, memo, and bank line" do
+      html = ApplicationController.render(partial: "increase_checks/paper_check", locals: { check_number: "1024", date: "", recipient_name: "Ada Payee", amount: 5000, memo: "Secret memo", account_details: OpenStruct.new(routing_number: "121145433", account_number: "987654321098") })
+      fragment = Nokogiri::HTML5.fragment(html)
 
-      expect(Nokogiri::HTML5.fragment(html).at_css("p.ph-no-capture").text).to include("121145433")
+      expect(fragment.at_css("div.ph-no-capture").text).to include("Ada Payee", "Secret memo", "121145433")
     end
 
     it "excludes an Emburse transaction's raw record" do

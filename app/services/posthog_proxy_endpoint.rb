@@ -1,12 +1,17 @@
 # frozen_string_literal: true
 
-# First-party reverse proxy for PostHog analytics, feature flags, static
+# First-party Rack reverse proxy for PostHog analytics, feature flags, static
 # extension bundles (e.g. session recorder), and session replay ingestion.
 #
-# Never forwards HCB cookies, Authorization headers, or CSRF tokens upstream,
-# and strictly allowlists PostHog endpoint paths and safe response Content-Types.
-class PosthogProxyController < ActionController::API
+# Runs as a plain Rack endpoint (not an ActionController) so Rails parameter
+# parsing and ActionController `Parameters:` logging never touch or log opaque
+# base64/form-encoded analytics payloads. Never forwards HCB cookies,
+# Authorization headers, or CSRF tokens upstream, rejects Rack::MethodOverride
+# verb tampering, and strictly allowlists PostHog paths and response types.
+class PosthogProxyEndpoint
   MAX_BODY_BYTES = Rails.configuration.constants[:posthog_proxy_max_bytes]
+
+  ALLOWED_METHODS = %w[GET POST HEAD OPTIONS].freeze
 
   SAFE_PATH_PATTERN = /\A\/[a-zA-Z0-9._\/-]+\z/
 
@@ -34,34 +39,43 @@ class PosthogProxyController < ActionController::API
   ].freeze
 
   PASSTHROUGH_RESPONSE_HEADERS = {
-    "cache-control" => "Cache-Control",
-    "etag"          => "ETag",
-    "last-modified" => "Last-Modified",
-    "vary"          => "Vary",
+    "cache-control" => "cache-control",
+    "etag"          => "etag",
+    "last-modified" => "last-modified",
+    "vary"          => "vary",
   }.freeze
 
-  def proxy
-    return head :not_found unless PosthogService.enabled?
+  def call(env)
+    return empty_response(404) unless PosthogService.enabled?
+    return empty_response(405) if env["rack.methodoverride.original_method"].present?
 
-    subpath = extract_subpath
-    upstream_host = resolve_upstream_host(subpath)
-    return head :not_found unless upstream_host
+    request = ActionDispatch::Request.new(env)
+    method = request.request_method
+    return empty_response(405) unless ALLOWED_METHODS.include?(method)
 
-    return head :content_too_large if request.content_length.to_i > MAX_BODY_BYTES
+    subpath = extract_subpath(request)
+    upstream_host = resolve_upstream_host(subpath, method)
+    return empty_response(404) unless upstream_host
 
-    body = read_bounded_body
-    return head :content_too_large if body == :too_large
+    return empty_response(413) if request.content_length.to_i > MAX_BODY_BYTES
 
-    upstream_response = forward_request(upstream_host, subpath, body)
-    write_proxy_response(upstream_response)
+    body = read_bounded_body(request, method)
+    return empty_response(413) if body == :too_large
+
+    upstream_response = forward_request(request, upstream_host, subpath, method, body)
+    build_proxy_response(upstream_response, method)
   rescue Faraday::Error => e
     Rails.logger.warn("[posthog-proxy] upstream error: #{e.class}: #{e.message}")
-    head :bad_gateway
+    empty_response(502)
   end
 
   private
 
-  def extract_subpath
+  def empty_response(status)
+    [status, { "x-content-type-options" => "nosniff" }, []]
+  end
+
+  def extract_subpath(request)
     prefix = PosthogService.proxy_path
     path = request.original_fullpath.to_s.split("?", 2).first.to_s
     return nil unless path.start_with?("#{prefix}/")
@@ -73,11 +87,11 @@ class PosthogProxyController < ActionController::API
     subpath
   end
 
-  def resolve_upstream_host(subpath)
+  def resolve_upstream_host(subpath, method)
     return nil if subpath.blank?
 
     if asset_path?(subpath)
-      return nil unless request.get? || request.head?
+      return nil unless %w[GET HEAD].include?(method)
 
       PosthogService.assets_host
     elsif ingestion_path?(subpath)
@@ -104,18 +118,19 @@ class PosthogProxyController < ActionController::API
     end
   end
 
-  def read_bounded_body
-    return nil unless request.post?
+  def read_bounded_body(request, method)
+    return nil unless method == "POST"
 
-    request.body.rewind if request.body.respond_to?(:rewind)
-    raw = request.body.read(MAX_BODY_BYTES + 1)
+    input = request.body
+    input.rewind if input.respond_to?(:rewind)
+    raw = input.read(MAX_BODY_BYTES + 1)
     return nil if raw.nil? || raw.empty?
     return :too_large if raw.bytesize > MAX_BODY_BYTES
 
     raw
   end
 
-  def forward_request(upstream_host, subpath, body)
+  def forward_request(request, upstream_host, subpath, method, body)
     target_path = request.query_string.present? ? "#{subpath}?#{request.query_string}" : subpath
 
     connection = Faraday.new(url: upstream_host) do |f|
@@ -124,14 +139,14 @@ class PosthogProxyController < ActionController::API
     end
 
     connection.run_request(
-      request.method.downcase.to_sym,
+      method.downcase.to_sym,
       target_path,
       body,
-      forwarded_headers
+      forwarded_headers(request)
     )
   end
 
-  def forwarded_headers
+  def forwarded_headers(request)
     headers = {}
     headers["Content-Type"] = request.headers["Content-Type"] if request.headers["Content-Type"].present?
     headers["Content-Encoding"] = request.headers["Content-Encoding"] if request.headers["Content-Encoding"].present?
@@ -141,18 +156,18 @@ class PosthogProxyController < ActionController::API
     headers
   end
 
-  def write_proxy_response(upstream_response)
+  def build_proxy_response(upstream_response, method)
+    headers = { "x-content-type-options" => "nosniff" }
     PASSTHROUGH_RESPONSE_HEADERS.each do |upstream_key, response_key|
       value = upstream_response.headers[upstream_key]
-      response.headers[response_key] = value if value.present?
+      headers[response_key] = value if value.present?
     end
 
-    if request.head? || upstream_response.body.blank?
-      head upstream_response.status
+    if method == "HEAD" || upstream_response.body.blank?
+      [upstream_response.status, headers, []]
     else
-      render body: upstream_response.body,
-             status: upstream_response.status,
-             content_type: safe_content_type(upstream_response.headers["content-type"])
+      headers["content-type"] = safe_content_type(upstream_response.headers["content-type"])
+      [upstream_response.status, headers, [upstream_response.body]]
     end
   end
 

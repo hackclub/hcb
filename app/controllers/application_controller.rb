@@ -204,11 +204,20 @@ class ApplicationController < ActionController::Base
 
   def posthog_tracking_active?
     PosthogService.enabled? &&
+      !@disable_posthog &&
       !current_session&.impersonated? &&
       (current_user&.sessions_reported || @force_posthog.present?) &&
       current_user&.sessions_reported != false
   end
   helper_method :posthog_tracking_active?
+
+  def posthog_tracking_state_token
+    return "off" unless posthog_tracking_active?
+    return "user:#{current_user.public_id}" if current_user
+
+    "anon"
+  end
+  helper_method :posthog_tracking_state_token
 
   def posthog_admin_tracking_active?
     posthog_tracking_active? && current_user&.auditor?
@@ -245,7 +254,18 @@ class ApplicationController < ActionController::Base
   def consume_posthog_admin_action
     return unless posthog_admin_tracking_active? && !turbo_frame_request?
 
+    stored = session[:_posthog_admin_action]
+    return unless stored.is_a?(Hash)
+
+    if stored["actor_id"] != current_user.public_id
+      session.delete(:_posthog_admin_action)
+      return
+    end
+
+    return if stored["redirect_path"].present? && stored["redirect_path"] != request.path
+
     session.delete(:_posthog_admin_action)
+    stored.except("actor_id", "redirect_path")
   end
   helper_method :consume_posthog_admin_action
 
@@ -257,8 +277,17 @@ class ApplicationController < ActionController::Base
 
     response.set_header("X-HCB-Route", context.to_json)
 
-    if response.redirection? && !request.get? && !request.head?
-      session[:_posthog_admin_action] = context
+    if response.redirection? && !request.get? && !request.head? && !turbo_frame_request?
+      redirect_path = begin
+        URI.parse(response.location).path if response.location.present?
+      rescue URI::InvalidURIError
+        nil
+      end
+      session[:_posthog_admin_action] = context.stringify_keys.merge(
+        "id"            => SecureRandom.uuid,
+        "actor_id"      => current_user.public_id,
+        "redirect_path" => redirect_path
+      ).compact
     end
   end
 
