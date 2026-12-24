@@ -83,7 +83,7 @@ module SearchService
     end
 
     def convert_to_float(input)
-      match = input.match(/\d+(\.\d{1,2})?/)
+      match = input.delete(",").match(/\d+(\.\d{1,2})?|\.\d{1,2}/)
       if match
         result = match[0].to_f.round(2)
         return result

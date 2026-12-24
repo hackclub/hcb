@@ -40,6 +40,10 @@ module SearchService
             results.concat(SearchService::Engine::Reimbursements.new(query, @user, @context).run)
           end
         end
+
+        # Each query narrows down the next one, so if this one found nothing, the
+        # rest can't either. Without this, they'd search everything instead.
+        return [] if query["types"].any? && results.empty?
       end
       return results
     end

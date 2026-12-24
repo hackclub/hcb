@@ -24,7 +24,7 @@ module SearchService
           case condition[:property]
           when "date"
             value = Chronic.parse(condition[:value], context: :past)
-            filter_by_column(users, :created_at, condition[:operator], value)
+            users = filter_by_day(users, :created_at, condition[:operator], value)
           end
         end
         users = users.search_name(@query["query"])
