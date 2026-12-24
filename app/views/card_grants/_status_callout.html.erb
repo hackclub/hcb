@@ -58,9 +58,9 @@
   <% end %>
 
 <% elsif card_grant.pending_invite? && !own %>
-  <%= render "application/callout", type: "info", icon: "email", title: "Waiting for #{card_grant.user.name} to activate this grant" do %>
+  <%= render "application/callout", type: "info", icon: "email", title: safe_join(["Waiting for ", tag.span(card_grant.user.name, class: "ph-mask"), " to activate this grant"]) do %>
     <p class="m-0">
-      We emailed <%= allowed_to?(:view_email?, card_grant) ? "an invitation to #{card_grant.email}" : "them an invitation" %>. The virtual card is issued as soon as they accept it, and nothing can be spent until then.
+      We emailed <% if allowed_to?(:view_email?, card_grant) %>an invitation to <span class="ph-no-capture"><%= card_grant.email %></span><% else %>them an invitation<% end %>. The virtual card is issued as soon as they accept it, and nothing can be spent until then.
     </p>
   <% end %>
 
@@ -77,7 +77,7 @@
       <% elsif card_grant.event.financially_frozen? || card_grant.user.locked? %>
         Only the HCB team can defrost it. <%= help_message %>
       <% elsif frozen_by && frozen_by != current_user %>
-        To use it again, ask <%= frozen_by.name %> or a manager of <%= event_name %> to defrost it.
+        To use it again, ask <span class="ph-mask"><%= frozen_by.name %></span> or a manager of <%= event_name %> to defrost it.
       <% else %>
         To use it again, ask a manager of <%= event_name %> to defrost it.
       <% end %>

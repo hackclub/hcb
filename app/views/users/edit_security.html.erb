@@ -44,7 +44,7 @@
               <span class="bold">Login codes by text message</span>
               <span class="muted ml-auto text-right">
                 <% if @user.phone_number_verified? %>
-                  Sent to <%= Phonelib.parse(@user.phone_number).international %>
+                  Sent to <span class="ph-no-capture"><%= Phonelib.parse(@user.phone_number).international %></span>
                 <% elsif @user.phone_number.blank? %>
                   <% if disabled %>
                     No phone number
@@ -106,7 +106,7 @@
         <% end %>
         <p class="m0">
           <% if @user.totp.present? %>
-            <%= disabled ? "#{@user.name} set up" : "You set up" %> an authenticator app on <span class="font-bold"><%= format_date @user.totp.created_at %></span>.
+            <% if disabled %><span class="ph-mask"><%= @user.name %></span> set up<% else %>You set up<% end %> an authenticator app on <span class="font-bold"><%= format_date @user.totp.created_at %></span>.
           <% else %>
             Use an authenticator app like 1Password, Google Authenticator, or Authy to generate login codes.
           <% end %>
@@ -149,7 +149,7 @@
       <%= turbo_frame_tag :backup_codes_card do %>
         <p class="m0">
           <% if @user.backup_codes_enabled? %>
-            <%= disabled ? "#{@user.name} last generated" : "You last generated" %> a set of 10 backup codes on <span class="font-bold"><%= format_date @user.backup_codes.where(aasm_state: [:active, :used]).maximum(:created_at) %></span>, with <span class="font-bold"><%= @user.backup_codes.active.size %></span> remaining. Regenerating invalidates the current set.
+            <% if disabled %><span class="ph-mask"><%= @user.name %></span> last generated<% else %>You last generated<% end %> a set of 10 backup codes on <span class="font-bold"><%= format_date @user.backup_codes.where(aasm_state: [:active, :used]).maximum(:created_at) %></span>, with <span class="font-bold"><%= @user.backup_codes.active.size %></span> remaining. Regenerating invalidates the current set.
           <% else %>
             One-time codes that get you in if you lose access to your other methods. We recommend generating a set and keeping it somewhere safe.
           <% end %>

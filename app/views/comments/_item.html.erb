@@ -34,13 +34,13 @@
           <% end %>
         <% elsif viewing_commentable.is_a?(Payment) %>
           <% if comment.shared? %>
-            <span class="muted right">visible to <%= viewing_commentable.payee.display_name %></span>
+            <span class="muted right">visible to <span class="ph-mask"><%= viewing_commentable.payee.display_name %></span></span>
           <% else %>
             <span class="muted right">only visible to <%= viewing_commentable.event.name %></span>
           <% end %>
         <% end %>
       </div>
-      <div class="card__banner card__darker comment--container">
+      <div class="card__banner card__darker comment--container ph-mask">
         <% if comment.content.blank? %>
           <div class="muted mb1"><em>Comment left blank.</em></div>
         <% else %>
@@ -63,7 +63,7 @@
 
   <% if comment.edited? %>
     <%= modal "Edit History", id: "comment-modal-#{comment.hashid}" do %>
-      <ul class="list-reset">
+      <ul class="list-reset ph-mask">
         <% comment.versions.where(event: "update").reverse.each do |version| %>
           <% if version&.changeset&.[]("content_ciphertext")&.compact_blank&.any? %>
             <li class="mb2">

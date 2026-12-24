@@ -6,7 +6,7 @@
     <%= inline_icon "briefcase", size: 18, class: "shrink-0" %>
     <span>
       <% if business.name.present? %>
-        Paid to <strong><%= business.name %></strong> (<%= kind %>)
+        Paid to <strong class="ph-mask"><%= business.name %></strong> (<%= kind %>)
       <% else %>
         Paid to a <%= kind %>
       <% end %>
