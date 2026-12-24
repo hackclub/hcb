@@ -38,7 +38,10 @@ module AdminMcp
         subscriptions.where(expires_at: ...Time.current).delete_all
         subscription = subscriptions.find_or_initialize_by(session_key:, uri:)
         if subscription.new_record? && subscriptions.count >= MAX_PER_CONNECTION
-          raise ArgumentError, "Too many resource subscriptions for this connection"
+          raise MCP::Server::RequestHandlerError.new(
+            "Too many resource subscriptions for this connection", { uri: }, error_type: :invalid_params,
+                                                                             error_data: { error: "invalid_argument", hint: "Too many resource subscriptions for this connection" }
+          )
         end
 
         subscription.fingerprint = fingerprint if subscription.new_record?

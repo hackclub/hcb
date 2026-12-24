@@ -8,11 +8,13 @@ module AdminMcp
     TIN_FIELDS = %w[tax_id tin].freeze
     RULES = {
       "ach_transfer"      => { "account_number" => :view_account_routing_numbers?, "routing_number" => :view_account_routing_numbers? },
-      "event"             => { "address" => :edit?, "street_address" => :edit? },
+      "event"             => { "address" => :edit?, "street_address" => :edit?, "account_number" => :account_number? },
       "user"              => { "birthday" => :edit?, "phone_number" => :edit?, "email" => :edit?, "billing_address" => :edit_address? },
       "card_grant"        => { "recipient_email" => :view_email?, "billing_address" => :edit_address? },
       "check"             => { "street_address" => :show? },
       "increase_check"    => { "recipient_address" => :view_processing_tools?, "recipient_email" => :view_processing_tools? },
+      "wire"              => { "account_number" => :view_processing_tools?, "bic_code" => :view_processing_tools?, "address" => :view_processing_tools? },
+      "wise_transfer"     => { "address" => :view_processing_tools? },
       "event_application" => ADDRESS_FIELDS.index_with(:show?),
       "tax_form"          => (ADDRESS_FIELDS + TIN_STATUS_FIELDS).index_with(:download?).merge(TIN_FIELDS.index_with(:show_masked_tin?)),
     }.freeze
@@ -83,6 +85,10 @@ module AdminMcp
         "XXXX#{masked.last(4)}"
       when "recipient_email" then record.is_a?(CardGrant) ? record.email : record.recipient_email
       when "recipient_address" then record.address
+      when "address"
+        return record.address unless record.is_a?(Wire) || record.is_a?(WiseTransfer)
+
+        record.slice(*ADDRESS_FIELDS.excluding("address_country"), :recipient_country).compact.presence
       when "street_address" then record.is_a?(Check) ? record.lob_address&.address_text : record.address
       when "billing_address"
         user = record.is_a?(CardGrant) ? record.user : record

@@ -66,12 +66,31 @@ module AdminMcp
     end
 
     def connection_settings
-      fields = params.expect(connection: %i[name pretend_is_not_admin action_permissions scoped_records])
+      fields = params.expect(connection: [:name, :pretend_is_not_admin, :action_permissions, :scoped_records, { permissions: {}, scopes: {} }])
       settings = fields.slice(:name, :pretend_is_not_admin).to_h.symbolize_keys
       %i[action_permissions scoped_records].each do |key|
         settings[key] = parse_object(fields[key]) if fields.key?(key)
       end
+      settings[:action_permissions] = structured_settings(:permissions).compact_blank if params[:connection].key?(:permissions)
+      if params[:connection].key?(:scopes)
+        settings[:scoped_records] = structured_settings(:scopes).compact_blank.transform_values do |value|
+          next [] if value == "none"
+
+          value.split(",", -1).map do |id|
+            raise ArgumentError unless id.strip.match?(/\A[0-9]+\z/)
+
+            Integer(id, 10)
+          end.uniq
+        end
+      end
       settings
+    end
+
+    def structured_settings(key)
+      fields = params[:connection][key]
+      raise ArgumentError unless fields.is_a?(ActionController::Parameters) && fields.values.all?(String)
+
+      fields.to_unsafe_h
     end
 
     def parse_object(value)

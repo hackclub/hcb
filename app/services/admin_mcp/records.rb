@@ -14,6 +14,7 @@ module AdminMcp
       "invoice"               => [Invoice, %i[memo], :status, :invoice_path],
       "event_application"     => [Event::Application, %i[name description], :aasm_state, :application_path],
       "receipt"               => [Receipt, %i[extracted_merchant_name suggested_memo], nil, nil],
+      "ledger_item"           => [Ledger::Item, %i[memo], :status, :ledger_item_path],
       "contract"              => [Contract, %i[type], :aasm_state, nil],
       "check"                 => [Check, %i[memo payment_for], :aasm_state, :check_path],
       "increase_check"        => [IncreaseCheck, %i[memo payment_for], :aasm_state, :increase_check_process_admin_path],
@@ -48,16 +49,31 @@ module AdminMcp
       return false unless context.record_in_scope?(record)
 
       case record
-      when Receipt then context.staff_read? || record.user_id == context.effective_user.id
+      when Receipt
+        item = record.receiptable
+        event = event_for(item)
+        context.staff_read? || record.user_id == context.effective_user.id ||
+          (item.is_a?(Ledger::Item) && event && context.authz.allowed_to?(:view_as_team?, event) && context.authz.allowed_to?(:show?, item))
       when Contract then context.staff_read? || contract_party(record, context:).present?
-      when IncreaseCheck then context.authz.allowed_to?(:view_processing_tools?, record)
+      when Wire, IncreaseCheck
+        context.authz.allowed_to?(:view_processing_tools?, record) ||
+          (record.event.present? && context.authz.allowed_to?(:view_as_team?, record.event) &&
+           record.ledger_item.present? && context.authz.allowed_to?(:show?, record.ledger_item))
       when PaypalTransfer then context.authz.allowed_to?(:view_processing_tools?, record)
+      when User
+        context.authz.allowed_to?(:show?, record) || teammate?(record, context:)
       when AchTransfer, Check, Disbursement
         context.authz.allowed_to?(:show?, record) ||
           [event_for(record), (record.source_event if record.is_a?(Disbursement))].compact.any? do |event|
             context.record_in_scope?(event) && context.authz.allowed_to?(:view_as_team?, event)
           end
       else context.authz.allowed_to?(:show?, record)
+      end
+    end
+
+    def teammate?(record, context:)
+      record.organizer_positions.includes(:event).any? do |position|
+        position.event.present? && context.record_in_scope?(position.event) && context.authz.allowed_to?(:view_as_team?, position.event)
       end
     end
 
@@ -80,7 +96,19 @@ module AdminMcp
       when Invoice
         routes.invoice_path(record.slug.presence || record.id)
       when Receipt
-        context.staff_read? ? routes.receipts_admin_index_path(user_id: record.user_id) : routes.my_inbox_path
+        if context.staff_read?
+          routes.receipts_admin_index_path(user_id: record.user_id)
+        elsif record.user_id == context.effective_user.id
+          routes.my_inbox_path
+        else
+          routes.ledger_item_path(record.receiptable)
+        end
+      when Wire, IncreaseCheck
+        if context.authz.allowed_to?(:view_processing_tools?, record)
+          routes.public_send(definition(type_for(record)).last, record)
+        else
+          routes.ledger_item_path(record.ledger_item)
+        end
       when Contract
         party = contract_party(record, context:)
         party ? routes.contract_party_path(party) : routes.contracts_admin_index_path
@@ -102,6 +130,7 @@ module AdminMcp
                   when "invoice" then records.where(sponsor_id: event.sponsors.select(:id))
                   when "check" then records.where(lob_address_id: event.lob_addresses.select(:id))
                   when "tax_form" then records.joins(:legal_entity).where(legal_entities: { managing_event_id: event.id })
+                  when "ledger_item" then records.joins(:primary_mapping).where(ledger_mappings: { ledger_id: event.ledger.id })
                   when "receipt", "contract"
                     records.where(id: records.filter_map { |record| record.id if event_for(record)&.id == event.id })
                   else records.where(event:)

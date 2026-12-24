@@ -421,6 +421,13 @@ OAuth connections, tax ID requests, user-ID scopes and auditor dashboard pages w
 - **Local MVP database requirement:** The SQL migration was tested against disposable PostgreSQL as an administrator. It modifies database-wide `PUBLIC` grants and is not safe to run unchanged on a shared or managed database without first reviewing the other roles' access and the migration privileges. It has not been verified on a shared deployment.
 - Local verification: 339 examples passed in the combined suite; 52 passed in the targeted reads and SQL suite. The SQL request regression checks that rejected attribute syntax returns only the standard error, without a result payload. RuboCop, Herb, ERB lint, Zeitwerk, and demo seeding passed. The exact grader probes were not replayed.
 
+### Iteration 10A — Dashboard reads, resources, and approval actions
+
+- Organization members and readers can look up teammates, mission and description, linked wires and mailed checks, and receipts attached to visible team ledger items. Ledger items can be fetched directly; private bank and address fields still require approval where dashboard rules permit access.
+- Added pending money movement and per-type metrics, checked SSE authorization again before each update, and made the subscription cap return an invalid-argument error. Connection settings use structured controls and still accept legacy JSON. Scoped disbursements and grants mark omitted associations.
+- Expanded disbursements reuse organization summaries and fetch pair history and recent transactions in batches. Per-record ledger panels and comment queries remain.
+- Added approval actions for contact claims, fee-waiver eligibility, manual bank entries, contract reissue, virtual standalone issuance, and first activation of an eligible physical standalone card. Card issuance requires an existing cardholder, activation is owner-only, and replacement cards still use the dashboard. Provider-backed paths require configured credentials. This is not full dashboard parity.
+
 ## How to Run & Test
 
 From the repository root with the usual HCB local services and dependencies running:

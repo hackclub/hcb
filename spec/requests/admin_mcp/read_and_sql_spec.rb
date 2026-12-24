@@ -129,6 +129,20 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
       a_hash_including("id" => mcp_comment.id, "added_by_mcp" => true),
       a_hash_including("id" => manual_comment.id, "added_by_mcp" => false)
     )
+
+    history_queries = []
+    capture = ->(_name, _started, _finished, _id, payload) do
+      history_queries << payload[:sql] if payload[:name] == "Disbursement Load" && payload[:sql].include?('"disbursements"."source_event_id"')
+    end
+    page = ActiveSupport::Notifications.subscribed(capture, "sql.active_record") do
+      run_tool("list_records", record_type: "disbursement", expand: true)
+    end
+    expect(history_queries.size).to eq(1)
+    expect(page.fetch("records").find { |record| record["id"] == transfer.id }.fetch("transfer_history").pluck("id")).to eq([previous.id])
+    connection.update!(scoped_records: { event_ids: [source.id] })
+    scoped = run_tool("get_record", record_type: "disbursement", id: transfer.id)
+    expect(scoped).to include("destination_event" => nil, "transfer_history" => [])
+    expect(scoped.dig("_hidden_fields", "destination_event")).to eq("_hidden" => true, "reason" => "out_of_scope")
   end
 
   it "optionally expands up to twenty details per page without changing summary mode" do
@@ -146,6 +160,25 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     next_page = run_tool("list_records", **query, expand: true, offset: page.fetch("next_offset"))
     expect(next_page.fetch("records").sole).to include("id" => ids.first, "suggested_memo" => "Supplies 1")
     expect(run_tool("list_records", record_type: "receipt", query: "Missing shop", expand: true)).to include("records" => [], "total_count" => 0)
+  end
+
+  it "batches pair history and recent activity across a twenty-transfer page" do
+    source = create(:event, :with_positive_balance)
+    destination = create(:event, :with_positive_balance)
+    create_list(:disbursement, 20, source_event: source, event: destination, amount: 100)
+    queries = []
+    capture = ->(_name, _started, _finished, _id, payload) do
+      queries << payload[:sql] unless payload[:name].in?(%w[SCHEMA TRANSACTION])
+    end
+    page = ActiveSupport::Notifications.subscribed(capture, "sql.active_record") do
+      run_tool("list_records", record_type: "disbursement", expand: true)
+    end
+
+    expect(page.fetch("returned_count")).to eq(20)
+    expect(page.fetch("records").first.fetch("pair_history_total")).to eq(19)
+    expect(queries.count { |sql| sql.include?('FROM "disbursements" WHERE') && sql.include?('"disbursements"."source_event_id"') }).to eq(1)
+    expect(queries.count { |sql| sql.include?("AS recent_rank") }).to eq(1)
+    expect(queries.size).to be < 500
   end
 
   it "does not expand records outside the connection scope" do
@@ -527,10 +560,14 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
   it "discovers and reads current resource snapshots under the same policy and scopes" do
     event = create(:event, is_public: false)
     event_uri = "hcb://events/#{event.id}"
-    expect(rpc("resources/list").dig("result", "resources").pluck("uri")).to contain_exactly("hcb://triage", "hcb://metrics/summary")
+    expect(rpc("resources/list").dig("result", "resources").pluck("uri")).to contain_exactly("hcb://triage", "hcb://metrics/summary", "hcb://money-movement/pending")
     expect(rpc("resources/templates/list").dig("result", "resourceTemplates").pluck("uriTemplate")).to eq(["hcb://events/{id}"])
     expect(resource("hcb://triage")).to include("records" => [], "total_count" => 0, "truncated" => false, "snapshot_at" => be_present)
-    expect(resource("hcb://metrics/summary")).to include("visible_event_count" => 1)
+    expect(resource("hcb://metrics/summary")).to include(
+      "visible_event_count" => 1, "visible_user_count" => 1, "visible_disbursement_count" => 0,
+      "pending_transfer_counts" => { "ach" => 0, "wire" => 0, "wise" => 0, "paypal" => 0 }
+    )
+    expect(resource("hcb://money-movement/pending")).to include("ach_transfers" => [], "wires" => [], "wise_transfers" => [], "paypal_transfers" => [])
     expect(resource(event_uri)).to include("name" => event.name)
     event.update!(name: "Updated dashboard organization")
     expect(resource(event_uri)).to include("name" => event.name)
@@ -543,6 +580,59 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     expect(resource("hcb://metrics/summary")).to include("visible_event_count" => 0)
     expect(rpc("resources/read", params: { uri: event_uri })).to have_key("error")
     expect(rpc("resources/read", params: { uri: "hcb://unknown" })).to have_key("error")
+  end
+
+  it "shows wire summaries without bank details and requires approval for the private fields" do
+    stub_request(:get, "https://api.column.com/institutions/DEUTDEDB").to_return_json(status: 200, body: { country_code: "DE" })
+    event = create(:event, :with_positive_balance, is_public: false)
+    wire = create(:wire, :pending, event:)
+    item = wire.reload_ledger_item || wire.canonical_pending_transaction.reload.ledger_item
+    expect(item).to be_present
+    detail = run_tool("get_record", record_type: "wire", id: wire.id)
+    expect(detail.dig("_hidden_fields", "account_number", "reason")).to eq("sensitive_data_requires_approval")
+    expect(detail.to_json).not_to include(wire.account_number, wire.bic_code, wire.address_line1)
+    pending = resource("hcb://money-movement/pending").fetch("wires").sole
+    expect(pending).to include("id" => wire.id, "amount_cents" => wire.amount_cents)
+    expect(pending.to_json).not_to include(wire.account_number, wire.bic_code, wire.address_line1)
+
+    args = { record_type: "wire", id: wire.id, fields: %w[account_number bic_code address], reason: "Review payment", idempotency_key: "wire-fields" }
+    batch_id = run_tool("request_sensitive_data_access", **args).fetch("batch_id")
+    expect(tool("get_sensitive_data", batch_id:)).to include("isError" => true)
+    session = create(:user_session, user:, expiration_at: 1.hour.from_now)
+    allow_any_instance_of(SessionsHelper).to receive(:find_current_session).and_return(session)
+    post approve_admin_mcp_approval_path(batch_id)
+    approved = run_tool("get_sensitive_data", batch_id:)
+    expect(approved.fetch("fields")).to include(
+      "account_number" => wire.account_number, "bic_code" => wire.bic_code, "address" => a_hash_including("address_line1" => wire.address_line1)
+    )
+    expect(approved.fetch("_untrusted_content_fields")).to include("address")
+
+    create(:organizer_position, user:, event:, role: :reader)
+    connection.update!(pretend_is_not_admin: true)
+    detail = run_tool("get_record", record_type: "wire", id: wire.id)
+    expect(detail.fetch("url")).to end_with(ledger_item_path(item))
+    expect(detail.dig("_hidden_fields", "account_number", "reason")).to eq("not_authorized")
+    expect(tool("get_sensitive_data", batch_id:)).to include("isError" => true)
+  end
+
+  it "shows the team and its ledger items to a reader but not to outsiders" do
+    event = create(:event, is_public: false, description: "Teach electronics")
+    teammate = create(:user)
+    outsider = create(:user)
+    create(:organizer_position, user:, event:, role: :reader)
+    create(:organizer_position, user: teammate, event:)
+    item = create(:ledger_item)
+    Ledger::Mapping.create!(ledger: event.ledger, ledger_item: item, on_primary_ledger: true)
+    connection.update!(pretend_is_not_admin: true)
+
+    detail = run_tool("get_record", record_type: "event", id: event.id)
+    expect(detail.fetch("mission")).to eq(event.description)
+    expect(detail.fetch("organizers").pluck("id")).to contain_exactly(user.id, teammate.id)
+    expect(run_tool("list_records", record_type: "user").fetch("records").pluck("id")).to contain_exactly(user.id, teammate.id)
+    expect(tool("get_record", record_type: "user", id: outsider.id)).to include("isError" => true)
+    expect(run_tool("get_record", record_type: "ledger_item", id: item.id)).to include("id" => item.id, "memo" => item.memo)
+    expect(run_tool("list_records", record_type: "ledger_item", event_id: event.id).fetch("records").pluck("id")).to eq([item.id])
+    expect(tool("get_record", record_type: "ledger_item", id: create(:ledger_item).id)).to include("isError" => true)
   end
 
   it "drops staff reads while pretending and applies record scopes independently of role" do
@@ -560,9 +650,8 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     expect(tool("query_sql", sql: "SELECT COUNT(*) FROM events")).to include("isError" => true)
   end
 
-  it "keeps the mission out of lists, details, and resources in both pretend modes" do
-    event = create(:event, description: "Staff-only mission", public_message: "Visible message")
-    create(:organizer_position, user:, event:)
+  it "keeps the mission out of lists, details, and resources for non-teammates in both pretend modes" do
+    event = create(:event, is_public: true, description: "Team mission", public_message: "Visible message")
     expect(run_tool("get_record", record_type: "event", id: event.id)).to include("mission" => event.description)
 
     [connection, user].each do |pretending|

@@ -29,6 +29,7 @@
 #
 module AdminMcp
   class Connection < ApplicationRecord
+    SCOPE_KEYS = %w[event_ids card_grant_ids contract_ids user_ids].freeze
     belongs_to :user
     belongs_to :oauth_application, class_name: "Doorkeeper::Application", optional: true
     has_many :approval_batches, inverse_of: :connection
@@ -92,7 +93,7 @@ module AdminMcp
         errors.add(:action_permissions, :invalid)
       end
       unless scoped_records.is_a?(Hash) && scoped_records.all? { |key, ids|
-        key.in?(%w[event_ids card_grant_ids contract_ids user_ids]) && ids.is_a?(Array) && ids.all?(Integer)
+        key.in?(SCOPE_KEYS) && ids.is_a?(Array) && ids.all?(Integer)
       }
         errors.add(:scoped_records, :invalid)
       end

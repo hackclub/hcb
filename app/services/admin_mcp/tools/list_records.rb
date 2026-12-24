@@ -30,18 +30,24 @@ module AdminMcp
           serialize = expand ? :serialize_detail : :serialize_summary
           offset = [arguments.fetch(:offset, 0), 0].max
           relation = Records.relation(type, query:, event_id:, status:)
+          relation = relation.includes(:event, :source_event, :requested_by, :fulfilled_by) if expand && type == "disbursement"
           page = []
           total = 0
           relation.find_each(order: :desc) do |record|
             next unless Records.readable?(record, context:)
 
-            page << RecordSerializer.public_send(serialize, record, context:) if total >= offset && page.size < limit
+            page << record if total >= offset && page.size < limit
             total += 1
           end
           next_offset = offset + page.size if offset + page.size < total
+          options = { context: }
+          if expand && type == "disbursement"
+            options[:expansion] = RecordSerializer.expand_disbursements(page, context:)
+          end
 
           {
-            records: page, total_count: total, returned_count: page.size, truncated: next_offset.present?, next_offset:,
+            records: page.map { |record| RecordSerializer.public_send(serialize, record, **options) },
+            total_count: total, returned_count: page.size, truncated: next_offset.present?, next_offset:,
             how_to_get_rest: ("Call list_records with the same filters#{' and expand: true' if expand} and offset: #{next_offset}." if next_offset)
           }
         end

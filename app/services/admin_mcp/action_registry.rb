@@ -56,6 +56,12 @@ module AdminMcp
       "update_sponsor"                => ["Sponsor", :update?, SPONSOR_FIELDS],
       "delete_sponsor"                => ["Sponsor", :destroy?],
       "refund_invoice"                => ["Invoice", :refund?, %w[amount_cents]],
+      "claim_point_of_contact"        => ["Event", :claim_point_of_contact?],
+      "toggle_fee_waiver_eligibility" => ["Event", :toggle_fee_waiver_eligible?],
+      "create_raw_transaction"        => [nil, :open_admin_pages?, %w[unique_bank_identifier date memo amount_cents]],
+      "reissue_contract"              => ["Contract", :reissue?, %w[reissue_messages]],
+      "issue_standalone_card"         => ["Event", :create_stripe_card?],
+      "activate_standalone_card"      => ["StripeCard", :activate?, %w[last4]],
     }.freeze
     DASHBOARD_RULES = {
       "activate_card_grant" => :activate?, "cancel_card_grant" => :cancel?,
@@ -184,6 +190,7 @@ module AdminMcp
       "sponsor_id" => "integer",
       "hours" => "integer (1–720; defaults to 24)", "running_balance_enabled" => "boolean", "immune_to_revocation" => "boolean",
       "same_day" => "boolean",
+      "reissue_messages" => "object keyed by contract party role", "last4" => "four-digit string",
     }.freeze
     REVIEW_RULES = {
       "archive_organization" => :toggle_hidden?, "unarchive_organization" => :toggle_hidden?,
@@ -223,6 +230,7 @@ module AdminMcp
       reasons = []
       reasons << "Money movement of $1,000 or more" if large
       reasons << "ACH transfer approval" if action_name == "approve_ach_transfer"
+      reasons << "Manual bank transaction entry" if action_name == "create_raw_transaction"
       high = reasons.any?
       reasons << "Money movement" if !high && MONEY_MOVEMENT.include?(action_name)
       reasons << "Organization creation" if action_name == "create_organization"
@@ -322,6 +330,16 @@ module AdminMcp
         raise Authz::Forbidden unless user.admin?
       when "create_event_group", "delete_event_group"
         raise Authz::Forbidden unless user.admin?
+      when "create_raw_transaction"
+        raise Authz::Forbidden unless user.admin?
+
+        checker.authorize!(:staff, to: :open_admin_pages?)
+      when "issue_standalone_card"
+        checker.authorize!(target, to: :create_stripe_card?)
+        raise Authz::Forbidden if user.locked?
+      when "activate_standalone_card"
+        checker.authorize!(target, to: :activate?)
+        raise Authz::Forbidden unless target.user == user && target.last4.present? && target.last4 == parameters["last4"]
       when "create_referral_program", "create_referral_link"
         checker.authorize!(referral_record(action_name, target, parameters, user), to: :create?)
       when "assign_canonical_transaction", "set_workspace_immunity"
@@ -396,6 +414,10 @@ module AdminMcp
       when "refund_donation" then "Refunds the specified amount of a settled donation through Stripe."
       when "refund_invoice" then "Refunds the reviewed amount of a settled invoice through Stripe."
       when "reverse_ach_transfer" then "Requests a reversal of a deposited ACH through Column; it does not settle the returned funds."
+      when "create_raw_transaction" then "Records a manual bank transaction for reconciliation; it does not move money."
+      when "reissue_contract" then "Voids the current contract and sends a replacement to its parties."
+      when "issue_standalone_card" then "Issues a virtual card to the signed-in reviewer. The reviewer must already have a Stripe cardholder."
+      when "activate_standalone_card" then "Activates the reviewer's physical card for the first time."
       when "mark_invoice_paid" then "Closes the invoice (including on Stripe if linked) and records an out-of-band payment in HCB."
       end
     end
@@ -973,6 +995,19 @@ module AdminMcp
     end
 
     def dashboard_facts(action_name, target, parameters)
+      if action_name == "create_raw_transaction"
+        bank = parameters.fetch("unique_bank_identifier")
+        amount = parameters.fetch("amount_cents")
+        date = Date.iso8601(parameters.fetch("date"))
+        memo = parameters.fetch("memo")
+        unless bank.is_a?(String) && bank.present? && HashedTransaction.exists?(unique_bank_identifier: bank) &&
+               amount.is_a?(Integer) && !amount.zero? && amount.between?(-2**31, (2**31) - 1) && memo.is_a?(String) && memo.present?
+          raise ArgumentError, "Provide a known bank identifier, date, signed amount and memo"
+        end
+
+        return { "record" => "Manual transaction for #{bank} on #{date.iso8601}", "amount_cents" => amount }
+      end
+
       if action_name == "bulk_verify_workspaces"
         ids = eligible_workspaces_for_verification.map(&:first)
         return { "record" => "Eligible workspaces awaiting verification", "workspace_count" => ids.size, "workspace_ids" => ids }
@@ -989,6 +1024,18 @@ module AdminMcp
       facts["record"] = "#{target.class.name} ##{target.id}"
       facts["recipient"] = target.try(:recipient_name) || target.try(:name) || target.try(:user)&.name
       case action_name
+      when "reissue_contract"
+        messages = parameters.fetch("reissue_messages")
+        unless target.may_mark_voided? && target.contractable.respond_to?(:send_contract) && messages.is_a?(Hash) &&
+               (messages.keys - target.parties.not_hcb.pluck(:role)).empty? && messages.values.all?(String) && messages.values.any?(&:present?)
+          raise ArgumentError, "Provide a message for at least one party on a contract that can be reissued"
+        end
+      when "issue_standalone_card"
+        raise ArgumentError, "The organization cannot issue cards" if target.unapproved? || target.financially_frozen?
+      when "activate_standalone_card"
+        if target.virtual? || target.subledger_id? || target.card_grant || target.initially_activated? || target.replacement_for_id?
+          raise ArgumentError, "Only new standalone physical cards that are not replacements can be activated here"
+        end
       when "approve_organization"
         raise ArgumentError, "Organization is not awaiting approval" unless target.may_mark_approved?
       when "fulfill_disbursement"
@@ -1112,6 +1159,18 @@ module AdminMcp
 
     def dashboard_state(action_name, target, parameters = {})
       case action_name
+      when "create_raw_transaction"
+        target ? { "bank_identifier" => target.unique_bank_identifier, "date" => target.date_posted.iso8601, "amount_cents" => target.amount_cents } : {}
+      when "reissue_contract"
+        { "status" => target.aasm_state, "reissue_of_id" => target.reissue_of_id, "party_roles" => target.parties.order(:id).pluck(:role) }
+      when "issue_standalone_card"
+        if target.is_a?(StripeCard)
+          { "card_type" => target.card_type, "cardholder_id" => target.stripe_cardholder_id, "status" => target.stripe_status }
+        else
+          { "card_type" => "virtual", "organization_status" => target.aasm_state, "financially_frozen" => target.financially_frozen? }
+        end
+      when "activate_standalone_card"
+        { "card_type" => target.card_type, "status" => target.stripe_status, "initially_activated" => target.initially_activated? }
       when "bulk_verify_workspaces" then {}
       when "create_event_group", "delete_event_group"
         target ? { "name" => target.name, "organization_ids" => target.memberships.order(:event_id).pluck(:event_id), "deleted" => target.destroyed? } : {}
@@ -1126,6 +1185,8 @@ module AdminMcp
       when "update_disbursement_category"
         { "status" => target.aasm_state, "source_category" => target.source_transaction_category&.slug, "destination_category" => target.destination_transaction_category&.slug }
       when "set_running_balance" then { "running_balance_enabled" => target.running_balance_enabled? }
+      when "claim_point_of_contact" then { "point_of_contact_id" => target.point_of_contact_id }
+      when "toggle_fee_waiver_eligibility" then { "fee_waiver_eligible" => target.fee_waiver_eligible? }
       when "set_ach_speed" then { "status" => target.aasm_state, "same_day" => target.same_day? }
       when "reverse_ach_transfer" then { "status" => target.aasm_state, "amount_cents" => target.amount, "reversed" => target.reversed? }
       when "set_workspace_immunity"
@@ -1185,6 +1246,31 @@ module AdminMcp
     def perform_dashboard!(action_name, target, parameters, actor, user_session:)
       column_key = Credentials.fetch(:COLUMN, ColumnService::ENVIRONMENT, :API_KEY)
       case action_name
+      when "create_raw_transaction"
+        return [RawCsvTransactionService::Create.new(
+          unique_bank_identifier: parameters.fetch("unique_bank_identifier"), date: parameters.fetch("date"),
+          memo: parameters.fetch("memo"), amount: Money.from_cents(parameters.fetch("amount_cents"), "USD").to_d
+        ).run]
+      when "reissue_contract"
+        return [target, "deferred_external_provider"] unless provider_available?(Credentials.fetch(:DOCUSEAL))
+
+        target.mark_voided!(reissuing: true)
+        return [target.contractable.send_contract(
+          cosigner_email: target.party(:cosigner)&.email, include_videos: target.include_videos,
+          reissue_messages: parameters.fetch("reissue_messages"), reissue_of: target
+        )]
+      when "issue_standalone_card"
+        unless actor.stripe_cardholder&.stripe_id.present? && actor.birthday.present? && actor.phone_number_verified_or_bypassed?
+          raise ArgumentError, "Set up the cardholder, birthday and verified phone in the dashboard first"
+        end
+        return [target, "deferred_external_provider"] unless provider_available?(Stripe.api_key)
+
+        return [StripeCardService::Create.new(current_user: actor, ip_address: user_session&.ip, event_id: target.id, card_type: "virtual").run]
+      when "activate_standalone_card"
+        return [target, "deferred_external_provider"] unless provider_available?(Stripe.api_key)
+
+        target.update!(initially_activated: true)
+        target.defrost!(log_activity: false)
       when "create_event_group"
         return [actor.event_groups.create!(name: parameters.fetch("name"))]
       when "delete_event_group" then target.destroy!
@@ -1233,6 +1319,8 @@ module AdminMcp
       when "fail_paypal_transfer" then target.mark_failed!
       when "fulfill_disbursement" then target.mark_in_transit!
       when "cancel_payment" then target.mark_canceled!(actor)
+      when "claim_point_of_contact" then target.update!(point_of_contact: actor)
+      when "toggle_fee_waiver_eligibility" then target.update!(fee_waiver_eligible: !target.fee_waiver_eligible?)
       when "set_running_balance" then target.update!(running_balance_enabled: parameters.fetch("running_balance_enabled"))
       when "set_workspace_immunity" then target.update!(immune_to_revocation: parameters.fetch("immune_to_revocation"))
       when "assign_organizer_removal" then target.update!(assignee: actor)

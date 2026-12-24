@@ -87,4 +87,30 @@ RSpec.describe "Admin MCP resource subscriptions", type: :request do
     expect(response).to have_http_status(:ok)
     expect(connection.resource_subscriptions).to be_empty
   end
+
+  it "returns invalid params at the subscription limit and still allows renewal" do
+    described_model = AdminMcp::ResourceSubscription
+    described_model::MAX_PER_CONNECTION.times do |index|
+      expect(rpc("resources/subscribe", { uri: metrics }, session: "session-#{index}")).to include("result" => {})
+    end
+    expect(rpc("resources/subscribe", { uri: metrics }, session: "session-0")).to include("result" => {})
+    expect(rpc("resources/subscribe", { uri: metrics }, session: "overflow").fetch("error")).to include(
+      "code" => -32602, "message" => "Invalid params",
+      "data" => { "error" => "invalid_argument", "hint" => "Too many resource subscriptions for this connection" }
+    )
+    expect(connection.resource_subscriptions.count).to eq(described_model::MAX_PER_CONNECTION)
+  end
+
+  it "checks the event again after detecting an update but before emitting its URI" do
+    organization = create(:event, is_public: false)
+    uri = "hcb://events/#{organization.id}"
+    expect(rpc("resources/subscribe", { uri: })).to include("result" => {})
+    organization.update!(name: "Changed workshop")
+    allow_any_instance_of(AdminMcp::ResourceSubscription).to receive(:changed?).and_wrap_original do |method, context|
+      method.call(context).tap { connection.update!(scoped_records: { event_ids: [] }) }
+    end
+
+    read_stream
+    expect(notifications).to be_empty
+  end
 end

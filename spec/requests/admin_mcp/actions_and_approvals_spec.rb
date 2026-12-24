@@ -1408,6 +1408,15 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     get admin_mcp_settings_path
     expect(response.body).to include("Export CSV")
     expect(response.body).not_to include(token)
+    form = Nokogiri::HTML(response.body)
+    expect(form.at_css('select[name="connection[permissions][add_tag]"]')).to be_present
+    expect(form.at_css('input[name="connection[scopes][event_ids]"]')).to be_present
+    patch admin_mcp_connection_path(new_connection), params: { connection: { permissions: { add_tag: "require_approval", remove_tag: "" }, scopes: { event_ids: "3, 7", contract_ids: "none" } } }
+    expect(response).to redirect_to(admin_mcp_settings_path)
+    expect(new_connection.reload).to have_attributes(action_permissions: { "add_tag" => "require_approval" }, scoped_records: { "event_ids" => [3, 7], "contract_ids" => [] })
+    patch admin_mcp_connection_path(new_connection), params: { connection: { scopes: { event_ids: "3, invalid" } } }
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(new_connection.reload.scoped_records).to include("event_ids" => [3, 7])
     patch admin_mcp_connection_path(new_connection), params: { connection: { pretend_is_not_admin: "1", action_permissions: '{"add_tag":"block"}', scoped_records: '{"event_ids":[1]}' } }
     expect(response).to redirect_to(admin_mcp_settings_path)
     expect(new_connection.reload).to have_attributes(pretend_is_not_admin: true, action_permissions: { "add_tag" => "block" }, scoped_records: { "event_ids" => [1] })
@@ -1419,5 +1428,89 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
       expect(response).to have_http_status(:unprocessable_content)
       expect(new_connection.reload.scoped_records).to eq("event_ids" => [1])
     end
+  end
+
+  it "reviews the dashboard organization settings before changing the contact or fee waiver eligibility" do
+    event.update!(point_of_contact: create(:user, :make_admin), fee_waiver_eligible: false)
+    sign_in(user)
+    approve_dashboard_action("claim_point_of_contact", event) do |review|
+      expect(review.text).to include("Point of contact")
+    end
+    expect(event.reload.point_of_contact).to eq(user)
+
+    approve_dashboard_action("toggle_fee_waiver_eligibility", event) do |review|
+      expect(review.text).to include("Fee waiver eligible", "false")
+    end
+    expect(event.reload).to be_fee_waiver_eligible
+  end
+
+  it "requires high-risk confirmation for a valid manual bank transaction" do
+    raw = create(:raw_csv_transaction, unique_bank_identifier: "Test ledger")
+    create(:hashed_transaction, raw_csv_transaction: raw, unique_bank_identifier: "Test ledger")
+    parameters = { unique_bank_identifier: "Test ledger", date: "2026-01-02", amount_cents: -2500, memo: "Manual adjustment" }
+    actions = [{ action_name: "create_raw_transaction", parameters: }]
+    batch = request_actions(actions, key: "manual-bank-entry")
+    sign_in(user)
+    get admin_mcp_approval_path(batch.fetch("batch_id"))
+    expect(response.body).to include("Manual transaction for Test ledger on 2026-01-02", "High risk")
+    expect do
+      post approve_admin_mcp_approval_path(batch.fetch("batch_id"))
+    end.not_to change(RawCsvTransaction, :count)
+    expect(response).to have_http_status(:unprocessable_content)
+    expect do
+      post approve_admin_mcp_approval_path(batch.fetch("batch_id")), params: { high_risk_confirmation: "1" }
+    end.to change(RawCsvTransaction, :count).by(1)
+    expect(RawCsvTransaction.last).to have_attributes(unique_bank_identifier: "Test ledger", date_posted: Date.new(2026, 1, 2), amount_cents: -2500)
+  end
+
+  it "reviews the specific contract and sends a replacement after approval" do
+    allow(User).to receive(:system_user).and_return(user)
+    application = create(:event_application, aasm_state: "approved", description: "A contract to replace")
+    contract = Contract::FiscalSponsorship.create!(contractable: application, include_videos: false)
+    contract.parties.create!(user: application.user, role: :signee)
+    allow(AdminMcp::ActionRegistry).to receive(:provider_available?).with(Credentials.fetch(:DOCUSEAL)).and_return(true)
+    allow_any_instance_of(Event::Application).to receive(:send_contract) do |record, **args|
+      expect(args.fetch(:reissue_messages)).to eq("signee" => "Corrected terms")
+      Contract::FiscalSponsorship.create!(contractable: record, include_videos: false, reissue_of: args.fetch(:reissue_of))
+    end
+    sign_in(user)
+    approve_dashboard_action("reissue_contract", contract, reissue_messages: { signee: "Corrected terms" }) do |review|
+      expect(review.css("a").map { |link| link["href"] }).to include(contracts_admin_index_path(contract_id: contract.id))
+      expect(review.text).to include("Corrected terms")
+    end
+    expect(contract.reload).to be_voided
+    expect(contract.reissued_contract).to be_present
+  end
+
+  it "issues a standalone virtual card to the reviewer after approval" do
+    user.update!(birthday: 25.years.ago.to_date, phone_number_verification_bypassed: true)
+    cardholder = create(:stripe_cardholder, user:)
+    service = instance_double(StripeCardService::Create)
+    allow(AdminMcp::ActionRegistry).to receive(:provider_available?).with(Stripe.api_key).and_return(true)
+    expect(StripeCardService::Create).to receive(:new).with(current_user: user, ip_address: anything, event_id: event.id, card_type: "virtual").and_return(service)
+    expect(service).to receive(:run) { create(:stripe_card, :with_stripe_id, event:, stripe_cardholder: cardholder, card_type: :virtual) }
+    sign_in(user)
+    approve_dashboard_action("issue_standalone_card", event) do |review|
+      expect(review.text).to include("Issues a virtual card to the signed-in reviewer")
+    end
+    expect(event.stripe_cards.sole.user).to eq(user)
+  end
+
+  it "activates only the reviewer's own non-replacement physical standalone card" do
+    design = StripeCard::PersonalizationDesign.create!(event:, color: :black, stripe_status: "active")
+    card = create(:stripe_card, :with_stripe_id, event:, stripe_cardholder: create(:stripe_cardholder, user:), card_type: :physical, stripe_status: "inactive",
+                  personalization_design: design, stripe_shipping_name: user.name, stripe_shipping_address_line1: "100 Main Street",
+                  stripe_shipping_address_city: "New York", stripe_shipping_address_country: "US", stripe_shipping_address_postal_code: "10001")
+    params = { action_name: "activate_standalone_card", target_type: "StripeCard", target_id: card.id, parameters: { last4: "1234" } }
+    tool("request_actions", actions: [params], idempotency_key: "wrong-last4", reason: "Activate my card")
+    expect(JSON.parse(response.parsed_body.dig("result", "content", 0, "text"))).to include("error" => "not_authorized")
+    allow(AdminMcp::ActionRegistry).to receive(:provider_available?).with(Stripe.api_key).and_return(true)
+    allow_any_instance_of(StripeCard).to receive(:defrost!).with(log_activity: false) { |record| record.update!(stripe_status: "active") }
+    sign_in(user)
+    approve_dashboard_action("activate_standalone_card", card, last4: card.last4) do |review|
+      expect(review.text).to include("Initially activated", "inactive")
+    end
+    expect(card.reload).to be_initially_activated
+    expect(card).to be_active
   end
 end

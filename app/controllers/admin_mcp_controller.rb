@@ -81,24 +81,37 @@ class AdminMcpController < ActionController::API
         break unless changes
 
         stream << ": keep-alive\n\n" if changes.empty?
-        changes.each do |uri|
+        emitted_all = changes.all? do |uri|
+          break false unless with_stream_context(base_url) { |context| AdminMcp::Resources.authorized?(uri, context:) }
+
           event = { jsonrpc: "2.0", method: "notifications/resources/updated", params: { uri: } }
           stream << "event: message\ndata: #{event.to_json}\n\n"
         end
+        break unless emitted_all
       end
     end
   end
 
   def resource_updates(session_key, base_url)
+    with_stream_context(base_url) do |context|
+      subscriptions = @connection.resource_subscriptions.unexpired.where(session_key:).to_a
+      unauthorized = subscriptions.reject { |subscription| AdminMcp::Resources.authorized?(subscription.uri, context:) }
+      if unauthorized.any?
+        @connection.resource_subscriptions.where(id: unauthorized.map(&:id)).delete_all
+        next
+      end
+
+      subscriptions.filter_map { |subscription| subscription.uri if subscription.changed?(context) }
+    end
+  end
+
+  def with_stream_context(base_url)
     ActiveRecord::Base.connection_pool.with_connection(prevent_permanent_checkout: true) do
       ActiveRecord::Base.uncached do
         @connection.reload
         next if @connection.revoked_at? || @connection.user.locked? || (@oauth_token && !@oauth_token.reload.accessible?)
 
-        context = AdminMcp::Context.new(connection: @connection, base_url:)
-        @connection.resource_subscriptions.unexpired.where(session_key:).filter_map do |subscription|
-          subscription.uri if subscription.changed?(context)
-        end
+        yield AdminMcp::Context.new(connection: @connection, base_url:)
       end
     end
   rescue ActiveRecord::RecordNotFound

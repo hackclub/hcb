@@ -75,6 +75,10 @@ module AdminMcp
         return state
       end
 
+      if item.action_name == "create_raw_transaction"
+        return { "known_bank_identifier" => HashedTransaction.exists?(unique_bank_identifier: requested["unique_bank_identifier"]) }
+      end
+
       return {} unless @batch.action? && target&.persisted?
 
       context = Context.new(connection: @batch.connection, user: current_user)
@@ -170,7 +174,7 @@ module AdminMcp
         if Records::TYPES.values.any? { |model, *| target.is_a?(model) }
           detail = RecordSerializer.serialize_detail(target, context:)
           detail[:amount_cents] ||= detail[:item_amount_cents] if action_name.in?(%w[archive_invoice unarchive_invoice])
-          if action_name == "resend_contract"
+          if action_name.in?(%w[resend_contract reissue_contract])
             detail[:url] = contracts_admin_index_path(contract_id: target.id)
             detail[:name] = "Contract ##{target.id}"
           end
