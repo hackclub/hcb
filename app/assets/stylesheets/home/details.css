@@ -697,13 +697,6 @@
     max-width: 20ch;
     margin: auto;
   }
-  .hcb-closing .btn {
-    --button-fill: #fff6eb;
-    --button-tint: black;
-    color: #103985 !important;
-    min-height: 48px;
-    padding-inline: 1.4em;
-  }
   .hcb-closing .hcb-closing-sub {
     margin: 18px auto 0;
     max-width: 44ch;

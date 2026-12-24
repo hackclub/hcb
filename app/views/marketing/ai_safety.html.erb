@@ -80,14 +80,14 @@
         <% if grantmaker %>
           <h1 class="text-3xl md:text-4xl lg:text-5xl">Fund AI safety research through a <span class="whitespace-nowrap">501(c)(3)</span>.</h1>
           <p>The Hack Foundation reviews each project, signs the grant agreement, and gives you a live view of spending.</p>
-          <a class="ais-button btn bg-primary plausible-event-name=AIS+Diligence+CTA" href="<%= packet_path %>" data-modal="diligence-modal" aria-haspopup="dialog">Request due-diligence packet</a>
+          <a class="ais-button btn plausible-event-name=AIS+Diligence+CTA" href="<%= packet_path %>" data-modal="diligence-modal" aria-haspopup="dialog">Request due-diligence packet</a>
           <p class="ais-crosslink">Receiving a grant? <a href="<%= team_path %>">For research teams</a></p>
         <% else %>
           <h1 class="text-3xl md:text-4xl lg:text-5xl">Accept research grants without forming a nonprofit.</h1>
           <p>HCB helps AI safety researchers and teams accept funding, run payroll, and pay for compute.
             <span class="mk-ais__qualifier">For committed grants or grants in final diligence.</span>
           </p>
-          <a href="#talk-to-us" class="ais-button btn bg-primary plausible-event-name=AIS+Hero+CTA">Discuss your grant</a>
+          <a href="#talk-to-us" class="ais-button btn plausible-event-name=AIS+Hero+CTA">Discuss your grant</a>
           <p class="ais-crosslink" id="grantmakers">Funding AI safety research? <a class="plausible-event-name=AIS+Grantmakers+CTA" href="<%= grantmaker_path %>">For grantmakers</a></p>
         <% end %>
         <p class="mk-ais__reply">

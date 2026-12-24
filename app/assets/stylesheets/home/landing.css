@@ -38,36 +38,6 @@
 #hcb-home .hcb-heading .hcb-lead {
   line-height: 1.4;
 }
-#hcb-home :is(.hcb-act, .hcb-closing-actions) .btn,
-#hcb-home .hcb-act .hcb-link {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 50px;
-  padding: 0 24px;
-  border-radius: 9999px;
-  background: linear-gradient(180deg, #4fc3ff, #2f8df6);
-  color: #10182d !important;
-  font: 800 17px/1 var(--font-phantom);
-  box-shadow: 0 8px 18px rgba(37, 99, 235, 0.24);
-  white-space: nowrap;
-  transition: filter 0.2s;
-}
-#hcb-home .hcb-act .hcb-link {
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--hcb-link) !important;
-  background: #2706421f;
-  box-shadow: none;
-  border: 1.5px solid #fffc;
-}
-#hcb-home .hcb-act .hcb-link:hover {
-  background: #27064240;
-}
-#hcb-home :is(.hcb-act, .hcb-closing-actions) .btn:hover {
-  filter: brightness(1.15);
-}
 #hcb-home .btn svg {
   margin: 0;
   width: 16px;
