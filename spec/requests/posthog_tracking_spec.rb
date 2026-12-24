@@ -129,6 +129,14 @@ RSpec.describe "PostHog tracking config", type: :request do
     allow_any_instance_of(Donation).to receive(:create_stripe_payment_intent)
     donation = create(:donation, event:, amount: 2500, email: "donor@example.com")
 
+    get finish_donation_donations_path(event.slug, donation.url_hash)
+
+    expect(response).to have_http_status(:ok)
+    expect(posthog_config).to be_nil
+    expect(posthog_state_meta["content"]).to eq("off")
+    expect(posthog_state_meta["data-turbo-track"]).to eq("reload")
+    expect(response.headers["X-HCB-PostHog-State"]).to eq("off")
+
     get finished_donation_donations_path(event.slug, donation.url_hash)
 
     expect(response).to have_http_status(:ok)
@@ -136,6 +144,18 @@ RSpec.describe "PostHog tracking config", type: :request do
     expect(posthog_state_meta["content"]).to eq("off")
     expect(posthog_state_meta["data-turbo-track"]).to eq("reload")
     expect(response.headers["X-HCB-PostHog-State"]).to eq("off")
+  end
+
+  it "omits personalized tracking headers on publicly cacheable responses like donation JWKS" do
+    admin = create(:user, :make_admin, sessions_reported: true)
+    sign_in_with(create(:user_session, user: admin, expiration_at: 1.hour.from_now))
+
+    get jwks_donations_path
+
+    expect(response).to have_http_status(:ok)
+    expect(response.headers["Cache-Control"]).to include("public")
+    expect(response.headers["X-HCB-PostHog-State"]).to be_nil
+    expect(response.headers["X-HCB-Route"]).to be_nil
   end
 
   it "does not render config on non-donation pages for logged-out visitors" do
@@ -261,5 +281,29 @@ RSpec.describe "PostHog tracking config", type: :request do
     get my_activities_path
 
     expect(posthog_config["completedAction"]).to be_nil
+  end
+
+  it "expires stale completedAction and drops it if the signed-in actor changes" do
+    admin = create(:user, :make_admin, sessions_reported: true)
+    other_admin = create(:user, :make_admin, sessions_reported: true)
+    sign_in_with(create(:user_session, user: admin, expiration_at: 1.hour.from_now))
+
+    post toggle_admin_activities_path
+    expect(response).to have_http_status(:found)
+
+    # Actor switch must drop the previous admin's pending completedAction.
+    sign_in_with(create(:user_session, user: other_admin, expiration_at: 1.hour.from_now))
+    get my_activities_path
+    expect(posthog_config["completedAction"]).to be_nil
+
+    # Expired completedAction must not fire after the 30s TTL.
+    sign_in_with(create(:user_session, user: admin, expiration_at: 1.hour.from_now))
+    post toggle_admin_activities_path
+    expect(response).to have_http_status(:found)
+
+    travel 31.seconds do
+      get my_activities_path
+      expect(posthog_config["completedAction"]).to be_nil
+    end
   end
 end

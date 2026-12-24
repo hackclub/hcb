@@ -255,7 +255,17 @@ class ApplicationController < ActionController::Base
   def set_posthog_state_header
     return unless PosthogService.enabled?
 
+    if response.cache_control[:public]
+      response.delete_header("X-HCB-PostHog-State")
+      response.delete_header("X-HCB-Prefetch")
+      response.delete_header("X-HCB-Route")
+      return
+    end
+
     response.set_header("X-HCB-PostHog-State", posthog_tracking_state_token)
+    if request.headers["X-Sec-Purpose"] == "prefetch" || request.headers["Sec-Purpose"].to_s.include?("prefetch")
+      response.set_header("X-HCB-Prefetch", "1")
+    end
   end
 
   def consume_posthog_admin_action
@@ -279,6 +289,7 @@ class ApplicationController < ActionController::Base
 
   def set_posthog_admin_route_header
     set_posthog_state_header
+    return if response.cache_control[:public]
 
     unless posthog_admin_tracking_active?
       session.delete(:_posthog_admin_action)

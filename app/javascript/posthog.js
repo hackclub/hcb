@@ -137,6 +137,18 @@ const SAFE_REPLAY_ATTRIBUTES = new Set([
   'aria-activedescendant',
   'aria-labelledby',
   'aria-describedby',
+  // rrweb generated layout/scroll/media attributes (needed for faithful replay)
+  'rr_width',
+  'rr_height',
+  'rr_left',
+  'rr_top',
+  'rr_position',
+  'rr_transform',
+  'rr_display',
+  'rr_scrollleft',
+  'rr_scrolltop',
+  'rr_mediastate',
+  'rr_open_mode',
   // SVG geometry and paint attributes
   'viewbox',
   'xmlns',
@@ -245,11 +257,29 @@ const PUBLIC_DONATION_SEGMENTS = new Set([
   'export_donors',
 ])
 
+const SAFE_REPLAY_ASSET_PATH_PATTERN =
+  /^\/(?:assets|packs|images|icons|fonts|vite|builds|favicon)(?:\/|\.|$)/i
+
+const SAFE_REPLAY_ASSET_HOSTS = new Set([
+  'fonts.googleapis.com',
+  'fonts.gstatic.com',
+  'assets.hackclub.com',
+  'icons.hackclub.com',
+  'cdn.hackclub.com',
+  'cdnjs.cloudflare.com',
+  'cdn.jsdelivr.net',
+  'unpkg.com',
+])
+
 const TOKEN_PATH_PREFIXES = new Set([
   'invites',
   'invitations',
+  'invite_links',
   'card_grants',
+  'recurring',
   'recurring_donations',
+  'applications',
+  'contacts',
   'contracts',
   'emburse_cards',
 ])
@@ -265,6 +295,7 @@ let initialized = false
 let identifiedUserId = null
 let activeStateToken = null
 let currentPageContext = null
+let revokedUntilFreshResponse = false
 
 function isIdentified() {
   return identifiedUserId !== null || Boolean(posthog._isIdentified?.())
@@ -291,7 +322,7 @@ function isRevokedFlagSet() {
 }
 
 function broadcastStateToken(state) {
-  if (!state) return
+  if (!state || state === 'anon') return
   try {
     if (window.localStorage?.getItem(STATE_STORAGE_KEY) !== state) {
       window.localStorage?.setItem(STATE_STORAGE_KEY, state)
@@ -361,9 +392,9 @@ export function sanitizePath(rawPath) {
     return `${prefix}/[redacted]`
   }
 
-  // Redact nested invite/invitation/emburse_card slugs (may contain email/name/last4)
+  // Redact bearer tokens, signed IDs, and PII slugs at any path depth
   let path = rawPath.replace(
-    /(\/(?:invites|invitations|emburse_cards)\/)(?!:)([^/?#]+)/gi,
+    /(\/(?:invites|invitations|invite_links|recurring|recurring_donations|applications|contacts|emburse_cards)\/)(?!:|new(?:\/|$))([^/?#]+)/gi,
     '$1[redacted]'
   )
 
@@ -436,13 +467,54 @@ export function sanitizeUrl(rawUrl) {
         ? window.location.origin
         : 'https://hcb.hackclub.com'
     const parsed = new URL(trimmed, origin)
+    const isAbsolute = /^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(trimmed)
+
+    // Strip path, query, and fragment on non-allowlisted external origins (e.g. signing links)
+    if (
+      parsed.origin !== origin &&
+      !SAFE_REPLAY_ASSET_HOSTS.has(parsed.hostname.toLowerCase())
+    ) {
+      return `${parsed.origin}/[redacted]`
+    }
+
     const cleanPath = sanitizePath(parsed.pathname)
     const cleanQuery = redactedQueryString(parsed.search)
-    const isAbsolute = /^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(trimmed)
     const base = isAbsolute ? `${parsed.origin}${cleanPath}` : cleanPath
     return `${base}${cleanQuery}`
   } catch {
     return sanitizePath(trimmed.split(/[?#]/)[0])
+  }
+}
+
+export function sanitizeReplayAssetUrl(rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl) return rawUrl
+
+  const trimmed = rawUrl.trim()
+  if (/^#[a-zA-Z0-9_-]+$/.test(trimmed)) return trimmed
+  if (/^(mailto|tel|data|javascript|blob):/i.test(trimmed)) return '[redacted]'
+
+  try {
+    const origin =
+      typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin
+        : 'https://hcb.hackclub.com'
+    const parsed = new URL(trimmed, origin)
+    const isAbsolute = /^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(trimmed)
+
+    if (parsed.origin === origin) {
+      if (!SAFE_REPLAY_ASSET_PATH_PATTERN.test(parsed.pathname)) {
+        return '[redacted]'
+      }
+      return isAbsolute ? `${parsed.origin}${parsed.pathname}` : parsed.pathname
+    }
+
+    if (SAFE_REPLAY_ASSET_HOSTS.has(parsed.hostname.toLowerCase())) {
+      return `${parsed.origin}${parsed.pathname}`
+    }
+
+    return '[redacted]'
+  } catch {
+    return '[redacted]'
   }
 }
 
@@ -614,20 +686,34 @@ function sanitizeStyleAttribute(value) {
   if (!/url\s*\(/i.test(value)) return value
 
   return value.replace(/url\(\s*(['"]?)([^)'"]+)\1\s*\)/gi, (_, quote, url) => {
-    return `url(${quote}${sanitizeUrl(url)}${quote})`
+    return `url(${quote}${sanitizeReplayAssetUrl(url)}${quote})`
   })
 }
 
-export function maskReplayAttribute(name, value) {
+export function maskReplayAttribute(name, value, element) {
   if (typeof value !== 'string') return value
 
   const lowerName = name.toLowerCase()
 
-  if (URL_ATTRIBUTES.has(lowerName)) {
-    return sanitizeUrl(value)
+  if (lowerName === 'href') {
+    if (element?.tagName === 'LINK') {
+      return sanitizeReplayAssetUrl(value)
+    }
+    if (element?.tagName?.toLowerCase() === 'use') {
+      return sanitizeReplayAssetUrl(value)
+    }
+    return '#'
   }
 
-  if (lowerName === 'style') {
+  if (lowerName === 'action' || lowerName === 'formaction') {
+    return '[redacted]'
+  }
+
+  if (URL_ATTRIBUTES.has(lowerName)) {
+    return sanitizeReplayAssetUrl(value)
+  }
+
+  if (lowerName === 'style' || lowerName === '_csstext') {
     return sanitizeStyleAttribute(value)
   }
 
@@ -758,14 +844,30 @@ function stripCompletedActionFromMeta(root = document) {
   }
 }
 
+function removeConfigMeta(root = document) {
+  const meta = root.querySelector?.('meta[name="posthog-config"]')
+  meta?.remove()
+}
+
 function teardownPosthog({
   clearCache = true,
   markRevoked = false,
   broadcastState = null,
+  stripMeta = false,
 } = {}) {
-  if (markRevoked) setRevokedFlag(true)
+  const wasTracking = initialized || activeStateToken !== null
+  const prevSharedState = readBroadcastStateToken()
+  const shouldClearCache =
+    clearCache &&
+    (wasTracking || (prevSharedState !== null && prevSharedState !== 'off'))
+
+  if (markRevoked) {
+    setRevokedFlag(true)
+    revokedUntilFreshResponse = true
+  }
+  if (stripMeta) removeConfigMeta()
   if (broadcastState) broadcastStateToken(broadcastState)
-  if (clearCache) clearTurboCache()
+  if (shouldClearCache) clearTurboCache()
 
   currentPageContext = null
   activeStateToken = null
@@ -855,6 +957,7 @@ function handlePageShow(event) {
 
 function handleStorageEvent(event) {
   if (event.key !== STATE_STORAGE_KEY) return
+  if (activeStateToken === 'anon') return
 
   const nextState = event.newValue
   if (
@@ -872,22 +975,32 @@ function handleTurboFetchResponse(event) {
   const fetchResponse = event.detail?.fetchResponse
   if (!fetchResponse) return
 
+  // Ignore hover prefetches so hovering an untracked link does not stop
+  // tracking on the current page before the user navigates.
+  if (fetchResponse.response?.headers?.get('X-HCB-Prefetch') === '1') return
+
   // Enforce server-authoritative consent/identity transitions before Turbo
   // renders an incoming Turbo Frame, Turbo Stream, or Turbo Drive response.
   const serverState = fetchResponse.response?.headers?.get(
     'X-HCB-PostHog-State'
   )
-  if (
-    serverState &&
-    (serverState === 'off' ||
-      (activeStateToken !== null && serverState !== activeStateToken))
-  ) {
-    teardownPosthog({
-      clearCache: true,
-      markRevoked: serverState === 'off',
-      broadcastState: serverState,
-    })
-    return
+  if (serverState) {
+    if (
+      serverState === 'off' ||
+      (activeStateToken !== null && serverState !== activeStateToken)
+    ) {
+      teardownPosthog({
+        clearCache: true,
+        markRevoked: serverState === 'off',
+        broadcastState: serverState,
+        // Promoted frame visits (data-turbo-action="advance") keep the existing
+        // document.head; remove stale config so the subsequent turbo:load cannot
+        // re-enable recording from the previous page's meta tag.
+        stripMeta: true,
+      })
+      return
+    }
+    revokedUntilFreshResponse = false
   }
 
   if (!initialized || posthog.has_opted_out_capturing()) return
@@ -921,11 +1034,12 @@ function syncPosthog() {
   const config = readConfig()
   const stateToken = readStateToken()
 
-  if (!config) {
+  if (!config || revokedUntilFreshResponse) {
     teardownPosthog({
       clearCache: true,
-      markRevoked: true,
+      markRevoked: !config || revokedUntilFreshResponse,
       broadcastState: stateToken || 'off',
+      stripMeta: revokedUntilFreshResponse,
     })
     return
   }
@@ -944,6 +1058,7 @@ function syncPosthog() {
       person_profiles: 'identified_only',
       capture_pageview: false,
       capture_pageleave: true,
+      capture_performance: false,
       disable_session_recording: false,
       save_referrer: false,
       save_campaign_params: false,
