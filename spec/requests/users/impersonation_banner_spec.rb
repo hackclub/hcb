@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe "impersonation banner", type: :request do
-  let(:admin) { create(:user, :make_admin) }
-  let(:shadow) { create(:user, verified: false) }
+  let_it_be(:admin) { create(:user, :make_admin) }
+  let_it_be(:shadow) { create(:user, verified: false) }
 
   before do
     impersonation_session = create(

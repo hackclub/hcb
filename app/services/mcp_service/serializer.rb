@@ -27,6 +27,7 @@ module McpService
       charges = items.filter_map { |item| item.linked_object if item.linked_object_type == "CardCharge" }
       unnamed_charges = charges.select { |charge| YellowPages::Merchant.lookup(network_id: charge.merchant_network_id).name.blank? }
       ActiveRecord::Associations::Preloader.new(records: unnamed_charges, associations: [:raw_stripe_transactions, :raw_pending_stripe_transaction]).call
+      ActiveRecord::Associations::Preloader.new(records: charges, associations: :stripe_card).call
 
       items.map { |item| transaction(item) }
     end
@@ -43,7 +44,9 @@ module McpService
       transaction_category = [*item.canonical_transactions.sort_by(&:id), *item.canonical_pending_transactions.sort_by(&:id)].filter_map(&:category).first
 
       {
-        id: hcb_code.public_id,
+        id: item.public_id,
+        # Deprecated: the HcbCode ID (txn_...) that `id` used to be.
+        legacy_id: hcb_code.public_id,
         date: item.datetime&.to_date&.iso8601,
         amount_cents: item.amount_cents,
         amount: money(item.amount_cents),
@@ -60,6 +63,7 @@ module McpService
         category: transaction_category && category(transaction_category.definition),
         tags: item.tags.map { |item_tag| tag(item_tag) },
         merchant: (card_charge_merchant(item.linked_object) if item.linked_object_type == "CardCharge"),
+        card: (card_charge_card(item.linked_object) if item.linked_object_type == "CardCharge"),
         organization: event && { id: event.public_id, name: event.name },
         url: url_helpers.hcb_code_url(hcb_code)
       }
@@ -94,6 +98,40 @@ module McpService
       name = YellowPages::Merchant.lookup(network_id: charge.merchant_network_id).name.presence || charge.stripe_merchant_name
 
       merchant(charge.merchant_network_id, name)
+    end
+
+    # A StripeCard, without its number, CVC or expiry. Like the v4 API, the
+    # last four digits are left out until the cardholder activates the card
+    # (a physical card's last four digits are how they activate it), and
+    # `show_last4` keeps them from anyone else who can't see them on the web
+    # (StripeCardPolicy#view_card_number?). `show_slug` is whether to include the
+    # cardholder's slug (see Tools::Base#show_grant_recipient_slug?).
+    def card(card, show_last4:, show_slug:)
+      {
+        id: card.public_id,
+        name: card.name.presence,
+        last4: (card.last4 if show_last4 && card.initially_activated?),
+        status: card.status_text.parameterize(separator: "_"),
+        type: card.card_type,
+        grant_card: card.card_grant.present?,
+        cardholder: show_slug ? user(card.user) : user(card.user).except(:slug),
+        # Cards outlive a deleted organization
+        organization: card.event && { id: card.event.public_id, name: card.event.name },
+        spending_limit_cents: card.spending_limit_amount,
+        spending_limit_interval: (card.spending_limit_interval if card.spending_limit_amount),
+        created_at: card.created_at.iso8601,
+        url: url_helpers.stripe_card_url(card)
+      }.compact
+    end
+
+    # The card a charge was made on, for matching it to a receipt that prints
+    # the card's last four digits. As in the v4 API, a card that was never
+    # activated doesn't give its digits.
+    def card_charge_card(charge)
+      card = charge.stripe_card
+      return nil if card.nil?
+
+      { last4: (card.last4 if card.initially_activated?) }
     end
 
     def receipt(receipt)

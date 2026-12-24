@@ -132,7 +132,9 @@ class EventsController < ApplicationController
   def recent_activity
     authorize! @event
 
-    @activities = PublicActivity::Activity.for_event(@event).order(created_at: :desc).preloaded_for_feed.first(7)
+    activities = PublicActivity::Activity.for_event(@event)
+    activities = activities.without_rejected_disbursements unless allowed_to?(:view_rejected_transfers?, @event)
+    @activities = activities.order(created_at: :desc).preloaded_for_feed.first(7)
 
     render partial: "events/home/recent_activity", locals: { merchants: @merchants, categories: @categories, event: @event }
   end
@@ -156,7 +158,7 @@ class EventsController < ApplicationController
   def money_flow_chart
     authorize! @event
 
-    if helpers.hq_without_reader_access?(@event)
+    unless allowed_to?(:view_income_and_expenses?, @event)
       return render html: helpers.turbo_frame_tag("money_flow")
     end
 
@@ -305,7 +307,7 @@ class EventsController < ApplicationController
 
     user_ids = @positions.map(&:user_id)
     @active_card_counts = StripeCard.active.where(event: @event).joins(:stripe_cardholder).where(stripe_cardholders: { user_id: user_ids }).group("stripe_cardholders.user_id").count
-    @pending_removal_position_ids = OrganizerPositionDeletionRequest.under_review.where(organizer_position_id: @positions.map(&:id)).pluck(:organizer_position_id)
+    @pending_removal_position_ids = OrganizerPositionDeletionRequest.not_closed.where(organizer_position_id: @positions.map(&:id)).pluck(:organizer_position_id)
     if @positions.any? { |position| allowed_to?(:view_last_active?, position) }
       session_last_seen_at = User::Session.not_impersonated.where(user_id: user_ids).group(:user_id).maximum(:last_seen_at)
       token_last_used_at = ApiToken.from_trusted_application.where(user_id: user_ids).group(:user_id).maximum(:last_used_at)
@@ -353,6 +355,11 @@ class EventsController < ApplicationController
   def permit_merchant
     authorize! @event
 
+    unless @event.card_grant_setting.restricts_merchants?
+      flash[:error] = "#{@event.name} has no approved merchants, so approving this one would block all the others. To limit where grants can be spent, use the card grant settings."
+      redirect_back fallback_location: edit_event_path(@event.slug, tab: "card_grants") and return
+    end
+
     merchant_lock = @event.card_grant_setting.merchant_lock
     if merchant_lock.include?(params[:merchant])
       flash[:error] = "Merchant is already permitted."
@@ -362,7 +369,7 @@ class EventsController < ApplicationController
     merchant_lock << params[:merchant]
     @event.card_grant_setting.save!
 
-    flash[:success] = "Merchant successfully permitted."
+    flash[:success] = "Merchant permitted."
     redirect_back fallback_location: edit_event_path(@event.slug, tab: "card_grants")
   end
 
@@ -408,12 +415,12 @@ class EventsController < ApplicationController
           ).create
 
           flash[:success] = {
-            text: "Organization successfully updated.",
+            text: "Organization updated.",
             link: edit_announcement_path(announcement),
             link_text: "Create an announcement for your new mission!"
           }
         else
-          flash[:success] = "Organization successfully updated."
+          flash[:success] = "Organization updated."
         end
 
         if params[:event][:tab].present?
@@ -424,7 +431,7 @@ class EventsController < ApplicationController
       elsif params[:autosave] == "true"
         render json: { errors: @event.errors.full_messages }, status: :unprocessable_content
       else
-        # Only the donation settings forms submit a `tab`. Anything else,
+        # Only the donation and card grant settings forms submit a `tab`. Anything else,
         # including a tab this user or organization can't use (see
         # `settings_tab_available?`), falls back to the details tab.
         tab = params.dig(:event, :tab)
@@ -442,16 +449,8 @@ class EventsController < ApplicationController
     authorize! @event
 
     @event.destroy
-    flash[:success] = "Organization successfully deleted."
+    flash[:success] = "Organization deleted."
     redirect_to root_path
-  end
-
-  def toggle_fee_waiver_eligible
-    authorize! @event
-
-    @event.update!(fee_waiver_eligible: !@event.fee_waiver_eligible)
-
-    redirect_back fallback_location: event_promotions_path(@event)
   end
 
   def emburse_card_overview
@@ -853,7 +852,7 @@ class EventsController < ApplicationController
   def transfers
     authorize! @event
 
-    if Flipper.enabled?(:payments_contractors_refresh_2026_06_26, @event)
+    if @event.payments_and_contractors_enabled?
       redirect_to event_payments_path(@event)
       return
     end
@@ -1311,7 +1310,7 @@ class EventsController < ApplicationController
     end
 
     if @event.update(event_params.except(:files, :plan).merge({ demo_mode: false }))
-      flash[:success] = "Organization successfully activated."
+      flash[:success] = "Organization activated."
       redirect_to event_path(@event)
       @event.set_airtable_status("Onboarded")
     else
@@ -1549,7 +1548,7 @@ class EventsController < ApplicationController
 
   def filtered_sub_organizations
     search = params[:q] || params[:search]
-    scoped_tag = Event::ScopedTag.find_by(name: params[:tag])
+    scoped_tag = @event.subevent_scoped_tags.find_by(name: params[:tag])
 
     relation = @event.subevents.where(id: visible_descendant_ids).includes(:scoped_tags, :parent, logo_attachment: :blob, background_image_attachment: :blob, organizer_positions: :user)
     relation = relation.where("name ILIKE ?", "%#{search}%") if search.present?
@@ -1772,25 +1771,13 @@ class EventsController < ApplicationController
     pending_transactions
   end
 
+  # Every reader of the cached list gets the same copy. Signed-in viewers see
+  # their own controls and links, and any param can end up in the list's links
+  # and forms, so only a signed-out request without params is cached.
   def set_cacheable
-    has_filters = !(
-      params[:q].blank? &&
-        params[:page].blank? &&
-        params[:per].blank? &&
-        @user.nil? &&
-        @tag.blank? &&
-        @type.blank? &&
-        @start_date.blank? &&
-        @end_date.blank? &&
-        @minimum_amount.nil? &&
-        @maximum_amount.nil? &&
-        @direction.nil? &&
-        @category.nil? &&
-        @merchant.nil? &&
-        !@missing_receipts
-    )
+    has_params = params.except(:controller, :action, :event_id).to_unsafe_h.compact.any?
 
-    @cacheable = !(allowed_to?(:view_team_ledger?, @event) || has_filters)
+    @cacheable = !signed_in? && !has_params
   end
 
   def set_timeframe

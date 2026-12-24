@@ -155,7 +155,7 @@ module EventsHelper
       tooltip: "Send & transfer money",
       icon: "payment-transfer",
       symbol: :transfers,
-      available_proc: ->(event) { allowed_to?(:transfers?, event) && !Flipper.enabled?(:payments_contractors_refresh_2026_06_26, event) }
+      available_proc: ->(event) { allowed_to?(:transfers?, event) && !event.payments_and_contractors_enabled? }
     },
     {
       name: "Payments",
@@ -217,7 +217,7 @@ module EventsHelper
           if event.g_suites.any?
             "Manage domain Google Workspace"
           else
-            Flipper.enabled?(:google_workspace, event) ? "Set up domain Google Workspace" : "Register for Google Workspace Waitlist"
+            Flipper.enabled?(:google_workspace, event) ? "Set up domain Google Workspace" : "Register for Google Workspace waitlist"
           end
         end
       end,

@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe CanonicalTransactionService::SetEvent do
-  let(:event) { create(:event) }
-  let(:user) { create(:user) }
+  let_it_be(:event) { create(:event) }
+  let_it_be(:user) { create(:user) }
 
   context "when a canonical_transaction has a canonical_event_mapping" do
     let(:canonical_event_mapping) { create(:canonical_event_mapping, event:) }
@@ -40,7 +40,7 @@ RSpec.describe CanonicalTransactionService::SetEvent do
     end
 
     context "on a subledger" do
-      let(:subledger) { create(:subledger, event:) }
+      let_it_be(:subledger) { create(:subledger, event:) }
       let(:canonical_event_mapping) { create(:canonical_event_mapping, event:, subledger:) }
 
       it "clears the HCB code's event and subledger when unmapping" do

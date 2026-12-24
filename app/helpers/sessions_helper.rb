@@ -24,15 +24,9 @@ module SessionsHelper
   end
 
   def unimpersonate_user
-    impersonation = current_session
-    admin = impersonation.impersonated_by
+    curses = current_session
     sign_out
-    # Every new session is logged as "logged into HCB"
-    # (User::Session#create_login_activity). The admin didn't log in again, they
-    # stopped impersonating, so record that on the ended impersonation session
-    # instead: its `user` is the person who was impersonated.
-    PublicActivity.without_tracking { create_session(user: admin, verified: true) }
-    impersonation.create_activity key: "user_session.unimpersonate", owner: admin, recipient: admin
+    create_session(user: curses.impersonated_by, verified: true)
   end
 
   # DEPRECATED - begin to start deprecating and ultimately replace with sign_in_and_set_cookie

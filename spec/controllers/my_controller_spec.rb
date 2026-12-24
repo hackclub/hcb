@@ -52,10 +52,10 @@ RSpec.describe MyController do
     end
 
     context "for a verified user" do
-      let(:user) { create(:user) }
-      let(:cardholder) { create(:stripe_cardholder, user:) }
-      let(:zebra) { create(:event, name: "Zebra Club") }
-      let(:aardvark) { create(:event, name: "aardvark Society") }
+      let_it_be(:user) { create(:user) }
+      let_it_be(:cardholder) { create(:stripe_cardholder, user:) }
+      let_it_be(:zebra) { create(:event, name: "Zebra Club") }
+      let_it_be(:aardvark) { create(:event, name: "aardvark Society") }
 
       before { sign_in_verified(user) }
 
@@ -290,6 +290,38 @@ RSpec.describe MyController do
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("Your payout method needs attention", "recipient&#39;s date of birth")
+    end
+  end
+
+  describe "GET #reimbursements_section" do
+    def table_header_and_names
+      table = response.parsed_body.at_css("table")
+      [table.css("th").last.text.strip, table.css("tbody tr td:nth-child(3)").map { |td| td.text.strip }]
+    end
+
+    it "lists reports awaiting review by when they were submitted, not created" do
+      user = sign_in_verified
+      event = create(:event)
+      create(:organizer_position, user:, event:, role: :manager)
+
+      create(:reimbursement_report, event:, reviewer: user, aasm_state: :submitted, name: "Old draft, just submitted", created_at: 90.days.ago, submitted_at: 1.day.ago)
+      create(:reimbursement_report, event:, reviewer: user, aasm_state: :submitted, name: "Recent, waiting longer", created_at: 10.days.ago, submitted_at: 5.days.ago)
+
+      get :reimbursements_section, params: { section: "assigned" }
+
+      expect(table_header_and_names).to eq(["Submitted", ["Old draft, just submitted", "Recent, waiting longer"]])
+    end
+
+    it "lists the user's own reports by when they were last updated" do
+      user = sign_in_verified
+      event = create(:event)
+
+      create(:reimbursement_report, user:, event:, name: "Old, recently edited", created_at: 60.days.ago).update_columns(updated_at: 1.day.ago)
+      create(:reimbursement_report, user:, event:, name: "New, untouched", created_at: 3.days.ago).update_columns(updated_at: 3.days.ago)
+
+      get :reimbursements_section, params: { section: "mine" }
+
+      expect(table_header_and_names).to eq(["Updated", ["Old, recently edited", "New, untouched"]])
     end
   end
 

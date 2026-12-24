@@ -4,8 +4,8 @@ require "rails_helper"
 
 RSpec.describe UsersHelper, type: :helper do
   describe "#user_mention" do
-    let(:auditor) { create(:user, :make_admin) }
-    let(:mentioned_user) { create(:user) }
+    let_it_be(:auditor) { create(:user, :make_admin) }
+    let_it_be(:mentioned_user) { create(:user) }
 
     before { allow(helper).to receive(:current_user).and_return(auditor) }
 
@@ -46,7 +46,7 @@ RSpec.describe UsersHelper, type: :helper do
     end
 
     describe "impersonate menu item" do
-      let(:admin) { create(:user, :make_admin) }
+      let_it_be(:admin) { create(:user, :make_admin) }
       let(:session) { nil }
 
       before do
@@ -89,7 +89,7 @@ RSpec.describe UsersHelper, type: :helper do
   end
 
   describe "#show_wrapped_nudge?" do
-    let(:user) { create(:user) }
+    let_it_be(:user) { create(:user) }
 
     before { create(:reimbursement_report, user:) }
 
@@ -161,8 +161,8 @@ RSpec.describe UsersHelper, type: :helper do
   end
 
   describe "activity contact details" do
-    let(:user) { create(:user, full_name: "Jane Doe") }
-    let(:admin) { create(:user, :make_admin) }
+    let_it_be(:user) { create(:user, full_name: "Jane Doe") }
+    let_it_be(:admin) { create(:user, :make_admin) }
     let(:own_activity) { PublicActivity::Activity.new(owner: user, recipient: user) }
     let(:admin_activity) { PublicActivity::Activity.new(owner: admin, recipient: user) }
 

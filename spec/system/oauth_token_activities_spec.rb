@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe "OAuth app access in the activity feed", type: :system do
-  let(:user) { create(:user, full_name: "Jane Doe") }
-  let(:admin) { create(:user, :make_admin, full_name: "Admin Person") }
+  let_it_be(:user) { create(:user, full_name: "Jane Doe") }
+  let_it_be(:admin) { create(:user, :make_admin, full_name: "Admin Person") }
   let!(:application) { Doorkeeper::Application.create!(name: "Acme Bot", redirect_uri: "https://example.com/callback", owner: create(:user), scopes: "read write") }
 
   # PublicActivity's switch is thread-local, and the app server runs in
@@ -20,7 +20,7 @@ RSpec.describe "OAuth app access in the activity feed", type: :system do
 
   # What the app does with the server, outside the browser.
   def post_as_app(path, **params)
-    response = Net::HTTP.post_form(URI.join(page.server.base_url, path), client_id: application.uid, client_secret: application.secret, **params)
+    response = Net::HTTP.post_form(URI.join(page.server.base_url, path), client_id: application.uid, client_secret: application.plaintext_secret, **params)
     expect(response.code).to eq("200")
     JSON.parse(response.body)
   end

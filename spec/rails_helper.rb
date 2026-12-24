@@ -3,8 +3,8 @@
 # This file is copied to spec/ when you run 'rails generate rspec:install'
 require "spec_helper"
 ENV["RAILS_ENV"] ||= "test"
-# Set before Rails boots so the Rack::TwilioWebhookAuthentication middleware
-# (initialized in config/initializers/twilio.rb) uses a known auth token.
+# TwilioController verifies webhook signatures with this, so specs need a known
+# auth token.
 ENV["TWILIO__AUTH_TOKEN"] ||= "test_twilio_auth_token"
 # Set before Rails boots so config/initializers/secure_headers.rb builds the
 # same policy on every machine, including fork PRs with no secrets.
@@ -18,6 +18,14 @@ require "paper_trail/frameworks/rspec"
 abort("The Rails environment is running in production mode!") if Rails.env.production?
 require "rspec/rails"
 # Add additional requires below this line. Rails is not loaded until this point!
+require "test_prof/recipes/rspec/let_it_be"
+
+# Records shared with let_it_be are found again in each example, so a change
+# one example makes to the Ruby object, or an association it loads, never
+# reaches the next.
+TestProf::LetItBe.configure do |config|
+  config.default_modifiers[:refind] = true
+end
 Dir[Rails.root.join("spec/support/**/*.rb")].sort.each { |f| require f }
 
 # see https://github.com/public-activity/public_activity#testing
@@ -55,6 +63,13 @@ RSpec.configure do |config|
   # Remove this line if you're not using ActiveRecord or ActiveRecord fixtures
   config.fixture_paths = [Rails.root.join("spec/fixtures").to_s]
 
+  # rspec-rails defaults this to the relative "spec/fixtures/files". Chrome
+  # needs absolute paths: when a system spec passes a relative file_fixture to
+  # attach_file, Chrome kills the tab ("bad IPC message, reason 2") as soon as
+  # the page saves its form state, failing the spec at random with
+  # Ferrum::TimeoutError.
+  config.file_fixture_path = Rails.root.join("spec/fixtures/files").to_s
+
   # If you're not using ActiveRecord, or you'd prefer not to run each of your
   # examples within a transaction, remove the following line or assign false
   # instead of true.
@@ -90,5 +105,12 @@ RSpec.configure do |config|
     next if example.metadata[:type] == :system
 
     Flipper.instance = Flipper.new(Flipper::Adapters::Memory.new)
+  end
+
+  # YJIT pays off over a long run (about 1.6% faster across the suite) but
+  # slows down a run of a few files, so turn it on only for big runs. Turning
+  # it on here rather than at boot keeps boot code out of the JIT.
+  config.before(:suite) do
+    RubyVM::YJIT.enable if defined?(RubyVM::YJIT.enable) && RSpec.world.example_count >= 1000
   end
 end
