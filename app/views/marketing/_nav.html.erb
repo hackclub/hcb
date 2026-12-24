@@ -2,6 +2,7 @@
 
 <% sections_path = home ? "" : marketing_home_path %>
 <% funders = action_name.in?(%w[funders funders_faq]) %>
+<% ai_safety = action_name == "ai_safety" %>
 <nav class="hcb-subnav" aria-label="HCB sections"
      data-controller="home--navigation"
      data-action="hashchange@window->home--navigation#reveal click@document->home--navigation#openEligibility">
@@ -18,19 +19,13 @@
         <a href="<%= sections_path %>#fees">Pricing</a>
         <a href="<%= sections_path %>#comparison">Compare</a>
       </div>
-      <%= link_to funders_path(ref: @ref), aria: { current: ("page" if funders) } do %>
-        For funders <svg class="hcb-sub-ext" viewBox="0 0 16 16" aria-hidden="true"><use href="#hcb-er" /></svg>
-      <% end %>
-      <%= link_to ai_safety_path(ref: @ref), class: "is-ai", aria: { current: ("page" if action_name == "ai_safety") } do %>
-        For AI safety <svg class="hcb-sub-ext" viewBox="0 0 16 16" aria-hidden="true"><use href="#hcb-er" /></svg>
-      <% end %>
+      <%= link_to "For funders", funders_path(ref: @ref), aria: { current: ("page" if funders) } %>
+      <%= link_to "For AI safety", ai_safety_path(ref: @ref), aria: { current: ("page" if ai_safety) } %>
     </div>
     <div class="hcb-sub-end">
-      <%= link_to ai_safety_path(ref: @ref), class: "hcb-sub-mob-ai" do %>
-        AI safety <svg class="hcb-sub-ext" viewBox="0 0 16 16" aria-hidden="true"><use href="#hcb-er" /></svg>
-      <% end %>
+      <%= link_to "AI safety", ai_safety_path(ref: @ref), class: "hcb-sub-mob-ai", aria: { current: ("page" if ai_safety) } %>
       <a class="hcb-sub-apply" href="<%= new_application_path %>">Apply</a>
-      <%= render "marketing/account_link", css_class: "hcb-sub-signin", show_icon: true %>
+      <%= render "marketing/account_link", css_class: "hcb-sub-signin" %>
     </div>
   </div>
 </nav>
