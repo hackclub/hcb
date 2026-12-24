@@ -1,4 +1,11 @@
-/* Use the same system UI stack as the HCB product. */
+@font-face {
+  font-family: 'Zarathustra';
+  src: url('/hcb-home/zarathustra-kerned.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+
+/* Use the product stack for UI and the live marketing display face for headings. */
 /* Honor the visitor's preference before the theme script runs. */
 html[data-theme='system'] {
   color-scheme: light dark;
@@ -17,6 +24,7 @@ body.marketing {
   --font-product:
     system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
     'Fira Sans', Oxygen, Ubuntu, 'Helvetica Neue', sans-serif;
+  --display-face: 'Zarathustra', var(--font-product);
   --foreground: light-dark(#17171d, #fff6eb);
   --background: light-dark(#fff, #17171d);
   --surface: light-dark(#f9fafc, #1f1f27);
@@ -48,10 +56,10 @@ body.marketing {
 
 /* Shared typography and actions for fiscal sponsorship and its guides. */
 .ais-hero h1 {
-  font-family: var(--font-product);
-  font-weight: 500;
+  font-family: var(--display-face);
+  font-weight: 400;
   line-height: 1.1;
-  letter-spacing: -0.02em;
+  letter-spacing: normal;
 }
 
 .ais-hero .ais-button,
