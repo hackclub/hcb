@@ -67,13 +67,38 @@
     <% end %>
   </nav>
 
-  <% if show_wrapped_nudge? %>
-    <% wrapped_style = "background-color: #ec3750; background-image: url('https://cdn.hackclub.com/01a23f03-0c67-7371-8b28-084ec4f021cb/super-top-secret.svg'); background-size: 300px; background-position: 0px -10px; background-repeat: repeat; color: white;" %>
-    <%= render layout: "application/dismissible_callout",
-               locals: { key: "hide_hcb_wrapped_#{Metric.year}", id: "bank-wrapped-dialog", article_style: wrapped_style } do %>
-      Check out your <%= link_to "/wrapped", target: "_blank", class: "primary nowrap", style: "color: white;", id: "bank-wrapped-link", data: { dismissible_target: "link" } do %><strong>HCB Wrapped</strong><% end %> for <%= Metric.year %>!
+  <div class="sidebar--callouts">
+    <% if show_wrapped_nudge? %>
+      <% wrapped_style = "background-color: #ec3750; background-image: url('https://cdn.hackclub.com/01a23f03-0c67-7371-8b28-084ec4f021cb/super-top-secret.svg'); background-size: 300px; background-position: 0px -10px; background-repeat: repeat; color: white;" %>
+      <%= render layout: "application/dismissible_callout",
+                 locals: { key: "hide_hcb_wrapped_#{Metric.year}", id: "bank-wrapped-dialog", article_style: wrapped_style } do %>
+        Check out your <%= link_to "/wrapped", target: "_blank", class: "primary nowrap", style: "color: white;", id: "bank-wrapped-link", data: { dismissible_target: "link" } do %><strong>HCB Wrapped</strong><% end %> for <%= Metric.year %>!
+      <% end %>
     <% end %>
-  <% end %>
+
+    <% if signed_in? && !%i[settings_integrations receipts].include?(local_assigns[:selected]) %>
+      <div id="hcb-mcp-dialog" hidden data-controller="dismissible" data-dismissible-key-value="hide_hcb_mcp">
+        <article class="mcp-callout" data-action="click->dismissible#follow">
+          <div class="mcp-callout__head">
+            <span class="mcp-callout__icon"><%= inline_icon "wand-stars", size: 26 %></span>
+            <strong id="hcb-mcp-dialog-title" class="mcp-callout__title">Use HCB with AI</strong>
+            <button
+              type="button"
+              class="mcp-callout__close"
+              aria-label="Dismiss"
+              aria-describedby="hcb-mcp-dialog-title"
+              data-action="click->dismissible#dismiss:stop">
+              <%= inline_icon "view-close-small", size: 22 %>
+            </button>
+          </div>
+          <p class="mcp-callout__body">Upload receipts and ask about your spending from Claude or ChatGPT.</p>
+          <%= link_to settings_integrations_path(anchor: "mcp"), class: "mcp-callout__link", data: { dismissible_target: "link" } do %>
+            Set up HCB MCP <%= inline_icon "view-forward", size: 18 %>
+          <% end %>
+        </article>
+      </div>
+    <% end %>
+  </div>
 
   <% if (current_user&.is_teenager? && current_user&.only_card_grant_user?) %>
     <%= render partial: "users/card_grant_conversion_callout" %>
