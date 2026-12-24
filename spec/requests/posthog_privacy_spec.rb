@@ -86,6 +86,7 @@ RSpec.describe "Non-admin PostHog privacy masking", type: :request do
       expect(snow.classes).to include("ph-no-capture")
       expect(snow["style"]).to include("width:0")
       expect(snow["style"]).to include("height:0")
+      expect(snow["style"]).to include("z-index:99999")
       expect(snow["style"]).not_to include("width:100%")
       expect(snow["style"]).not_to include("height:100%")
     end

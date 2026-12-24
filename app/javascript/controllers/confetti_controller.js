@@ -11,7 +11,7 @@ function confetti() {
     confettiContainer = document.createElement('div')
     confettiContainer.className = 'ph-no-capture'
     confettiContainer.style.cssText =
-      'position:fixed;top:0;left:0;width:0;height:0;pointer-events:none'
+      'position:fixed;top:0;left:0;width:0;height:0;pointer-events:none;z-index:1000'
 
     const canvas = document.createElement('canvas')
     canvas.style.cssText =
