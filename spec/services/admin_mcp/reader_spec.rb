@@ -208,6 +208,37 @@ RSpec.describe AdminMcp::Reader do
     expect(values(agent, "SELECT sum(amount_cents) FROM transactions WHERE organization_id = #{other.id}")).to eq([expected])
   end
 
+  it "takes off fees HCB hasn't charged yet, as HCB does when it checks someone can pay" do
+    sender = create(:event, plan_type: Event::Plan::Standard)
+    settle = ->(cents) { create(:canonical_event_mapping, canonical_transaction: create(:canonical_transaction, amount_cents: cents), event: sender) }
+    pending = lambda do |cents, **columns|
+      item = fund(sender, cents)
+      create(:canonical_pending_transaction, amount_cents: cents, fronted: cents.positive?).update_columns(ledger_item_id: item.id, **columns)
+      item.update_columns(amount_cents: cents, ct_count: 0, cpt_count: 1, status: "pending")
+    end
+    balances = -> { query(agent, "SELECT balance_cents, uncharged_fees_cents FROM organizations WHERE id = #{sender.id}").rows.first.first(2) }
+    expected = -> { Event.find(sender.id).then { |event| [event.balance_available_v2_cents, [event.ledger.fronted_fee_balance_cents, 0].max] } }
+
+    settle.call(100_005)
+    expect(balances.call).to eq(expected.call).and eq([93_004, 7_001])
+
+    pending.call(10_000)
+    expect(balances.call).to eq(expected.call).and eq([102_304, 7_701])
+
+    paid = settle.call(-3_000)
+    Fee.find_or_initialize_by(canonical_event_mapping: paid).update!(event: sender, reason: "HACK CLUB FEE", amount_cents_as_decimal: 0, event_sponsorship_fee: 0.07)
+    pending.call(-1_000, raw_pending_bank_fee_transaction_id: 1)
+    expect(balances.call).to eq(expected.call).and eq([102_304, 3_701])
+
+    transfer = create(:disbursement, source_event: sender, event: other, amount: 104_000, requested_by: admin, aasm_state: :reviewing)
+    Ledger::Item.where(linked_object_type: "Disbursement::Outgoing", linked_object_id: transfer.id).delete_all
+    expect(values(agent, "SELECT worth_checking FROM transfer_reviews WHERE id = #{transfer.id}").first).to include("The sender can't cover it")
+
+    # A credit isn't theirs to spend.
+    sender.fees.update_all(amount_cents_as_decimal: -5_000)
+    expect(balances.call).to eq(expected.call).and eq([106_005, 0])
+  end
+
   it "says what a sender had before a transfer and would have after, whether or not HCB took it off already" do
     fund(mine, 10_000)
     transfer = create(:disbursement, source_event: mine, event: other, amount: 7_000, requested_by: admin, aasm_state: :reviewing)

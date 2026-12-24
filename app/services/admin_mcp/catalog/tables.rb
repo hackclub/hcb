@@ -48,7 +48,29 @@ module AdminMcp
       # behind them, like an unpaid invoice (Ledger::Query#execute).
       def on_ledger = "(li.ct_count <> 0 OR li.cpt_count <> 0)"
 
-      def balance(id) = "COALESCE((SELECT sum(li.amount_cents) FROM public.ledgers l JOIN public.ledger_mappings m ON m.ledger_id = l.id AND m.on_primary_ledger JOIN public.ledger_items li ON li.id = m.ledger_item_id AND #{on_ledger} WHERE l.event_id = #{id}), 0)::bigint"
+      # What HCB shows and lets people spend: the ledger, less fees it hasn't
+      # charged yet. Ledger#available_balance_cents in SQL.
+      def balance(id)
+        ledger = "COALESCE((SELECT sum(li.amount_cents) FROM public.ledgers l JOIN public.ledger_mappings m ON m.ledger_id = l.id AND m.on_primary_ledger JOIN public.ledger_items li ON li.id = m.ledger_item_id AND #{on_ledger} WHERE l.event_id = #{id}), 0)"
+        "(#{ledger} - #{uncharged_fees(id)})::bigint"
+      end
+
+      # Ledger#fronted_fee_balance_cents in SQL. A fee credit can't be spent, so
+      # it never goes below zero.
+      def uncharged_fees(id)
+        on_theirs = "FROM public.ledgers l JOIN public.ledger_mappings m ON m.ledger_id = l.id"
+        pending = "LEFT JOIN public.canonical_pending_declined_mappings d ON d.canonical_pending_transaction_id = pt.id"
+        rate = "COALESCE((SELECT CASE p.type #{Event::Plan.descendants.map { |plan| "WHEN '#{plan.name}' THEN #{plan.new.revenue_fee.to_d.to_s("F")}" }.join(" ")} END FROM public.event_plans p WHERE p.event_id = #{id} AND p.aasm_state = 'active' ORDER BY p.id DESC LIMIT 1), #{Event::Plan::FALLBACK_REVENUE_FEE.to_d.to_s("F")})"
+
+        <<~SQL.squish
+          GREATEST(ceil(
+            COALESCE((SELECT sum(f.amount_cents_as_decimal) FROM public.fees f WHERE f.event_id = #{id}), 0)
+            + COALESCE((SELECT sum(ct.amount_cents) #{on_theirs} JOIN public.canonical_transactions ct ON ct.ledger_item_id = m.ledger_item_id JOIN public.canonical_event_mappings cem ON cem.canonical_transaction_id = ct.id JOIN public.fees f ON f.canonical_event_mapping_id = cem.id AND f.reason = 'HACK CLUB FEE' WHERE l.event_id = #{id}), 0)
+            + COALESCE((SELECT sum(pt.amount_cents) #{on_theirs} JOIN public.canonical_pending_transactions pt ON pt.ledger_item_id = m.ledger_item_id AND pt.raw_pending_bank_fee_transaction_id IS NOT NULL #{pending} WHERE l.event_id = #{id} AND d.id IS NULL AND NOT EXISTS (SELECT 1 FROM public.canonical_pending_settled_mappings s WHERE s.canonical_pending_transaction_id = pt.id)), 0)
+            + COALESCE((SELECT sum(GREATEST(fronted.cents - COALESCE((SELECT sum(ct.amount_cents) FROM public.canonical_transactions ct WHERE ct.ledger_item_id = fronted.item), 0), 0)) FROM (SELECT pt.ledger_item_id AS item, sum(pt.amount_cents) AS cents #{on_theirs} JOIN public.canonical_pending_transactions pt ON pt.ledger_item_id = m.ledger_item_id AND pt.fronted AND pt.amount_cents > 0 AND NOT pt.fee_waived #{pending} WHERE l.event_id = #{id} AND d.id IS NULL GROUP BY pt.ledger_item_id) fronted), 0) * #{rate}
+          ), 0)::bigint
+        SQL
+      end
 
       def linked_transaction(type, id) = "(SELECT li.id FROM public.ledger_items li WHERE li.linked_object_type = '#{type}' AND li.linked_object_id = #{id} LIMIT 1)"
 
@@ -72,7 +94,8 @@ module AdminMcp
           t.column :is_demo, "e.demo_mode"
           t.column :is_frozen, "e.financially_frozen", "Can't move money"
           t.column :plan, "(SELECT regexp_replace(p.type, '^Event::Plan::', '') FROM public.event_plans p WHERE p.event_id = e.id AND p.aasm_state = 'active' ORDER BY p.id DESC LIMIT 1)"
-          t.column :balance_cents, balance("e.id"), "Includes pending money out. Fees not charged yet aren't taken off"
+          t.column :balance_cents, balance("e.id"), "What they can spend, as HCB shows it: the sum of their transactions less uncharged_fees_cents. Includes pending money out"
+          t.column :uncharged_fees_cents, uncharged_fees("e.id"), "Fees HCB is owed but hasn't taken yet"
           t.column :member_count, "(SELECT count(*) FROM public.organizer_positions op WHERE op.event_id = e.id AND op.deleted_at IS NULL)"
           t.staff :risk_level, enum("e.risk_level", Event.risk_levels)
           t.staff :point_of_contact_id, "e.point_of_contact_id", "users.id of the HCB staff member"
@@ -208,7 +231,7 @@ module AdminMcp
           t.user_written :mission, "e.description"
           t.user_written :website, "e.website"
           t.user_written :public_message, "e.public_message"
-          t.column :balance_cents, balance("e.id")
+          t.column :balance_cents, balance("e.id"), "What they can spend, after fees HCB hasn't charged yet"
           t.column :team, "ARRAY(SELECT #{display_name("u")} FROM public.organizer_positions op JOIN public.users u ON u.id = op.user_id WHERE op.event_id = e.id AND op.deleted_at IS NULL ORDER BY op.id)", "Names on its public team page", kind: :user_written
           t.column :created_at, "e.created_at"
         end

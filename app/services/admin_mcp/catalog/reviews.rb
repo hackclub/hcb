@@ -176,7 +176,7 @@ module AdminMcp
         table(:organization_profiles, "One row per organization with its story: money, team, what's outstanding, latest activity, and `worth_checking`. Always filter by id or slug.") do |t|
           t.built_from :organizations, :transactions, :memberships, :transfers, :outgoing_payments, :card_grants, :reimbursement_reports, :comments
           t.from "organizations o"
-          %i[id slug url website country state created_at parent_organization_id is_transparent is_demo is_frozen plan balance_cents member_count].each { |name| t.column name, "o.#{name}" }
+          %i[id slug url website country state created_at parent_organization_id is_transparent is_demo is_frozen plan balance_cents uncharged_fees_cents member_count].each { |name| t.column name, "o.#{name}" }
           %i[name mission].each { |name| t.user_written name, "o.#{name}" }
           %i[risk_level labels point_of_contact].each { |name| t.staff name, "o.#{name}" }
           t.column :raised_cents, "COALESCE((SELECT sum(x.amount_cents) FROM transactions x WHERE x.organization_id = o.id AND x.amount_cents > 0 AND x.status NOT IN (#{MOVED})), 0)::bigint", "All money in, ever"
