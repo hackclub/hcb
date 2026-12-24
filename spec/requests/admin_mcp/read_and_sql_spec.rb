@@ -84,6 +84,33 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     )
   end
 
+  it "optionally expands up to twenty details per page without changing summary mode" do
+    ids = Receipt.insert_all!((1..21).map do |number|
+      { user_id: user.id, extracted_merchant_name: "Batch detail workshop", suggested_memo: "Supplies #{number}" }
+    end).rows.flatten
+    query = { record_type: "receipt", query: "Batch detail workshop", limit: 100 }
+
+    summary = run_tool("list_records", **query)
+    expect(summary).to include("total_count" => 21, "returned_count" => 21, "next_offset" => nil)
+    expect(summary.fetch("records").first).not_to have_key("suggested_memo")
+    page = run_tool("list_records", **query, expand: true)
+    expect(page).to include("total_count" => 21, "returned_count" => 20, "next_offset" => 20, "truncated" => true)
+    expect(page.fetch("records").first).to eq(run_tool("get_record", record_type: "receipt", id: ids.last))
+    next_page = run_tool("list_records", **query, expand: true, offset: page.fetch("next_offset"))
+    expect(next_page.fetch("records").sole).to include("id" => ids.first, "suggested_memo" => "Supplies 1")
+    expect(run_tool("list_records", record_type: "receipt", query: "Missing shop", expand: true)).to include("records" => [], "total_count" => 0)
+  end
+
+  it "does not expand records outside the connection scope" do
+    event = create(:event)
+    other_event = create(:event)
+    connection.update!(scoped_records: { event_ids: [event.id] })
+
+    page = run_tool("list_records", record_type: "event", expand: true)
+    expect(page.fetch("records").sole).to eq(run_tool("get_record", record_type: "event", id: event.id))
+    expect(tool("list_records", record_type: "event", event_id: other_event.id, expand: true)).to include("isError" => true)
+  end
+
   it "bundles ACH and organization context with hidden bank details and returns authorized queue items" do
     event = create(:event, :with_positive_balance)
     transfer = create(:ach_transfer, event:, creator: user)
@@ -475,6 +502,39 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     SQL
     expect(data).to include("columns" => ["new_name"], "rows" => [], "_untrusted_content_columns" => ["new_name"])
     expect(tool("query_sql", sql: "SELECT public.jsonb_typeof(object_changes) FROM versions")).to include("isError" => true)
+  end
+
+  it "supports existence, containment and path operators on curated version changes" do
+    data = run_tool("query_sql", sql: <<~SQL)
+      SELECT object_changes #>> ARRAY['aasm_state', '1'] AS new_state,
+             jsonb_extract_path_text(object_changes, 'aasm_state', '1') AS same_state,
+             jsonb_object_keys(object_changes) AS field
+      FROM versions
+      WHERE object_changes ? 'aasm_state'
+        AND object_changes @> '{"aasm_state":["pending","approved"]}'::jsonb
+        AND object_changes ?| ARRAY['status', 'aasm_state']::text[]
+        AND object_changes ?& ARRAY['aasm_state']
+        AND object_changes @? '$.aasm_state[*] ? (@ == "approved")'::jsonpath
+        AND object_changes @@ '$.aasm_state[1] == "approved"'
+        AND id = 0
+    SQL
+    expect(data).to include("columns" => %w[new_state same_state field], "rows" => [],
+                            "_untrusted_content_columns" => %w[new_state same_state field])
+  end
+
+  it "reads JSON scalar and table function results and keeps ordinality and predicates unlabeled" do
+    sample = run_tool("query_sql", sql: <<~SQL)
+      WITH history AS (
+        SELECT COALESCE((SELECT object_changes FROM versions WHERE id = 0),
+                        '{"aasm_state":["pending","approved"]}'::jsonb) AS changes
+      )
+      SELECT j.key, j.value #>> ARRAY['1'] AS new_state, j.ordinality,
+             jsonb_path_exists(changes, '$.aasm_state[1]') AS found
+      FROM history CROSS JOIN LATERAL jsonb_each(changes) WITH ORDINALITY AS j
+    SQL
+    expect(sample).to include("rows" => [["aasm_state", "approved", 1, true]], "_untrusted_content_columns" => %w[key new_state])
+    expect(tool("query_sql", sql: "SELECT * FROM public.jsonb_each('{}'::jsonb)")).to include("isError" => true)
+    expect(tool("query_sql", sql: "SELECT * FROM jsonb_to_record('{}'::jsonb) AS data(value text)")).to include("isError" => true)
   end
 
   it "merges content labels by output position for each allowed set operation" do

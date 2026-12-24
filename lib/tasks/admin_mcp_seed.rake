@@ -30,6 +30,11 @@ namespace :admin_mcp do
         [slug, event]
       end
       source, destination, alternate = events.values
+      group = Event::Group.find_or_create_by!(name: "#{prefix} Workshop Cohort", user: owner)
+      events.each_value { |event| group.memberships.find_or_create_by!(event:) }
+      program = Referral::Program.find_or_create_by!(name: "#{prefix} Workshop Referrals", creator: owner)
+      link = program.links.find_or_create_by!(name: "#{prefix} Workshop Signup", creator: owner, slug: "admin-mcp-demo-workshop")
+      program.attributions.find_or_create_by!(link:, user: owner)
       source.plan.mark_inactive!(Event::Plan::Internal.sti_name) unless source.plan.card_grants_enabled?
       now = Time.current.change(usec: 0)
       events.each_value do |event|
@@ -74,6 +79,12 @@ namespace :admin_mcp do
                               account_number: "000000000", created_at: now - number.hours)
         end
         ach = AchTransfer.find_by!(event_id: event.id, payment_for:)
+        tag = event.tags.find_or_create_by!(label: "#{prefix} Workshop Supplies") do |record|
+          record.assign_attributes(emoji: "📦", color: "blue")
+        end
+        settlement = event.canonical_transactions.find_by!(memo: "#{event.name} sponsorship installment 1")
+        Ledger::Item::Tag.find_or_create_by!(tag:, ledger_item: settlement.ledger_item)
+        HcbCodeTag.insert_all([{ tag_id: tag.id, hcb_code_id: ach.local_hcb_code.id }], unique_by: %i[hcb_code_id tag_id])
         if ach.pending? && ach.routing_number.blank? && ach.account_number.blank?
           ach.update!(routing_number: "000000000", account_number: "000000000")
         end

@@ -54,16 +54,32 @@ module AdminMcp
                            website_url political_description planning_duration referrer referral_code
                            category_lock merchant_lock banned_categories banned_merchants keyword_lock].freeze
     SIMPLE_NODES = %w[
-      RawStmt Node String Integer Float Boolean A_Const A_Star Alias BoolExpr BooleanTest CaseExpr CaseWhen
+      RawStmt Node String Integer Float Boolean A_ArrayExpr A_Const A_Star Alias BoolExpr BooleanTest CaseExpr CaseWhen
       CoalesceExpr JoinExpr List NullTest RangeSubselect ResTarget RowExpr SQLValueFunction WithClause CommonTableExpr
     ].freeze
-    FUNCTIONS = %w[
-      abs array_agg avg btrim concat count date_part date_trunc extract greatest json_agg jsonb_agg jsonb_typeof
-      least left lower ltrim max min now nullif replace right round rtrim string_agg substring sum upper
+    JSON_TABLE_FUNCTIONS = {
+      "json_each" => %w[key value], "json_each_text" => %w[key value],
+      "jsonb_each" => %w[key value], "jsonb_each_text" => %w[key value],
+      "json_array_elements" => %w[value], "json_array_elements_text" => %w[value],
+      "jsonb_array_elements" => %w[value], "jsonb_array_elements_text" => %w[value],
+      "json_object_keys" => %w[json_object_keys], "jsonb_object_keys" => %w[jsonb_object_keys],
+      "jsonb_path_query" => %w[jsonb_path_query], "jsonb_path_query_tz" => %w[jsonb_path_query_tz],
+    }.freeze
+    JSON_INSPECTION_FUNCTIONS = %w[
+      json_typeof jsonb_typeof json_array_length jsonb_array_length jsonb_exists jsonb_exists_any jsonb_exists_all
+      jsonb_path_exists jsonb_path_exists_tz jsonb_path_match jsonb_path_match_tz
     ].freeze
-    NON_CONTENT_FUNCTIONS = %w[abs avg count date_part date_trunc extract jsonb_typeof now round sum].freeze
-    OPERATORS = %w[= <> != < <= > >= + - * / % ~~ !~~ ~~* !~~* -> ->> ||].freeze
-    SAFE_TYPES = %w[bool date float4 float8 int2 int4 int8 numeric text timestamp timestamptz varchar].freeze
+    FUNCTIONS = (%w[
+      abs array_agg avg btrim concat count date_part date_trunc extract greatest json_agg jsonb_agg
+      least left lower ltrim max min now nullif replace right round rtrim string_agg substring sum upper
+      json_extract_path json_extract_path_text jsonb_extract_path jsonb_extract_path_text
+      jsonb_path_query_first jsonb_path_query_first_tz jsonb_path_query_array jsonb_path_query_array_tz
+      json_strip_nulls jsonb_strip_nulls jsonb_pretty to_json to_jsonb
+    ] + JSON_INSPECTION_FUNCTIONS + JSON_TABLE_FUNCTIONS.keys).freeze
+    NON_CONTENT_FUNCTIONS = (%w[abs avg count date_part date_trunc extract now round sum] + JSON_INSPECTION_FUNCTIONS).freeze
+    JSON_VALUE_OPERATORS = %w[-> ->> #> #>> #- -].freeze
+    OPERATORS = (%w[= <> != < <= > >= + * / % ~~ !~~ ~~* !~~* || @> <@ ? ?| ?& @? @@] + JSON_VALUE_OPERATORS).freeze
+    SAFE_TYPES = %w[bool date float4 float8 int2 int4 int8 json jsonb jsonpath numeric text timestamp timestamptz varchar].freeze
 
     module_function
 
@@ -152,6 +168,21 @@ module AdminMcp
         columns = select_columns(subquery.subquery.select_stmt, ctes, subquery.lateral ? scopes : scopes.drop(1))
         columns = alias_columns(columns, subquery.alias.colnames) if subquery.alias
         { columns:, relations: subquery.alias ? { subquery.alias.aliasname => columns } : {} }
+      when :range_function
+        table = source.range_function
+        columns = table.functions.flat_map do |entry|
+          function = entry.list.items.first.func_call
+          name = builtin_name(function.funcname)
+          untrusted = untrusted_expression?(function.args.first, ctes, scopes)
+          JSON_TABLE_FUNCTIONS.fetch(name).map { |column| [column, untrusted] }
+        end
+        if table.alias && columns.size == 1 && !table.is_rowsfrom && columns.first.first != "value"
+          columns.first[0] = table.alias.aliasname
+        end
+        columns << ["ordinality", false] if table.ordinality
+        columns = alias_columns(columns, table.alias.colnames) if table.alias
+        name = table.alias&.aliasname || builtin_name(table.functions.first.list.items.first.func_call.funcname)
+        { columns:, relations: { name => columns } }
       when :join_expr
         join = source.join_expr
         left = from_columns(join.larg, ctes, scopes)
@@ -216,7 +247,7 @@ module AdminMcp
         false
       when PgQuery::A_Expr
         operator = expression.name.first&.string&.sval
-        if expression.kind == :AEXPR_NULLIF || %w[-> ->>].include?(operator)
+        if expression.kind == :AEXPR_NULLIF || JSON_VALUE_OPERATORS.include?(operator)
           untrusted_expression?(expression.lexpr, ctes, scopes)
         else
           expression.kind == :AEXPR_OP && operator == "||" &&
@@ -265,10 +296,19 @@ module AdminMcp
           raise ArgumentError if node.fields.any? { |field| field.string && blocked_column?(field.string.sval) }
         when PgQuery::FuncCall
           raise ArgumentError unless FUNCTIONS.include?(builtin_name(node.funcname))
+        when PgQuery::RangeFunction
+          raise ArgumentError if node.coldeflist.any? || node.functions.empty?
+
+          node.functions.each do |entry|
+            function, column_definitions = entry.list&.items&.to_a
+            raise ArgumentError unless function&.func_call && column_definitions&.node.nil? &&
+                                       JSON_TABLE_FUNCTIONS.key?(builtin_name(function.func_call.funcname))
+          end
         when PgQuery::TypeCast
           raise ArgumentError unless SAFE_TYPES.include?(builtin_name(node.type_name.names))
         when PgQuery::TypeName
-          raise ArgumentError if node.setof || node.pct_type || node.array_bounds.any?
+          raise ArgumentError if node.setof || node.pct_type
+          raise ArgumentError if node.array_bounds.any? && (builtin_name(node.names) != "text" || node.array_bounds.size != 1)
         when PgQuery::A_Expr
           validate_operator!(node.name)
         when PgQuery::SortBy

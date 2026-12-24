@@ -10,6 +10,7 @@ module AdminMcp
           record_type: { type: "string", enum: Records::TYPES.keys },
           query: { type: "string" }, event_id: RECORD_ID,
           status: { type: "string" }, limit: { type: "integer", minimum: 1, maximum: 100 },
+          expand: { type: "boolean", default: false, description: "Return get_record details instead of summaries (at most 20 per page)." },
           offset: { type: "integer", minimum: 0 }
         ),
         required: ["record_type"]
@@ -22,7 +23,11 @@ module AdminMcp
             raise ActiveRecord::RecordNotFound
           end
 
-          limit = arguments.fetch(:limit, 25).clamp(1, 100)
+          expand = arguments.fetch(:expand, false)
+          raise ArgumentError unless [true, false].include?(expand)
+
+          limit = arguments.fetch(:limit, 25).clamp(1, expand ? 20 : 100)
+          serialize = expand ? :serialize_detail : :serialize_summary
           offset = [arguments.fetch(:offset, 0), 0].max
           relation = Records.relation(type, query:, event_id:, status:)
           page = []
@@ -30,14 +35,14 @@ module AdminMcp
           relation.find_each(order: :desc) do |record|
             next unless Records.readable?(record, context:)
 
-            page << RecordSerializer.serialize_summary(record, context:) if total >= offset && page.size < limit
+            page << RecordSerializer.public_send(serialize, record, context:) if total >= offset && page.size < limit
             total += 1
           end
           next_offset = offset + page.size if offset + page.size < total
 
           {
             records: page, total_count: total, returned_count: page.size, truncated: next_offset.present?, next_offset:,
-            how_to_get_rest: ("Call list_records with the same filters and offset: #{next_offset}." if next_offset)
+            how_to_get_rest: ("Call list_records with the same filters#{' and expand: true' if expand} and offset: #{next_offset}." if next_offset)
           }
         end
       end

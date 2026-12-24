@@ -318,6 +318,13 @@ The dashboard parity rule was not closed at `5cd4f9c30`. A record detail read co
 
 SQL already combined set branches by column position and traversed derived tables, ordered CTEs and scalar results. The audit added request coverage for those paths and found gaps in permitted string transforms/aggregates, implicit expression names through nested scopes, and false labels from predicate-only references. Reporting SQL now preserves content provenance through CASE result arms, concatenation, and content-valued aggregates while leaving predicates, counts and numeric results unlabeled. Tests cover UNION, UNION ALL, INTERSECT, EXCEPT, nested derived tables, chained CTEs, and scalar results. These changes preserve the existing curated relation projections, read-only transaction, and function/operator allowlists; they do not claim coverage of PostgreSQL syntax the reader rejects.
 
+### Iteration 7B — JSON history reporting and batch detail reads
+
+- On `5cd4f9c30`, the jobs and logs grader gave W1, W2, L1–L4, triage, reviewing money, and investigating A. Blazer-style reporting remained B: the grader's `?`, `jsonb_extract_path_text`, and `#>>` queries were rejected even though PostgreSQL found matching ACH history. The grader also found empty tag/group joins and again proposed batch detail reads. Reads and actions grades were still pending.
+- Support the JSON/JSONB inspection and extraction families: key and containment tests, path operators and functions, extraction, type and length inspection, and object or array iteration in projections or lateral joins. All access still goes through curated `versions.object_changes`. Keep user-defined functions and arbitrary record-return signatures out of the allowlist, and label projected content, not existence tests or ordinality.
+- Seed a workshop cohort across the three synthetic organizations, tags linked through both the current ledger join and the legacy HCB-code join, and a synthetic referral attribution. The fixtures can be reseeded without duplicating those joins.
+- `list_records` keeps summaries by default. With `expand: true` it returns `get_record` detail under the same policies, redaction, and scope, capped at 20 per page. Follow `next_offset` with the same filters and expansion to continue; one call is enough for up to 20 details.
+
 ## How to Run & Test
 
 From the repository root with the usual HCB local services and dependencies running:
