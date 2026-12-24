@@ -3,7 +3,7 @@
 require "rails_helper"
 
 describe PendingTransactionEngine::CanonicalPendingTransactionService::Import::OutgoingAch do
-  let(:event) { create(:event) }
+  let_it_be(:event) { create(:event) }
 
   let(:ach_transfer) {
     create(:ach_transfer,

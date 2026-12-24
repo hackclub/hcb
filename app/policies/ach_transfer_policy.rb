@@ -1,62 +1,34 @@
 # frozen_string_literal: true
 
 class AchTransferPolicy < ApplicationPolicy
-  def index?
-    user&.auditor?
-  end
+  sensitive :account_number, :routing_number, with: :view_account_routing_numbers?
 
-  def new?
-    auditor_or_user?
-  end
+  def index? = staff?(:read)
+  def new? = staff?(:read) || reader?
+  def create? = can_transfer? && !record.event.demo_mode
+  def show? = staff?(:read)
+  def view_account_routing_numbers? = staff?(:write) || manager?
+  # The recipient's phone number and bank name.
+  alias_rule :view_recipient_details?, to: :auditor_or_reader?
+  # The Process button and the banner it sits in.
+  alias_rule :view_processing_tools?, to: :auditor?
+  def cancel? = can_transfer?
+  def transfer_confirmation_letter? = can_transfer?
+  def approve? = staff?(:write)
+  def reject? = staff?(:write)
+  def toggle_speed? = staff?(:write)
+  def reverse? = staff?(:write)
 
-  def create?
-    user_who_can_transfer? && !record.event.demo_mode
-  end
+  # Attributes the transfer form may set. Asked about the AchTransfer class.
+  def permitted_attributes
+    attrs = [:routing_number, :account_number, :recipient_email, :bank_name, :recipient_name, :amount_money, :payment_for, :send_email_notification, { file: [] }, :payment_recipient_id, :invoiced_at, :transaction_category_slug]
+    attrs << :scheduled_on if staff?(:write)
 
-  def show?
-    user&.auditor?
-  end
-
-  def view_account_routing_numbers?
-    admin_or_manager?
-  end
-
-  def cancel?
-    user_who_can_transfer?
-  end
-
-  def transfer_confirmation_letter?
-    user_who_can_transfer?
-  end
-
-  def approve?
-    user&.admin?
-  end
-
-  def reject?
-    user&.admin?
-  end
-
-  def toggle_speed?
-    user&.admin?
-  end
-
-  def reverse?
-    user&.admin?
+    attrs
   end
 
   private
 
-  def user_who_can_transfer?
-    EventPolicy.new(user, record.event).create_transfer?
-  end
-
-  def auditor_or_user?
-    user&.auditor? || OrganizerPosition.role_at_least?(user, record.event, :reader)
-  end
-
-  def admin_or_manager?
-    user&.admin? || OrganizerPosition.role_at_least?(user, record.event, :manager)
-  end
+  def can_transfer? = record.event.present? && allowed_to?(:create_transfer?, record.event)
 
 end

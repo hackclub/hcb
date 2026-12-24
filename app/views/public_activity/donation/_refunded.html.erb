@@ -1,0 +1,19 @@
+<%# locals: (activity:, p:, current_user: nil, **) %>
+
+<% current_user ||= p[:current_user] %>
+<% donation = activity.trackable %>
+<% amount_cents = activity.parameters[:amount_cents] %>
+<% donor = donation.name(show_anonymous: current_user&.events&.include?(donation.event)) %>
+
+<% if activity.owner.present? %>
+  <%= render layout: "/public_activity/common", locals: { activity:, current_user: } do %>
+    refunded <%= render_money amount_cents || donation.amount %>
+    of <%= donor %>'s <%= render_money donation.amount %> donation
+    to <%= link_to donation.event.name, donation.event %>
+  <% end %>
+<% else %>
+  <%= render layout: "/public_activity/common", locals: { activity:, current_user:, hide_owner: true, icon: "support", color: "muted" } do %>
+    <%= donor %>'s <%= render_money donation.amount %> donation
+    to <%= link_to donation.event.name, donation.event %> was refunded
+  <% end %>
+<% end %>

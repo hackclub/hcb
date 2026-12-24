@@ -7,8 +7,8 @@ module Payroll
 
     def new
       @invoice = @position.invoices.build
-      authorize @invoice
-      @on_behalf = policy(@invoice).on_behalf?
+      authorize! @invoice
+      @on_behalf = allowed_to?(:on_behalf?, @invoice)
       render layout: false
     end
 
@@ -21,8 +21,8 @@ module Payroll
         currency: @position.currency,
         amount_cents: Monetize.parse(invoice_params[:amount], @position.currency).cents
       )
-      authorize @invoice
-      @on_behalf = policy(@invoice).on_behalf?
+      authorize! @invoice
+      @on_behalf = allowed_to?(:on_behalf?, @invoice)
 
       attachments = Array(invoice_params[:file]).compact_blank
       if attachments.empty?
@@ -36,6 +36,9 @@ module Payroll
       end
 
       ActiveRecord::Base.transaction do
+        # Serializes submissions so an expired position's single final invoice
+        # can't be exceeded by concurrent requests.
+        @position.lock!
         @invoice.save!
         ::ReceiptService::Create.new(
           uploader: current_user,
@@ -68,14 +71,14 @@ module Payroll
     # The invoice's own page, where reviewers check the uploaded files against
     # the amount that will actually be paid, and approve or reject it.
     def show
-      authorize @invoice
+      authorize! @invoice
       @position = @invoice.payroll_position
       # Oldest first, so the original invoice comes before any later additions
       @receipts = @invoice.receipts.with_attached_file.includes(:user).order(created_at: :asc)
     end
 
     def approve
-      authorize @invoice
+      authorize! @invoice
 
       if transaction_category_slug.nil?
         flash[:error] = "Choose a category for this payment."
@@ -94,7 +97,7 @@ module Payroll
     end
 
     def reject
-      authorize @invoice
+      authorize! @invoice
 
       if @invoice.reject(reviewed_by: current_user)
         flash[:success] = "Invoice rejected."
@@ -106,7 +109,7 @@ module Payroll
     end
 
     def cancel
-      authorize @invoice
+      authorize! @invoice
 
       if @invoice.cancel
         flash[:success] = "Invoice canceled."

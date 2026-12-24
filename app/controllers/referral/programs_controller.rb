@@ -5,10 +5,10 @@ module Referral
     def create
       @program = Referral::Program.new(name: params[:name], redirect_to: params[:redirect_to].presence || root_url, creator: current_user)
 
-      authorize(@program)
+      authorize!(@program)
 
       if @program.save
-        flash[:success] = "Referral program created successfully."
+        flash[:success] = "Referral program created."
       else
         flash[:error] = @program.errors.full_messages.to_sentence
       end

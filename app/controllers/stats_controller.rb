@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class StatsController < ApplicationController
-  skip_after_action :verify_authorized
+  skip_verify_authorized
   skip_before_action :signed_in_user
 
   def project_stats

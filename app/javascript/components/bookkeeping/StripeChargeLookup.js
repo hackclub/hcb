@@ -24,7 +24,7 @@ const StripeChargeLookup = ({ redesign = false }) => {
     await setResults(loadingResults)
 
     fetch(`/stripe_charge_lookup?id=${searchTerm}`)
-      .then(d => d.json())
+      .then(d => (d.status === 404 ? 'not found!' : d.json()))
       .then(data => {
         const modifiedResults = { ...results }
         modifiedResults[searchTerm] = data
@@ -32,7 +32,7 @@ const StripeChargeLookup = ({ redesign = false }) => {
       })
       .catch(err => {
         const errorResults = { ...results }
-        errorResults[searchTerm] = 'not found!'
+        errorResults[searchTerm] = 'lookup failed!'
         setResults(errorResults)
         console.log(err)
       })

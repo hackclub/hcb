@@ -19,7 +19,8 @@ RSpec.describe ReceiptService::Extract do
     {
       transaction_memo: "☕ Coffee from Cafe",
       total_amount_cents: 500,
-      currency: "usd"
+      currency: "usd",
+      invoice_number: "INV-0042"
     }
   end
 
@@ -51,6 +52,7 @@ RSpec.describe ReceiptService::Extract do
     receipt.reload
     expect(receipt.data_extracted?).to be(true)
     expect(receipt.suggested_memo).to eq("☕ Coffee from Cafe")
+    expect(receipt.extracted_invoice_number).to eq("INV-0042")
   end
 
   it "does not send blank OCR text to the extraction model" do
@@ -76,6 +78,7 @@ RSpec.describe ReceiptService::Extract do
         merchant_url // URL for merchant's primary website including https, if available
         merchant_name // short recognizable concise common name without identifiers or order numbers
         merchant_zip_code // if available
+        invoice_number // the invoice number as printed on the receipt, if available
         transaction_memo // a good memo includes quantity (if it's more than one), the item(s) purchased, and the merchant. pretend someone will use the memos in the sentence, "In this transaction, I purchased (a) <memo>" where <memo> is what you generate. some good examples are "🏷️ 5,000 Event stickers from StickerMule", "💧 Office water supply from Culligan", "🔌 USB-C cable for MacBook", "💾 10 Airtable team seats for December", and "🚕 Uber to SFO Airport". avoid generic quantifiers like "multiple", "many", or "assorted", using improper capitalization, unnecessarily verbose descriptions, addresses, and transaction/merchant/order IDs. Ensure memos are less than 60 characters.
 
         If you can't extract a feature, or if you can't find any features, return null for the respective keys.
@@ -163,7 +166,7 @@ RSpec.describe ReceiptService::Extract do
     let(:item_target) { ActionView::RecordIdentifier.dom_id(ledger_item, :ai_memo) }
 
     context "on a receipt attached to a ledger item with an HCB code" do
-      let(:ledger_item) { create(:ledger_item) }
+      let_it_be(:ledger_item) { create(:ledger_item) }
 
       before { create(:hcb_code, ledger_item:) }
 
@@ -193,7 +196,7 @@ RSpec.describe ReceiptService::Extract do
     end
 
     context "on a receipt attached to a ledger item with no HCB code" do
-      let(:ledger_item) { create(:ledger_item) }
+      let_it_be(:ledger_item) { create(:ledger_item) }
 
       it "broadcasts to the item's heading only" do
         receipt = build_receipt(receiptable: ledger_item)
@@ -211,6 +214,38 @@ RSpec.describe ReceiptService::Extract do
       expect(Turbo::StreamsChannel).not_to receive(:broadcast_action_later_to)
 
       described_class.new(receipt:).run!
+    end
+  end
+
+  describe "the extracted details shown in the receipt bin" do
+    let(:extracted_data) do
+      { total_amount_cents: 500, merchant_name: "Ace Hardware", merchant_url: }
+    end
+
+    def broadcast_html
+      html = nil
+      allow(ActionCable.server).to receive(:broadcast) { |_stream, content| html = content }
+      described_class.new(receipt: build_receipt).run!
+      html
+    end
+
+    context "when the merchant's URL is safe" do
+      let(:merchant_url) { "https://acehardware.com" }
+
+      it "broadcasts a link to it" do
+        expect(broadcast_html).to include("Ace Hardware</a>").and include(%(href="https://acehardware.com"))
+      end
+    end
+
+    context "when the merchant's URL is a javascript: URL" do
+      let(:merchant_url) { "javascript:alert(1)" }
+
+      it "broadcasts the merchant's name without the URL" do
+        html = broadcast_html
+
+        expect(html).to include("Ace Hardware")
+        expect(html).not_to include("javascript:")
+      end
     end
   end
 

@@ -25,7 +25,7 @@ RSpec.describe FeaturesController do
           feature: "sudo_mode_2015_07_21",
           _sudo: {
             submit_method: "email",
-            login_code: user.login_codes.last.code,
+            login_code: last_emailed_login_code,
             login_id: user.logins.last.hashid,
           }
         }
