@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "Event::ApplicationsController admin approval and activation", type: :request do
-  let(:admin) { create(:user, :make_admin, verified: true) }
+  let_it_be(:admin) { create(:user, :make_admin, verified: true) }
 
   before do
     session = create(:user_session, user: admin, verified: true, expiration_at: 1.hour.from_now)

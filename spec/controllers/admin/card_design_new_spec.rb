@@ -48,7 +48,7 @@ RSpec.describe AdminController, type: :controller do
       }
 
       expect(response).to redirect_to(stripe_card_personalization_designs_admin_index_path)
-      expect(flash[:success]).to eq("Successfully created Orpheus")
+      expect(flash[:success]).to eq("Orpheus created")
     end
 
     it "surfaces a failure from Stripe instead of 500ing, and still reports it" do

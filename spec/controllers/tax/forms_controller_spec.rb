@@ -6,8 +6,9 @@ RSpec.describe Tax::FormsController do
   include SessionSupport
 
   describe "create" do
-    def authorized_legal_entity
+    def authorized_legal_entity(sudo_mode: false)
       user = create(:user)
+      Flipper.enable(:sudo_mode_2015_07_21, user) if sudo_mode
       create_session(user, verified: true)
       user.personal_legal_entity
     end
@@ -36,6 +37,30 @@ RSpec.describe Tax::FormsController do
       expect(response).to redirect_to(tax_form_path(legal_entity.tax_forms.last))
     end
 
+    it "requires sudo mode to start a tax form" do
+      legal_entity = authorized_legal_entity(sudo_mode: true)
+      payee = create(:payee, legal_entity:)
+      create(:payroll_position, payee:, aasm_state: "onboarding")
+
+      travel(3.hours)
+
+      expect {
+        post :create, params: { legal_entity_id: legal_entity.hashid }
+      }.not_to(change { legal_entity.tax_forms.count })
+
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    it "doesn't ask for sudo mode when no tax form would be started" do
+      legal_entity = authorized_legal_entity(sudo_mode: true)
+
+      travel(3.hours)
+
+      post :create, params: { legal_entity_id: legal_entity.hashid }
+
+      expect(response).to redirect_to(legal_entity_path(legal_entity))
+    end
+
     it "starts a tax form for a contractor mid-onboarding, even with no qualifying payment" do
       legal_entity = authorized_legal_entity
       payee = create(:payee, legal_entity:)
@@ -47,9 +72,9 @@ RSpec.describe Tax::FormsController do
     end
 
     context "for a managed legal entity" do
-      let(:user) { create(:user) }
-      let(:event) { create(:event) }
-      let(:managed) { create(:legal_entity, :person, managing_event: event) }
+      let_it_be(:user) { create(:user) }
+      let_it_be(:event) { create(:event) }
+      let_it_be(:managed) { create(:legal_entity, :person, managing_event: event) }
       let!(:payee) { create(:payee, event:, legal_entity: managed, email: user.email) }
 
       before do
@@ -88,9 +113,9 @@ RSpec.describe Tax::FormsController do
       end
 
       context "when a co-owner of the business is paid through it too" do
-        let(:co_owner) { create(:user) }
-        let(:business) { create(:legal_entity, :business, name: "Acme", users: [user, co_owner]) }
-        let(:co_owner_managed) { create(:legal_entity, :business, managing_event: event) }
+        let_it_be(:co_owner) { create(:user) }
+        let_it_be(:business) { create(:legal_entity, :business, name: "Acme", users: [user, co_owner]) }
+        let_it_be(:co_owner_managed) { create(:legal_entity, :business, managing_event: event) }
         let!(:co_owner_payee) { create(:payee, event:, legal_entity: co_owner_managed, email: co_owner.email) }
         let(:form) { create(:tax_form, :completed, legal_entity: business, external_service: :manual) }
 

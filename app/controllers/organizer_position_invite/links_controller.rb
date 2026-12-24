@@ -53,7 +53,7 @@ class OrganizerPositionInvite
         @invite_links = @event.organizer_position_invite_links.active
 
         respond_to do |format|
-          format.html { redirect_to event_team_path(event: @event), flash: { success: "Invite link successfully created." } }
+          format.html { redirect_to event_team_path(event: @event), flash: { success: "Invite link created." } }
           format.turbo_stream {
             render turbo_stream: turbo_stream.replace("invite_links_section", partial: "events/invite_links_section", locals: { event: @event, invite_links: @invite_links })
           }
@@ -71,7 +71,7 @@ class OrganizerPositionInvite
       if @link.deactivate(user: current_user)
 
         respond_to do |format|
-          format.html { redirect_to event_team_path(event: @event), flash: { success: "Invite link successfully deactivated." } }
+          format.html { redirect_to event_team_path(event: @event), flash: { success: "Invite link deactivated." } }
           format.turbo_stream {
             render turbo_stream: turbo_stream.replace("invite_links_section", partial: "events/invite_links_section", locals: { event: @event, invite_links: @invite_links })
           }
