@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe OrganizerPosition, type: :model do
-  let(:organizer_position) { create(:organizer_position) }
+  let_it_be(:organizer_position) { create(:organizer_position) }
 
   it "is valid" do
     expect(organizer_position).to be_valid
@@ -83,8 +83,8 @@ RSpec.describe OrganizerPosition, type: :model do
   end
 
   describe "#removed_by", versioning: true do
-    let(:position) { create(:organizer_position) }
-    let(:remover) { create(:user) }
+    let_it_be(:position) { create(:organizer_position) }
+    let_it_be(:remover) { create(:user) }
 
     it "is the user whose request soft deleted the position" do
       PaperTrail.request(whodunnit: remover.id) { position.destroy! }

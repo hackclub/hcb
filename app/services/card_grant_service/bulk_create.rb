@@ -141,6 +141,11 @@ module CardGrantService
         errors << "Row #{line_number}: purpose exceeds maximum length of #{CardGrant::MAXIMUM_PURPOSE_LENGTH} characters"
       end
 
+      keyword_lock_error = HasKeywordLock.error_for(get_field(row, header_mapping, "keyword_lock")&.strip)
+      if keyword_lock_error
+        errors << "Row #{line_number}: keyword_lock #{keyword_lock_error}"
+      end
+
       errors
     end
 

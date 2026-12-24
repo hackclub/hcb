@@ -7,7 +7,7 @@ RSpec.describe AdminController, type: :controller do
   include AdminUiParityHelpers
   render_views
 
-  let(:admin) { create(:user, :make_admin) }
+  let_it_be(:admin) { create(:user, :make_admin) }
 
   before { create_session(admin, verified: true) }
 

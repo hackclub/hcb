@@ -153,8 +153,9 @@ class MyController < ApplicationController
 
   def reimbursements_section
     @section = params[:section].to_sym
+    @date_column = @section == :mine ? :updated_at : :submitted_at
     @reports = reimbursement_sections.fetch(@section)
-                                     .order(created_at: :desc)
+                                     .order(@date_column => :desc)
                                      .includes(:event, :payout_holding, user: { profile_picture_attachment: :blob })
     @amounts = Reimbursement::Report.amount_cents_by_id(Reimbursement::Report.where(id: @reports.map(&:id)))
   end
@@ -207,7 +208,7 @@ class MyController < ApplicationController
     @contractor_positions = Payroll::Position.joins(payee: { legal_entity: :legal_entity_users })
                                              .where(legal_entity_users: { user_id: current_user.id })
                                              .where(payees: { legal_entity_id: @legal_entity.id })
-                                             .includes(:event, payee: [:event, :legal_entity])
+                                             .includes(:event, :invoices, payee: [:event, :legal_entity])
                                              .order(created_at: :desc)
                                              .load
     @tax_form_required = @contractor_positions.any? && !@legal_entity.completed_tax_form?

@@ -17,6 +17,15 @@ module StripeAuthorizationService
       ]
     ).freeze
 
+  # Merchant category codes where the cardholder walks away with cash
+  CASH_WITHDRAWAL_CATEGORY_CODES =
+    Set.new(
+      [
+        "6010", # manual_cash_disburse (cash advance from a bank teller)
+        "6011"  # automated_cash_disburse (ATM)
+      ]
+    ).freeze
+
   FORBIDDEN_MERCHANT_NETWORK_IDS =
     Set.new(
       [

@@ -139,6 +139,8 @@ class AdminController < Admin::BaseController
     @csv_export = params[:format] == "csv"
 
     @events = filtered_events
+    return if redirect_to_sole_quick_result(@events) { |event| event_path(event) }
+
     @count = @events.count
 
     respond_to do |format|
@@ -180,7 +182,7 @@ class AdminController < Admin::BaseController
       risk_level: params[:risk_level]
     ).run
 
-    redirect_to events_admin_index_path, flash: { success: "Successfully created #{params[:name]}" }
+    redirect_to events_admin_index_path, flash: { success: "#{params[:name]} created" }
   rescue => e
     redirect_to event_new_admin_index_path, flash: { error: e.message }
   end
@@ -210,7 +212,7 @@ class AdminController < Admin::BaseController
 
     record.save
 
-    redirect_to event_path(event), flash: { success: "Successfully created #{event.name}" }
+    redirect_to event_path(event), flash: { success: "#{event.name} created" }
   rescue => e
     redirect_to event_new_from_airtable_admin_index_path, flash: { error: e.message }
   end
@@ -242,7 +244,7 @@ class AdminController < Admin::BaseController
 
     state = ::EventService::ToggleApproved.new(@event).run
 
-    redirect_after_review event_process_admin_path(@event), flash: { success: "Successfully marked as #{state}" }
+    redirect_after_review event_process_admin_path(@event), flash: { success: "Marked as #{state}" }
   rescue => e
     redirect_after_review event_process_admin_path(@event), flash: { error: e.message }
   end
@@ -303,6 +305,7 @@ class AdminController < Admin::BaseController
     relation = relation.search_name(@q) if @q
     relation = relation.where(access_level: @access_level) if @access_level.present?
     relation = relation.where.not(locked_at: nil) if @locked
+    return if redirect_to_sole_quick_result(relation) { |user| admin_user_path(user) }
 
     @count = relation.count
 
@@ -323,9 +326,12 @@ class AdminController < Admin::BaseController
 
     @q = params[:q].presence
 
-    @cards = StripeCard.includes(:event, :card_grant, stripe_cardholder: :user).page(@page).per(@per).order("stripe_cards.created_at desc")
+    @cards = StripeCard.includes(:event, :card_grant, stripe_cardholder: :user).order("stripe_cards.created_at desc")
 
     @cards = @cards.joins(stripe_cardholder: :user).where("users.full_name ILIKE :query OR users.email ILIKE :query OR stripe_cards.last4 ILIKE :query", query: "%#{User.sanitize_sql_like(@q)}%") if @q
+    return if redirect_to_sole_quick_result(@cards) { |card| stripe_card_path(card) }
+
+    @cards = @cards.page(@page).per(@per)
   end
 
   def bank_accounts
@@ -413,7 +419,7 @@ class AdminController < Admin::BaseController
     duplicates = transactions.count - raw_intrafi_transactions.count
 
     redirect_to raw_intrafi_transactions_admin_index_path, flash: {
-      success: "Successfully imported #{raw_intrafi_transactions.count} transactions (#{duplicates} duplicates)",
+      success: "#{raw_intrafi_transactions.count} transactions imported (#{duplicates} duplicates)",
       imported_transactions: raw_intrafi_transactions.pluck(:id),
       file:
     }
@@ -497,6 +503,7 @@ class AdminController < Admin::BaseController
 
     relation = relation.where(amount_cents: @amount.to_i).or(relation.where(amount_cents: -@amount.to_i)) if @amount
     relation = relation.where.not(amount_cents: 0) if @nonzero
+    return if redirect_to_sole_quick_result(relation) { |ledger_item| ledger_item_path(ledger_item) }
 
     @count = relation.count
 
@@ -526,6 +533,7 @@ class AdminController < Admin::BaseController
   def user_search
     @q = params[:q].presence
     users = @q.present? ? User.search_name(@q) : User.order(:full_name, :id)
+    users = users.admin if params[:admins] == "true"
     users = combobox_page(users.select(:id, :full_name, :email))
 
     # A nameless user is already labelled by their email.
@@ -724,7 +732,7 @@ class AdminController < Admin::BaseController
       common: params[:common].to_i == 1,
     ).run
 
-    redirect_to stripe_card_personalization_designs_admin_index_path, flash: { success: "Successfully created #{params[:name]}" }
+    redirect_to stripe_card_personalization_designs_admin_index_path, flash: { success: "#{params[:name]} created" }
   rescue => e
     Rails.error.report(e)
     redirect_to stripe_card_personalization_design_new_admin_index_path(name: params[:name], color: params[:color]),
@@ -808,6 +816,8 @@ class AdminController < Admin::BaseController
     redirect_after_review disbursement_process_admin_path(disbursement), flash: { success: "Success" }
   rescue Authz::NotAuthorized
     raise
+  rescue Repayment::Split::NotRejectableError => e
+    redirect_to disbursement_process_admin_path(params[:id]), flash: { error: e.message }
   rescue => e
     Rails.error.report(e)
     redirect_to disbursement_process_admin_path(params[:id]), flash: { error: e.message }
@@ -1369,7 +1379,7 @@ class AdminController < Admin::BaseController
     @g_suite = GSuite.find(params[:id])
 
     if @g_suite.update(immune_to_revocation: !@g_suite.immune_to_revocation)
-      flash[:success] = "Revocation immunity was successfully updated."
+      flash[:success] = "Revocation immunity updated."
     else
       flash[:error] = "Revocation immunity could not be updated."
     end
@@ -1664,10 +1674,27 @@ class AdminController < Admin::BaseController
   end
 
   def email_html
-    @message_id = params[:message_id]
+    message = Ahoy::Message.find(params[:message_id])
+
+    # Emails can contain text written by users, so scripts must not run even when
+    # this page is opened outside of our sandboxed iframe. Popups are only for
+    # links that open in a new tab.
+    #
+    # secure_headers replaces this header when CSP_ENFORCE is on, unless we opt
+    # out. Its own `sandbox` directive isn't an option: while the policy is
+    # report-only, browsers ignore it.
+    opt_out_of_header(:csp)
+    response.set_header("Content-Security-Policy", "sandbox allow-popups allow-popups-to-escape-sandbox")
 
     respond_to do |format|
-      format.html { render html: Ahoy::Message.find(@message_id).html_content.html_safe } # rubocop:disable Rails/OutputSafety
+      format.html do
+        if (html = message.html_content)
+          render html: html.html_safe # rubocop:disable Rails/OutputSafety
+        else
+          # Without an explicit content type, `format.html` would serve this as HTML
+          render plain: message.text_content.to_s, content_type: "text/plain"
+        end
+      end
     end
   end
 
@@ -1793,6 +1820,19 @@ class AdminController < Admin::BaseController
 
   private
 
+  # A search opened from outside HCB (e.g. a browser search engine pointed at
+  # /admin/users?q=%s&quick=true) wants the record, not the list: when it finds
+  # exactly one, go straight to it.
+  def redirect_to_sole_quick_result(relation)
+    return false unless params[:quick] == "true" && params[:q].present? && request.format.html?
+
+    results = relation.first(2)
+    return false unless results.one?
+
+    redirect_to yield(results.first)
+    true
+  end
+
   # In the redesign a transaction is mapped from a popover over the ledger (or
   # whichever list opened it), so go back to that list, ready for the next
   # one, instead of leaving it for the full process page. The toast links to
@@ -1811,7 +1851,8 @@ class AdminController < Admin::BaseController
     list.query = Rack::Utils.build_query(Rack::Utils.parse_query(list.query).except("popover")).presence
     event = canonical_transaction.event
     flash[:success] = event ? "Mapped transaction ##{canonical_transaction.id} to #{event.name}." : "Unmapped transaction ##{canonical_transaction.id}."
-    flash[:success_link] = process_path
+    # Once mapped, lead to the transaction on the organization's dashboard.
+    flash[:success_link] = event ? hcb_code_path(canonical_transaction.local_hcb_code) : process_path
     redirect_to list.to_s
   end
 
@@ -1976,7 +2017,7 @@ class AdminController < Admin::BaseController
   end
 
   def hackathons_task_size
-    client = Faraday.new(ssl: { verify: false }, request: { open_timeout: 5, timeout: 8 }) do |c|
+    client = Faraday.new(request: { open_timeout: 5, timeout: 8 }) do |c|
       c.response :json
       c.response :raise_error
     end
