@@ -599,6 +599,12 @@ The independent suite's first report at `9dd63225a` recorded 119 PASS, 34 FAIL, 
 - J1-05 follows all dashboard links in the triage queue. The prior HTTP 500 was for check deposit #2 ($9.50), an attachment-less action-oracle fixture on an acceptance-only organization, not the demo seed's check deposit #1 ($54.25). No seed or dashboard behavior was changed for this failure.
 - Targeted R1-02 and J1-05 passed. A direct authenticated GET confirmed HTTP 200 and both download links for #1; #2 still reproduced HTTP 500 when opened directly.
 
+### Iteration 13F — Metrics and named read routes
+
+- R5-01 compared the metrics resource's count of non-deleted organizations to the curated SQL `events` view, which included soft-deleted organizations. The existing reporting view now excludes soft-deleted organizations, matching the resource and record lookup without broadening visibility or adding an SQL view.
+- The 69 failing inventory rows marked “named in spec/handoff” in the supplied report did not identify a missing field. The comparator reported no comparable fixture field, a dashboard HTTP 500, no route-specific SQL assertion, or a mismatch between a subroute and generic record authorization. R1-02 separately named the actual missing organization field and was handled in 13E. Dashboard-only rows were not changed.
+- The focused live run passed R1-02, R5-01, and J1-05. PostgreSQL and the metrics resource both counted 485 organizations (the old view counted 490, including five soft-deleted organizations). Four sampled inventory rows still fail: R1-62 and R1-66 did not compare the dashboard's rendered amounts; R1-169 and R1-187 require generic private-organization detail from an outsider who can read only the published announcements. The merged suite was not rerun.
+
 ## How to Run & Test
 
 From the repository root with the usual HCB local services and dependencies running:

@@ -722,7 +722,8 @@ module AdminMcp
             connection.quote_column_name(column)
           end
         end.join(", ")
-        [table, "SELECT #{projection} FROM public.#{source}"]
+        predicate = " WHERE deleted_at IS NULL" if table == "events"
+        [table, "SELECT #{projection} FROM public.#{source}#{predicate}"]
       end
     end
 

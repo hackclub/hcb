@@ -105,6 +105,21 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     expect(tool("query_sql", sql: "SELECT (row(1,'a')).f3")).to include("isError" => true)
   end
 
+  it "counts only non-deleted organizations in both reporting and the metrics resource" do
+    uri = "hcb://metrics/summary"
+    expect(resource(uri)).to include("visible_event_count" => 0)
+    event = create(:event, is_public: false)
+    deleted = create(:event, is_public: true)
+    deleted.update_columns(deleted_at: Time.current)
+
+    expect(resource(uri)).to include("visible_event_count" => 1)
+    expect(ApplicationRecord.connection.select_values("SELECT id FROM admin_mcp_sql.events ORDER BY id")).to eq([event.id])
+    expect(tool("get_record", record_type: "event", id: deleted.id)).to include("isError" => true)
+
+    connection.update!(scoped_records: { event_ids: [deleted.id] })
+    expect(resource(uri)).to include("visible_event_count" => 0)
+  end
+
   it "accepts curated composite fields and the allowlisted reporting functions" do
     expect(run_tool("query_sql", sql: "SELECT pg_typeof(1)::text, pg_column_size(1)").fetch("rows")).to eq([["integer", 4]])
     expect(run_tool("query_sql", sql: "SELECT (json_populate_record(NULL::admin_mcp_sql.events, '{\"name\":\"Example\"}')).name").fetch("rows")).to eq([["Example"]])
