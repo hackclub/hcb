@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe Reimbursement::ExpensePayoutService::ProcessSingle do
-  let(:event) { create(:event) }
-  let(:report) { create(:reimbursement_report, event:) }
+  let_it_be(:event) { create(:event) }
+  let_it_be(:report) { create(:reimbursement_report, event:) }
   let(:expense) { create(:reimbursement_expense, report:, memo: "Test expense") }
 
   let!(:payout) do

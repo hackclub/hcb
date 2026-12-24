@@ -5,24 +5,27 @@ require "rails_helper"
 RSpec.describe Ledger::Query, type: :model do
   # Shared test dataset - created once and reused across all tests
   # Using a dedicated ledger for isolation from existing DB data
-  let(:test_event) { create(:event) }
-  let(:test_ledger) { test_event.ledger }
+  let_it_be(:test_event) { create(:event) }
+  let_it_be(:test_ledger) { test_event.ledger }
 
   # Dataset designed to cover all operator edge cases:
   # - Varying amounts: 0, 100, 150, 200, 300, 500 (plus duplicate 100)
   # - Varying memos: "zero item", "alpha payment", "alpha refund", "beta refund", "beta payment", "gamma payment", "delta payment"
   # - Varying dates: spread across Jan-Mar 2024
   # Note: memo is required by validation, so we can't test null on memo directly
-  let(:item_a) { create_mapped_item(amount_cents: 0,   memo: "zero item",      datetime: Date.new(2024, 1, 1)) }
-  let(:item_b) { create_mapped_item(amount_cents: 100, memo: "alpha payment",  datetime: Date.new(2024, 1, 2)) }
-  let(:item_c) { create_mapped_item(amount_cents: 150, memo: "alpha refund",   datetime: Date.new(2024, 1, 3)) }
-  let(:item_d) { create_mapped_item(amount_cents: 200, memo: "beta refund",    datetime: Date.new(2024, 2, 1)) }
-  let(:item_e) { create_mapped_item(amount_cents: 300, memo: "beta payment",   datetime: Date.new(2024, 2, 15)) }
-  let(:item_f) { create_mapped_item(amount_cents: 500, memo: "gamma payment",  datetime: Date.new(2024, 3, 1)) }
-  let(:item_g) { create_mapped_item(amount_cents: 100, memo: "delta payment",  datetime: Date.new(2024, 3, 15)) }
+  let_it_be(:item_a) { create_mapped_item(amount_cents: 0,   memo: "zero item",      datetime: Date.new(2024, 1, 1)) }
+  let_it_be(:item_b) { create_mapped_item(amount_cents: 100, memo: "alpha payment",  datetime: Date.new(2024, 1, 2)) }
+  let_it_be(:item_c) { create_mapped_item(amount_cents: 150, memo: "alpha refund",   datetime: Date.new(2024, 1, 3)) }
+  let_it_be(:item_d) { create_mapped_item(amount_cents: 200, memo: "beta refund",    datetime: Date.new(2024, 2, 1)) }
+  let_it_be(:item_e) { create_mapped_item(amount_cents: 300, memo: "beta payment",   datetime: Date.new(2024, 2, 15)) }
+  let_it_be(:item_f) { create_mapped_item(amount_cents: 500, memo: "gamma payment",  datetime: Date.new(2024, 3, 1)) }
+  let_it_be(:item_g) { create_mapped_item(amount_cents: 100, memo: "delta payment",  datetime: Date.new(2024, 3, 15)) }
 
-  # Ensure all items are created before each test
-  before { [item_a, item_b, item_c, item_d, item_e, item_f, item_g] }
+  # The items are created once for the file (let_it_be); each example's
+  # changes to them roll back with its transaction. Load the refound ledger
+  # up front, as the per-example setup used to, so query-count examples
+  # don't count its lookup.
+  before { test_ledger }
 
   def create_mapped_item(**attrs)
     item = create(:ledger_item, **attrs)
@@ -473,7 +476,7 @@ RSpec.describe Ledger::Query, type: :model do
   end
 
   describe "ledger scoping" do
-    let(:other_event) { create(:event) }
+    let_it_be(:other_event) { create(:event) }
     let(:other_ledger) { other_event.ledger }
     let(:other_item) { create_other_ledger_item(amount_cents: 100, memo: "other ledger item") }
 

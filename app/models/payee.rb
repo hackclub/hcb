@@ -8,6 +8,7 @@
 #  archived_at     :datetime
 #  display_name    :string           not null
 #  email           :string           not null
+#  imported_at     :datetime
 #  created_at      :datetime         not null
 #  updated_at      :datetime         not null
 #  event_id        :bigint           not null
@@ -16,6 +17,7 @@
 # Indexes
 #
 #  index_payees_on_archived_at                                (archived_at)
+#  index_payees_on_email                                      (email)
 #  index_payees_on_event_id                                   (event_id)
 #  index_payees_on_legal_entity_id                            (legal_entity_id)
 #  index_payees_on_legal_entity_id_and_event_id_not_archived  (legal_entity_id,event_id) UNIQUE WHERE (archived_at IS NULL)
@@ -38,6 +40,7 @@ class Payee < ApplicationRecord
 
   validates_uniqueness_of :legal_entity_id, scope: [:event_id], allow_nil: true, conditions: -> { not_archived }, unless: :archived?
 
+  validates :email, presence: true, format: { with: URI::MailTo::EMAIL_REGEXP }, if: :email_changed?
   validate :managed_legal_entity_constraints
   validate :email_frozen, if: -> { email_frozen? }
 
@@ -89,6 +92,11 @@ class Payee < ApplicationRecord
     archived_at.present?
   end
 
+  # Whether this payee was imported from the old transfer system.
+  def imported?
+    imported_at.present?
+  end
+
   # If another active payee on this event with the same email already has the
   # legal entity, this payee is a duplicate: its payments and payroll positions
   # move onto the existing payee and this one is archived. Returns the payee
@@ -118,8 +126,9 @@ class Payee < ApplicationRecord
     existing
   end
 
+  # Organizers can fix a managed payee's email until the recipient links it.
   def email_frozen?
-    legal_entity.present? && !legal_entity.managed?
+    legal_entity.present? && (!legal_entity.managed? || legal_entity.linked_tax_legal_entity?)
   end
 
   private

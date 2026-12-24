@@ -200,12 +200,6 @@ $mk-bg: $snow; // #f9fafc
 .marketing-form {
   width: 100%;
 
-  &__row {
-    display: flex;
-    gap: 10px;
-    flex-wrap: wrap;
-  }
-
   // `& &__input` (0,2,0) beats the app's global `input[type=…]/textarea` rule (0,1,1),
   // which otherwise imposes a 6px radius, a border, and a 24rem max-width on our fields.
   & &__input {
@@ -1297,22 +1291,6 @@ $mk-bg: $snow; // #f9fafc
       font-size: 0.95rem;
       line-height: 1.5;
       color: rgba($snow, 0.6);
-    }
-  }
-
-  &__social {
-    display: flex;
-    gap: 18px;
-    margin-top: 20px;
-
-    a {
-      font-size: 0.9rem;
-      color: rgba($snow, 0.7);
-      text-decoration: none;
-
-      &:hover {
-        color: $snow;
-      }
     }
   }
 

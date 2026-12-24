@@ -1,7 +1,15 @@
 <%# locals: (activity:, p:, current_user: nil, **) %>
 
 <% current_user ||= p[:current_user] %>
+<% donation = activity.trackable %>
+<% name = donation.name(show_anonymous: current_user&.events&.include?(donation.event)) %>
 
 <%= render layout: "/public_activity/common", locals: { activity:, current_user:, icon: "support", color: "purple", hide_owner: true } do %>
-  <%= activity.trackable.name(show_anonymous: current_user&.events&.include?(activity.trackable.event)) %> donated <%= render_money activity.trackable.amount %> to <%= link_to activity.trackable.event.name, activity.trackable.event %>
+  <% if activity.parameters[:first_recurring_payment] %>
+    <%= name %> started donating <%= render_money donation.amount %>/month to <%= link_to donation.event.name, donation.event %>
+  <% elsif donation.recurring? %>
+    <%= name %>'s monthly donation of <%= render_money donation.amount %> to <%= link_to donation.event.name, donation.event %> came in
+  <% else %>
+    <%= name %> donated <%= render_money donation.amount %> to <%= link_to donation.event.name, donation.event %>
+  <% end %>
 <% end %>

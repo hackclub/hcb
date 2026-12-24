@@ -4,15 +4,15 @@ class HcbCodeMailer < ApplicationMailer
   include RepliesToInboundMail
 
   def bounce_missing_user
-    mail subject: @inbound_mail&.mail&.subject || "Unknown email address"
+    mail subject: "Unknown email address"
   end
 
   def bounce_missing_hcb
-    mail subject: @inbound_mail&.mail&.subject || "Unknown transaction"
+    mail subject: "Unknown transaction"
   end
 
   def bounce_missing_attachment
-    mail subject: @inbound_mail&.mail&.subject || "Missing attachment(s)"
+    mail subject: "Missing attachment(s)"
   end
 
   def bounce_success
@@ -23,14 +23,14 @@ class HcbCodeMailer < ApplicationMailer
 
     case @receipts_count
     when 0
-      mail subject: @inbound_mail&.mail&.subject || "Thank you for the additional details!"
+      mail subject: "Thank you for the additional details!"
     else
-      mail subject: @inbound_mail&.mail&.subject || "Thank you for your #{"receipt".pluralize(@receipts_count)}!"
+      mail subject: "Thank you for your #{"receipt".pluralize(@receipts_count)}!"
     end
   end
 
   def bounce_error
-    mail subject: @inbound_mail&.mail&.subject || "An unknown error occurred"
+    mail subject: "An unknown error occurred"
   end
 
 end

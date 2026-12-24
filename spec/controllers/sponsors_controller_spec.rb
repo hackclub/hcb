@@ -13,8 +13,10 @@ describe SponsorsController do
     create_session(user, verified: true)
   end
 
-  let(:user) { create(:user) }
-  let(:event) { create(:event, organizers: [user]) }
+  let_it_be(:user) { create(:user) }
+  let_it_be(:event) { create(:event, organizers: [user]) }
+  # Per example: creating a sponsor calls Stripe, which the rspec-mocks stub
+  # above stands in for, and those can't run in before_all.
   let!(:sponsor) { create(:sponsor, event:, name: "Raviga Capital", address_country: "US") }
 
   describe "event_index" do
@@ -125,6 +127,35 @@ describe SponsorsController do
 
       expect(response).to redirect_to(sponsor_path(sponsor))
       expect(sponsor.reload.address_country).to eq("CA")
+    end
+  end
+
+  describe "destroy" do
+    before { allow_any_instance_of(Sponsor).to receive(:destroy_stripe_customer).and_return(true) }
+
+    it "doesn't let a member delete a sponsor or void its open invoices" do
+      member = create(:user)
+      create(:organizer_position, event:, user: member, role: :member)
+      invoice = create(:invoice, sponsor:, event:, due_date: 30.days.from_now)
+      create_session(member, verified: true)
+      expect_any_instance_of(Invoice).not_to receive(:close_stripe_invoice)
+
+      delete :destroy, params: { id: sponsor.friendly_id }
+
+      expect(response).to redirect_to(root_path)
+      expect(Sponsor.exists?(sponsor.id)).to be(true)
+      expect(Invoice.exists?(invoice.id)).to be(true)
+    end
+
+    it "lets a manager delete a sponsor" do
+      manager = create(:user)
+      create(:organizer_position, event:, user: manager, role: :manager)
+      create_session(manager, verified: true)
+
+      delete :destroy, params: { id: sponsor.friendly_id }
+
+      expect(response).to redirect_to(sponsors_path)
+      expect(Sponsor.exists?(sponsor.id)).to be(false)
     end
   end
 end
