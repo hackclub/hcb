@@ -2,6 +2,7 @@
 
 module AdminMcp
   module ActionRegistry
+    SPONSOR_FIELDS = %w[name contact_email address_line1 address_line2 address_city address_state address_postal_code address_country].freeze
     ADDITIONAL_DASHBOARD = {
       "freeze_organization"           => ["Event", :change_admin_settings?],
       "delete_demo_organization"      => ["Event", :destroy?],
@@ -43,6 +44,18 @@ module AdminMcp
       "close_organizer_removal"       => ["OrganizerPositionDeletionRequest", :close?],
       "reopen_organizer_removal"      => ["OrganizerPositionDeletionRequest", :open?],
       "set_ach_speed"                 => ["AchTransfer", :toggle_speed?, %w[same_day]],
+      "update_wire"                   => ["Wire", :update?, %w[memo payment_for]],
+      "update_wise_transfer"          => ["WiseTransfer", :update?, %w[payment_for]],
+      "update_disbursement_category"  => ["Disbursement", :set_transaction_categories?, %w[source_transaction_category_slug destination_transaction_category_slug]],
+      "create_event_group"            => [nil, :change_admin_settings?, %w[name]],
+      "delete_event_group"            => ["Event::Group", :change_admin_settings?],
+      "create_referral_program"       => [nil, :create?, %w[name redirect_to]],
+      "create_referral_link"          => ["Referral::Program", :create?, %w[name slug]],
+      "reverse_ach_transfer"          => ["AchTransfer", :reverse?, %w[reason description]],
+      "create_sponsor"                => ["Event", :create?, SPONSOR_FIELDS],
+      "update_sponsor"                => ["Sponsor", :update?, SPONSOR_FIELDS],
+      "delete_sponsor"                => ["Sponsor", :destroy?],
+      "refund_invoice"                => ["Invoice", :refund?, %w[amount_cents]],
     }.freeze
     DASHBOARD_RULES = {
       "activate_card_grant" => :activate?, "cancel_card_grant" => :cancel?,
@@ -53,7 +66,7 @@ module AdminMcp
       "verify_workspace" => :update?,
     }.merge(ADDITIONAL_DASHBOARD.transform_values(&:second)).freeze
     DASHBOARD_CREATIONS = %w[create_card_grant create_check].freeze
-    DASHBOARD_MONEY = %w[create_card_grant top_up_card_grant withdraw_card_grant create_check approve_check retry_reimbursement_payout reverse_reimbursement_payout send_real_time_ach send_wise_transfer send_paypal_transfer].freeze
+    DASHBOARD_MONEY = %w[create_card_grant top_up_card_grant withdraw_card_grant create_check approve_check retry_reimbursement_payout reverse_reimbursement_payout send_real_time_ach send_wise_transfer send_paypal_transfer reverse_ach_transfer].freeze
     INTERNAL = %w[add_internal_comment update_internal_comment delete_internal_comment add_tag remove_tag].freeze
     APPROVAL = %w[
       approve_ach_transfer reject_ach_transfer create_disbursement approve_disbursement create_organization
@@ -68,8 +81,8 @@ module AdminMcp
       impersonate_user change_user_email change_user_password reset_user_2fa issue_login_code bypass_sign_in
       grant_admin change_access_level promote_user create_api_token create_user_session
     ].freeze
-    MONEY_MOVEMENT = (%w[approve_ach_transfer approve_wise_transfer create_disbursement approve_disbursement approve_reimbursement_report send_wire refund_donation] + DASHBOARD_MONEY).freeze
-    SUDO_ACTIONS = %w[approve_ach_transfer approve_disbursement approve_reimbursement_report send_wire update_transfer_limit create_check approve_check retry_reimbursement_payout send_real_time_ach approve_wise_transfer].freeze
+    MONEY_MOVEMENT = (%w[approve_ach_transfer approve_wise_transfer create_disbursement approve_disbursement approve_reimbursement_report send_wire refund_donation refund_invoice] + DASHBOARD_MONEY).freeze
+    SUDO_ACTIONS = %w[approve_ach_transfer approve_disbursement approve_reimbursement_report send_wire update_transfer_limit create_check approve_check retry_reimbursement_payout send_real_time_ach approve_wise_transfer reverse_ach_transfer].freeze
     COMMENT_TARGETS = %w[Event AchTransfer Disbursement Ledger::Item CardGrant Reimbursement::Report User HcbCode].freeze
     TARGETS = {
       "add_internal_comment"          => COMMENT_TARGETS,
@@ -307,6 +320,10 @@ module AdminMcp
         checker.authorize!(GSuite::Revocation.new(g_suite_id: target.id), to: :create?)
       when "bulk_verify_workspaces"
         raise Authz::Forbidden unless user.admin?
+      when "create_event_group", "delete_event_group"
+        raise Authz::Forbidden unless user.admin?
+      when "create_referral_program", "create_referral_link"
+        checker.authorize!(referral_record(action_name, target, parameters, user), to: :create?)
       when "assign_canonical_transaction", "set_workspace_immunity"
         checker.authorize!(:staff, to: :open_admin_pages?)
         raise Authz::Forbidden unless user.admin?
@@ -314,6 +331,8 @@ module AdminMcp
         checker.authorize!(target.revocation || raise(ArgumentError, "No Workspace revocation to cancel"), to: :destroy?)
       when "create_invoice"
         checker.authorize!(target, to: :create?, with: InvoicePolicy)
+      when "create_sponsor"
+        checker.authorize!(Sponsor.new(event: target, **parameters.symbolize_keys), to: :create?)
       when "update_event_settings"
         checker.authorize!(target, to: :change_admin_settings?)
         raise Authz::Forbidden if parameters.key?("parent_id") && !Flipper.enabled?(:parent_event_assignment_2025_09_18, user)
@@ -375,6 +394,8 @@ module AdminMcp
       when "unfreeze_organization" then "Removes the financial freeze using the same organization validations as the dashboard."
       when "toggle_event_transparency" then "Changes whether the organization's finances are public."
       when "refund_donation" then "Refunds the specified amount of a settled donation through Stripe."
+      when "refund_invoice" then "Refunds the reviewed amount of a settled invoice through Stripe."
+      when "reverse_ach_transfer" then "Requests a reversal of a deposited ACH through Column; it does not settle the returned funds."
       when "mark_invoice_paid" then "Closes the invoice (including on Stripe if linked) and records an out-of-band payment in HCB."
       end
     end
@@ -962,6 +983,12 @@ module AdminMcp
         return { "record" => "Eligible workspaces awaiting verification", "workspace_count" => ids.size, "workspace_ids" => ids }
       end
 
+      if action_name.in?(%w[create_event_group create_referral_program])
+        raise ArgumentError, "Name is required" unless parameters["name"].is_a?(String) && parameters["name"].present?
+
+        return { "record" => parameters.fetch("name") }
+      end
+
       facts = dashboard_state(action_name, target, parameters).merge("record_version" => target.updated_at&.iso8601(6))
       facts["source"] = target.is_a?(Event) ? target.name : target.try(:event)&.name
       facts["record"] = "#{target.class.name} ##{target.id}"
@@ -986,7 +1013,8 @@ module AdminMcp
         date = Date.iso8601(parameters.fetch("due_date"))
         raise ArgumentError, "Invoice due date must be in the future" unless date > Date.current
 
-        facts.merge!("recipient" => sponsor.name, "amount_cents" => positive_cents!(parameters), "sponsor_version" => sponsor.updated_at.iso8601(6))
+        facts.merge!("recipient" => sponsor.name, "amount_cents" => positive_cents!(parameters), "sponsor_version" => sponsor.updated_at.iso8601(6),
+                     "demo_adapter" => DemoProvider.for_action?(action_name, target, parameters:))
       when "update_event_settings"
         raise ArgumentError, "Supply at least one setting" if parameters.empty?
         if parameters.key?("plan") && Event::Plan.available_plans.none? { |plan| plan.name == parameters["plan"] }
@@ -1006,6 +1034,36 @@ module AdminMcp
       when "activate_event_application"
         raise ArgumentError, "Invalid risk level" unless Event.risk_levels.key?(parameters["risk_level"])
         raise ArgumentError, "Only an approved application with a signed contract can be activated" unless target.approved? && target.contract&.signed? && target.event.nil?
+
+        facts["demo_adapter"] = DemoProvider.for_action?(action_name, target)
+      when "update_wire", "update_wise_transfer"
+        raise ArgumentError, "Supply transfer remarks" if parameters.empty?
+        raise ArgumentError, "Transfer remarks must be text" unless parameters.values.all?(String)
+      when "update_disbursement_category"
+        disbursement_categories(target, parameters)
+      when "reverse_ach_transfer"
+        raise ArgumentError, "Only deposited standard ACH transfers can be reversed" unless target.may_reverse?
+        raise ArgumentError, "Select a valid reversal reason" unless AchTransfer::REVERSAL_REASONS.key?(parameters["reason"])
+        raise ArgumentError, "Description must be text" if parameters.key?("description") && !parameters["description"].is_a?(String)
+
+        facts["demo_adapter"] = DemoProvider.for_action?(action_name, target)
+      when "create_sponsor", "update_sponsor", "delete_sponsor"
+        if action_name == "delete_sponsor"
+          raise ArgumentError, "Delete sponsors with invoices on the HCB dashboard" if target.invoices.exists?
+        else
+          raise ArgumentError, "Supply sponsor details" if parameters.empty?
+          raise ArgumentError, "Sponsor details must be text" unless parameters.values.all?(String)
+        end
+        facts["demo_adapter"] = DemoProvider.for_action?(action_name, target, parameters:)
+      when "refund_invoice"
+        if !target.paid_v2? || target.stripe_charge_id.blank? || target.canonical_transactions.none?
+          raise ArgumentError, "Only a settled invoice with an unrefunded Stripe charge can be refunded"
+        end
+
+        amount = positive_cents!(parameters)
+        raise ArgumentError, "Refund exceeds the invoice total" if amount > target.total.to_i
+
+        facts.merge!("amount_cents" => amount, "invoice_total_cents" => target.total, "demo_adapter" => DemoProvider.for_action?(action_name, target))
       when "approve_wise_transfer"
         facts["amount_cents"] = target.quoted_usd_amount_cents
       when "reject_wise_transfer", "reject_paypal_transfer"
@@ -1051,8 +1109,21 @@ module AdminMcp
     def dashboard_state(action_name, target, parameters = {})
       case action_name
       when "bulk_verify_workspaces" then {}
+      when "create_event_group", "delete_event_group"
+        target ? { "name" => target.name, "organization_ids" => target.memberships.order(:event_id).pluck(:event_id), "deleted" => target.destroyed? } : {}
+      when "create_referral_program"
+        target ? { "name" => target.name, "redirect_to" => target.redirect_to } : {}
+      when "create_referral_link"
+        target.is_a?(Referral::Link) ? { "name" => target.name, "slug" => target.slug } : { "program_name" => target.name, "links_count" => target.links.count }
+      when "update_wire", "update_wise_transfer"
+        state = { "status" => target.aasm_state, "amount_cents" => target.amount_cents, "currency" => target.currency, "payment_for" => target.payment_for }
+        state["memo"] = target.memo if action_name == "update_wire"
+        state
+      when "update_disbursement_category"
+        { "status" => target.aasm_state, "source_category" => target.source_transaction_category&.slug, "destination_category" => target.destination_transaction_category&.slug }
       when "set_running_balance" then { "running_balance_enabled" => target.running_balance_enabled? }
       when "set_ach_speed" then { "status" => target.aasm_state, "same_day" => target.same_day? }
+      when "reverse_ach_transfer" then { "status" => target.aasm_state, "amount_cents" => target.amount, "reversed" => target.reversed? }
       when "set_workspace_immunity"
         { "immune_to_revocation" => target.immune_to_revocation?, "revocation_id" => target.revocation&.id, "revocation_status" => target.revocation&.aasm_state }
       when "assign_organizer_removal", "unassign_organizer_removal", "close_organizer_removal", "reopen_organizer_removal"
@@ -1064,6 +1135,10 @@ module AdminMcp
       when "assign_canonical_transaction"
         { "organization_id" => target.canonical_event_mapping&.event_id, "primary_ledger_id" => target.ledger_item&.primary_ledger&.id }
       when "create_invoice" then target.is_a?(Invoice) ? { "status" => target.status } : {}
+      when "create_sponsor", "update_sponsor", "delete_sponsor"
+        target.is_a?(Sponsor) ? { "name" => target.name, "invoices_count" => target.invoices.count, "deleted" => target.destroyed? } : {}
+      when "refund_invoice"
+        { "status" => target.aasm_state, "amount_cents" => target.total, "settled" => target.canonical_transactions.exists? }
       when "add_event_to_group", "remove_event_from_group"
         group = Event::Group.find(parameters.fetch("event_group_id"))
         { "group" => group.name, "group_member" => group.memberships.exists?(event: target) }
@@ -1106,6 +1181,47 @@ module AdminMcp
     def perform_dashboard!(action_name, target, parameters, actor, user_session:)
       column_key = Credentials.fetch(:COLUMN, ColumnService::ENVIRONMENT, :API_KEY)
       case action_name
+      when "create_event_group"
+        return [actor.event_groups.create!(name: parameters.fetch("name"))]
+      when "delete_event_group" then target.destroy!
+      when "create_referral_program", "create_referral_link"
+        record = referral_record(action_name, target, parameters, actor)
+        record.save!
+        return [record]
+      when "update_wire", "update_wise_transfer" then target.update!(parameters)
+      when "update_disbursement_category" then target.update!(disbursement_categories(target, parameters))
+      when "reverse_ach_transfer"
+        reason = parameters.fetch("reason")
+        if DemoProvider.for_action?(action_name, target)
+          DemoProvider.reverse_ach!(target, reason:, actor:)
+          return [target, nil, DemoProvider::SYNC]
+        end
+        raise ArgumentError, "Column credentials are required to reverse this ACH" unless provider_available?(column_key)
+
+        target.reverse!(reason, description: parameters["description"], processed_by: actor)
+      when "create_sponsor", "update_sponsor", "delete_sponsor"
+        demo = DemoProvider.for_action?(action_name, target, parameters:)
+        raise ArgumentError, "Stripe credentials are required to change this sponsor" unless demo || provider_available?(Stripe.api_key)
+
+        sponsor = action_name == "create_sponsor" ? Sponsor.new(event: target) : target
+        sponsor.skip_stripe_sync = demo
+        if action_name == "delete_sponsor"
+          sponsor.destroy!
+        else
+          sponsor.update!(parameters)
+        end
+        return [sponsor, nil, (DemoProvider::SYNC if demo)]
+      when "refund_invoice"
+        amount = positive_cents!(parameters)
+        if DemoProvider.for_action?(action_name, target)
+          target.canonical_pending_transactions.update_all(fronted: false)
+          target.mark_refunded!(actor, amount)
+          return [target, nil, DemoProvider::SYNC]
+        end
+        raise ArgumentError, "Stripe credentials are required to refund this invoice" unless provider_available?(Stripe.api_key)
+
+        InvoiceService::Refund.new(invoice_id: target.id, amount:, refunded_by: actor).run
+        target.reload
       when "approve_organization" then target.mark_approved!
       when "set_ach_speed" then target.update!(same_day: parameters.fetch("same_day"))
       when "reject_organization" then EventService::Reject.new(target).run
@@ -1138,7 +1254,7 @@ module AdminMcp
         amount = positive_cents!(parameters)
         due_date = Date.iso8601(parameters.fetch("due_date")).in_time_zone
         item_description = parameters.fetch("item_description")
-        if DemoProvider.for_action?(action_name, target)
+        if DemoProvider.for_action?(action_name, target, parameters:)
           invoice = sponsor.invoices.create!(creator: actor, due_date:, item_description:, item_amount: amount, status: :open)
           return [invoice, nil, DemoProvider::SYNC]
         end
@@ -1197,7 +1313,10 @@ module AdminMcp
       when "archive_invoice" then target.update!(archived_at: Time.current, archived_by: actor)
       when "unarchive_invoice" then target.update!(archived_at: nil, archived_by: nil)
       when "void_contract" then target.mark_voided!
-      when "activate_event_application" then target.activate_event!(risk_level: parameters.fetch("risk_level"), point_of_contact: actor)
+      when "activate_event_application"
+        demo = DemoProvider.for_action?(action_name, target)
+        target.activate_event!(risk_level: parameters.fetch("risk_level"), point_of_contact: actor, sync_external: !demo)
+        return [target, nil, DemoProvider::SYNC] if demo
       when "cancel_recurring_donation"
         raise ArgumentError, "Recurring donation is already canceled" if target.canceled?
 
@@ -1301,6 +1420,26 @@ module AdminMcp
 
       workspaces.each(&:mark_verified!)
       [nil, nil, DemoProvider::SYNC.merge(verified_workspace_ids: ids)]
+    end
+
+    def referral_record(action_name, target, parameters, actor)
+      if action_name == "create_referral_program"
+        Referral::Program.new(name: parameters.fetch("name"), redirect_to: parameters["redirect_to"].presence, creator: actor)
+      else
+        target.links.build(name: parameters.fetch("name"), slug: parameters["slug"].presence, creator: actor)
+      end
+    end
+
+    def disbursement_categories(target, parameters)
+      if target.repayment_split_id? || Repayment.repaying_transfers.exists?(target.id)
+        raise ArgumentError, "Set categories for linked repayments on the HCB dashboard"
+      end
+      raise ArgumentError, "Supply at least one transaction category" if parameters.empty?
+      raise ArgumentError, "Categories must be slugs or null" unless parameters.values.all? { |value| value.nil? || value.is_a?(String) }
+
+      parameters.to_h do |field, slug|
+        [field.delete_suffix("_slug"), (TransactionCategory.find_or_initialize_by(slug:) if slug.present?)]
+      end
     end
 
     def perform_column_dashboard!(action_name, target, actor, key)

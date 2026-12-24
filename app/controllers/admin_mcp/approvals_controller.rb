@@ -18,7 +18,7 @@ module AdminMcp
                           end
         funding_step = ActionBatch.funding_step(items, item)&.position&.next if item.action_name == "create_organization" && requested["unfreeze"]
         { item:, live: live_state(target, action_name: item.action_name), requested:, current_summary:, funding_step:,
-          action_state: review_state(item, target, requested), demo: @batch.pending? && DemoProvider.for_action?(item.action_name, target),
+          action_state: review_state(item, target, requested), demo: @batch.pending? && DemoProvider.for_action?(item.action_name, target, parameters: requested),
           organizations: live_organizations(item, target, requested, references)
 }
       rescue Authz::NotAuthorized, ActiveRecord::RecordNotFound, ArgumentError, KeyError
@@ -131,6 +131,12 @@ module AdminMcp
         }
       when StripeCard
         { record_type: "stripe_card", id: target.id, url: stripe_card_path(target), status: target.stripe_status }
+      when Event::Group
+        { record_type: "event_group", id: target.id, url: admin_event_groups_path, name: target.name }
+      when Referral::Program
+        { record_type: "referral_program", id: target.id, url: referral_programs_admin_index_path, name: target.name }
+      when Sponsor
+        { record_type: "sponsor", id: target.id, url: sponsor_path(target), name: target.name }
       when OrganizerPositionInvite
         { record_type: "organizer_position_invite", id: target.id, url: event_team_path(target.event), status: ActionRegistry.invitation_pending?(target) ? "pending" : "not pending" }
       when Ledger::Item
@@ -165,6 +171,8 @@ module AdminMcp
       when RecurringDonation then context.authz.allowed_to?(:cancel_for_donor?, target) && Records.readable?(target.event, context:)
       when IncreaseCheck then context.authz.allowed_to?(:view_processing_tools?, target)
       when WiseTransfer, PaypalTransfer then Records.readable?(target, context:)
+      when Event::Group then context.staff_write?
+      when Referral::Program then context.staff_read?
       else context.authz.allowed_to?(:show?, target)
       end
     end
@@ -174,7 +182,7 @@ module AdminMcp
                when "create_disbursement"
                  destination = Event.find(requested["destination_event_id"] || requested["event_id"]) unless references.key?("destination_event_id") || references.key?("event_id")
                  { "Source organization" => target, "Destination organization" => destination }
-               when "approve_disbursement", "cancel_disbursement"
+               when "approve_disbursement", "cancel_disbursement", "update_disbursement_category"
                  { "Source organization" => target&.source_event, "Destination organization" => target&.event }
                when "approve_ach_transfer", "reject_ach_transfer", "send_wire", "reject_wire", "approve_workspace",
                     "submit_check_deposit", "reject_check_deposit", "remove_user_from_organization"

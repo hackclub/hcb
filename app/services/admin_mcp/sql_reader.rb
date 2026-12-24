@@ -72,30 +72,20 @@ module AdminMcp
       json_typeof jsonb_typeof json_array_length jsonb_array_length jsonb_exists jsonb_exists_any jsonb_exists_all
       jsonb_path_exists jsonb_path_exists_tz jsonb_path_match jsonb_path_match_tz
     ].freeze
-    REPORTING_FUNCTIONS = (%w[
-      abs array_agg avg btrim concat count date_part date_trunc extract greatest json_agg jsonb_agg
-      least left lower ltrim max min now nullif replace right round rtrim string_agg substring sum upper
-      first_value last_value nth_value row_number rank dense_rank percent_rank cume_dist ntile lag lead
-      bool_and bool_or every bit_and bit_or bit_xor stddev stddev_pop stddev_samp var_pop var_samp variance
-      corr covar_pop covar_samp mode percentile_cont percentile_disc
-      concat_ws split_part length char_length character_length octet_length bit_length trim translate reverse
-      lpad rpad repeat strpos position initcap regexp_match regexp_matches regexp_replace regexp_substr
-      regexp_count regexp_instr regexp_split_to_array to_char to_number to_date to_timestamp
-      ceil ceiling floor mod trunc power sqrt exp ln log sign width_bucket pi
-      age make_date make_time make_timestamp make_timestamptz make_interval date_bin timezone
-      array_length array_lower array_upper cardinality array_append array_prepend array_cat array_position
-      array_positions array_remove array_replace array_to_string string_to_array
-      json_build_array jsonb_build_array json_build_object jsonb_build_object json_object_agg jsonb_object_agg
-      json_extract_path json_extract_path_text jsonb_extract_path jsonb_extract_path_text
-      jsonb_path_query_first jsonb_path_query_first_tz jsonb_path_query_array jsonb_path_query_array_tz
-      json_strip_nulls jsonb_strip_nulls jsonb_pretty to_json to_jsonb
-      format md5 starts_with overlay quote_literal row_to_json like_escape similar_to_escape xmlagg
-    ] + JSON_INSPECTION_FUNCTIONS + TABLE_FUNCTIONS.keys).freeze
+    BLOCKED_BUILTIN_FAMILIES = /\A(?:pg_|lo_|dblink|txid_|inet_|file_|brin|gin_|gist_|binary_upgrade_|to_reg|reg(?:class|collation|namespace|oper|proc|role|type)|has_.*_privilege\z|.*_description\z|.*_to_xml(?:schema|_and_xmlschema)?\z|.*_handler\z|ri_fkey_)/i
+    BLOCKED_BUILTINS = %w[
+      amvalidate current_catalog current_database current_query current_role current_schema current_schemas current_setting
+      current_user currtid2 currval getdatabaseencoding getpgusername lastval loread lowrite nextval
+      row_security_active session_user set_config setseed setval ts_stat user version
+    ].freeze
+    BLOCKED_SQL_VALUES = %i[
+      SVFOP_CURRENT_CATALOG SVFOP_CURRENT_ROLE SVFOP_CURRENT_SCHEMA SVFOP_CURRENT_USER SVFOP_SESSION_USER SVFOP_USER
+    ].freeze
     NON_CONTENT_FUNCTIONS = (%w[
       abs avg count date_part date_trunc extract now round sum row_number rank dense_rank percent_rank cume_dist ntile
       bool_and bool_or every length char_length character_length octet_length bit_length strpos position
       array_length array_lower array_upper cardinality array_position array_positions regexp_count regexp_instr
-      md5 starts_with
+      md5 overlaps starts_with
     ] + JSON_INSPECTION_FUNCTIONS).freeze
     PREDICATE_OPERATORS = %w[= <> != < <= > >= ~~ !~~ ~~* !~~* ~ !~ ~* !~* @> <@ ? ?| ?& @? @@ &&].freeze
     HISTORY_FIELDS = {
@@ -103,7 +93,6 @@ module AdminMcp
       "transparent" => "boolean", "demo_mode" => "boolean", "aasm_state" => "string",
       "status" => "string", "name" => "string", "description" => "string",
     }.freeze
-    SAFE_TYPES = %w[bool bpchar date float4 float8 int2 int4 int8 interval json jsonb jsonpath numeric text time timestamp timestamptz timetz uuid varchar].freeze
 
     module_function
 
@@ -151,6 +140,14 @@ module AdminMcp
     def select_columns(select, ctes, outer_scopes)
       if select.with_clause
         ctes = ctes.dup
+        if select.with_clause.recursive
+          select.with_clause.ctes.each do |entry|
+            cte = entry.common_table_expr
+            body = cte.ctequery.select_stmt
+            ctes[cte.ctename] = alias_columns(select_columns(body.larg || body, ctes, outer_scopes), cte.aliascolnames)
+                                .map { |name, _| [name, true] }
+          end
+        end
         select.with_clause.ctes.each do |entry|
           cte = entry.common_table_expr
           ctes[cte.ctename] = alias_columns(select_columns(cte.ctequery.select_stmt, ctes, outer_scopes), cte.aliascolnames)
@@ -207,18 +204,22 @@ module AdminMcp
       when :range_function
         table = source.range_function
         columns = table.functions.flat_map do |entry|
-          function = entry.list.items.first.func_call
-          name = builtin_name(function.funcname)
-          untrusted = untrusted_expression?(function, ctes, scopes)
-          TABLE_FUNCTIONS.fetch(name).map { |column| [column, untrusted] }
+          function, definitions = entry.list.items.to_a
+          name = expression_name(function)
+          explicit = definitions.list&.items || table.coldeflist
+          names = explicit.map { |column| column.column_def.colname }
+          names = TABLE_FUNCTIONS.fetch(name, [name]) if names.empty?
+          names.map { |column| [column, untrusted_expression?(function, ctes, scopes)] }
         end
         if table.alias && columns.size == 1 && !table.is_rowsfrom && columns.first.first != "value"
           columns.first[0] = table.alias.aliasname
         end
         columns << ["ordinality", false] if table.ordinality
         columns = alias_columns(columns, table.alias.colnames) if table.alias
-        name = table.alias&.aliasname || builtin_name(table.functions.first.list.items.first.func_call.funcname)
-        { columns:, relations: { name => columns } }
+        name = table.alias&.aliasname || expression_name(table.functions.first.list.items.first)
+        { columns:, relations: (name ? { name => columns } : {}) }
+      when :range_table_sample
+        from_columns(source.range_table_sample.relation, ctes, scopes)
       when :join_expr
         join = source.join_expr
         left = from_columns(join.larg, ctes, scopes)
@@ -309,10 +310,10 @@ module AdminMcp
 
         case node
         when PgQuery::SelectStmt
-          raise ArgumentError if node.into_clause || node.locking_clause.any? || node.with_clause&.recursive
+          raise ArgumentError if node.into_clause || node.locking_clause.any?
 
           if node.with_clause
-            ctes[location] = node.with_clause.ctes.map { |entry| entry.common_table_expr.ctename }
+            ctes[location] = [node.with_clause.recursive, node.with_clause.ctes.map { |entry| entry.common_table_expr.ctename }]
           end
         when PgQuery::CommonTableExpr
           raise ArgumentError unless node.ctequery.select_stmt
@@ -330,23 +331,22 @@ module AdminMcp
 
           tables << node.relname
         when PgQuery::FuncCall
-          raise ArgumentError unless REPORTING_FUNCTIONS.include?(builtin_name(node.funcname))
-        when PgQuery::RangeFunction
-          raise ArgumentError if node.coldeflist.any? || node.functions.empty?
-
-          node.functions.each do |entry|
-            function, column_definitions = entry.list&.items&.to_a
-            raise ArgumentError unless function&.func_call && column_definitions&.node.nil? &&
-                                       TABLE_FUNCTIONS.key?(builtin_name(function.func_call.funcname))
-          end
+          name = builtin_name(node.funcname)
+          raise ArgumentError if blocked_builtin?(name) || (name == "ts_rewrite" && node.args.size != 3)
         when PgQuery::TypeName
-          raise ArgumentError if node.setof || node.pct_type || !SAFE_TYPES.include?(builtin_name(node.names))
+          raise ArgumentError if node.setof || node.pct_type || blocked_builtin?(builtin_name(node.names))
+        when PgQuery::SQLValueFunction
+          raise ArgumentError if BLOCKED_SQL_VALUES.include?(node.op)
+        when PgQuery::ColumnRef
+          raise ArgumentError if node.fields.size > 1 && blocked_field_call?(node.fields.last)
+        when PgQuery::A_Indirection
+          raise ArgumentError if node.indirection.any? { |field| blocked_field_call?(field) }
         when PgQuery::A_Expr
           validate_operator!(node.name)
         when PgQuery::SortBy
           validate_operator!(node.use_op)
         when PgQuery::RangeTableSample
-          raise ArgumentError
+          raise ArgumentError unless builtin_name(node.method)
         else
           raise ArgumentError if node.class.name.end_with?("Stmt") && !node.is_a?(PgQuery::RawStmt)
         end
@@ -355,11 +355,11 @@ module AdminMcp
     end
 
     def visible_cte?(name, location, ctes)
-      ctes.any? do |scope, names|
+      ctes.any? do |scope, (recursive, names)|
         next false unless location.take(scope.size) == scope
 
         section, field, index = location.drop(scope.size)
-        visible = section == :with_clause && field == :ctes ? names.take(index) : names
+        visible = !recursive && section == :with_clause && field == :ctes ? names.take(index) : names
         visible.include?(name)
       end
     end
@@ -367,6 +367,15 @@ module AdminMcp
     def builtin_name(nodes)
       names = nodes.map { |node| node.string&.sval }
       names.last if names.size == 1 || (names.size == 2 && names.first == "pg_catalog")
+    end
+
+    def blocked_builtin?(name)
+      name.blank? || name.match?(BLOCKED_BUILTIN_FAMILIES) || BLOCKED_BUILTINS.include?(name)
+    end
+
+    def blocked_field_call?(field)
+      name = field.string&.sval
+      name && blocked_builtin?(name) && TABLES.values.none? { |columns| columns.include?(name) }
     end
 
     def validate_operator!(nodes)

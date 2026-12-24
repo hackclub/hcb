@@ -5,12 +5,16 @@ module AdminMcp
     SOURCE_SLUG = "admin-mcp-demo-supply-lab"
     DEMO_OWNER = "admin-mcp-demo@example.com"
     FIXTURE_LABEL = "Admin MCP Demo"
+    ACTIVATION_APPLICATION = "#{FIXTURE_LABEL} activation applicant".freeze
+    INVOICE_SPONSOR = "admin-mcp-demo-sponsor"
+    REVERSAL_ACH = "#{FIXTURE_LABEL} reversal ACH".freeze
+    INVOICE_REFUND_CHARGE = "ch_admin_mcp_demo_invoice_refund"
     DEMO_RECIPIENT = "payments@example.com"
     SYNC = { "provider_mode" => "demo_adapter", "provider_sync" => "skipped_placeholder_credentials" }.freeze
 
     module_function
 
-    def for_action?(name, target)
+    def for_action?(name, target, parameters: {})
       case name
       when "freeze_card_grant", "unfreeze_card_grant", "cancel_card_grant"
         card = target&.stripe_card
@@ -18,7 +22,20 @@ module AdminMcp
       when "activate_card_grant", "lock_card", "unlock_card", "cancel_card", "refund_donation"
         eligible?(target, Stripe.api_key)
       when "create_invoice"
-        target&.slug == SOURCE_SLUG && placeholder?(Stripe.api_key) && local_environment?
+        local_environment? && placeholder?(Stripe.api_key) && target&.slug == SOURCE_SLUG &&
+          target.sponsors.exists?(id: parameters["sponsor_id"], slug: INVOICE_SPONSOR, stripe_customer_id: nil)
+      when "activate_event_application"
+        local_environment? && placeholder?(Credentials.fetch(:DOCUSEAL)) &&
+          target&.name == ACTIVATION_APPLICATION && target.user.email == DEMO_OWNER &&
+          target.contract&.signed? && target.contract.external_id.nil?
+      when "refund_invoice"
+        eligible?(target, Stripe.api_key)
+      when "create_sponsor", "update_sponsor", "delete_sponsor"
+        event = target.is_a?(Event) ? target : target&.event
+        current = target.is_a?(Sponsor) ? target : Sponsor.new(event:)
+        local_environment? && placeholder?(Stripe.api_key) && event&.slug == SOURCE_SLUG &&
+          current.stripe_customer_id.nil? && (current.new_record? || synthetic_sponsor?(current.attributes)) &&
+          synthetic_sponsor?(current.attributes.merge(parameters))
       when "cancel_recurring_donation"
         eligible?(target, Stripe.api_key)
       when "approve_workspace", "verify_workspace"
@@ -28,6 +45,10 @@ module AdminMcp
       when "send_wire", "submit_check_deposit", "approve_check", "stop_check_payment", "send_real_time_ach",
            "retry_reimbursement_payout", "reverse_reimbursement_payout", "send_wise_transfer", "send_paypal_transfer"
         eligible?(target, Credentials.fetch(:COLUMN, ColumnService::ENVIRONMENT, :API_KEY))
+      when "reverse_ach_transfer"
+        local_environment? && placeholder?(Credentials.fetch(:COLUMN, ColumnService::ENVIRONMENT, :API_KEY)) &&
+          target&.event&.slug == SOURCE_SLUG && target.payment_for == REVERSAL_ACH && target.recipient_email == DEMO_RECIPIENT &&
+          target.column_id == "acht_adminmcpdemoreversal" && target.may_reverse?
       else false
       end
     end
@@ -66,6 +87,8 @@ module AdminMcp
         target.stripe_payment_intent_id == "pi_admin_mcp_demo"
       when RecurringDonation
         target.stripe_subscription_id == "sub_admin_mcp_demo"
+      when Invoice
+        target.stripe_charge_id == INVOICE_REFUND_CHARGE && target.sponsor.slug == INVOICE_SPONSOR
       when GSuite
         target.domain.in?(%w[admin-mcp-demo.example.org admin-mcp-demo-verify.example.org]) && target.remote_org_unit_id.nil?
       when CheckDeposit
@@ -76,6 +99,11 @@ module AdminMcp
 
     def placeholder?(key)
       key.blank? || key.match?(/fake|placeholder|\.\.\./i)
+    end
+
+    def synthetic_sponsor?(attributes)
+      attributes["name"].to_s.start_with?("#{FIXTURE_LABEL} ") &&
+        attributes["contact_email"].to_s.match?(/\A[a-z0-9.+_-]+@example\.com\z/i)
     end
 
     def local_environment?
@@ -139,6 +167,11 @@ module AdminMcp
       holding.mark_reversed!
       holding.canonical_pending_transaction.decline!
       report.mark_reversed!(reversed_by: actor)
+    end
+
+    def reverse_ach!(transfer, reason:, actor:)
+      transfer.update!(reversal_column_id: "acht_adminmcpdemoreversed#{transfer.id}")
+      transfer.create_activity(key: "ach_transfer.reversed", owner: actor, parameters: { reason: })
     end
 
     def refund!(donation, amount:, actor:)

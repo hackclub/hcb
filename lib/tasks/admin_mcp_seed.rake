@@ -139,14 +139,30 @@ namespace :admin_mcp do
         end
       end
 
+      activation = Event::Application.find_by(user: owner, name: AdminMcp::DemoProvider::ACTIVATION_APPLICATION)
+      unless activation
+        application_id = Event::Application.insert_all!([{
+          user_id: owner.id, name: AdminMcp::DemoProvider::ACTIVATION_APPLICATION, description: "Synthetic application for local activation.",
+          address_country: "US", aasm_state: "approved", submitted_at: now, approved_at: now,
+        }]).rows.sole.sole
+        contract_id = Contract::FiscalSponsorship.insert_all!([{
+          contractable_id: application_id, contractable_type: "Event::Application", aasm_state: "signed", include_videos: false,
+        }]).rows.sole.sole
+        Contract::Party.insert_all!([
+          { contract_id:, user_id: owner.id, role: "signee", aasm_state: "signed", signed_at: now },
+          { contract_id:, user_id: contact.id, role: "hcb", aasm_state: "signed", signed_at: now },
+        ])
+      end
+
       scheduled_memo = "#{prefix} scheduled vendor bill"
       unless AchTransfer.exists?(event_id: source.id, payment_for: scheduled_memo)
         AchTransfer.create!(event: source, creator: owner, recipient_name: "Example Workshop Vendor", recipient_email: "vendor@example.com",
                             payment_for: scheduled_memo, amount: 5_000, scheduled_on: 30.days.from_now.to_date,
                             bank_name: "Synthetic Bank", routing_number: "000000000", account_number: "000000000")
       end
-      sponsor_id = Sponsor.find_by(slug: "admin-mcp-demo-sponsor")&.id ||
-                   Sponsor.insert_all!([{ name: "#{prefix} Sponsor", event_id: source.id, slug: "admin-mcp-demo-sponsor", contact_email: "sponsor@example.com" }]).rows.sole.sole
+      sponsor_slug = AdminMcp::DemoProvider::INVOICE_SPONSOR
+      sponsor_id = Sponsor.find_by(slug: sponsor_slug)&.id ||
+                   Sponsor.insert_all!([{ name: "#{prefix} Sponsor", event_id: source.id, slug: sponsor_slug, contact_email: "sponsor@example.com" }]).rows.sole.sole
       unless RecurringDonation.exists?(stripe_subscription_id: "sub_admin_mcp_demo")
         RecurringDonation.insert_all!([{
           event_id: source.id, name: "#{prefix} recurring donor", email: "recurring@example.com",
@@ -161,6 +177,18 @@ namespace :admin_mcp do
           sponsor_id:, creator_id: owner.id, item_description:, memo: "Community workshop season", due_date: now + 30.days,
           item_amount: 75_000, subtotal: 75_000, total: 75_000, aasm_state: "open_v2", status: "open",
         }])
+      end
+      refund_charge = AdminMcp::DemoProvider::INVOICE_REFUND_CHARGE
+      unless Invoice.exists?(stripe_charge_id: refund_charge)
+        refund_invoice_id = Invoice.insert_all!([{
+          sponsor_id:, creator_id: owner.id, item_description: "#{prefix} settled invoice", due_date: now + 30.days,
+          item_amount: 7_500, subtotal: 7_500, total: 7_500, aasm_state: "paid_v2", status: "paid", stripe_charge_id: refund_charge,
+        }]).rows.sole.sole
+        invoice = Invoice.find(refund_invoice_id)
+        transaction_id = CanonicalTransaction.insert_all!([{
+          hcb_code: invoice.hcb_code, memo: "#{prefix} invoice settlement", date: now.to_date, amount_cents: invoice.total,
+        }]).rows.sole.sole
+        CanonicalEventMapping.insert_all!([{ canonical_transaction_id: transaction_id, event_id: source.id }])
       end
 
       grant_purpose = "#{prefix} equipment card"
@@ -241,6 +269,11 @@ namespace :admin_mcp do
       AchTransfer.find_or_create_by!(event: source, payment_for: "#{prefix} realtime ACH") do |ach|
         ach.assign_attributes(creator: contact, amount: 1400, recipient_name: recipient.name, recipient_email:,
                               account_number: "000000000", routing_number: "000000000", bank_name: "Example Bank")
+      end
+      AchTransfer.find_or_create_by!(event: source, payment_for: AdminMcp::DemoProvider::REVERSAL_ACH) do |ach|
+        ach.assign_attributes(creator: contact, amount: 1800, recipient_name: recipient.name, recipient_email:,
+                              account_number: "000000000", routing_number: "000000000", bank_name: "Example Bank",
+                              aasm_state: "deposited", column_id: "acht_adminmcpdemoreversal")
       end
 
       payment_attributes = { event_id: source.id, user_id: contact.id, amount_cents: 2200, recipient_name: recipient.name, recipient_email: }

@@ -652,7 +652,7 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     SQL
     expect(sample).to include("rows" => [["aasm_state", "approved", 1, true]], "_untrusted_content_columns" => %w[key new_state])
     expect(tool("query_sql", sql: "SELECT * FROM public.jsonb_each('{}'::jsonb)")).to include("isError" => true)
-    expect(tool("query_sql", sql: "SELECT * FROM jsonb_to_record('{}'::jsonb) AS data(value text)")).to include("isError" => true)
+    expect(run_tool("query_sql", sql: "SELECT * FROM jsonb_to_record('{}'::jsonb) AS data(value text)")).to include("rows" => [[nil]])
   end
 
   it "merges content labels by output position for each allowed set operation" do
@@ -771,6 +771,26 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     end
   end
 
+  it "supports recursive queries, full-text search, range predicates and built-in reporting types" do
+    sql = <<~SQL
+      WITH RECURSIVE series(n) AS (
+        VALUES (1) UNION ALL SELECT n + 1 FROM series WHERE n < 3
+      )
+      SELECT sum(n) AS total,
+             to_tsvector('simple', 'workshop supplies') @@ to_tsquery('simple', 'workshop') AS matches,
+             (date '2026-05-01', date '2026-05-03') OVERLAPS (date '2026-05-02', date '2026-05-04') AS overlaps,
+             lower('[1,4)'::int4range) AS range_start
+      FROM series
+    SQL
+    expect(run_tool("query_sql", sql:)).to include("rows" => [[6, true, true, 1]])
+    expect(run_tool("query_sql", sql: "WITH RECURSIVE a(label) AS (SELECT name FROM events UNION ALL SELECT label FROM a WHERE false) SELECT label::varchar(200) FROM a").fetch("_untrusted_content_columns")).to include("label")
+  end
+
+  it "tracks content in previously unlisted table functions with declared output columns" do
+    sql = "SELECT j.org FROM events AS e CROSS JOIN LATERAL json_to_record(json_build_object('org', e.name)) AS j(org text)"
+    expect(run_tool("query_sql", sql:)).to include("columns" => ["org"], "_untrusted_content_columns" => ["org"])
+  end
+
   it "rejects writes, credential relations, sensitive columns, and non-reporting SQL" do
     [
       "DELETE FROM events", "UPDATE users SET access_level = 2", "SELECT 1; SELECT 2",
@@ -786,6 +806,9 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
       "WITH sample AS (SELECT id FROM pg_class), pg_class AS (SELECT 1 AS id) SELECT id FROM sample",
       "SELECT pg_catalog.current_setting('search_path')", "SELECT set_config('statement_timeout', '0', true)",
       "SELECT query_to_xml('SELECT * FROM users', true, false, '')", "SELECT 0::regclass",
+      "SELECT nextval('events_id_seq')", "SELECT CURRENT_USER", "SELECT ts_stat('SELECT NULL::tsvector')",
+      "SELECT table_to_xml('events', true, false, '')", "SELECT ts_rewrite('workshop'::tsquery, 'SELECT 1')",
+      "WITH RECURSIVE q(n) AS (SELECT n FROM pg_catalog.pg_class) SELECT n FROM q",
     ].each do |sql|
       expect(tool("query_sql", sql:)).to include("isError" => true), sql
     end

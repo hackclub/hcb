@@ -120,6 +120,8 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
 
     invoice = approve_dashboard_action("create_invoice", source, sponsor_id:, amount_cents: 1200, item_description: "Workshop supplies", due_date: Date.tomorrow.iso8601)
     expect(Invoice.find(invoice.fetch("id"))).to have_attributes(item_amount: 1200, status: "open")
+    other_sponsor_id = Sponsor.insert_all!([{ event_id: source.id, name: "Regular Sponsor", contact_email: "regular@example.com", slug: "regular-sponsor" }]).rows.sole.sole
+    expect(AdminMcp::DemoProvider.for_action?("create_invoice", source, parameters: { "sponsor_id" => other_sponsor_id })).to be(false)
     verification = approve_dashboard_action("bulk_verify_workspaces", nil)
     expect(connection.audit_logs.find(verification.fetch("audit_log_id")).after_state).to include("verified_workspace_ids" => [workspace.id])
     expect(workspace.reload).to be_verified
@@ -130,6 +132,108 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
 
   def demo_source
     create(:event, :with_positive_balance, slug: "admin-mcp-demo-supply-lab")
+  end
+
+  it "creates, updates and deletes a synthetic sponsor and refunds a settled synthetic invoice without Stripe" do
+    source = demo_source
+    sign_in(user)
+    expect(StripeService::Customer).not_to receive(:create)
+    expect(StripeService::Customer).not_to receive(:retrieve)
+    expect(StripeService::Refund).not_to receive(:create)
+    fields = { name: "Admin MCP Demo New Sponsor", contact_email: "new-sponsor@example.com", address_line1: "123 Example Avenue",
+               address_city: "San Francisco", address_state: "CA", address_postal_code: "94105", address_country: "US"
+}
+    sponsor = Sponsor.find(approve_dashboard_action("create_sponsor", source, **fields).fetch("id"))
+    approve_dashboard_action("update_sponsor", sponsor, name: "Admin MCP Demo Updated Sponsor")
+    expect(sponsor.reload.name).to eq("Admin MCP Demo Updated Sponsor")
+    approve_dashboard_action("delete_sponsor", sponsor)
+    expect(Sponsor.exists?(sponsor.id)).to be(false)
+
+    sponsor_id = Sponsor.insert_all!([{ event_id: source.id, name: "Admin MCP Demo Sponsor", contact_email: "sponsor@example.com",
+                                        slug: AdminMcp::DemoProvider::INVOICE_SPONSOR
+}]).rows.sole.sole
+    invoice_id = Invoice.insert_all!([{
+                                       sponsor_id:, creator_id: user.id, item_description: "Workshop invoice", due_date: Date.tomorrow, item_amount: 5000, total: 5000,
+      aasm_state: "paid_v2", status: "paid", stripe_charge_id: AdminMcp::DemoProvider::INVOICE_REFUND_CHARGE,
+                                     }]).rows.sole.sole
+    invoice = Invoice.find(invoice_id)
+    CanonicalTransaction.insert_all!([{ hcb_code: invoice.hcb_code, memo: "Workshop settlement", date: Date.current, amount_cents: 5000 }])
+    expect(approve_dashboard_action("refund_invoice", invoice, amount_cents: 2000)).to include("provider_mode" => "demo_adapter")
+    expect(invoice.reload).to be_refunded_v2
+  end
+
+  it "activates a seeded signed application without DocuSeal, Airtable, or an activation email" do
+    owner = create(:user, email: AdminMcp::DemoProvider::DEMO_OWNER, verified: true)
+    application = create(:event_application, user: owner, name: AdminMcp::DemoProvider::ACTIVATION_APPLICATION, aasm_state: "approved",
+                                             description: "Synthetic application for local activation.", address_country: "US")
+    contract_id = Contract::FiscalSponsorship.insert_all!([{
+                                                            contractable_type: "Event::Application", contractable_id: application.id, aasm_state: "signed", include_videos: false,
+                                                          }]).rows.sole.sole
+    Contract::Party.insert_all!([
+                                  { contract_id:, user_id: owner.id, role: "signee", aasm_state: "signed", signed_at: Time.current },
+                                  { contract_id:, user_id: user.id, role: "hcb", aasm_state: "signed", signed_at: Time.current },
+                                ])
+    sign_in(user)
+    expect(Faraday).not_to receive(:get)
+    expect(ApplicationsTable).not_to receive(:all)
+
+    expect do
+      expect(approve_dashboard_action("activate_event_application", application, risk_level: "zero")).to include("provider_mode" => "demo_adapter")
+    end.not_to have_enqueued_mail(Event::ApplicationMailer, :activated)
+    organization = application.reload.event
+    expect(organization.point_of_contact).to eq(user)
+    expect(organization.organizer_positions.find_by!(user: owner)).to have_attributes(role: "manager", fiscal_sponsorship_contract_id: contract_id)
+  end
+
+  it "creates and deletes event groups and creates a referral program and link after approval" do
+    sign_in(user)
+    group = Event::Group.find(approve_dashboard_action("create_event_group", nil, name: "Staff workshop cohort").fetch("id"))
+    group.memberships.create!(event:)
+    approve_dashboard_action("delete_event_group", group)
+    expect(Event::Group.exists?(group.id)).to be(false)
+    expect(event.reload).to be_persisted
+    program = Referral::Program.find(approve_dashboard_action("create_referral_program", nil, name: "Workshop signups", redirect_to: "https://example.org/workshop").fetch("id"))
+    approve_dashboard_action("create_referral_link", program, name: "Workshop link", slug: "workshop-signup")
+    expect(program.links.sole).to have_attributes(name: "Workshop link", slug: "workshop-signup")
+  end
+
+  it "edits wire and Wise remarks and assigns ordinary disbursement categories after approval" do
+    allow(ColumnService).to receive(:get).with("/institutions/DEUTDEDB").and_return({ "country_code" => "DE" })
+    wire = create(:wire, :pending, event:)
+    wise = WiseTransfer.find(WiseTransfer.insert_all!([{
+                                                        event_id: event.id, ledger_id: event.ledger.id, user_id: user.id, recipient_name: "Vendor", recipient_email: "vendor@example.com",
+      currency: "GBP", amount_cents: 2_000, quoted_usd_amount_cents: 2_500, recipient_country: "GB", payment_for: "Supplies", aasm_state: "pending",
+                                                      }]).rows.sole.sole)
+    disbursement = create(:disbursement, source_event: event, event: create(:event))
+    sign_in(user)
+
+    tool("request_actions", actions: [{ action_name: "update_wire", target_type: "Wire", target_id: wire.id, parameters: {} }],
+                            idempotency_key: "empty-wire-edit", reason: "Review empty edit")
+    expect(response.parsed_body.dig("result", "isError")).to be(true)
+    approve_dashboard_action("update_wire", wire, memo: "Corrected wire memo")
+    approve_dashboard_action("update_wise_transfer", wise, payment_for: "Corrected Wise purpose")
+    approve_dashboard_action("update_disbursement_category", disbursement, source_transaction_category_slug: "rent", destination_transaction_category_slug: "venue")
+    expect(wire.reload.memo).to eq("Corrected wire memo")
+    expect(wise.reload.payment_for).to eq("Corrected Wise purpose")
+    expect(disbursement.reload.source_transaction_category.slug).to eq("rent")
+    expect(disbursement.destination_transaction_category.slug).to eq("venue")
+  end
+
+  it "records a demo ACH reversal without sending it to Column" do
+    ach = create(:ach_transfer, event: demo_source, recipient_email: AdminMcp::DemoProvider::DEMO_RECIPIENT,
+               payment_for: AdminMcp::DemoProvider::REVERSAL_ACH)
+    ach.update_columns(aasm_state: "deposited", column_id: "acht_adminmcpdemoreversal")
+    sign_in(user)
+    allow_any_instance_of(AdminMcp::ApprovalsController).to receive(:enforce_sudo_mode).and_return(true)
+    expect(ColumnService).not_to receive(:post)
+
+    expect(approve_dashboard_action("reverse_ach_transfer", ach, reason: "duplicated_entry")).to include("provider_mode" => "demo_adapter")
+    expect(ach.reload).to be_reversed
+    expect(ach).to be_deposited
+    tool("request_actions", actions: [{ action_name: "reverse_ach_transfer", target_type: "AchTransfer", target_id: ach.id,
+                                       parameters: { reason: "duplicated_entry" }
+}], idempotency_key: "already-reversed", reason: "Duplicate")
+    expect(response.parsed_body.dig("result", "isError")).to be(true)
   end
 
   it "resends and voids contracts, activates signed applications, and deletes only demo organizations" do
@@ -316,6 +420,12 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
       void_contract: "none", resend_contract: "party_id: integer", revoke_workspace: "reason: string",
       activate_event_application: "risk_level: string", cancel_recurring_donation: "none",
       update_card_controls: "cash_withdrawal_enabled: boolean", bulk_verify_workspaces: "none", create_invoice: "sponsor_id: integer",
+      create_event_group: "name: string", delete_event_group: "none", create_referral_program: "name: string, redirect_to: string",
+      create_referral_link: "name: string, slug: string", update_wire: "memo: string, payment_for: string",
+      update_wise_transfer: "payment_for: string", update_disbursement_category: "source_transaction_category_slug: string",
+      reverse_ach_transfer: "reason: string, description: string",
+      create_sponsor: "name: string, contact_email: string", update_sponsor: "name: string, contact_email: string",
+      delete_sponsor: "none", refund_invoice: "amount_cents: integer",
     }
     contracts.each do |name, contract|
       expect(properties.dig("action_name", "enum")).to include(name.to_s)
