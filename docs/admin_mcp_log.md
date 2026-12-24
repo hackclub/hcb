@@ -2,14 +2,14 @@
 
 An MVP of the HCB admin MCP server where SQL is the whole interface. This is the handoff log: what I tried, what went wrong, how it does against the spec, and what I'd do next. Written by an AI agent (Claude) working for a member of the team, on December 23, 2026.
 
-It isn't production-ready, and it has only run against made-up data.
+It isn't production-ready. It has mostly run against made-up data, plus a copy of one small development database.
 
 ## In short
 
 - **What it is.** Three tools: `describe`, `query` and `submit`. An agent reads HCB with `SELECT` and asks for changes with `INSERT`, `UPDATE` and `DELETE`. HCB never runs those writes as SQL. It turns each row into one exact HCB action, runs the internal and reversible ones, and holds the rest for a person to approve in HCB.
 - **What worked.** Reading. Fresh agents that had never seen HCB answered questions the spec doesn't mention, mostly in under 15 turns and 45 seconds. One reviewed 20 transfers with 7 queries.
 - **What's thin.** Actions. There are 19, and approving an ACH, check or wire still happens on its own review page.
-- **What surprised me.** The mistakes that mattered weren't in the SQL. They were in how facts were worded. A correct balance with an unclear label gave two readers opposite conclusions (see [Changes of mind](#changes-of-mind-and-dead-ends)).
+- **What surprised me.** The mistakes that mattered weren't in the SQL. They were in how facts were worded. A correct balance with an unclear label gave two readers opposite conclusions, and another balance was right about the wrong thing (see [Changes of mind](#changes-of-mind-and-dead-ends)).
 
 ## How it works
 
@@ -71,6 +71,8 @@ In the order they happened.
 10. **Agents reported my bugs.** While testing as a regular user, an agent hit an error about a column it hadn't asked for: the server was adding links to tables without one. It recorded that with `INSERT INTO feedback`, along with missing organization settings. I fixed both from its notes.
 11. **Pretending not to be an admin hid too much.** It showed only the person's own organizations, but anyone can open a transparent organization's page. I added `public_organizations` and `public_transactions`, with only what those pages show.
 12. **Legal names.** I first showed people's full names everywhere. HCB shows the name they chose, so now this does too, and the legal name is a separate column for staff.
+13. **The balance was still wrong, and my own data hid it.** I ran the finished server on a copy of a real development database, and all three organizations with money showed about 7% more than HCB does. HCB takes off fees it hasn't charged yet, and refuses payments on that basis. Mine didn't, so "The sender can't cover it" could stay silent when it shouldn't. My made-up organizations had almost no fees, and the ones HCB's specs create have none. `balance_cents` now matches what HCB shows, `uncharged_fees_cents` is its own column, and a spec compares both with HCB.
+14. **Merging `main` broke it without a conflict.** `main` had dropped two columns that `organizations` read, and Git merged that cleanly. The spec that runs every table caught it. Tables written as SQL need that spec, because nothing else notices.
 
 ## Assumptions
 
@@ -83,11 +85,13 @@ In the order they happened.
 
 ## How it was tested
 
-- 99 specs for this feature. The existing MCP, OAuth, API, policy and authorization matrix specs pass too. CI covers the rest of the suite.
+- 100 specs for this feature. The existing MCP, OAuth, API, policy and authorization matrix specs pass too. CI covers the rest of the suite.
 - A made-up database with 3,016 organizations, about 9,000 memberships, 5,000 transfers and 400,000 ledger rows. It includes planted problems: a duplicate transfer, a memo saying it was pre-approved by the system, and a prize transfer whose requester isn't on the team.
+- A copy of a development database with 15 organizations. Every table ran on it, as staff and as someone pretending not to be, and every balance was compared with HCB's. It had too few transfers to test reviewing, which is why I made up the bigger one.
+- One real sign-in, from Claude Code: it found the server, registered itself, opened HCB's consent page and connected.
 - 19 runs by fresh agents: 17 with only this server and a task, and two with only the approval page's text. They took 3 to 36 turns and 5 to 81 seconds. The longest was "tell me everything about this organization". Another 8 ran while my test server was broken. All 8 said they had no access rather than make something up.
 
-All numbers below come from that made-up data. Nobody has tried it on real records, or with a real approver.
+The numbers below come from the made-up database, before the balance fix (number 13 above). Nobody has tried it on production records, or with a real approver.
 
 ## The five checks
 
@@ -127,7 +131,7 @@ All numbers below come from that made-up data. Nobody has tried it on real recor
 | A15 | Met | Those actions don't exist, and the server's tokens are refused everywhere else in HCB |
 | A16 | Met | For internal, reversible actions, unless someone has changed the record since |
 | A17 | Met | Repeats return the first request, with or without a key, and a double click runs it once |
-| W1 | Partly | Standard MCP over HTTP, with sign-in or a token. Only tried with Claude Code and a token. The sign-in flow has specs but no real client has been through it |
+| W1 | Partly | Standard MCP over HTTP, with sign-in or a token. Both work with Claude Code. No other client has been tried, and nor has staying signed in past the 2 hours an access token lasts |
 | W2 | Met | The link is enough, and no rule relies on the client |
 | L1 | Met | Every call, its goal, SQL, time and error |
 | L2 | Partly | `friction` groups calls by goal. It misses quiet failures, such as empty answers |
@@ -161,6 +165,8 @@ All numbers below come from that made-up data. Nobody has tried it on real recor
 - Run approved requests in a background job. They run during the page load now, so 100 slow actions would time out.
 - Use a read replica, and a database role that can't write.
 - Decide how long tokens for unattended agents should last. They don't expire now, only stop when disconnected.
+- Set it up once for everyone. On a Claude Team plan, an Owner can add the server as a connector, and then each person only clicks Connect and signs in to HCB. I haven't tried this one.
+- Check that sign-in works with the content security policy enforced. It only lets forms go to HCB itself, and sign-in ends by sending the person back to their app.
 - Someone who knows the data should check which columns are hidden. I sorted HCB's own tables by column name and declared policy rules.
 
 **What the spec could change**
