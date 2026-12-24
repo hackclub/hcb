@@ -18,7 +18,7 @@ RSpec.describe AdminMcp::Connection do
     end
 
     it "persists settings and rejects unrecognized permissions" do
-      permissions = { "internal_note" => "require_approval" }
+      permissions = { "add_internal_comment" => "require_approval" }
       records = { "event_ids" => [1] }
       configured, = described_class.generate_for(user:, name: "Scoped", action_permissions: permissions, scoped_records: records, pretend_is_not_admin: true)
 

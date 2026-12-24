@@ -86,7 +86,9 @@ module AdminMcp
     private
 
     def validate_settings
-      unless action_permissions.is_a?(Hash) && action_permissions.values.all? { |value| value.in?(%w[allow require_approval block]) }
+      unless action_permissions.is_a?(Hash) && action_permissions.all? { |name, value|
+        AdminMcp::ActionRegistry.action_names.include?(name) && value.in?(%w[allow require_approval block])
+      }
         errors.add(:action_permissions, :invalid)
       end
       unless scoped_records.is_a?(Hash) && scoped_records.all? { |key, ids|

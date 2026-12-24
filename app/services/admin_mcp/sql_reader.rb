@@ -3,6 +3,7 @@
 module AdminMcp
   module SqlReader
     class InvalidQuery < ArgumentError; end
+    class QueryTimeout < StandardError; end
 
     QUERY_HINT = "Use one read-only SELECT over the tables and columns in list_sql_schema, with built-in reporting functions."
 
@@ -93,6 +94,9 @@ module AdminMcp
       "transparent" => "boolean", "demo_mode" => "boolean", "aasm_state" => "string",
       "status" => "string", "name" => "string", "description" => "string",
     }.freeze
+    HISTORY_KEY_OPERATORS = %w[? -> ->>].freeze
+    HISTORY_PATH_OPERATORS = %w[#> #>>].freeze
+    HISTORY_KEYS_OPERATORS = %w[?| ?&].freeze
 
     module_function
 
@@ -109,9 +113,10 @@ module AdminMcp
       raise ArgumentError unless parsed.tree.stmts.size == 1 && parsed.tree.stmts.first.stmt.select_stmt
 
       tables = validate_nodes!(parsed)
+      validate_history_keys!(parsed) if tables.include?("versions")
       statement = parsed.tree.stmts.first
       length = statement.stmt_len.nonzero? || sql.bytesize - statement.stmt_location
-      result = execute(sql.byteslice(statement.stmt_location, length), tables:, row_limit: max_rows + 1)
+      result = execute(sql.byteslice(statement.stmt_location, length), row_limit: max_rows + 1)
       columns = result.columns
       truncated = result.rows.size > max_rows
       rows = result.rows.first(max_rows)
@@ -126,7 +131,13 @@ module AdminMcp
       payload
     rescue InvalidQuery
       raise
-    rescue ArgumentError, PgQuery::ParseError, ActiveRecord::StatementInvalid
+    rescue ActiveRecord::QueryCanceled, PG::QueryCanceled
+      raise QueryTimeout
+    rescue ActiveRecord::StatementInvalid => error
+      raise QueryTimeout if error.cause.is_a?(PG::QueryCanceled)
+
+      raise InvalidQuery, QUERY_HINT
+    rescue ArgumentError, PgQuery::ParseError
       raise InvalidQuery, QUERY_HINT
     end
 
@@ -332,7 +343,7 @@ module AdminMcp
           tables << node.relname
         when PgQuery::FuncCall
           name = builtin_name(node.funcname)
-          raise ArgumentError if blocked_builtin?(name) || (name == "ts_rewrite" && node.args.size != 3)
+          raise ArgumentError if blocked_function?(name, node.args.size)
         when PgQuery::TypeName
           raise ArgumentError if node.setof || node.pct_type || blocked_builtin?(builtin_name(node.names))
         when PgQuery::SQLValueFunction
@@ -340,7 +351,7 @@ module AdminMcp
         when PgQuery::ColumnRef
           raise ArgumentError if node.fields.size > 1 && blocked_field_call?(node.fields.last)
         when PgQuery::A_Indirection
-          raise ArgumentError if node.indirection.any? { |field| blocked_field_call?(field) }
+          raise ArgumentError unless node.indirection.all?(&:a_indices)
         when PgQuery::A_Expr
           validate_operator!(node.name)
         when PgQuery::SortBy
@@ -364,6 +375,48 @@ module AdminMcp
       end
     end
 
+    def validate_history_keys!(parsed)
+      parsed.walk! do |_parent, _field, node, _location|
+        keys = case node
+               when PgQuery::A_Expr
+                 operator = builtin_name(node.name)
+                 object, argument = node.lexpr, node.rexpr
+                 next unless history_column?(object)
+
+                 if HISTORY_KEY_OPERATORS.include?(operator)
+                   [sql_string(argument)]
+                 elsif HISTORY_PATH_OPERATORS.include?(operator) || HISTORY_KEYS_OPERATORS.include?(operator)
+                   elements = without_cast(argument)&.a_array_expr&.elements
+                   (HISTORY_PATH_OPERATORS.include?(operator) ? elements&.first(1) : elements)&.map { |entry| sql_string(entry) }
+                 end
+               when PgQuery::FuncCall
+                 next unless history_column?(node.args.first)
+
+                 case builtin_name(node.funcname)
+                 when "jsonb_exists", "jsonb_extract_path", "jsonb_extract_path_text"
+                   [sql_string(node.args[1])]
+                 when "jsonb_exists_any", "jsonb_exists_all"
+                   without_cast(node.args[1])&.a_array_expr&.elements&.map { |entry| sql_string(entry) }
+                 end
+               end
+        key = keys&.compact&.find { |field| !HISTORY_FIELDS.key?(field) }
+        raise InvalidQuery, "The versions.object_changes key #{key.inspect} is outside the curated projection." if key
+      end
+    end
+
+    def history_column?(node)
+      without_cast(node)&.column_ref&.fields&.last&.string&.sval == "object_changes"
+    end
+
+    def sql_string(node)
+      without_cast(node)&.a_const&.sval&.sval
+    end
+
+    def without_cast(node)
+      node = node.type_cast.arg while node&.type_cast
+      node
+    end
+
     def builtin_name(nodes)
       names = nodes.map { |node| node.string&.sval }
       names.last if names.size == 1 || (names.size == 2 && names.first == "pg_catalog")
@@ -371,6 +424,10 @@ module AdminMcp
 
     def blocked_builtin?(name)
       name.blank? || name.match?(BLOCKED_BUILTIN_FAMILIES) || BLOCKED_BUILTINS.include?(name)
+    end
+
+    def blocked_function?(name, argument_count)
+      blocked_builtin?(name) || (name == "ts_rewrite" && argument_count != 3)
     end
 
     def blocked_field_call?(field)
@@ -388,25 +445,24 @@ module AdminMcp
       Redactor.credential_field?(name) || Redactor.sensitive_field?(name)
     end
 
-    def execute(sql, tables:, row_limit:)
+    def execute(sql, row_limit:)
       pool = ActiveRecord::Base.connection_pool
       pool.with_connection do |connection|
         if connection.transaction_open?
           separate = pool.new_connection
           begin
-            return execute_in_transaction(separate, sql, tables:, row_limit:)
+            return execute_in_transaction(separate, sql, row_limit:)
           ensure
             separate.disconnect!
           end
         end
 
-        execute_in_transaction(connection, sql, tables:, row_limit:)
+        execute_in_transaction(connection, sql, row_limit:)
       end
     end
 
-    def execute_in_transaction(connection, sql, tables:, row_limit:)
-      projections = schema.slice(*tables).map do |table, columns|
-        name = connection.quote_table_name(table)
+    def view_definitions(connection)
+      schema.to_h do |table, columns|
         source = connection.quote_table_name(METADATA_SOURCES.fetch(table, table))
         projection = columns.map do |column|
           if table == "versions" && column == "changed_fields"
@@ -425,15 +481,17 @@ module AdminMcp
             connection.quote_column_name(column)
           end
         end.join(", ")
-        "#{name} AS (SELECT #{projection} FROM public.#{source})"
+        [table, "SELECT #{projection} FROM public.#{source}"]
       end
-      ctes = "WITH #{projections.join(', ')} " if projections.any?
+    end
 
+    def execute_in_transaction(connection, sql, row_limit:)
       connection.transaction do
         connection.execute("SET LOCAL TRANSACTION READ ONLY")
         connection.execute("SET LOCAL statement_timeout = '5000ms'")
-        connection.execute("SET LOCAL search_path = pg_catalog, pg_temp")
-        connection.exec_query("#{ctes}SELECT * FROM (#{sql}\n) AS admin_mcp_result LIMIT #{Integer(row_limit)}", "Admin MCP SQL")
+        connection.execute("SET LOCAL search_path = pg_catalog, admin_mcp_sql, pg_temp")
+        connection.execute("SET LOCAL ROLE admin_mcp_readonly")
+        connection.exec_query("SELECT * FROM (#{sql}\n) AS admin_mcp_result LIMIT #{Integer(row_limit)}", "Admin MCP SQL")
       end
     end
 

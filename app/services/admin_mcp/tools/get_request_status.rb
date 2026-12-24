@@ -16,6 +16,8 @@ module AdminMcp
           owned = ApprovalBatch.where(requested_by_user_id: context.user.id)
           batch = owned.find_by(lookup.merge(connection_id: context.connection.id))
           unless batch
+            raise ActiveRecord::RecordNotFound if context.connection.scoped_records.present? || context.connection.effective_pretend_not_admin?
+
             matches = owned.where(lookup).limit(2).to_a
             raise ArgumentError, "More than one request matches; provide batch_id" if matches.size > 1
 

@@ -974,12 +974,7 @@ module AdminMcp
 
     def dashboard_facts(action_name, target, parameters)
       if action_name == "bulk_verify_workspaces"
-        workspaces = GSuite.verifying.order(:id)
-        ids = if provider_available?(Credentials.fetch(:GVERIFY))
-                workspaces.ids
-              else
-                workspaces.includes(:event).select { |workspace| DemoProvider.for_action?("verify_workspace", workspace) }.map(&:id)
-              end
+        ids = eligible_workspaces_for_verification.map(&:first)
         return { "record" => "Eligible workspaces awaiting verification", "workspace_count" => ids.size, "workspace_ids" => ids }
       end
 
@@ -1104,6 +1099,15 @@ module AdminMcp
         facts["payout_method_id"] = target.payout_method&.id
       end
       facts
+    end
+
+    def eligible_workspaces_for_verification
+      workspaces = GSuite.verifying.order(:id)
+      return workspaces.pluck(:id, :domain) if provider_available?(Credentials.fetch(:GVERIFY))
+
+      workspaces.includes(:event).filter_map do |workspace|
+        [workspace.id, workspace.domain] if DemoProvider.for_action?("verify_workspace", workspace)
+      end
     end
 
     def dashboard_state(action_name, target, parameters = {})

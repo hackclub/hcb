@@ -4,7 +4,7 @@ module AdminMcp
   module Tools
     class TriageQueue < BaseTool
       tool_name "triage_queue"
-      description "List pending approvals, transfers, reimbursements, applications and outstanding checks."
+      description "List pending approvals, transfers, reimbursements, applications, outstanding checks and missing receipts."
       input_schema(properties: CONTEXT_PROPERTIES.merge(limit: { type: "integer", minimum: 1, maximum: 100 }))
 
       def self.call(server_context:, **arguments)
@@ -26,6 +26,9 @@ module AdminMcp
           event_application: Event::Application.submitted.or(Event::Application.under_review),
           check: Check.where(aasm_state: %w[scheduled pending approved in_transit in_transit_and_processed]),
           increase_check: IncreaseCheck.pending,
+          wire: Wire.pending,
+          paypal_transfer: PaypalTransfer.pending,
+          missing_receipt: Ledger::Item.missing_receipt,
         }
         relations.each do |category, relation|
           rows = candidates[category] = []
@@ -51,6 +54,10 @@ module AdminMcp
       end
 
       def self.queue_entry(record, context:)
+        if record.is_a?(Ledger::Item)
+          return RecordSerializer.ledger_summary(record, context:).merge(receipt_required: true, receipt_count: 0, _untrusted_content_fields: ["memo"])
+        end
+
         return RecordSerializer.serialize_summary(record, context:) unless record.is_a?(ApprovalBatch)
 
         {

@@ -1810,6 +1810,7 @@ class AdminController < Admin::BaseController
     @service = params[:service].presence
 
     @contracts = Contract.all.includes(:document, :contractable, parties: :user)
+    @contracts = @contracts.where(id: params[:contract_id]) if params[:contract_id].present?
     @contracts = @contracts.where(type: @type) if @type
     @contracts = @contracts.where(aasm_state: @status) if @status
     @contracts = @contracts.where(external_service: @service) if @service

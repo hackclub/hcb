@@ -70,13 +70,13 @@ RSpec.describe "Admin MCP endpoint", type: :request do
   end
 
   it "allows connection preferences to tighten but never loosen HCB action classifications" do
-    connection.update!(action_permissions: { note: "require_approval", tag: "block", payout: "allow", credential: "allow" })
+    connection.update!(action_permissions: { add_internal_comment: "require_approval", add_tag: "block", create_disbursement: "allow" })
     context = AdminMcp::Context.new(connection:)
 
-    expect(context.effective_action_policy(:note, :internal_reversible)).to eq("require_approval")
-    expect(context.effective_action_policy(:tag, :internal_reversible)).to eq("block")
-    expect(context.effective_action_policy(:payout, :requires_approval)).to eq("require_approval")
-    expect(context.effective_action_policy(:credential, :prohibited)).to eq("block")
+    expect(context.effective_action_policy(:add_internal_comment, :internal_reversible)).to eq("require_approval")
+    expect(context.effective_action_policy(:add_tag, :internal_reversible)).to eq("block")
+    expect(context.effective_action_policy(:create_disbursement, :requires_approval)).to eq("require_approval")
+    expect(context.effective_action_policy(:impersonate_user, :prohibited)).to eq("block")
     expect(context.effective_action_policy(:unset, :internal_reversible)).to eq("allow")
     expect { context.effective_action_policy(:unset, :unknown) }.to raise_error(KeyError)
   end

@@ -4,7 +4,7 @@ module AdminMcp
   module FrictionAnalyzer
     WINDOW = 30.days
     MAX_CALLS = 1000
-    UNTRUSTED_FIELDS = %w[intent goal missing_capability workaround_attempted arguments_redacted].freeze
+    UNTRUSTED_FIELDS = %w[tool_name intent goal missing_capability workaround_attempted arguments_redacted].freeze
 
     module_function
 
@@ -24,7 +24,8 @@ module AdminMcp
         key = [call.connection_id, call.sequence_id.presence]
         last = previous[key]
         previous[key] = call
-        last&.error? && last.tool_name == call.tool_name && call.created_at - last.created_at <= 60
+        last&.error? && last.tool_name == call.tool_name && call.created_at - last.created_at <= 60 &&
+          last.arguments_redacted.except("intent", "sequence_id") == call.arguments_redacted.except("intent", "sequence_id")
       end
       {
         total_calls: calls.size, error_count: errors.size,

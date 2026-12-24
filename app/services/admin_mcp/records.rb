@@ -67,13 +67,8 @@ module AdminMcp
 
     def event_for(record)
       case record
-      when Receipt
-        parent = record.receiptable
-        if parent.is_a?(Ledger::Item)
-          parent.primary_ledger&.event || parent.primary_ledger&.card_grant&.event
-        else
-          parent.try(:event)
-        end
+      when Receipt then event_for(record.receiptable)
+      when Ledger::Item then record.primary_ledger&.event || record.primary_ledger&.card_grant&.event
       when Tax::Form then record.legal_entity.managing_event
       else record.try(:event)
       end

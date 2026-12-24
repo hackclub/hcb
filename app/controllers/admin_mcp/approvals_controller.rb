@@ -17,8 +17,9 @@ module AdminMcp
                             ActionRegistry.summarize_item(action_name: item.action_name, target:, parameters: requested)
                           end
         funding_step = ActionBatch.funding_step(items, item)&.position&.next if item.action_name == "create_organization" && requested["unfreeze"]
-        { item:, live: live_state(target, action_name: item.action_name), requested:, current_summary:, funding_step:,
-          action_state: review_state(item, target, requested), demo: @batch.pending? && DemoProvider.for_action?(item.action_name, target, parameters: requested),
+        workspaces = ActionRegistry.eligible_workspaces_for_verification if @batch.pending? && item.action_name == "bulk_verify_workspaces"
+        { item:, live: live_state(target, action_name: item.action_name), requested:, current_summary:, funding_step:, workspaces:,
+          action_state: review_state(item, target, requested, workspaces:), demo: @batch.pending? && DemoProvider.for_action?(item.action_name, target, parameters: requested),
           organizations: live_organizations(item, target, requested, references)
 }
       rescue Authz::NotAuthorized, ActiveRecord::RecordNotFound, ArgumentError, KeyError
@@ -65,10 +66,10 @@ module AdminMcp
       nil
     end
 
-    def review_state(item, target, requested)
-      if @batch.pending? && item.action_name == "bulk_verify_workspaces"
+    def review_state(item, target, requested, workspaces:)
+      if workspaces
         reviewed_count = item.parameters.fetch("reviewed_facts")["workspace_count"]
-        current_count = ActionRegistry.dashboard_facts(item.action_name, target, requested).fetch("workspace_count")
+        current_count = workspaces.size
         state = { "eligible_workspaces_awaiting_verification" => current_count }
         state["reviewed_workspace_count"] = reviewed_count if reviewed_count != current_count
         return state
@@ -131,6 +132,17 @@ module AdminMcp
         }
       when StripeCard
         { record_type: "stripe_card", id: target.id, url: stripe_card_path(target), status: target.stripe_status }
+      when Payment
+        {
+          record_type: "payment", url: payment_path(target), status: target.aasm_state,
+          amount_cents: target.amount_cents, currency: target.currency, payee_name: target.payee.display_name,
+        }
+      when OrganizerPositionDeletionRequest
+        { record_type: "organizer_removal_request", url: organizer_position_deletion_request_path(target), status: target.status }
+      when StripeCard::PersonalizationDesign
+        { record_type: "card_design", url: stripe_cards_personalization_design_path(target), status: target.stripe_status }
+      when RecurringDonation
+        { record_type: "recurring_donation", url: recurring_donation_path(target.url_hash), status: target.stripe_status } if target.url_hash.present?
       when Event::Group
         { record_type: "event_group", id: target.id, url: admin_event_groups_path, name: target.name }
       when Referral::Program
@@ -157,6 +169,11 @@ module AdminMcp
       else
         if Records::TYPES.values.any? { |model, *| target.is_a?(model) }
           detail = RecordSerializer.serialize_detail(target, context:)
+          detail[:amount_cents] ||= detail[:item_amount_cents] if action_name.in?(%w[archive_invoice unarchive_invoice])
+          if action_name == "resend_contract"
+            detail[:url] = contracts_admin_index_path(contract_id: target.id)
+            detail[:name] = "Contract ##{target.id}"
+          end
           detail[:tags] = RecordSerializer.tags(target, context:) unless detail.key?(:tags)
           detail
         end

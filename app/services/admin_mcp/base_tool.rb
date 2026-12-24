@@ -17,6 +17,7 @@ module AdminMcp
                      when ActiveRecord::RecordNotFound then "not_found"
                      when Authz::NotAuthorized then "not_authorized"
                      when ActionBatch::IdempotencyConflict then "idempotency_conflict"
+                     when SqlReader::QueryTimeout then "query_timeout"
                      when ArgumentError, ActiveRecord::RecordInvalid then "invalid_argument"
                      else "internal_error"
                      end
@@ -31,13 +32,17 @@ module AdminMcp
     end
 
     def self.log_call(context:, arguments:, duration_ms:, error_code: nil, metadata: {})
+      log_call_for(context:, tool_name: name_value, arguments:, duration_ms:, error_code:, metadata:)
+    end
+
+    def self.log_call_for(context:, tool_name:, arguments:, duration_ms:, error_code:, metadata: {})
       redacted = Redactor.redact_arguments(arguments).with_indifferent_access
       ToolCallLog.create!(
         connection: context.connection,
         user: context.user,
-        tool_name: name_value,
+        tool_name:,
         arguments_redacted: redacted,
-        intent: (redacted[:intent].presence if redacted[:intent].is_a?(String)) || inferred_intent(redacted),
+        intent: (redacted[:intent].presence if redacted[:intent].is_a?(String)) || inferred_intent(tool_name, redacted),
         sequence_id: (redacted[:sequence_id] if redacted[:sequence_id].is_a?(String)),
         status: error_code ? :error : :ok,
         error_code:,
@@ -47,8 +52,8 @@ module AdminMcp
 
     end
 
-    def self.inferred_intent(arguments)
-      case name_value
+    def self.inferred_intent(tool_name, arguments)
+      case tool_name
       when "whoami" then "Check agent identity and permissions"
       when "request_actions"
         names = Array.wrap(arguments[:actions]).grep(Hash).filter_map { |action| action["action_name"] }
@@ -57,12 +62,12 @@ module AdminMcp
       when "get_record", "list_records"
         type = arguments[:record_type]
         type = "record" unless Records::TYPES.key?(type)
-        return "List #{type} records" if name_value == "list_records"
+        return "List #{type} records" if tool_name == "list_records"
 
         id = arguments[:id].to_s
         id.match?(/\A[0-9]{1,20}\z/) ? "Read #{type} ##{id}" : "Read #{type} details"
       when "query_sql" then "Run SQL query"
-      else name_value.humanize
+      else tool_name.humanize
       end
     end
     private_class_method :inferred_intent

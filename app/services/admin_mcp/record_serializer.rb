@@ -9,7 +9,7 @@ module AdminMcp
       comments tags organizers organizations event source_event destination_event transfer_history recent_transactions recent_activity
       creator requested_by fulfilled_by processor recipient sender reviewer author collected_by approval_attempts
       ledger_item pending_transfers history receipts paper_check display_name donor_name sponsor_name agreement_name
-      manually_marked_as_paid_by last_frozen_by locked_by transfer_sides payout_timeline
+      manually_marked_as_paid_by last_frozen_by locked_by transfer_sides payout_timeline pending_reimbursements
     ].freeze
 
     module_function
@@ -146,6 +146,10 @@ module AdminMcp
         fields = { event: visible_summary(record.event, context:), created_at: record.created_at }
         fields[:approved_at] = record.approved_at if record.respond_to?(:approved_at)
         fields[:usd_amount_cents] = record.usd_amount_cents if record.is_a?(WiseTransfer)
+        if record.is_a?(StripeCard)
+          fields[:user_id] = record.stripe_cardholder.user_id
+          fields[:card_grant_id] = record.card_grant&.id
+        end
         fields
       when Invoice, Event::Application, Receipt, Contract, Tax::Form
         actor = record.try(:creator) || record.try(:user)
@@ -261,9 +265,10 @@ module AdminMcp
       activity = visible_records(transactions, context:)
       pending_disbursements = Disbursement.pending.or(Disbursement.reviewing)
       pending_disbursements = pending_disbursements.where(event:).or(pending_disbursements.where(source_event: event))
+      pending_reimbursements = visible_records(event.reimbursement_reports.pending, context:)
       financial_counts = {
         pending_transfer_count: visible_records(event.ach_transfers.pending, context:).size + visible_records(pending_disbursements, context:).size,
-        pending_reimbursement_count: visible_records(event.reimbursement_reports.pending, context:).size,
+        pending_reimbursement_count: pending_reimbursements.size,
         card_grants_count: visible_records(event.card_grants, context:).size,
       }
       organizers = if context.authz.allowed_to?(:view_as_team?, event)
@@ -293,6 +298,7 @@ module AdminMcp
         balance_history_summary: balance_history(event, context:),
         change_history: (version_history(event) if context.authz.allowed_to?(:audit_log?, event)),
         pending_transfers:, transactions_past_year_count: BreakdownEngine::Heatmap.new(event).run.fetch(:transactions_count),
+        pending_reimbursements: pending_reimbursements.first(10).map { |record| serialize_summary(record, context:) },
         service_level: (event.service_level if context.authz.allowed_to?(:view_admin_tools?, :staff))
       ).merge(flow)
     end

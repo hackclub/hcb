@@ -177,12 +177,13 @@ module AdminMcp
                     item.parameters["pending_reason"] || (batch.sensitive_data? ? "HCB requires approval to share sensitive data" : "Waiting for a reviewer to approve the batch")
                   end
         item.as_json(only: %i[id position action_name target_type target_id depends_on_position summary status risk_level risk_reasons result error_message])
-            .merge(pending_reasons: Array(reasons), depends_on_positions: prerequisites(item))
+            .merge(pending_reasons: Array(reasons), depends_on_positions: prerequisites(item), _untrusted_content_fields: ["summary"])
       end
       {
         batch_id: batch.id, kind: batch.kind, status: batch.status, approval_url: context.approval_url(batch),
         risk_level: batch.risk_level, risk_reasons: batch.risk_reasons,
         rejection_reason: batch.rejection_reason, decided_at: batch.decided_at,
+        _untrusted_content_fields: (["rejection_reason"] if batch.rejection_reason.present?) || [],
         pending_reasons: items.flat_map { |item| item.fetch(:pending_reasons) }.uniq,
         items:,
       }

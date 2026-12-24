@@ -29,6 +29,19 @@ RSpec.describe "Admin MCP compatibility and learning", type: :request do
     allow_any_instance_of(SessionsHelper).to receive(:find_current_session).and_return(session)
   end
 
+  it "records unknown tools and counts only retries with the same operation arguments" do
+    [1, 2, 2].each do |id|
+      mcp(rpc("tools/call", { name: "totally_fake_tool", arguments: { id:, intent: "Test unknown tool", sequence_id: "retry" } }))
+      expect(response.parsed_body.dig("error", "code")).to eq(-32602)
+    end
+
+    expect(connection.tool_call_logs.where(tool_name: "totally_fake_tool").count).to eq(3)
+    expect(connection.tool_call_logs.last).to have_attributes(
+      status: "error", error_code: "unknown_tool", intent: "Test unknown tool", sequence_id: "retry"
+    )
+    expect(tool("get_usage_logs").dig("structuredContent", "friction")).to include("error_count" => 3, "retries" => 1)
+  end
+
   it "publishes protected resource metadata and challenges unauthenticated clients" do
     %w[/.well-known/oauth-protected-resource/admin/mcp /admin/mcp/.well-known/oauth-protected-resource].each do |path|
       get path
@@ -172,7 +185,7 @@ RSpec.describe "Admin MCP compatibility and learning", type: :request do
   it "counts a quick retry after an error rather than repeated successful calls" do
     now = Time.current
     connection.tool_call_logs.create!(user:, sequence_id: "review", tool_name: "get_record", status: "error", error_code: "not_found",
-                                      arguments_redacted: { record_type: "event", id: "missing" }, created_at: now - 0.088.seconds)
+                                      arguments_redacted: { record_type: "event", id: 123 }, created_at: now - 0.088.seconds)
     3.times do |index|
       connection.tool_call_logs.create!(user:, sequence_id: "review", tool_name: "get_record", status: "ok",
                                         arguments_redacted: { record_type: "event", id: 123 }, created_at: now + index.seconds)

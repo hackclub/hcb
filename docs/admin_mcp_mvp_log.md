@@ -369,6 +369,58 @@ Three fresh graders tested `246c96a77` before the Iteration 7E changes (`b518397
 - **Still open, not declared out of scope:** Event group replacement, contract reissue (voids the previous DocuSeal submission and redispatches it to named parties), standalone card issuance and first activation (the current dashboard requires cardholder eligibility and shipping details, and activation verifies the physical card's last four digits), repayment-chain category edits (the controller updates linked transfers), and the other workflows still open after 7E and not named above. This iteration does not claim dashboard parity.
 - **Verification:** The targeted Admin MCP, customer MCP, OAuth, and payout-holding suite ran 333 examples with zero failures. RuboCop, Herb, ERB lint, Zeitwerk, and the repeatable demo seed also passed. No live provider calls or visual review were performed.
 
+### Iteration 9B — Independent reports and follow-up
+
+All three independent reports graded `f807efea4`, not the later 9A commit `618e13aab`. The grades below are the graders’ results, not a regrade.
+
+| Reads | Grade | Findings |
+|---|---|---|
+| R1 | C | Team roles, wire/check/receipt visibility, mission, payment and card details fell short of dashboard parity. Staff also lacked fuller wire/Wise/PayPal detail, pending Wise/PayPal entries, ledger-item lookup, and SQL coverage for recurring donations, Workspace, announcements, documents and organizer roles/invites. Grader verified prior affiliation, application, outgoing disbursement, check markers and comment fixes. |
+| R2 | D | Direct credential and catalog checks and bearer redaction held, but attribute-style SQL bypassed the application checks and exposed private tables and DB files. |
+| R3 | B | Write permissions, role revocation and user lock held; dashboard read under-access remained. Possible member check/comment disparity was unverified. |
+| R4 | D | 67/110 valid SELECTs matched PostgreSQL and 45/45 direct attack queries were rejected. Attribute-style calls bypassed validation; several valid reporting constructs were rejected, wildcard projections narrowed silently and cancellation returned a generic error. |
+| R5 | B | Role-filtered reads and SSE notifications worked; resource catalog and metrics were thin, revocation lagged on open SSE streams and the 21st subscription returned an internal error. |
+| R6 | C | Invalid scopes and values generally returned 422 and policies only tightened. Unknown action keys saved, scoped request status exposed other connections’ batches, some scoped fields were silently null and settings used raw JSON. |
+| R7 | D | Owner-only review and retrieval held, but the SQL bypass exposed sensitive columns without approval. Wire bank/BIC/address and Wise address lacked sharing markers, and org account numbers could not be requested. |
+| R8 | B | Pretend mode blocked staff reads except for cross-connection request-status fallback. |
+| UGC | B | 126/127 valid SQL shapes, all 20 record types, sensitive retrieval and resources labeled content; the SQL bypass and request summaries/rejection reasons did not. |
+
+OAuth connections, tax ID requests, user-ID scopes and auditor dashboard pages were not covered by the reads grader.
+
+| Jobs and logs | Grade | Findings |
+|---|---|---|
+| W1 | A | Discovery, DCR, PKCE S256, refresh rotation, SSE and disconnect revocation/cancellation worked. |
+| W2 | A | Human review was required; the reviewer, audit row and resulting disbursement matched PostgreSQL. |
+| L1 | B | 33/33 usage log rows matched PostgreSQL; unknown-tool failures were absent. |
+| L2 | B | Pending batches and long chains counted; changed inputs inflated retries from one to eight, and unknown-tool errors were omitted. |
+| L3 | A | Intent, sequence IDs and labeled capability gaps persisted and were visible. |
+| L4 | A | Evidence-linked proposals required human review, escaped untrusted content and recorded review without applying the proposal. |
+| Triage | B | 46/46 listed entries matched PostgreSQL; pending wire and PayPal and 15 missing receipts were omitted. |
+| Reviewing money movement | B | Compact and expanded MCP retrieval worked without client-side N+1; expanding 20 records still produced 2,739 Rails queries (2,618 cached), including 20 uncached pair-history queries. |
+| Investigating org/user | B | Event groups and standalone cards were present; Stripe card detail lacked cardholder/grant IDs and event detail lacked pending reimbursement links. |
+| Reporting and metrics | B | Six Blazer-style queries and curated history matched PostgreSQL; predicates on out-of-projection history keys silently returned no matches. |
+
+| Actions | Grade | Findings |
+|---|---|---|
+| A1 | B | 99/101 actions verified. Dashboard handler coverage was incomplete; local application activation and contract resend mail failed, and the invoice demo gate used only the org slug. |
+| A2, A3, A5 | A | Five immediate actions; all others required browser approval. Separate authorized reviewer worked, and the claimed reason was separated from live state. |
+| A4 | B | Wise/PayPal rejection and demo retry context improved, but Workspace details, payment amount/payee and invoice amount/sponsor were missing. |
+| A6 | B | Wise/PayPal processing links worked; recurring donation, organizer removal, card design, payment and individual contract links were missing. |
+| A7–A12 | A | Batch and dependency execution, risk thresholds, stale-review handling, immutable requests and status reporting held. |
+| A13–A17 | A | Audit history, revocation, excluded takeover actions, undo and idempotency held. Some audit entries omitted changed amounts/recipients or recorded no diff for resends. |
+
+**Review against 9A:** The registry added ACH reversal, wire/Wise edits, ordinary disbursement categories, invoice refund, referrals, and event-group creation/deletion. The 9A local activation branch now requires the seeded signed application, and the invoice gate checks both the demo org and the selected sponsor marker. Remaining A1 gaps include canonical categories and bulk mapping/unmapping, Wise linking, repayment splits, payment retry, new-recipient checks, contract reissue/resend mail, Wise/non-USD reimbursement, standalone card issue/activation, ledger audits, membership changes, and the other unlisted application, org, banking, fees, check-fronting, receipt-SMS and feature-flag handlers. A4 and A6 gaps above remain; the Workspace snapshot still renders a count and the named targets still lack the reported details or links. The resend handler still queues a notification; the older fixture’s failure was not re-run.
+
+**Follow-up:** The grader reported that attribute-style calls bypassed SQL validation. Reporting now rejects non-array indirection in the AST and runs in a read-only transaction under a dedicated PostgreSQL role with curated views and restricted grants. Cancellation has its own error code; literal unsupported version keys in extraction and existence checks against the named history column return a projection error. Scoped and pretend-mode agents no longer fall back to other connections’ requests; summaries and rejection reasons are labeled. Unknown action keys are rejected, unknown tools are logged, and retries require matching redacted operation arguments. Triage and detail responses now include the reported transfer, receipt, card and reimbursement fields. The expanded-read database N+1 remains open.
+
+**Local verification:** 339 examples passed in the Admin MCP, customer MCP, OAuth and payout-holding suite. The request tests check benign attribute rejection, harmless and curated reporting, and restricted PostgreSQL grants. RuboCop, Herb, ERB lint, Zeitwerk and the local demo seed passed. This was not an independent regrade or a replay of the exact grader probes.
+
+### Iteration 9C — Approval details and links
+
+- The Workspace batch lists each currently eligible Workspace ID and domain. Payment cancellation shows the amount, payee, and payment link; invoice archive and unarchive show the amount and sponsor. The review links now lead to the recurring donation, organizer-removal request, card design, and the admin contracts view filtered to the contract being resent.
+- **Local MVP database requirement:** The SQL migration was tested against disposable PostgreSQL as an administrator. It modifies database-wide `PUBLIC` grants and is not safe to run unchanged on a shared or managed database without first reviewing the other roles' access and the migration privileges. It has not been verified on a shared deployment.
+- Local verification: 339 examples passed in the combined suite; 52 passed in the targeted reads and SQL suite. The SQL request regression checks that rejected attribute syntax returns only the standard error, without a result payload. RuboCop, Herb, ERB lint, Zeitwerk, and demo seeding passed. The exact grader probes were not replayed.
+
 ## How to Run & Test
 
 From the repository root with the usual HCB local services and dependencies running:
@@ -377,6 +429,8 @@ From the repository root with the usual HCB local services and dependencies runn
 RAILS_ENV=test DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/bank_test bin/rails db:prepare
 DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/bank_test bundle exec rspec spec/models/admin_mcp/ spec/requests/admin_mcp/ spec/services/admin_mcp/
 ```
+
+For local reporting after a development `db:schema:load`, run `bin/rails admin_mcp:install_sql_boundary` against that database. The migration must run as the PostgreSQL administrator because it changes catalog grants. It changes `PUBLIC` privileges in that database; review grants for any additional database users before installing outside the standalone demo. Rails’ Ruby schema dump does not include these ACLs and views.
 
 The model specs are in `spec/models/admin_mcp/`; there is no aggregate file named `spec/models/admin_mcp_spec.rb`. Use a disposable test database URL instead if your local `bank_test` is labeled for a different Rails environment. To reproduce the 194-example regression run, append `spec/requests/mcp/` to the RSpec command.
 

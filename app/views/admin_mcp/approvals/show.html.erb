@@ -93,6 +93,13 @@
             </dl>
           </section>
         <% end %>
+        <% if entry[:workspaces].present? %>
+          <ul aria-label="Eligible workspaces">
+            <% entry[:workspaces].each do |id, domain| %>
+              <li>#<%= id %> <%= domain %></li>
+            <% end %>
+          </ul>
+        <% end %>
         <% if item.action_name == "update_event_public_message" %>
           <dl>
             <dt>Current public message (untrusted)</dt>
@@ -138,6 +145,11 @@
           <% end %>
           <% if live[:amount_cents] %>
             <p>Current amount: <%= Money.from_cents(live[:amount_cents], live[:currency] || "USD").format(with_currency: true) %></p>
+          <% end %>
+          <% if item.action_name == "cancel_payment" && live[:payee_name].present? %>
+            <p>Payee: <%= live[:payee_name] %></p>
+          <% elsif item.action_name.in?(%w[archive_invoice unarchive_invoice]) && live[:sponsor_name].present? %>
+            <p>Sponsor: <%= live[:sponsor_name] %></p>
           <% end %>
           <% if live[:comments].present? %>
             <h4>Recent comments</h4>

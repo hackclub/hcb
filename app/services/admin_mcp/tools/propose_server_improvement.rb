@@ -40,7 +40,9 @@ module AdminMcp
             raise ArgumentError, "Idempotency key already used"
           end
 
-          ActionBatch.payload(batch, context:).merge(_untrusted_content_fields: %w[title proposed_change reason])
+          ActionBatch.payload(batch, context:).merge(_untrusted_content_fields: %w[title proposed_change reason]) do |_key, fields, additional|
+            fields | additional
+          end
         end
       end
 

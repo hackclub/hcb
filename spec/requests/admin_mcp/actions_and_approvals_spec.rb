@@ -45,6 +45,7 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     get admin_mcp_approval_path(batch.fetch("batch_id"))
     expect(response).to have_http_status(:ok)
     review = response.body
+    yield Nokogiri::HTML(review) if block_given?
     post approve_admin_mcp_approval_path(batch.fetch("batch_id"))
     item = AdminMcp::ApprovalBatch.find(batch.fetch("batch_id")).items.sole
     expect(item.status).to eq("succeeded"), "#{name}: #{item.error_message}"
@@ -94,9 +95,13 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     expect { approve_dashboard_action("resend_invitation", invite) }.to have_enqueued_mail(OrganizerPositionInvitesMailer, :notify)
     approve_dashboard_action("cancel_invitation", invite)
     expect(invite.reload).to be_cancelled
-    approve_dashboard_action("archive_invoice", invoice)
+    approve_dashboard_action("archive_invoice", invoice) do |review|
+      expect(review.text).to include("Current amount: #{Money.from_cents(invoice.item_amount).format(with_currency: true)}", "Sponsor: #{invoice.sponsor.name}")
+    end
     expect(invoice.reload.archived_at).to be_present
-    approve_dashboard_action("unarchive_invoice", invoice)
+    approve_dashboard_action("unarchive_invoice", invoice) do |review|
+      expect(review.text).to include("Current amount: #{Money.from_cents(invoice.item_amount).format(with_currency: true)}", "Sponsor: #{invoice.sponsor.name}")
+    end
     expect(invoice.reload.archived_at).to be_nil
     approve_dashboard_action("revoke_workspace", workspace, reason: "Domain no longer managed")
     expect(workspace.reload.revocation).to be_pending
@@ -110,7 +115,7 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     other_workspace = GSuite.create!(event: create(:event), domain: "unrelated.example.org", aasm_state: "verifying")
     attributes = {
       event_id: source.id, name: "Demo recurring donor", email: "recurring@example.com",
-      amount: 500, stripe_status: "active", stripe_subscription_id: "sub_admin_mcp_demo",
+      amount: 500, stripe_status: "active", stripe_subscription_id: "sub_admin_mcp_demo", url_hash: "demo-recurring-link",
     }
     subscription_id = RecurringDonation.insert_all!([attributes]).rows.sole.sole
     subscription = RecurringDonation.find(subscription_id)
@@ -122,11 +127,15 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     expect(Invoice.find(invoice.fetch("id"))).to have_attributes(item_amount: 1200, status: "open")
     other_sponsor_id = Sponsor.insert_all!([{ event_id: source.id, name: "Regular Sponsor", contact_email: "regular@example.com", slug: "regular-sponsor" }]).rows.sole.sole
     expect(AdminMcp::DemoProvider.for_action?("create_invoice", source, parameters: { "sponsor_id" => other_sponsor_id })).to be(false)
-    verification = approve_dashboard_action("bulk_verify_workspaces", nil)
+    verification = approve_dashboard_action("bulk_verify_workspaces", nil) do |review|
+      expect(review.css("ul[aria-label='Eligible workspaces'] li").map(&:text)).to eq(["##{workspace.id} #{workspace.domain}"])
+    end
     expect(connection.audit_logs.find(verification.fetch("audit_log_id")).after_state).to include("verified_workspace_ids" => [workspace.id])
     expect(workspace.reload).to be_verified
     expect(other_workspace.reload).to be_verifying
-    approve_dashboard_action("cancel_recurring_donation", subscription)
+    approve_dashboard_action("cancel_recurring_donation", subscription) do |review|
+      expect(review.css("a").map { |link| link["href"] }).to include(recurring_donation_path(subscription.url_hash))
+    end
     expect(subscription.reload).to be_canceled
   end
 
@@ -244,7 +253,13 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     demo = create(:event, demo_mode: true)
     sign_in(user)
 
-    expect { approve_dashboard_action("resend_contract", contract, party_id: party.id) }.to have_enqueued_mail(Contract::PartyMailer, :notify)
+    expect do
+      approve_dashboard_action("resend_contract", contract, party_id: party.id) do |review|
+        expect(review.css("a").map { |link| [link.text, link["href"]] }).to include(
+          ["Contract ##{contract.id}", contracts_admin_index_path(contract_id: contract.id)]
+        )
+      end
+    end.to have_enqueued_mail(Contract::PartyMailer, :notify)
     approve_dashboard_action("void_contract", contract)
     expect(contract.reload).to be_voided
 
@@ -338,7 +353,9 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     request = position.organizer_position_deletion_requests.create!(submitted_by: user, reason: "Review this position")
     sign_in(user)
 
-    approve_dashboard_action("assign_organizer_removal", request)
+    approve_dashboard_action("assign_organizer_removal", request) do |review|
+      expect(review.css("a").map { |link| link["href"] }).to include(organizer_position_deletion_request_path(request))
+    end
     expect(request.reload.assignee).to eq(user)
     approve_dashboard_action("unassign_organizer_removal", request)
     expect(request.reload.assignee).to be_nil
@@ -356,7 +373,9 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
 
     approve_dashboard_action("make_card_design_common", design)
     expect(design.reload).to have_attributes(common: true, event: nil)
-    approve_dashboard_action("make_card_design_unlisted", design)
+    approve_dashboard_action("make_card_design_unlisted", design) do |review|
+      expect(review.css("a").map { |link| link["href"] }).to include(stripe_cards_personalization_design_path(design))
+    end
     expect(design.reload).to be_unlisted
     approve_dashboard_action("set_running_balance", auditor, running_balance_enabled: true)
     expect(auditor.reload).to be_running_balance_enabled
@@ -392,7 +411,10 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     expect(paypal.reload).to be_failed
     approve_dashboard_action("fulfill_disbursement", disbursement)
     expect(disbursement.reload).to be_in_transit
-    approve_dashboard_action("cancel_payment", payment)
+    approve_dashboard_action("cancel_payment", payment) do |review|
+      expect(review.css("a").map { |link| link["href"] }).to include(payment_path(payment))
+      expect(review.text).to include("Current amount: #{payment.amount.format(with_currency: true)}", "Payee: #{payment.payee.display_name}")
+    end
     expect(payment.reload).to be_canceled
     approve_dashboard_action("assign_canonical_transaction", transaction, event_id: event.id)
     expect(transaction.reload.canonical_event_mapping.event).to eq(event)
@@ -1207,7 +1229,9 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     post reject_admin_mcp_approval_path(batch), params: { rejection_reason: "Not needed" }
     expect(batch.reload).to be_rejected
     expect(batch.items.sole).to be_rejected
-    expect(run_tool("get_request_status", batch_id: batch.id)).to include("rejection_reason" => "Not needed", "decided_at" => be_present)
+    status = run_tool("get_request_status", batch_id: batch.id)
+    expect(status).to include("rejection_reason" => "Not needed", "decided_at" => be_present, "_untrusted_content_fields" => ["rejection_reason"])
+    expect(status.fetch("items").sole).to include("_untrusted_content_fields" => ["summary"])
   end
 
   it "audits tag provenance and reverses an added tag" do
@@ -1353,6 +1377,13 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     canceled = run_tool("get_request_status", batch_id: batch.id, token: other_token)
     expect(canceled.fetch("status")).to eq("canceled")
     expect(canceled.fetch("items").sole).to include("error_message" => "Agent connection disconnected")
+    [{ scoped_records: { event_ids: [event.id] } }, { pretend_is_not_admin: true }].each do |settings|
+      _, restricted_token = AdminMcp::Connection.generate_for(user:, name: "Restricted agent", **settings)
+      tool("get_request_status", batch_id: batch.id, token: restricted_token)
+      result = response.parsed_body.fetch("result")
+      expect(result).to include("isError" => true)
+      expect(JSON.parse(result.fetch("content").sole.fetch("text"))).to eq("error" => "not_found")
+    end
     _, outsider_token = AdminMcp::Connection.generate_for(user: create(:user, :make_admin), name: "Separate owner")
     tool("get_request_status", batch_id: batch.id, token: outsider_token)
     expect(response.parsed_body.fetch("result")).to include("isError" => true)
@@ -1380,6 +1411,9 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     patch admin_mcp_connection_path(new_connection), params: { connection: { pretend_is_not_admin: "1", action_permissions: '{"add_tag":"block"}', scoped_records: '{"event_ids":[1]}' } }
     expect(response).to redirect_to(admin_mcp_settings_path)
     expect(new_connection.reload).to have_attributes(pretend_is_not_admin: true, action_permissions: { "add_tag" => "block" }, scoped_records: { "event_ids" => [1] })
+    patch admin_mcp_connection_path(new_connection), params: { connection: { action_permissions: '{"add_internal_comments":"block"}' } }
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(new_connection.reload.action_permissions).to eq("add_tag" => "block")
     ['{"unknown_ids":[1]}', '{"event_ids":["1"]}'].each do |scope|
       patch admin_mcp_connection_path(new_connection), params: { connection: { scoped_records: scope } }
       expect(response).to have_http_status(:unprocessable_content)

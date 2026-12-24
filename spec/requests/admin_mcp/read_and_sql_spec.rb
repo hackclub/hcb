@@ -3,6 +3,12 @@
 require "rails_helper"
 
 RSpec.describe "Admin MCP read and SQL tools", type: :request do
+  before(:context) do
+    ActiveRecord::Base.connection_pool.with_connection do |connection|
+      AdminMcp::SqlBoundary.install!(connection)
+    end
+  end
+
   let(:user) { create(:user, access_level: :admin) }
   let(:credentials) { AdminMcp::Connection.generate_for(user:, name: "Test agent") }
   let(:connection) { credentials.first }
@@ -36,6 +42,35 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     result = tool(name, **arguments)
     expect(result.fetch("isError")).to(be(false), result.inspect)
     result.fetch("structuredContent")
+  end
+
+  it "runs reporting under a limited database role and rejects attribute access" do
+    expect(run_tool("query_sql", sql: "SELECT 1")).to include("rows" => [[1]])
+    expect(run_tool("query_sql", sql: "SELECT count(*) FROM events").fetch("rows").sole.sole).to be_a(Integer)
+    result = tool("query_sql", sql: "SELECT ('test'::text).length")
+    expect(result).to include("isError" => true)
+    expect(result).not_to have_key("structuredContent")
+    expect(JSON.parse(result.fetch("content").sole.fetch("text"))).to eq(
+      "error" => "invalid_argument", "hint" => AdminMcp::SqlReader::QUERY_HINT
+    )
+  end
+
+  it "does not grant sensitive relations or functions to the reporting role" do
+    adapter = ActiveRecord::Base.connection
+    grants = adapter.select_one(<<~SQL)
+      SELECT has_table_privilege('admin_mcp_readonly', 'admin_mcp_sql.events', 'SELECT') AS curated,
+             has_any_column_privilege('admin_mcp_readonly', 'public.users', 'SELECT') AS raw_users,
+             has_schema_privilege('admin_mcp_readonly', 'public', 'USAGE') AS public_schema,
+             has_table_privilege('admin_mcp_readonly', 'pg_catalog.pg_roles', 'SELECT') AS catalog_roles
+    SQL
+    expect(grants).to eq("curated" => true, "raw_users" => false, "public_schema" => false, "catalog_roles" => false)
+    callable = adapter.select_values(<<~SQL)
+      SELECT proname FROM pg_catalog.pg_proc
+      WHERE pronamespace = 'pg_catalog'::regnamespace
+        AND proname IN ('pg_sleep', 'pg_read_file', 'current_setting', 'set_config', 'ts_stat', 'query_to_xml')
+        AND has_function_privilege('admin_mcp_readonly', oid, 'EXECUTE')
+    SQL
+    expect(callable).to be_empty
   end
 
   it "lists readable records with search, pagination, dashboard links, and content labels" do
@@ -325,10 +360,14 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     Check.insert_all!([{ aasm_state: "deposited", amount: 200 }])
 
     queue = run_tool("triage_queue")
-    expect(queue).to include("total_count" => 14, "truncated" => true, "how_to_get_rest" => include("list_records"),
+    expect(queue).to include("total_count" => 25, "truncated" => true, "how_to_get_rest" => include("list_records"),
                              "category_counts" => a_hash_including("ach_transfer" => 11, "reimbursement_report" => 1, "check" => 1))
     records = queue.fetch("records")
     expect(records.size).to eq(10)
+    expect(run_tool("get_record", record_type: "event", id: event.id)).to include(
+      "pending_reimbursement_count" => 1,
+      "pending_reimbursements"      => [a_hash_including("id" => report.id, "url" => include(reimbursement_report_path(report)))]
+    )
     expect(records).to include(
       a_hash_including("record_type" => "reimbursement_report", "id" => report.id),
       a_hash_including("record_type" => "event_application", "id" => application.id),
@@ -340,6 +379,29 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     expect(detail.fetch("event").fetch("recent_activity")).to be_an(Array)
     expect(detail.fetch("expenses").sole).to include("id" => expense.id, "memo" => "Workshop materials", "date" => expense.created_at.to_date.iso8601)
     expect(detail.fetch("_untrusted_content_fields")).to include("expenses")
+  end
+
+  it "shows pending wires and PayPal transfers plus unresolved required receipts in triage" do
+    event = create(:event, :with_positive_balance)
+    stub_request(:get, "https://api.column.com/institutions/DEUTDEDB").to_return_json(status: 200, body: { country_code: "DE" })
+    wire = create(:wire, :pending, event:)
+    attributes = {
+      event_id: event.id, user_id: user.id, recipient_name: "Vendor", recipient_email: "vendor@example.com",
+      amount_cents: 2000, payment_for: "Supplies", memo: "Supplies", aasm_state: "pending",
+    }
+    paypal_id = PaypalTransfer.insert_all!([attributes]).rows.sole.sole
+    item = create(:ledger_item)
+    Ledger::Mapping.create!(ledger: event.ledger, ledger_item: item, on_primary_ledger: true)
+    item.update_columns(receipt_required: true)
+    create(:ledger_item, receipt_required: false)
+
+    queue = run_tool("triage_queue", limit: 100)
+    expect(queue.fetch("category_counts")).to include("wire" => 1, "paypal_transfer" => 1, "missing_receipt" => be_positive)
+    expect(queue.fetch("records")).to include(
+      a_hash_including("record_type" => "wire", "id" => wire.id, "url" => include(wire_path(wire))),
+      a_hash_including("record_type" => "paypal_transfer", "id" => paypal_id, "url" => include(paypal_transfer_process_admin_path(paypal_id))),
+      a_hash_including("record_type" => "ledger_item", "id" => item.id, "url" => include(ledger_item_path(item)))
+    )
   end
 
   it "includes application website, political, planning, affiliation, and referral answers" do
@@ -418,6 +480,9 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     cardholder = create(:stripe_cardholder)
     stripe_card = create(:stripe_card, :with_stripe_id, event:, stripe_cardholder: cardholder)
     grant = create(:card_grant, event:, user: cardholder.user, email: cardholder.user.email, sent_by: user, stripe_card:)
+    expect(run_tool("get_record", record_type: "stripe_card", id: stripe_card.id)).to include(
+      "user_id" => cardholder.user_id, "card_grant_id" => grant.id
+    )
     detail = run_tool("get_record", record_type: "card_grant", id: grant.id)
     expect(detail).to include("created_at" => be_present, "stripe_card" => a_hash_including("last4" => "9876", "exp_month" => 2, "exp_year" => 2030, "expiry" => "02/2030"))
     expect(detail.dig("_hidden_fields", "billing_address")).to include("_hidden" => true, "reason" => "sensitive_data_requires_approval")
@@ -615,11 +680,35 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
       SELECT object_changes -> 'name' ->> 1 AS new_name
       FROM versions
       WHERE jsonb_typeof(object_changes -> 'name') = 'array'
-        AND object_changes ->> 'api_key' IS NULL
         AND id = 0
     SQL
     expect(data).to include("columns" => ["new_name"], "rows" => [], "_untrusted_content_columns" => ["new_name"])
     expect(tool("query_sql", sql: "SELECT public.jsonb_typeof(object_changes) FROM versions")).to include("isError" => true)
+  end
+
+  it "rejects literal keys outside the version history projection" do
+    [
+      "SELECT * FROM versions WHERE object_changes ? 'memo'",
+      "SELECT count(*) FROM versions v WHERE v.object_changes ->> 'memo' IS NOT NULL",
+      "SELECT object_changes #>> ARRAY['memo', '1'] FROM versions",
+      "SELECT jsonb_extract_path_text(object_changes, 'api_key') FROM versions",
+    ].each do |sql|
+      result = tool("query_sql", sql:)
+      expect(result).to include("isError" => true)
+      expect(JSON.parse(result.fetch("content").sole.fetch("text"))).to include(
+        "error" => "invalid_argument", "hint" => include("outside the curated projection")
+      )
+    end
+  end
+
+  it "reports database statement cancellations as query timeouts" do
+    allow(AdminMcp::SqlReader).to receive(:execute) do
+      raise ActiveRecord::QueryCanceled.new, cause: PG::QueryCanceled.new
+    end
+    result = tool("query_sql", sql: "SELECT 1")
+    expect(result).to include("isError" => true)
+    expect(JSON.parse(result.fetch("content").sole.fetch("text"))).to eq("error" => "query_timeout")
+    expect(connection.tool_call_logs.last).to have_attributes(status: "error", error_code: "query_timeout")
   end
 
   it "supports existence, containment and path operators on curated version changes" do

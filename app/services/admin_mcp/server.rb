@@ -48,14 +48,17 @@ module AdminMcp
         title: "HCB Admin",
         version: "0.1.0",
         tools: TOOLS,
-        configuration: MCP::Configuration.new(around_request: ->(data, &dispatch) do
-          start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-          begin
-            dispatch.call
-          ensure
-            log_validation_failure(data, context:, start:)
-          end
-        end),
+        configuration: MCP::Configuration.new(
+          around_request: ->(data, &dispatch) do
+            start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+            begin
+              dispatch.call
+            ensure
+              log_validation_failure(data, context:, start:)
+            end
+          end,
+          exception_reporter: ->(error, details) { log_unknown_tool(error, details[:request], context:) }
+        ),
         resources: Resources::STATIC.dup,
         resource_templates: Resources::TEMPLATES.dup,
         capabilities: MCP::Server::Capabilities.new.tap do |capabilities|
@@ -69,6 +72,27 @@ module AdminMcp
         server.resources_subscribe_handler { |params| ResourceSubscription.subscribe!(params.fetch(:uri), context:, session_key:) }
         server.resources_unsubscribe_handler { |params| ResourceSubscription.unsubscribe!(params.fetch(:uri), context:, session_key:) }
       end
+    end
+
+    def self.log_unknown_tool(error, request, context:)
+      return unless error.is_a?(MCP::Server::RequestHandlerError) && error.error_type == :invalid_params
+
+      request = JSON.parse(request, symbolize_names: true) if request.is_a?(String)
+      return unless request.is_a?(Hash) && request[:method] == "tools/call"
+
+      parameters = request[:params]
+      return unless parameters.is_a?(Hash)
+
+      name = parameters[:name]
+      return unless name.is_a?(String) && name.present? && TOOLS.none? { |tool| tool.name_value == name }
+
+      arguments = parameters[:arguments]
+      BaseTool.log_call_for(
+        context:, tool_name: Redactor.redact_arguments(name), arguments: arguments.is_a?(Hash) ? arguments : {},
+        duration_ms: nil, error_code: "unknown_tool"
+      )
+    rescue JSON::ParserError
+      nil
     end
 
     def self.log_validation_failure(data, context:, start:)
