@@ -83,6 +83,30 @@ RSpec.describe Authz::Membership do
     expect { described_class.role_at_least?(create(:user), child, :owner) }.to raise_error(ArgumentError, /unknown role/)
   end
 
+  describe "an org that requires two-factor authentication" do
+    let(:event) { create(:event) }
+    let(:member) { create(:organizer_position, event:, role: :member).user }
+
+    it "keeps access during the grace period" do
+      require_two_factor_authentication!(event, at: 1.day.ago)
+
+      expect(described_class.role_at_least?(member, event, :member)).to be(true)
+    end
+
+    it "shuts out members who ran out their grace period" do
+      require_two_factor_authentication!(event, at: 8.days.ago)
+
+      expect(described_class::ROLES.map { described_class.role_at_least?(member, event, it) }).to all(be(false))
+    end
+
+    it "keeps access for members who use two-factor authentication" do
+      member = create(:organizer_position, event:, role: :member, user: create(:user, :with_two_factor_authentication)).user
+      require_two_factor_authentication!(event, at: 8.days.ago)
+
+      expect(described_class.role_at_least?(member, event, :member)).to be(true)
+    end
+  end
+
   describe "a soft-deleted parent org" do
     let_it_be(:user) { create(:organizer_position, event: parent, role: :manager).user }
 

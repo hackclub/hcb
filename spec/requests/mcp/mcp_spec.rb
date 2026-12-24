@@ -135,6 +135,15 @@ RSpec.describe "MCP server", type: :request do
         hash_including("id" => event.public_id, "name" => "Hack Club HQ", "role" => "manager")
       )
     end
+
+    it "leaves out organizations the user is locked out of for not enabling two-factor authentication" do
+      other_event = create(:organizer_position, user:, event: create(:event)).event
+      require_two_factor_authentication!(event, at: 8.days.ago)
+
+      result = call_tool("list_organizations")
+
+      expect(result.dig("structuredContent", "organizations").pluck("id")).to eq([other_event.public_id])
+    end
   end
 
   describe "get_organization" do
@@ -256,6 +265,17 @@ RSpec.describe "MCP server", type: :request do
       expect(result["isError"]).to be_falsey
       expect(result.dig("structuredContent", "transactions").map { |tx| tx["id"] }).to match_array(ours.map { |hcb_code| hcb_code.ledger_item.public_id })
       expect(result["structuredContent"]).not_to have_key("organization")
+    end
+
+    it "leaves out transactions of organizations the user is locked out of for not enabling two-factor authentication" do
+      other_event = create(:organizer_position, user:, event: create(:event)).event
+      create_transaction
+      theirs = create_transaction(event: other_event)
+      require_two_factor_authentication!(event, at: 8.days.ago)
+
+      result = call_tool("list_transactions")
+
+      expect(result.dig("structuredContent", "transactions").pluck("id")).to eq([theirs.ledger_item.public_id])
     end
 
     it "finds every transaction missing a receipt" do

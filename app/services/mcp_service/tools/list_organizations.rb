@@ -14,6 +14,7 @@ module McpService
 
         def perform(context)
           positions = context.user.organizer_positions
+                             .where.not(event_id: context.user.events_locked_out_for_two_factor_authentication.select(:id))
                              .joins(:event).merge(Event.not_hidden)
                              .includes(event: :parent)
                              .order(created_at: :desc)

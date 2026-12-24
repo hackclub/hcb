@@ -134,6 +134,8 @@ class EventsController < ApplicationController
 
     activities = PublicActivity::Activity.for_event(@event)
     activities = activities.without_rejected_disbursements unless allowed_to?(:view_rejected_transfers?, @event)
+    # Visitors to a transparent organization don't need its security settings history.
+    activities = activities.where.not(key: %w[event.two_factor_authentication_required event.two_factor_authentication_unrequired]) unless allowed_to?(:view_two_factor_authentication_activities?, @event)
     @activities = activities.order(created_at: :desc).preloaded_for_feed.first(7)
 
     render partial: "events/home/recent_activity", locals: { merchants: @merchants, categories: @categories, event: @event }

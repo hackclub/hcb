@@ -69,6 +69,7 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
     "StaffPolicy#view_admin_tools_while_pretending?"                   => [->(_event) { signed_in? && current_user.admin_override_pretend? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:view_admin_tools_while_pretending?) }],
     "EventPolicy#view_admin_settings?"                                 => [->(_event) { auditor_signed_in? }, ->(event, user) { EventPolicy.new(event, user:).apply(:view_admin_settings?) }],
     "EventPolicy#filter_active_teenagers?"                             => [->(_event) { auditor_signed_in? }, ->(event, user) { EventPolicy.new(event, user:).apply(:filter_active_teenagers?) }],
+    "EventPolicy#view_two_factor_authentication_statuses?"             => [->(event) { organizer_signed_in?(event, as: :manager) || auditor_signed_in? }, ->(event, user) { EventPolicy.new(event, user:).apply(:view_two_factor_authentication_statuses?) }],
     "EventPolicy#view_running_balances?"                               => [->(_event) { auditor_signed_in? }, ->(event, user) { EventPolicy.new(event, user:).apply(:view_running_balances?) }],
     "EventPolicy#order_transactions?"                                  => [->(_event) { auditor_signed_in? }, ->(event, user) { EventPolicy.new(event, user:).apply(:order_transactions?) }],
     "EventPolicy#view_transactions_list_as_page?"                      => [->(_event) { auditor_signed_in? }, ->(event, user) { EventPolicy.new(event, user:).apply(:view_transactions_list_as_page?) }],
@@ -100,7 +101,7 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
     "EmburseCardRequestPolicy#show?"                                   => [->(_event) { auditor_signed_in? }, ->(event, user) { EmburseCardRequestPolicy.new(EmburseCardRequest.new(event:), user:).apply(:show?) }],
   }.merge(
     %i[view_org_nav? link_transactions? view_unpin_button? view_announcement_drafts? view_followers? view_get_started_guides?
-       view_scoped_tags? view_private_sub_organizations?].to_h do |rule_name|
+       view_scoped_tags? view_private_sub_organizations? view_two_factor_authentication_activities?].to_h do |rule_name|
       ["EventPolicy##{rule_name}", [->(event) { organizer_signed_in?(event) }, ->(event, user) { EventPolicy.new(event, user:).apply(rule_name) }]]
     end,
     "EventPolicy#manage_reimbursements?"              => [->(event) { organizer_signed_in?(event, as: :member) }, ->(event, user) { EventPolicy.new(event, user:).apply(:manage_reimbursements?) }],

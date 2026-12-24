@@ -12,7 +12,8 @@ class CanonicalTransactionPolicy < ApplicationPolicy
 
   private
 
-  # Direct positions only, not roles: an ancestor org's team isn't counted.
-  def teammember? = record&.event&.users&.include?(user)
+  # Direct positions only, not roles: an ancestor org's team isn't counted. Nor
+  # is a member shut out for not enabling two-factor authentication.
+  def teammember? = record&.event&.users&.include?(user) && !record.event.two_factor_authentication_overdue_for?(user)
 
 end

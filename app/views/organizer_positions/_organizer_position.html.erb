@@ -28,6 +28,12 @@
           <%= organizer_position.user.email %>
         <% end %>
       </p>
+      <% if allowed_to?(:view_two_factor_authentication_statuses?, organizer_position.event) %>
+        <p class="organizer-position__contact-block-separator h3 m0 leading-none">•</p>
+        <p class="m0">
+          <%= render "organizer_positions/two_factor_authentication", user: organizer_position.user, event: organizer_position.event %>
+        </p>
+      <% end %>
       <% if allowed_to?(:view_phone?, organizer_position) %>
         <p class="organizer-position__contact-block-separator h3 m0 leading-none">•</p>
         <p class="warning m0">

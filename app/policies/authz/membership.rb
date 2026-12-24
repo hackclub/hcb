@@ -15,6 +15,9 @@ module Authz
     def self.role_at_least?(user, event, role)
       role = check_role!(role)
       return false if user.nil? || event.nil?
+      # Members who ran out their grace period to enable two-factor
+      # authentication keep their position but lose access until they enable it.
+      return false if event.two_factor_authentication_overdue_for?(user)
 
       cache = (Current.role_at_least_cache ||= {})
       parent_key = event.has_attribute?(:parent_id) ? event.parent_id : :unloaded

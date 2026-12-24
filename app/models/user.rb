@@ -194,6 +194,7 @@ class User < ApplicationRecord
   include HasMetrics
 
   include HasTasks
+  include User::TwoFactorAuthenticationRequirement
 
   before_save :sync_teenager_columns, if: :should_sync_teenager_columns?
 
@@ -715,9 +716,12 @@ class User < ApplicationRecord
   end
 
   # Organizations this user is a member or manager of, including through a
-  # parent organization.
+  # parent organization. Not ones they're locked out of for not enabling
+  # two-factor authentication, since Repayment asks this whose books they may
+  # change.
   def member_events
     @member_events ||= accessible_events(roles: ["member", "manager"])
+                       .where.not(id: events_locked_out_for_two_factor_authentication(among: Event).select(:id))
   end
 
   # Organizations this user can send an HCB transfer from.

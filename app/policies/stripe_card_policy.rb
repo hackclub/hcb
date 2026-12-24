@@ -20,7 +20,7 @@ class StripeCardPolicy < ApplicationPolicy
   # grant: StripeCardsController#show and PopoverHelper#stripe_card_popover_data.
   alias_rule :open_grant_card_page?, to: :auditor?
 
-  def freeze? = admin_or_manager? || member_and_cardholder? || grantee?
+  def freeze? = admin_or_manager? || member_and_cardholder? || locked_out_cardholder? || grantee?
 
   def defrost?
     return false if record.event&.financially_frozen?
@@ -31,12 +31,13 @@ class StripeCardPolicy < ApplicationPolicy
   end
 
   def update? = admin_or_manager? || member_and_cardholder?
-  alias_rule :cancel?, to: :update?
+  def cancel? = admin_or_manager? || member_and_cardholder? || locked_out_cardholder?
 
   def activate? = (staff?(:write) || member_and_cardholder?) && !record.canceled? && !record.event&.financially_frozen?
 
   def ephemeral_keys?
     return false if record.card_grant&.pre_authorization&.unauthorized?
+    return false if user && record.event&.two_factor_authentication_overdue_for?(user)
 
     cardholder?
   end
@@ -56,5 +57,12 @@ class StripeCardPolicy < ApplicationPolicy
   def member_and_cardholder? = member? && cardholder?
   def cardholder? = record.user == user
   def grantee? = cardholder? && record.card_grant.present?
+
+  # Losing access to the organization for not enabling two-factor
+  # authentication shouldn't stop a cardholder from freezing or cancelling
+  # their own lost card.
+  def locked_out_cardholder?
+    cardholder? && record.event.present? && record.event.two_factor_authentication_overdue_for?(user) && record.event.organizer_positions.exists?(user:)
+  end
 
 end

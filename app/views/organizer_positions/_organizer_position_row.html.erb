@@ -16,6 +16,9 @@
   </td>
   <td><%= user_mention organizer_position.user %></td>
   <td><%= render "organizer_positions/role_selector", organizer_position:, active_card_count: local_assigns[:active_card_counts]&.fetch(organizer_position.user_id, 0), label_class: "m0", caret_class: "muted" %></td>
+  <% if allowed_to?(:view_two_factor_authentication_statuses?, organizer_position.event) %>
+    <td><%= render "organizer_positions/two_factor_authentication", user: organizer_position.user, event: organizer_position.event, compact: true %></td>
+  <% end %>
   <td class="text-right">
     <% can_view_email = allowed_to?(:view_email?, organizer_position) %>
     <%= copy_to_clipboard(can_view_email ? organizer_position.user.email : "user@example.com", class: "#{can_view_email ? "" : "pointer-events-none"} inline-flex items-center g1 line-height-0") do %>

@@ -85,6 +85,9 @@
           <th>Date invited</th>
           <th>Name</th>
           <th>Role</th>
+          <% if allowed_to?(:view_two_factor_authentication_statuses?, @event) %>
+            <th>Two-factor</th>
+          <% end %>
           <th class="text-right">Contact</th>
           <th><%# spending controls and remove buttons %></th>
         </tr>

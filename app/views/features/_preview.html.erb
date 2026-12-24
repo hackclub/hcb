@@ -1,5 +1,8 @@
 <%# leaving current_user just so we don't get a NilClassPolicy error ever %>
-<% disabled = !allowed_to?(:update?, local_assigns[:event] || local_assigns[:user] || current_user) %>
+<% disabled = local_assigns.fetch(:disabled, !allowed_to?(:update?, local_assigns[:event] || local_assigns[:user] || current_user)) %>
+<%# `disabled_reason` is shown as a tooltip on the disabled toggle. %>
+<%# The wrapper is focusable and tappable so keyboard and touch users reach the reason too. %>
+<% toggle_wrapper = disabled && local_assigns[:disabled_reason].present? ? { class: "tooltipped tooltipped--w tooltipped--tappable inline-block", "aria-label": local_assigns[:disabled_reason], tabindex: 0 } : {} %>
 
 <% if !defined?(unlisted) || !defined?(@shown_private_feature_previews) || @shown_private_feature_previews&.include?(local_assigns[:id]) || Flipper.enabled?(local_assigns[:feature_flag], local_assigns[:event] || local_assigns[:user]) %>
   <div class="card pb0 mb3" id="<%= local_assigns[:id] %>">
@@ -11,29 +14,33 @@
           <span class="btn bg-success btn-small disabled">Shipped!</span>
         </div>
       <% elsif Flipper.enabled?(local_assigns[:feature_flag], local_assigns[:event] || local_assigns[:user]) %>
-        <%= button_to(
-              "Disable",
-              disable_feature_path(
-                feature: local_assigns[:feature_flag],
-                event_id: local_assigns[:event]&.id,
-                user_id: local_assigns[:user]&.id
-              ),
-              data: { turbo_confirm: local_assigns[:disable_warning], turbo_frame: "_top" },
-              class: "btn bg-accent",
-              disabled:
-            ) %>
+        <%= content_tag(:div, **toggle_wrapper) do %>
+          <%= button_to(
+                "Disable",
+                disable_feature_path(
+                  feature: local_assigns[:feature_flag],
+                  event_id: local_assigns[:event]&.id,
+                  user_id: local_assigns[:user]&.id
+                ),
+                data: { turbo_confirm: local_assigns[:disable_warning], turbo_frame: "_top" },
+                class: "btn bg-accent",
+                disabled:
+              ) %>
+        <% end %>
       <% else %>
-        <%= button_to(
-              "Enable",
-              enable_feature_path(
-                feature: local_assigns[:feature_flag],
-                event_id: local_assigns[:event]&.id,
-                user_id: local_assigns[:user]&.id
-              ),
-              data: { turbo_frame: "_top" },
-              class: "btn bg-info",
-              disabled:
-            ) %>
+        <%= content_tag(:div, **toggle_wrapper) do %>
+          <%= button_to(
+                "Enable",
+                enable_feature_path(
+                  feature: local_assigns[:feature_flag],
+                  event_id: local_assigns[:event]&.id,
+                  user_id: local_assigns[:user]&.id
+                ),
+                data: { turbo_confirm: local_assigns[:enable_warning], turbo_frame: "_top" },
+                class: "btn bg-info",
+                disabled:
+              ) %>
+        <% end %>
       <% end %>
     </div>
     <p class="m-0 mb-4">
@@ -42,7 +49,7 @@
     <% if local_assigns[:footer].present? %>
       <section class="card__banner card__darker secondary border-top mt-4">
         <p class="m-0">
-          <%= sanitize(local_assigns[:footer], attributes: %w(href data-turbo-action data-turbo-method)) %>
+          <%= sanitize(local_assigns[:footer], attributes: %w(href data-turbo-action data-turbo-method datetime data-local data-format)) %>
         </p>
       </section>
     <% end %>

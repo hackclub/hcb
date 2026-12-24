@@ -28,6 +28,9 @@ class EventPolicy < ApplicationPolicy
   alias_rule :view_quick_actions?, to: :admin_or_member?
   # Rejected transfers and card grants in the homepage's recent activity.
   alias_rule :view_rejected_transfers?, to: :auditor_or_reader?
+  # The org turning its two-factor authentication requirement on or off, also in
+  # the homepage's recent activity.
+  alias_rule :view_two_factor_authentication_activities?, to: :auditor_or_reader?
 
   def toggle_hidden? = staff?(:write)
   def new? = staff?(:write)
@@ -65,6 +68,16 @@ class EventPolicy < ApplicationPolicy
   # the org or a parent org, not admins.
   def reset_donation_goal? = Authz::Membership.role_at_least?(user, record, :manager)
 
+  # Only a contract signee who uses two-factor authentication themselves can
+  # require it of the organization (or lift the requirement). HCB admins can
+  # too, so there's a way out when the only signee is gone.
+  def toggle_two_factor_authentication_requirement?
+    return true if staff?(:write)
+    return false unless signee?
+
+    user.use_two_factor_authentication?
+  end
+
   def validate_slug? = admin_or_member?
 
   # The admin tab in the org's settings.
@@ -80,6 +93,9 @@ class EventPolicy < ApplicationPolicy
   # A person's own information, so its own rule.
   # Filtering the team by members' ages.
   def filter_active_teenagers? = staff?(:read)
+  # A person's own information, so its own rule.
+  # Which members use two-factor authentication.
+  def view_two_factor_authentication_statuses? = staff?(:read) || manager?
   def announcement_overview? = is_public || record.announcements.published.any? || auditor_or_reader?
   # Drafts (and the upcoming monthly announcement) and who follows the org.
   alias_rule :view_announcement_drafts?, :view_followers?, to: :auditor_or_reader?
@@ -257,7 +273,12 @@ class EventPolicy < ApplicationPolicy
 
   def membership_event = record
 
-  def signee? = OrganizerPosition.find_by(event: record, user:)&.is_signee? || false
+  def signee?
+    return false if user.nil? || record.two_factor_authentication_overdue_for?(user)
+
+    OrganizerPosition.find_by(event: record, user:)&.is_signee? || false
+  end
+
   def is_not_demo_mode? = !record.demo_mode?
   def is_public = record.is_public?
 
