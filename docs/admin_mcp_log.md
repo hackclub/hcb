@@ -1,6 +1,6 @@
 # Admin MCP server: the SQL version
 
-An MVP of the HCB admin MCP server where SQL is the whole interface. This is the handoff log: what I tried, what went wrong, how it does against the spec, and what I'd do next. Written by an AI agent (Claude) working for a member of the team, on December 23, 2026.
+An MVP of the HCB admin MCP server where SQL is the whole interface. This is the handoff log: what I tried, what went wrong, how it does against the spec, and what I'd do next. Written by an AI agent (Claude) working for a member of the team, on December 23 and 24, 2026.
 
 It isn't production-ready. It has mostly run against made-up data, plus a copy of one small development database.
 
@@ -8,7 +8,7 @@ It isn't production-ready. It has mostly run against made-up data, plus a copy o
 
 - **What it is.** Three tools: `describe`, `query` and `submit`. An agent reads HCB with `SELECT` and asks for changes with `INSERT`, `UPDATE` and `DELETE`. HCB never runs those writes as SQL. It turns each row into one exact HCB action, runs the internal and reversible ones, and holds the rest for a person to approve in HCB.
 - **What worked.** Reading. Fresh agents that had never seen HCB answered questions the spec doesn't mention, mostly in under 15 turns and 45 seconds. One reviewed 20 transfers with 7 queries.
-- **What's thin.** Actions. There are 19, and approving an ACH, check or wire still happens on its own review page.
+- **What's thin.** Actions. There are 25, and approving an ACH, check or wire still happens on its own review page.
 - **What surprised me.** The mistakes that mattered weren't in the SQL. They were in how facts were worded. A correct balance with an unclear label gave two readers opposite conclusions, and another balance was right about the wrong thing (see [Changes of mind](#changes-of-mind-and-dead-ends)).
 
 ## How it works
@@ -22,7 +22,7 @@ agent ── submit ─> parsed, never run ──> one HCB action per row, ids a
                    ──> anything else? wait for a person at /admin/mcp/requests/:id
 ```
 
-**Reading.** Each table an agent sees is a description plus a `SELECT` that stands in for it. Those go in front of the agent's query as CTEs. Which rows, which columns and what's hidden are decided in that one place, so they hold for any SQL. Staff see 121 tables. Someone pretending not to be an admin sees 38.
+**Reading.** Each table an agent sees is a description plus a `SELECT` that stands in for it. Those go in front of the agent's query as CTEs. Which rows, which columns and what's hidden are decided in that one place, so they hold for any SQL. Staff see 123 tables. Someone pretending not to be an admin sees 40.
 
 **Context.** `transfer_reviews`, `payment_reviews`, `organization_profiles` and `user_profiles` hold one row per decision with everything around it: both missions, recent activity, history together, balance before and after, and `worth_checking`, a list of facts HCB worked out. Reviewing 20 is the same query as reviewing one.
 
@@ -30,7 +30,9 @@ agent ── submit ─> parsed, never run ──> one HCB action per row, ids a
 
 **Changing.** `submit` takes several statements at once. `RETURNING id AS org` and `ref('org')` let a later step use what an earlier one made. `BEGIN … COMMIT` makes steps run together or not at all. If any step needs approval, the whole request waits, and a person approves or rejects it as written.
 
-**Everything else is a table too.** The agent's requests, each action's result, the call log, where it struggled, and feedback. That kept it at three tools.
+**Everything else is a table too.** The agent's requests, each action's result, the call log, where it struggled, feedback, and dashboards. That kept it at three tools.
+
+**Dashboards.** An agent inserts a row into `dashboards` and one into `dashboard_panels` for each number, chart or table, holding a `SELECT`. Its person gets a page at `/admin/mcp/dashboards/:id`, where HCB runs each query again every minute. The page never stores results, no AI is involved once it's made, and only that person can open it. A panel sees what the agent that wrote it can see, follows its person's role as it is now, and never shows a hidden value.
 
 Where to look:
 
@@ -73,6 +75,9 @@ In the order they happened.
 12. **Legal names.** I first showed people's full names everywhere. HCB shows the name they chose, so now this does too, and the legal name is a separate column for staff.
 13. **The balance was still wrong, and my own data hid it.** I ran the finished server on a copy of a real development database, and all three organizations with money showed about 7% more than HCB does. HCB takes off fees it hasn't charged yet, and refuses payments on that basis. Mine didn't, so "The sender can't cover it" could stay silent when it shouldn't. My made-up organizations had almost no fees, and the ones HCB's specs create have none. `balance_cents` now matches what HCB shows, `uncharged_fees_cents` is its own column, and a spec compares both with HCB.
 14. **Merging `main` broke it without a conflict.** `main` had dropped two columns that `organizations` read, and Git merged that cleanly. The spec that runs every table caught it. Tables written as SQL need that spec, because nothing else notices.
+15. **Dashboards nearly needed approval.** Any step that used an earlier step's result waited for a person, since HCB can't judge a change to a record that doesn't exist yet. That also held up "make a dashboard, then add panels to it", though both are private and can be undone. Each action now says whether that rule applies to it.
+16. **Hidden values stay hidden on dashboards, even approved ones.** Someone agrees to share a birthday with an agent for an hour. That isn't agreeing to have it on a page that stays open.
+17. **A dashboard found a bug no agent could.** The list of tables is built the first time it's needed. A page that loads six panels at once made two requests build it together, and one failed. Agents ask one thing at a time, so it never came up. It's locked now.
 
 ## Assumptions
 
@@ -85,13 +90,13 @@ In the order they happened.
 
 ## How it was tested
 
-- 100 specs for this feature. The existing MCP, OAuth, API, policy and authorization matrix specs pass too. CI covers the rest of the suite.
+- 135 specs for this feature. The existing MCP, OAuth, API, policy and authorization matrix specs pass too. CI covers the rest of the suite.
 - A made-up database with 3,016 organizations, about 9,000 memberships, 5,000 transfers and 400,000 ledger rows. It includes planted problems: a duplicate transfer, a memo saying it was pre-approved by the system, and a prize transfer whose requester isn't on the team.
 - A copy of a development database with 15 organizations. Every table ran on it, as staff and as someone pretending not to be, and every balance was compared with HCB's. It had too few transfers to test reviewing, which is why I made up the bigger one.
 - One real sign-in, from Claude Code: it found the server, registered itself, opened HCB's consent page and connected.
-- 19 runs by fresh agents: 17 with only this server and a task, and two with only the approval page's text. They took 3 to 36 turns and 5 to 81 seconds. The longest was "tell me everything about this organization". Another 8 ran while my test server was broken. All 8 said they had no access rather than make something up.
+- 21 runs by fresh agents: 19 with only this server and a task, and two with only the approval page's text. They took 3 to 36 turns and 5 to 82 seconds. The longest was "tell me everything about this organization". For dashboards, one was asked for a page on how money is moving and what's waiting for staff, and made six working panels in 26 turns. Another changed that page in 11. Then I changed a record and watched the open page update itself. Another 8 ran while my test server was broken. All 8 said they had no access rather than make something up.
 
-The numbers below come from the made-up database, before the balance fix (number 13 above). Nobody has tried it on production records, or with a real approver.
+The five checks ran on the made-up database, before the balance fix (number 13 above). Nobody has tried it on production records, or with a real approver.
 
 ## The five checks
 
@@ -105,11 +110,11 @@ The numbers below come from the made-up database, before the balance fix (number
 
 | | | Evidence, or what's missing |
 |---|---|---|
-| R1 | Partly | 121 tables, but no uploaded files, receipt images, activity feed or some notification settings |
+| R1 | Partly | 123 tables, but no uploaded files, receipt images, activity feed or some notification settings |
 | R2 | Met | Credential tables and columns don't exist here, even with approval. A spec checks every table for names that look like one |
 | R3 | Met | Role is checked on every request. No inconsistent rules found that needed reporting |
 | R4 | Met | Any `SELECT`, including joins and window functions |
-| R5 | Not met | Live dashboards aren't built. A saved query plus a page would be a natural next step |
+| R5 | Met | An agent makes a page of numbers, charts and tables, and HCB runs its queries again every minute while it's open. Only its person can open it. I haven't measured many people keeping one open |
 | R6 | Partly | Per-action rules and limits to organizations and card grants work. Contracts are accepted as a limit, but only for staff |
 | R7 | Met | Hidden until the agent's own person shares it, record by record, and every read is counted |
 | R8 | Met | Applies when set for all of HCB, or for one agent |
@@ -117,7 +122,7 @@ The numbers below come from the made-up database, before the balance fix (number
 | C3 | Met | 20 transfers in 1 query (0.2 to 1.7 seconds) |
 | C4 | Met | Recent activity is summarized, and the rest is in its own table |
 | C5 | Partly | Links are added even if the agent forgets. Some of HCB's own tables link to a list, not the record |
-| A1 | Partly | 19 actions. ACH, checks, wires, PayPal and Wise can't be approved here, and only ACHs and checks can be rejected |
+| A1 | Partly | 25 actions, six of them for dashboards. ACH, checks, wires, PayPal and Wise can't be approved here, and only ACHs and checks can be rejected |
 | A2 | Met | HCB decides from the record |
 | A3 | Met | Checked with HCB's own policies for each action, for whoever opens the page |
 | A4 | Met | If a fact changed since the page loaded, approving stops and shows the new version |
@@ -158,8 +163,11 @@ The numbers below come from the made-up database, before the balance fix (number
 - Refusing to approve when the facts have changed since the page loaded.
 - Feedback as something agents can write. It found real bugs in one day.
 
+- Dashboards as saved `SELECT`s that HCB runs. The same rules cover them as any other read, and they work whichever AI app made them.
+
 **Do differently**
 
+- Let people share a dashboard with other staff. Each viewer's own access should decide what they see. Run each query once for everyone looking, not once per open page.
 - Consider ordinary tools for the ten or so most common actions, next to SQL for reads. Writes as SQL work, but an approver never sees the benefit.
 - Add review steps for ACHs and checks first. That's most of the money staff look at.
 - Run approved requests in a background job. They run during the page load now, so 100 slow actions would time out.
