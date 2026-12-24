@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe UserService::UpdateCardLocking, type: :service do
-  let(:user) { create(:user) }
+  let_it_be(:user) { create(:user) }
 
   before do
     Flipper.enable(:card_locking)

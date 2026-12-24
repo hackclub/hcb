@@ -3,11 +3,11 @@
 require "rails_helper"
 
 RSpec.describe Payroll::InvoicePolicy, type: :policy do
-  let(:organizer) { create(:user) }
-  let(:event) { create(:event, organizers: [organizer]) }
-  let(:legal_entity) { create(:legal_entity) }
-  let(:payee) { create(:payee, event:, legal_entity:) }
-  let(:position) { create(:payroll_position, payee:, aasm_state: :onboarded) }
+  let_it_be(:organizer) { create(:user) }
+  let_it_be(:event) { create(:event, organizers: [organizer]) }
+  let_it_be(:legal_entity) { create(:legal_entity) }
+  let_it_be(:payee) { create(:payee, event:, legal_entity:) }
+  let_it_be(:position) { create(:payroll_position, payee:, aasm_state: :onboarded) }
   let(:invoice) { position.invoices.build }
 
   before do
@@ -42,7 +42,34 @@ RSpec.describe Payroll::InvoicePolicy, type: :policy do
     end
   end
 
+  describe "after the position expires" do
+    before do
+      create(:legal_entity_user, legal_entity:, user: contractor)
+      position.update_columns(aasm_state: "expired", start_date: 60.days.ago.to_date, end_date: 10.days.ago.to_date)
+    end
+
+    let(:contractor) { create(:user) }
+
+    it "lets the contractor submit a final invoice during the grace period" do
+      expect(described_class.new(invoice, user: contractor).apply(:create?)).to eq(true)
+    end
+
+    it "denies the contractor once the grace period is over" do
+      position.update_columns(start_date: 90.days.ago.to_date, end_date: 31.days.ago.to_date)
+
+      expect(described_class.new(invoice, user: contractor).apply(:create?)).to eq(false)
+    end
+  end
+
   describe "#approve?" do
+    it "is denied when the org is financially frozen" do
+      event.update!(financially_frozen: true)
+
+      policy = described_class.new(invoice, user: organizer)
+      expect(policy.apply(:approve?)).to eq(false)
+      expect(policy.apply(:reject?)).to eq(false)
+    end
+
     it "is denied for the contractor themselves, even after the position ends" do
       create(:legal_entity_user, legal_entity:, user: organizer)
       position.update_column(:aasm_state, "terminated")

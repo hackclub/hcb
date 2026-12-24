@@ -443,7 +443,7 @@ RSpec.describe User, type: :model do
     end
 
     context "when a verified phone number is the only second factor" do
-      let(:user) do
+      let_it_be(:user) do
         user = create(:user, phone_number: "+18556254225")
         user.update_column(:phone_number_verified, true)
         user.update!(use_two_factor_authentication: true)
@@ -853,7 +853,7 @@ RSpec.describe User, type: :model do
   end
 
   describe "payout methods" do
-    let(:user) { create(:user) }
+    let_it_be(:user) { create(:user) }
 
     def build_ach
       LegalEntity::PayoutMethod::AchTransfer.new(account_number: "12345678", routing_number: "021000021")
@@ -911,7 +911,7 @@ RSpec.describe User, type: :model do
   end
 
   describe "#unassociated_payments_received" do
-    let(:user) { create(:user) }
+    let_it_be(:user) { create(:user) }
 
     it "includes pending payments to a payee with the user's email and no legal entity" do
       payment = create(:payment, payee: create(:payee, legal_entity: nil, email: user.email))
@@ -959,7 +959,7 @@ RSpec.describe User, type: :model do
   end
 
   describe "activity" do
-    let(:user) { create(:user) }
+    let_it_be(:user) { create(:user) }
 
     it "counts usage of trusted OAuth apps (e.g. the mobile app) as activity" do
       trusted_app = Doorkeeper::Application.create!(name: "Trusted App", redirect_uri: "https://hcb.hackclub.com", trusted: true, owner: create(:user))

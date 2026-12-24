@@ -3,12 +3,15 @@
 require "rails_helper"
 
 RSpec.describe "Organization pages", type: :system do
-  let(:user) { create(:user, phone_number: "+18556254225") }
-  let(:event) { create(:event, :with_positive_balance) }
+  let_it_be(:user) { create(:user, phone_number: "+18556254225") }
+  let_it_be(:event) { create(:event, :with_positive_balance) }
 
-  before do
+  before_all do
     create(:organizer_position_invite, :accepted, event:, user:)
     user.organizer_positions.sole.update!(first_time: false)
+  end
+
+  before do
     sign_in(user)
   end
 

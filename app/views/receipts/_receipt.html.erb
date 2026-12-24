@@ -5,7 +5,7 @@
 
 <%# When a `style` local is given, browsers keep that first `style` attribute and drop the second. %>
 <div id="receipt_<%= receipt.id %>"
-     class="receipt flex flex-col relative mb1 <%= "receipt--pairing" if defined?(pairing) && pairing %> <%= "card receipt--card" unless defined?(hide_info) %> <%= "receipt--zigzag" if !defined?(hide_info) && receipt_zigzag_edge? %> <%= "receipt--selectable" if defined?(selectable) %>"
+     class="receipt flex flex-col relative mb1 <%= "receipt--pairing" if defined?(pairing) && pairing %> <%= "card receipt--card receipt--zigzag" unless defined?(hide_info) %> <%= "receipt--selectable" if defined?(selectable) %>"
      <% if defined?(textual_content) %> data-textual-content="<%= j receipt.textual_content %>"<% end %>
      <% if defined?(style) %> style="<%= j style %>"<% end %>
      data-receipt-id="<%= receipt.id %>"
@@ -85,6 +85,13 @@
     <% unless defined?(selectable) %>
       <%# Pinned to the card's top-right corner %>
       <div class="receipt__actions">
+        <%= pop_icon_to "external",
+            file_path,
+            target: "_blank",
+            rel: "noopener",
+            icon_size: 20,
+            class: "tooltipped tooltipped--w",
+            'aria-label': "Open in new tab" %>
         <% if defined?(show_reimbursements_button) && receipt.receiptable_id == nil && current_user&.events&.any? %>
           <%= pop_icon_to "attachment",
               "#",
