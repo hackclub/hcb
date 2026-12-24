@@ -4,7 +4,7 @@
   <%# @direction != revenue is in case the user has a revenue-only filter applied %>
   <% now = Time.current %>
   <% badge_class = "bg-transparent border border-dashed border-muted m0" %>
-  <tr class="transaction transaction--negative muted">
+  <tr class="transaction transaction--negative muted" data-ledger-row="pending_fee">
     <td class="transaction__icon">
       <div class="tooltipped tooltipped--e" aria-label="Fiscal sponsorship fee">
         <%= inline_icon "bank-icon", size: 32 %>
