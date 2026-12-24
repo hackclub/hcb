@@ -768,6 +768,47 @@ RSpec.describe LoginsController do
       expect(user.logins.count).to eq(1)
     end
 
+    it "rejects an expired passkey challenge" do
+      user = passkey_user
+      challenge = request_passkey_challenge
+      credential = get_passkey_credential(user:, challenge:, user_verified: true)
+
+      travel(Login::EXPIRATION + 1.minute) do
+        expect_counted_towards_ban
+        post_passkey(credential)
+      end
+
+      expect(response).to redirect_to(auth_users_path)
+      expect(flash[:error]).to eq("Your passkey sign-in expired. Please try again.")
+      expect(user.logins).to be_empty
+    end
+
+    it "rejects a passkey whose user handle belongs to another account" do
+      user = passkey_user
+      other_user = create(:user, webauthn_id: WebAuthn.generate_user_id)
+      challenge = request_passkey_challenge
+      credential = get_passkey_credential(user: other_user, challenge:, user_verified: true)
+
+      expect_counted_towards_ban
+      post_passkey(credential)
+
+      expect(response).to redirect_to(auth_users_path)
+      expect(flash[:error]).to eq("That passkey isn't linked to an HCB account. Try signing in with your email instead.")
+      expect(user.logins).to be_empty
+    end
+
+    it "redirects to the auth page with a flash message if the user's account is locked" do
+      user = passkey_user
+      user.lock!
+      challenge = request_passkey_challenge
+      credential = get_passkey_credential(user:, challenge:, user_verified: true)
+
+      post_passkey(credential)
+
+      expect(flash[:error]).to eq("Your HCB account has been locked.")
+      expect(response).to redirect_to(auth_users_path)
+    end
+
     it "doesn't count a successful sign-in towards the per-IP ban" do
       user = passkey_user
       challenge = request_passkey_challenge

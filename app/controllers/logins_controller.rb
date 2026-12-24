@@ -86,8 +86,9 @@ class LoginsController < ApplicationController
 
     cookies.encrypted[:passkey_challenges] = { value: challenges.reject { |issued, _| issued == challenge }, expires: Login::EXPIRATION, httponly: true }
 
-    user = User.find_by(webauthn_id: credential.user_handle) if credential.user_handle.present?
-    if user.nil? || !user.webauthn_credentials.exists?(webauthn_id: credential.id)
+    stored_credential = WebauthnCredential.includes(:user).find_by(webauthn_id: credential.id) if credential.id.present? && credential.user_handle.present?
+    user = stored_credential&.user
+    if user.nil? || user.webauthn_id != credential.user_handle
       record_failed_completion
       return redirect_to(auth_users_path(return_to: login_params[:return_to]), flash: { error: "That passkey isn't linked to an HCB account. Try signing in with your email instead." })
     end
