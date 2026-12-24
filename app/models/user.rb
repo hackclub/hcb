@@ -31,7 +31,6 @@
 #  slug                               :string
 #  subscribed_to_loops_at             :datetime
 #  teenager                           :boolean
-#  use_sms_auth                       :boolean          default(FALSE)
 #  use_two_factor_authentication      :boolean          default(FALSE)
 #  verified                           :boolean          default(FALSE), not null
 #  created_at                         :datetime         not null
@@ -43,9 +42,11 @@
 #
 # Indexes
 #
-#  index_users_on_discord_id  (discord_id) UNIQUE
-#  index_users_on_email       (email) UNIQUE
-#  index_users_on_slug        (slug) UNIQUE
+#  index_users_on_discord_id    (discord_id) UNIQUE
+#  index_users_on_email         (email) UNIQUE
+#  index_users_on_phone_number  (phone_number)
+#  index_users_on_slug          (slug) UNIQUE
+#  index_users_on_updated_at    (updated_at)
 #
 class User < ApplicationRecord
   has_paper_trail skip: [:birthday] # ciphertext columns will still be tracked
@@ -75,6 +76,8 @@ class User < ApplicationRecord
 
   friendly_id :slug_candidates, use: :slugged
   scope :admin, -> { where(access_level: [:admin, :superadmin]) }
+  # Everyone User#auditor? is true for, pretend_is_not_admin aside.
+  scope :auditor, -> { where(access_level: [:auditor, :admin, :superadmin]) }
 
   enum :receipt_report_option, {
     none: 0,
@@ -104,8 +107,6 @@ class User < ApplicationRecord
   has_many :contracts, through: :organizer_position_invites
   has_many :organizer_positions
   has_many :reader_organizer_positions, -> { where(organizer_positions: { role: :reader }) }, class_name: "OrganizerPosition", inverse_of: :user
-  has_many :organizer_position_deletion_requests, inverse_of: :submitted_by
-  has_many :organizer_position_deletion_requests, inverse_of: :closed_by
   has_many :webauthn_credentials
   has_many :mailbox_addresses
   has_many :api_tokens
@@ -209,6 +210,11 @@ class User < ApplicationRecord
 
   after_update_commit :send_onboarded_email, if: -> { was_onboarding? && !onboarding? }
 
+  # Logged inside the save's transaction (not after commit) so it rolls back
+  # with the change, and so a later save in the same transaction can't hide
+  # the change from `saved_change_to_phone_number?`.
+  after_update :create_phone_number_changed_activity, if: :saved_change_to_phone_number?
+
   after_update :queue_sync_with_loops_job, if: :verified?
 
   after_update :update_draft_applications, if: -> { birthday_previously_changed? }
@@ -281,16 +287,6 @@ class User < ApplicationRecord
   end
 
   after_save do
-    if use_sms_auth_previously_changed?
-      if use_sms_auth
-        create_activity(key: "user.enabled_sms_auth")
-        User::SecurityMailer.security_configuration_changed(user: self, change: "SMS authentication was enabled").deliver_later
-      else
-        create_activity(key: "user.disabled_sms_auth")
-        User::SecurityMailer.security_configuration_changed(user: self, change: "SMS authentication was disabled").deliver_later
-      end
-    end
-
     if use_two_factor_authentication_previously_changed?
       change = use_two_factor_authentication? ? "Two-factor authentication was enabled" : "Two-factor authentication was disabled"
       User::SecurityMailer.security_configuration_changed(user: self, change:).deliver_later
@@ -718,13 +714,28 @@ class User < ApplicationRecord
     @manageable_events ||= accessible_events(roles: ["manager"])
   end
 
+  # Organizations this user is a member or manager of, including through a
+  # parent organization.
+  def member_events
+    @member_events ||= accessible_events(roles: ["member", "manager"])
+  end
+
   # Organizations this user can send an HCB transfer from.
   def disbursement_source_events
     manageable_events.not_hidden.not_demo_mode
   end
 
-  def reimbursement_event_options
-    events.not_demo_mode.or(Event.where(id: reimbursement_events.where(public_reimbursement_page_enabled: true).select(:id))).uniq.pluck(:name, :id)
+  # Organizations this user can start a reimbursement report for themselves on:
+  # the ones they're on, plus ones with a public reimbursement page that they've
+  # filed a report with before.
+  def reimbursement_report_events
+    Event.where(id: events.not_demo_mode.select(:id))
+         .or(Event.where(id: reimbursement_events.where(public_reimbursement_page_enabled: true).select(:id)))
+  end
+
+  # Organizations this user can issue themselves a card on. Readers can't.
+  def stripe_card_events
+    events.not_demo_mode.where.not(id: reader_events.select(:id))
   end
 
   def show_first_dashboard?
@@ -831,17 +842,53 @@ class User < ApplicationRecord
     self.phone_number = Phonelib.parse(self.phone_number).sanitized
   end
 
+  def create_phone_number_changed_activity
+    previous, current = saved_change_to_phone_number.map { |number| number.to_s.gsub(/\D/, "") }
+    # `format_number` strips the `+` on create, so the edit form's E.164 value
+    # can differ from what's stored without the number itself changing.
+    return if previous == current
+
+    change = if previous.blank?
+               "added"
+             elsif current.blank?
+               "removed"
+             else
+               "changed"
+             end
+
+    parameters = { "change" => change }
+    # Only the last four digits, and nothing at all for a removal: the full
+    # history is in PaperTrail, and activities are broadcast to every admin.
+    parameters["last_four"] = current.last(4) unless change == "removed"
+
+    create_activity(key: "user.phone_changed", owner: phone_number_change_actor, recipient: self, parameters:)
+  end
+
+  # The model can't see `current_user`, so credit whoever PaperTrail says made
+  # this request (set by `ApplicationController#set_paper_trail_whodunnit`).
+  # Falls back to the user themself outside a request, e.g. in a job.
+  def phone_number_change_actor
+    whodunnit = PaperTrail.request.whodunnit
+    (whodunnit.present? && User.find_by(id: whodunnit.to_s)) || self
+  end
+
   def on_phone_number_update
     # if we previously have a phone number and the phone number is not null
     if phone_number_changed?
-      # turn all this stuff off until they reverify
+      # turn this off until they reverify
       self.phone_number_verified = false
-      self.use_sms_auth = false
     end
   end
 
   def second_factor_present_for_2fa
-    if use_two_factor_authentication? && !use_sms_auth? && !totp.present? && webauthn_credentials.none?
+    return unless use_two_factor_authentication?
+    return if totp.present? || webauthn_credentials.any?
+
+    # on_phone_number_update marks a changed phone number as unverified after
+    # validation, so a changed number can't count as the second factor.
+    if persisted? && phone_number_changed? && phone_number_verified_was
+      errors.add(:phone_number, "can't be changed while it's your only second authentication factor. Add another factor or disable two-factor authentication first.")
+    elsif !phone_number_verified?
       errors.add(:use_two_factor_authentication, "can not be enabled without a second authentication factor")
     end
   end

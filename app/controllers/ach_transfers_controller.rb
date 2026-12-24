@@ -7,17 +7,17 @@ class AchTransfersController < ApplicationController
   before_action :set_ach_transfer, except: [:new, :create, :validate_routing_number]
   before_action :set_event, only: [:new, :create]
   skip_before_action :signed_in_user, except: [:validate_routing_number]
-  skip_after_action :verify_authorized, only: [:validate_routing_number]
+  skip_verify_authorized only: [:validate_routing_number]
 
   # GET /ach_transfers/1
   def show
-    authorize @ach_transfer
+    authorize! @ach_transfer
 
     redirect_to @ach_transfer.local_hcb_code
   end
 
   def transfer_confirmation_letter
-    authorize @ach_transfer
+    authorize! @ach_transfer
 
     respond_to do |format|
       unless @ach_transfer.deposited?
@@ -29,7 +29,7 @@ class AchTransfersController < ApplicationController
       end
 
       format.pdf do
-        render_pdf "ACH Transfer ##{@ach_transfer.id} Confirmation Letter (#{@event.name} to #{@ach_transfer.recipient_name} on #{@ach_transfer.canonical_pending_transaction.date.strftime("%B #{@ach_transfer.canonical_pending_transaction.date.day.ordinalize}, %Y")})"
+        render_pdf "ACH Transfer ##{@ach_transfer.id} Confirmation Letter (#{@event.name} to #{@ach_transfer.recipient_name} on #{@ach_transfer.canonical_pending_transaction.date.strftime("%B #{@ach_transfer.canonical_pending_transaction.date.day.ordinalize}, %Y")})", fit_to_one_page: true
       end
 
       # works, but not being used at the moment
@@ -43,7 +43,7 @@ class AchTransfersController < ApplicationController
   # GET /ach_transfers/new
   def new
     @ach_transfer = AchTransfer.new(event: @event)
-    authorize @ach_transfer
+    authorize! @ach_transfer
     render layout: "transfer"
   end
 
@@ -51,7 +51,7 @@ class AchTransfersController < ApplicationController
   def create
     @ach_transfer = @event.ach_transfers.build(ach_transfer_params.except(:file).merge(creator: current_user))
 
-    authorize @ach_transfer
+    authorize! @ach_transfer
 
     if @ach_transfer.amount > SudoModeHandler::THRESHOLD_CENTS
       return unless enforce_sudo_mode # rubocop:disable Style/SoleNestedConditional
@@ -66,14 +66,14 @@ class AchTransfersController < ApplicationController
           receiptable: @ach_transfer.reload_ledger_item # the association was cached as nil while the transfer's pending transaction was being created
         ).run!
       end
-      redirect_to event_transfers_path(@event), flash: { success: "ACH transfer successfully submitted." }
+      redirect_to event_transfers_path(@event), flash: { success: "ACH transfer submitted." }
     else
       render :new, layout: "transfer", status: :unprocessable_content
     end
   end
 
   def cancel
-    authorize @ach_transfer
+    authorize! @ach_transfer
 
     @ach_transfer.mark_rejected!
 
@@ -81,9 +81,25 @@ class AchTransfersController < ApplicationController
   end
 
   def toggle_speed
-    authorize @ach_transfer
+    authorize! @ach_transfer
     @ach_transfer.toggle!(:same_day)
     redirect_back_or_to ach_start_approval_admin_path(@ach_transfer)
+  end
+
+  def reverse
+    authorize! @ach_transfer
+    return unless enforce_sudo_mode
+
+    # The button is on both the HCB code page and the ledger item page
+    destination = url_from(params[:redirect_to]) || @ach_transfer.local_hcb_code
+
+    @ach_transfer.reverse!(params[:reason], description: params[:description], processed_by: current_user)
+
+    redirect_to destination, flash: { success: "Reversal sent to Column. The funds will show up here once they come back." }
+  rescue Faraday::Error => e
+    redirect_to destination, flash: { error: "Column rejected the reversal: #{ColumnService.error_to_admin_message(e)}" }
+  rescue ArgumentError => e
+    redirect_to destination, flash: { error: e.message }
   end
 
   def validate_routing_number
@@ -123,13 +139,7 @@ class AchTransfersController < ApplicationController
   end
 
   def ach_transfer_params
-    permitted_params = [:routing_number, :account_number, :recipient_email, :bank_name, :recipient_name, :amount_money, :payment_for, :send_email_notification, { file: [] }, :payment_recipient_id, :invoiced_at]
-
-    if admin_signed_in?
-      permitted_params << :scheduled_on
-    end
-
-    @ach_transfer_params ||= scope_payment_recipient!(params.require(:ach_transfer).permit(*permitted_params))
+    @ach_transfer_params ||= scope_payment_recipient!(params.require(:ach_transfer).permit(*policy_for(record: AchTransfer).permitted_attributes))
   end
 
 end

@@ -1,37 +1,56 @@
-<%# locals: (detailed: false) %>
-<%# Inquiry form. Posts to MarketingController#funder_inquiry, which emails the funder a
-    confirmation and CCs the ops team. Turbo disabled for a plain POST -> redirect -> GET
-    (flash + ?inquiry state survive, anchor scroll works). `detailed` adds name + message
-    fields so funders can actually "send a note"; the hero uses the compact email-only form. %>
+<%# Turbo is disabled so the flash and #talk-to-us anchor survive the redirect. %>
 <%= form_with url: funder_inquiry_path, method: :post,
-      class: "marketing-form#{' marketing-form--detailed' if detailed}", data: { turbo: false } do %>
+      class: "marketing-form marketing-form--detailed", data: { turbo: false } do %>
   <%# Anti-bot honeypot via the invisible_captcha gem (rejected in MarketingController). %>
   <%= invisible_captcha :subtitle %>
+  <%= hidden_field_tag :ref, @ref %>
 
-  <%# Prefill on a validation-error redirect (values carried via flash) so the form isn't cleared. %>
+  <%# Prefill on a validation-error redirect (values carried via flash) so the form isn't cleared.
+      The error renders inline under its field, which gets a red ring. %>
   <% prefill = flash[:funder_form] || {} %>
+  <% error = flash[:funder_form_error] || {} %>
+  <% email_error = error["message"] if error["field"] == "email" %>
+  <% message_error = error["message"] if error["field"] == "message" %>
+  <% email_aria = {} %>
+  <% email_aria.merge!(invalid: true, describedby: "funder_inquiry_email_error") if email_error %>
+  <% message_aria = { describedby: "funder_inquiry_message_hint" } %>
+  <% message_aria.merge!(invalid: true, describedby: "funder_inquiry_message_hint funder_inquiry_message_error") if message_error %>
 
-  <% if detailed %>
-    <input type="text" name="name" value="<%= prefill["name"] %>" placeholder="Your name"
-           autocomplete="name" aria-label="Your name" class="marketing-form__input">
-    <input type="email" name="email" value="<%= prefill["email"] %>" required
-           placeholder="you@example.com" autocomplete="email" aria-label="Your email address"
-           class="marketing-form__input">
-    <textarea name="message" rows="3" placeholder="What are you looking to fund? (optional)"
-              aria-label="What you want to fund" class="marketing-form__input marketing-form__textarea"><%= prefill["message"] %></textarea>
-    <button type="submit" class="marketing-btn marketing-btn--primary marketing-btn--lg marketing-form__submit">
-      Talk to our team
-    </button>
-  <% else %>
-    <div class="marketing-form__row">
-      <input type="email" name="email" value="<%= prefill["email"] %>" required
-             placeholder="you@example.com" autocomplete="email" aria-label="Your email address"
-             class="marketing-form__input">
-      <button type="submit" class="marketing-btn marketing-btn--primary marketing-btn--lg">
-        Talk to our team
-      </button>
-    </div>
-  <% end %>
+  <div class="marketing-form__field">
+    <label for="funder_inquiry_name" class="marketing-form__label">Name <span class="marketing-form__optional">(optional)</span></label>
+    <input type="text" id="funder_inquiry_name" name="name" value="<%= prefill["name"] %>" placeholder="Your name"
+           maxlength="100" autocomplete="name" class="marketing-form__input">
+  </div>
+  <div class="marketing-form__field">
+    <label for="funder_inquiry_email" class="marketing-form__label">Email</label>
+    <%= tag.input type: "email", id: "funder_inquiry_email", name: "email", value: prefill["email"], required: true,
+                  maxlength: 254, placeholder: "you@example.com", autocomplete: "email",
+                  class: ["marketing-form__input", { "marketing-form__input--invalid": email_error }],
+                  aria: email_aria %>
+    <% if email_error %>
+      <p id="funder_inquiry_email_error" class="marketing-form__error" role="alert">
+        <%= inline_icon "important-fill", size: 18 %><span><%= email_error %></span>
+      </p>
+    <% end %>
+  </div>
 
-  <p class="marketing-form__hint">We'll reply personally, usually within the business day.</p>
+  <div class="marketing-form__field">
+    <label for="funder_inquiry_message" class="marketing-form__label">What are you looking to fund?</label>
+    <p id="funder_inquiry_message_hint" class="marketing-form__prompt">
+      Include the project, your rough budget, and your timeline.
+    </p>
+    <%= tag.textarea prefill["message"], id: "funder_inquiry_message", name: "message", rows: 4, required: true, maxlength: 5_000,
+                     placeholder: "We’d like to give $50,000 to student robotics teams next year. How would we track each team’s spending?",
+                     class: ["marketing-form__input", "marketing-form__textarea", { "marketing-form__input--invalid": message_error }],
+                     aria: message_aria %>
+    <% if message_error %>
+      <p id="funder_inquiry_message_error" class="marketing-form__error" role="alert">
+        <%= inline_icon "important-fill", size: 18 %><span><%= message_error %></span>
+      </p>
+    <% end %>
+  </div>
+
+  <button type="submit" class="marketing-btn marketing-btn--primary marketing-btn--lg marketing-form__submit">
+    Send message
+  </button>
 <% end %>

@@ -2,7 +2,7 @@
 
 class LoginsController < ApplicationController
   skip_before_action :signed_in_user, except: [:reauthenticate]
-  skip_after_action :verify_authorized
+  skip_verify_authorized
   before_action :set_login, except: [:new, :create, :reauthenticate]
   before_action :set_user, except: [:new, :create, :reauthenticate]
   invisible_captcha only: [:create, :complete], honeypot: :remember_me
@@ -30,7 +30,7 @@ class LoginsController < ApplicationController
     referral_link = Referral::Link.find_by(slug: login_params[:referral_link_id]) if login_params[:referral_link_id].present?
     @login = Login.new(**login_params, referral_link:)
 
-    @user = User.create_with(creation_method: @login.for_application? ? :application_form : :login).find_or_create_by!(email: params[:email])
+    @user = User.create_with(creation_method: @login.for_application? ? :application_form : :login).find_or_create_by!(email: params[:email].to_s)
 
     if Rails.cache.increment("login:#{@user.id}", 1, expires_in: 1.hour).to_i > 10
       flash[:error] = "You're creating too many logins. Please try again later."
@@ -124,7 +124,7 @@ class LoginsController < ApplicationController
     when "webauthn"
       ok = service.process_webauthn(
         raw_credential: params[:credential],
-        challenge: session[:webauthn_challenge]
+        challenge: session.delete(:webauthn_challenge)
       )
 
       unless ok
@@ -262,8 +262,10 @@ class LoginsController < ApplicationController
 
   def set_login
     begin
-      if params[:id]
-        @login = Login.incomplete.active.initial.find_by_hashid!(params[:id])
+      # Only from the path: the throttles in config/initializers/rack_attack.rb can't
+      # see an id sent to /logins/complete as a param.
+      if (hashid = request.path_parameters[:id])
+        @login = Login.incomplete.active.initial.find_by_hashid!(hashid)
         @referral_link = @login.referral_link
         @referral_program = @referral_link&.program
         unless valid_browser_token?
@@ -271,9 +273,9 @@ class LoginsController < ApplicationController
           flash[:error] = "This doesn't seem to be the browser who began this login; please ensure cookies are enabled."
           redirect_to auth_users_path
         end
-      elsif session[:auth_email]
-        @login_user = User.find_by_email(session[:auth_email])
-        if @login_user && Rails.cache.increment("login:#{@login_user.id}", 1, expires_in: 1.hour).to_i > 10
+      # The email may not have an account: UsersController#webauthn_options saves it before checking.
+      elsif session[:auth_email] && (@login_user = User.find_by_email(session[:auth_email]))
+        if Rails.cache.increment("login:#{@login_user.id}", 1, expires_in: 1.hour).to_i > 10
           flash[:error] = "You're creating too many logins. Please try again later."
           return redirect_to auth_users_path
         end

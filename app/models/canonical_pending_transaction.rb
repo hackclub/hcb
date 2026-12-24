@@ -42,6 +42,7 @@
 #  index_canonical_pending_transactions_on_increase_check_id        (increase_check_id)
 #  index_canonical_pending_transactions_on_ledger_item_id           (ledger_item_id)
 #  index_canonical_pending_transactions_on_paypal_transfer_id       (paypal_transfer_id)
+#  index_canonical_pending_transactions_on_updated_at               (updated_at)
 #  index_canonical_pending_transactions_on_wire_id                  (wire_id)
 #  index_canonical_pending_transactions_on_wise_transfer_id         (wise_transfer_id)
 #  index_canonical_pending_txs_on_raw_pending_bank_fee_tx_id        (raw_pending_bank_fee_transaction_id)
@@ -53,7 +54,6 @@
 #  index_canonical_pending_txs_on_raw_pending_stripe_tx_id          (raw_pending_stripe_transaction_id)
 #  index_canonical_pending_txs_on_reimbursement_expense_payout_id   (reimbursement_expense_payout_id)
 #  index_canonical_pending_txs_on_reimbursement_payout_holding_id   (reimbursement_payout_holding_id)
-#  index_canonical_pending_txs_on_rpct_id                           (raw_pending_column_transaction_id)
 #  index_cpts_on_raw_pending_incoming_disbursement_transaction_id   (raw_pending_incoming_disbursement_transaction_id)
 #  index_cpts_on_raw_pending_outgoing_disbursement_transaction_id   (raw_pending_outgoing_disbursement_transaction_id)
 #  index_cpts_on_raw_pending_stripe_service_fee_tx_id               (raw_pending_stripe_service_fee_transaction_id)
@@ -387,10 +387,6 @@ class CanonicalPendingTransaction < ApplicationRecord
     smart_memo
   end
 
-  def filter_data
-    {} # TODO
-  end
-
   def comments
     [] # TODO
   end
@@ -429,7 +425,10 @@ class CanonicalPendingTransaction < ApplicationRecord
     @stripe_cardholder ||= begin
       return nil unless raw_pending_stripe_transaction
 
-      ::StripeCardholder.find_by(stripe_id: raw_pending_stripe_transaction.stripe_transaction["cardholder"])
+      # Prefer the card's cardholder: a card always has one, while the id in
+      # Stripe's JSON may belong to a cardholder we never synced.
+      stripe_card&.stripe_cardholder ||
+        ::StripeCardholder.find_by(stripe_id: raw_pending_stripe_transaction.stripe_transaction["cardholder"])
     end
   end
 
@@ -460,16 +459,30 @@ class CanonicalPendingTransaction < ApplicationRecord
     nil
   end
 
+  # Gives this transaction its ledger item, which is what puts it on a ledger
+  # and so in a balance. That normally happens once the transaction has been
+  # committed (see assign_ledger_item). Calling this inside a database
+  # transaction instead commits the item together with everything else in it,
+  # for transactions that only add up when they're counted together. A caller
+  # that maps the item itself afterwards passes map_on_create: false.
+  def assign_ledger_item!(map_on_create: true)
+    return if ledger_item.present?
+
+    reload_local_hcb_code
+    ActiveRecord::Base.transaction do
+      li = calculated_ledger_item || create_ledger_item!(memo:, amount_cents: 0, datetime:, short_code: local_hcb_code.short_code, hcb_code: local_hcb_code, skip_map_on_create: !map_on_create)
+      update!(ledger_item: li)
+    end
+  end
+
   private
 
   def assign_ledger_item
-    safely do
-      reload_local_hcb_code
-      ActiveRecord::Base.transaction do
-        li = calculated_ledger_item || create_ledger_item!(memo:, amount_cents: 0, datetime:, short_code: local_hcb_code.short_code, hcb_code: local_hcb_code)
-        update!(ledger_item: li)
-      end
-    end
+    # This copy of the record may have been loaded before another copy was
+    # given its item inside the transaction (see assign_ledger_item!).
+    return if self.class.where(id:).where.not(ledger_item_id: nil).exists?
+
+    safely { assign_ledger_item! }
   end
 
   # Reuse an existing ledger item before creating a new one. Prefer the linked

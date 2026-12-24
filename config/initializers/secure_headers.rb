@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # `script-src` carries neither `'unsafe-inline'` nor `'unsafe-eval'`:
-#   * The inline bootstrap scripts that remain (Plaid, HelpScout, FullStory, the
+#   * The inline bootstrap scripts that remain (Plaid, FullStory, the
 #     console banner) are nonced, and no `on*=` attributes are left.
 #   * `'unsafe-eval'` was only there for Alpine.js, which our herb views replaced
 #     (see dev-docs/guides/herb_views.md).
@@ -50,7 +50,6 @@ csp = {
     https://cdn.plaid.com
     https://docuseal.com https://cdn.docuseal.com
     https://challenges.cloudflare.com
-    https://beacon-v2.helpscout.net
     https://plausible.io
     https://edge.fullstory.com https://rs.fullstory.com
     https://www.youtube.com
@@ -71,6 +70,9 @@ csp = {
   # Blanket https: — images come from too many CDNs and user uploads to enumerate.
   img_src: ["'self'", "data:", "blob:", "https:"],
 
+  # HCB Wrapped's background music is on the Hack Club CDN, which redirects to its storage host.
+  media_src: ["'self'", "https://cdn.hackclub.com", "https://user-cdn.hackclub-assets.com"],
+
   connect_src: ["'self'"] + %w[
     https://api.stripe.com https://m.stripe.network https://r.stripe.com https://*.js.stripe.com
     https://link.com https://*.link.com
@@ -78,7 +80,6 @@ csp = {
     https://docuseal.com https://docuseal.co https://cdn.docuseal.com
     https://appsignal-endpoint.net
     https://challenges.cloudflare.com
-    https://beaconapi.helpscout.net https://chatapi.helpscout.net wss://chatapi.helpscout.net
     https://*.fullstory.com wss://*.fullstory.com
     https://blog.hcb.hackclub.com https://icons.hackclub.com https://assets.hackclub.com
     https://*.cloudfront.net

@@ -1,13 +1,13 @@
 <%# locals: (initial_country: @wire.recipient_country.to_s) %>
 <%# herb:slots client %>
 <%# herb:state (selected_recipient_country: initial_country) %>
-<% disabled = !policy(@event).create_transfer? %>
+<% disabled = !allowed_to?(:create_transfer?, @event) %>
 
 <% title "Edit a wire" %>
 <%= render "events/nav", selected: :transfers %>
 <% page_sm %>
 
- <% if @event.present? && !policy(@event).create_transfer? %>
+ <% if @event.present? && !allowed_to?(:create_transfer?, @event) %>
   <%= render partial: "events/unauthorized_callout", locals: { action: "edit a wire" } %>
 <% end %>
 

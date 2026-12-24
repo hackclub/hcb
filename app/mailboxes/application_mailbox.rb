@@ -23,16 +23,24 @@ class ApplicationMailbox < ActionMailbox::Base
   # Helper methods
   private
 
+  # Part#decoded converts the part's charset to UTF-8; body.decoded returns raw bytes.
+  # Blank parts return nil so callers can fall back to the next part with `||`.
   def html
-    mail.html_part&.body&.decoded
+    mail.html_part&.decoded.presence
   end
 
   def text
-    mail.text_part&.body&.decoded
+    mail.text_part&.decoded.presence
   end
 
   def body
-    mail.body&.decoded&.presence
+    mail.decoded.presence unless mail.multipart?
+  end
+
+  # The email as plain text. Some clients send only an HTML part, so fall back
+  # to its text, then to the body of a single-part email.
+  def plain_text
+    text || html && Loofah.html5_fragment(html).to_text || body
   end
 
 end

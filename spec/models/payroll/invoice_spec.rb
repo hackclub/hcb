@@ -3,10 +3,10 @@
 require "rails_helper"
 
 RSpec.describe Payroll::Invoice, type: :model do
-  let(:event) { create(:event) }
-  let(:payee) { create(:payee, event:) }
-  let(:position) { create(:payroll_position, payee:, aasm_state: :onboarded) }
-  let(:approver) { create(:user) }
+  let_it_be(:event) { create(:event) }
+  let_it_be(:payee) { create(:payee, event:) }
+  let_it_be(:position) { create(:payroll_position, payee:, aasm_state: :onboarded) }
+  let_it_be(:approver) { create(:user) }
 
   before do
     allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL))
@@ -24,6 +24,11 @@ RSpec.describe Payroll::Invoice, type: :model do
     it "rejects non-positive amounts" do
       expect(build_invoice(amount_cents: 0)).not_to be_valid
       expect(build_invoice(amount_cents: -100)).not_to be_valid
+    end
+
+    it "requires a name on new invoices" do
+      expect(build_invoice(name: "")).not_to be_valid
+      expect(build_invoice(name: " ")).not_to be_valid
     end
 
     it "requires both dates on new invoices" do
@@ -90,6 +95,38 @@ RSpec.describe Payroll::Invoice, type: :model do
 
       expect(legacy.approve(reviewed_by: approver)).to eq(true)
       expect(Payroll::Invoice.find(shortened.id).approve(reviewed_by: approver)).to eq(true)
+    end
+  end
+
+  describe "#cancel" do
+    it "cancels a submitted invoice" do
+      invoice = build_invoice.tap(&:save!)
+
+      expect(invoice.cancel).to eq(true)
+      expect(invoice.reload).to be_canceled
+      expect(invoice.canceled_at).to be_present
+    end
+
+    it "refuses to cancel an invoice that was already reviewed" do
+      stub_balance(100_00)
+      invoice = build_invoice.tap(&:save!)
+      stale_copy = Payroll::Invoice.find(invoice.id)
+      invoice.approve(reviewed_by: approver)
+
+      expect(stale_copy.cancel).to eq(false)
+      expect(invoice.reload).to be_approved
+    end
+
+    it "can't be reviewed once canceled, even from a stale copy" do
+      stub_balance(100_00)
+      invoice = build_invoice.tap(&:save!)
+      stale_copy = Payroll::Invoice.find(invoice.id)
+      invoice.cancel
+
+      expect { expect(stale_copy.approve(reviewed_by: approver)).to eq(false) }.not_to change(Payment, :count)
+      expect(Payroll::Invoice.find(invoice.id).reject(reviewed_by: approver)).to eq(false)
+      expect(invoice.reload).to be_canceled
+      expect(invoice.reviewed_by).to be_nil
     end
   end
 end

@@ -2,7 +2,7 @@
 <%# herb:slots client %>
 <%# herb:state (selected_payment_recipient_id: initial_recipient_id, selected_editing: initial_editing, selected_email: initial_email, selected_bank_name: initial_bank_name, selected_routing_number: initial_routing_number, selected_masked_account_number: initial_masked_account_number) %>
 
-<% disabled = !policy(ach_transfer.event).create_transfer? %>
+<% disabled = !allowed_to?(:create_transfer?, ach_transfer.event) %>
 
 <%= form_with(model: ach_transfer, local: true, url: event_ach_transfers_path(ach_transfer.event), data: {
                 controller: "input payment-recipient",
@@ -37,8 +37,6 @@
                               keydown.enter->text-filter#selectFirst
                               click->menu#open
                               focus->menu#open
-                              click@document->menu#close
-                              keydown@document->menu#keydown
                               input->text-filter#query
                               input->payment-recipient#clear
                             ",
@@ -47,11 +45,11 @@
                           } %>
 
       <% saved_recipients = ach_transfer.event.payment_recipients.where(payment_model: "AchTransfer") %>
-      <% if organizer_signed_in? && saved_recipients.any? %>
+      <% if allowed_to?(:choose_saved_recipients?, ach_transfer.event) && saved_recipients.any? %>
         <div class="menu__content menu__content--2" data-menu-target="content" role="listbox" style="width: 24rem">
           <% saved_recipients.each do |payment_recipient| %>
             <div data-name="<%= payment_recipient.name %>" class="flex items-center" data-payment-recipient="<%= payment_recipient.hashid %>">
-              <button type="button" class="menu__action flex justify-between flex-auto mr1" data-action="input#focus menu#close payment-recipient#select" data-payment-recipient-recipient-param="<%= payment_recipient.to_safe_json %>">
+              <button type="button" class="menu__action flex justify-between flex-auto mr1 fs-exclude" data-action="input#focus menu#close payment-recipient#select" data-payment-recipient-recipient-param="<%= payment_recipient.to_safe_json %>">
                 <span class="truncate"><%= payment_recipient.name %></span>
                 <span class="muted ml1">••••<%= payment_recipient.account_number.slice(-4, 4) %></span>
               </button>
@@ -118,8 +116,8 @@
       </button>
 
       <div class="sm:flex items-center"><label>Bank name</label><input disabled class="!text-muted bg-transparent" type="text" value="<%= selected_bank_name %>"></div>
-      <div class="sm:flex items-center"><label>Routing number</label><input disabled class="!text-muted bg-transparent" type="text" value="<%= selected_routing_number %>"></div>
-      <div class="sm:flex items-center"><label>Account number</label><input disabled class="!text-muted bg-transparent" type="text" value="<%= selected_masked_account_number %>"></div>
+      <div class="sm:flex items-center"><label>Routing number</label><input disabled class="fs-exclude !text-muted bg-transparent" type="text" value="<%= selected_routing_number %>"></div>
+      <div class="sm:flex items-center"><label>Account number</label><input disabled class="fs-exclude !text-muted bg-transparent" type="text" value="<%= selected_masked_account_number %>"></div>
     </div>
   </div>
 
@@ -143,7 +141,7 @@
     </div>
 
     <%= render "events/transfers/notify_recipient", form:, disabled: disabled %>
-    <%= render "events/transfers/attach_receipt", form:, disabled: disabled %>
+    <%= render "events/transfers/attach_receipt", form:, event: ach_transfer.event, disabled: %>
   </div>
   </div>
 

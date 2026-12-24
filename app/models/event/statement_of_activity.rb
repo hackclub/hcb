@@ -11,6 +11,7 @@ class Event
 
     INTERNAL_TRANSFER_SLUG = "internal-transfer"
     DISBURSEMENT_HCB_CODE_REGEX = /\AHCB-(?:500|550)-(\d+)\z/
+    MAX_XLSX_LINKS = 65_530 # Excel's limit per worksheet
 
     attr_reader(:event, :event_group, :include_descendants)
 
@@ -89,20 +90,15 @@ class Event
     # Repayments pay an expense back, so they lower expenses rather than count
     # as revenue.
     memo_wise def total_revenue
-      transactions.where("amount_cents > 0").sum(:amount_cents) - repayments_received
+      transactions.where("amount_cents > 0").sum(:amount_cents) - repayments_received - intra_org_transfer_amounts.select(&:positive?).sum
     end
 
     memo_wise def total_expense
-      transactions.where("amount_cents < 0").sum(:amount_cents) + repayments_received
+      transactions.where("amount_cents < 0").sum(:amount_cents) + repayments_received - intra_org_transfer_amounts.select(&:negative?).sum
     end
 
     memo_wise def repayments_received
-      repayment_mappings = TransactionCategoryMapping.where(
-        categorizable_type: "CanonicalTransaction",
-        transaction_category_id: TransactionCategory.where(slug: Repayment::CATEGORY_SLUG).select(:id)
-      )
-
-      transactions.where("amount_cents > 0").where(id: repayment_mappings.select(:categorizable_id)).sum(:amount_cents)
+      transactions.where("amount_cents > 0").where(ledger_item_id: Repayment.received_ledger_items.select(:id)).sum(:amount_cents)
     end
 
     memo_wise def xlsx
@@ -113,13 +109,32 @@ class Event
 
       worksheet = workbook.add_worksheet("Statement of Activity")
       subject_name = @event_group&.name || @event.name
-      worksheet.write("A1", "#{subject_name}'s Statement of Activity", bold)
+      # write_string keeps user-provided values (e.g. a memo starting with "=")
+      # from being interpreted as formulas or links.
+      worksheet.write_string("A1", "#{subject_name}'s Statement of Activity", bold)
 
       worksheet.set_column("A:A", 40) # Set first column width to 40
 
       current_row = 2
-      write_row = ->(*column_values, level: nil, format: nil) do
-        worksheet.write_row(current_row, 0, column_values, format)
+      link_count = 0
+      write_row = ->(*column_values, url: nil, level: nil, format: nil) do
+        column_values.each_with_index do |value, column|
+          if value.is_a?(Numeric)
+            worksheet.write_number(current_row, column, value, format)
+          else
+            worksheet.write_string(current_row, column, value, format)
+          end
+        end
+
+        if url
+          link_count += 1
+          # write_url raises past the limit, so any further URLs are plain text
+          if link_count <= MAX_XLSX_LINKS
+            worksheet.write_url(current_row, column_values.size, url)
+          else
+            worksheet.write_string(current_row, column_values.size, url)
+          end
+        end
 
         if level
           # Syntax: set_row(row, height, format, hidden, level, collapsed)
@@ -153,11 +168,11 @@ class Event
         transactions.each do |transaction|
           memo = transaction.memo
           amount_cents = transaction.amount_cents / 100.0
-          url = Rails.application.routes.url_helpers.url_for(transaction.local_hcb_code.hashid)
+          url = Rails.application.routes.url_helpers.hcb_code_url(transaction.local_hcb_code)
           if @event_group.present?
-            write_row.call(memo, amount_cents, transaction.event.name, url, level: 1)
+            write_row.call(memo, amount_cents, transaction.event.name, url:, level: 1)
           else
-            write_row.call(memo, amount_cents, url, level: 1)
+            write_row.call(memo, amount_cents, url:, level: 1)
           end
         end
 
@@ -185,6 +200,17 @@ class Event
 
     attr_reader(:start_date_param, :end_date_param)
 
+    # Money moved between two included organizations is neither raised nor spent by the group.
+    # Only transfers with both legs in range are left out, so raised + spent still equals net.
+    def intra_org_transfer_amounts
+      grouped_transactions.fetch(INTRA_ORG_TRANSFER, [])
+                          .group_by { |transaction| transaction.hcb_code.to_s[DISBURSEMENT_HCB_CODE_REGEX, 1] }
+                          .values
+                          .select { |legs| legs.sum(&:amount_cents).zero? }
+                          .flatten
+                          .map(&:amount_cents)
+    end
+
     memo_wise def grouped_transactions
       transactions.includes(:category, :local_hcb_code, :event).group_by do |transaction|
         reporting_category_for(transaction)
@@ -200,9 +226,9 @@ class Event
       if category.slug == INTERNAL_TRANSFER_SLUG
         disbursement ? INTRA_ORG_TRANSFER : INTER_ORG_TRANSFER
       # A payment between two organizations in the statement is neither's
-      # revenue or expense. A leg an admin set to repayment stays one, as
-      # repayments_received already takes it out of revenue.
-      elsif disbursement&.transfer_type_payment? && category.slug != Repayment::CATEGORY_SLUG
+      # revenue or expense. A repayment isn't in
+      # intra_organization_disbursements, so it keeps its category.
+      elsif disbursement&.transfer_type_payment?
         INTRA_ORG_TRANSFER
       else
         category
@@ -210,8 +236,9 @@ class Event
     end
 
     # Transfers in the statement with both organizations in it, by id: those
-    # categorized as internal transfers, and payments. A payment marked as a
-    # repayment is left out, since its sides then report the repaid expense.
+    # categorized as internal transfers, and payments. A repayment is left out,
+    # whatever its category, since its sides then report the repaid expense:
+    # repayments_received already takes its incoming side out of revenue.
     memo_wise def intra_organization_disbursements
       event_ids = events.map(&:id)
       disbursement_transactions = transactions.where("canonical_transactions.hcb_code ~ ?", "^HCB-(500|550)-\\d+$")
@@ -220,12 +247,12 @@ class Event
                               .joins(:category_mapping)
                               .where(transaction_category_mappings: { category: TransactionCategory.where(slug: INTERNAL_TRANSFER_SLUG) })
                               .select(disbursement_id_sql)
-      # Marking a transfer as a repayment always links its incoming side (see Repayment.markable_item).
-      repaying_ids = Ledger::Item.where(linked_object_type: "Disbursement::Incoming", id: Repayment.select(:repaying_ledger_item_id)).select(:linked_object_id)
+      # A repayment transfer, or one marked as a repayment, is linked through its incoming side (see Repayment.markable_item).
+      repayment_ids = Repayment.received_ledger_items.where(linked_object_type: "Disbursement::Incoming").select(:linked_object_id)
 
-      in_scope = Disbursement.where(source_event_id: event_ids, event_id: event_ids)
+      in_scope = Disbursement.where(source_event_id: event_ids, event_id: event_ids).where.not(id: repayment_ids)
       in_scope.where(id: internal_transfer_ids)
-              .or(in_scope.transfer_type_payment.where(id: disbursement_transactions.select(disbursement_id_sql)).where.not(id: repaying_ids))
+              .or(in_scope.transfer_type_payment.where(id: disbursement_transactions.select(disbursement_id_sql)))
               .select(:id, :transfer_type)
               .index_by(&:id)
     end
