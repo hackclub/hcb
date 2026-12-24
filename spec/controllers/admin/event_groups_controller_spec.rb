@@ -76,7 +76,7 @@ RSpec.describe Admin::EventGroupsController do
       delete(:destroy, params: { id: group.id })
 
       expect(response).to redirect_to(admin_event_groups_path)
-      expect(flash[:success]).to eq("Group successfully deleted")
+      expect(flash[:success]).to eq("Group deleted")
 
       expect(Event::Group.find_by(id: group.id)).to be_nil
     end

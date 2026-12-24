@@ -12,7 +12,7 @@ RSpec.describe AdminController, type: :controller do
   before { create_session(create(:user, :make_admin), verified: true) }
 
   describe "#event_process" do
-    let(:event) { create(:event, aasm_state: :approved) }
+    let_it_be(:event) { create(:event, aasm_state: :approved) }
 
     it "renders inside the modal's frame without the admin layout" do
       frame_id = ActionView::RecordIdentifier.dom_id(event, :event_process_frame)
@@ -36,7 +36,7 @@ RSpec.describe AdminController, type: :controller do
   end
 
   describe "#event_toggle_approved" do
-    let(:event) { create(:event, aasm_state: :pending) }
+    let_it_be(:event) { create(:event, aasm_state: :pending) }
 
     it "returns to the organizations table when it was reviewed from there" do
       request.env["HTTP_REFERER"] = "http://test.host/admin/events?page=3"
@@ -71,7 +71,7 @@ RSpec.describe AdminController, type: :controller do
   end
 
   describe "#event_reject" do
-    let(:event) { create(:event, aasm_state: :pending) }
+    let_it_be(:event) { create(:event, aasm_state: :pending) }
 
     it "returns to the organizations table when it was reviewed from there" do
       request.env["HTTP_REFERER"] = "http://test.host/admin/events?q=hack"

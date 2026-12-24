@@ -7,7 +7,9 @@ RSpec.describe AdminController, type: :controller do
   include AdminFormContractHelpers
   render_views
 
-  before { create_session(create(:user, :make_admin), verified: true) }
+  let_it_be(:admin) { create(:user, :make_admin) }
+
+  before { create_session(admin, verified: true) }
 
   describe "the layout" do
     it "links to Flipper and Blazer under Resources" do

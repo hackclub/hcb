@@ -6,12 +6,12 @@ module SearchService
       def initialize(query, user, context)
         @query = query
         @user = user
-        @auditor = user.auditor?
+        @search_everything = Authz.for(user).allowed_to?(:search_everything?, :staff)
         @context = context
       end
 
       def run
-        if @auditor
+        if @search_everything
           cards = StripeCard.joins(stripe_cardholder: :user)
         else
           cards = StripeCard.where(event: @user.events).joins(stripe_cardholder: :user)

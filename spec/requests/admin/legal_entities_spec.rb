@@ -3,15 +3,15 @@
 require "rails_helper"
 
 RSpec.describe "Admin::LegalEntities", type: :request do
-  let(:admin) { create(:user, :make_admin) }
+  let_it_be(:admin) { create(:user, :make_admin) }
   let(:signed_in_user) { admin }
 
-  let(:recipient) { create(:user) }
+  let_it_be(:recipient) { create(:user) }
   let(:personal) { recipient.personal_legal_entity }
-  let(:corporation) { create(:legal_entity, :business, entity_type: :corporation, name: "Acme Inc.", users: [recipient]) }
-  let(:event) { create(:event) }
-  let(:managed) { create(:legal_entity, :person, managing_event: event, name: "Orpheus") }
-  let!(:payee) { create(:payee, event:, legal_entity: managed, email: recipient.email, display_name: "Orpheus") }
+  let_it_be(:corporation) { create(:legal_entity, :business, entity_type: :corporation, name: "Acme Inc.", users: [recipient]) }
+  let_it_be(:event) { create(:event) }
+  let_it_be(:managed) { create(:legal_entity, :person, managing_event: event, name: "Orpheus") }
+  let_it_be(:payee) { create(:payee, event:, legal_entity: managed, email: recipient.email, display_name: "Orpheus") }
   let!(:payout_method) do
     managed.payout_methods.create!(
       details: LegalEntity::PayoutMethod::AchTransfer.create!(account_number: "87654321", routing_number: "021000021"),
@@ -94,6 +94,212 @@ RSpec.describe "Admin::LegalEntities", type: :request do
         expect(response).to redirect_to(root_path)
         expect(managed.reload).not_to be_archived
       end
+    end
+  end
+
+  describe "linking an imported managed entity" do
+    let(:imported) { create(:legal_entity, managing_event: event, name: "Acme LLC") }
+    let!(:imported_payee) { create(:payee, event:, legal_entity: imported, email: recipient.email, display_name: "Acme LLC", imported_at: Time.current) }
+
+    # The queue is only for links that would share a completed tax form.
+    let!(:personal_form) { create(:tax_form, :completed, legal_entity: personal) }
+
+    before { corporation }
+
+    describe "GET /admin/legal_entities?needs_tax_link=1" do
+      it "keeps a recipient with a completed tax form on any candidate" do
+        expect(LegalEntity.needs_tax_link).to contain_exactly(imported)
+
+        personal_form.destroy!
+        create(:tax_form, :completed, legal_entity: corporation)
+        expect(LegalEntity.needs_tax_link).to contain_exactly(imported)
+      end
+
+      # The recipient has to fill in a form on HCB anyway, and chooses who's
+      # being paid then.
+      it "leaves out a recipient with no completed tax form" do
+        personal_form.destroy!
+        create(:tax_form, :sent, legal_entity: corporation)
+
+        expect(LegalEntity.needs_tax_link).to be_empty
+      end
+
+      it "leaves out a recipient whose only completed tax form is on a banned or archived legal entity" do
+        personal.update!(banned_reason: "fraud")
+        expect(LegalEntity.needs_tax_link).to be_empty
+
+        personal.update!(banned_reason: nil)
+        personal.archive!
+        expect(LegalEntity.needs_tax_link).to be_empty
+      end
+
+      it "leaves out a recipient with no HCB account" do
+        imported_payee.update!(email: "nobody-yet@example.com")
+
+        expect(LegalEntity.needs_tax_link).to be_empty
+      end
+
+      it "leaves out a managed entity that's banned itself, since it can't be linked" do
+        imported.update!(banned_reason: "fraud")
+
+        expect(LegalEntity.needs_tax_link).to be_empty
+      end
+
+      it "leaves out managed entities that weren't imported, and archived ones" do
+        manual = create(:legal_entity, managing_event: create(:event), name: "Typed in by hand")
+        create(:payee, event: manual.managing_event, legal_entity: manual, email: recipient.email)
+
+        expect(LegalEntity.needs_tax_link).to contain_exactly(imported)
+
+        imported.archive!
+        expect(LegalEntity.needs_tax_link).to be_empty
+      end
+
+      # A class method called on a relation runs inside that relation's scope,
+      # which the ban lookups must not inherit.
+      it "checks bans the same way whatever else the page is filtered by" do
+        [personal, corporation].each { |le| le.update!(banned_reason: "fraud") }
+
+        expect(LegalEntity.managed.needs_tax_link).to be_empty
+        expect(LegalEntity.where(entity_type: imported.entity_type).needs_tax_link).to be_empty
+
+        [{ managed: "1" }, { q: "Acme" }, { entity_type: imported.entity_type }].each do |filter|
+          get admin_legal_entities_path(needs_tax_link: "1", **filter)
+
+          expect(response).to have_http_status(:ok)
+          expect(response.body).not_to include(legal_entity_path(imported))
+        end
+      end
+
+      it "still narrows by the page's other filters" do
+        get admin_legal_entities_path(needs_tax_link: "1", managed: "1", q: "Acme")
+        expect(response.body).to include(legal_entity_path(imported))
+
+        get admin_legal_entities_path(needs_tax_link: "1", q: "no such entity")
+        expect(response.body).not_to include(legal_entity_path(imported))
+      end
+
+      it "offers the filter and link forms" do
+        get admin_legal_entities_path(needs_tax_link: "1")
+
+        expect(response).to have_http_status(:ok)
+        page = Nokogiri::HTML(response.body)
+        expect(page.at_css("input[type=checkbox][name=needs_tax_link][checked]")).to be_present
+        expect(page.css("form[action='#{link_tax_legal_entity_admin_legal_entity_path(imported.hashid)}']").size).to eq(1)
+        expect(page.at_css("a[href='mailto:#{recipient.email}']")).to be_present
+      end
+
+      it "asks before linking, since a link can't be changed" do
+        get admin_legal_entities_path(needs_tax_link: "1")
+
+        forms = Nokogiri::HTML(response.body).css("form[action='#{link_tax_legal_entity_admin_legal_entity_path(imported.hashid)}']")
+        expect(forms.size).to eq(1)
+        expect(forms.sole["data-turbo-confirm"]).to include("can't be undone")
+      end
+
+      it "keeps the forms off the unfiltered list" do
+        get admin_legal_entities_path(q: imported.name)
+        expect(response.body).to include(legal_entity_path(imported))
+        expect(response.body).not_to include(link_tax_legal_entity_admin_legal_entity_path(imported.hashid))
+      end
+
+      context "as an auditor" do
+        let(:signed_in_user) { create(:user, :make_auditor) }
+
+        it "lists them without the forms" do
+          get admin_legal_entities_path(needs_tax_link: "1")
+
+          expect(response).to have_http_status(:ok)
+          expect(response.body).to include(legal_entity_path(imported))
+          expect(response.body).not_to include(link_tax_legal_entity_admin_legal_entity_path(imported.hashid))
+        end
+      end
+
+      it "lists imported managed entities that aren't linked, with the recipient's entities to choose from" do
+        get admin_legal_entities_path(needs_tax_link: "1")
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include(link_tax_legal_entity_admin_legal_entity_path(imported.hashid))
+        expect(response.body).to include("Acme Inc. (Corporation, no tax form)")
+        # The linked, hand-made managed entity isn't in the queue.
+        expect(response.body).not_to include(legal_entity_path(managed))
+      end
+    end
+
+    describe "POST /admin/legal_entities/:id/link_tax_legal_entity" do
+      it "links it and goes back to the queue" do
+        queue = admin_legal_entities_path(needs_tax_link: "1")
+
+        post link_tax_legal_entity_admin_legal_entity_path(imported.hashid), params: { tax_legal_entity_id: corporation.hashid }, headers: { "HTTP_REFERER" => queue }
+
+        expect(response).to redirect_to(queue)
+        expect(imported.reload).to have_attributes(tax_legal_entity: corporation, entity_type: "corporation")
+        expect(LegalEntity.needs_tax_link).to be_empty
+      end
+
+      it "refuses an entity that isn't the recipient's" do
+        stranger = create(:user).personal_legal_entity
+
+        post link_tax_legal_entity_admin_legal_entity_path(imported.hashid), params: { tax_legal_entity_id: stranger.hashid }
+
+        expect(flash[:error]).to include("recipient's active legal entities")
+        expect(imported.reload.tax_legal_entity).to be_nil
+      end
+
+      it "refuses a banned entity" do
+        corporation.update!(banned_reason: "fraud")
+
+        post link_tax_legal_entity_admin_legal_entity_path(imported.hashid), params: { tax_legal_entity_id: corporation.hashid }
+
+        expect(flash[:error]).to include("banned")
+        expect(imported.reload.tax_legal_entity).to be_nil
+      end
+
+      it "refuses a managed entity that's banned itself" do
+        imported.update!(banned_reason: "fraud")
+
+        post link_tax_legal_entity_admin_legal_entity_path(imported.hashid), params: { tax_legal_entity_id: corporation.hashid }
+
+        expect(flash[:error]).to eq("This managed legal entity is banned.")
+        expect(imported.reload.tax_legal_entity).to be_nil
+      end
+
+      it "shows the replacement when linking has to replace the entity" do
+        create(:payment, payee: imported_payee).update_columns(aasm_state: "sent", sent_at: Time.current)
+
+        post link_tax_legal_entity_admin_legal_entity_path(imported.hashid), params: { tax_legal_entity_id: corporation.hashid }, headers: { "HTTP_REFERER" => legal_entity_url(imported) }
+
+        replacement = corporation.linked_managed_legal_entities.sole
+        expect(replacement).not_to eq(imported)
+        expect(imported.reload).to be_archived
+        expect(response).to redirect_to(legal_entity_path(replacement))
+        expect(flash[:success]).to include("archived and replaced")
+      end
+
+      it "refuses an entity that's already linked" do
+        post link_tax_legal_entity_admin_legal_entity_path(managed.hashid), params: { tax_legal_entity_id: corporation.hashid }
+
+        expect(flash[:error]).to include("isn't linked yet")
+        expect(managed.reload.tax_legal_entity).to eq(personal)
+      end
+
+      context "as an auditor" do
+        let(:signed_in_user) { create(:user, :make_auditor) }
+
+        it "isn't allowed" do
+          post link_tax_legal_entity_admin_legal_entity_path(imported.hashid), params: { tax_legal_entity_id: corporation.hashid }
+
+          expect(response).to redirect_to(root_path)
+          expect(imported.reload.tax_legal_entity).to be_nil
+        end
+      end
+    end
+
+    it "offers to link it from the legal entity page" do
+      get legal_entity_path(imported.hashid)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include(link_tax_legal_entity_admin_legal_entity_path(imported.hashid))
     end
   end
 

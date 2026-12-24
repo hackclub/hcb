@@ -11,7 +11,7 @@ RSpec.describe AdminController, type: :controller do
   include AdminFormContractHelpers
   render_views
 
-  let(:admin) { create(:user, :make_admin) }
+  let_it_be(:admin) { create(:user, :make_admin) }
 
   before { create_session(admin, verified: true) }
 
@@ -23,7 +23,7 @@ RSpec.describe AdminController, type: :controller do
   end
 
   describe "#transaction" do
-    let(:canonical_transaction) { create(:canonical_transaction, memo: "WISE INC 1234", transaction_source: create(:raw_csv_transaction)) }
+    let_it_be(:canonical_transaction) { create(:canonical_transaction, memo: "WISE INC 1234", transaction_source: create(:raw_csv_transaction)) }
 
     it "posts the mapping forms" do
       forms = render_ok { get :transaction, params: { id: canonical_transaction.id } }
@@ -102,7 +102,7 @@ RSpec.describe Admin::EventGroupsController, type: :controller do
   include AdminFormContractHelpers
   render_views
 
-  let(:admin) { create(:user, :make_admin) }
+  let_it_be(:admin) { create(:user, :make_admin) }
 
   before { create_session(admin, verified: true) }
 
@@ -132,7 +132,7 @@ RSpec.describe DocumentsController, type: :controller do
   include AdminFormContractHelpers
   render_views
 
-  let(:admin) { create(:user, :make_admin) }
+  let_it_be(:admin) { create(:user, :make_admin) }
 
   before { create_session(admin, verified: true) }
 

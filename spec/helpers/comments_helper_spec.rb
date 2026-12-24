@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe CommentsHelper do
-  let(:disbursement) { create(:disbursement) }
-  let(:outgoing_item) { create(:ledger_item, linked_object: disbursement.outgoing_disbursement) }
+  let_it_be(:disbursement) { create(:disbursement) }
+  let_it_be(:outgoing_item) { create(:ledger_item, linked_object: disbursement.outgoing_disbursement) }
 
   describe "#disbursement_side_of" do
     it "is the side of the transfer a ledger item or an HCB code is on" do

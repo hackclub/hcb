@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "GET /admin/emails", type: :request do
-  let(:admin) { create(:user, :make_admin) }
+  let_it_be(:admin) { create(:user, :make_admin) }
 
   before do
     admin_session = create(:user_session, user: admin, verified: true, expiration_at: 1.hour.from_now)
@@ -35,5 +35,19 @@ RSpec.describe "GET /admin/emails", type: :request do
 
     expect(response).to have_http_status(:ok)
     expect(listed_ids).to eq([newest.id, middle.id, oldest.id])
+  end
+
+  # Anyone can create this user by submitting the address on the sign-in page,
+  # and without a name set, User#name is the part of the email before the "@"
+  it "escapes the recipient's name in the modal title" do
+    recipient = create(:user, full_name: nil, email: %("<img src=//example.com/t.gif>"@example.org))
+    message = Ahoy::Message.create!(user: recipient, to: recipient.email, subject: "Login code", sent_at: 1.minute.ago)
+
+    get "/admin/emails"
+
+    expect(response).to have_http_status(:ok)
+    page = Nokogiri::HTML5(response.body)
+    expect(page.at_css("#message_#{message.id}_title").text).to eq(%(Email to "<img src=//example.com/t.gif>"))
+    expect(page.css("img[src*='example.com/t.gif']")).to be_empty
   end
 end

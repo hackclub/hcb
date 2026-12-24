@@ -100,7 +100,7 @@ RSpec.describe FlipperGroups do
   end
 
   describe ".hq_descendant_user?" do
-    let(:hq_root) { create(:event) }
+    let_it_be(:hq_root) { create(:event) }
 
     before { stub_const("#{described_class}::HQ_ROOT_EVENT_IDS", [hq_root.id]) }
 
@@ -161,7 +161,7 @@ RSpec.describe FlipperGroups do
   end
 
   describe ".hq_descendant_organization?" do
-    let(:hq_root) { create(:event) }
+    let_it_be(:hq_root) { create(:event) }
 
     before { stub_const("#{described_class}::HQ_ROOT_EVENT_IDS", [hq_root.id]) }
 

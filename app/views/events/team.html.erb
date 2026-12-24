@@ -15,13 +15,13 @@
    "?view=#{@view == 'list' ? 'grid' : 'list'}#{"&q=#{params[:q]}" if params[:q]}#{"&filter=#{params[:filter]}" if params[:filter]}" %>
 
   <% if allowed_to?(:view_contact_email?, @event) && @event.config.contact_email.present? %>
-    <% admin_tool "!p-0 w-9 h-9 relative", style: "box-sizing: content-box" do %>
+    <% admin_tool "!p-0 w-9 h-9 relative ph-no-capture", style: "box-sizing: content-box" do %>
       <%= link_to "mailto:#{@event.config.contact_email}", class: "absolute top-0 left-0 w-9 h-9 flex items-center justify-center" do %>
         <%= inline_icon "email", color: "#ff8c37" %>
       <% end %>
     <% end %>
   <% elsif allowed_to?(:view_member_emails?, @event) %>
-    <%= pop_icon_to "email", "mailto:#{@all_positions.includes(:user).map { |op| op.user.email_address_with_name }.join(",")}" %>
+    <%= pop_icon_to "email", "mailto:#{@all_positions.includes(:user).map { |op| op.user.email_address_with_name }.join(",")}", class: "ph-no-capture" %>
   <% end %>
 
   <% if allowed_to?(:can_invite_user?, @event) %>
@@ -171,7 +171,7 @@
     Previous members
     <%= badge_for @event.organizer_positions.with_deleted.where.not(deleted_at: nil).count, class: "bg-muted" %>
   </h2>
-  <ul>
+  <ul class="ph-mask">
     <% @event.organizer_positions.with_deleted.where.not(deleted_at: nil).order(deleted_at: :desc).includes(:user).each do |op| %>
       <li>
         <%= link_to op.user.name, admin_user_path(op.user) %> was removed <%= time_ago_in_words op.deleted_at %> ago

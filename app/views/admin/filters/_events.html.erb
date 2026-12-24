@@ -35,7 +35,7 @@
         options: { include_blank: "All", selected: filters[:country] } %>
 
   <%= render layout: "admin/filters/field", locals: { label: "Point of contact" } do %>
-    <%= combobox_tag :point_of_contact_id, user_search_admin_index_path, placeholder: "Anyone", selected: filters[:point_of_contact] %>
+    <%= combobox_tag :point_of_contact_id, user_search_admin_index_path(admins: true), placeholder: "Anyone", selected: filters[:point_of_contact] %>
   <% end %>
 
   <%= render layout: "admin/filters/field", locals: { label: "Activity since" } do %>

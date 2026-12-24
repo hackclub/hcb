@@ -27,7 +27,7 @@ class OrganizerPositionDeletionRequestsController < ApplicationController
   def new
     if params[:event_id].nil?
       @op = OrganizerPosition.find(params[:organizer_position_id])
-      authorize! @op.organizer_position_deletion_requests.build
+      authorize! @op, to: :can_request_removal?
       return redirect_to new_event_organizer_position_remove_path(event_id: @op.event.slug, organizer_position_id: @op.user.slug)
     else
       set_event
@@ -42,9 +42,12 @@ class OrganizerPositionDeletionRequestsController < ApplicationController
 
     @event = @op.event
     @opdr = OrganizerPositionDeletionRequest.new(organizer_position: @op)
-    authorize! @opdr
-
     @target = @op.user
+
+    authorize! @op, to: :can_request_removal?
+    return redirect_to_team_with_open_request if blocked_by_open_request?
+
+    authorize! @opdr
   end
 
   def create
@@ -54,6 +57,9 @@ class OrganizerPositionDeletionRequestsController < ApplicationController
     @op = @opdr.organizer_position
     @target = @op.user
     @event = @op.event
+
+    authorize! @op, to: :can_request_removal?
+    return redirect_to_team_with_open_request if blocked_by_open_request?
 
     authorize! @opdr
 
@@ -99,6 +105,16 @@ class OrganizerPositionDeletionRequestsController < ApplicationController
     id = params[:organizer_position_deletion_request_id] || params[:id]
     @opdr = OrganizerPositionDeletionRequest.find(id)
     @event = @opdr.organizer_position.event
+  end
+
+  # Admins can still file another request.
+  def blocked_by_open_request?
+    @op.organizer_position_deletion_requests.not_closed.exists? && !allowed_to?(:create?, @opdr)
+  end
+
+  def redirect_to_team_with_open_request
+    flash[:info] = "There’s already an open removal request for #{@target.name}. We’ll be in touch shortly."
+    redirect_to event_team_path(@event)
   end
 
   def filtered_params

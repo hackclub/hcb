@@ -1,7 +1,7 @@
 ---
 name: hcb-review
 metadata:
-  version: "2.4.0"
+  version: "2.5.0"
 description: >-
   Run a thorough, HCB-specific review of an HCB pull request, branch, or diff
   using HCB's domain checklists, false-positive guardrails, and source
@@ -51,10 +51,10 @@ Match each changed path against this table and load every matching reference. A 
 | Domain reference | Changed paths (and similar) | Owning `dev-docs/` guides (read when the PR changes those mechanics) |
 | --- | --- | --- |
 | *(Always)* `references/false-positives.md` | — | — |
-| `references/authz-api-privacy.md` | `app/controllers/**` (incl. `concerns/`), `app/policies/**`, `app/api/**`, `app/middleware/**`, `app/channels/**`, `app/views/api/**`, `app/models/{user,login,api_token,organizer_position,organizer_position_invite,api_admin_context}*`, `app/models/{event,comment,document,webauthn_credential,w9}*` (visibility scopes, private records), `app/services/{process_login_service,login_code_service,twilio_verification_service,organizer_position_invite_service,search_service}*`, `app/helpers/{sessions,users}_helper.rb`, `lib/*constraint*`, `config/initializers/doorkeeper.rb`, `config/routes.rb` | `dev-docs/guides/authentication.md`, `dev-docs/v4-api/standards.md`, `dev-docs/v4-api/scopes.md` |
+| `references/authz-api-privacy.md` | `app/controllers/**` (incl. `concerns/`), `app/policies/**`, `app/api/**`, `app/middleware/**`, `app/channels/**`, `app/views/api/**`, `app/models/{user,login,api_token,organizer_position,organizer_position_invite,api_admin_context}*`, `app/models/{event,comment,document,webauthn_credential,w9}*` (visibility scopes, private records), `app/services/{process_login_service,login_code_service,twilio_verification_service,organizer_position_invite_service,search_service,mcp_service}*`, `app/helpers/{sessions,users}_helper.rb`, `lib/*constraint*`, `config/initializers/doorkeeper.rb`, `config/routes.rb` | `dev-docs/guides/authentication.md`, `dev-docs/v4-api/standards.md`, `dev-docs/v4-api/scopes.md` |
 | `references/ledger-accounting-fees.md` | `app/models/{ledger,metric,hcb_code,canonical_,fee,bank_fee,raw_,repayment,event}*`, `app/services/{ledger,fee_,bank_fee_service,breakdown_engine,event_mapping_engine,pending_event_mapping_engine,pending_transaction_engine,transaction_engine,transaction_grouping_engine,canonical_,hcb_code_service,raw_,repayment_service}*`, `db/functions/**` | `dev-docs/guides/fees.md`, `dev-docs/guides/fronted_transactions.md`, `dev-docs/guides/intrafi-sweeps.md`, `dev-docs/guides/transaction_imports.md` |
 | `references/money-governance-banking.md` | `app/models/{ach_transfer,wire,increase_check,check,check_deposit,wise_transfer,paypal_transfer,disbursement,payment,payee,legal_entity,contract,reimbursement,tax,employee,payroll,governance,invoice,sponsor,subledger,bank_account,column,transaction}*`, `app/services/{ach_transfer_service,column_service,payout_service,payroll_service,governance_service,disbursement_service,legal_entity,reimbursement,tax,taxbandits_service,invoice_service,money_service}*`, `app/controllers/{admin,column,wires,ach_transfers,checks,check_deposits,increase_checks,wise_transfers,disbursements,paypal_transfers,reimbursement,payments,payees,legal_entities,legal_entity,tax,taxbandits,contracts,contract,docuseal,payroll,employees,governance}*` | `dev-docs/guides/wires.md`, `dev-docs/guides/contracts.md`, `dev-docs/guides/reimbursements_transaction_engine.md` |
-| `references/cards-donations-receipts-jobs.md` | `app/models/{stripe_,card_,donation,recurring_donation,receipt,lost_receipt}*`, `app/services/{stripe_,card_grant_service,card_locking,user_service,donation_service,recurring_donation_service,receipt_service}*`, `app/controllers/{stripe_,card_grant,donation,recurring_donations,receipts,receiptables,suggested_pairings}*`, `app/jobs/**`, `app/mailboxes/**`, `app/mailers/**`, `app/tasks/maintenance/**`, `config/schedule.yml`, `config/sidekiq*` | `dev-docs/guides/card_transactions.md`, `dev-docs/guides/stripe_payouts.md`, `dev-docs/guides/stripe_service_fees.md`, `dev-docs/guides/receipt_matching.md`, `dev-docs/guides/long_running_jobs.md` |
+| `references/cards-donations-receipts-jobs.md` | `app/models/{stripe_,card_,donation,recurring_donation,receipt,lost_receipt}*`, `app/services/{stripe_,card_grant_service,card_locking,user_service,donation_service,recurring_donation_service,receipt_service}*`, `app/services/mcp_service/*receipt*`, `app/controllers/{stripe_,card_grant,donation,recurring_donations,receipts,receiptables,suggested_pairings}*`, `app/jobs/**`, `app/mailboxes/**`, `app/mailers/**`, `app/tasks/maintenance/**`, `config/schedule.yml`, `config/sidekiq*` | `dev-docs/guides/card_transactions.md`, `dev-docs/guides/stripe_payouts.md`, `dev-docs/guides/stripe_service_fees.md`, `dev-docs/guides/receipt_matching.md`, `dev-docs/guides/long_running_jobs.md` |
 | `references/migrations-runtime-perf.md` | `db/migrate/**`, `db/schema.rb`, `config/**`, `Gemfile*`, `app/tasks/maintenance/**`, `lib/**`, `app/validators/**`, or any query, cache, encryption, callback or outbound-HTTP change in `app/models/**` or `app/services/**` | — |
 | `references/frontend-views-exports.md` | `app/views/**`, `app/helpers/**`, `app/javascript/**`, `app/assets/**`, `app/decorators/**`, `app/lib/**` (incl. PDF rendering), `app/models/export*`, `app/services/**/export*`, `app/services/markdown_*`, `app/controllers/exports_controller.rb`, `app/lib/safe_csv.rb`, `config/routes.rb`, `tailwind.config.*`, `.herb.yml` | `dev-docs/code_style.md`, `dev-docs/guides/herb_views.md`, `dev-docs/guides/modals.md` |
 
@@ -68,7 +68,8 @@ Jobs, mailers and services from one domain often live under another domain's pat
 2. **Trace callers, schema & associations:**
    - Trace changed code to its callers, callees, policies, routes, models, and sibling calculations across the repository (e.g., when a policy changes, check **all** web and API controllers authorizing that model; when a balance/total changes, check every parallel calculation).
    - Verify every new `null: false` column without a default is populated on every create/form/model path, every `.build`/`.create!`/`.update!` attribute exists in `db/schema.rb`, no custom method shadows an ActiveRecord association (`belongs_to`/`has_one`/`has_many`), and explicit/implicit foreign keys match the schema column names.
-   - Check whether new branches or changed conditions in critical behavior (authorization, sessions, money movement, ledger) have specs in the PR (`REVIEW.md`: untested critical path).
+   - When the diff infers a relationship (replacement, parent, latest, owner) by querying sibling records (`parent.records.where(...).first`, `order(:created_at).last`, matching on state, email or time), read the model's schema header and associations for an explicit foreign key, association or scope that already records it, and recommend that instead (`P2`; blocking only when the guess can pick an unrelated record on a real path).
+   - Check whether new branches or changed conditions in critical behavior (authorization, sessions, money movement, ledger) have specs (`REVIEW.md`: untested critical path). Read the spec files in the diff and grep `spec/` for the changed method, rule or route before saying a path is untested. A spec file existing is not coverage either: when specs are the safety net for a rewrite or a "no behavior change" conversion, check for each guard in a changed rule that some fixture's answer flips if the guard is dropped (a record per ownership condition, record state, role, flag and token scope, built the way production builds it), and name the guards that have none.
 3. For **every** candidate `P0` or `P1`, run the falsification gate:
    - Read the exact callee, policy, model, route, initializer, or middleware source.
    - Check `references/false-positives.md` before flagging gem behavior, webhook auth, ID finders, or API error handling.
@@ -86,14 +87,14 @@ Start the review with the verdict line on the very first line:
 - One or more verified `P0`/`P1` issues: `## ❌ Failed Claude Review`
 
 Then include:
-1. **Summary**: 1–2 concise sentences stating what the PR does and why it passed or failed.
-2. **Blocking Issues (P0 / P1)** *(only when Failed)*, for each issue:
+1. **`### ⚠️ Needs Human Verification`** *(omit if none)*: directly under the verdict line, before the summary. Open it with this line: "The `passed claude review` label is held back until a maintainer settles the items below." Then list the 3 most severe possible `P0`s that source code cannot settle, each with the deciding fact and how to confirm it, plus a count of any others.
+2. **Summary**: 1–2 concise sentences stating what the PR does and why it passed or failed.
+3. **Blocking Issues (P0 / P1)** *(only when Failed)*, for each issue:
    - `[P0|P1] path/to/file.rb:LINE — Short title`
    - Concrete failure path and user/data/financial/security impact
    - Verification note (exact callee, policy, route, or gem behavior checked)
    - Concrete fix direction (preserve return types and avoid introducing N+1s or locks on `User`)
    - How to confirm (a spec, console check, or request that reproduces it)
-3. **Needs Human Verification** *(omit if none)*: the 3 most severe possible `P0`s that source code cannot settle, each with the deciding fact and how to confirm it, plus a count of any others.
 4. **Non-Blocking Notes (P2/P3)** *(optional; at most 5, plus one combined untested-critical-path note; omit if none)*.
 
 In JSON, a finding about the PR title, body or a comment uses `path` `PR description` (or `PR comment by <login>`) and `line` 0; the combined untested-critical-path note uses the first listed file's path and `line` 0; put the count of unlisted human-verification items in `more_needing_verification`.

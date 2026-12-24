@@ -8,8 +8,8 @@ RSpec.describe AdminController, type: :controller do
   include AdminFormContractHelpers
   render_views
 
-  let(:event) { create(:event, :with_positive_balance) }
-  let(:user) { create(:user) }
+  let_it_be(:event) { create(:event, :with_positive_balance) }
+  let_it_be(:user) { create(:user) }
 
   before { create_session(create(:user, :make_admin), verified: true) }
 
@@ -96,6 +96,17 @@ RSpec.describe AdminController, type: :controller do
       expect(send_form.css("input[name=charge_fee]").map { |i| i["type"] }).to eq(%w[hidden checkbox])
       expect(form_fields("post", reject_wire_path(wire))).to eq(["comment"])
       expect(form_fields("get", edit_wire_path(wire))).to eq([])
+    end
+
+    it "wire (sent): rejectable until it's deposited" do
+      wire = build_wire(aasm_state: "approved")
+
+      get :wire_process, params: { id: wire.id }
+      expect(response.body).to include("Reject as failed")
+
+      wire.update_column(:aasm_state, "deposited")
+      get :wire_process, params: { id: wire.id }
+      expect(response.body).not_to include("Reject as failed")
     end
 
     it "wise transfer (pending): approve, reject, mark failed" do

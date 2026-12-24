@@ -36,6 +36,8 @@
       </div>
     <% end %>
 
+    <%= render "admin/repayment_split", disbursement: disbursement if disbursement.repayment_split %>
+
     <%= render "governance/admin/transfer/approval_attempts/history", transfer: disbursement %>
 
     <%= render "events/mission_statement", event: disbursement.source_event, label: "From #{disbursement.source_event.name}" %>

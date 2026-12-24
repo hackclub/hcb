@@ -27,7 +27,7 @@
             type="file"
             name="event[donation_header_image]"
             class="display-none"
-            accept="image/png,image/jpeg"
+            accept="image/png,image/jpeg,image/webp,image/gif"
             data-header-image-crop-target="fileInput"
             data-action="change->header-image-crop#chooseFile">
           <span
@@ -159,5 +159,4 @@
   <% end %>
 <% end %>
 
-<%= render "application/fullstory" %>
 <%= render "application/flash", klass: "mb1" %>

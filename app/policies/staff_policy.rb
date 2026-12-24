@@ -29,6 +29,9 @@ class StaffPolicy < ApplicationPolicy
   # Pages behind `signed_in_admin`, like the admin namespace. An org URL that
   # matches nothing sends these viewers to the admin org search, not home.
   alias_rule :open_admin_pages?, to: :auditor?
+  # Finding the org behind a Stripe charge ID, on the bookkeeping page in the
+  # admin namespace.
+  alias_rule :look_up_stripe_charges?, to: :auditor?
   # Org URLs with the org's database ID (`/123`), not only its slug.
   alias_rule :look_up_organizations_by_id?, to: :auditor?
   # Rack::MiniProfiler on every page.
@@ -44,5 +47,14 @@ class StaffPolicy < ApplicationPolicy
   alias_rule :view_impersonated_logins?, to: :auditor?
   # Rows in admin tables open in popovers.
   alias_rule :open_admin_popovers?, to: :admin?
+  # The search API (SearchService::Engine) across every org, user, card,
+  # transaction and report, not only the viewer's orgs.
+  alias_rule :search_everything?, to: :auditor?
+  # Sidekiq, maintenance tasks, Flipper and PgHero (AdminConstraint).
+  alias_rule :open_admin_engines?, to: :admin?
+  # /console, Blazer and /schema (AuditorConstraint).
+  alias_rule :open_auditor_engines?, to: :auditor?
+  # Doorkeeper's pages for registering and editing OAuth applications.
+  alias_rule :manage_oauth_applications?, to: :admin?
 
 end

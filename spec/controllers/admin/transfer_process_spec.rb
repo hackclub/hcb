@@ -12,8 +12,8 @@ RSpec.describe AdminController, type: :controller do
   include SessionSupport
   render_views
 
-  let(:event) { create(:event, :with_positive_balance) }
-  let(:user) { create(:user) }
+  let_it_be(:event) { create(:event, :with_positive_balance) }
+  let_it_be(:user) { create(:user) }
 
   before { create_session(create(:user, :make_admin), verified: true) }
 

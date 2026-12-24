@@ -7,18 +7,6 @@
     'invite-info invite-cancel'
     'invite-date invite-cancel';
 
-  & .organizer-position__cancel {
-    grid-area: invite-cancel;
-  }
-
-  & .organizer-position__info {
-    grid-area: invite-info;
-  }
-
-  & .organizer-position__date {
-    grid-area: invite-date;
-  }
-
   & .organizer-position__contact-block {
     flex-wrap: wrap;
   }

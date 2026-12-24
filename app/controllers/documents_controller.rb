@@ -39,7 +39,7 @@ class DocumentsController < ApplicationController
     authorize! @document
 
     if @document.save
-      flash[:success] = "Document successfully added"
+      flash[:success] = "Document added"
       redirect_to @document
     else
       if @document.common?
@@ -82,7 +82,7 @@ class DocumentsController < ApplicationController
     authorize! @document
 
     if @document.save
-      flash[:success] = "Document successfully updated"
+      flash[:success] = "Document updated"
       redirect_to @document
     elsif @document.common?
       render :admin_edit, layout: "admin", status: :unprocessable_content
@@ -96,10 +96,10 @@ class DocumentsController < ApplicationController
 
     if @document.active?
       @document.mark_archive!(current_user)
-      flash[:success] = "Document successfully archived."
+      flash[:success] = "Document archived."
     else
       @document.mark_unarchive!
-      flash[:success] = "Document successfully unarchived."
+      flash[:success] = "Document unarchived."
     end
 
     redirect_to @document
@@ -110,7 +110,7 @@ class DocumentsController < ApplicationController
 
     @document.destroy!
 
-    flash[:success] = "Document successfully deleted."
+    flash[:success] = "Document deleted."
     redirect_to @document.event || documents_path
   end
 

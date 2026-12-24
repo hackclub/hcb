@@ -11,7 +11,7 @@ RSpec.shared_context "admin old pages" do
   include SessionSupport
   render_views
 
-  let(:admin) { create(:user, :make_admin) }
+  let_it_be(:admin) { create(:user, :make_admin) }
   def page
     Nokogiri::HTML(response.body)
   end
@@ -138,7 +138,7 @@ end
 RSpec.describe UsersController, type: :controller do
   include_context "admin old pages"
 
-  let(:user) { create(:user, full_name: "Orpheus Dinosaur") }
+  let_it_be(:user) { create(:user, full_name: "Orpheus Dinosaur") }
 
   # Every form on the page that acts on the user, as [method, action, fields].
   def user_forms(doc, user)

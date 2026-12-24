@@ -106,7 +106,7 @@ RSpec.describe WiresController do
           },
           _sudo: {
             submit_method: "email",
-            login_code: user.login_codes.last.code,
+            login_code: last_emailed_login_code,
             login_id: user.logins.last.hashid,
           }
         },
@@ -116,6 +116,93 @@ RSpec.describe WiresController do
       expect(response).to redirect_to(hcb_code_path(wire.local_hcb_code))
       expect(wire.memo).to eq("Test Wire")
       expect(wire.amount_cents).to eq(500_01)
+    end
+
+    context "with a foreign currency and no sudo mode" do
+      let(:user) { create(:user) }
+      let(:event) { create(:event, :with_positive_balance) }
+
+      before do
+        Flipper.enable(:sudo_mode_2015_07_21, user)
+        create(:organizer_position, user:, event:)
+        create_session(user, verified: true)
+        travel(3.hours)
+        stub_request(:get, "https://api.column.com/institutions/NOSCCATT")
+          .to_return_json(status: 200, body: { country_code: "CA" })
+      end
+
+      def create_wire(**attributes)
+        post(:create, params: { event_id: event.friendly_id, wire: { **wire_params, **attributes } })
+      end
+
+      it "requires sudo mode when the amount is worth more than the threshold in USD" do
+        create_wire(amount: "499.99", currency: "GBP") # about $673
+
+        expect(response).to have_http_status(:unauthorized)
+        expect(response.body).to include("Confirm Access")
+        expect(event.wires).to be_empty
+      end
+
+      it "doesn't require sudo mode when the amount is worth less than the threshold in USD, and converts it once" do
+        Flipper.enable(:exempt_from_wire_minimum, event)
+        expect(MoneyService).to receive(:convert_to_usd).with(600_00, "AUD").once.and_call_original
+
+        create_wire(amount: "600", currency: "AUD") # about $400
+
+        expect(event.wires.sole.amount_cents).to eq(600_00)
+        expect(response).to redirect_to(hcb_code_path(event.wires.sole.local_hcb_code))
+      end
+
+      it "converts a currency without cents at the amount entered" do
+        Flipper.enable(:exempt_from_wire_minimum, event)
+        expect(MoneyService).to receive(:convert_to_usd).with(60_000, "JPY").once.and_return(400_00)
+
+        create_wire(amount: "60000", currency: "JPY")
+
+        expect(event.wires.sole.amount_cents).to eq(60_000)
+      end
+
+      it "requires sudo mode for a currency with three decimal places worth more than the threshold" do
+        allow(MoneyService).to receive(:convert_to_usd) { |amount_cents, currency| Money.from_cents(amount_cents, currency).amount * 32 } # 1 TND = $0.32
+
+        create_wire(amount: "2000", currency: "TND") # $640
+
+        expect(response).to have_http_status(:unauthorized)
+        expect(event.wires).to be_empty
+      end
+
+      it "requires sudo mode when the exchange rate can't be fetched" do
+        allow(MoneyService).to receive(:convert_to_usd).and_raise(Faraday::ConnectionFailed, "down")
+
+        create_wire(amount: "10", currency: "GBP")
+
+        expect(response).to have_http_status(:unauthorized)
+        expect(event.wires).to be_empty
+      end
+    end
+  end
+
+  describe "update" do
+    let(:wire) { create(:wire, :pending, event: create(:event, :with_positive_balance), amount_cents: 60_000, currency: "JPY") }
+
+    before do
+      stub_request(:get, "https://api.column.com/institutions/DEUTDEDB")
+        .to_return_json(status: 200, body: { country_code: "DE" })
+      allow(MoneyService).to receive(:convert_to_usd).and_return(500_00)
+      create_session(create(:user, :make_admin), verified: true)
+    end
+
+    {
+      "the amount"                  => [{ amount: "70000" }, 70_000, "JPY"],
+      "the amount and the currency" => [{ amount: "700", currency: "USD" }, 700_00, "USD"],
+      "only the currency"           => [{ currency: "USD" }, 60_000, "USD"], # the stored cents don't change
+    }.each do |change, (attributes, amount_cents, currency)|
+      it "changes #{change}" do
+        patch(:update, params: { id: wire.id, wire: attributes })
+
+        expect(flash[:success]).to eq("Edited the wire.")
+        expect(wire.reload).to have_attributes(amount_cents:, currency:)
+      end
     end
   end
 
@@ -169,11 +256,69 @@ RSpec.describe WiresController do
     end
   end
 
+  describe "reject" do
+    let(:event) { create(:event, :with_positive_balance) }
+    let(:manager) { create(:user) }
+
+    before do
+      create(:organizer_position, user: manager, event:, role: :manager)
+      stub_request(:get, "https://api.column.com/institutions/DEUTDEDB")
+        .to_return_json(status: 200, body: { country_code: "DE" })
+    end
+
+    it "lets a manager reject a pending wire" do
+      wire = create(:wire, :pending, event:)
+      create_session(manager, verified: true)
+
+      post(:reject, params: { id: wire.id })
+
+      expect(flash[:success]).to eq("Wire has been canceled.")
+      expect(wire.reload).to be_rejected
+      expect(wire.canonical_pending_transaction).to be_declined
+    end
+
+    it "doesn't let a manager reject a wire that was already sent" do
+      wire = create(:wire, :approved, event:)
+      create_session(manager, verified: true)
+
+      expect { post(:reject, params: { id: wire.id }) }
+        .not_to(change { Event.find(event.id).balance_available_v2_cents })
+
+      expect(response).to have_http_status(:redirect)
+      expect(flash[:error]).to eq("You are not authorized to perform this action.")
+      expect(wire.reload).to be_approved
+      expect(wire.canonical_pending_transaction).not_to be_declined
+    end
+
+    it "lets an admin reject a wire that was already sent" do
+      wire = create(:wire, :approved, event:)
+      create_session(create(:user, :make_admin), verified: true)
+
+      post(:reject, params: { id: wire.id })
+
+      expect(wire.reload).to be_rejected
+      expect(wire.canonical_pending_transaction).to be_declined
+    end
+
+    it "tells an admin when a wire can no longer be rejected" do
+      wire = create(:wire, :deposited, event:)
+      create_session(create(:user, :make_admin), verified: true)
+
+      post(:reject, params: { id: wire.id, comment: "Nope" })
+
+      expect(response).to redirect_to(wire_process_admin_path(wire))
+      expect(flash[:error]).to eq("This wire can't be rejected because it's already deposited.")
+      expect(wire.reload).to be_deposited
+      expect(wire.ledger_item.comments).to be_empty
+    end
+  end
+
   describe "track" do
     render_views
 
-    let(:uetr) { "eb6305c9-1f7f-49de-aed0-16487c27b42d" }
-    let!(:wire) do
+    let_it_be(:uetr) { "eb6305c9-1f7f-49de-aed0-16487c27b42d" }
+    # Built once with its bank's country stubbed, as at creation, and found again per example.
+    let_it_be(:wire) do
       stub_request(:get, "https://api.column.com/institutions/DEUTDEDB")
         .to_return_json(status: 200, body: { country_code: "DE" })
       create(:wire, :approved, event: create(:event, :with_positive_balance), column_id: "iwire_123", uetr:)
@@ -232,7 +377,7 @@ RSpec.describe WiresController do
   end
 
   context "as a non-admin auditor" do
-    let(:wire) do
+    let_it_be(:wire) do
       stub_request(:get, "https://api.column.com/institutions/DEUTDEDB")
         .to_return_json(status: 200, body: { country_code: "DE" })
       create(:wire, :pending, event: create(:event, :with_positive_balance))

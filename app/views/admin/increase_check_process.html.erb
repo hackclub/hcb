@@ -16,11 +16,11 @@
       <div class="details m0">
         <% organization = safe_join([link_to(check.event.name, check.event, target: "_top"), tag.span("balance #{render_money check.event.balance_available_v2_cents}", class: "muted")], " · ") %>
         <%= render "admin/review_fact", label: "Organization", value: organization %>
-        <%= render "admin/review_fact", label: "Payee", value: check.recipient_name, copy: check.recipient_name %>
+        <%= render "admin/review_fact", label: "Payee", value: check.recipient_name, copy: check.recipient_name, ph_no_capture: true %>
         <% if check.recipient_company.present? %>
-          <%= render "admin/review_fact", label: "Company", value: check.recipient_company, copy: check.recipient_company %>
+          <%= render "admin/review_fact", label: "Company", value: check.recipient_company, copy: check.recipient_company, ph_no_capture: true %>
         <% end %>
-        <%= render "admin/review_fact", label: "Address", value: check.address, copy: check.address %>
+        <%= render "admin/review_fact", label: "Address", value: check.address, copy: check.address, ph_no_capture: true %>
         <%= render "admin/review_fact", label: "Payment for", value: check.payment_for %>
         <% if check.payment.present? %>
           <%= render "admin/review_fact", label: "Payment", value: render(partial: "admin/payment_link", locals: { payout: check }) %>
@@ -29,7 +29,7 @@
         <%= render "admin/review_fact", label: "Requested", value: format_datetime(check.created_at) %>
 
         <% if check.employee_payment.present? %>
-          <%= render "admin/review_fact", label: "Employee", value: check.employee_payment.employee.user.name %>
+          <%= render "admin/review_fact", label: "Employee", value: check.employee_payment.employee.user.name, ph_no_capture: true %>
           <%= render "admin/review_fact", label: "Employee org", value: check.employee_payment.employee.event.name %>
         <% end %>
       </div>
@@ -62,6 +62,9 @@
       <%= render layout: "admin/review_card" do %>
         <p class="m0">
           This check has been <strong><%= check.aasm.current_state.to_s.humanize(capitalize: false) %></strong> by <%= @approver.present? ? user_mention(@approver) : "an unknown user" %> — there's nothing to process.
+          <% if (invoice_approver = admin_invoice_approver(check)) %>
+            Invoice approved by <%= user_mention(invoice_approver) %>.
+          <% end %>
         </p>
       <% end %>
     <% end %>

@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "Admin filter bar date range", type: :system do
-  let(:user) { create(:user, :make_admin) }
+  let_it_be(:user) { create(:user, :make_admin) }
 
   before do
     sign_in(user)

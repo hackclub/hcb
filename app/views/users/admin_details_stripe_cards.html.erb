@@ -11,7 +11,7 @@
   <tbody>
     <% @stripe_cards.each do |card| %>
       <tr>
-        <td><%= card.last4 %></td>
+        <td class="ph-no-capture"><%= card.last4 %></td>
         <td><%= card.card_type.to_s.humanize %></td>
         <td><%= admin_status_badge(card.status_text) %></td>
         <td class="<%= "primary bold" if card.expired? %>"><%= Date.parse("#{card.stripe_exp_month}/#{card.stripe_exp_year}").strftime("%m/%y") %></td>
