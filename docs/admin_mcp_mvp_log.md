@@ -593,6 +593,12 @@ The independent suite's first report at `9dd63225a` recorded 119 PASS, 34 FAIL, 
 - R1-02 expects `fee_waiver_applied`, which is not on the frozen organization detail surface. R1-05 searches for “Acceptance donor,” but the selected recurring-donation fixture is the existing “Admin MCP Demo recurring donor.” Neither check was worked around.
 - The merged run before the announcement change reached **773 PASS, 10 FAIL, 0 ERROR, 274 MANUAL**. R3-02, all seven A1 regressions, and A14-02 passed. The focused reads rerun then passed R1-35 and R1-306, confirmed `fee_waiver_applied` was the only missing R1-02 field, and found the recurring donation when searched by its actual fixture name.
 
+### Iteration 13E — Staff fee waiver and check deposit fixture attribution
+
+- R1-02: staff organization detail now includes the existing `fee_waiver_applied` flag. Non-staff detail does not expose the value, and organization summaries are unchanged.
+- J1-05 follows all dashboard links in the triage queue. The prior HTTP 500 was for check deposit #2 ($9.50), an attachment-less action-oracle fixture on an acceptance-only organization, not the demo seed's check deposit #1 ($54.25). No seed or dashboard behavior was changed for this failure.
+- Targeted R1-02 and J1-05 passed. A direct authenticated GET confirmed HTTP 200 and both download links for #1; #2 still reproduced HTTP 500 when opened directly.
+
 ## How to Run & Test
 
 From the repository root with the usual HCB local services and dependencies running:

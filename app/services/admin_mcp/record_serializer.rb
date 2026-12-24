@@ -491,12 +491,13 @@ module AdminMcp
              else
                {}
              end
+      staff_details = context.authz.allowed_to?(:view_admin_tools?, :staff)
       financial_counts.merge(
         _hidden_fields: policy_markers(event_groups: context.authz.allowed_to?(:view_as_team?, event),
                                        affiliations: context.authz.allowed_to?(:view_as_team?, event),
                                        balance_history_summary: context.authz.allowed_to?(:balance_by_date?, event),
                                        change_history: context.authz.allowed_to?(:audit_log?, event),
-                                       service_level: context.authz.allowed_to?(:view_admin_tools?, :staff)),
+                                       service_level: staff_details, fee_waiver_applied: staff_details),
         card_grants: grants.first(10).map { |grant| serialize_summary(grant, context:) },
         stripe_cards: event.stripe_cards.order(created_at: :desc, id: :desc).each.lazy.filter_map { |card| visible_summary(card, context:) }.first(10),
         event_groups: (Event::Group.joins(:memberships).where(event_group_memberships: { event_id: event.id }).order(:id).map { |group| { id: group.id, name: group.name } } if context.authz.allowed_to?(:view_as_team?, event)),
@@ -510,8 +511,8 @@ module AdminMcp
         sub_organizations: event.visible_subevents(context.effective_user).order(:id).filter_map { |child| visible_summary(child, context:) },
         transactions_past_year_count: BreakdownEngine::Heatmap.new(event).run.fetch(:transactions_count),
         pending_reimbursements: pending_reimbursements.first(10).map { |record| serialize_summary(record, context:) },
-        service_level: (event.service_level if context.authz.allowed_to?(:view_admin_tools?, :staff))
-      ).merge(flow)
+        service_level: (event.service_level if staff_details)
+      ).merge(flow, staff_details ? { fee_waiver_applied: event.fee_waiver_applied } : {})
     end
 
     def user_detail(user, context:)

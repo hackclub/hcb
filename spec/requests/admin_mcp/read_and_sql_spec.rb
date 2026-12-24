@@ -847,6 +847,20 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     expect(tool("get_sensitive_data", batch_id:)).to include("isError" => true)
   end
 
+  it "shows the fee waiver flag only in staff organization detail" do
+    event = create(:event, fee_waiver_applied: false)
+    expect(run_tool("get_record", record_type: "event", id: event.id)).to include("fee_waiver_applied" => false)
+    event.update!(fee_waiver_applied: true)
+    expect(run_tool("get_record", record_type: "event", id: event.id)).to include("fee_waiver_applied" => true)
+    expect(run_tool("list_records", record_type: "event").fetch("records").sole).not_to have_key("fee_waiver_applied")
+
+    create(:organizer_position, user:, event:, role: :manager)
+    connection.update!(pretend_is_not_admin: true)
+    detail = run_tool("get_record", record_type: "event", id: event.id)
+    expect(detail).not_to have_key("fee_waiver_applied")
+    expect(detail.dig("_hidden_fields", "fee_waiver_applied", "reason")).to eq("not_authorized")
+  end
+
   it "shows the team and its ledger items to a reader but not to outsiders" do
     event = create(:event, is_public: false, description: "Teach electronics")
     public_child = create(:event, parent: event, is_public: true)
