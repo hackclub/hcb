@@ -1,0 +1,42 @@
+<% title "Dispute ##{@charge_dispute.id}" %>
+
+<%= link_to admin_charge_disputes_path, class: "btn btn-small bg-muted" do %>
+  <%= inline_icon "view-back" %>
+  Back to disputes
+<% end %>
+
+<h1>Dispute #<%= @charge_dispute.id %>: <%= @charge_dispute.status_text %><%= " (inquiry)" if @charge_dispute.inquiry? %></h1>
+
+<table>
+  <tbody>
+    <tr><th>Organization</th><td><%= link_to @charge_dispute.event.name, @charge_dispute.event %></td></tr>
+    <tr><th>Payment</th><td><%= link_to "#{@charge_dispute.disputable_type} from #{@charge_dispute.payer_name}", url_for(@charge_dispute.disputable.local_hcb_code) %> on <%= @charge_dispute.disputable.created_at.strftime("%Y-%m-%d") %></td></tr>
+    <tr><th>Amount</th><td><%= render_money @charge_dispute.amount_cents %> <%= @charge_dispute.currency.upcase %></td></tr>
+    <tr><th>Reason</th><td><%= @charge_dispute.reason_text %></td></tr>
+    <tr><th>Stripe status</th><td><code><%= @charge_dispute.stripe_status %></code></td></tr>
+    <tr><th>Opened</th><td><%= @charge_dispute.created_at.strftime("%Y-%m-%d %H:%M %Z") %></td></tr>
+    <% if @charge_dispute.evidence_due_by %>
+      <tr><th>Organizers asked to reply by</th><td><%= @charge_dispute.respond_by.strftime("%Y-%m-%d %H:%M %Z") %></td></tr>
+      <tr><th>Stripe evidence deadline</th><td><%= @charge_dispute.evidence_due_by.strftime("%Y-%m-%d %H:%M %Z") %></td></tr>
+    <% end %>
+    <tr><th>Deadline reminder sent</th><td><%= @charge_dispute.deadline_reminder_sent_at&.strftime("%Y-%m-%d %H:%M %Z") || "No" %></td></tr>
+  </tbody>
+</table>
+
+<% if @charge_dispute.needs_response? %>
+  <ol class="steps">
+    <li>
+      <p>Wait for the organization's managers to reply to the dispute email (replies go to hcb@hackclub.com).</p>
+    </li>
+    <li>
+      <p>To <strong>counter</strong> it, submit their evidence in Stripe. HCB picks up the new status and emails the managers.</p>
+      <%= link_to "Open in Stripe", @charge_dispute.stripe_dashboard_url, class: "btn bg-accent", target: "_blank" %>
+    </li>
+    <li>
+      <p>To <strong>accept</strong> it, close it here. The payer keeps the disputed funds, and the managers are emailed.</p>
+      <%= button_to "Accept dispute", accept_admin_charge_dispute_path(@charge_dispute), class: "btn bg-error", form: { data: { turbo_confirm: "Accept this dispute? This can't be undone, and the payer keeps the #{render_money @charge_dispute.amount_cents}." } } %>
+    </li>
+  </ol>
+<% else %>
+  <p><%= link_to "Open in Stripe", @charge_dispute.stripe_dashboard_url, class: "btn", target: "_blank" %></p>
+<% end %>
