@@ -9,12 +9,15 @@
         <summary class="dock__item">
           <%= inline_icon section.icon, size: 32 %>
           <span class="dock__item-label flex-grow"><%= section.name %></span>
-          <% if skeleton %>
-            <span class="badge bg-muted h-fit invisible">0</span>
-          <% else %>
-            <span class="badge <%= section.task_sum > 0 ? "bg-success" : "bg-muted" %> h-fit">
-              <%= section.task_sum %>
-            </span>
+          <%# Only sections with work to count get a badge. %>
+          <% if section.task_counts? %>
+            <% if skeleton %>
+              <span class="badge bg-muted h-fit invisible">0</span>
+            <% else %>
+              <span class="badge <%= section.task_sum > 0 ? "bg-success" : "bg-muted" %> h-fit">
+                <%= section.task_sum %>
+              </span>
+            <% end %>
           <% end %>
           <%= inline_icon "up-caret-small", class: "drawer-chevron fill-muted" %>
         </summary>
@@ -31,11 +34,6 @@
                   <%= item.count %>
                 </span>
               <% end %>
-            <% elsif item.total? %>
-              <%# A size for reference, not a task: always muted. %>
-              <span class="badge bg-muted h-fit ml-auto <%= "invisible" if skeleton %>">
-                <%= skeleton ? 0 : item.total %>
-              </span>
             <% end %>
           <% end %>
         <% end %>

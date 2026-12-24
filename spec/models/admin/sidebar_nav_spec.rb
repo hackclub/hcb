@@ -140,6 +140,36 @@ RSpec.describe Admin::SidebarNav do
     end
   end
 
+  describe "the rendered sidebar" do
+    def render_nav(sections)
+      nav = described_class.new(page_title: nil)
+      allow(nav).to receive(:groups).and_return([described_class::Group.new(name: "Dinosaurs", sections:)])
+      html = ApplicationController.render(partial: "admin/nav", variants: [:sidebar], locals: { nav: })
+      Nokogiri::HTML.fragment(html)
+    end
+
+    it "gives a section a badge only when it has task counts, and never shows totals" do
+      html = render_nav(
+        [
+          described_class::Section.new(name: "Tasks", icon: "card", items: [
+                                         described_class::Item.new(name: "Orpheus", path: "/orpheus", count: -> { 0 }),
+                                         described_class::Item.new(name: "Barney", path: "/barney", total: -> { 400 })
+                                       ]),
+          described_class::Section.new(name: "Records", icon: "card", items: [
+                                         described_class::Item.new(name: "Littlefoot", path: "/littlefoot", total: -> { 500 }),
+                                         described_class::Item.new(name: "Rex", path: "/rex")
+                                       ])
+        ]
+      )
+
+      tasks, records = html.css("details")
+      expect(tasks.at_css("summary .badge").text.strip).to eq("0")
+      expect(tasks.at_css("a[href='/orpheus'] .badge").text.strip).to eq("0")
+      expect(tasks.at_css("a[href='/barney'] .badge")).to be_nil
+      expect(records.css(".badge")).to be_empty
+    end
+  end
+
   describe "coverage" do
     # Every admin page should be reachable from the sidebar. Flipper
     # lives in the layout's "Resources" section (see spec/controllers/admin/layout_spec.rb).
