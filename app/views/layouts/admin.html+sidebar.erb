@@ -11,7 +11,7 @@
   </head>
   <body class="bg-snow overflow-x-hidden min-h-screen max-w-[100vw]">
     <%# ui.js renders every .tooltipped element's tooltip into this. %>
-    <div id="tooltip-container"></div>
+    <div id="tooltip-container" class="fs-mask"></div>
     <a class="skip-to-main" href="#main" data-turbo="false">Skip to content</a>
     <% title = content_for?(:title) ? yield(:title) : nil %>
     <% nav = Admin::SidebarNav.new(page_title: title, current_path: request.path) %>
@@ -130,12 +130,16 @@
         </aside>
       </div>
 
-      <article class="admin-app__content flex-1 pt-16 lg:pt-0 lg:pl-72 w-[100%] m-0 bg-snow dark:bg-dark min-h-screen">
+      <%# Mask the admin content area by default so names, emails, addresses,
+          financial details, and search inputs are never sent to FullStory,
+          while keeping the static sidebar navigation readable. %>
+      <article class="admin-app__content fs-mask flex-1 pt-16 lg:pt-0 lg:pl-72 w-[100%] m-0 bg-snow dark:bg-dark min-h-screen">
         <%= render(partial: "admin/flash") %>
         <%# Tables scroll sideways inside `.table-scroll`, so they don't need the viewport cap.
             Clip rather than scroll here: a scroll container would stop `.table-footer`
             sticking to the bottom of the viewport. %>
-        <div id="main" tabindex="-1" class="skip-target tables--row-hover p-4 md:p-7 w-full overflow-x-clip space-y-4 [--table-max-width:none]">
+        <%# admin-table-scrollbar keeps each wide table's sideways scrollbar on screen. %>
+        <div id="main" tabindex="-1" class="skip-target tables--row-hover p-4 md:p-7 w-full overflow-x-clip space-y-4 [--table-max-width:none]" data-controller="admin-table-scrollbar">
           <% if content_for?(:admin_back) %>
             <div><%= yield(:admin_back) %></div>
           <% end %>
@@ -150,6 +154,7 @@
         </div>
       </article>
     </main>
-    <%= render "application/shared_popover" %>
+    <%= render "application/shared_popover", fs_mask: true %>
+    <%= render "application/fullstory" %>
   </body>
 </html>

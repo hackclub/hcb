@@ -7,7 +7,7 @@ class CanonicalTransactionsController < ApplicationController
   def show
     @canonical_transaction = CanonicalTransaction.find(params[:id])
 
-    authorize @canonical_transaction
+    authorize! @canonical_transaction
 
     redirect_to transaction_path(params[:id])
   end
@@ -15,15 +15,13 @@ class CanonicalTransactionsController < ApplicationController
   def set_category
     @canonical_transaction = CanonicalTransaction.find(params[:id])
 
-    authorize @canonical_transaction
+    authorize! @canonical_transaction
 
     slug = params.dig(:canonical_transaction, :category_slug)
 
-    TransactionCategoryService
-      .new(model: @canonical_transaction)
-      .set!(slug:, assignment_strategy: "manual")
+    Repayment::Chain.set_category!(@canonical_transaction, slug:)
 
-    message = "Transaction category was successfully updated."
+    message = "Transaction category updated."
 
     respond_to do |format|
       format.turbo_stream do
@@ -40,7 +38,7 @@ class CanonicalTransactionsController < ApplicationController
   end
 
   def waive_fee
-    authorize CanonicalTransaction
+    authorize! CanonicalTransaction
 
     ct = CanonicalTransaction.find(params[:id])
 
@@ -53,7 +51,7 @@ class CanonicalTransactionsController < ApplicationController
   end
 
   def unwaive_fee
-    authorize CanonicalTransaction
+    authorize! CanonicalTransaction
 
     ct = CanonicalTransaction.find(params[:id])
 

@@ -1,0 +1,8 @@
+<%# locals: (legal_entity:) %>
+<% if legal_entity.linked_tax_legal_entity? %>
+  <p>
+    Payments from <%= legal_entity.managing_event.name %> are reported under
+    <%= link_to tax_information_label(legal_entity.tax_legal_entity, viewer: current_user), legal_entity_path(legal_entity.tax_legal_entity) %>,
+    which needs your attention:
+  </p>
+<% end %>

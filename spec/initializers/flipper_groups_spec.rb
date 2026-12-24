@@ -5,7 +5,7 @@ require "rails_helper"
 # Verifies the groups registered in config/initializers/flipper_groups.rb are
 # wired to FlipperGroups and correctly unwrap the Flipper actor end to end.
 RSpec.describe "flipper_groups initializer" do
-  let(:outsider) { create(:user, email: "outsider@example.com") }
+  let_it_be(:outsider) { create(:user, email: "outsider@example.com") }
 
   # A distinct feature per group keeps enable_group state from leaking between
   # examples.

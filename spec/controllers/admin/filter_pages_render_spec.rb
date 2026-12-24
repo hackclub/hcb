@@ -16,10 +16,10 @@ RSpec.describe AdminController, type: :controller do
     google_workspaces bank_fees account_numbers pending_ledger ledger ledger_items
     hcb_codes users emails employees employee_payments contracts applications
     raw_transactions stripe_cards stripe_card_personalization_designs
-    bank_accounts hq_receipts raw_intrafi_transactions unknown_merchants
+    bank_accounts hq_receipts raw_intrafi_transactions unknown_merchants receipts
   ].freeze
 
-  let(:admin) { create(:user, :make_admin) }
+  let_it_be(:admin) { create(:user, :make_admin) }
 
   before { create_session(admin, verified: true) }
 

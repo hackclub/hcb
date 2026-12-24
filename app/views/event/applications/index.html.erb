@@ -1,19 +1,12 @@
-<h2 class="heading h2 line-height-4 mt-0 ml-0 py-2 px-4 border-none">Applications</h2>
+<% title "My applications" %>
 
-<div class="grid grid--wide mb-12 pb-2 px-4">
-  <% @applications.each do |application| %>
-    <%= render partial: "event/applications/application_card", locals: { application: } %>
-  <% end %>
-
-  <%= link_to new_application_path(ref: @referral_code) do %>
-    <li class="card card--hover bold font-brand flex items-center justify-center align-center h-full" style="max-width: calc(100vw - 2rem)">
-      <div class="center">
-        <div class="pop success mx-auto flex mb-1">
-          <%= inline_icon "plus", size: 28 %>
-        </div>
-        New organization
-      </div>
-    </li>
-  <% end %>
-
-</div>
+<h1 class="border-0 m-0 p-0 text-4xl">My applications</h1>
+<% if @applications.any? %>
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mt-6">
+    <% @applications.each do |application| %>
+      <%= render partial: "event/applications/application_card", locals: { application: } %>
+    <% end %>
+  </div>
+<% else %>
+  <p class="muted">Start a new application to apply for fiscal sponsorship. Your drafts will appear here.</p>
+<% end %>

@@ -160,7 +160,7 @@ module Discord
     end
 
     def can_upload_receipt?(item)
-      ReceiptablePolicy.new(@user, item).upload?
+      Authz.for(@user).allowed_to?(:upload?, item, with: ReceiptablePolicy)
     end
 
     def reimburse_component
@@ -188,16 +188,23 @@ module Discord
 
     def link_command
       link_user_button = button_to("Link Discord account", generate_discord_link_url)
-      link_server_button = button_to("Set up HCB on this server", generate_discord_setup_url)
+      # The button's signed URL lets whoever opens it connect this server to their organization
+      link_server_button = button_to("Set up HCB on this server", generate_discord_setup_url) if can_manage_server?
 
       if @current_event.present? && @user.present?
         respond content: "HCB has already been set up for this Discord server!", embeds: linking_embed
+      elsif !@current_event.present? && @user.present? && !can_manage_server?
+        respond content: "You've linked your Discord and HCB accounts!", embeds: linking_embed
       elsif !@current_event.present? && @user.present?
         respond content: "You've linked your Discord and HCB accounts, but this Discord server isn't connected to an HCB organization yet:",
                 components: link_server_button,
                 embeds: linking_embed
       elsif @current_event.present? && !@user.present?
         respond content: "This Discord server is connected to #{@current_event.name} on HCB. HCB is the platform your team uses to manage its finances. Finish your setup by linking your Discord account to HCB:",
+                components: link_user_button,
+                embeds: linking_embed
+      elsif !can_manage_server?
+        respond content: "Link your Discord account to HCB:",
                 components: link_user_button,
                 embeds: linking_embed
       else
@@ -302,11 +309,21 @@ module Discord
       respond content: "This command requires you to link your Discord account to HCB", embeds: linking_embed, flags: EPHEMERAL_MESSAGE_FLAG
     end
 
+    # False in DMs, which have no server or member permissions
+    def can_manage_server?
+      @permissions.manage_server || @permissions.administrator
+    end
+
+    def can_unlink_server?
+      Authz.for(@user).allowed_to?(:unlink_server?, @current_event, with: DiscordPolicy)
+    end
+
     def linking_embed
       server_name = Discord::Bot.bot.server(@guild_id)&.name if @guild_id.present?
       user_name = Discord::Bot.bot.user(@user_id)&.username if @user_id.present?
 
-      guild_setup_cta = @permissions.manage_server ? link_to("Set up here", generate_discord_setup_url) : "Ask someone with **Manage server** permissions to run **`/setup`**" if @guild_id.present?
+      guild_setup_cta = can_manage_server? ? link_to("Set up here", generate_discord_setup_url) : "Ask someone with **Manage server** permissions to run **`/setup`**" if @guild_id.present?
+      disconnect_server_link = " (#{link_to("disconnect", generate_discord_unlink_server_url)})" if can_unlink_server?
 
       [
         {
@@ -320,7 +337,7 @@ module Discord
             (if @guild_id.present?
                {
                  name: "\nDiscord Server (#{server_name}) ↔ HCB Organization",
-                 value: "Allows you to see your organization's balance, see transactions, and get notifications on Discord.\n\n#{@current_event.present? ? "✅ Connected to #{link_to(@current_event.name, url_helpers.event_url(@current_event.slug))} on HCB (#{link_to("disconnect", generate_discord_unlink_server_url)})" : "❌ Not connected. #{guild_setup_cta}"}"
+                 value: "Allows you to see your organization's balance, see transactions, and get notifications on Discord.\n\n#{@current_event.present? ? "✅ Connected to #{link_to(@current_event.name, url_helpers.event_url(@current_event.slug))} on HCB#{disconnect_server_link}" : "❌ Not connected. #{guild_setup_cta}"}"
                }
              end)
           ].compact

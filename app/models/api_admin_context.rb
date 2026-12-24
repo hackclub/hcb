@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Wraps a User for the Pundit policy context in the v4 API with respect to admin scopes and admin privileges
+# Wraps a User in the v4 API with respect to admin scopes and admin privileges
 class ApiAdminContext
   delegate_missing_to :@user
 
@@ -26,6 +26,9 @@ class ApiAdminContext
     @user.admin_override_pretend? && admin_scope?("read")
   end
 
+  def principal = @user
+  def api_access = Authz::ApiAccess.new(token: @token, resource: @resource)
+
   # Make `api_context == user_record` work from both sides.
   def ==(other)
     @user == (other.is_a?(self.class) ? other.instance_variable_get(:@user) : other)
@@ -44,15 +47,6 @@ class ApiAdminContext
 
   private
 
-  # `admin:read` / `admin:write` grant admin access across the whole API.
-  # `admin:<resource>:read` / `admin:<resource>:write` scopes grant the
-  # same level for one resource only.
-  # Both are checked independently of the `restricted` scope.
-  def admin_scope?(level)
-    scopes = @token&.scopes || []
-
-    scopes.include?("admin:#{level}") ||
-      (@resource.present? && scopes.include?("admin:#{@resource}:#{level}"))
-  end
+  def admin_scope?(level) = api_access.admin_scope?(level)
 
 end

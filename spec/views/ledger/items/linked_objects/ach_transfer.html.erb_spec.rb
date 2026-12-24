@@ -3,23 +3,15 @@
 require "rails_helper"
 
 RSpec.describe "ledger/items/linked_objects/_ach_transfer" do
-  let(:event) { create(:event, :with_positive_balance) }
-  let(:ach_transfer) { create(:ach_transfer, event:) }
+  let_it_be(:event) { create(:event, :with_positive_balance) }
+  let_it_be(:ach_transfer) { create(:ach_transfer, event:) }
   let(:ledger_item) { ach_transfer.reload.ledger_item }
 
-  # View specs have no signed-in user for Pundit's `policy` helper, so every
-  # policy check answers false.
-  let(:denying_policy) do
-    Class.new do
-      def method_missing(*) = false
-
-      def respond_to_missing?(*) = true
-    end.new
-  end
-
+  # View specs have no controller behind `allowed_to?`, so every check
+  # answers false.
   before do
     without_partial_double_verification do
-      allow(view).to receive(:policy).and_return(denying_policy)
+      allow(view).to receive(:allowed_to?).and_return(false)
     end
   end
 

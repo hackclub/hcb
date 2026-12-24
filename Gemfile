@@ -39,6 +39,7 @@ gem "countries"
 gem "country_select", "~> 8.0"
 
 gem "faraday", "~> 1.10.6" # web requests
+gem "ssrf_filter", "~> 1.5" # fetches URLs users give us without reaching internal addresses
 
 # Receipt matching runs the LLM alongside the Ruby matcher (apprentice mode) and reports to Coolhand.
 gem "squishling", "~> 0.8.1"
@@ -49,7 +50,7 @@ gem "mcp", "~> 1.13" # serves HCB's MCP server (app/services/mcp_service)
 
 gem "stripe", "11.7.0"
 gem "plaid", "~> 44.0"
-gem "yellow_pages", github: "hackclub/yellow_pages"
+gem "yellow_pages", github: "hackclub/yellow_pages", require: false # Required in config/initializers/slow_gems.rb
 
 gem "aws-sdk-s3"
 gem "pdf-reader" # ConfigurationIntegrity::Taxbandits::MaskedTinCheckJob checks a dummy form PDF for an unmasked TIN
@@ -84,7 +85,7 @@ gem "monetize", "~> 2.0.0"
 gem "business_time"
 
 
-gem "poppler" # PDF parsing
+gem "poppler", require: false # PDF parsing. Required in config/initializers/slow_gems.rb
 
 gem "write_xlsx" # Export Excel files
 gem "rubyzip", "< 3.0", ">= 2.3.0" # Force `write_xlsx` to use an older version of `rubyzip`. See https://github.com/cxn03651/write_xlsx/issues/127
@@ -105,7 +106,8 @@ gem "flipper-active_record"
 gem "flipper-active_support_cache_store" # caches flag reads via Rails.cache
 gem "flipper-ui"
 
-gem "pundit" # implements authorization policies
+# Pinned: config/initializers/action_policy.rb calls a private lookup helper.
+gem "action_policy", "0.7.8" # implements authorization policies
 
 # API V3
 gem "grape", "~> 4.0"
@@ -143,7 +145,7 @@ gem "validates_zipcode" # validation for event's zip codes
 
 gem "rqrcode" # QR code generation
 
-gem "awesome_print" # pretty print objects in console
+gem "awesome_print", require: false # pretty print objects in console. Required in config/initializers/slow_gems.rb
 gem "byebug", platforms: [:windows]
 
 gem "bootsnap", ">= 1.4.4", require: false # reduces boot times through caching; required in config/boot.rb
@@ -157,13 +159,14 @@ group :test do
   gem "factory_bot_rails" # Test data
   gem "rspec-abq" # Distributes specs across parallel runners in CI
   gem "simplecov", require: false # Code coverage
+  gem "test-prof", "~> 1.7" # Test suite profiling (FactoryProf, EventProf, let_it_be, ...)
   gem "webmock"
 end
 
 group :development, :test do
   gem "erb_lint", require: false
-  gem "rubocop"
-  gem "rubocop-rails", "~> 2.30"
+  gem "rubocop", require: false
+  gem "rubocop-rails", "~> 2.30", require: false
   gem "relaxed-rubocop"
   gem "brakeman" # static security vulnerability scanner
 

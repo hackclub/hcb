@@ -81,7 +81,7 @@
       <% if signed_contract.present? %>
         <p>
           <strong>Signed contract</strong>
-          <%= link_to "View contract", auditor_signed_in? ? signed_contract : document_download_path(signed_contract), data: { turbo_frame: "_top" } %>
+          <%= link_to "View contract", allowed_to?(:view_contract_document?, @position) ? signed_contract : document_download_path(signed_contract), data: { turbo_frame: "_top" } %>
         </p>
       <% end %>
       <% if @position.file.attached? %>
@@ -200,7 +200,7 @@
         </thead>
         <tbody>
           <% @payments.each do |payment| %>
-            <tr class="<%= "clickable" if organizer_signed_in? %>">
+            <tr class="<%= "clickable" if allowed_to?(:link_transactions?, @event) %>">
               <td>
                 <span class="badge ml-0 bg-<%= payment.state_color %>"><%= payment.state_text %></span>
               </td>
@@ -210,7 +210,7 @@
               </td>
               <td class="text-right">
                 <%= render_money payment.amount %>
-                <% if organizer_signed_in? %>
+                <% if allowed_to?(:link_transactions?, @event) %>
                   <%= link_to "", payment_path(payment),
                         class: "stretched-link",
                         data: payment_popover_data(payment) %>
