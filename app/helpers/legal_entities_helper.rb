@@ -8,10 +8,21 @@ module LegalEntitiesHelper
   #
   # fs-exclude keeps the digits out of FullStory session replay entirely, rather
   # than fs-mask, which still records the element.
-  def masked_tin_tag(tax_form, viewable:)
-    masked = tax_form&.masked_tin if viewable
+  #
+  # TEMPORARY
+  def masked_tin_tag(_tax_form, viewable:)
+    tag.code("hidden", class: "whitespace-nowrap fs-exclude")
+  end
 
-    tag.code(masked.presence || "hidden", class: "whitespace-nowrap fs-exclude")
+  # "your own tax information" or "Acme Inc.'s tax information".
+  def tax_information_label(legal_entity, viewer: nil)
+    if legal_entity.person?
+      return "your own tax information" if viewer.nil? || legal_entity.users.include?(viewer)
+
+      "#{legal_entity.name.presence || "the recipient"}'s personal tax information"
+    else
+      "#{legal_entity.name.presence || "your business"}'s tax information"
+    end
   end
 
 end

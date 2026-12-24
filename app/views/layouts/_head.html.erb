@@ -1,12 +1,19 @@
 <%# locals: (title_suffix: "HCB", admin: false, force_light: false, bare: false) %>
 <%# bare: the page brings its own styles (e.g. Wrapped), so leave out HCB's stylesheet and theming %>
 
-<title><%= yield(:title).concat(" – ") if content_for?(:title) %><%= title_suffix %></title>
+<% head_title = content_for?(:head_title) ? yield(:head_title) : (yield(:title) if content_for?(:title)) %>
+<title><%= "#{head_title} – " if head_title.present? %><%= title_suffix %></title>
 <%= csrf_meta_tags %>
 <%# csp_meta_tag reads Rails' CSP config, which is unset since secure_headers owns ours, so it renders nothing %>
 <%= tag.meta name: "csp-nonce", content: content_security_policy_script_nonce %>
-<meta name="theme-color" content="<%= @is_dark && !force_light ? "#17171d" : "#f9fafc" %>">
+<% if content_for?(:theme_color) %>
+  <%= yield :theme_color %>
+<% else %>
+  <meta name="theme-color" content="<%= @is_dark && !force_light ? "#17171d" : "#f9fafc" %>">
+<% end %>
 <meta name="apple-itunes-app" content="app-id=6465424810">
+<%# Lets scripts gate fixes that ship with the admin redesign (see mentions.js). %>
+<%= tag.meta name: "admin-redesign", content: "true" if Admin::SidebarLayout.enabled_for?(current_user) %>
 
 <%# Marketing pages force light, so skip the system-theme script that would flip them to dark. %>
 <%= javascript_include_tag "dark", 'data-turbo-track': "reload" unless force_light || bare %>
@@ -49,7 +56,9 @@
   <% end %>
 
   <%# Web component used for TOTP / donation QR codes %>
-  <script src="https://unpkg.com/@bitjson/qr-code@1.0.2/dist/qr-code.js"></script>
+  <%# Deferred, so the loader can't find its own <script> tag to resolve its chunks from %>
+  <script nonce="<%= content_security_policy_script_nonce %>">window.QrCode = { resourcesUrl: "https://unpkg.com/@bitjson/qr-code@1.0.2/dist/qr-code/" }</script>
+  <script defer src="https://unpkg.com/@bitjson/qr-code@1.0.2/dist/qr-code.js"></script>
 <% end %>
 
 <meta name="format-detection" content="telephone=no">

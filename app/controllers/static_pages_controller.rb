@@ -5,12 +5,12 @@ require "net/http"
 class StaticPagesController < ApplicationController
   include MarketingStats
 
-  skip_after_action :verify_authorized # do not force pundit
+  skip_verify_authorized
   skip_before_action :signed_in_user, only: [:index, :mobile, :branding, :roles, :security]
   skip_before_action :redirect_to_onboarding, only: [:mobile, :branding, :roles, :security]
 
-  after_action only: [:index, :branding, :security] do
-    # Allow indexing home and branding pages
+  after_action only: [:index, :branding, :roles, :security] do
+    # Allow indexing home and public information pages
     response.delete_header("X-Robots-Tag")
   end
 
@@ -47,6 +47,8 @@ class StaticPagesController < ApplicationController
     @organizer_positions = @service.organizer_positions.not_hidden
     @invites = @service.invites
     @invite_requests = @service.invite_requests
+    @pending_card_grants = @service.pending_card_grants.to_a
+    @activated_card_grants = @service.activated_card_grants.to_a
     @applications = @service.applications
 
     if viewing_all_activities?
@@ -61,12 +63,17 @@ class StaticPagesController < ApplicationController
   end
 
   def admin_tools
-    unless auditor_signed_in?
+    unless allowed_to?(:view_home_admin_tools?, :staff)
       redirect_to(root_path, flash: { error: "You are not authorized to visit this page." })
       return
     end
 
-    @transaction_volume = CanonicalTransaction.included_in_stats.sum("abs(amount_cents)")
+    # With the admin redesign, these tools live on the admin homepage.
+    return redirect_to(home_admin_index_path) if Admin::SidebarLayout.enabled_for?(current_user)
+
+    @transaction_volume = Rails.cache.fetch("admin/index/transaction_volume", expires_in: 1.hour) do
+      CanonicalTransaction.included_in_stats.sum("abs(amount_cents)")
+    end
   end
 
   def mobile
@@ -219,6 +226,8 @@ class StaticPagesController < ApplicationController
   end
 
   def stripe_charge_lookup
+    authorize! :staff, to: :look_up_stripe_charges?
+
     charge_id = params[:id]
     @payment = Invoice.find_by(stripe_charge_id: charge_id)
 
@@ -226,8 +235,11 @@ class StaticPagesController < ApplicationController
     # Donations don't store charge id, but they store payment intent, and we can link it with the charge's payment intent on stripe
     unless @payment
       payment_intent_id = StripeService::Charge.retrieve(charge_id)["payment_intent"]
-      @payment = Donation.find_by(stripe_payment_intent_id: payment_intent_id)
+      # Some charges have no payment intent, and neither do some donations, so a nil would match the wrong donation
+      @payment = Donation.find_by(stripe_payment_intent_id: payment_intent_id) if payment_intent_id
     end
+
+    return head :not_found unless @payment
 
     @event = @payment.event
 
@@ -237,10 +249,8 @@ class StaticPagesController < ApplicationController
       payment_type: @payment.class.name,
       payment_id: @payment.id
     }
-  rescue StripeService::InvalidRequestError => e
-    render json: {
-      event_id: nil
-    }
+  rescue StripeService::InvalidRequestError
+    head :not_found
   end
 
   private

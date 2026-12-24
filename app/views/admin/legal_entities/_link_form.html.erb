@@ -1,0 +1,25 @@
+<%# locals: (legal_entity:) %>
+<%# Links an unlinked managed legal entity to one of its recipient's own. %>
+<% email = legal_entity.managed_recipient_email %>
+<% recipient_les = legal_entity.managed_recipient_legal_entities.includes(:own_latest_tax_form).to_a %>
+<% candidates = legal_entity.tax_link_candidates(recipient_les) %>
+<% link_url = link_tax_legal_entity_admin_legal_entity_path(legal_entity.hashid) %>
+
+<% if candidates.empty? %>
+  <p class="my-0 muted">The recipient<%= " (#{email})" if email.present? %> has no active, unbanned legal entities to link to.</p>
+<% else %>
+  <%= form_with url: link_url, method: :post, class: "flex flex-wrap items-center gap-2", data: { turbo_confirm: "Link #{legal_entity.name} to the chosen legal entity? Payments from #{legal_entity.managing_event.name} will be reported under its tax information. This can't be undone." } do |form| %>
+    <% options = candidates.map do |le|
+         form_status = if le.completed_tax_form?
+                         "tax form on file"
+                       elsif le.latest_tax_form.present?
+                         "form #{le.latest_tax_form.aasm_state.humanize(capitalize: false)}"
+                       else
+                         "no tax form"
+                       end
+         ["#{le.name.presence || le.display_name} (#{le.entity_type&.humanize || "no type"}, #{form_status})", le.hashid]
+       end %>
+    <%= form.select :tax_legal_entity_id, options, { include_blank: "Choose a legal entity…" }, required: true, aria: { label: "Legal entity of #{email} to link #{legal_entity.name} to" } %>
+    <%= form.submit "Link", class: "btn btn-small" %>
+  <% end %>
+<% end %>

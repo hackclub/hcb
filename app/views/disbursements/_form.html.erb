@@ -1,8 +1,11 @@
-<%# locals: (disbursement:, event: nil, source_event: nil, repaid_ledger_items: []) %>
+<%# locals: (disbursement:, event: nil, source_event: nil, repaid_ledger_items: [], repaid_cents_by_item: {}) %>
 
-<% disabled = source_event.present? && !policy(source_event).create_transfer? %>
-<% repayable = disbursement.destination_event.nil? || policy(disbursement).repay? %>
-<% selected_transactions = repaid_ledger_items.map { |item| { id: item.hashid, memo: item.memo, date: item.datetime.strftime("%b %e, %Y"), amount: format("%.2f", -item.amount_cents / 100.0) } } %>
+<% disabled = source_event.present? && !allowed_to?(:create_transfer?, source_event) %>
+<% repayable = disbursement.destination_event.nil? || allowed_to?(:repay?, disbursement) %>
+<% unrepaid_cents = Repayment.unrepaid_cents_by_item(repaid_ledger_items) %>
+<%# What's being repaid on each: what was chosen for it, or by default everything left to repay. %>
+<% repaid_cents = repaid_ledger_items.to_h { |item| [item.id, repaid_cents_by_item.fetch(item.id, unrepaid_cents[item.id])] } %>
+<% selected_transactions = repaid_ledger_items.map { |item| repaid_transaction_data(item, unrepaid_cents.fetch(item.id), repaid_cents: repaid_cents[item.id]) } %>
 
 <%# `data-turbo="true"` keeps jquery-ujs off this form: its blank-required-field check
     only skips inputs that are themselves disabled, so it would silently abort the
@@ -12,7 +15,7 @@
 
   <div data-scroll-seek-target="section" data-transfer-type-target="types">
     <h3 class="mb-2">What kind of transfer is this?</h3>
-    <p class="muted mt-0 mb-2" data-transfer-type-target="repaymentHint" <% if repayable %> hidden<% end %>>Only members of the organization you're sending to can repay its transactions, unless it's a transparent organization.</p>
+    <p class="muted mt-0 mb-2" data-transfer-type-target="repaymentHint" <% if repayable %> hidden<% end %>>Only members of the organization you're sending to can repay its expenses, unless it's a transparent organization.</p>
 
     <div class="flex flex-col gap-2 mb-4">
       <% [
@@ -45,7 +48,7 @@
         controller: "swap-organizations",
         action: "combobox:change->swap-organizations#refresh",
         swap_organizations_disabled_value: disabled,
-        swap_organizations_sources_value: (current_user.disbursement_source_events.map(&:public_id) unless admin_signed_in?)
+        swap_organizations_sources_value: (current_user.disbursement_source_events.map(&:public_id) unless allowed_to?(:choose_any_organization?, disbursement))
       } do %>
     <h3 class="mb-2">Organizations</h3>
     <div class="card mb-4 relative overflow-visible">
@@ -74,34 +77,133 @@
       <p class="muted m-0">Choose what kind of transfer this is first.</p>
     </fieldset>
 
-    <fieldset class="card mb-4" data-transfer-type-target="panel" data-type="repayment" hidden>
-      <div class="field m-0">
-        <label for="repayment_picker_trigger">Which of their transactions are you repaying?</label>
-        <div data-transfer-type-target="repaidInputs">
-          <% repaid_ledger_items.each do |item| %>
-            <%= hidden_field_tag "disbursement[repaid_ledger_item_ids][]", item.hashid, id: nil %>
-          <% end %>
-        </div>
-        <%# Set from the picked transactions: a repayment covers each in full. %>
-        <%= form.hidden_field :name, id: "disbursement_repayment_name", value: (disbursement.name if disbursement.transfer_type_repayment?), data: { transfer_type_target: "repaymentName" } %>
-        <%= form.hidden_field :amount, id: "disbursement_repayment_amount", value: (format("%.2f", repaid_ledger_items.sum { |item| -item.amount_cents } / 100.0) if repaid_ledger_items.any?), data: { transfer_type_target: "repaymentAmount" } %>
-        <div class="flex items-center gap-3" data-transfer-type-target="repaidCard">
-          <div class="flex-1 min-w-0">
-            <p class="muted m-0" data-transfer-type-target="pickHint" <% if disbursement.destination_event %> hidden<% end %>>Choose who you're sending to first.</p>
-            <p class="muted m-0" data-transfer-type-target="repaidEmpty" <% if repaid_ledger_items.any? || disbursement.destination_event.nil? %> hidden<% end %>>No transactions chosen yet.</p>
-            <div data-transfer-type-target="repaidSummary" <% if repaid_ledger_items.empty? %> hidden<% end %>>
-              <strong class="block" data-transfer-type-target="repaidCount"><%= pluralize(repaid_ledger_items.size, "transaction") %></strong>
-            </div>
-          </div>
-          <strong class="shrink-0" data-transfer-type-target="repaidAmount" <% if repaid_ledger_items.empty? %> hidden<% end %>><%= render_money(repaid_ledger_items.sum { |item| -item.amount_cents }) %></strong>
-          <button type="button" id="repayment_picker_trigger" class="btn btn-small shrink-0" data-modal="repayment_picker" data-transfer-type-target="pickButton" <% unless disbursement.destination_event %> disabled<% end %>>
-            <span data-transfer-type-target="chooseLabel" <% if repaid_ledger_items.any? %> hidden<% end %>>Choose</span>
-            <span data-transfer-type-target="changeLabel" <% if repaid_ledger_items.empty? %> hidden<% end %>>Change</span>
-          </button>
-        </div>
-        <p class="muted text-sm mt-2 mb-0">Each transaction is repaid by its own transfer, so the transfer has the category of what it repays.</p>
-        <p class="text-sm text-red mt-1 mb-0" role="alert" data-transfer-type-target="repaidError" hidden>Choose the transactions you're repaying.</p>
+    <fieldset class="card mb-4 p-0 overflow-hidden" data-transfer-type-target="panel" data-type="repayment" hidden>
+      <legend class="sr-only">Expenses you're repaying</legend>
+      <div data-transfer-type-target="repaidInputs">
+        <% repaid_ledger_items.each do |item| %>
+          <%= hidden_field_tag "disbursement[repaid_ledger_item_ids][]", item.hashid, id: nil %>
+          <%= hidden_field_tag "disbursement[repaid_amounts][#{item.hashid}]", format("%.2f", repaid_cents[item.id] / 100.0), id: nil %>
+        <% end %>
       </div>
+      <%# Set from the picked transactions and the amount chosen for each. %>
+      <%= form.hidden_field :name, id: "disbursement_repayment_name", value: (disbursement.name if disbursement.transfer_type_repayment?), data: { transfer_type_target: "repaymentName" } %>
+      <%= form.hidden_field :amount, id: "disbursement_repayment_amount", value: (format("%.2f", repaid_cents.values.sum / 100.0) if repaid_ledger_items.any?), data: { transfer_type_target: "repaymentAmount" } %>
+
+      <div data-transfer-type-target="repaidCard">
+        <%# Nothing picked: the whole card is the way in. %>
+        <button type="button"
+                class="group w-full flex items-center gap-4 p-4 sm:p-5 text-left bg-transparent border-0 cursor-pointer transition-colors hover:bg-blue/5 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue disabled:cursor-not-allowed disabled:hover:bg-transparent"
+                data-modal="repayment_picker"
+                data-transfer-type-target="pickButton"
+                <% if repaid_ledger_items.any? %> hidden<% end %>
+                <% unless disbursement.destination_event %> disabled<% end %>>
+          <span class="flex items-center justify-center shrink-0 w-10 h-10 rounded-full bg-blue/10 text-blue transition-colors group-disabled:bg-smoke/60 group-disabled:text-muted dark:group-disabled:bg-white/10">
+            <%= inline_icon "plus", size: 24, class: "m-0" %>
+          </span>
+          <span class="flex-1 min-w-0 flex flex-col gap-0.5">
+            <strong class="text-base leading-tight group-disabled:text-muted">Choose expenses to repay</strong>
+            <span class="muted text-sm" data-transfer-type-target="pickHint"><%= disbursement.destination_event ? "From #{disbursement.destination_event.name}" : "Pick who you're sending to first" %></span>
+          </span>
+          <%= inline_icon "view-forward", size: 24, class: "m-0 shrink-0 text-muted group-disabled:opacity-0" %>
+        </button>
+
+        <%# What's being sent leads; the expenses it covers are itemized under it, like a receipt. %>
+        <div class="p-4 sm:p-5" data-transfer-type-target="repaidFilled" <% if repaid_ledger_items.empty? %> hidden<% end %>>
+          <div class="flex items-start gap-3 mb-4">
+            <div class="flex-1 min-w-0">
+              <p class="muted text-sm font-medium m-0">Total</p>
+              <strong class="block text-3xl leading-tight tabular-nums" data-transfer-type-target="repaidAmount"><%= render_money(repaid_cents.values.sum) %></strong>
+              <p class="muted text-sm m-0" data-transfer-type-target="repaidSplit"></p>
+            </div>
+            <button type="button" class="btn btn-small shrink-0" data-modal="repayment_picker">Edit expenses</button>
+          </div>
+          <%# The same table as the ledger's, so the picks look like the rows they were picked from. %>
+          <div class="table-container">
+            <table aria-label="Expenses you're repaying">
+              <thead>
+                <tr>
+                  <th><%# icon %></th>
+                  <th>Expense</th>
+                  <th>To repay</th>
+                  <th><span class="sr-only">Remove</span></th>
+                </tr>
+              </thead>
+              <tbody data-transfer-type-target="repaidList"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <p class="text-sm text-red m-0 px-4 sm:px-5 pb-4" role="alert" data-transfer-type-target="repaidError" hidden>Choose at least one expense to repay.</p>
+
+      <%# A ledger/_item row, filled in from a picked expense. %>
+      <template data-transfer-type-target="repaidTemplate">
+        <%# Two rows per expense: its details, then its repayment bar across the whole row. %>
+        <tr class="transaction transaction--negative !border-b-0 [&>td]:!pb-1">
+          <td class="transaction__icon">
+            <div class="tooltipped tooltipped--e" data-icon></div>
+          </td>
+          <%# The date sits under the memo, so the memo gets the room a Date column would take. %>
+          <td class="transaction__memo transaction__memo--fluid">
+            <div class="flex items-center gap-[1ch] w-full min-w-0">
+              <div class="min-w-0 whitespace-normal break-words line-clamp-2" data-memo></div>
+            </div>
+            <div class="flex flex-wrap items-center gap-[1ch] mt-0.5 text-sm muted">
+              <span class="nowrap" data-date></span>
+              <span class="contents" data-status></span>
+            </div>
+          </td>
+          <%# Defaults to everything left to repay, and can't go over it. %>
+          <%# The cell's end padding is the gap before the remove button. %>
+          <td class="nowrap w-0 !pr-2">
+            <%# The row is dimmed when pending; the amount being sent stays full strength. %>
+            <div class="inline-flex items-center gap-2">
+            <label class="input inline-flex items-center gap-0.5 !w-auto !max-w-none !min-h-0 h-9 py-0 px-2 m-0 !bg-white/60 dark:!bg-white/5 !border !border-solid !border-red/20 !shadow-none focus-within:!border-red/50 has-[[aria-invalid=true]]:!border-red has-[[aria-invalid=true]]:!border-2 tabular-nums !text-black dark:!text-white">
+              <span class="font-bold">$</span>
+              <input type="number" step="0.01" min="0.01" required
+                     class="!border-0 !shadow-none !p-0 !min-h-0 !max-w-none !min-w-0 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none text-left !font-bold tabular-nums bg-transparent !text-black dark:!text-white"
+                     data-amount
+                     data-controller="truncate-decimal"
+                     data-action="truncate-decimal#truncate paste->truncate-decimal#paste input->transfer-type#setRepaidAmount blur->transfer-type#settleRepaidAmount">
+            </label>
+            </div>
+          </td>
+          <td class="w-0 !pl-0">
+            <button type="button" class="pop tooltipped tooltipped--w" data-action="transfer-type#removeRepaid">
+              <%= inline_icon "view-close", size: 28 %>
+            </button>
+          </td>
+        </tr>
+        <%#
+          The whole expense, in up to three parts: what's been paid back, what
+          this transfer repays (following the field), and what would still be
+          left after it. The bar is to scale (a part too small to see still gets
+          a sliver), and the amounts sit in a legend under it, so a small part
+          doesn't need room for its label. A part worth nothing isn't in the
+          legend.
+          The field's label says the same for screen readers.
+        %>
+        <tr class="transaction transaction--negative [&>td]:!pt-0">
+          <td></td>
+          <td colspan="3">
+            <%#
+              The track is what's left; on it, what's been paid back from the
+              start, then what this transfer repays right after. Only the
+              repaying part moves as the field changes, so nothing else jumps.
+            %>
+            <div class="relative w-full h-2 mt-2 rounded-full overflow-hidden bg-white dark:bg-white/15" aria-hidden="true">
+              <span class="absolute inset-y-0 left-0 bg-red/30 dark:bg-red/40" data-bar="repaid"></span>
+              <span class="absolute inset-y-0 bg-red transition-[width] duration-200 ease-out motion-reduce:transition-none" data-bar="now"></span>
+            </div>
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-0.5 mt-1.5 text-xs muted tabular-nums" aria-hidden="true">
+              <span class="inline-flex items-center gap-1.5" data-legend="repaid"><span class="w-2 h-2 rounded-full bg-red/30 dark:bg-red/40"></span><span><span data-amount-label></span> already repaid</span></span>
+              <span class="inline-flex items-center gap-1.5" data-legend="now"><span class="w-2 h-2 rounded-full bg-red"></span><span><span class="font-medium text-black dark:text-white" data-amount-label></span> repaying</span></span>
+              <span class="inline-flex items-center gap-1.5" data-legend="left"><span class="w-2 h-2 rounded-full bg-white dark:bg-white/15 ring-1 ring-inset ring-red/30"></span><span><span data-amount-label></span> left after</span></span>
+            </div>
+            <%# More than what's left was entered: what the expense was, and what's already repaid it. %>
+            <p class="m-0 mt-1.5 text-sm text-red whitespace-normal break-words max-w-prose" aria-live="polite" data-amount-error hidden></p>
+          </td>
+        </tr>
+      </template>
     </fieldset>
 
     <fieldset class="card mb-4" data-transfer-type-target="panel" data-type="transfer" hidden>
@@ -135,7 +237,7 @@
         <%= form.select :payment_category_slug,
                         options_for_select(TransactionCategory::Definition.payment_selectable.values.map { |d| [d.label, d.slug] }, params.dig(:disbursement, :payment_category_slug)),
                         { include_blank: "Choose a category" },
-                        required: !admin_signed_in?, class: "!max-w-full", disabled: %>
+                        required: !allowed_to?(:leave_payment_category_blank?, disbursement), class: "!max-w-full", disabled: %>
       </div>
 
       <div class="field flex items-center justify-between">
@@ -146,17 +248,18 @@
         </div>
       </div>
 
-      <%= render "events/transfers/attach_receipt", form:, event: source_event, disabled:, input_html: { id: "disbursement_payment_file" } %>
+      <%= render "events/transfers/attach_receipt", form:, event: source_event, disabled:, required: false, hint: "Optional", input_html: { id: "disbursement_payment_file" } %>
     </fieldset>
   </div>
 
   <div data-scroll-seek-target="section">
-    <% if admin_signed_in? %>
+    <% if allowed_to?(:view_admin_options?, disbursement) %>
+      <% admin_disabled = !allowed_to?(:set_admin_options?, disbursement) %>
       <% admin_tool do %>
         <h3 class="mb-2">Admin</h3>
 
         <div class="field field--checkbox" data-transfer-type-target="fee">
-          <%= form.check_box :should_charge_fee, checked: true %>
+          <%= form.check_box :should_charge_fee, checked: true, disabled: admin_disabled %>
           <%= form.label :should_charge_fee do %>
             Charge fiscal sponsorship fee?
           <% end %>
@@ -166,9 +269,10 @@
              form.select(
                field,
                options_for_select(
-                 TransactionCategory::Definition::ALL.map { |_, d| [d.label, d.slug] }
+                 TransactionCategory::Definition.selectable.map { |_, d| [d.label, d.slug] }
                ),
-               include_blank: "Based on transfer type"
+               { include_blank: "Based on transfer type" },
+               disabled: admin_disabled
              )
            } %>
 
@@ -184,7 +288,7 @@
 
         <div class="field">
           <%= form.label :scheduled_on, "Schedule for" %>
-          <%= form.date_select :scheduled_on, prompt: true, order: [:month, :day, :year], start_year: Date.today.year %>
+          <%= form.date_select :scheduled_on, prompt: true, order: [:month, :day, :year], start_year: Date.today.year, disabled: admin_disabled %>
           <p class="h5 muted mt0 mb1">Leave blank to send instantly</p>
         </div>
       <% end %>

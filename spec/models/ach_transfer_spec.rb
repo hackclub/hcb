@@ -3,12 +3,12 @@
 require "rails_helper"
 
 RSpec.describe AchTransfer, type: :model do
-  let(:event) {
+  let_it_be(:event) {
     event = create(:event)
     create(:canonical_pending_transaction, amount_cents: 1000, event:, fronted: true)
     event
   }
-  let(:ach_transfer) { create(:ach_transfer, event:) }
+  let_it_be(:ach_transfer) { create(:ach_transfer, event:) }
 
   context "when created without a payment recipient" do
     it "creates one" do
@@ -135,10 +135,11 @@ RSpec.describe AchTransfer, type: :model do
   end
 
   describe "#reverse!" do
-    let(:ach_transfer) { create(:ach_transfer, event:, column_id: "acht_original", aasm_state: :deposited) }
+    # Funded first, as when the transfer was sent; both shared and refound.
+    before_all { create(:canonical_pending_transaction, amount_cents: 1000, event:, fronted: true) }
+    let_it_be(:ach_transfer) { create(:ach_transfer, event:, column_id: "acht_original", aasm_state: :deposited) }
 
     before do
-      create(:canonical_pending_transaction, amount_cents: 1000, event:, fronted: true)
       allow(ColumnService).to receive(:post).with("/transfers/ach/acht_original/reverse", anything).and_return({ "id" => "acht_reversal" })
     end
 
@@ -204,6 +205,28 @@ RSpec.describe AchTransfer, type: :model do
       activity = PublicActivity::Activity.find_by!(trackable: transfer, key: "ach_transfer.create")
       expect(activity.owner).to eq(creator)
     end
+
+    describe "when the transfer is deposited" do
+      let(:transfer) { create(:ach_transfer, event:, creator: create(:user), aasm_state: :in_transit) }
+
+      it "logs a deposited activity with no owner on the organization's feed" do
+        PublicActivity.with_tracking { transfer.mark_deposited! }
+
+        activity = PublicActivity::Activity.find_by!(trackable: transfer, key: "ach_transfer.deposited")
+        expect(activity.owner).to be_nil
+        expect(activity.event_id).to eq(event.id)
+      end
+
+      it "logs only once when a resent transfer is deposited again" do
+        PublicActivity.with_tracking do
+          transfer.mark_deposited!
+          transfer.mark_in_transit!
+          transfer.mark_deposited!
+        end
+
+        expect(PublicActivity::Activity.where(trackable: transfer, key: "ach_transfer.deposited").count).to eq(1)
+      end
+    end
   end
 
   describe "invoiced_at validation" do
@@ -231,7 +254,7 @@ RSpec.describe AchTransfer, type: :model do
     end
   end
   describe "scheduled transfers" do
-    let(:event) { create(:event, :with_positive_balance) }
+    let_it_be(:event) { create(:event, :with_positive_balance) }
     let(:scheduled_transfer) { create(:ach_transfer, event:, scheduled_on: 1.week.from_now.to_date) }
 
     def import_pending_transaction(ach_transfer)
@@ -289,7 +312,7 @@ RSpec.describe AchTransfer, type: :model do
   end
 
   describe "ledger" do
-    let(:event) { create(:event, :with_positive_balance) }
+    let_it_be(:event) { create(:event, :with_positive_balance) }
 
     def create_transfer
       create(:ach_transfer, event:)

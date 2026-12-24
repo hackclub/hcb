@@ -14,6 +14,10 @@
 #  created_at         :datetime         not null
 #  updated_at         :datetime         not null
 #
+# Indexes
+#
+#  index_twilio_messages_on_to  (to)
+#
 class TwilioMessage < ApplicationRecord
   validates_presence_of :to, :from, :body, :twilio_sid, :twilio_account_sid
 

@@ -4,8 +4,13 @@ module ApplicationHelper
   include ActionView::Helpers
   include LocalTimeHelper
 
+  include ActivitiesHelper
+  include AdminReviewHelper
+  include AdminTablesHelper
   include AuditLogHelper
   include ComboboxHelper
+  include CommentsHelper
+  include DateFormatHelper
   include DisputesHelper
   include DonationsHelper
   include EmburseCardsHelper
@@ -34,7 +39,7 @@ module ApplicationHelper
 
   # Flash keys that aren't messages, and so are never rendered as one.
   def renderable_flash
-    flash.to_h.except("confetti", "confetti_emojis", "popover")
+    flash.to_h.except("confetti", "confetti_emojis", "popover", "success_link")
   end
 
   # Inline image for PDF templates; the renderer can't reach our asset host from dev.
@@ -50,7 +55,7 @@ module ApplicationHelper
   def sorted_relation(relation, columns, sort:, default_direction: :desc)
     default_column = columns.find { |c| c[:default] } || columns.first
 
-    sort_key, sort_direction = organizer_signed_in? && sort&.first ? sort : [default_column[:key], default_direction]
+    sort_key, sort_direction = allowed_to?(:sort_tables?, @event) && sort&.first ? sort : [default_column[:key], default_direction]
 
     sort_direction = sort_direction.to_s.in?(%w[asc desc]) ? sort_direction : default_direction.to_s
     column_def = columns.find { |c| c[:key] == sort_key.to_s } || default_column
@@ -98,11 +103,10 @@ module ApplicationHelper
   end
 
   def render_address(obj)
-    content = []
-    content << [obj.address_line1, tag.br].join("")
-    content << [obj.address_line2 + tag.br].join("") if obj.address_line2.present?
-    content << [obj.address_city, obj.address_state, obj.address_postal_code].join(", ")
-    content_tag(:span, sanitize(content.join))
+    lines = [obj.address_line1]
+    lines << obj.address_line2 if obj.address_line2.present?
+    lines << [obj.address_city, obj.address_state, obj.address_postal_code].join(", ")
+    content_tag(:span, safe_join(lines, tag.br))
   end
 
   def blankslate(text, **options)
@@ -179,7 +183,8 @@ module ApplicationHelper
   end
 
   def relative_timestamp(time, **options)
-    content_tag :span, "#{options[:prefix]}#{time_ago_in_words time} ago#{options[:suffix]}", options.merge(title: time)
+    relative = time > 1.minute.ago ? "just now" : "#{time_ago_in_words time} ago"
+    content_tag :span, "#{options[:prefix]}#{relative}#{options[:suffix]}", options.merge(title: time)
   end
 
   def inline_icon(filename, **options)
@@ -240,19 +245,6 @@ module ApplicationHelper
     phone_to "+18442372290", "+1 (844) 237 2290", class: "nowrap"
   end
 
-  def format_date(date)
-    if date.nil?
-      Rails.error.unexpected "Hey! date is nil here"
-      return nil
-    end
-
-    local_time(date, "%b %e, %Y")
-  end
-
-  def format_datetime(datetime)
-    local_time(datetime, "%b %e, %Y, %l:%M %p")
-  end
-
   def home_action_size
     @home_size.to_i > 48 ? 36 : 28
   end
@@ -304,14 +296,22 @@ module ApplicationHelper
     end
 
     if stripe_obj.nil?
-      record
+      admin_inspectable_fields(record)
     else
       result = {}
-      result[record.class] = record
+      result[record.class] = admin_inspectable_fields(record)
       result["stripe_obj"] = stripe_obj
 
       result
     end
+  end
+
+  # A record's fields for the staff inspector, without the ones Lockbox
+  # decrypts (its JSON already left them out). The pages made for those
+  # fields check who may see them.
+  def admin_inspectable_fields(record)
+    encrypted = record.class.try(:lockbox_attributes)&.keys&.map(&:to_s) || []
+    (record.attribute_names - encrypted).index_with { |name| record.read_attribute(name) }
   end
 
   def development_mode_flavor
@@ -402,6 +402,24 @@ module ApplicationHelper
     capture { link_to(name, uri.to_s, *options) }
   end
 
+  # Sanitizes a URL that we've stored (or that a third party handed us) before
+  # it's used as an `href`. Returns nil for anything that isn't a plain http(s)
+  # URL, so a stored `javascript:` link can never make it into the page.
+  #
+  # Prefer `ugc_link_to` when you're linking user-generated content; this is for
+  # the block form of `link_to`, which `ugc_link_to` doesn't support.
+  def external_url(url)
+    uri = begin
+      URI.parse(url.to_s)
+    rescue URI::InvalidURIError
+      nil
+    end
+
+    return nil unless uri&.scheme&.downcase&.in?(%w[http https]) && uri.host.present?
+
+    ERB::Util.html_escape(uri.to_s)
+  end
+
   def dropdown_button(button_class: "bg-success", template: ->(value) { value }, **options)
     return content_tag :div, class: "relative w-fit #{options[:class]}", data: { controller: "dropdown-button", "dropdown-button-target": "container" } do
       (content_tag :div, class: "dropdown-button__container", **options[:button_container_options] do
@@ -415,12 +433,12 @@ module ApplicationHelper
       end) +
       (content_tag :div, class: "dropdown-button__menu fade-card-hide #{options[:menu_class]}", data: { "dropdown-button-target": "menu" } do
         content_tag :div do
-          options[:options].map.with_index do |option, index|
-            (options[:form].radio_button sanitize(options[:name]), option[1], { checked: index == 0, data: { action: "change->dropdown-button#change", "dropdown-button-target": "select", "label": sanitize(template.call(option[1])) } }) +
-            (options[:form].label sanitize(options[:name]), value: option[1] do
-              (tag.strong sanitize(option[0])) + (tag.p sanitize(option[2]))
+          safe_join(options[:options].map.with_index do |option, index|
+            (options[:form].radio_button options[:name], option[1], { checked: index == 0, data: { action: "change->dropdown-button#change", "dropdown-button-target": "select", "label": template.call(option[1]) } }) +
+            (options[:form].label options[:name], value: option[1] do
+              (tag.strong option[0]) + (tag.p option[2])
             end)
-          end.join.html_safe
+          end)
         end
       end)
     end

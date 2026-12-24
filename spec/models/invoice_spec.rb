@@ -61,4 +61,49 @@ RSpec.describe Invoice, type: :model do
       expect(item.reload.status).to eq("canceled")
     end
   end
+
+  describe "activities" do
+    around { |example| PublicActivity.with_tracking { example.run } }
+
+    let_it_be(:user) { create(:user) }
+
+    it "logs a void owned by the voider" do
+      invoice = create(:invoice, voided_by: user, due_date: 30.days.from_now)
+
+      expect { invoice.mark_void! }.to change { PublicActivity::Activity.where(trackable: invoice, key: "invoice.void").count }.by(1)
+
+      activity = PublicActivity::Activity.find_by(trackable: invoice, key: "invoice.void")
+      expect(activity.owner).to eq(user)
+      expect(activity.event_id).to eq(invoice.event.id)
+      expect(activity.recipient).to be_nil
+    end
+
+    it "doesn't log a void when told not to (manually marking as paid)" do
+      invoice = create(:invoice, voided_by: user, due_date: 30.days.from_now)
+
+      expect { invoice.mark_void!(false) }.not_to(change { PublicActivity::Activity.where(key: "invoice.void").count })
+      expect(invoice).to be_void_v2
+    end
+
+    it "logs a refund owned by the refunder, with the amount refunded" do
+      invoice = create(:invoice, aasm_state: "paid_v2", due_date: 30.days.from_now)
+
+      invoice.mark_refunded!(user, 5_00)
+
+      activity = PublicActivity::Activity.find_by!(trackable: invoice, key: "invoice.refunded")
+      expect(activity.owner).to eq(user)
+      expect(activity.parameters).to eq(amount_cents: 5_00)
+      expect(activity.event_id).to eq(invoice.event.id)
+    end
+
+    it "logs an ownerless refund when there's no refunder (Stripe webhook)" do
+      invoice = create(:invoice, aasm_state: "paid_v2", due_date: 30.days.from_now)
+
+      invoice.mark_refunded!
+
+      activity = PublicActivity::Activity.find_by!(trackable: invoice, key: "invoice.refunded")
+      expect(activity.owner).to be_nil
+      expect(activity.parameters).to eq({})
+    end
+  end
 end

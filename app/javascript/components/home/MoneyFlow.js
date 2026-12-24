@@ -12,14 +12,17 @@ import { USDollar, USDollarNoCents } from '../../common/money'
 import { useDarkMode } from './utils'
 
 // Node kinds come from BreakdownEngine::MoneyFlow: income → hub → expense, plus a
-// balance node on whichever side makes the two sides add up.
+// net income node on the right when income is higher. When spending is higher the
+// right side is taller than the left, as nothing stands in for the balance spent.
+// Internal transfers go on to a further column of the organizations they went to.
 // Green/red passes contrast on both card surfaces, but its colorblind separation is
 // only at the floor, so sides must also stay distinguishable by position and labels.
 const COLORS = {
   income: '#0f9d74',
   hub: '#8492a6',
-  balance: '#8492a6',
+  net_income: '#8492a6',
   expense: '#ec3750',
+  destination: '#ec3750',
 }
 
 const NODE_WIDTH = 8
@@ -35,8 +38,18 @@ const AMOUNT_CHARACTER_WIDTH = 6.5
 const formatShare = share =>
   share < 0.001 ? '<0.1%' : `${(share * 100).toFixed(share < 0.01 ? 1 : 0)}%`
 
-const shareOf = (node, hub) =>
-  hub && hub.value > 0 && node !== hub ? node.value / hub.value : null
+const sumValues = links => links.reduce((sum, link) => sum + link.value, 0)
+
+// A share of its own side's total: the two sides don't add up when spending is
+// higher, and the hub's value is the taller side's. Links into the hub are
+// income; every other node and link is on the spending side.
+const shareOf = (item, hub) => {
+  if (!hub || item === hub) return null
+  const isIncome =
+    item.source !== undefined ? item.target === hub : item.kind === 'income'
+  const total = sumValues(isIncome ? hub.targetLinks : hub.sourceLinks)
+  return total > 0 ? item.value / total : null
+}
 
 const truncate = (text, maxCharacters) =>
   text.length > maxCharacters
@@ -58,16 +71,30 @@ function useWidth(ref) {
   return width
 }
 
+// Each node's column, as sankeyLeft places it: one past its furthest source
+function columnsOf(data) {
+  const columns = data.nodes.map(() => 0)
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const { source, target } of data.links) {
+      if (columns[target] < columns[source] + 1) {
+        columns[target] = columns[source] + 1
+        changed = true
+      }
+    }
+  }
+  return columns
+}
+
 function layout(data, width) {
   const compact = width < COMPACT_WIDTH
 
-  const sources = new Set(data.links.map(link => link.source))
-  const targets = new Set(data.links.map(link => link.target))
-  const tallestColumn = Math.max(
-    data.nodes.filter((_, i) => !targets.has(i)).length,
-    data.nodes.filter((_, i) => !sources.has(i)).length,
-    1
-  )
+  const nodesPerColumn = {}
+  for (const column of columnsOf(data)) {
+    nodesPerColumn[column] = (nodesPerColumn[column] ?? 0) + 1
+  }
+  const tallestColumn = Math.max(...Object.values(nodesPerColumn), 1)
   const nodesBottom = Math.max(320, tallestColumn * ROW_HEIGHT) - 8
   const height = nodesBottom + 20
   const labelMargin = compact ? 80 : width < 720 ? 104 : 128
@@ -78,7 +105,7 @@ function layout(data, width) {
     .nodeAlign(sankeyLeft)
     .nodeWidth(NODE_WIDTH)
     .nodePadding(NODE_PADDING)
-    // Keep the engine's ordering (largest first, "Other" and "Balance" last)
+    // Keep the engine's ordering (largest first, "Other" and "Net income" last)
     .nodeSort(null)
     .linkSort(null)
     .extent([
@@ -416,7 +443,13 @@ MoneyFlow.propTypes = {
     nodes: PropTypes.arrayOf(
       PropTypes.shape({
         name: PropTypes.string,
-        kind: PropTypes.oneOf(['income', 'hub', 'expense', 'balance']),
+        kind: PropTypes.oneOf([
+          'income',
+          'hub',
+          'expense',
+          'net_income',
+          'destination',
+        ]),
         breakdown: PropTypes.arrayOf(
           PropTypes.shape({ name: PropTypes.string, value: PropTypes.number })
         ),

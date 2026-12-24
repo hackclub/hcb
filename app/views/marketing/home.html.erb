@@ -17,6 +17,11 @@
   <link rel="preload" as="font" type="font/woff2" href="https://assets.hackclub.com/fonts/Phantom_Sans_0.8/Bold.woff2" crossorigin>
 <% end %>
 
+<%# Replaces the shared nav's "Talk to our team" button, which points at a form this page doesn't have. %>
+<% content_for :nav_action do %>
+  <a href="<%= apply_path %>" class="marketing-btn marketing-btn--sm marketing-btn--primary">Apply now</a>
+<% end %>
+
 <%# MOCKUP: copy adapted from hackclub.com/hcb. Confirm fees, numbers, and claims with the
     HCB team before this ships to signed-out visitors (see MarketingController::HOME_FLAG). %>
 

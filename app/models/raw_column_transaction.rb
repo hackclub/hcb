@@ -15,6 +15,11 @@
 #  updated_at         :datetime         not null
 #  column_report_id   :string
 #
+# Indexes
+#
+#  index_raw_column_transactions_on_account_number_id  (((column_transaction ->> 'account_number_id'::text)))
+#  index_raw_column_txs_on_report_and_index            (column_report_id,transaction_index)
+#
 class RawColumnTransaction < ApplicationRecord
   has_one :canonical_transaction, as: :transaction_source
 
@@ -38,6 +43,8 @@ class RawColumnTransaction < ApplicationRecord
         canonical_pending_transaction: raw_pending_column_transaction.canonical_pending_transaction
       ).run!
     end
+
+    TransactionCategoryService.new(model: ct).sync_from_gusto!
   end
 
   def memo

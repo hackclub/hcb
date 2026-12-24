@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe OrganizerPosition, type: :model do
-  let(:organizer_position) { create(:organizer_position) }
+  let_it_be(:organizer_position) { create(:organizer_position) }
 
   it "is valid" do
     expect(organizer_position).to be_valid
@@ -26,6 +26,33 @@ RSpec.describe OrganizerPosition, type: :model do
 
     it "is not valid" do
       expect(organizer_position).to_not be_valid
+    end
+  end
+
+  describe "demoting to reader" do
+    it "freezes their cards, crediting whoever changed the role" do
+      manager = create(:user)
+      card = create(:stripe_card, :with_stripe_id, event: organizer_position.event, stripe_cardholder: create(:stripe_cardholder, user: organizer_position.user), initially_activated: true)
+      allow(StripeService::Issuing::Card).to receive(:update)
+      allow_any_instance_of(StripeCard).to receive(:sync_from_stripe!) do |c|
+        c.stripe_status = "inactive"
+        c
+      end
+
+      PublicActivity.with_tracking do
+        organizer_position.role_changed_by = manager
+        organizer_position.update!(role: :reader)
+      end
+
+      expect(card.reload).to be_frozen
+      expect(PublicActivity::Activity.where(trackable: card).sole).to have_attributes(key: "stripe_card.frozen", owner: manager)
+    end
+
+    it "forgets who changed the role once saved" do
+      organizer_position.role_changed_by = create(:user)
+      organizer_position.update!(role: :reader)
+
+      expect(organizer_position.role_changed_by).to be_nil
     end
   end
 
@@ -56,8 +83,8 @@ RSpec.describe OrganizerPosition, type: :model do
   end
 
   describe "#removed_by", versioning: true do
-    let(:position) { create(:organizer_position) }
-    let(:remover) { create(:user) }
+    let_it_be(:position) { create(:organizer_position) }
+    let_it_be(:remover) { create(:user) }
 
     it "is the user whose request soft deleted the position" do
       PaperTrail.request(whodunnit: remover.id) { position.destroy! }
