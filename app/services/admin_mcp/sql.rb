@@ -134,14 +134,15 @@ module AdminMcp
 
     # hcb_id('lit_abc') and hcb_id('https://hcb.hackclub.com/transactions/abc')
     # become the numeric id, since people paste links and public ids.
-    def resolve_ids!(tree)
+    # The block says whether the agent may learn that a record exists (see PublicId).
+    def resolve_ids!(tree, &known)
       walk(tree) do |kind, node, wrapper|
         next unless kind == :func_call && wrapper && function_name(node) == "hcb_id"
 
         text = node.args.first&.then { |arg| arg.a_const&.sval&.sval if arg.node == :a_const }
         raise Error, "hcb_id takes one ID or link in quotes, like hcb_id('org_abc123')." if text.blank? || node.args.size != 1
 
-        wrapper.a_const = PgQuery::A_Const.new(ival: PgQuery::Integer.new(ival: PublicId.resolve(text)))
+        wrapper.a_const = PgQuery::A_Const.new(ival: PgQuery::Integer.new(ival: PublicId.resolve(text, &known)))
       end
       tree
     end

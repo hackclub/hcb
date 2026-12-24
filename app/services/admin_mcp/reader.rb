@@ -27,7 +27,7 @@ module AdminMcp
 
     # `fill` is which cells to fill in after the query: nil for all it may, or one kind.
     def select(statement, limit:, offset: 0, links: true, fill: nil)
-      Sql.resolve_ids!(statement)
+      Sql.resolve_ids!(statement) { |model, id| knows_of?(model, id) }
       select = statement.select_stmt
       tables = Sql.check!(select, catalog)
       linked = links ? add_links!(select) : false
@@ -50,6 +50,13 @@ module AdminMcp
       run([table], "SELECT id FROM #{table} WHERE id IN (#{ids.map { |id| Integer(id) }.join(", ")})", limit: ids.size, offset: 0).last.flatten.map(&:to_i)
     end
 
+    # Whether this agent may be told a record exists, having only its link or ID.
+    def knows_of?(model, id)
+      return true unless access.filtered?
+
+      PublicId::TABLES.fetch(model, []).any? { |table| catalog.all.key?(table) && visible_ids(table, [id]).any? }
+    end
+
     # A table's columns and their types, without reading any rows.
     def column_types(table)
       sql = compose([table], "SELECT * FROM #{table}", limit: 0, offset: 0)
@@ -60,10 +67,12 @@ module AdminMcp
       # A plain CTE is merged into the query around it, and Postgres may then run
       # the agent's conditions before ours. A condition that fails on certain
       # values (1/(x-5), a bad cast) could then report on rows it can't see.
-      # MATERIALIZED makes ours finish first. When every row is visible there's
+      # MATERIALIZED makes ours finish first. When a table shows every row there's
       # nothing to give away, and merging keeps big tables fast.
-      fence = access.filtered? ? "MATERIALIZED" : "NOT MATERIALIZED"
-      ctes = catalog.with_requirements(tables).map { |table| "#{table.name} AS #{fence} (#{table.to_sql(access)})" }
+      ctes = catalog.with_requirements(tables).map do |table|
+        fence = access.filtered? || table.narrowed?(access) ? "MATERIALIZED" : "NOT MATERIALIZED"
+        "#{table.name} AS #{fence} (#{table.to_sql(access)})"
+      end
 
       "#{"WITH #{ctes.join(", ")} " if ctes.any?}SELECT * FROM (#{sql}) AS agent_query LIMIT #{Integer(limit)} OFFSET #{Integer(offset)}"
     end

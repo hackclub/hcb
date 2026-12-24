@@ -63,6 +63,10 @@ module AdminMcp
         !access.filtered? || @requires.any? || (@rows.present? && @rows.call(access) != false)
       end
 
+      # Whether this table leaves rows out for this agent, whoever its person is.
+      # A person's own records (their calls, requests and dashboards) do, even for staff.
+      def narrowed?(access) = @rows&.call(access).present?
+
       def columns_for(access) = access.staff? ? @columns : @columns.reject { |column| column.kind == :staff }
 
       def column_named(name) = @columns.find { |column| column.name == name }

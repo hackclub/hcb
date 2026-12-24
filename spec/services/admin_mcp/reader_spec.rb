@@ -135,6 +135,18 @@ RSpec.describe AdminMcp::Reader do
     end
   end
 
+  it "keeps one person's calls and requests from another's agent, even through a condition that fails" do
+    colleague = connect_agent(create(:user, :make_admin, full_name: "Cole Colleague"), name: "Colleague's")
+    AdminMcp::Call.create!(connection: agent, tool: "query", goal: "Looking into Northgate", sql: "SELECT 1", mode: "admin")
+    submit(agent, "INSERT INTO feedback (needed) VALUES ('Something only Ada asked for')")
+
+    ["SELECT count(*) FROM calls WHERE goal::boolean", "SELECT count(*) FROM calls WHERE sql::int = 1", "SELECT count(*) FROM friction WHERE goal::boolean",
+     "SELECT count(*) FROM requests WHERE reason::boolean", "SELECT count(*) FROM request_actions WHERE action::boolean"].each do |sql|
+      expect(values(colleague, sql)).to eq([0]), sql
+    end
+    expect { query(agent, "SELECT count(*) FROM calls WHERE goal::boolean") }.to raise_error(AdminMcp::Error, /Looking into Northgate/)
+  end
+
   it "keeps an agent to the records it's limited to" do
     expect(values(limited, "SELECT id FROM organizations")).to eq([other.id])
     expect(values(limited, "SELECT DISTINCT organization_id FROM memberships")).to be_empty
@@ -283,6 +295,20 @@ RSpec.describe AdminMcp::Reader do
     built = Array.new(4) { Thread.new { AdminMcp::Catalog.tables } }.map(&:value)
     expect(built.uniq(&:object_id).size).to eq(1)
     expect(built.first.keys).to eq(whole.keys)
+  end
+
+  it "doesn't say whether a record exists to an agent that can't see it" do
+    hidden = create(:event, name: "Quiet Club", is_public: false)
+    missing = /couldn't find a record/
+
+    ["https://hcb.hackclub.com/#{hidden.slug}", hidden.public_id, "https://hcb.hackclub.com/no-such-organization"].each do |text|
+      expect { query(pretending, "SELECT hcb_id('#{text}')") }.to raise_error(AdminMcp::Error, missing), text
+      expect { query(limited, "SELECT hcb_id('#{text}')") }.to raise_error(AdminMcp::Error, missing), text
+    end
+    expect(values(agent, "SELECT hcb_id('https://hcb.hackclub.com/#{hidden.slug}')")).to eq([hidden.id])
+    expect(values(pretending, "SELECT hcb_id('#{mine.public_id}')")).to eq([mine.id])
+    expect(values(limited, "SELECT hcb_id('#{other.public_id}')")).to eq([other.id])
+    expect(AdminMcp::PublicId::TABLES.values.flatten - AdminMcp::Catalog.tables.keys).to be_empty
   end
 
   it "turns links and public IDs into ids" do
