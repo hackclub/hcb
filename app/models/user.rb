@@ -44,6 +44,7 @@
 #
 #  index_users_on_discord_id        (discord_id) UNIQUE
 #  index_users_on_email             (email) UNIQUE
+#  index_users_on_phone_number      (phone_number)
 #  index_users_on_slug              (slug) UNIQUE
 #  index_users_on_slug_pattern_ops  (slug)
 #  index_users_on_updated_at        (updated_at)

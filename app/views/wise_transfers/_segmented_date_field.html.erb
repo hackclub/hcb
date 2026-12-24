@@ -16,7 +16,8 @@
     </div>
     <%= inline_icon "calendar", size: 16, class: "ml-auto text-gray-400" %>
   </div>
-  <div class="menu__content p-2" data-menu-target="content">
+  <%# The menu controller moves this out of the excluded field it sits in, so it needs the class itself. %>
+  <div class="menu__content p-2 fs-exclude" data-menu-target="content">
     <div data-controller="date-range-picker" data-date-range-picker-single-value="true" data-date-range-picker-initial-start-value="<%= current_value %>" data-picker-id="<%= picker_id %>"></div>
   </div>
 </div>

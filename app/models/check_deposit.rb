@@ -19,6 +19,7 @@
 #
 # Indexes
 #
+#  index_check_deposits_on_column_id      (column_id) UNIQUE
 #  index_check_deposits_on_created_by_id  (created_by_id)
 #  index_check_deposits_on_event_id       (event_id)
 #  index_check_deposits_on_increase_id    (increase_id) UNIQUE

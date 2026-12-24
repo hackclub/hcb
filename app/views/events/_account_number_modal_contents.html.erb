@@ -48,7 +48,7 @@
           <% if account_number.nil? %>
             <span class="muted fs-mask"><%= masked_account_detail nil, Column::AccountNumber::ROUTING_NUMBER_LENGTH %></span>
           <% else %>
-            <%= copy_to_clipboard @event.routing_number, tooltip_direction: :s, class: "fs-mask" do %>
+            <%= copy_to_clipboard @event.routing_number, tooltip_direction: :s, class: "fs-exclude" do %>
               <%= tag.span @event.routing_number, data: { controller: ("reveal-animation" if animated) } %>
             <% end %>
           <% end %>
@@ -79,7 +79,7 @@
           <% if account_number.nil? %>
             <span class="muted fs-mask"><%= masked_account_detail nil, Column::AccountNumber::BIC_CODE_LENGTH %></span>
           <% else %>
-            <%= copy_to_clipboard @event.bic_code, tooltip_direction: :e %>
+            <%= copy_to_clipboard @event.bic_code, tooltip_direction: :e, class: "fs-exclude" %>
           <% end %>
         </span>
       </p>
