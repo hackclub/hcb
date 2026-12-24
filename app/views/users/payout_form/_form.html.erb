@@ -10,7 +10,7 @@
   </div>
 <% else %>
   <% form_opts = { model: user, data: { turbo_frame: "_top" }, html: { class: form_class, id: form_id } } %>
-  <% form_opts.merge!(url: payout_method_path(editing), method: :patch) if editing %>
+  <% form_opts.merge!(url: payout_method_path(editing), method: :patch, namespace: "payout_method_#{editing.id}") if editing %>
   <% form_opts.merge!(url: payout_methods_path, method: :post) if creating %>
   <%= form_with(**form_opts) do |form| %>
     <%= hidden_field_tag :user_id, user.id %>
