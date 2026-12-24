@@ -9,7 +9,7 @@
 
   <%= link_to ledger_item_path(@wise_transfer.ledger_item), class: "btn btn-small bg-muted flex-shrink-0", target: "_blank" do %>
     <%= inline_icon "payment-transfer" %>
-    View transaction (<%= pluralize(@wise_transfer.local_hcb_code.comments.count, "comment") %>)
+    View transaction (<%= pluralize(@wise_transfer.local_hcb_code.all_comments.count, "comment") %>)
   <% end %>
 
   <div class="flex-grow"></div>
@@ -28,6 +28,12 @@
   <p class="mt-3">
     Approved by
     <%= user_mention @wise_transfer.last_user_change_to(aasm_state: :approved) %>
+  </p>
+<% end %>
+<% if (invoice_approver = admin_invoice_approver(@wise_transfer)) %>
+  <p class="mt-3">
+    Invoice approved by
+    <%= user_mention invoice_approver %>
   </p>
 <% end %>
 <hr>
@@ -104,7 +110,7 @@
       </tbody>
     </table>
 
-    <table class="w-full table-fixed border-box max-w-[500px] min-w-0">
+    <table class="w-full table-fixed border-box max-w-[500px] min-w-0 fs-exclude">
       <tbody>
         <tr>
           <td>Sent To:</td>
@@ -181,7 +187,7 @@
         <%= form_with(model: false, local: true, url: reject_wise_transfer_path(@wise_transfer), method: :post) do |form| %>
           <div class="mb-2">
             <%= form.label "Reject with a comment", class: "bold mb1" %> <br>
-            <%= form.text_area :comment, class: "w-[400px]", placeholder: "(Markdown supported)" %>
+            <%= form.text_area :comment, "data-behavior": "ctrl_enter_submit", class: "w-[400px]", placeholder: "(Markdown supported)" %>
           </div>
           <%= form.submit "Reject", data: { turbo_confirm: "Mark as rejected? This requires you to communicate to the organizer about the reason why.", turbo_confirm_danger: true } %>
         <% end %>
@@ -205,7 +211,7 @@
             <%= form.label(:wise_recipient_id, "Wise recipient ID", class: "bold mb1") %> <br>
             <%= form.text_field(
                   :wise_recipient_id,
-                  class: "w-[400px]",
+                  class: "w-[400px] fs-exclude",
                   placeholder: "https://wise.com/recipients/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
                   data: {
                     controller: "strip-prefix",
@@ -277,7 +283,7 @@
         <%= form_with(model: false, local: true, url: reject_wise_transfer_path(@wise_transfer), method: :post) do |form| %>
           <div class="mb-2">
             <%= form.label "Reject with a comment", class: "bold mb1" %> <br>
-            <%= form.text_area :comment, class: "w-[400px]", placeholder: "(Markdown supported)" %>
+            <%= form.text_area :comment, "data-behavior": "ctrl_enter_submit", class: "w-[400px]", placeholder: "(Markdown supported)" %>
           </div>
           <%= form.submit "Reject", data: { turbo_confirm: "Mark as rejected? This requires you to communicate to the organizer about the reason why.", turbo_confirm_danger: true } %>
         <% end %>
@@ -296,17 +302,20 @@
         <%= form_with(model: false, local: true, url: mark_failed_wise_transfer_path(@wise_transfer), method: :post) do |form| %>
           <div class="mb-2">
             <%= form.label "Failure reason", class: "bold mb1" %> <br>
-            <%= form.text_area :reason, class: "w-[400px]", placeholder: "(Markdown supported)" %>
+            <%= form.text_area :reason, "data-behavior": "ctrl_enter_submit", class: "w-[400px]", placeholder: "(Markdown supported)" %>
           </div>
           <%= form.submit "Mark failed", data: { turbo_confirm: "Mark as failed?", turbo_confirm_danger: true } %>
         <% end %>
       </fieldset>
     <% end %>
 
+    <%= render "governance/admin/transfer/approval_attempts/history", transfer: @wise_transfer %>
   </div>
 </div>
 
-<%= render partial: "receipts/receipt", collection: @wise_transfer.local_hcb_code.receipts.order(created_at: :asc), as: :receipt, locals: { link_to_file: true } %>
+<div class="grid receipts_list text-left mt2 mb2">
+  <%= render partial: "receipts/receipt", collection: @wise_transfer.local_hcb_code.receipts.order(created_at: :asc), as: :receipt, locals: { link_to_file: true } %>
+</div>
 
 <div class="flex flex-col gap-4 border-box">
   <h3>Sending Wise transfers</h3>

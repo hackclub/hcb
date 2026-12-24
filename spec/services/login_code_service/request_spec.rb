@@ -41,8 +41,7 @@ describe LoginCodeService::Request do
                                id: user.id,
                                email: user.email,
                                status: "login code sent",
-                               method: :email,
-                               login_code:
+                               method: :email
                              })
     end
   end
@@ -69,8 +68,7 @@ describe LoginCodeService::Request do
                                id: user.id,
                                email: user.email,
                                status: "login code sent",
-                               method: :email,
-                               login_code:
+                               method: :email
                              })
     end
   end
@@ -79,8 +77,9 @@ describe LoginCodeService::Request do
     user = create(:user)
     allow(LoginCodeMailer).to receive(:send_code).and_return(double(deliver_now: true))
 
-    first = described_class.new(email: user.email, ip_address:, user_agent:).run[:login_code]
-    second = described_class.new(email: user.email, ip_address:, user_agent:).run[:login_code]
+    described_class.new(email: user.email, ip_address:, user_agent:).run
+    described_class.new(email: user.email, ip_address:, user_agent:).run
+    first, second = user.login_codes.order(:created_at, :id).to_a
 
     expect(first.reload).not_to be_active
     expect(second.reload).to be_active

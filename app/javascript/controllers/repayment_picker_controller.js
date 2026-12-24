@@ -1,10 +1,10 @@
-/* global $ */
 import { Controller } from '@hotwired/stimulus'
+import { closeModal } from '../modal'
 
 // The modal on the transfer form listing the recipient's transactions that can
 // be repaid. The selection is announced as `repayment-picker:select`, which the
-// transfer-type controller listens for on the document: opening the modal moves
-// it out of the form.
+// transfer-type controller listens for on the document: the modal is rendered
+// outside the form, since it has a form of its own.
 export default class extends Controller {
   static targets = ['form', 'destination', 'frame']
 
@@ -24,11 +24,16 @@ export default class extends Controller {
     }
   }
 
+  // The transfer form removed a transaction, so its checkbox here unchecks.
+  setSelection(transactions) {
+    this.dispatch('set', { detail: transactions })
+  }
+
   selectionChanged({ detail }) {
     this.dispatch('select', { detail })
   }
 
   done() {
-    $.modal.close()
+    closeModal(this.element)
   }
 }

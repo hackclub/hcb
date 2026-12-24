@@ -70,7 +70,7 @@ RSpec.describe Tax1099ImportService do
       result = run
 
       expect(result.form).to have_attributes(
-        source: "tax1099", external_service: "taxbandits", external_id: "sub-1",
+        source: "tax1099", external_service: "taxbandits", external_id: result.form.public_id,
         form_type: "W9", entity_type: "person", aasm_state: "completed"
       )
       expect(result.form.completed_at.to_date).to eq(Date.new(2025, 3, 7))
@@ -732,7 +732,8 @@ RSpec.describe Tax1099ImportService do
       run rescue nil
       allow(TaxbanditsService).to receive(:create_from_data).and_return({ "SubmissionId" => "sub-2" })
 
-      expect(run.form).to have_attributes(aasm_state: "completed", external_id: "sub-2")
+      form = run.form
+      expect(form).to have_attributes(aasm_state: "completed", external_id: form.public_id)
     end
 
     it "discards the staged PDF instead of leaving it to sit out its TTL" do
@@ -840,7 +841,8 @@ RSpec.describe Tax1099ImportService do
   it "still succeeds if refreshing the payee's payments fails afterwards" do
     allow_any_instance_of(LegalEntity).to receive(:refresh_pending_contractors_payments!).and_raise("boom")
 
-    expect(run.form).to have_attributes(aasm_state: "completed", external_id: "sub-1")
+    form = run.form
+    expect(form).to have_attributes(aasm_state: "completed", external_id: form.public_id)
   end
 
   describe "when TaxBandits accepts the submission without a submission id" do

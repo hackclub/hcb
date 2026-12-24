@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "Menus", type: :system do
-  let(:user) { create(:user, phone_number: "+18556254225") }
+  let_it_be(:user) { create(:user, phone_number: "+18556254225") }
   let(:toggle) { find(".user-menu-trigger") }
 
   # Sends Escape to the focused element without clicking anything first
@@ -77,6 +77,19 @@ RSpec.describe "Menus", type: :system do
     execute_script("document.body.insertAdjacentHTML('beforeend', '<input type=search id=search value=lunch>'); document.getElementById('search').focus()")
     press_escape
     expect(evaluate_script("document.getElementById('search').value")).to eq("")
+  end
+
+  it "closes when a modal opens" do
+    toggle.click
+    expect(page).to have_link("Sign out")
+
+    html = ApplicationController.render(inline: %(<%= modal "Opened", id: "opened" do %><p>Opened body</p><% end %>))
+    stream = ApplicationController.render(inline: %(<%= turbo_stream.open_modal("opened") %>))
+    execute_script("document.body.insertAdjacentHTML('beforeend', arguments[0]); Turbo.renderStreamMessage(arguments[1])", html, stream)
+
+    expect(page).to have_no_link("Sign out")
+    expect(page).to have_css("#opened[open]")
+    expect(toggle["aria-expanded"]).to eq("false")
   end
 
   it "signs out through its Turbo DELETE link" do

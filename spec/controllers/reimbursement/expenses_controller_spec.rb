@@ -6,7 +6,7 @@ RSpec.describe Reimbursement::ExpensesController do
   include SessionSupport
 
   describe "#create" do
-    it "categorizes new mileage expenses as Mileage" do
+    it "categorizes new mileage expenses as travel" do
       user = create(:user)
       event = create(:event)
       create(:organizer_position, user:, event:)
@@ -16,7 +16,7 @@ RSpec.describe Reimbursement::ExpensesController do
 
       post(:create, params: { report_id: report.id, type: "mileage" })
 
-      expect(report.expenses.sole).to have_attributes(type: "Reimbursement::Expense::Mileage", category: "Mileage")
+      expect(report.expenses.sole).to have_attributes(type: "Reimbursement::Expense::Mileage", transaction_category_slug: "travel")
     end
   end
 
@@ -116,13 +116,16 @@ RSpec.describe Reimbursement::ExpensesController do
     end
 
     context "when a manager moves an expense to another report" do
-      let(:manager) { create(:user) }
-      let(:event) { create(:event) }
-      let(:owner) { create(:user) }
-      let(:expense) { create(:reimbursement_expense, report: create(:reimbursement_report, user: owner, event:)) }
+      let_it_be(:manager) { create(:user) }
+      let_it_be(:event) { create(:event) }
+      let_it_be(:owner) { create(:user) }
+      let_it_be(:expense) { create(:reimbursement_expense, report: create(:reimbursement_report, user: owner, event:)) }
+
+      before_all do
+        create(:organizer_position, user: manager, event:)
+      end
 
       before do
-        create(:organizer_position, user: manager, event:)
         create_session(manager, verified: true)
       end
 
@@ -142,6 +145,19 @@ RSpec.describe Reimbursement::ExpensesController do
         patch(:update, params: { id: expense.id, reimbursement_expense: { reimbursement_report_id: destination.id } })
 
         expect(flash[:error]).to eq("Expenses can only be moved to another report belonging to the same person.")
+        expect(expense.reload.report).to eq(original_report)
+      end
+
+      # The second `authorize!` in #update checks the expense in its new
+      # report. Action Policy reuses one policy per record for the request, so
+      # this fails if that policy answers from before the move.
+      it "refuses one of the owner's reports in an event they don't manage" do
+        original_report = expense.report
+        destination = create(:reimbursement_report, user: owner, event: create(:event))
+
+        patch(:update, params: { id: expense.id, reimbursement_expense: { reimbursement_report_id: destination.id } })
+
+        expect(flash[:error]).to eq("You are not authorized to perform this action.")
         expect(expense.reload.report).to eq(original_report)
       end
     end
