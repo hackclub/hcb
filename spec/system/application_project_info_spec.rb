@@ -33,8 +33,8 @@ RSpec.describe "Application project info page", type: :system do
       execute_script("navigator.clipboard.writeText = async text => { window.copiedPrompt = text }")
       click_button "Draft with AI"
 
-      prompt = find("textarea[aria-label='Project description prompt']").value
-      expect(prompt).to include("charitable purpose", "fiscal sponsorship")
+      prompt = find("textarea[aria-label='Application prompt']").value
+      expect(prompt).to include(apply_llms_path, "draft=#{application.to_param}", "over 18", "150–250 words")
       expect(prompt).not_to include(application.name)
       expect(prompt).not_to include(application.description)
 
@@ -91,9 +91,8 @@ RSpec.describe "Application project info page", type: :system do
     it "selects the teen-led prompt for manual copying if clipboard access is blocked" do
       execute_script("navigator.clipboard.writeText = () => Promise.reject(new Error('Blocked'))")
       click_button "Draft with AI"
-      prompt = find("textarea[aria-label='Project description prompt']")
-      expect(prompt.value).to include("teens on our team")
-      expect(prompt.value).not_to include("charitable purpose")
+      prompt = find("textarea[aria-label='Application prompt']")
+      expect(prompt.value).to include("18 or under", "draft=#{application.to_param}")
 
       click_button "Copy prompt"
       expect(page).to have_text("Copy the selected prompt manually")

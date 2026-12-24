@@ -102,6 +102,8 @@
       <% end %>
     <% end %>
 
+    <%= render "event/applications/agent_prompt", application:, start_page: true %>
+
     <% if application %>
       <%= button_to archive_application_path(application), class: "btn btn--destroy", form_class: "flex justify-center mt-4", data: { turbo_confirm: "Are you sure you want to archive this application and remove it from your dashboard?", turbo_confirm_danger: true } do %>
         <%= inline_icon "archive", size: 18 %> Archive application
