@@ -28,6 +28,7 @@
 #  index_organizer_position_invites_on_organizer_position_id  (organizer_position_id)
 #  index_organizer_position_invites_on_sender_id              (sender_id)
 #  index_organizer_position_invites_on_slug                   (slug) UNIQUE
+#  index_organizer_position_invites_on_slug_pattern_ops       (slug)
 #  index_organizer_position_invites_on_user_id                (user_id)
 #
 # Foreign Keys

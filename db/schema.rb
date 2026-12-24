@@ -2042,6 +2042,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045601) do
     t.index ["organizer_position_id"], name: "index_organizer_position_invites_on_organizer_position_id"
     t.index ["sender_id"], name: "index_organizer_position_invites_on_sender_id"
     t.index ["slug"], name: "index_organizer_position_invites_on_slug", unique: true
+    t.index ["slug"], name: "index_organizer_position_invites_on_slug_pattern_ops", opclass: :varchar_pattern_ops
     t.index ["user_id"], name: "index_organizer_position_invites_on_user_id"
   end
 
@@ -3119,6 +3120,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045601) do
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["phone_number"], name: "index_users_on_phone_number"
     t.index ["slug"], name: "index_users_on_slug", unique: true
+    t.index ["slug"], name: "index_users_on_slug_pattern_ops", opclass: :varchar_pattern_ops
     t.index ["updated_at"], name: "index_users_on_updated_at"
   end
 
