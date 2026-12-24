@@ -393,6 +393,7 @@ Rails.application.routes.draw do
     end
     resources :legal_entities, only: [:index] do
       member do
+        post "link_tax_legal_entity"
         post "relink"
         post "move_payment"
       end
@@ -762,6 +763,7 @@ Rails.application.routes.draw do
     controllers applications: "oauth_applications", tokens: "oauth_tokens"
   end
   use_doorkeeper_device_authorization_grant scope: "api/v4/oauth"
+  post "api/v4/oauth/applications/:id/regenerate_secret", to: "oauth_applications#regenerate_secret", as: :regenerate_secret_oauth_application
 
   namespace :api do
     namespace :v4 do
@@ -1074,7 +1076,6 @@ Rails.application.routes.draw do
     put "toggle_hidden"
     post "claim_point_of_contact"
     post "create_sub_organization"
-    post "toggle_fee_waiver_eligible"
 
     post "remove_header_image"
     post "remove_background_image"

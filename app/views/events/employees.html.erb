@@ -75,7 +75,7 @@
               <%= format_date payment.created_at %>
             </td>
             <td>
-              <%= link_to "Process", "#", data: { modal: "employee_payment_#{payment.id}" } %>
+              <%= link_to allowed_to?(:review?, payment) ? "Process" : "View", "#", data: { modal: "employee_payment_#{payment.id}" } %>
               <%= render "employee/payments/modal", payment: %>
             </td>
           </tr>

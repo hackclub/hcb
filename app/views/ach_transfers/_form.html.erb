@@ -49,7 +49,7 @@
         <div class="menu__content menu__content--2" data-menu-target="content" role="listbox" style="width: 24rem">
           <% saved_recipients.each do |payment_recipient| %>
             <div data-name="<%= payment_recipient.name %>" class="flex items-center" data-payment-recipient="<%= payment_recipient.hashid %>">
-              <button type="button" class="menu__action flex justify-between flex-auto mr1" data-action="input#focus menu#close payment-recipient#select" data-payment-recipient-recipient-param="<%= payment_recipient.to_safe_json %>">
+              <button type="button" class="menu__action flex justify-between flex-auto mr1 fs-exclude" data-action="input#focus menu#close payment-recipient#select" data-payment-recipient-recipient-param="<%= payment_recipient.to_safe_json %>">
                 <span class="truncate"><%= payment_recipient.name %></span>
                 <span class="muted ml1">••••<%= payment_recipient.account_number.slice(-4, 4) %></span>
               </button>
@@ -116,8 +116,8 @@
       </button>
 
       <div class="sm:flex items-center"><label>Bank name</label><input disabled class="!text-muted bg-transparent" type="text" value="<%= selected_bank_name %>"></div>
-      <div class="sm:flex items-center"><label>Routing number</label><input disabled class="!text-muted bg-transparent" type="text" value="<%= selected_routing_number %>"></div>
-      <div class="sm:flex items-center"><label>Account number</label><input disabled class="!text-muted bg-transparent" type="text" value="<%= selected_masked_account_number %>"></div>
+      <div class="sm:flex items-center"><label>Routing number</label><input disabled class="fs-exclude !text-muted bg-transparent" type="text" value="<%= selected_routing_number %>"></div>
+      <div class="sm:flex items-center"><label>Account number</label><input disabled class="fs-exclude !text-muted bg-transparent" type="text" value="<%= selected_masked_account_number %>"></div>
     </div>
   </div>
 

@@ -5,8 +5,8 @@ require "rails_helper"
 RSpec.describe LedgersController, type: :controller do
   include SessionSupport
 
-  let(:admin) { create(:user, :make_admin) }
-  let(:event) { create(:event) }
+  let_it_be(:admin) { create(:user, :make_admin) }
+  let_it_be(:event) { create(:event) }
   let(:ledger) { event.ledger }
 
   before { create_session(admin, verified: true) }
@@ -30,7 +30,7 @@ RSpec.describe LedgersController, type: :controller do
     describe "memo rename affordance" do
       render_views
 
-      let(:item) { create(:ledger_item) }
+      let_it_be(:item) { create(:ledger_item) }
 
       before do
         create(:ledger_mapping, :on_primary, ledger:, ledger_item: item)
@@ -50,10 +50,13 @@ RSpec.describe LedgersController, type: :controller do
       end
 
       context "as a member without admin/auditor access" do
-        let(:member_user) { create(:user) }
+        let_it_be(:member_user) { create(:user) }
+
+        before_all do
+          create(:organizer_position, event:, user: member_user, role: :member)
+        end
 
         before do
-          create(:organizer_position, event:, user: member_user, role: :member)
           create_session(member_user, verified: true)
         end
 
@@ -66,10 +69,13 @@ RSpec.describe LedgersController, type: :controller do
       end
 
       context "as a reader who can view the ledger but can't rename" do
-        let(:reader_user) { create(:user) }
+        let_it_be(:reader_user) { create(:user) }
+
+        before_all do
+          create(:organizer_position, event:, user: reader_user, role: :reader)
+        end
 
         before do
-          create(:organizer_position, event:, user: reader_user, role: :reader)
           create_session(reader_user, verified: true)
         end
 
@@ -86,7 +92,7 @@ RSpec.describe LedgersController, type: :controller do
     describe "add-tag menu" do
       render_views
 
-      let(:item) { create(:ledger_item) }
+      let_it_be(:item) { create(:ledger_item) }
 
       before do
         create(:ledger_mapping, :on_primary, ledger:, ledger_item: item)
