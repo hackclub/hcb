@@ -8,8 +8,8 @@
 }
 #hcb-home .hcb-title,
 #hcb-home .hcb-heading h1 {
-  font: 400 clamp(32px, 4vw, 48px)/1.1 var(--font-product);
-  letter-spacing: normal;
+  font: 500 clamp(32px, 4vw, 48px)/1.1 var(--font-product);
+  letter-spacing: -0.02em;
   text-wrap: balance;
 }
 #hcb-home .hcb-hero-in {

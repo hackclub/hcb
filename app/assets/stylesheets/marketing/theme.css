@@ -49,9 +49,9 @@ body.marketing {
 /* Shared typography and actions for fiscal sponsorship and its guides. */
 .ais-hero h1 {
   font-family: var(--font-product);
-  font-weight: 400;
+  font-weight: 500;
   line-height: 1.1;
-  letter-spacing: normal;
+  letter-spacing: -0.02em;
 }
 
 .ais-hero .ais-button,
@@ -66,7 +66,7 @@ body.marketing {
   border-radius: 9999px;
   background: linear-gradient(180deg, #4fc3ff, #2f8df6);
   color: #10182d !important;
-  font: 800 17px/1 var(--font-product);
+  font: 700 17px/1 var(--font-product);
   box-shadow: 0 8px 18px rgba(37, 99, 235, 0.24);
   white-space: nowrap;
   transition: filter 0.2s;
