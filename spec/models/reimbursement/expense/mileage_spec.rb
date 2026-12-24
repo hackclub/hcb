@@ -7,7 +7,7 @@ RSpec.describe Reimbursement::Expense::Mileage, type: :model do
   let(:user) { create(:user) }
 
   def create_mileage(report, miles)
-    report.expenses.create!(type: described_class.name, value: miles, memo: "Drive", category: "Mileage")
+    report.expenses.create!(type: described_class.name, value: miles, memo: "Drive", transaction_category_slug: "travel")
   end
 
   describe "#set_amount_cents" do
@@ -57,7 +57,7 @@ RSpec.describe Reimbursement::Expense::Mileage, type: :model do
       report = create(:reimbursement_report, user:, event:, currency: "GBP")
       allow(MoneyService).to receive(:convert_from_usd).and_call_original
 
-      expense = report.expenses.create!(type: described_class.name, category: "Mileage")
+      expense = report.expenses.create!(type: described_class.name, transaction_category_slug: "travel")
 
       expect(expense.amount_cents).to eq(0)
       expect(MoneyService).not_to have_received(:convert_from_usd)
