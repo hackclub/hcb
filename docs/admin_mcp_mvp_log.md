@@ -619,6 +619,11 @@ The independent suite's first report at `9dd63225a` recorded 119 PASS, 34 FAIL, 
 - The unchanged targeted A14-02 runner reproduced the failure on the older local server. Its browser POST took 25.4673 seconds; the stream kept polling until the disconnect committed, and both requests finished in the same second. A14-02 stops after eight lines even if all eight were buffered before disconnect, so this failure does not prove a late EOF. A14-02 passed both targeted runs on the documented acceptance Rack server without changing the SSE controller.
 - The combined targeted run was 20 PASS / 1 FAIL / 0 ERROR. R1-207 returned HTTP 500 before comparing MCP detail: the dashboard team partial calls `created_at` on a missing organizer invitation. R1-133 is labeled dashboard-only and was not changed.
 
+### Iteration 13I — Organization audit names
+
+- R1-174: staff organization change history includes the before and after names for name updates and marks the history as untrusted content. Other audit fields and the existing visibility rules are unchanged.
+- The targeted live run finished 1 PASS / 0 FAIL / 0 ERROR. Dashboard, PostgreSQL, and MCP comparisons passed for admin, auditor, and superadmin.
+
 ## How to Run & Test
 
 From the repository root with the usual HCB local services and dependencies running:

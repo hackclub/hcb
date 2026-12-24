@@ -487,6 +487,30 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     expect(tool("get_record", record_type: "event", id: public_event.id)).to include("isError" => true)
   end
 
+  it "includes only name changes in authorized organization audit history", versioning: true do
+    event = create(:event, is_public: true, name: "Before <rename>")
+    args = { record_type: "event", id: event.id }
+    event.update!(name: "After <rename>", public_message: "Not part of this audit projection")
+    renamed = event.versions.last
+    event.update!(public_message: "Another update")
+    other_update = event.versions.last
+
+    detail = run_tool("get_record", **args)
+    expect(detail.fetch("change_history").find { |entry| entry["id"] == renamed.id }).to eq(
+      "id" => renamed.id, "event" => "update", "created_at" => renamed.created_at.as_json,
+      "changes" => { "name" => ["Before <rename>", "After <rename>"] }
+    )
+    expect(detail.fetch("change_history").find { |entry| entry["id"] == other_update.id }).not_to have_key("changes")
+    expect(detail.fetch("_untrusted_content_fields")).to include("change_history")
+    listing = run_tool("list_records", record_type: "event", expand: true).fetch("records").sole
+    expect(listing.fetch("change_history")).to eq(detail.fetch("change_history"))
+
+    connection.update!(pretend_is_not_admin: true)
+    detail = run_tool("get_record", **args)
+    expect(detail.fetch("change_history")).to be_nil
+    expect(detail.dig("_hidden_fields", "change_history", "reason")).to eq("not_authorized")
+  end
+
   it "links organization roles, memberships, applications and active standalone cards in detail records" do
     event = create(:event)
     person = create(:user)

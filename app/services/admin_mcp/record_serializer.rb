@@ -11,7 +11,7 @@ module AdminMcp
       ledger_item pending_transfers sub_organizations history receipts paper_check display_name donor_name sponsor_name agreement_name
       title body domain depositor timeline
       manually_marked_as_paid_by last_frozen_by locked_by transfer_sides payout_timeline pending_reimbursements cardholder card_grant recent_activities
-      counterparty_history card_grants stripe_cards payments_received payout_methods reimbursement_report_links
+      counterparty_history card_grants stripe_cards payments_received payout_methods reimbursement_report_links change_history
     ].freeze
     STAFF_FIELDS = {
       "paypal_transfer"   => %i[memo],
@@ -815,7 +815,12 @@ module AdminMcp
 
     def version_history(record)
       record.versions.reorder(created_at: :desc, id: :desc).limit(10).map do |version|
-        { id: version.id, event: version.event, created_at: version.created_at }
+        entry = { id: version.id, event: version.event, created_at: version.created_at }
+        if record.is_a?(Event) && version.event == "update"
+          names = version.changeset["name"]
+          entry[:changes] = { name: names } if names&.any?(&:present?)
+        end
+        entry
       end
     end
 
