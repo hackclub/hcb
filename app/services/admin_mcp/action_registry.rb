@@ -26,6 +26,23 @@ module AdminMcp
       "update_card_controls"          => ["StripeCard", :enable_cash_withdrawal?, %w[cash_withdrawal_enabled]],
       "bulk_verify_workspaces"        => [nil, :update?],
       "create_invoice"                => ["Event", :create?, %w[sponsor_id amount_cents item_description due_date]],
+      "approve_organization"          => ["Event", :change_admin_settings?],
+      "reject_organization"           => ["Event", :change_admin_settings?],
+      "fail_wise_transfer"            => ["WiseTransfer", :mark_failed?, %w[reason]],
+      "fail_paypal_transfer"          => ["PaypalTransfer", :mark_failed?],
+      "fulfill_disbursement"          => ["Disbursement", :mark_fulfilled?],
+      "cancel_payment"                => ["Payment", :cancel?],
+      "set_running_balance"           => ["User", :change_admin_settings?, %w[running_balance_enabled]],
+      "set_workspace_immunity"        => ["GSuite", :update?, %w[immune_to_revocation]],
+      "cancel_workspace_revocation"   => ["GSuite", :update?],
+      "make_card_design_common"       => ["StripeCard::PersonalizationDesign", :make_common?],
+      "make_card_design_unlisted"     => ["StripeCard::PersonalizationDesign", :make_unlisted?],
+      "assign_canonical_transaction"  => ["CanonicalTransaction", :show?, %w[event_id]],
+      "assign_organizer_removal"      => ["OrganizerPositionDeletionRequest", :assign?],
+      "unassign_organizer_removal"    => ["OrganizerPositionDeletionRequest", :unassign?],
+      "close_organizer_removal"       => ["OrganizerPositionDeletionRequest", :close?],
+      "reopen_organizer_removal"      => ["OrganizerPositionDeletionRequest", :open?],
+      "set_ach_speed"                 => ["AchTransfer", :toggle_speed?, %w[same_day]],
     }.freeze
     DASHBOARD_RULES = {
       "activate_card_grant" => :activate?, "cancel_card_grant" => :cancel?,
@@ -128,6 +145,7 @@ module AdminMcp
       "reject_event_application"    => %w[rejection_reason rejection_message],
       "update_event_public_message" => %w[public_message],
       "update_transfer_limit"       => %w[amount_cents],
+      "unlock_user_cards"           => %w[hours],
       "add_contract_comment"        => %w[content],
       "refund_donation"             => %w[amount_cents],
       "update_event_name"           => %w[name],
@@ -151,6 +169,8 @@ module AdminMcp
       "payment_recipient_id" => "integer or string", "event_group_id" => "integer", "point_of_contact_id" => "integer", "party_id" => "integer",
       "parent_id" => "integer or null", "wire_minimum_exempt" => "boolean", "custom_fee_cents" => "integer", "cash_withdrawal_enabled" => "boolean",
       "sponsor_id" => "integer",
+      "hours" => "integer (1–720; defaults to 24)", "running_balance_enabled" => "boolean", "immune_to_revocation" => "boolean",
+      "same_day" => "boolean",
     }.freeze
     REVIEW_RULES = {
       "archive_organization" => :toggle_hidden?, "unarchive_organization" => :toggle_hidden?,
@@ -287,6 +307,11 @@ module AdminMcp
         checker.authorize!(GSuite::Revocation.new(g_suite_id: target.id), to: :create?)
       when "bulk_verify_workspaces"
         raise Authz::Forbidden unless user.admin?
+      when "assign_canonical_transaction", "set_workspace_immunity"
+        checker.authorize!(:staff, to: :open_admin_pages?)
+        raise Authz::Forbidden unless user.admin?
+      when "cancel_workspace_revocation"
+        checker.authorize!(target.revocation || raise(ArgumentError, "No Workspace revocation to cancel"), to: :destroy?)
       when "create_invoice"
         checker.authorize!(target, to: :create?, with: InvoicePolicy)
       when "update_event_settings"
@@ -314,6 +339,7 @@ module AdminMcp
     def execution_effect(action_name)
       case action_name
       when "revoke_workspace" then "Schedules a revocation warning; it does not delete the Workspace immediately."
+      when "set_workspace_immunity" then "Enabling revocation immunity also cancels an existing Workspace revocation."
       when "send_paypal_transfer" then "Records a manually sent PayPal payment; HCB does not send it."
       when "send_wise_transfer" then "Records the actual amount and reference for a transfer sent in Wise; HCB does not send it."
       when "stop_check_payment" then "Requests a stop-payment on an issued check."
@@ -343,7 +369,7 @@ module AdminMcp
       when "archive_organization" then "Hides the organization from dashboard listings; it does not freeze finances."
       when "unarchive_organization" then "Restores the organization to dashboard listings."
       when "lock_user_cards" then "Clears any card-locking exception and reapplies receipt-locking rules."
-      when "unlock_user_cards" then "Suppresses receipt-based card locking for 24 hours and reevaluates the lock."
+      when "unlock_user_cards" then "Suppresses receipt-based card locking for the reviewed duration and reevaluates the lock."
       when "invite_user" then "Sends a team invitation with the reviewed role; it does not grant access before acceptance."
       when "remove_user_from_organization" then "Removes the team position and cancels that member's non-grant cards for the organization."
       when "unfreeze_organization" then "Removes the financial freeze using the same organization validations as the dashboard."
@@ -356,6 +382,8 @@ module AdminMcp
     def enforce_scope!(context, action_name, target, parameters)
       return if context.connection.scoped_records.blank?
 
+      raise Authz::Forbidden if action_name == "make_card_design_common"
+
       records = case target
                 when nil then []
                 when Disbursement then [target.source_event, target.event]
@@ -364,6 +392,7 @@ module AdminMcp
                 end
       records << disbursement_for(target, parameters).event if action_name == "create_disbursement"
       records << Event.find(parameters["parent_id"]) if action_name == "update_event_settings" && parameters["parent_id"]
+      records << Event.find(parameters.fetch("event_id")) if action_name == "assign_canonical_transaction"
       raise Authz::Forbidden if records.empty? || records.any? { |record| !record || !context.record_in_scope?(record) }
     end
 
@@ -398,6 +427,11 @@ module AdminMcp
         { "recipient" => target.domain, "record" => "Account limit: #{target.max_accounts} → #{limit}", "record_version" => target.updated_at.iso8601(6) }
       when "lock_user_account", "unlock_user_account"
         { "recipient" => target.name, "record" => "User ##{target.id}", "locked" => target.locked?, "role" => target.access_level }
+      when "unlock_user_cards"
+        hours = parameters.fetch("hours", 24)
+        raise ArgumentError, "Hours must be an integer from 1 to 720" unless hours.is_a?(Integer) && hours.between?(1, 720)
+
+        { "recipient" => target.name, "record" => "Suppress card locking for #{hours} hours" }
       when "submit_check_deposit"
         column_id = parameters.fetch("column_id")
         raise ArgumentError, "Invalid Column check ID" unless column_id.is_a?(String) && column_id.match?(/\A[a-z]+_[A-Za-z0-9]+\z/)
@@ -778,7 +812,7 @@ module AdminMcp
         target.update!(card_locking_suppressed_until: nil)
         UserService::UpdateCardLocking.new(user: target).run
       when "unlock_user_cards"
-        target.update!(card_locking_suppressed_until: 24.hours.from_now)
+        target.update!(card_locking_suppressed_until: parameters.fetch("hours", 24).hours.from_now)
         UserService::UpdateCardLocking.new(user: target).run
       when "lock_user_account"
         raise ArgumentError, "Account is already locked" if target.locked?
@@ -923,6 +957,20 @@ module AdminMcp
       facts["record"] = "#{target.class.name} ##{target.id}"
       facts["recipient"] = target.try(:recipient_name) || target.try(:name) || target.try(:user)&.name
       case action_name
+      when "approve_organization"
+        raise ArgumentError, "Organization is not awaiting approval" unless target.may_mark_approved?
+      when "fulfill_disbursement"
+        raise ArgumentError, "Fulfill repayment splits on the HCB dashboard" if target.repayment_split_id?
+      when "set_ach_speed"
+        raise ArgumentError, "same_day must be a boolean" unless [true, false].include?(parameters["same_day"])
+        raise ArgumentError, "Only pending ACH transfers can change speed" unless target.pending?
+      when "set_running_balance", "set_workspace_immunity"
+        field = action_name == "set_running_balance" ? "running_balance_enabled" : "immune_to_revocation"
+        raise ArgumentError, "#{field} must be a boolean" unless [true, false].include?(parameters[field])
+        raise ArgumentError, "Only auditors can use running balances" if action_name == "set_running_balance" && !target.auditor?
+      when "assign_canonical_transaction"
+        destination = Event.find(parameters.fetch("event_id"))
+        facts.merge!("recipient" => destination.name, "destination_event_id" => destination.id)
       when "create_invoice"
         sponsor = target.sponsors.find(parameters.fetch("sponsor_id"))
         date = Date.iso8601(parameters.fetch("due_date"))
@@ -986,6 +1034,18 @@ module AdminMcp
     def dashboard_state(action_name, target, parameters = {})
       case action_name
       when "bulk_verify_workspaces" then {}
+      when "set_running_balance" then { "running_balance_enabled" => target.running_balance_enabled? }
+      when "set_ach_speed" then { "status" => target.aasm_state, "same_day" => target.same_day? }
+      when "set_workspace_immunity"
+        { "immune_to_revocation" => target.immune_to_revocation?, "revocation_id" => target.revocation&.id, "revocation_status" => target.revocation&.aasm_state }
+      when "assign_organizer_removal", "unassign_organizer_removal", "close_organizer_removal", "reopen_organizer_removal"
+        { "status" => target.status.to_s, "closed_at" => target.closed_at&.iso8601, "assignee_id" => target.assignee_id }
+      when "cancel_workspace_revocation"
+        { "revocation_id" => target.revocation&.id, "revocation_status" => target.revocation&.aasm_state, "scheduled_at" => target.revocation&.scheduled_at&.iso8601 }
+      when "make_card_design_common", "make_card_design_unlisted"
+        { "common" => target.common?, "organization_id" => target.event_id, "provider_status" => target.stripe_status }
+      when "assign_canonical_transaction"
+        { "organization_id" => target.canonical_event_mapping&.event_id, "primary_ledger_id" => target.ledger_item&.primary_ledger&.id }
       when "create_invoice" then target.is_a?(Invoice) ? { "status" => target.status } : {}
       when "add_event_to_group", "remove_event_from_group"
         group = Event::Group.find(parameters.fetch("event_group_id"))
@@ -1029,6 +1089,33 @@ module AdminMcp
     def perform_dashboard!(action_name, target, parameters, actor, user_session:)
       column_key = Credentials.fetch(:COLUMN, ColumnService::ENVIRONMENT, :API_KEY)
       case action_name
+      when "approve_organization" then target.mark_approved!
+      when "set_ach_speed" then target.update!(same_day: parameters.fetch("same_day"))
+      when "reject_organization" then EventService::Reject.new(target).run
+      when "fail_wise_transfer" then target.mark_failed!(parameters["reason"])
+      when "fail_paypal_transfer" then target.mark_failed!
+      when "fulfill_disbursement" then target.mark_in_transit!
+      when "cancel_payment" then target.mark_canceled!(actor)
+      when "set_running_balance" then target.update!(running_balance_enabled: parameters.fetch("running_balance_enabled"))
+      when "set_workspace_immunity" then target.update!(immune_to_revocation: parameters.fetch("immune_to_revocation"))
+      when "assign_organizer_removal" then target.update!(assignee: actor)
+      when "unassign_organizer_removal" then target.update!(assignee: nil)
+      when "close_organizer_removal"
+        raise ArgumentError, "Request is already closed" if target.closed_at?
+        raise ActiveRecord::RecordInvalid, target unless target.close(actor)
+      when "reopen_organizer_removal"
+        raise ActiveRecord::RecordInvalid, target unless target.open
+      when "cancel_workspace_revocation"
+        target.revocation.destroy!
+        target.association(:revocation).reset
+      when "make_card_design_common" then target.update!(common: true, event: nil)
+      when "make_card_design_unlisted" then target.update!(common: false)
+      when "assign_canonical_transaction"
+        event = Event.find(parameters.fetch("event_id"))
+        record = CanonicalTransactionService::SetEvent.new(canonical_transaction_id: target.id, event_id: event.id, user: actor).run
+        ledger = Ledger.find_or_create_by!(primary: true, event:)
+        Ledger::Mapping.map_primary!(ledger:, ledger_item: record.ledger_item, mapped_by: actor)
+        return [record.reload]
       when "bulk_verify_workspaces"
         unless provider_available?(Credentials.fetch(:GVERIFY))
           workspaces = GSuite.verifying.includes(:event).select { |workspace| DemoProvider.for_action?("verify_workspace", workspace) }

@@ -176,6 +176,111 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     expect(report.comments.sole).to be_changes_requested
   end
 
+  it "advertises additional dashboard actions and their parameters" do
+    post "/admin/mcp", params: { jsonrpc: "2.0", id: 1, method: "tools/list" }.to_json,
+                       headers: { "Content-Type" => "application/json", "Authorization" => "Bearer #{credentials.last}" }
+    schema = response.parsed_body.fetch("result").fetch("tools").find { |tool| tool["name"] == "request_actions" }.fetch("inputSchema")
+    properties = schema.dig("properties", "actions", "items", "properties")
+    contracts = {
+      approve_organization: "none", reject_organization: "none", fail_wise_transfer: "reason: string", fail_paypal_transfer: "none",
+      fulfill_disbursement: "none", cancel_payment: "none", set_running_balance: "running_balance_enabled: boolean",
+      set_workspace_immunity: "immune_to_revocation: boolean", cancel_workspace_revocation: "none",
+      make_card_design_common: "none", make_card_design_unlisted: "none", assign_canonical_transaction: "event_id: integer or string",
+      assign_organizer_removal: "none", unassign_organizer_removal: "none", close_organizer_removal: "none", reopen_organizer_removal: "none",
+      unlock_user_cards: "hours: integer (1–720; defaults to 24)",
+      set_ach_speed: "same_day: boolean",
+    }
+    contracts.each do |name, parameter_doc|
+      expect(properties.dig("action_name", "enum")).to include(name.to_s)
+      expect(properties.dig("parameters", "description")).to include("#{name}: #{parameter_doc}")
+      expect(AdminMcp::ActionRegistry.classify(name.to_s)).to eq(:requires_approval)
+    end
+  end
+
+  it "applies organization decisions, updates Workspace immunity, and cancels a scheduled revocation" do
+    event.mark_pending!
+    workspace = GSuite.create!(event:, domain: "revocation.example.org")
+    workspace.create_revocation!(reason: :other, other_reason: "Review requested")
+    sign_in(user)
+
+    approve_dashboard_action("approve_organization", event)
+    expect(event.reload).to be_approved
+    approve_dashboard_action("reject_organization", event)
+    expect(event.reload).to be_rejected
+    approve_dashboard_action("cancel_workspace_revocation", workspace)
+    expect(workspace.reload.revocation).to be_nil
+    workspace.create_revocation!(reason: :other, other_reason: "Another review")
+    approve_dashboard_action("set_workspace_immunity", workspace, immune_to_revocation: true)
+    expect(workspace.reload).to be_immune_to_revocation
+    expect(workspace.revocation).to be_nil
+  end
+
+  it "assigns, unassigns, closes, and reopens organizer removal requests without removing the organizer" do
+    position = create(:organizer_position, event:)
+    request = position.organizer_position_deletion_requests.create!(submitted_by: user, reason: "Review this position")
+    sign_in(user)
+
+    approve_dashboard_action("assign_organizer_removal", request)
+    expect(request.reload.assignee).to eq(user)
+    approve_dashboard_action("unassign_organizer_removal", request)
+    expect(request.reload.assignee).to be_nil
+    approve_dashboard_action("close_organizer_removal", request)
+    expect(request.reload.closed_by).to eq(user)
+    approve_dashboard_action("reopen_organizer_removal", request)
+    expect(request.reload).to be_under_review
+    expect(position.reload).not_to be_deleted
+  end
+
+  it "updates card design visibility, auditor running-balance access, and lock duration" do
+    design = StripeCard::PersonalizationDesign.create!(event:, color: :black, stripe_status: "active")
+    auditor = create(:user, :make_auditor)
+    sign_in(user)
+
+    approve_dashboard_action("make_card_design_common", design)
+    expect(design.reload).to have_attributes(common: true, event: nil)
+    approve_dashboard_action("make_card_design_unlisted", design)
+    expect(design.reload).to be_unlisted
+    approve_dashboard_action("set_running_balance", auditor, running_balance_enabled: true)
+    expect(auditor.reload).to be_running_balance_enabled
+
+    freeze_time do
+      approve_dashboard_action("unlock_user_cards", auditor, hours: 48)
+      expect(auditor.reload.card_locking_suppressed_until).to eq(48.hours.from_now)
+    end
+    tool("request_actions", actions: [{ action_name: "unlock_user_cards", target_type: "User", target_id: auditor.id, parameters: { hours: 0 } }],
+                            idempotency_key: "invalid-hours", reason: "Review")
+    expect(response.parsed_body.dig("result", "isError")).to be(true)
+  end
+
+  it "records transfer failures, fulfills a standalone disbursement, cancels a payment, and assigns a canonical transaction" do
+    source = demo_source
+    attributes = { event_id: source.id, user_id: user.id, recipient_name: "Demo vendor", recipient_email: "payments@example.com", amount_cents: 2000 }
+    wise = WiseTransfer.find(WiseTransfer.insert_all!([attributes.merge(ledger_id: source.ledger.id, currency: "GBP",
+                                                                        aasm_state: "pending", quoted_usd_amount_cents: 2500, recipient_country: "GB", payment_for: "Admin MCP Demo Wise")]).rows.sole.sole)
+    wise.create_canonical_pending_transaction!(event: source, amount_cents: -2500, memo: "Demo Wise", date: Date.current)
+    paypal = PaypalTransfer.find(PaypalTransfer.insert_all!([attributes.merge(payment_for: "Admin MCP Demo PayPal", memo: "Synthetic manual payout", aasm_state: "pending")]).rows.sole.sole)
+    paypal.create_canonical_pending_transaction!(event: source, amount_cents: -2000, memo: "Demo PayPal", date: Date.current)
+    disbursement = create(:disbursement, source_event: source, aasm_state: "pending")
+    payment = create(:payment, payee: create(:payee, event: source))
+    transaction = source.canonical_transactions.first!
+    ach = create(:ach_transfer, event: source, creator: user)
+    sign_in(user)
+
+    approve_dashboard_action("set_ach_speed", ach, same_day: true)
+    expect(ach.reload).to be_same_day
+    approve_dashboard_action("fail_wise_transfer", wise, reason: "Account closed")
+    expect(wise.reload).to be_failed
+    approve_dashboard_action("fail_paypal_transfer", paypal)
+    expect(paypal.reload).to be_failed
+    approve_dashboard_action("fulfill_disbursement", disbursement)
+    expect(disbursement.reload).to be_in_transit
+    approve_dashboard_action("cancel_payment", payment)
+    expect(payment.reload).to be_canceled
+    approve_dashboard_action("assign_canonical_transaction", transaction, event_id: event.id)
+    expect(transaction.reload.canonical_event_mapping.event).to eq(event)
+    expect(transaction.ledger_item.primary_ledger).to eq(event.ledger)
+  end
+
   it "advertises each final dashboard action and its approval parameter contract" do
     post "/admin/mcp", params: { jsonrpc: "2.0", id: 1, method: "tools/list" }.to_json,
                        headers: { "Content-Type" => "application/json", "Authorization" => "Bearer #{credentials.last}" }
