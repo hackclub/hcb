@@ -12,7 +12,7 @@ RSpec.shared_context "admin old pages" do
   include SessionSupport
   render_views
 
-  let(:admin) { create(:user, :make_admin) }
+  let_it_be(:admin) { create(:user, :make_admin) }
   def page
     Nokogiri::HTML(response.body)
   end
@@ -154,7 +154,7 @@ end
 RSpec.describe UsersController, type: :controller do
   include_context "admin old pages"
 
-  let(:user) { create(:user, full_name: "Orpheus Dinosaur") }
+  let_it_be(:user) { create(:user, full_name: "Orpheus Dinosaur") }
 
   # Every form on the page that acts on the user, as [method, action, fields].
   def user_forms(doc, user)
@@ -186,6 +186,20 @@ RSpec.describe UsersController, type: :controller do
 
       expect(user_forms(after, user)).to match_array(user_forms(before, user))
       expect(user_forms(after, user).map(&:second)).to include(update_admin_transfer_limit_user_path(user))
+    end
+
+    it "renders just its frame, with the actions and a red Impersonate, for the admin popover" do
+      with_redesign(true)
+      request.headers["Turbo-Frame"] = "user_admin_#{user.id}"
+
+      get :edit_admin, params: { id: user.id }
+
+      expect(response).to have_http_status(:ok)
+      expect(admin_shell?).to be(false)
+      frame = page.at_css("turbo-frame#user_admin_#{user.id}")
+      expect(frame).to be_present
+      expect(frame.at_css("a.btn[href='#{impersonate_user_path(user.id)}']")).to be_present
+      expect(frame.at_css("input[name='user[locked]']")).to be_present
     end
 
     it "renders your own admin settings in the admin shell, with the pretend toggle" do

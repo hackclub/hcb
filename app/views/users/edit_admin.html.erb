@@ -3,7 +3,7 @@
 <%= render "users/nav", selected: :settings_admin %>
 
 <%= render "users/settings_header", active: "admin" %>
-<turbo-frame id="settings" autoscroll data-autoscroll-behavior="smooth" class="flex flex-col gap-4">
+<turbo-frame id="settings" autoscroll data-autoscroll-behavior="smooth" class="flex flex-col gap-4 fs-mask">
   <%= render partial: "application/admin_viewer", locals: { record: @user } %>
 
   <% admin_tool "p-3" do %>
@@ -28,7 +28,7 @@
       <p>
         <strong>User ID:</strong> <%= @user.id %> (<%= @user.public_id %>)
       </p>
-      <p>
+      <p class="fs-exclude">
         <strong>Email:</strong> <%= mail_to @user.email %>
       </p>
       <% if @user.stripe_cardholder.present? %>
@@ -51,14 +51,16 @@
           </div>
         <% end %>
 
-        <% if admin_signed_in? %>
+        <% if allowed_to?(:impersonate?, @user) %>
           <p>
             <%= link_to "Impersonate", impersonate_user_path(@user.id), data: { turbo_confirm: "Are you sure?", turbo_method: :post, turbo_frame: "_top" } unless current_session&.impersonated? %>
           </p>
+        <% end %>
 
+        <% if allowed_to?(:change_admin_settings?, @user) %>
           <div class="field field--checkbox">
             <%= form.label :locked, "Lock user from signing into HCB (also freezes all of their active cards)" %>
-            <%= form.check_box :locked, checked: @user.locked?, disabled: !admin_signed_in? %>
+            <%= form.check_box :locked, checked: @user.locked?, disabled: !allowed_to?(:change_admin_settings?, @user) %>
           </div>
 
           <div class="field field--checkbox">
@@ -73,7 +75,7 @@
 
         <% end %>
 
-        <% if superadmin_signed_in? %>
+        <% if allowed_to?(:change_access_level?, @user) %>
           <div class="field">
             <%= form.label :access_level, "Access level" %>
             <%= form.select :access_level,
@@ -104,7 +106,7 @@
       <% if @user.card_locking_suppressed? %>
         <p>Card locking is suppressed until <%= format_datetime @user.card_locking_suppressed_until %>.</p>
       <% end %>
-      <% if admin_signed_in? && (@user != current_user || Flipper.enabled?(:card_locking_self_suppression, current_user)) %>
+      <% if allowed_to?(:suppress_card_locking?, @user) && (@user != current_user || Flipper.enabled?(:card_locking_self_suppression, current_user)) %>
         <%= form_with url: suppress_card_locking_user_path(@user), method: :post, data: { turbo_frame: "_top" } do |form| %>
           <div class="field">
             <%= form.label :hours, "Suppress card locking for (hours)" %>
@@ -129,7 +131,7 @@
     <h3 class="mb2 mt1">Admin transfer limit</h3>
     <section>
       <p>Admin transfer limit is currently: <strong><%= @limit ? render_money(@limit.amount_cents) : "None" %></strong></p>
-      <% if superadmin_signed_in? %>
+      <% if allowed_to?(:update?, @limit || Governance::Admin::Transfer::Limit.new(user: @user)) %>
         <%= form_with url: update_admin_transfer_limit_user_path(@user), method: :post, data: { turbo_frame: "_top" } do |form| %>
           <div class="field">
             <%= form.label :limit_amount, "Set admin transfer limit (dollars)" %>

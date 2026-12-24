@@ -39,7 +39,7 @@ module PopoverHelper
     # Everyone else gets the HCB code popover instead — otherwise the injected
     # frame id (lit_…) wouldn't match the HCB page's frame (txn_…) and the
     # popover would render empty.
-    if policy(item).show?
+    if allowed_to?(:show?, item)
       popover_data(
         title: title || item.pretty_title,
         src: item.popover_path,
@@ -74,7 +74,7 @@ module PopoverHelper
     # page for a grant card, and that page has no turbo frame to fill the
     # popover with (Turbo shows "Content missing"), so those links open the
     # grant as a full page instead.
-    return { turbo_frame: "_top" } if stripe_card.card_grant.present? && !auditor_signed_in?
+    return { turbo_frame: "_top" } if stripe_card.card_grant.present? && !allowed_to?(:open_grant_card_page?, stripe_card)
 
     popover_data(
       title: stripe_card.initially_activated ? "Card #{stripe_card.last_four}" : "Inactive card",
@@ -187,6 +187,27 @@ module PopoverHelper
     public_send(screen[:path], record.is_a?(::Invoice) ? record.id : record)
   end
 
+  # A user's admin settings, from admin tables. Its two columns get the wide
+  # popover. Only the redesign's `+sidebar` settings page renders the frame.
+  def user_admin_popover_data(user)
+    return {} unless user && admin_popovers_enabled? && Admin::SidebarLayout.enabled_for?(current_user)
+
+    path = admin_user_path(user)
+    popover_data(
+      title: user.name,
+      subtitle: user.email,
+      src: path,
+      frame_id: user_admin_frame_id(user),
+      state_url: path,
+      external_link: path,
+      size: "lg"
+    )
+  end
+
+  def user_admin_frame_id(user)
+    "user_admin_#{user.id}"
+  end
+
   def recurring_donation_popover_data(recurring_donation)
     path = recurring_donation_path(recurring_donation.url_hash)
     popover_data(
@@ -249,7 +270,7 @@ module PopoverHelper
   # Admin pages are only reachable by admins, so popovers are always available
   # there — no feature flag needed.
   def admin_popovers_enabled?
-    current_user&.admin?
+    allowed_to?(:open_admin_popovers?, :staff)
   end
 
   # Returns the popover data attributes for a record, or an empty hash when the
