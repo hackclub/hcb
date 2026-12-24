@@ -4,6 +4,14 @@ module AdminMcp
   class BaseTool < MCP::Tool
     CONTEXT_PROPERTIES = { intent: { type: "string" }, sequence_id: { type: "string" } }.freeze
     RECORD_ID = { type: ["string", "integer"] }.freeze
+    RUNTIME_MESSAGES = {
+      "not_found"            => "The requested record was not found",
+      "not_authorized"       => "This connection is not authorized for the request",
+      "idempotency_conflict" => "This idempotency key was already used with different arguments",
+      "query_timeout"        => "The query exceeded the time limit; narrow the query and try again",
+      "invalid_argument"     => "The request did not meet the tool's argument requirements",
+      "internal_error"       => "The tool could not complete the request",
+    }.freeze
 
     def self.execute_with_logging(server_context:, arguments:, metadata: {})
       context = server_context.fetch(:admin_mcp)
@@ -23,6 +31,8 @@ module AdminMcp
                      end
         details = { error: error_code }
         details[:hint] = error.message if error.is_a?(SqlReader::InvalidQuery)
+        details[:message] = error.message if error.is_a?(ActionRegistry::MissingTargetType)
+        metadata[:validation_message] = details[:message] || details[:hint] || RUNTIME_MESSAGES.fetch(error_code)
         response = MCP::Tool::Response.new([{ type: "text", text: details.to_json }], error: true)
       end
 
@@ -35,9 +45,9 @@ module AdminMcp
       log_call_for(context:, tool_name: name_value, arguments:, duration_ms:, error_code:, metadata:)
     end
 
-    def self.log_call_for(context:, tool_name:, arguments:, duration_ms:, error_code:, metadata: {})
+    def self.log_call_for(context:, tool_name:, arguments:, duration_ms:, error_code:, metadata: {}, operation: nil)
       redacted = Redactor.redact_arguments(arguments).with_indifferent_access
-      operation = ActionBatch.canonical_request(arguments.deep_stringify_keys.except("intent", "sequence_id"))
+      operation = ActionBatch.canonical_request(operation || arguments.deep_stringify_keys.except("intent", "sequence_id"))
       fingerprint = OpenSSL::HMAC.hexdigest("SHA256", Rails.application.key_generator.generate_key("admin-mcp-argument-fingerprint"), operation.to_json)
       ToolCallLog.create!(
         connection: context.connection,

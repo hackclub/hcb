@@ -48,6 +48,8 @@ module AdminMcp
     end
 
     def same_operation?(first, second)
+      return false if first.tool_name == "json_rpc" && !(first.metadata["protocol_fingerprint"] && second.metadata["protocol_fingerprint"])
+
       fingerprint = first.metadata["arguments_fingerprint"]
       other = second.metadata["arguments_fingerprint"]
       return fingerprint == other if fingerprint || other

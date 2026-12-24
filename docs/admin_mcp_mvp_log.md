@@ -447,6 +447,23 @@ All three graders tested `f1e888ee1`, before 10A.
 - Reporting adds six curated views for recurring donations, Workspace, announcements, documents, memberships and invitations. Installation requires the same local PostgreSQL privileges as the existing boundary migration.
 - Approval actions cover atomic group replacement, bulk mapping and unmapping of canonical transactions, Wise settlement linking and USD edits, and audit task review and flagging. These additions do not close all dashboard-handler or member/reader parity gaps.
 
+### Iteration 11B — Independent jobs/logs report and follow-up
+
+The independent grader tested `b50ea6b9a` live with PostgreSQL. The Iteration 11 Reads and Actions reports had not arrived.
+
+| Area | Grade | Evidence and gaps on the graded commit |
+| --- | --- | --- |
+| W1, W2 | A | OAuth discovery, PKCE, refresh rotation and SSE/disconnect worked; only a signed-in admin could approve the action. |
+| L1 | B | Settings matched PostgreSQL (54 of 186 errors); some authenticated transport, resource and envelope failures were absent, and validation/runtime messages were not exported. |
+| L2 | B | Tool argument retries, redaction and chain thresholds worked; four different protocol errors collapsed to one abandoned attempt and three retries. |
+| L3, L4 | A | Intent, sequence and capability gaps persisted; the fresh agent used exported logs alone to propose structured validation hints. |
+| Job 1: Triage | B | Counts matched all 65 records, but many disbursements crowded out other categories and another connection's elevated batches did not lead the queue. |
+| Job 2: Money movement | B | Twenty disbursements needed one tool call and 102 SQL statements; four transfer details lacked context and ACH lacked counterparty history. Expanded events still cost 582 queries for 17 rows. |
+| Job 3: Investigation | B | Cardholder links and activity worked; inactive/canceled standalone cards disappeared from profiles, and event details only counted grants. |
+| Job 4: Reporting | B | All 23 baseline queries matched PostgreSQL; dynamic predicates saw only curated history and common analyst tables were absent. |
+
+11B records authenticated protocol rejections without persisting their payloads, fingerprints rejected operations separately, and exports safe validation hints. Triage prioritizes reviewable elevated/high approvals and operational blockers, then interleaves categories ranked by amount and age. Transfer details use scoped ledger/receipt links and permission-filtered activity and comments. Counterparty matches are same-organization, same-transfer-type recipient name matches, not identity verification; check deposits have no stored payer name and explicitly say why that history is unavailable. Profiles keep inactive and canceled standalone cards, and event details link recent visible cards and grants. Reporting adds curated expenses, fees, raw Stripe transaction metadata, pending canonical transactions, ledgers and mappings. Dynamic history still runs only on the curated projection; the notice now explicitly warns that zero matches do not establish that a change never occurred. Expanded-event query cost was not addressed in this pass.
+
 ## How to Run & Test
 
 From the repository root with the usual HCB local services and dependencies running:

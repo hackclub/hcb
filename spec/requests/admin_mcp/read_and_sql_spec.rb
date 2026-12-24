@@ -313,6 +313,17 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     expect(run_tool("list_records", record_type: "stripe_card", event_id: event.id).fetch("records").sole).to include("id" => card.id)
     expect(run_tool("get_record", record_type: "stripe_card", id: card.id)).to include("status" => "active")
     expect(run_tool("get_record", record_type: "event", id: event.id).fetch("event_groups")).to eq([{ "id" => group.id, "name" => group.name }])
+    %w[inactive canceled].each do |status|
+      card.update_columns(stripe_status: status)
+      expect(run_tool("get_record", record_type: "user", id: person.id).fetch("stripe_cards").sole).to include(
+        "id" => card.id, "status" => status, "url" => end_with(stripe_card_path(card))
+      )
+    end
+    grant = create(:card_grant, event:, sent_by: user)
+    expect(run_tool("get_record", record_type: "event", id: event.id)).to include(
+      "card_grants"  => [a_hash_including("id" => grant.id, "url" => be_present)],
+      "stripe_cards" => [a_hash_including("id" => card.id, "status" => "canceled")]
+    )
   end
 
   it "lists and reads invoices, applications, receipts, contracts, checks, and tax forms" do
@@ -434,6 +445,18 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
       "memo" => "Separate memo", "purpose" => "Supplies", "recipient_email" => "vendor@example.com",
       "_untrusted_content_fields" => include("recipient_email")
     )
+    other_paypal = PaypalTransfer.insert_all!([attributes.merge(recipient_name: "vendor")]).rows.sole.sole
+    expect(run_tool("get_record", record_type: "paypal_transfer", id: paypal_id)).to include(
+      "counterparty_history" => a_hash_including("records" => [a_hash_including("id" => other_paypal)]),
+      "requested_by" => a_hash_including("id" => user.id), "receipts" => [], "comments" => [],
+      "history" => a_hash_including("versions"), "event" => a_hash_including("recent_activity")
+    )
+    PaypalTransfer.find(other_paypal).delete
+    deposit_id = CheckDeposit.insert_all!([{ event_id: event.id, created_by_id: user.id, amount_cents: 425 }]).rows.sole.sole
+    expect(run_tool("get_record", record_type: "check_deposit", id: deposit_id)).to include(
+      "requested_by" => a_hash_including("id" => user.id), "receipts" => [], "comments" => [],
+      "counterparty_history" => a_hash_including("records" => [], "unavailable_reason" => include("No counterparty name"))
+    )
     wise_id = WiseTransfer.insert_all!([attributes.except(:memo).merge(ledger_id: event.ledger.id, recipient_country: "GB", currency: "GBP")]).rows.sole.sole
     wise = WiseTransfer.find(wise_id)
     paypal = PaypalTransfer.find(paypal_id)
@@ -481,6 +504,21 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     expect(queue.fetch("records").map { |entry| entry.values_at("record_type", "id") }).to eq(
       [["approval_batch", elevated.id], ["check_deposit", deposit], ["wise_transfer", wise]]
     )
+  end
+
+  it "prioritizes a reviewable urgent approval from another connection" do
+    organization = create(:event)
+    other_connection = AdminMcp::Connection.generate_for(user: create(:user, :make_admin), name: "Other agent").first
+    batch = AdminMcp::ActionBatch.request!(
+      connection: other_connection, actions: [{ action_name: "update_event_name", target_type: "event", target_id: organization.id,
+                                                parameters: { name: "Reviewed name" }
+}], reason: "Correct the organization name", idempotency_key: "rename"
+    )
+    batch.update!(risk_level: :high)
+    expect(run_tool("triage_queue", limit: 1).fetch("records").sole).to include("record_type" => "approval_batch", "id" => batch.id)
+
+    connection.update!(scoped_records: { event_ids: [organization.id] })
+    expect(run_tool("triage_queue", limit: 1).fetch("records")).to be_empty
   end
 
   it "includes application website, political, planning, affiliation, and referral answers" do
@@ -756,7 +794,8 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     %w[versions session_activity api_authorizations oauth_application_metadata checks ledger_items stripe_cards activities
        hcb_codes event_applications invoices contracts receipts tax_forms reimbursement_reports card_grants users
        wires wise_transfers paypal_transfers check_deposits sponsors recurring_donations g_suites announcements documents
-       organizer_positions organizer_position_invites].each do |table|
+       organizer_positions organizer_position_invites reimbursement_expenses fees raw_stripe_transactions canonical_pending_transactions
+       ledgers ledger_mappings].each do |table|
       result = run_tool("query_sql", sql: "SELECT * FROM #{table} WHERE id IN (7, 8)")
       expect(result.fetch("columns")).to include("id")
       expect(result.fetch("_projection_notice")).to include("curated columns")

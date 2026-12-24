@@ -173,6 +173,9 @@
       <li>
         <%= call.tool_name %> · <%= call.connection.name %> · <%= call.status %> ·
         <time datetime="<%= call.created_at.iso8601 %>"><%= time_ago_in_words(call.created_at) %> ago</time>
+        <% if call.error? %>
+          <p><%= call.error_code %><%= ": #{call.metadata["validation_message"]}" if call.metadata["validation_message"].present? %></p>
+        <% end %>
         <% if call.intent.present? %>
           <p>Agent intent (untrusted): <%= call.intent %></p>
         <% end %>

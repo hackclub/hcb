@@ -15,10 +15,13 @@ module AdminMcp
           recent = FrictionAnalyzer.recent(context.connection.tool_call_logs).to_a
           calls = recent.first(arguments.fetch(:limit, 50))
           {
-            calls: calls.map { |call| call.as_json(only: %i[id tool_name status error_code duration_ms created_at sequence_id intent arguments_redacted]) },
+            calls: calls.map do |call|
+              call.as_json(only: %i[id tool_name status error_code duration_ms created_at sequence_id intent arguments_redacted])
+                  .merge("validation_message" => call.metadata["validation_message"])
+            end,
             friction: FrictionAnalyzer.analyze(recent),
             capability_gaps: calls.filter_map { |call| FrictionAnalyzer.capability_gap(call) },
-            _untrusted_content_fields: FrictionAnalyzer::UNTRUSTED_FIELDS | ["sequence_id"],
+            _untrusted_content_fields: FrictionAnalyzer::UNTRUSTED_FIELDS | %w[sequence_id validation_message],
           }
         end
       end

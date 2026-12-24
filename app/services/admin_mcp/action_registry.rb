@@ -2,6 +2,8 @@
 
 module AdminMcp
   module ActionRegistry
+    class MissingTargetType < ArgumentError; end
+
     SPONSOR_FIELDS = %w[name contact_email address_line1 address_line2 address_city address_state address_postal_code address_country].freeze
     ADDITIONAL_DASHBOARD = {
       "freeze_organization"                => ["Event", :change_admin_settings?],
@@ -262,6 +264,7 @@ module AdminMcp
     def resolve_target(action_name, type, id)
       types = TARGETS.fetch(action_name)
       return if types.empty? && type.blank? && id.blank?
+      raise MissingTargetType, "Missing target_type for #{action_name}" if types.any? && type.blank?
 
       type = "Contract" if types.include?("Contract") && type.to_s.start_with?("Contract::")
       type = types.find { |name| [name, name.underscore.tr("/", "_")].include?(type) }

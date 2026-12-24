@@ -8,61 +8,69 @@ module AdminMcp
     QUERY_HINT = "Use one read-only SELECT over the tables and columns in list_sql_schema, with built-in reporting functions."
 
     TABLES = {
-      "events"                     => %w[id name slug description public_message aasm_state created_at updated_at activated_at is_public],
-      "ach_transfers"              => %w[id event_id amount aasm_state created_at approved_at],
-      "wires"                      => %w[id event_id amount_cents currency aasm_state created_at approved_at],
-      "wise_transfers"             => %w[id event_id amount_cents currency quoted_usd_amount_cents usd_amount_cents aasm_state created_at approved_at sent_at],
-      "paypal_transfers"           => %w[id event_id amount_cents aasm_state created_at approved_at],
-      "check_deposits"             => %w[id event_id amount_cents increase_status created_at updated_at],
-      "sponsors"                   => %w[id event_id name created_at updated_at],
-      "disbursements"              => %w[id event_id source_event_id amount aasm_state transfer_type created_at],
-      "canonical_transactions"     => %w[id hcb_code ledger_item_id memo amount_cents date created_at],
-      "canonical_event_mappings"   => %w[id event_id canonical_transaction_id],
-      "card_grants"                => %w[id event_id user_id stripe_card_id amount_cents status expiration_at purpose instructions
-                                         category_lock merchant_lock banned_categories banned_merchants keyword_lock one_time_use
-                                         pre_authorization_required created_at updated_at],
-      "reimbursement_reports"      => %w[id event_id user_id aasm_state currency created_at updated_at submitted_at reimbursed_at],
-      "donations"                  => %w[id event_id amount aasm_state anonymous created_at],
-      "recurring_donations"        => %w[id event_id amount anonymous stripe_status created_at updated_at canceled_at],
-      "g_suites"                   => %w[id event_id domain aasm_state max_accounts created_at updated_at deleted_at],
-      "announcements"              => %w[id event_id author_id title aasm_state published_at created_at updated_at deleted_at],
-      "documents"                  => %w[id event_id user_id name category aasm_state created_at updated_at archived_at deleted_at],
-      "organizer_positions"        => %w[id event_id user_id role created_at updated_at deleted_at],
-      "organizer_position_invites" => %w[id event_id user_id sender_id role accepted_at cancelled_at rejected_at created_at updated_at deleted_at],
-      "users"                      => %w[id access_level teenager cards_locked created_at updated_at],
-      "checks"                     => %w[id amount payment_for aasm_state send_date exported_at approved_at created_at updated_at],
-      "increase_checks"            => %w[id event_id amount payment_for aasm_state approved_at created_at updated_at],
-      "ledger_items"               => %w[id amount_cents status datetime pending_at settled_at receipt_count receipt_required
-                                         receipt_due_at marked_no_or_lost_receipt_at linked_object_type created_at updated_at],
-      "hcb_codes"                  => %w[id hcb_code event_id ledger_item_id receipt_due_at receipt_resolved_at created_at updated_at],
-      "stripe_cards"               => %w[id event_id stripe_cardholder_id stripe_status initially_activated spending_limit_amount
-                                         spending_limit_interval created_at updated_at],
-      "versions"                   => %w[id item_id item_type event whodunnit created_at changed_fields object_changes],
-      "activities"                 => %w[id event_id key owner_id owner_type trackable_id trackable_type created_at updated_at],
-      "event_applications"         => %w[id event_id user_id aasm_state name description funding_source teen_led website_url political_involvement
-                                         political_description previously_applied planning_duration referrer referral_code submitted_at approved_at created_at updated_at],
-      "tags"                       => %w[id event_id label emoji color sort_index created_at updated_at],
-      "hcb_codes_tags"             => %w[hcb_code_id tag_id created_at updated_at],
-      "ledger_items_tags"          => %w[ledger_item_id tag_id created_at updated_at],
-      "event_groups"               => %w[id name user_id created_at updated_at],
-      "event_group_memberships"    => %w[id event_group_id event_id created_at updated_at],
-      "event_affiliations"         => %w[id affiliable_type affiliable_id name created_at updated_at],
-      "referral_programs"          => %w[id name creator_id created_at updated_at],
-      "referral_attributions"      => %w[id referral_link_id referral_program_id user_id user_session_id created_at updated_at],
-      "invoices"                   => %w[id sponsor_id status subtotal total memo created_at updated_at],
-      "contracts"                  => %w[id contractable_id contractable_type type aasm_state signed_at void_at created_at updated_at],
-      "receipts"                   => %w[id user_id receiptable_id receiptable_type upload_method data_extracted created_at updated_at],
-      "tax_forms"                  => %w[id legal_entity_id aasm_state form_type entity_type source sent_at completed_at created_at updated_at],
-      "session_activity"           => %w[id user_id created_at updated_at expiration_at last_seen_at platform],
-      "api_authorizations"         => %w[id user_id application_id last_used_at created_at scopes],
-      "oauth_application_metadata" => %w[id name uid created_at],
+      "events"                         => %w[id name slug description public_message aasm_state created_at updated_at activated_at is_public],
+      "ach_transfers"                  => %w[id event_id amount aasm_state created_at approved_at],
+      "wires"                          => %w[id event_id amount_cents currency aasm_state created_at approved_at],
+      "wise_transfers"                 => %w[id event_id amount_cents currency quoted_usd_amount_cents usd_amount_cents aasm_state created_at approved_at sent_at],
+      "paypal_transfers"               => %w[id event_id amount_cents aasm_state created_at approved_at],
+      "check_deposits"                 => %w[id event_id amount_cents increase_status created_at updated_at],
+      "sponsors"                       => %w[id event_id name created_at updated_at],
+      "disbursements"                  => %w[id event_id source_event_id amount aasm_state transfer_type created_at],
+      "canonical_transactions"         => %w[id hcb_code ledger_item_id memo amount_cents date created_at],
+      "canonical_pending_transactions" => %w[id ledger_item_id hcb_code memo custom_memo amount_cents date fee_waived fronted
+                                             check_deposit_id increase_check_id paypal_transfer_id wire_id wise_transfer_id created_at updated_at],
+      "canonical_event_mappings"       => %w[id event_id canonical_transaction_id],
+      "raw_stripe_transactions"        => %w[id amount_cents date_posted created_at updated_at],
+      "card_grants"                    => %w[id event_id user_id stripe_card_id amount_cents status expiration_at purpose instructions
+                                             category_lock merchant_lock banned_categories banned_merchants keyword_lock one_time_use
+                                             pre_authorization_required created_at updated_at],
+      "reimbursement_reports"          => %w[id event_id user_id aasm_state currency created_at updated_at submitted_at reimbursed_at],
+      "reimbursement_expenses"         => %w[id reimbursement_report_id expense_number aasm_state amount_cents memo description transaction_category_slug
+                                             approved_at created_at updated_at deleted_at],
+      "fees"                           => %w[id event_id canonical_event_mapping_id amount_cents_as_decimal event_sponsorship_fee memo reason created_at updated_at],
+      "donations"                      => %w[id event_id amount aasm_state anonymous created_at],
+      "recurring_donations"            => %w[id event_id amount anonymous stripe_status created_at updated_at canceled_at],
+      "g_suites"                       => %w[id event_id domain aasm_state max_accounts created_at updated_at deleted_at],
+      "announcements"                  => %w[id event_id author_id title aasm_state published_at created_at updated_at deleted_at],
+      "documents"                      => %w[id event_id user_id name category aasm_state created_at updated_at archived_at deleted_at],
+      "organizer_positions"            => %w[id event_id user_id role created_at updated_at deleted_at],
+      "organizer_position_invites"     => %w[id event_id user_id sender_id role accepted_at cancelled_at rejected_at created_at updated_at deleted_at],
+      "users"                          => %w[id access_level teenager cards_locked created_at updated_at],
+      "checks"                         => %w[id amount payment_for aasm_state send_date exported_at approved_at created_at updated_at],
+      "increase_checks"                => %w[id event_id amount payment_for aasm_state approved_at created_at updated_at],
+      "ledger_items"                   => %w[id amount_cents status datetime pending_at settled_at receipt_count receipt_required
+                                             receipt_due_at marked_no_or_lost_receipt_at linked_object_type created_at updated_at],
+      "ledgers"                        => %w[id event_id card_grant_id primary created_at updated_at],
+      "ledger_mappings"                => %w[id ledger_id ledger_item_id on_primary_ledger pinned_at created_at updated_at],
+      "hcb_codes"                      => %w[id hcb_code event_id ledger_item_id receipt_due_at receipt_resolved_at created_at updated_at],
+      "stripe_cards"                   => %w[id event_id stripe_cardholder_id stripe_status initially_activated spending_limit_amount
+                                             spending_limit_interval created_at updated_at],
+      "versions"                       => %w[id item_id item_type event whodunnit created_at changed_fields object_changes],
+      "activities"                     => %w[id event_id key owner_id owner_type trackable_id trackable_type created_at updated_at],
+      "event_applications"             => %w[id event_id user_id aasm_state name description funding_source teen_led website_url political_involvement
+                                             political_description previously_applied planning_duration referrer referral_code submitted_at approved_at created_at updated_at],
+      "tags"                           => %w[id event_id label emoji color sort_index created_at updated_at],
+      "hcb_codes_tags"                 => %w[hcb_code_id tag_id created_at updated_at],
+      "ledger_items_tags"              => %w[ledger_item_id tag_id created_at updated_at],
+      "event_groups"                   => %w[id name user_id created_at updated_at],
+      "event_group_memberships"        => %w[id event_group_id event_id created_at updated_at],
+      "event_affiliations"             => %w[id affiliable_type affiliable_id name created_at updated_at],
+      "referral_programs"              => %w[id name creator_id created_at updated_at],
+      "referral_attributions"          => %w[id referral_link_id referral_program_id user_id user_session_id created_at updated_at],
+      "invoices"                       => %w[id sponsor_id status subtotal total memo created_at updated_at],
+      "contracts"                      => %w[id contractable_id contractable_type type aasm_state signed_at void_at created_at updated_at],
+      "receipts"                       => %w[id user_id receiptable_id receiptable_type upload_method data_extracted created_at updated_at],
+      "tax_forms"                      => %w[id legal_entity_id aasm_state form_type entity_type source sent_at completed_at created_at updated_at],
+      "session_activity"               => %w[id user_id created_at updated_at expiration_at last_seen_at platform],
+      "api_authorizations"             => %w[id user_id application_id last_used_at created_at scopes],
+      "oauth_application_metadata"     => %w[id name uid created_at],
     }.freeze
     METADATA_SOURCES = {
       "session_activity"           => "user_sessions",
       "api_authorizations"         => "api_tokens",
       "oauth_application_metadata" => "oauth_applications",
     }.freeze
-    UNTRUSTED_COLUMNS = %w[name description memo purpose instructions content public_message title reason slug label emoji color domain funding_source payment_for
+    UNTRUSTED_COLUMNS = %w[name description memo custom_memo purpose instructions content public_message title reason slug label emoji color domain funding_source payment_for
                            website_url political_description planning_duration referrer referral_code
                            category_lock merchant_lock banned_categories banned_merchants keyword_lock].freeze
     TABLE_FUNCTIONS = {
@@ -140,7 +148,7 @@ module AdminMcp
       parsed.walk! { |_parent, _field, node, _location| wildcard = true if node.is_a?(PgQuery::A_Star) }
       notices << "Wildcard selections return the curated columns listed in list_sql_schema, not every column in the underlying tables." if wildcard
       if tables.include?("versions")
-        notices << "versions.object_changes includes only two-value changes of supported types for: #{HISTORY_FIELDS.keys.join(', ')}. Other keys and values are omitted, including when inspecting keys dynamically."
+        notices << "versions.object_changes includes only two-value changes of supported types for: #{HISTORY_FIELDS.keys.join(', ')}. Other keys and values are omitted, including when inspecting keys dynamically. Missing keys or zero matches do not establish that those changes never occurred."
       end
       payload[:_projection_notice] = notices.join(" ") if notices.any?
       payload

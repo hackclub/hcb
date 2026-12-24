@@ -65,6 +65,36 @@ RSpec.describe "Admin MCP compatibility and learning", type: :request do
     expect(connection.tool_call_logs.order(:id).pluck(:error_code)).to eq(%w[invalid_argument invalid_argument method_not_found parse_error])
     expect(connection.tool_call_logs.pluck(:metadata).map { |entry| entry.fetch("validation_message") }).to include("Tool name must be a nonblank string", "Method not found", "Malformed JSON")
     expect(connection.tool_call_logs.as_json.to_json).not_to include("Never persist this")
+    expect(AdminMcp::FrictionAnalyzer.analyze(connection.tool_call_logs)).to include(retries: 0, abandoned_attempts: 4)
+  end
+
+  it "logs authenticated resource and transport rejections, including invalid batch members" do
+    %w[resources/read resources/subscribe].each { |method| mcp(rpc(method, { uri: "hcb://unknown" })) }
+    mcp(rpc("tools/list").merge(jsonrpc: "1.0"))
+    mcp(rpc("tools/list"), "Mcp-Protocol-Version" => "unknown")
+    mcp(rpc("tools/list"), "Accept" => "text/plain")
+    mcp(rpc("tools/list"), "Content-Type" => "text/plain")
+    mcp("x" * AdminMcpController::Transport::DEFAULT_MAX_REQUEST_BYTES)
+    mcp([])
+    mcp(Array.new(26) { rpc("tools/list") })
+    mcp({ jsonrpc: "2.0" })
+    mcp([5, rpc("tools/list")])
+
+    calls = tool("get_usage_logs").dig("structuredContent", "calls")
+    expect(calls.pluck("error_code")).to match_array(%w[
+                                                       invalid_argument invalid_argument invalid_request unsupported_protocol_version not_acceptable unsupported_media_type
+                                                       request_too_large invalid_request invalid_request invalid_request invalid_request
+                                                     ])
+    expect(calls.pluck("validation_message")).to all(be_present)
+  end
+
+  it "returns and exports a safe validation message for a missing action target type" do
+    result = tool("request_actions", actions: [{ action_name: "update_event_name", target_id: 1 }], reason: "Review", idempotency_key: "missing-target")
+    expect(JSON.parse(result.fetch("content").sole.fetch("text"))).to include("message" => "Missing target_type for update_event_name")
+    expect(tool("get_usage_logs").dig("structuredContent", "calls").sole).to include("validation_message" => "Missing target_type for update_event_name")
+    sign_in(user)
+    get admin_mcp_settings_path
+    expect(response.body).to include("Missing target_type for update_event_name")
   end
 
   it "does not confuse distinct malformed inputs with identical redacted arguments" do

@@ -121,7 +121,7 @@ class AdminMcpController < ActionController::API
   def dispatch_post(transport)
     limit = Transport::DEFAULT_MAX_REQUEST_BYTES
     raw = request.body.read(limit + 1).to_s
-    return rpc_error("Request body exceeds the size limit", status: 413) if raw.bytesize > limit
+    return rpc_error("Request body exceeds the size limit", status: 413, summary: Digest::SHA256.hexdigest(raw)) if raw.bytesize > limit
 
     message = parse_message(raw)
     unless message.is_a?(Array)
@@ -133,7 +133,7 @@ class AdminMcpController < ActionController::API
     if MCP::Configuration.modern_protocol_version?(request.get_header("HTTP_MCP_PROTOCOL_VERSION"))
       return write_transport_response(dispatch_rpc(transport, raw, message))
     end
-    return rpc_error("Batch must contain between 1 and #{MAX_BATCH_ITEMS} messages", status: 400) unless message.size.between?(1, MAX_BATCH_ITEMS)
+    return rpc_error("Batch must contain between 1 and #{MAX_BATCH_ITEMS} messages", status: 400, summary: message.size) unless message.size.between?(1, MAX_BATCH_ITEMS)
 
     replies = message.filter_map do |entry|
       status, headers, body = dispatch_rpc(transport, entry.to_json, entry)
@@ -147,29 +147,59 @@ class AdminMcpController < ActionController::API
 
   def dispatch_rpc(transport, raw, message)
     reply = transport.handle_request(rack_request(raw))
-    return reply unless reply[1]["content-type"]&.start_with?("application/json")
-
-    payload = JSON.parse(reply[2].join)
+    status, headers, body = reply
+    payload = JSON.parse(body.join) if headers["content-type"]&.start_with?("application/json")
     error = payload["error"] if payload.is_a?(Hash)
-    descriptor = rpc_failure(error, message) if error.is_a?(Hash)
+    descriptor = rpc_failure(status, error, message)
     if descriptor
-      code, description = descriptor
-      AdminMcp::BaseTool.log_call_for(context: AdminMcp::Context.new(connection: @connection), tool_name: "json_rpc",
-                                      arguments: {}, duration_ms: nil, error_code: code, metadata: { validation_message: description })
+      summary = if message.is_a?(Hash)
+                  message.except("id")
+                else
+                  message.nil? ? Digest::SHA256.hexdigest(raw) : message
+                end
+      log_rpc_failure(*descriptor, summary:)
     end
     reply
   end
 
-  def rpc_failure(error, message)
-    case error["code"]
+  def rpc_failure(status, error, message)
+    case status
+    when 406 then return ["not_acceptable", "Accept must allow application/json and text/event-stream"]
+    when 415 then return ["unsupported_media_type", "Content-Type must be application/json"]
+    end
+    if status == 400 && error&.fetch("message", "")&.include?("Unsupported protocol version")
+      return ["unsupported_protocol_version", "Unsupported MCP-Protocol-Version header"]
+    end
+
+    case error&.fetch("code", nil)
     when -32_700 then ["parse_error", "Malformed JSON"]
     when -32_601 then ["method_not_found", "Method not found"]
-    when -32_602, -32_600
-      return unless message.is_a?(Hash) && message["method"] == "tools/call"
-
-      name = message["params"]["name"] if message["params"].is_a?(Hash)
-      ["invalid_argument", "Tool name must be a nonblank string"] unless name.is_a?(String) && name.present?
+    when -32_600 then ["invalid_request", "Invalid JSON-RPC 2.0 request"]
+    when -32_602
+      method = message["method"] if message.is_a?(Hash)
+      if method == "tools/call"
+        name = message["params"]["name"] if message["params"].is_a?(Hash)
+        ["invalid_argument", "Tool name must be a nonblank string"] unless name.is_a?(String) && name.present?
+      elsif %w[resources/read resources/subscribe].include?(method)
+        ["invalid_argument", "Invalid or unavailable resource for #{method}"]
+      end
+    else
+      if status == 202 && (!message.is_a?(Hash) || !message["method"].is_a?(String) || message["method"].blank?)
+        ["invalid_request", "JSON-RPC method must be a nonblank string"]
+      elsif status >= 400
+        ["invalid_request", "MCP transport rejected the request"]
+      end
     end
+  end
+
+  def log_rpc_failure(code, description, summary:)
+    operation = {
+      "error_code" => code, "message" => description, "request" => summary,
+      "headers" => request.env.slice("HTTP_MCP_PROTOCOL_VERSION", "HTTP_ACCEPT", "CONTENT_TYPE"),
+    }
+    AdminMcp::BaseTool.log_call_for(context: AdminMcp::Context.new(connection: @connection), tool_name: "json_rpc",
+                                    arguments: {}, duration_ms: nil, error_code: code,
+                                    metadata: { validation_message: description, protocol_fingerprint: true }, operation:)
   end
 
   def parse_message(raw)
@@ -189,7 +219,8 @@ class AdminMcpController < ActionController::API
     Rack::Request.new(request.env.merge("rack.input" => StringIO.new(raw), "CONTENT_LENGTH" => raw.bytesize.to_s))
   end
 
-  def rpc_error(message, status:)
+  def rpc_error(message, status:, summary:)
+    log_rpc_failure(status == 413 ? "request_too_large" : "invalid_request", message, summary:)
     payload = { jsonrpc: "2.0", id: nil, error: { code: -32600, message: } }
     write_transport_response([status, { "content-type" => "application/json" }, [payload.to_json]])
   end

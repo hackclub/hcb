@@ -10,6 +10,7 @@ module AdminMcp
       creator requested_by fulfilled_by processor recipient sender reviewer author collected_by approval_attempts
       ledger_item pending_transfers history receipts paper_check display_name donor_name sponsor_name agreement_name
       manually_marked_as_paid_by last_frozen_by locked_by transfer_sides payout_timeline pending_reimbursements cardholder card_grant recent_activities
+      counterparty_history card_grants stripe_cards
     ].freeze
     DisbursementExpansion = Struct.new(:histories, :event_summaries, :recent_transactions, keyword_init: true)
 
@@ -96,6 +97,7 @@ module AdminMcp
           status_description: (record.status_text_long unless record.status == :scheduled && record.scheduled_on.nil?),
           processor: visible_summary(record.processor, context:),
           approval_attempts: approval_attempts(record, context:),
+          counterparty_history: counterparty_history(record, context:),
           comments: serialize_comments(Comment.where(commentable: [record, item, code].compact), context:),
           tags: tags(item || code, context:)
         )
@@ -158,39 +160,36 @@ module AdminMcp
           tags: tags(record, context:), receipts: record.receipts.filter_map { |receipt| visible_summary(receipt, context:) },
           receipt_required: record.receipt_required?, receipt_count: record.receipt_count,
         }
-      when Wire, WiseTransfer, PaypalTransfer, CheckDeposit, StripeCard
-        fields = { event: visible_summary(record.event, context:), created_at: record.created_at }
+      when Wire, WiseTransfer, PaypalTransfer, CheckDeposit
+        fields = transfer_detail(record, context:)
         fields[:approved_at] = record.approved_at if record.respond_to?(:approved_at)
         case record
         when Wire
           if context.staff_read?
-            item, code = ledger_panel_sources(record.hcb_code, record.ledger_item, context:)
-            fields.merge!(transfer_history(record, item, code, context:), sender: visible_summary(record.user, context:),
-                          memo: record.memo, purpose: record.payment_for, recipient_email: record.recipient_email,
-                          recipient_country: record.recipient_country, tags: tags(item, context:),
-                          comments: comments(item || code, context:))
+            fields.merge!(sender: fields[:requested_by], memo: record.memo, purpose: record.payment_for,
+                          recipient_email: record.recipient_email, recipient_country: record.recipient_country)
           end
         when WiseTransfer
           fields[:usd_amount_cents] = record.usd_amount_cents
           if context.staff_read?
-            item = visible_ledger_item(record.ledger_item, context:)
-            fields.merge!(recipient_email: record.recipient_email, recipient_country: record.recipient_country,
-                          ledger_item: (ledger_summary(item, context:) if item))
+            fields.merge!(recipient_email: record.recipient_email, recipient_country: record.recipient_country)
           end
         when PaypalTransfer
           fields.merge!(memo: record.memo, purpose: record.payment_for, recipient_email: record.recipient_email) if context.staff_read?
-        when StripeCard
-          fields[:user_id] = record.stripe_cardholder.user_id
-          fields[:card_grant_id] = record.card_grant&.id
-          fields[:cardholder] = visible_summary(record.user, context:)
-          fields[:card_grant] = visible_summary(record.card_grant, context:)
-          if context.staff_read?
-            month = record.stripe_exp_month
-            year = record.stripe_exp_year
-            fields.merge!(exp_month: month, exp_year: year, expiry: (format("%02d/%d", month, year) if month && year),
-                          card_type: record.card_type, network: "Visa", spending_limit: { amount_cents: record.balance_available, currency: "USD" },
-                          lifetime_spend_cents: record.total_spent)
-          end
+        end
+        fields
+      when StripeCard
+        fields = { event: visible_summary(record.event, context:), created_at: record.created_at }
+        fields[:user_id] = record.stripe_cardholder.user_id
+        fields[:card_grant_id] = record.card_grant&.id
+        fields[:cardholder] = visible_summary(record.user, context:)
+        fields[:card_grant] = visible_summary(record.card_grant, context:)
+        if context.staff_read?
+          month = record.stripe_exp_month
+          year = record.stripe_exp_year
+          fields.merge!(exp_month: month, exp_year: year, expiry: (format("%02d/%d", month, year) if month && year),
+                        card_type: record.card_type, network: "Visa", spending_limit: { amount_cents: record.balance_available, currency: "USD" },
+                        lifetime_spend_cents: record.total_spent)
         end
         fields
       when Invoice, Event::Application, Receipt, Contract, Tax::Form
@@ -261,6 +260,26 @@ module AdminMcp
       "Waiting on #{parties.pending.map(&:role).to_sentence}"
     end
 
+    def transfer_detail(record, context:)
+      item, code = ledger_panel_sources(record.hcb_code, record.ledger_item, context:)
+      requester = record.is_a?(CheckDeposit) ? record.created_by : record.user
+      transfer_history(record, item, code, context:).merge(
+        event: event_activity(record.event, context:), created_at: record.created_at, requested_by: visible_summary(requester, context:),
+        comments: serialize_comments(Comment.where(commentable: [record, item, code].compact), context:),
+        tags: tags(item || code, context:), counterparty_history: counterparty_history(record, context:),
+        _hidden_fields: scope_markers(context, event: record.event, requested_by: requester)
+      )
+    end
+
+    def counterparty_history(record, context:)
+      name = record.try(:recipient_name).to_s.strip
+      return { records: [], unavailable_reason: "No counterparty name is recorded for this transfer" } if name.empty?
+
+      matches = record.class.where(event_id: record.event_id).where.not(id: record.id)
+                      .where("lower(btrim(recipient_name)) = lower(?)", name).order(created_at: :desc, id: :desc)
+      { records: matches.each.lazy.filter_map { |transfer| visible_summary(transfer, context:) }.first(10), matched_by: "recipient_name_and_event" }
+    end
+
     def transfer_history(record, item, code, context:)
       pending = item&.canonical_pending_transactions || code&.canonical_pending_transactions
       ledger_panel(record.hcb_code, item, code, context:).merge(
@@ -282,7 +301,7 @@ module AdminMcp
     end
 
     def visible_ledger_item(item, context:)
-      item if item && context.authz.allowed_to?(:show?, item)
+      item if item && Records.readable?(item, context:)
     end
 
     def ledger_panel(hcb_code, item, code, context:)
@@ -308,10 +327,11 @@ module AdminMcp
       pending_disbursements = Disbursement.pending.or(Disbursement.reviewing)
       pending_disbursements = pending_disbursements.where(event:).or(pending_disbursements.where(source_event: event))
       pending_reimbursements = visible_records(event.reimbursement_reports.pending, context:)
+      grants = visible_records(event.card_grants.order(created_at: :desc, id: :desc), context:)
       financial_counts = {
         pending_transfer_count: visible_records(event.ach_transfers.pending, context:).size + visible_records(pending_disbursements, context:).size,
         pending_reimbursement_count: pending_reimbursements.size,
-        card_grants_count: visible_records(event.card_grants, context:).size,
+        card_grants_count: grants.size,
       }
       organizers = if context.authz.allowed_to?(:view_as_team?, event)
                      event.organizer_positions.includes(:user).filter_map do |position|
@@ -332,6 +352,8 @@ module AdminMcp
                {}
              end
       financial_counts.merge(
+        card_grants: grants.first(10).map { |grant| serialize_summary(grant, context:) },
+        stripe_cards: event.stripe_cards.order(created_at: :desc, id: :desc).each.lazy.filter_map { |card| visible_summary(card, context:) }.first(10),
         event_groups: (Event::Group.joins(:memberships).where(event_group_memberships: { event_id: event.id }).order(:id).map { |group| { id: group.id, name: group.name } } if context.authz.allowed_to?(:view_as_team?, event)),
         affiliations: (event.affiliations.map(&:to_s) if context.authz.allowed_to?(:view_as_team?, event)),
         organizers:, recent_transactions: activity.first(10).map { |record| serialize_summary(record, context:) },
@@ -353,7 +375,7 @@ module AdminMcp
         organizations: user.organizer_positions.includes(:event).filter_map do |position|
           visible_summary(position.event, context:)&.merge(role: position.role)
         end,
-        stripe_cards: user.stripe_cards.active.includes(:card_grant).filter_map do |card|
+        stripe_cards: user.stripe_cards.includes(:card_grant).order(created_at: :desc, id: :desc).filter_map do |card|
           visible_summary(card, context:) unless card.card_grant
         end,
         event_applications: user.applications.filter_map { |application| visible_summary(application, context:) },
