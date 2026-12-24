@@ -5,6 +5,20 @@ require "rails_helper"
 RSpec.describe Tax::FormsController do
   include SessionSupport
 
+  describe "download" do
+    it "is unavailable, without contacting TaxBandits" do
+      user = create(:user)
+      create_session(user, verified: true)
+      form = create(:tax_form, :completed, legal_entity: user.personal_legal_entity)
+      expect(TaxbanditsService).not_to receive(:get_submission)
+
+      get :download, params: { id: form.hashid }
+
+      expect(response).to redirect_to(legal_entity_path(form.legal_entity))
+      expect(flash[:error]).to include("temporarily unavailable")
+    end
+  end
+
   describe "create" do
     def authorized_legal_entity(sudo_mode: false)
       user = create(:user)
