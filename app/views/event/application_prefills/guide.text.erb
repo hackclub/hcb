@@ -1,6 +1,10 @@
 # Help someone apply for HCB fiscal sponsorship
 
-Use the applicant’s project materials and prior messages first. This flow is for applicants over 18. If important facts are missing, ask a few focused questions together and wait for answers. Never guess partners, finances, or results. Leave unknown fields for the applicant to complete on HCB.
+Prefill the whole application using the applicant’s project materials and prior messages. This flow is only for applicants over 18. If their age group is unknown, ask whether they’re over 18. If the applicant is 18 or under, direct them to <%= new_application_url %> to apply manually and stop. If important facts are missing, ask a few focused questions together and wait for answers. Never guess partners, finances, or results. Leave unknown fields for the applicant to complete on HCB.
+
+## Gather the application answers
+
+Confirm the project name and website, political activity, whether the applicant has applied to HCB before, how long the team has been planning, team size, annual budget, committed funding and its sources. Include every confirmed answer in the link.
 
 ## Write the project description
 
@@ -22,9 +26,6 @@ Use <%= prefill_applications_url %> followed by # and URL-encoded key=value pair
 - website_url — public https:// website or repository, if available
 - political_description — describe any political activity, including protests, lobbying, or political education, if applicable
 - previously_applied — true or false if the applicant has confirmed whether they’ve applied to HCB before
-
-For applicants over 18, also include these when known.
-
 - planning_duration — time spent planning, e.g. 6 months
 - team_size — positive whole number
 - annual_budget — annual budget in USD as a plain number, e.g. 75000
@@ -32,6 +33,6 @@ For applicants over 18, also include these when known.
 - funding_source — where committed funding comes from, if above zero
 
 This sample link uses a shortened description. Replace the example values and use the full description.
-<%= prefill_applications_url %>#teen_led=false&name=Community+Science&description=We+run+free+science+workshops+for+local+students.&website_url=https%3A%2F%2Fexample.org
+<%= prefill_applications_url %>#teen_led=false&name=Community+Science&description=We+run+free+science+workshops+for+local+students.&website_url=https%3A%2F%2Fexample.org&previously_applied=false&planning_duration=6+months&team_size=6&annual_budget=75000&committed_amount=15000&funding_source=River+Fund
 
 Anyone with the link can read its contents. Only include project details the applicant is comfortable sharing. Never ask for or include personal contact details, addresses, birthdays, credentials, or payment information. Do not open the link, shorten it, sign in, or submit anything. Tell the applicant what remains to fill in and let them review, edit, and submit on HCB.

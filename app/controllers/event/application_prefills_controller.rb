@@ -8,9 +8,9 @@ class Event
 
     layout "apply"
 
-    PROJECT_FIELDS = %i[name description website_url political_description previously_applied].freeze
-    ADULT_FIELDS = %i[planning_duration team_size annual_budget committed_amount funding_source].freeze
-    FIELDS = [:draft, :teen_led, *PROJECT_FIELDS, *ADULT_FIELDS].freeze
+    PROJECT_FIELDS = %i[name description website_url political_description previously_applied
+                        planning_duration team_size annual_budget committed_amount funding_source].freeze
+    FIELDS = [:draft, :teen_led, *PROJECT_FIELDS].freeze
 
     def guide
       response.delete_header("X-Robots-Tag")
@@ -32,7 +32,6 @@ class Event
 
     def create
       load_project
-      raise ActionController::BadRequest if @application.new_record? && @application.teen_led.nil?
 
       @application.ai_assisted = true
       @application.save!
@@ -43,23 +42,22 @@ class Event
 
     def load_project
       fields = params.expect(application_prefill: FIELDS)
-      raise ActionController::BadRequest unless fields[:draft].present? || fields[:teen_led] == "false"
+      raise ActionController::BadRequest if fields.fetch(:teen_led, "false") != "false"
 
       if fields[:draft].present?
         # Anonymous previews must never load data from a saved application.
         raise ActiveRecord::RecordNotFound unless signed_in?
 
-        @application = current_user.applications.not_archived.draft.find_by_hashid!(fields[:draft])
+        @application = current_user.applications.not_archived.draft.where(teen_led: false).find_by_hashid!(fields[:draft])
         authorize! @application, to: :update?
       else
-        age_group = params[:change_age] || fields[:teen_led]
-        @application = Event::Application.new(user: current_user, teen_led: age_group.in?(%w[true false]) ? age_group : nil)
+        raise ActionController::BadRequest unless fields[:teen_led] == "false"
+
+        @application = Event::Application.new(user: current_user, teen_led: false)
         signed_in? ? authorize!(@application, to: :create?) : skip_verify_authorized!
       end
 
-      attributes = fields.slice(*PROJECT_FIELDS)
-      attributes.merge!(fields.slice(*ADULT_FIELDS)) unless @application.teen_led?
-      @application.assign_attributes(attributes)
+      @application.assign_attributes(fields.slice(*PROJECT_FIELDS))
       @application.funding_source = nil unless @application.committed_amount&.positive?
     end
 

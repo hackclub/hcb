@@ -1,61 +1,38 @@
-<% needs_age_group = @application.new_record? && @application.teen_led.nil? %>
-<% heading = needs_age_group ? "Confirm your age group" : "Review your project" %>
-<% title heading %>
+<% title "Review your application" %>
 <% content_for :application_step, "Your project" %>
 <% content_for :info_pane do %>
   <div class="app-begin__pitch">
-    <h1 class="m-0 p-0 border-0 text-balance"><%= heading %>.</h1>
+    <h1 class="m-0 p-0 border-0 text-balance">Review your application.</h1>
     <p class="mt-3 mb-0 text-slate dark:text-smoke">
-      <% if needs_age_group %>
-        Choose your age group so we can show the right questions for your project.
-      <% elsif @sign_in_url %>
-        Edit your agent’s answers, then sign in to save your draft.
+      <% if @sign_in_url %>
+        Edit your agent’s answers, then sign in to save and add your personal details.
       <% elsif @application.name_in_database.present? %>
         Check your agent’s answers before updating your draft for <%= @application.name_in_database %>.
       <% else %>
-        Check the answers from your agent. Nothing is saved until you continue.
+        Check your agent’s answers. Nothing is saved until you continue.
       <% end %>
     </p>
   </div>
 <% end %>
 
-<% if needs_age_group %>
-  <%= form_with model: @application, scope: :application_prefill, url: preview_prefill_applications_path, class: "flex flex-col card", data: { turbo: false } do |form| %>
-    <% (Event::ApplicationPrefillsController::PROJECT_FIELDS + Event::ApplicationPrefillsController::ADULT_FIELDS).each do |field| %>
-      <%= form.hidden_field field %>
-    <% end %>
-    <%= render "event/applications/teen_led_field", form:, initial_teen_led: "" %>
-    <%= form.submit "Review answers", class: "btn bg-blue mt-4" %>
-  <% end %>
-<% else %>
-  <%= form_with model: @application, scope: :application_prefill, url: save_prefill_applications_path, method: :post,
-                id: "review-project", data: { turbo: false, sign_in_url: @sign_in_url, resume: @resume }, authenticity_token: form_authenticity_token do |form| %>
-    <% if @application.persisted? %>
-      <%= form.hidden_field :draft, value: @application.to_param %>
-    <% else %>
-      <%= form.hidden_field :teen_led %>
-      <%# Make Save the default action when pressing Enter. %>
-      <button type="submit" hidden>Save and continue</button>
-      <div class="flex items-center justify-between mb-4">
-        <span><%= @application.teen_led? ? "18 or under" : "Over 18" %></span>
-        <%= form.button "Change age group", type: "submit", class: "btn", name: "change_age", value: (!@application.teen_led?).to_s, formaction: preview_prefill_applications_path, formnovalidate: true %>
-      </div>
-    <% end %>
-    <%= render "event/applications/project_info_card", form:, application: @application, show_prompt: false %>
-  <% end %>
+<%= form_with model: @application, scope: :application_prefill, url: save_prefill_applications_path, method: :post,
+              id: "review-project", data: { turbo: false, sign_in_url: @sign_in_url, resume: @resume }, authenticity_token: form_authenticity_token do |form| %>
+  <%= form.hidden_field :draft, value: @application.to_param if @application.persisted? %>
+  <%= form.hidden_field :teen_led %>
+  <%= render "event/applications/project_info_card", form:, application: @application %>
+<% end %>
 
-  <% content_for :footer do %>
-    <div class="flex justify-between items-center w-full">
-      <%= link_to "Cancel", @application.persisted? ? project_info_application_path(@application) : new_application_path, class: "btn" %>
-      <% if @sign_in_url.present? %>
-        <button class="btn bg-blue" form="review-project" formnovalidate>Sign in to save</button>
-      <% else %>
-        <button class="btn bg-blue" form="review-project">Save and continue</button>
-      <% end %>
-    </div>
-  <% end %>
-  <% if @sign_in_url %>
-    <p id="storage-error" role="alert" class="text-primary" hidden>Allow browser storage to keep your edits through sign-in, then try again.</p>
-    <%= javascript_include_tag "application_prefill_review", defer: true %>
-  <% end %>
+<% content_for :footer do %>
+  <div class="flex justify-between items-center w-full">
+    <%= link_to "Cancel", @application.persisted? ? project_info_application_path(@application) : new_application_path, class: "btn" %>
+    <% if @sign_in_url.present? %>
+      <button class="btn bg-blue" form="review-project" formnovalidate>Sign in to save</button>
+    <% else %>
+      <button class="btn bg-blue" form="review-project">Save and continue</button>
+    <% end %>
+  </div>
+<% end %>
+<% if @sign_in_url %>
+  <p id="storage-error" role="alert" class="text-primary" hidden>Allow browser storage to keep your edits through sign-in, then try again.</p>
+  <%= javascript_include_tag "application_prefill_review", defer: true %>
 <% end %>

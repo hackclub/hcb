@@ -2,8 +2,6 @@
 const reviewForm = document.getElementById('review-project')
 
 reviewForm.addEventListener('submit', event => {
-  if (event.submitter?.name === 'change_age') return
-
   event.preventDefault()
   const fields = new URLSearchParams()
   for (const [name, value] of new FormData(reviewForm)) {

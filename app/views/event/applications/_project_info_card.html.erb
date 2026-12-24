@@ -1,4 +1,4 @@
-<%# locals: (form:, application:, show_prompt: true, initial_has_website: application.website_url.present?.to_s, initial_has_political: application.political_description.present?.to_s, initial_committed_funding: !application.teen_led? && application.committed_amount.to_f.positive?) %>
+<%# locals: (form:, application:, initial_has_website: application.website_url.present?.to_s, initial_has_political: application.political_description.present?.to_s, initial_committed_funding: !application.teen_led? && application.committed_amount.to_f.positive?) %>
 <%# herb:slots client %>
 <%# herb:state (selected_has_website: initial_has_website, selected_has_political: initial_has_political, committed_funding: initial_committed_funding, word_count_hint: "") %>
 
@@ -28,12 +28,9 @@
     </p>
     <%# Adult-run projects need at least 50 words, which the controller counts. %>
     <%= form.text_area :description, class: "w-full max-w-full", required: true, data: application.teen_led? ? {} : { application_project_info_target: "description", action: "application-project-info#count" } %>
-    <div class="flex flex-wrap items-center gap-x-2 mt-1 text-sm">
-      <% unless application.teen_led? %>
-        <p class="muted m-0"><%= word_count_hint %></p>
-      <% end %>
-      <%= render("event/applications/agent_prompt", application:) if show_prompt && !application.teen_led? %>
-    </div>
+    <% unless application.teen_led? %>
+      <p class="text-sm muted mt-1 mb-2"><%= word_count_hint %></p>
+    <% end %>
   </div>
 
   <div class="field">

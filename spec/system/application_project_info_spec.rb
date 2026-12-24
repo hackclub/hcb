@@ -31,10 +31,11 @@ RSpec.describe "Application project info page", type: :system do
 
     it "offers the same prompt to copy or open in an assistant without sharing application answers" do
       execute_script("navigator.clipboard.writeText = async text => { window.copiedPrompt = text }")
-      click_button "Draft with AI"
+      expect(page).to have_no_css("form .application-prompt__toggle")
+      click_button "Apply with AI"
 
       prompt = find("textarea[aria-label='Application prompt']").value
-      expect(prompt).to include(apply_llms_path, "draft=#{application.to_param}", "over 18", "150–250 words")
+      expect(prompt).to include(apply_llms_path, "#teen_led=false&draft=#{application.to_param}", "over 18", "150–250 words")
       expect(prompt).not_to include(application.name)
       expect(prompt).not_to include(application.description)
 
@@ -48,8 +49,8 @@ RSpec.describe "Application project info page", type: :system do
       expect(evaluate_script("window.copiedPrompt")).to eq(prompt)
 
       page.driver.browser.keyboard.type(:Escape)
-      expect(page).to have_no_css("[role='dialog'][aria-label='Draft with AI']")
-      expect(page).to have_css("button[aria-expanded='false']:focus", text: "Draft with AI")
+      expect(page).to have_no_css("[role='dialog'][aria-label='Apply with AI']")
+      expect(page).to have_css("button[aria-expanded='false']:focus", text: "Apply with AI")
       expect(description_field.value).to eq(application.description)
       expect(page).to have_text("48 more words required")
     end
@@ -89,7 +90,7 @@ RSpec.describe "Application project info page", type: :system do
     before { visit project_info_application_path(application) }
 
     it "does not offer the AI prompt" do
-      expect(page).to have_no_button("Draft with AI")
+      expect(page).to have_no_button("Apply with AI")
     end
 
     it "doesn't count the description's words" do

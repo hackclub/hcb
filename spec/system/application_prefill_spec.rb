@@ -9,7 +9,7 @@ RSpec.describe "Continuing an application from an agent link", type: :system do
 
   def open_link(**fields)
     visit "#{prefill_applications_path}##{URI.encode_www_form(fields)}"
-    expect(page).to have_text("Review your project.")
+    expect(page).to have_text("Review your application.")
     expect(URI(page.current_url).fragment).to be_nil
   end
 
@@ -21,20 +21,28 @@ RSpec.describe "Continuing an application from an agent link", type: :system do
       })
     JS
     visit new_application_path
-    expect(page).to have_no_button("Draft with AI")
+    expect(page).to have_no_button("Apply with AI")
 
-    visit "#{prefill_applications_path}#teen_led=false&name=Community+Science&description=Free+workshops&political_description=Lobbying"
+    choose "Over 18", allow_label_click: true
+    click_button "Apply with AI"
+    prompt = find("textarea[aria-label='Application prompt']").value
+    expect(prompt).to include("#{prefill_applications_path}#teen_led=false", "team size", "annual budget", "committed funds")
+    expect(prompt).not_to include("draft=")
+
+    open_link(teen_led: false, name: "Community Science", description: "Free workshops", political_description: "Lobbying",
+              planning_duration: "4 months", team_size: 5, annual_budget: "65000", committed_amount: "4500", funding_source: "Community Fund")
+    expect(page).to have_no_button("Change age group")
     expect(page).to have_field("Project name", with: "Community Science")
     expect(page).to have_field("Describe your mission's charitable purpose", with: "Free workshops")
     expect(page).to have_no_field("Email address")
-    expect(page.current_url).not_to include("Robots")
+    expect(page.current_url).not_to include("Community")
     expect(User.find_by(email: "applicant@example.org")).to be_nil
     fill_in "Project name", with: "Robotics Club"
     select "No", from: "Is your project involved with political activity?"
     select "Yes", from: "Have you applied for fiscal sponsorship with HCB in the past?"
     click_button "Sign in to save"
     expect(page).to have_field("Email address")
-    expect(find("input[name='login[return_to]']", visible: :hidden).value).not_to include("Robots")
+    expect(find("input[name='login[return_to]']", visible: :hidden).value).not_to include("Robotics")
     fill_in "Email address", with: "applicant@example.org"
     click_button "Continue"
     expect(page).to have_field("login_code")
@@ -45,12 +53,14 @@ RSpec.describe "Continuing an application from an agent link", type: :system do
     expect(page).to have_text("Tell us about yourself.")
     expect(evaluate_script("Object.keys(sessionStorage).filter(key => key.startsWith('hcb-application:'))")).to be_empty
     expect(applicant.applications.reload.sole).to have_attributes(name: "Robotics Club", teen_led: false, aasm_state: "draft",
-                                                                  description: "Free workshops", political_description: nil, previously_applied: true, ai_assisted: true)
+                                                                  description: "Free workshops", political_description: nil, previously_applied: true, ai_assisted: true,
+                                                                  planning_duration: "4 months", team_size: 5, annual_budget_cents: 65000_00,
+                                                                  committed_amount_cents: 4500_00, funding_source: "Community Fund")
   end
 
   it "rejects links that are not for adult applicants" do
     visit "#{prefill_applications_path}#teen_led=true&name=Robotics"
-    expect(page).to have_text("ActionController::BadRequest")
+    expect(page).to have_text("We couldn’t open your application")
   end
 
   it "previews the agent's edits without saving them and continues the same draft" do

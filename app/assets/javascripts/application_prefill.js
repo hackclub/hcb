@@ -30,7 +30,8 @@ function openApplicationPrefill() {
       input.value = value
       input.disabled = false
     }
-    if (!project.size) return false
+    const age = project.get('teen_led')
+    if (age !== 'false' && !(age === null && project.has('draft'))) return false
 
     // Existing drafts require the owner to sign in before HCB can load them.
     // New applications can be reviewed anonymously and only ask for sign-in

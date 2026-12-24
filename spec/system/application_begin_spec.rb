@@ -11,10 +11,12 @@ RSpec.describe "Application start page", type: :system do
     expect(page).to have_no_css(".app-begin__hint")
 
     choose "Over 18", allow_label_click: true
+    expect(page).to have_button("Apply with AI")
     expect(page).to have_text("Most teams get set up in 2–5 business days.")
     choose "18 or under", allow_label_click: true
     expect(page).to have_text("Teen-led projects have no minimum budget")
     expect(page).to have_no_text("Most teams get set up")
+    expect(page).to have_no_button("Apply with AI")
 
     click_button "Start application"
     return_to = start_applications_path(teen_led: "true", referral_code: "arts&tech")

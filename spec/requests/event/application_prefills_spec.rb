@@ -38,14 +38,16 @@ RSpec.describe "Application prefills", type: :request do
       allow_any_instance_of(ApplicationController).to receive(:find_current_session).and_return(session)
     end
 
-    it "only loads the applicant’s own active drafts" do
-      other = create(:event_application)
-      archived = create(:event_application, user:, archived_at: Time.current)
-      submitted = create(:event_application, user:, aasm_state: "submitted")
+    it "only loads the applicant’s own active adult drafts" do
+      other = create(:event_application, teen_led: false)
+      archived = create(:event_application, user:, teen_led: false, archived_at: Time.current)
+      submitted = create(:event_application, user:, teen_led: false, aasm_state: "submitted")
+      teen = create(:event_application, user:, teen_led: true)
+      unconfirmed = create(:event_application, user:, teen_led: nil)
 
-      [other, archived, submitted].each do |application|
+      [other, archived, submitted, teen, unconfirmed].each do |application|
         [preview_prefill_applications_path, save_prefill_applications_path].each do |path|
-          post path, params: { application_prefill: { draft: application.to_param, name: "Changed" } }
+          post path, params: { application_prefill: { draft: application.to_param, teen_led: "false", name: "Changed" } }
           expect(response).to have_http_status(:not_found)
           expect(application.reload.name).not_to eq("Changed")
         end
@@ -59,9 +61,12 @@ RSpec.describe "Application prefills", type: :request do
     end
 
     it "rejects teen-led prefill links" do
-      post preview_prefill_applications_path, params: { application_prefill: { name: "Robotics", teen_led: "true" } }
-
-      expect(response).to have_http_status(:bad_request)
+      [preview_prefill_applications_path, save_prefill_applications_path].each do |path|
+        ["true", nil].each do |age|
+          post path, params: { application_prefill: { name: "Robotics", teen_led: age } }
+          expect(response).to have_http_status(:bad_request)
+        end
+      end
       expect(user.applications).to be_empty
     end
   end
