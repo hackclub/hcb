@@ -340,6 +340,7 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     expect(run_tool("get_record", record_type: "invoice", id: invoice.id)).to include(
       "item_description" => invoice.item_description, "due_date" => be_present, "_untrusted_content_fields" => include("item_description"),
       "sponsor_name" => invoice.sponsor.name, "status_label" => invoice.state_text, "hcb_code" => invoice.hcb_code,
+      "receipts" => [], "receipt_count" => 0,
       "ledger_item" => a_hash_including("id" => invoice.reload.ledger_item.id, "url" => "http://www.example.com#{ledger_item_path(invoice.ledger_item)}"),
       "_hidden_fields" => a_hash_including("sponsor_contact_email" => { "_hidden" => true, "reason" => "available_in_dashboard_only" }),
       "url" => "http://www.example.com#{invoice_path(invoice.slug)}"
@@ -422,9 +423,34 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     wire = create(:wire, :pending, event:)
     attributes = {
       event_id: event.id, user_id: user.id, recipient_name: "Vendor", recipient_email: "vendor@example.com",
-      amount_cents: 2000, payment_for: "Supplies", memo: "Supplies", aasm_state: "pending",
+      amount_cents: 2000, payment_for: "Supplies", memo: "Separate memo", aasm_state: "pending",
     }
     paypal_id = PaypalTransfer.insert_all!([attributes]).rows.sole.sole
+    expect(run_tool("get_record", record_type: "wire", id: wire.id)).to include(
+      "sender" => a_hash_including("id" => wire.user_id), "recipient_email" => wire.recipient_email, "recipient_country" => wire.recipient_country,
+      "purpose" => wire.payment_for, "tags" => [], "comments" => [], "history" => a_hash_including("versions")
+    )
+    expect(run_tool("get_record", record_type: "paypal_transfer", id: paypal_id)).to include(
+      "memo" => "Separate memo", "purpose" => "Supplies", "recipient_email" => "vendor@example.com",
+      "_untrusted_content_fields" => include("recipient_email")
+    )
+    wise_id = WiseTransfer.insert_all!([attributes.except(:memo).merge(ledger_id: event.ledger.id, recipient_country: "GB", currency: "GBP")]).rows.sole.sole
+    wise = WiseTransfer.find(wise_id)
+    paypal = PaypalTransfer.find(paypal_id)
+    [wise, paypal].each do |transfer|
+      transfer.create_canonical_pending_transaction!(event:, amount_cents: -2000, memo: "Vendor payment", date: Date.current)
+      ledger_item = transfer.reload.ledger_item
+      Ledger::Mapping.map_primary!(ledger: event.ledger, ledger_item:, mapped_by: user)
+      ledger_item.refresh!
+    end
+    expect(run_tool("get_record", record_type: "wise_transfer", id: wise_id)).to include(
+      "recipient_email" => wise.recipient_email, "recipient_country" => "GB",
+      "ledger_item" => a_hash_including("id" => wise.ledger_item.id, "url" => end_with(ledger_item_path(wise.ledger_item)))
+    )
+    expect(run_tool("get_record", record_type: "event", id: event.id).fetch("pending_transfers")).to include(
+      a_hash_including("linked_object_type" => "WiseTransfer", "id" => wise.ledger_item.id),
+      a_hash_including("linked_object_type" => "PaypalTransfer", "id" => paypal.ledger_item.id)
+    )
     item = create(:ledger_item)
     Ledger::Mapping.create!(ledger: event.ledger, ledger_item: item, on_primary_ledger: true)
     item.update_columns(receipt_required: true)
@@ -536,7 +562,9 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     expect(run_tool("get_record", record_type: "stripe_card", id: stripe_card.id)).to include(
       "user_id" => cardholder.user_id, "card_grant_id" => grant.id,
       "cardholder" => a_hash_including("url" => end_with(user_path(cardholder.user))),
-      "card_grant" => a_hash_including("url" => end_with(card_grant_path(grant)))
+      "card_grant" => a_hash_including("url" => end_with(card_grant_path(grant))),
+      "expiry" => "02/2030", "exp_month" => 2, "exp_year" => 2030, "network" => "Visa", "card_type" => stripe_card.card_type,
+      "lifetime_spend_cents" => 0, "spending_limit" => a_hash_including("currency" => "USD")
     )
     detail = run_tool("get_record", record_type: "card_grant", id: grant.id)
     expect(detail).to include("created_at" => be_present, "stripe_card" => a_hash_including("last4" => "9876", "exp_month" => 2, "exp_year" => 2030, "expiry" => "02/2030"))
@@ -727,9 +755,11 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
   it "queries the expanded metadata schema, supports IN, and labels aliased untrusted content" do
     %w[versions session_activity api_authorizations oauth_application_metadata checks ledger_items stripe_cards activities
        hcb_codes event_applications invoices contracts receipts tax_forms reimbursement_reports card_grants users
-       wires wise_transfers paypal_transfers check_deposits sponsors].each do |table|
+       wires wise_transfers paypal_transfers check_deposits sponsors recurring_donations g_suites announcements documents
+       organizer_positions organizer_position_invites].each do |table|
       result = run_tool("query_sql", sql: "SELECT * FROM #{table} WHERE id IN (7, 8)")
       expect(result.fetch("columns")).to include("id")
+      expect(result.fetch("_projection_notice")).to include("curated columns")
     end
     result = run_tool("query_sql", sql: "SELECT upper(name) AS label FROM events WHERE (id, id) IN ((7, 7), (8, 8))")
     expect(result.fetch("_untrusted_content_columns")).to eq(["label"])
@@ -743,6 +773,29 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     expect(join.fetch("_untrusted_content_columns")).to eq(["memo"])
     expect(run_tool("query_sql", sql: "SELECT cards_locked FROM users").fetch("_untrusted_content_columns")).to be_empty
     expect(run_tool("query_sql", sql: "SELECT changed_fields FROM versions").fetch("columns")).to eq(["changed_fields"])
+  end
+
+  it "reports qualified wildcards and dynamic history projection limits without treating counts as wildcards" do
+    expect(run_tool("query_sql", sql: "SELECT e.* FROM events e WHERE false").fetch("_projection_notice")).to include("curated columns")
+    expect(run_tool("query_sql", sql: "SELECT count(*) FROM events")).not_to have_key("_projection_notice")
+    result = run_tool("query_sql", sql: <<~SQL)
+      WITH requested(field) AS (VALUES ('updated_at'))
+      SELECT v.id FROM versions v CROSS JOIN requested WHERE v.object_changes ? requested.field
+    SQL
+    expect(result).to include("rows" => [], "_projection_notice" => include(AdminMcp::SqlReader::HISTORY_FIELDS.keys.join(", "), "dynamically"))
+    result = run_tool("query_sql", sql: <<~SQL)
+      SELECT field FROM versions v CROSS JOIN LATERAL jsonb_object_keys(v.object_changes) field WHERE field = 'updated_at'
+    SQL
+    expect(result).to include("rows" => [], "_projection_notice" => include("dynamically"))
+  end
+
+  it "normalizes curated composite targets and retains their untrusted label" do
+    qualified = run_tool("query_sql", sql: "SELECT e.name AS v FROM events e ORDER BY id LIMIT 3")
+    expect(run_tool("query_sql", sql: "SELECT (e).name AS v FROM events e ORDER BY id LIMIT 3")).to include(
+      "rows" => qualified.fetch("rows"), "columns" => ["v"], "_untrusted_content_columns" => ["v"]
+    )
+    expect(tool("query_sql", sql: "SELECT (e).unknown_column FROM events e")).to include("isError" => true)
+    expect(tool("query_sql", sql: "SELECT (e).name FROM events e(id, other_name)")).to include("isError" => true)
   end
 
   it "points blocked credential-table queries at the permitted metadata relations" do

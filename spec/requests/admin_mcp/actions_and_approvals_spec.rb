@@ -210,6 +210,61 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     expect(organization.organizer_positions.find_by!(user: owner)).to have_attributes(role: "manager", fiscal_sponsorship_contract_id: contract_id)
   end
 
+  it "replaces event groups, bulk maps and unmaps bookings, and marks audit tasks after approval" do
+    old = user.event_groups.create!(name: "Old cohort")
+    new_group = user.event_groups.create!(name: "New cohort")
+    old.memberships.create!(event:)
+    destination = create(:event)
+    transactions = create_list(:canonical_transaction, 2, event:)
+    audit_task = Admin::LedgerAudit::Task.create!(ledger_item: transactions.first.ledger_item)
+    sign_in(user)
+
+    approve_dashboard_action("replace_event_groups", event, event_group_ids: [new_group.id], new_event_group_name: "Another cohort") do |review|
+      expect(review.at_css("#action-0").text).to include("Group ids", new_group.id.to_s, "Another cohort")
+    end
+    expect(Event::GroupMembership.where(event:).map { |membership| membership.group.name }).to contain_exactly("New cohort", "Another cohort")
+    approve_dashboard_action("bulk_map_canonical_transactions", destination, transaction_ids: transactions.map(&:id))
+    expect(transactions.map { |transaction| transaction.reload.event }).to eq([destination, destination])
+    approve_dashboard_action("unmap_canonical_transaction", transactions.first)
+    expect(transactions.first.reload.event).to be_nil
+    approve_dashboard_action("flag_ledger_audit_task", audit_task)
+    expect(audit_task.reload).to have_attributes(status: "flagged", reviewer: user)
+    approve_dashboard_action("mark_ledger_audit_reviewed", audit_task)
+    expect(audit_task.reload).to have_attributes(status: "reviewed", reviewer: user)
+  end
+
+  it "edits a Wise USD amount within staff approval limits and links the paid transfer to its settlement" do
+    source = create(:event, :with_positive_balance)
+    create(:governance_admin_transfer_limit, user:, amount_cents: 100_000)
+    wise = WiseTransfer.find(WiseTransfer.insert_all!([{
+                                                        event_id: source.id, ledger_id: source.ledger.id, user_id: user.id, recipient_name: "Vendor", recipient_email: "payments@example.com",
+                                                        recipient_country: "GB", payment_for: "Supplies", currency: "GBP", amount_cents: 2000, usd_amount_cents: 2500, aasm_state: "sent",
+                                                        wise_id: "1", wise_recipient_id: "00000000-0000-0000-0000-000000000001"
+                                                      }]).rows.sole.sole)
+    pending = wise.create_canonical_pending_transaction!(event: source, amount_cents: -2500, memo: "Wise settlement", date: Date.current)
+    entry = create(:canonical_transaction, event: source, amount_cents: -2600)
+    sign_in(user)
+
+    approve_dashboard_action("update_wise_transfer", wise, usd_amount_cents: 2600) do |review|
+      expect(review.text).to include("$26.00 USD")
+    end
+    expect(wise.reload.usd_amount_cents).to eq(2600)
+    approve_dashboard_action("link_wise_to_canonical_transaction", entry, wise_transfer_id: wise.id)
+    expect(wise.reload).to be_deposited
+    expect(entry.reload).to have_attributes(transaction_source: wise, canonical_pending_transaction: pending)
+  end
+
+  it "rejects empty or out-of-scope bulk mappings before review" do
+    transaction = create(:canonical_transaction, event: create(:event))
+    connection.update!(scoped_records: { event_ids: [event.id] })
+    [[], [transaction.id]].each do |transaction_ids|
+      action = { action_name: "bulk_map_canonical_transactions", target_type: "event", target_id: event.id, parameters: { transaction_ids: } }
+      tool("request_actions", actions: [action], idempotency_key: "invalid-mapping", reason: "Reconcile")
+      expect(response.parsed_body.dig("result", "isError")).to be(true)
+    end
+    expect(connection.approval_batches).to be_empty
+  end
+
   it "creates and deletes event groups and creates a referral program and link after approval" do
     sign_in(user)
     group = Event::Group.find(approve_dashboard_action("create_event_group", nil, name: "Staff workshop cohort").fetch("id"))
@@ -463,7 +518,7 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
       update_card_controls: "cash_withdrawal_enabled: boolean", bulk_verify_workspaces: "none", create_invoice: "sponsor_id: integer",
       create_event_group: "name: string", delete_event_group: "none", create_referral_program: "name: string, redirect_to: string",
       create_referral_link: "name: string, slug: string", update_wire: "memo: string, payment_for: string",
-      update_wise_transfer: "payment_for: string", update_disbursement_category: "source_transaction_category_slug: string",
+      update_wise_transfer: "payment_for: string, usd_amount_cents: integer", update_disbursement_category: "source_transaction_category_slug: string",
       reverse_ach_transfer: "reason: string, description: string",
       create_sponsor: "name: string, contact_email: string", update_sponsor: "name: string, contact_email: string",
       delete_sponsor: "none", refund_invoice: "amount_cents: integer",

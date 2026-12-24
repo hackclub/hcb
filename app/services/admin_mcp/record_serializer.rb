@@ -161,12 +161,36 @@ module AdminMcp
       when Wire, WiseTransfer, PaypalTransfer, CheckDeposit, StripeCard
         fields = { event: visible_summary(record.event, context:), created_at: record.created_at }
         fields[:approved_at] = record.approved_at if record.respond_to?(:approved_at)
-        fields[:usd_amount_cents] = record.usd_amount_cents if record.is_a?(WiseTransfer)
-        if record.is_a?(StripeCard)
+        case record
+        when Wire
+          if context.staff_read?
+            item, code = ledger_panel_sources(record.hcb_code, record.ledger_item, context:)
+            fields.merge!(transfer_history(record, item, code, context:), sender: visible_summary(record.user, context:),
+                          memo: record.memo, purpose: record.payment_for, recipient_email: record.recipient_email,
+                          recipient_country: record.recipient_country, tags: tags(item, context:),
+                          comments: comments(item || code, context:))
+          end
+        when WiseTransfer
+          fields[:usd_amount_cents] = record.usd_amount_cents
+          if context.staff_read?
+            item = visible_ledger_item(record.ledger_item, context:)
+            fields.merge!(recipient_email: record.recipient_email, recipient_country: record.recipient_country,
+                          ledger_item: (ledger_summary(item, context:) if item))
+          end
+        when PaypalTransfer
+          fields.merge!(memo: record.memo, purpose: record.payment_for, recipient_email: record.recipient_email) if context.staff_read?
+        when StripeCard
           fields[:user_id] = record.stripe_cardholder.user_id
           fields[:card_grant_id] = record.card_grant&.id
           fields[:cardholder] = visible_summary(record.user, context:)
           fields[:card_grant] = visible_summary(record.card_grant, context:)
+          if context.staff_read?
+            month = record.stripe_exp_month
+            year = record.stripe_exp_year
+            fields.merge!(exp_month: month, exp_year: year, expiry: (format("%02d/%d", month, year) if month && year),
+                          card_type: record.card_type, network: "Visa", spending_limit: { amount_cents: record.balance_available, currency: "USD" },
+                          lifetime_spend_cents: record.total_spent)
+          end
         end
         fields
       when Invoice, Event::Application, Receipt, Contract, Tax::Form
@@ -207,7 +231,7 @@ module AdminMcp
         amount_paid_cents: record.amount_paid, sent_at: record.created_at, archived_at: record.archived_at,
         voided_at: record.void_v2_at, manually_marked_as_paid_at: record.manually_marked_as_paid_at,
         manually_marked_as_paid_by: visible_summary(record.manually_marked_as_paid_user, context:),
-      }.merge(ledger_panel(record.hcb_code, item, code, context:))
+      }.merge(ledger_panel(record.hcb_code, item, code, context:)).tap { |fields| fields[:receipt_count] ||= 0 }
     end
 
     def payout_timeline(report, context:)
@@ -298,7 +322,7 @@ module AdminMcp
                      []
                    end
       pending_transfers = Ledger::Query.new(SetLedgerFilters::VISIBLE).execute(ledgers: [event.ledger])
-                                       .where(status: :pending, linked_object_type: %w[AchTransfer Wire Check IncreaseCheck CheckDeposit])
+                                       .where(status: :pending, linked_object_type: %w[AchTransfer Wire Check IncreaseCheck CheckDeposit WiseTransfer PaypalTransfer])
                                        .limit(10).filter_map do |item|
         ledger_summary(item, context:) if context.authz.allowed_to?(:show?, item)
       end

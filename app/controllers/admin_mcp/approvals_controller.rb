@@ -92,6 +92,11 @@ module AdminMcp
       case target
       when Event
         state.merge!("archived" => target.hidden?, "financially_frozen" => target.financially_frozen?)
+        if item.action_name == "replace_event_groups"
+          state["proposed_group_ids"] = requested.fetch("event_group_ids")
+        end
+      when WiseTransfer
+        state["proposed_usd_amount_cents"] = requested["usd_amount_cents"] if requested.key?("usd_amount_cents")
       when CardGrant
         state["issued_card_status"] = target.stripe_card&.stripe_status || "Not issued"
       when Reimbursement::Report
@@ -154,6 +159,8 @@ module AdminMcp
         { record_type: "recurring_donation", id: target.id, url:, status: target.stripe_status, amount_cents: target.amount, currency: "USD" }
       when Event::Group
         { record_type: "event_group", id: target.id, url: admin_event_groups_path, name: target.name }
+      when Admin::LedgerAudit::Task
+        { record_type: "ledger_audit_task", id: target.id, url: admin_ledger_audits_task_path(target), status: target.status }
       when Referral::Program
         { record_type: "referral_program", id: target.id, url: referral_programs_admin_index_path, name: target.name }
       when Sponsor
@@ -178,6 +185,10 @@ module AdminMcp
       else
         if Records::TYPES.values.any? { |model, *| target.is_a?(model) }
           detail = RecordSerializer.serialize_detail(target, context:)
+          detail[:url] = event_admin_event_groups_path(target) if action_name == "replace_event_groups"
+          if action_name.in?(%w[unmap_canonical_transaction link_wise_to_canonical_transaction])
+            detail[:url] = transaction_admin_path(target)
+          end
           detail[:amount_cents] ||= detail[:item_amount_cents] if action_name.in?(%w[archive_invoice unarchive_invoice])
           if action_name.in?(%w[resend_contract reissue_contract void_contract add_contract_comment])
             detail[:url] = contracts_admin_index_path(contract_id: target.id)
@@ -197,7 +208,7 @@ module AdminMcp
       when RecurringDonation then context.authz.allowed_to?(:cancel_for_donor?, target) && Records.readable?(target.event, context:)
       when IncreaseCheck then context.authz.allowed_to?(:view_processing_tools?, target)
       when WiseTransfer, PaypalTransfer then Records.readable?(target, context:)
-      when Event::Group then context.staff_write?
+      when Event::Group, Admin::LedgerAudit::Task then context.staff_write?
       when Referral::Program then context.staff_read?
       else context.authz.allowed_to?(:show?, target)
       end
@@ -215,6 +226,8 @@ module AdminMcp
                  { "Source organization" => target&.event }
                when "add_contract_comment", "void_contract", "resend_contract"
                  { "Organization" => target&.event }
+               when "link_wise_to_canonical_transaction"
+                 { "Current organization" => target&.event, "Destination organization" => WiseTransfer.find_by(id: requested["wise_transfer_id"])&.event }
                else {}
                end
       context = Context.new(connection: @batch.connection, user: current_user, base_url: request.base_url)

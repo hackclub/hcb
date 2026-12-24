@@ -430,14 +430,22 @@ OAuth connections, tax ID requests, user-ID scopes and auditor dashboard pages w
 
 ### Iteration 10B — Independent reports and follow-up
 
-The Actions and Jobs graders tested `f1e888ee1`, before 10A. The Reads report was not yet available.
+All three graders tested `f1e888ee1`, before 10A.
 
 | Report | Grades | Findings |
 |---|---|---|
 | Actions | A1, A4, A6, A13: B; other 13: A | 112 of 113 actions produced the intended effect. The grader counted 44 absent and 23 partial staff handlers. Contract resend queued mail that failed to render. Remaining review and audit gaps included recurring amounts, provider-mode and Workspace-domain drift, target links, and missing financial or delivery facts. |
 | Jobs and logs | W1, W2, L3, L4: A; L1, L2 and all four core jobs: B | Known-tool failures, different-ID retry handling, wires/PayPal/receipts triage, and card IDs were verified. Gaps included unlogged protocol errors, redaction collisions, triage ordering and omissions, expanded SQL fanout, missing card links and user activity, and dynamic queries over projected version fields. |
+| Reads | R1: C; R3, R4, R5, R6, R7: B; R2, R8, UGC: A | The grader verified bearer revocation, role and credential isolation, pretend-mode isolation, all 25 UGC projection shapes, and that every SQL boundary probe returned no data. Remaining findings included staff detail and member/reader dashboard parity, wildcard narrowing and over-restrictive harmless composite syntax, thin resources and subscription errors, scoped omissions and raw JSON settings, and missing sensitive-field approval paths. |
 
 10B makes contract mail rendering tolerate missing prefills and records resends as queued, not confirmed delivered. It captures financial audit facts, snapshots Column provider mode and Workspace domains, and adds review links. Triage gives elevated/high approvals and operational blockers priority. Card details link to the visible cardholder and grant, and user detail includes recent dashboard-readable activity. Protocol failures log safe validation messages; retry matching uses a keyed fingerprint without storing raw arguments. Full dashboard handler coverage, wire/PayPal context depth, and dynamic reporting projection remain open.
+
+### Iteration 11A — Staff records, reporting, and approvals
+
+- Staff transfer and card details include more dashboard context; event transfer lists include pending Wise and PayPal ledger items, and invoices report zero receipts when empty.
+- Wildcard output explains the curated columns. Version history notices list the actual projected keys, including for dynamic key inspection. A direct composite target on one explicitly aliased curated view is normalized to a qualified column when the field is in that view. Other composite syntax and `TABLESAMPLE` remain unsupported.
+- Reporting adds six curated views for recurring donations, Workspace, announcements, documents, memberships and invitations. Installation requires the same local PostgreSQL privileges as the existing boundary migration.
+- Approval actions cover atomic group replacement, bulk mapping and unmapping of canonical transactions, Wise settlement linking and USD edits, and audit task review and flagging. These additions do not close all dashboard-handler or member/reader parity gaps.
 
 ## How to Run & Test
 

@@ -91,7 +91,8 @@
             <dl>
               <% entry[:action_state].each do |field, value| %>
                 <dt><%= field == "amount_cents" && item.action_name == "update_transfer_limit" ? "Current transfer limit" : field.humanize %></dt>
-                <dd><%= field.end_with?("_cents") && !value.nil? ? Money.from_cents(value, live&.fetch(:currency, nil) || "USD").format(with_currency: true) : (value.nil? ? "Not set" : value.to_s) %></dd>
+                <% currency = (live&.fetch(:currency, nil) unless field.include?("usd_")) || "USD" %>
+                <dd><%= field.end_with?("_cents") && !value.nil? ? Money.from_cents(value, currency).format(with_currency: true) : (value.nil? ? "Not set" : value.to_s) %></dd>
               <% end %>
             </dl>
           </section>

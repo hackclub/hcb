@@ -4,64 +4,70 @@ module AdminMcp
   module ActionRegistry
     SPONSOR_FIELDS = %w[name contact_email address_line1 address_line2 address_city address_state address_postal_code address_country].freeze
     ADDITIONAL_DASHBOARD = {
-      "freeze_organization"           => ["Event", :change_admin_settings?],
-      "delete_demo_organization"      => ["Event", :destroy?],
-      "update_event_settings"         => ["Event", :change_admin_settings?, %w[plan country postal_code risk_level point_of_contact_id parent_id wire_minimum_exempt custom_fee_cents custom_fee_memo stripe_card_shipping_type]],
-      "add_event_to_group"            => ["Event", :change_admin_settings?, %w[event_group_id]],
-      "remove_event_from_group"       => ["Event", :change_admin_settings?, %w[event_group_id]],
-      "cancel_invitation"             => ["OrganizerPositionInvite", :cancel?],
-      "resend_invitation"             => ["OrganizerPositionInvite", :resend?],
-      "cancel_ach_transfer"           => ["AchTransfer", :cancel?],
-      "approve_wise_transfer"         => ["WiseTransfer", :approve?],
-      "reject_wise_transfer"          => ["WiseTransfer", :reject?],
-      "reject_paypal_transfer"        => ["PaypalTransfer", :reject?],
-      "cancel_disbursement"           => ["Disbursement", :cancel?],
-      "request_reimbursement_changes" => ["Reimbursement::Report", :request_changes?, %w[content]],
-      "archive_invoice"               => ["Invoice", :archive?],
-      "unarchive_invoice"             => ["Invoice", :unarchive?],
-      "void_contract"                 => ["Contract", :void?],
-      "resend_contract"               => ["Contract", :void?, %w[party_id]],
-      "revoke_workspace"              => ["GSuite", :update?, %w[reason]],
-      "activate_event_application"    => ["Event::Application", :admin_activate?, %w[risk_level]],
-      "cancel_recurring_donation"     => ["RecurringDonation", :cancel_for_donor?],
-      "update_card_controls"          => ["StripeCard", :enable_cash_withdrawal?, %w[cash_withdrawal_enabled]],
-      "bulk_verify_workspaces"        => [nil, :update?],
-      "create_invoice"                => ["Event", :create?, %w[sponsor_id amount_cents item_description due_date]],
-      "approve_organization"          => ["Event", :change_admin_settings?],
-      "reject_organization"           => ["Event", :change_admin_settings?],
-      "fail_wise_transfer"            => ["WiseTransfer", :mark_failed?, %w[reason]],
-      "fail_paypal_transfer"          => ["PaypalTransfer", :mark_failed?],
-      "fulfill_disbursement"          => ["Disbursement", :mark_fulfilled?],
-      "cancel_payment"                => ["Payment", :cancel?],
-      "set_running_balance"           => ["User", :change_admin_settings?, %w[running_balance_enabled]],
-      "set_workspace_immunity"        => ["GSuite", :update?, %w[immune_to_revocation]],
-      "cancel_workspace_revocation"   => ["GSuite", :update?],
-      "make_card_design_common"       => ["StripeCard::PersonalizationDesign", :make_common?],
-      "make_card_design_unlisted"     => ["StripeCard::PersonalizationDesign", :make_unlisted?],
-      "assign_canonical_transaction"  => ["CanonicalTransaction", :show?, %w[event_id]],
-      "assign_organizer_removal"      => ["OrganizerPositionDeletionRequest", :assign?],
-      "unassign_organizer_removal"    => ["OrganizerPositionDeletionRequest", :unassign?],
-      "close_organizer_removal"       => ["OrganizerPositionDeletionRequest", :close?],
-      "reopen_organizer_removal"      => ["OrganizerPositionDeletionRequest", :open?],
-      "set_ach_speed"                 => ["AchTransfer", :toggle_speed?, %w[same_day]],
-      "update_wire"                   => ["Wire", :update?, %w[memo payment_for]],
-      "update_wise_transfer"          => ["WiseTransfer", :update?, %w[payment_for]],
-      "update_disbursement_category"  => ["Disbursement", :set_transaction_categories?, %w[source_transaction_category_slug destination_transaction_category_slug]],
-      "create_event_group"            => [nil, :change_admin_settings?, %w[name]],
-      "delete_event_group"            => ["Event::Group", :change_admin_settings?],
-      "create_referral_program"       => [nil, :create?, %w[name redirect_to]],
-      "create_referral_link"          => ["Referral::Program", :create?, %w[name slug]],
-      "reverse_ach_transfer"          => ["AchTransfer", :reverse?, %w[reason description]],
-      "create_sponsor"                => ["Event", :create?, SPONSOR_FIELDS],
-      "update_sponsor"                => ["Sponsor", :update?, SPONSOR_FIELDS],
-      "delete_sponsor"                => ["Sponsor", :destroy?],
-      "refund_invoice"                => ["Invoice", :refund?, %w[amount_cents]],
-      "claim_point_of_contact"        => ["Event", :claim_point_of_contact?],
-      "toggle_fee_waiver_eligibility" => ["Event", :toggle_fee_waiver_eligible?],
-      "create_raw_transaction"        => [nil, :open_admin_pages?, %w[unique_bank_identifier date memo amount_cents]],
-      "reissue_contract"              => ["Contract", :reissue?, %w[reissue_messages]],
-      "issue_standalone_card"         => ["Event", :create_stripe_card?],
-      "activate_standalone_card"      => ["StripeCard", :activate?, %w[last4]],
+      "freeze_organization"                => ["Event", :change_admin_settings?],
+      "delete_demo_organization"           => ["Event", :destroy?],
+      "update_event_settings"              => ["Event", :change_admin_settings?, %w[plan country postal_code risk_level point_of_contact_id parent_id wire_minimum_exempt custom_fee_cents custom_fee_memo stripe_card_shipping_type]],
+      "add_event_to_group"                 => ["Event", :change_admin_settings?, %w[event_group_id]],
+      "remove_event_from_group"            => ["Event", :change_admin_settings?, %w[event_group_id]],
+      "cancel_invitation"                  => ["OrganizerPositionInvite", :cancel?],
+      "resend_invitation"                  => ["OrganizerPositionInvite", :resend?],
+      "cancel_ach_transfer"                => ["AchTransfer", :cancel?],
+      "approve_wise_transfer"              => ["WiseTransfer", :approve?],
+      "reject_wise_transfer"               => ["WiseTransfer", :reject?],
+      "reject_paypal_transfer"             => ["PaypalTransfer", :reject?],
+      "cancel_disbursement"                => ["Disbursement", :cancel?],
+      "request_reimbursement_changes"      => ["Reimbursement::Report", :request_changes?, %w[content]],
+      "archive_invoice"                    => ["Invoice", :archive?],
+      "unarchive_invoice"                  => ["Invoice", :unarchive?],
+      "void_contract"                      => ["Contract", :void?],
+      "resend_contract"                    => ["Contract", :void?, %w[party_id]],
+      "revoke_workspace"                   => ["GSuite", :update?, %w[reason]],
+      "activate_event_application"         => ["Event::Application", :admin_activate?, %w[risk_level]],
+      "cancel_recurring_donation"          => ["RecurringDonation", :cancel_for_donor?],
+      "update_card_controls"               => ["StripeCard", :enable_cash_withdrawal?, %w[cash_withdrawal_enabled]],
+      "bulk_verify_workspaces"             => [nil, :update?],
+      "create_invoice"                     => ["Event", :create?, %w[sponsor_id amount_cents item_description due_date]],
+      "approve_organization"               => ["Event", :change_admin_settings?],
+      "reject_organization"                => ["Event", :change_admin_settings?],
+      "fail_wise_transfer"                 => ["WiseTransfer", :mark_failed?, %w[reason]],
+      "fail_paypal_transfer"               => ["PaypalTransfer", :mark_failed?],
+      "fulfill_disbursement"               => ["Disbursement", :mark_fulfilled?],
+      "cancel_payment"                     => ["Payment", :cancel?],
+      "set_running_balance"                => ["User", :change_admin_settings?, %w[running_balance_enabled]],
+      "set_workspace_immunity"             => ["GSuite", :update?, %w[immune_to_revocation]],
+      "cancel_workspace_revocation"        => ["GSuite", :update?],
+      "make_card_design_common"            => ["StripeCard::PersonalizationDesign", :make_common?],
+      "make_card_design_unlisted"          => ["StripeCard::PersonalizationDesign", :make_unlisted?],
+      "assign_canonical_transaction"       => ["CanonicalTransaction", :show?, %w[event_id]],
+      "bulk_map_canonical_transactions"    => ["Event", :change_admin_settings?, %w[transaction_ids]],
+      "unmap_canonical_transaction"        => ["CanonicalTransaction", :show?],
+      "link_wise_to_canonical_transaction" => ["CanonicalTransaction", :show?, %w[wise_transfer_id]],
+      "mark_ledger_audit_reviewed"         => ["Admin::LedgerAudit::Task", :open_admin_pages?],
+      "flag_ledger_audit_task"             => ["Admin::LedgerAudit::Task", :open_admin_pages?],
+      "assign_organizer_removal"           => ["OrganizerPositionDeletionRequest", :assign?],
+      "unassign_organizer_removal"         => ["OrganizerPositionDeletionRequest", :unassign?],
+      "close_organizer_removal"            => ["OrganizerPositionDeletionRequest", :close?],
+      "reopen_organizer_removal"           => ["OrganizerPositionDeletionRequest", :open?],
+      "set_ach_speed"                      => ["AchTransfer", :toggle_speed?, %w[same_day]],
+      "update_wire"                        => ["Wire", :update?, %w[memo payment_for]],
+      "update_wise_transfer"               => ["WiseTransfer", :update?, %w[payment_for usd_amount_cents]],
+      "update_disbursement_category"       => ["Disbursement", :set_transaction_categories?, %w[source_transaction_category_slug destination_transaction_category_slug]],
+      "create_event_group"                 => [nil, :change_admin_settings?, %w[name]],
+      "delete_event_group"                 => ["Event::Group", :change_admin_settings?],
+      "replace_event_groups"               => ["Event", :change_admin_settings?, %w[event_group_ids new_event_group_name]],
+      "create_referral_program"            => [nil, :create?, %w[name redirect_to]],
+      "create_referral_link"               => ["Referral::Program", :create?, %w[name slug]],
+      "reverse_ach_transfer"               => ["AchTransfer", :reverse?, %w[reason description]],
+      "create_sponsor"                     => ["Event", :create?, SPONSOR_FIELDS],
+      "update_sponsor"                     => ["Sponsor", :update?, SPONSOR_FIELDS],
+      "delete_sponsor"                     => ["Sponsor", :destroy?],
+      "refund_invoice"                     => ["Invoice", :refund?, %w[amount_cents]],
+      "claim_point_of_contact"             => ["Event", :claim_point_of_contact?],
+      "toggle_fee_waiver_eligibility"      => ["Event", :toggle_fee_waiver_eligible?],
+      "create_raw_transaction"             => [nil, :open_admin_pages?, %w[unique_bank_identifier date memo amount_cents]],
+      "reissue_contract"                   => ["Contract", :reissue?, %w[reissue_messages]],
+      "issue_standalone_card"              => ["Event", :create_stripe_card?],
+      "activate_standalone_card"           => ["StripeCard", :activate?, %w[last4]],
     }.freeze
     DASHBOARD_RULES = {
       "activate_card_grant" => :activate?, "cancel_card_grant" => :cancel?,
@@ -188,6 +194,8 @@ module AdminMcp
       "payment_recipient_id" => "integer or string", "event_group_id" => "integer", "point_of_contact_id" => "integer", "party_id" => "integer",
       "parent_id" => "integer or null", "wire_minimum_exempt" => "boolean", "custom_fee_cents" => "integer", "cash_withdrawal_enabled" => "boolean",
       "sponsor_id" => "integer",
+      "event_group_ids" => "array of integers", "transaction_ids" => "array of integers (1–20)", "wise_transfer_id" => "integer",
+      "usd_amount_cents" => "integer",
       "hours" => "integer (1–720; defaults to 24)", "running_balance_enabled" => "boolean", "immune_to_revocation" => "boolean",
       "same_day" => "boolean",
       "reissue_messages" => "object keyed by contract party role", "last4" => "four-digit string",
@@ -226,13 +234,15 @@ module AdminMcp
     end
 
     def classify_risk(action_name:, parameters:, user: nil)
-      large = MONEY_MOVEMENT.include?(action_name) && parameters.with_indifferent_access[:amount_cents].to_i >= 100_000
+      moves_money = MONEY_MOVEMENT.include?(action_name) || (action_name == "update_wise_transfer" && parameters.key?("proposed_usd_amount_cents"))
+      amount = parameters.with_indifferent_access[:proposed_usd_amount_cents] || parameters.with_indifferent_access[:amount_cents]
+      large = moves_money && amount.to_i >= 100_000
       reasons = []
       reasons << "Money movement of $1,000 or more" if large
       reasons << "ACH transfer approval" if action_name == "approve_ach_transfer"
       reasons << "Manual bank transaction entry" if action_name == "create_raw_transaction"
       high = reasons.any?
-      reasons << "Money movement" if !high && MONEY_MOVEMENT.include?(action_name)
+      reasons << "Money movement" if !high && moves_money
       reasons << "Organization creation" if action_name == "create_organization"
       reasons << "Card access change" if action_name.in?(%w[freeze_card_grant unfreeze_card_grant lock_user_cards unlock_user_cards lock_card unlock_card])
       reasons << "Organization financial access change" if action_name.in?(%w[freeze_organization unfreeze_organization]) || parameters["unfreeze"]
@@ -328,8 +338,10 @@ module AdminMcp
         checker.authorize!(GSuite::Revocation.new(g_suite_id: target.id), to: :create?)
       when "bulk_verify_workspaces"
         raise Authz::Forbidden unless user.admin?
-      when "create_event_group", "delete_event_group"
+      when "create_event_group", "delete_event_group", "replace_event_groups"
         raise Authz::Forbidden unless user.admin?
+
+        checker.authorize!(target, to: :change_admin_settings?) if target.is_a?(Event)
       when "create_raw_transaction"
         raise Authz::Forbidden unless user.admin?
 
@@ -342,7 +354,8 @@ module AdminMcp
         raise Authz::Forbidden unless target.user == user && target.last4.present? && target.last4 == parameters["last4"]
       when "create_referral_program", "create_referral_link"
         checker.authorize!(referral_record(action_name, target, parameters, user), to: :create?)
-      when "assign_canonical_transaction", "set_workspace_immunity"
+      when "assign_canonical_transaction", "set_workspace_immunity", "bulk_map_canonical_transactions", "unmap_canonical_transaction",
+           "link_wise_to_canonical_transaction", "mark_ledger_audit_reviewed", "flag_ledger_audit_task"
         checker.authorize!(:staff, to: :open_admin_pages?)
         raise Authz::Forbidden unless user.admin?
       when "cancel_workspace_revocation"
@@ -436,10 +449,13 @@ module AdminMcp
       records << disbursement_for(target, parameters).event if action_name == "create_disbursement"
       records << Event.find(parameters["parent_id"]) if action_name == "update_event_settings" && parameters["parent_id"]
       records << Event.find(parameters.fetch("event_id")) if action_name == "assign_canonical_transaction"
+      records.concat(bulk_mapping_records(parameters)) if action_name == "bulk_map_canonical_transactions"
+      records << WiseTransfer.find(parameters.fetch("wise_transfer_id")) if action_name == "link_wise_to_canonical_transaction"
       raise Authz::Forbidden if records.empty? || records.any? { |record| !record || !context.record_in_scope?(record) }
     end
 
     def scope_record(target)
+      target = target.ledger_item if target.is_a?(Admin::LedgerAudit::Task)
       return target unless target.is_a?(Ledger::Item)
 
       target.primary_ledger&.card_grant || target.primary_ledger&.event
@@ -538,7 +554,8 @@ module AdminMcp
     def summarize_item(action_name:, target:, parameters:, destination: nil)
       details = facts(action_name, target, parameters.stringify_keys, destination:)
       amount = details["amount_cents"] && Money.from_cents(details["amount_cents"], details["currency"] || "USD").format(with_currency: true)
-      [action_name.humanize, amount, ("to #{details['recipient']}" if details["recipient"]), ("from #{details['source']}" if details["source"]), details["tag"], details["record"], details["fee_change"]].compact.join(" ")
+      proposed_usd = Money.from_cents(details["proposed_usd_amount_cents"], "USD").format(with_currency: true) if details["proposed_usd_amount_cents"]
+      [action_name.humanize, amount, ("USD amount: #{proposed_usd}" if proposed_usd), ("to #{details['recipient']}" if details["recipient"]), ("from #{details['source']}" if details["source"]), details["tag"], details["record"], details["fee_change"]].compact.join(" ")
     end
 
     def execute_action!(action_name:, target:, parameters:, acting_user:, connection:, approved_by: nil, approval_item: nil, agent_reason: nil, reviewed_facts: nil, user_session: nil)
@@ -550,6 +567,11 @@ module AdminMcp
       parameters = parameters_for(action_name, parameters)
       AuditLog.transaction(requires_new: true) do
         target&.reload(lock: "FOR NO KEY UPDATE")
+        if action_name == "bulk_map_canonical_transactions"
+          bulk_mapping_records(parameters, lock: true)
+        elsif action_name == "link_wise_to_canonical_transaction"
+          WiseTransfer.lock.find(parameters.fetch("wise_transfer_id"))
+        end
         enforce_scope!(context, action_name, target, parameters)
         authorize!(action_name, target, parameters, user: context.effective_user)
         raise Authz::Forbidden if action_name == "update_transfer_limit" && (!user_session || user_session.user_id != acting_user.id)
@@ -1107,7 +1129,38 @@ module AdminMcp
         facts["demo_adapter"] = DemoProvider.for_action?(action_name, target)
       when "update_wire", "update_wise_transfer"
         raise ArgumentError, "Supply transfer remarks" if parameters.empty?
-        raise ArgumentError, "Transfer remarks must be text" unless parameters.values.all?(String)
+        raise ArgumentError, "Transfer remarks must be text" unless parameters.except("usd_amount_cents").values.all?(String)
+
+        if parameters.key?("usd_amount_cents")
+          amount = parameters.fetch("usd_amount_cents")
+          raise ArgumentError, "USD amount must be a positive integer number of cents" unless amount.is_a?(Integer) && amount.positive?
+
+          facts["proposed_usd_amount_cents"] = amount
+        end
+      when "replace_event_groups"
+        ids = positive_ids!(parameters.fetch("event_group_ids"))
+        raise ArgumentError, "Unknown event group" unless Event::Group.where(id: ids).count == ids.size
+        if parameters.key?("new_event_group_name") && (!parameters["new_event_group_name"].is_a?(String) || parameters["new_event_group_name"].blank?)
+          raise ArgumentError, "New group name must be nonblank text"
+        end
+
+        facts["proposed_group_ids"] = ids
+        facts["new_event_group_name"] = parameters["new_event_group_name"]
+      when "bulk_map_canonical_transactions"
+        transactions = bulk_mapping_records(parameters)
+        facts["transactions"] = transactions.map { |record| canonical_mapping_state(record).merge("id" => record.id, "version" => record.updated_at.iso8601(6)) }
+      when "unmap_canonical_transaction"
+        raise ArgumentError, "The transaction has no organization mapping" unless target.canonical_event_mapping || target.ledger_item&.primary_ledger
+      when "link_wise_to_canonical_transaction"
+        wise = WiseTransfer.find(parameters.fetch("wise_transfer_id"))
+        pending = wise.canonical_pending_transaction
+        unless wise.sent? && wise.usd_amount_cents.present? && -wise.usd_amount_cents == target.amount_cents &&
+               pending&.ledger_item && !pending.canonical_pending_settled_mappings.exists? && !target.canonical_pending_settled_mapping
+          raise ArgumentError, "Choose an unsettled sent Wise transfer matching the transaction amount"
+        end
+
+        facts.merge!("wise_transfer_id" => wise.id, "wise_pending_transaction_id" => pending.id,
+                     "destination_event_id" => wise.event_id, "recipient" => wise.event.name, "wise_version" => wise.updated_at.iso8601(6))
       when "update_disbursement_category"
         disbursement_categories(target, parameters)
       when "reverse_ach_transfer"
@@ -1175,6 +1228,66 @@ module AdminMcp
       facts
     end
 
+    def positive_ids!(ids)
+      unless ids.is_a?(Array) && ids.all? { |id| id.is_a?(Integer) && id.positive? } && ids.uniq.size == ids.size
+        raise ArgumentError, "Expected an array of distinct positive IDs"
+      end
+
+      ids.sort
+    end
+
+    def bulk_mapping_records(parameters, lock: false)
+      ids = positive_ids!(parameters.fetch("transaction_ids"))
+      raise ArgumentError, "Select 1–20 transactions" unless ids.size.between?(1, 20)
+
+      relation = CanonicalTransaction.where(id: ids).order(:id)
+      relation = relation.lock if lock
+      records = relation.to_a
+      raise ActiveRecord::RecordNotFound unless records.size == ids.size
+
+      records
+    end
+
+    def canonical_mapping_state(record)
+      { "amount_cents" => record.amount_cents, "organization_id" => record.canonical_event_mapping&.event_id,
+        "primary_ledger_id" => record.ledger_item&.primary_ledger&.id, "wise_transfer_id" => (record.transaction_source_id if record.transaction_source_type == "WiseTransfer")
+}
+    end
+
+    def map_canonical_transaction!(record, event, actor)
+      mapped = CanonicalTransactionService::SetEvent.new(canonical_transaction_id: record.id, event_id: event&.id, user: actor).run
+      ledger = Ledger.find_or_create_by!(primary: true, event:) if event
+      Ledger::Mapping.map_primary!(ledger:, ledger_item: mapped.ledger_item, mapped_by: actor)
+      mapped.reload
+    end
+
+    def link_wise_to_canonical_transaction!(record, wise_transfer_id, actor)
+      wise = WiseTransfer.find(wise_transfer_id)
+      pending = wise.canonical_pending_transaction
+      pending.lock!
+      raise ArgumentError, "The Wise transfer is already settled" if pending.canonical_pending_settled_mappings.exists?
+
+      mapped = CanonicalTransactionService::SetEvent.new(canonical_transaction_id: record.id, event_id: wise.event_id, user: actor).run
+      ledger = Ledger.find_or_create_by!(primary: true, event: wise.event)
+      Ledger::Mapping.map_primary!(ledger:, ledger_item: pending.ledger_item, mapped_by: actor)
+      CanonicalPendingTransactionService::Settle.new(canonical_transaction: mapped, canonical_pending_transaction: pending).run!
+      mapped.update!(hcb_code: wise.hcb_code, transaction_source: wise)
+      wise.mark_deposited!
+      mapped.reload
+    end
+
+    def update_wise_transfer!(transfer, parameters, actor)
+      transfer.assign_attributes(parameters)
+      if transfer.usd_amount_cents_changed? && transfer.usd_amount_cents > transfer.approval_attempts.approved.maximum(:attempted_amount_cents).to_i
+        unless transfer.valid?
+          raise ActiveRecord::RecordInvalid, transfer
+        end
+
+        GovernanceService::Admin::Transfer::Approval.new(transfer:, amount_cents: transfer.usd_amount_cents, user: actor).ensure_may_approve!
+      end
+      transfer.save!
+    end
+
     def eligible_workspaces_for_verification
       workspaces = GSuite.verifying.order(:id)
       return workspaces.pluck(:id, :domain) if provider_available?(Credentials.fetch(:GVERIFY))
@@ -1208,7 +1321,16 @@ module AdminMcp
       when "update_wire", "update_wise_transfer"
         state = { "status" => target.aasm_state, "amount_cents" => target.amount_cents, "currency" => target.currency, "payment_for" => target.payment_for }
         state["memo"] = target.memo if action_name == "update_wire"
+        state["usd_amount_cents"] = target.usd_amount_cents if action_name == "update_wise_transfer"
         state
+      when "replace_event_groups"
+        { "group_ids" => Event::GroupMembership.where(event: target).order(:event_group_id).pluck(:event_group_id) }
+      when "bulk_map_canonical_transactions"
+        { "transaction_mappings" => bulk_mapping_records(parameters).to_h { |record| [record.id.to_s, record.canonical_event_mapping&.event_id] } }
+      when "unmap_canonical_transaction", "link_wise_to_canonical_transaction"
+        canonical_mapping_state(target)
+      when "mark_ledger_audit_reviewed", "flag_ledger_audit_task"
+        { "status" => target.status, "reviewer_id" => target.reviewer_id, "ledger_item_id" => target.ledger_item_id, "audit_id" => target.admin_ledger_audit_id }
       when "update_disbursement_category"
         { "status" => target.aasm_state, "source_category" => target.source_transaction_category&.slug, "destination_category" => target.destination_transaction_category&.slug }
       when "set_running_balance" then { "running_balance_enabled" => target.running_balance_enabled? }
@@ -1305,7 +1427,26 @@ module AdminMcp
         record = referral_record(action_name, target, parameters, actor)
         record.save!
         return [record]
-      when "update_wire", "update_wise_transfer" then target.update!(parameters)
+      when "update_wire" then target.update!(parameters)
+      when "update_wise_transfer" then update_wise_transfer!(target, parameters, actor)
+      when "replace_event_groups"
+        groups = Event::Group.where(id: parameters.fetch("event_group_ids", [])).order(:id).lock.to_a
+        raise ArgumentError, "Unknown event group" unless groups.size == parameters.fetch("event_group_ids", []).size
+
+        if parameters["new_event_group_name"]
+          groups << Event::Group.find_or_create_by!(user: actor, name: parameters["new_event_group_name"])
+        end
+        memberships = Event::GroupMembership.where(event: target)
+        memberships.where.not(event_group_id: groups.map(&:id)).destroy_all
+        groups.each { |group| memberships.find_or_create_by!(group:) }
+      when "bulk_map_canonical_transactions"
+        bulk_mapping_records(parameters).each { |record| map_canonical_transaction!(record, target, actor) }
+      when "unmap_canonical_transaction"
+        return [map_canonical_transaction!(target, nil, actor)]
+      when "link_wise_to_canonical_transaction"
+        return [link_wise_to_canonical_transaction!(target, parameters.fetch("wise_transfer_id"), actor)]
+      when "mark_ledger_audit_reviewed", "flag_ledger_audit_task"
+        target.update!(status: action_name == "mark_ledger_audit_reviewed" ? "reviewed" : "flagged", reviewer: actor)
       when "update_disbursement_category" then target.update!(disbursement_categories(target, parameters))
       when "reverse_ach_transfer"
         reason = parameters.fetch("reason")
@@ -1363,11 +1504,7 @@ module AdminMcp
       when "make_card_design_common" then target.update!(common: true, event: nil)
       when "make_card_design_unlisted" then target.update!(common: false)
       when "assign_canonical_transaction"
-        event = Event.find(parameters.fetch("event_id"))
-        record = CanonicalTransactionService::SetEvent.new(canonical_transaction_id: target.id, event_id: event.id, user: actor).run
-        ledger = Ledger.find_or_create_by!(primary: true, event:)
-        Ledger::Mapping.map_primary!(ledger:, ledger_item: record.ledger_item, mapped_by: actor)
-        return [record.reload]
+        return [map_canonical_transaction!(target, Event.find(parameters.fetch("event_id")), actor)]
       when "create_invoice"
         sponsor = target.sponsors.find(parameters.fetch("sponsor_id"))
         amount = positive_cents!(parameters)

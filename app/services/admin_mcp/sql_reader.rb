@@ -23,6 +23,12 @@ module AdminMcp
                                          pre_authorization_required created_at updated_at],
       "reimbursement_reports"      => %w[id event_id user_id aasm_state currency created_at updated_at submitted_at reimbursed_at],
       "donations"                  => %w[id event_id amount aasm_state anonymous created_at],
+      "recurring_donations"        => %w[id event_id amount anonymous stripe_status created_at updated_at canceled_at],
+      "g_suites"                   => %w[id event_id domain aasm_state max_accounts created_at updated_at deleted_at],
+      "announcements"              => %w[id event_id author_id title aasm_state published_at created_at updated_at deleted_at],
+      "documents"                  => %w[id event_id user_id name category aasm_state created_at updated_at archived_at deleted_at],
+      "organizer_positions"        => %w[id event_id user_id role created_at updated_at deleted_at],
+      "organizer_position_invites" => %w[id event_id user_id sender_id role accepted_at cancelled_at rejected_at created_at updated_at deleted_at],
       "users"                      => %w[id access_level teenager cards_locked created_at updated_at],
       "checks"                     => %w[id amount payment_for aasm_state send_date exported_at approved_at created_at updated_at],
       "increase_checks"            => %w[id event_id amount payment_for aasm_state approved_at created_at updated_at],
@@ -56,7 +62,7 @@ module AdminMcp
       "api_authorizations"         => "api_tokens",
       "oauth_application_metadata" => "oauth_applications",
     }.freeze
-    UNTRUSTED_COLUMNS = %w[name description memo purpose instructions content public_message title reason slug label emoji color funding_source payment_for
+    UNTRUSTED_COLUMNS = %w[name description memo purpose instructions content public_message title reason slug label emoji color domain funding_source payment_for
                            website_url political_description planning_duration referrer referral_code
                            category_lock merchant_lock banned_categories banned_merchants keyword_lock].freeze
     TABLE_FUNCTIONS = {
@@ -112,6 +118,10 @@ module AdminMcp
       parsed = PgQuery.parse(sql)
       raise ArgumentError unless parsed.tree.stmts.size == 1 && parsed.tree.stmts.first.stmt.select_stmt
 
+      if normalize_composite_targets!(parsed.tree.stmts.first.stmt.select_stmt)
+        sql = parsed.deparse
+        parsed = PgQuery.parse(sql)
+      end
       tables = validate_nodes!(parsed)
       validate_history_keys!(parsed) if tables.include?("versions")
       statement = parsed.tree.stmts.first
@@ -125,9 +135,14 @@ module AdminMcp
         _untrusted_content_columns: untrusted_content_columns(parsed, result),
         how_to_get_rest: ("Refine the query or page with an ORDER BY and OFFSET." if truncated)
       }
+      notices = []
+      wildcard = false
+      parsed.walk! { |_parent, _field, node, _location| wildcard = true if node.is_a?(PgQuery::A_Star) }
+      notices << "Wildcard selections return the curated columns listed in list_sql_schema, not every column in the underlying tables." if wildcard
       if tables.include?("versions")
-        payload[:_projection_notice] = "versions.object_changes includes only two-value changes of supported types for: #{HISTORY_FIELDS.keys.join(', ')}. Other keys and values are omitted."
+        notices << "versions.object_changes includes only two-value changes of supported types for: #{HISTORY_FIELDS.keys.join(', ')}. Other keys and values are omitted, including when inspecting keys dynamically."
       end
+      payload[:_projection_notice] = notices.join(" ") if notices.any?
       payload
     rescue InvalidQuery
       raise
@@ -139,6 +154,30 @@ module AdminMcp
       raise InvalidQuery, QUERY_HINT
     rescue ArgumentError, PgQuery::ParseError
       raise InvalidQuery, QUERY_HINT
+    end
+
+    def normalize_composite_targets!(select)
+      return false if select.with_clause || select.from_clause.size != 1
+
+      source = select.from_clause.first.range_var
+      qualifier = source&.alias
+      return false unless qualifier && qualifier.colnames.empty? && source.schemaname.empty? && source.catalogname.empty?
+
+      columns = schema[source.relname]
+      return false unless columns
+
+      changed = false
+      select.target_list.each do |entry|
+        target = entry.res_target
+        indirection = target&.val&.a_indirection
+        reference = indirection&.arg&.column_ref
+        next unless reference&.fields&.size == 1 && reference.fields.first.string&.sval == qualifier.aliasname
+        next unless indirection.indirection.size == 1 && columns.include?(indirection.indirection.first.string&.sval)
+
+        target.val = PgQuery::Node.new(column_ref: PgQuery::ColumnRef.new(fields: reference.fields.to_a + indirection.indirection.to_a))
+        changed = true
+      end
+      changed
     end
 
     def untrusted_content_columns(parsed, result)
