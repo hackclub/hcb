@@ -74,10 +74,10 @@
               <% elsif log.action_name.in?(%w[add_internal_comment delete_internal_comment]) %>
                 <p><%= log.action_name == "add_internal_comment" ? "Added comment" : "Deleted comment" %>: <%= truncate(log.after_state["content"].to_s) %></p>
               <% elsif log.after_state["delivery_status"] == "queued" %>
-                <p>Email queued; delivery not confirmed.</p>
+                <p>Email queued; delivery not confirmed.<%= " Recipient: #{log.after_state['audit_recipient']}" if log.after_state["audit_recipient"].present? %></p>
               <% elsif log.after_state["audit_amount_cents"] %>
                 <p><%= Money.from_cents(log.after_state.fetch("audit_amount_cents"), log.after_state.fetch("audit_currency", "USD")).format(with_currency: true) %> · <%= log.after_state["audit_recipient"] %></p>
-                <p>Status: <%= log.after_state["status"] %></p>
+                <p>Status: <%= log.after_state["outcome"]&.humanize || log.after_state["status"] %></p>
               <% elsif fields.empty? %>
                 <p>No recorded change</p>
               <% else %>

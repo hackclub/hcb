@@ -46,6 +46,7 @@ module AdminMcp
       "link_wise_to_canonical_transaction" => ["CanonicalTransaction", :show?, %w[wise_transfer_id]],
       "mark_ledger_audit_reviewed"         => ["Admin::LedgerAudit::Task", :open_admin_pages?],
       "flag_ledger_audit_task"             => ["Admin::LedgerAudit::Task", :open_admin_pages?],
+      "create_ledger_audit_task"           => ["Ledger::Item", :open_admin_pages?],
       "assign_organizer_removal"           => ["OrganizerPositionDeletionRequest", :assign?],
       "unassign_organizer_removal"         => ["OrganizerPositionDeletionRequest", :unassign?],
       "close_organizer_removal"            => ["OrganizerPositionDeletionRequest", :close?],
@@ -80,6 +81,7 @@ module AdminMcp
       "verify_workspace" => :update?,
     }.merge(ADDITIONAL_DASHBOARD.transform_values(&:second)).freeze
     DASHBOARD_CREATIONS = %w[create_card_grant create_check].freeze
+    REVIEWED_PROVIDER_ACTIONS = %w[issue_standalone_card activate_standalone_card reissue_contract].freeze
     DASHBOARD_MONEY = %w[create_card_grant top_up_card_grant withdraw_card_grant create_check approve_check retry_reimbursement_payout reverse_reimbursement_payout send_real_time_ach send_wise_transfer send_paypal_transfer reverse_ach_transfer].freeze
     INTERNAL = %w[add_internal_comment update_internal_comment delete_internal_comment add_tag remove_tag].freeze
     APPROVAL = %w[
@@ -358,7 +360,7 @@ module AdminMcp
       when "create_referral_program", "create_referral_link"
         checker.authorize!(referral_record(action_name, target, parameters, user), to: :create?)
       when "assign_canonical_transaction", "set_workspace_immunity", "bulk_map_canonical_transactions", "unmap_canonical_transaction",
-           "link_wise_to_canonical_transaction", "mark_ledger_audit_reviewed", "flag_ledger_audit_task"
+           "link_wise_to_canonical_transaction", "mark_ledger_audit_reviewed", "flag_ledger_audit_task", "create_ledger_audit_task"
         checker.authorize!(:staff, to: :open_admin_pages?)
         raise Authz::Forbidden unless user.admin?
       when "cancel_workspace_revocation"
@@ -595,7 +597,7 @@ module AdminMcp
                                                                                                                       provider_mode: reviewed_facts&.fetch("provider_mode", nil))
                                             end
         after = state(action_name, result, parameters)
-        after.merge!(financial_audit_details(action_name, result, parameters)) unless outcome
+        after.merge!(audit_details(action_name, result, parameters, reviewed_facts || {}))
         after["outcome"] = outcome if outcome
         after.merge!(provider_details) if provider_details
         log = AuditLog.create!(
@@ -744,7 +746,7 @@ module AdminMcp
     def perform!(action_name, target, parameters, actor, requester, user_session: nil, provider_mode: nil)
       case action_name
       when *DASHBOARD_CREATIONS, *DASHBOARD_RULES.keys
-        return perform_dashboard!(action_name, target, parameters, actor, user_session:)
+        return perform_dashboard!(action_name, target, parameters, actor, user_session:, provider_mode:)
       when "add_internal_comment", "add_contract_comment"
         return [Comment.create!(commentable: target, content: parameters.fetch("content"), user: requester, admin_only: true, skip_notification_email: true)]
       when "update_internal_comment"
@@ -1002,15 +1004,47 @@ module AdminMcp
       provider_available?(key) ? "live" : "unavailable"
     end
 
-    def financial_audit_details(action_name, result, parameters)
-      amount, recipient, currency = case action_name
-                                    when "create_check" then [result.amount, result.recipient_name]
-                                    when "create_card_grant" then [result.amount_cents, result.user&.name || result.email]
-                                    when "create_invoice" then [result.total || result.item_amount, result.sponsor.name]
-                                    when "refund_invoice" then [parameters.fetch("amount_cents"), result.sponsor.name]
-                                    when "cancel_payment" then [result.amount_cents, result.payee.display_name, result.currency]
+    def dashboard_provider_mode(action_name, target)
+      return "demo_adapter" if DemoProvider.for_action?(action_name, target)
+
+      key = action_name == "reissue_contract" ? Credentials.fetch(:DOCUSEAL) : Stripe.api_key
+      provider_available?(key) ? "live" : "unavailable"
+    end
+
+    def audit_details(action_name, result, parameters, reviewed)
+      recipient = case action_name
+                  when "resend_invitation" then result.user.email
+                  when "resend_contract" then result.parties.find(parameters.fetch("party_id")).email
+                  when "reissue_contract" then result.parties.not_hcb.order(:id).map { |party| "#{party.role.humanize}: #{party.email}" }.join(", ")
+                  end
+      return { "audit_recipient" => recipient } if recipient.present?
+
+      amount, recipient, currency = case result
+                                    when CheckDeposit then [result.amount_cents, result.event.name]
+                                    when Disbursement then [result.amount, result.event.name]
+                                    when AchTransfer, Check, IncreaseCheck then [result.amount, result.recipient_name]
+                                    when Wire then [result.usd_amount_cents, result.recipient_name]
+                                    when WiseTransfer then [result.usd_amount_cents_or_quoted, result.recipient_name]
+                                    when PaypalTransfer then [result.amount_cents, result.recipient_name]
+                                    when CardGrant then [result.amount_cents, result.user&.name || result.email]
+                                    when Invoice then [result.total || result.item_amount, result.sponsor.name]
+                                    when Donation, RecurringDonation then [result.amount, result.name]
+                                    when Payment then [result.amount_cents, result.payee.display_name, result.currency]
+                                    when Reimbursement::Report then [result.amount_to_reimburse_cents, result.user.name, result.currency]
                                     end
-      amount ? { "audit_amount_cents" => amount, "audit_recipient" => recipient, "audit_currency" => currency || "USD" } : {}
+      amount = if action_name == "update_wise_transfer"
+                 parameters["usd_amount_cents"] || amount
+               elsif action_name.in?(%w[refund_invoice refund_donation top_up_card_grant withdraw_card_grant])
+                 parameters.fetch("amount_cents")
+               else
+                 reviewed["amount_cents"] || amount
+               end
+      return {} unless amount
+
+      currency = "USD" if action_name == "update_wise_transfer" && parameters["usd_amount_cents"]
+      { "audit_amount_cents" => amount, "audit_recipient" => recipient || reviewed["recipient"] || reviewed["source"],
+        "audit_currency" => currency || reviewed["currency"] || "USD",
+      }
     end
 
     def dashboard_record(action_name, event, parameters, actor)
@@ -1075,6 +1109,7 @@ module AdminMcp
       facts["source"] = target.is_a?(Event) ? target.name : target.try(:event)&.name
       facts["record"] = "#{target.class.name} ##{target.id}"
       facts["recipient"] = target.try(:recipient_name) || target.try(:name) || target.try(:user)&.name
+      facts["provider_mode"] = dashboard_provider_mode(action_name, target) if action_name.in?(REVIEWED_PROVIDER_ACTIONS)
       case action_name
       when "reissue_contract"
         messages = parameters.fetch("reissue_messages")
@@ -1154,6 +1189,9 @@ module AdminMcp
         facts["transactions"] = transactions.map { |record| canonical_mapping_state(record).merge("id" => record.id, "version" => record.updated_at.iso8601(6)) }
       when "unmap_canonical_transaction"
         raise ArgumentError, "The transaction has no organization mapping" unless target.canonical_event_mapping || target.ledger_item&.primary_ledger
+      when "create_ledger_audit_task"
+        raise ArgumentError, "Ledger item has no HCB code" unless target.hcb_code
+        raise ArgumentError, "Ledger item is already flagged" if facts["flagged_task_id"]
       when "link_wise_to_canonical_transaction"
         wise = WiseTransfer.find(parameters.fetch("wise_transfer_id"))
         pending = wise.canonical_pending_transaction
@@ -1334,6 +1372,12 @@ module AdminMcp
         canonical_mapping_state(target)
       when "mark_ledger_audit_reviewed", "flag_ledger_audit_task"
         { "status" => target.status, "reviewer_id" => target.reviewer_id, "ledger_item_id" => target.ledger_item_id, "audit_id" => target.admin_ledger_audit_id }
+      when "create_ledger_audit_task"
+        if target.is_a?(Admin::LedgerAudit::Task)
+          { "task_id" => target.id, "status" => target.status }
+        else
+          { "flagged_task_id" => Admin::LedgerAudit::Task.find_by(hcb_code: target.hcb_code, status: "flagged")&.id }
+        end
       when "update_disbursement_category"
         { "status" => target.aasm_state, "source_category" => target.source_transaction_category&.slug, "destination_category" => target.destination_transaction_category&.slug }
       when "set_running_balance" then { "running_balance_enabled" => target.running_balance_enabled? }
@@ -1395,7 +1439,7 @@ module AdminMcp
       end
     end
 
-    def perform_dashboard!(action_name, target, parameters, actor, user_session:)
+    def perform_dashboard!(action_name, target, parameters, actor, user_session:, provider_mode: nil)
       column_key = Credentials.fetch(:COLUMN, ColumnService::ENVIRONMENT, :API_KEY)
       case action_name
       when "create_raw_transaction"
@@ -1404,22 +1448,36 @@ module AdminMcp
           memo: parameters.fetch("memo"), amount: Money.from_cents(parameters.fetch("amount_cents"), "USD").to_d
         ).run]
       when "reissue_contract"
-        return [target, "deferred_external_provider"] unless provider_available?(Credentials.fetch(:DOCUSEAL))
+        mode = provider_mode || dashboard_provider_mode(action_name, target)
+        if mode == "demo_adapter"
+          replacement = DemoProvider.reissue_contract!(target, messages: parameters.fetch("reissue_messages"))
+          return [replacement, nil, DemoProvider::SYNC.merge("delivery_status" => "queued")]
+        end
+        return [target, "deferred_external_provider"] unless mode == "live"
 
         target.mark_voided!(reissuing: true)
-        return [target.contractable.send_contract(
+        replacement = target.contractable.send_contract(
           cosigner_email: target.party(:cosigner)&.email, include_videos: target.include_videos,
           reissue_messages: parameters.fetch("reissue_messages"), reissue_of: target
-        )]
+        )
+        return [replacement, nil, { "delivery_status" => "queued" }]
       when "issue_standalone_card"
+        mode = provider_mode || dashboard_provider_mode(action_name, target)
+        return [DemoProvider.issue_standalone_card!(target, actor:), nil, DemoProvider::SYNC] if mode == "demo_adapter"
+        return [target, "deferred_external_provider"] unless mode == "live"
+
         unless actor.stripe_cardholder&.stripe_id.present? && actor.birthday.present? && actor.phone_number_verified_or_bypassed?
           raise ArgumentError, "Set up the cardholder, birthday and verified phone in the dashboard first"
         end
-        return [target, "deferred_external_provider"] unless provider_available?(Stripe.api_key)
 
         return [StripeCardService::Create.new(current_user: actor, ip_address: user_session&.ip, event_id: target.id, card_type: "virtual").run]
       when "activate_standalone_card"
-        return [target, "deferred_external_provider"] unless provider_available?(Stripe.api_key)
+        mode = provider_mode || dashboard_provider_mode(action_name, target)
+        if mode == "demo_adapter"
+          DemoProvider.activate_standalone_card!(target)
+          return [target, nil, DemoProvider::SYNC]
+        end
+        return [target, "deferred_external_provider"] unless mode == "live"
 
         target.update!(initially_activated: true)
         target.defrost!(log_activity: false)
@@ -1450,6 +1508,12 @@ module AdminMcp
         return [link_wise_to_canonical_transaction!(target, parameters.fetch("wise_transfer_id"), actor)]
       when "mark_ledger_audit_reviewed", "flag_ledger_audit_task"
         target.update!(status: action_name == "mark_ledger_audit_reviewed" ? "reviewed" : "flagged", reviewer: actor)
+      when "create_ledger_audit_task"
+        code = target.hcb_code || raise(ArgumentError, "Ledger item has no HCB code")
+        code.lock!
+        raise ArgumentError, "Ledger item is already flagged" if Admin::LedgerAudit::Task.exists?(hcb_code: code, status: "flagged")
+
+        return [Admin::LedgerAudit::Task.create!(hcb_code: code, ledger_item: target, status: "flagged", reviewer: actor)]
       when "update_disbursement_category" then target.update!(disbursement_categories(target, parameters))
       when "reverse_ach_transfer"
         reason = parameters.fetch("reason")

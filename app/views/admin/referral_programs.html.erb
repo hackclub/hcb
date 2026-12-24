@@ -2,7 +2,7 @@
 
 <ul>
   <% @referral_programs.each do |program| %>
-    <li>
+    <li id="<%= dom_id(program) %>">
       <div class="flex flex-col items-start justify-start border w-100 mb-0">
         <div class="flex flex-row items-center p-4 gap-8 border-bottom w-100 mb-0">
           <div class="flex flex-col">

@@ -464,6 +464,15 @@ The independent grader tested `b50ea6b9a` live with PostgreSQL. The Iteration 11
 
 11B records authenticated protocol rejections without persisting their payloads, fingerprints rejected operations separately, and exports safe validation hints. Triage prioritizes reviewable elevated/high approvals and operational blockers, then interleaves categories ranked by amount and age. Transfer details use scoped ledger/receipt links and permission-filtered activity and comments. Counterparty matches are same-organization, same-transfer-type recipient name matches, not identity verification; check deposits have no stored payer name and explicitly say why that history is unavailable. Profiles keep inactive and canceled standalone cards, and event details link recent visible cards and grants. Reporting adds curated expenses, fees, raw Stripe transaction metadata, pending canonical transactions, ledgers and mappings. Dynamic history still runs only on the curated projection; the notice now explicitly warns that zero matches do not establish that a change never occurred. Expanded-event query cost was not addressed in this pass.
 
+### Iteration 11C — Independent Actions report and follow-up
+
+The independent grader tested `b50ea6b9a` live with PostgreSQL: **A1 C; A4, A6, A13 B; A2, A3, A5, A7–A12, A14–A17 A**. Of 119 advertised actions, 114 were verified database mutations, two queued and delivered local mail, and three deferred because a provider was unavailable. The broader dashboard inventory had 228 in-scope handlers: 73 covered, 37 partial and 118 absent, plus 56 out of scope.
+
+- Standalone issue and activation update synthetic card state; synthetic contract reissue voids the prior agreement, creates a replacement, and queues reissue mail locally. Approvals show reviewed provider mode or an explicit deferral. No live provider delivery is claimed.
+- Approvals link to a specific group, referral program, invitation, member row, or filtered bank ledger as applicable. The demo seed populates a missing recurring-donation URL hash on new or previously seeded data.
+- Audit summaries include transfer amounts and parties across money movement and name recipients of invitation and contract mail. Queued mail is not confirmation of delivery.
+- Direct-handler follow-up: the two ledger-audit updates, atomic group replacement, bulk mapping and Wise settlement linking landed in 11A; 11C adds creation of a flagged ledger-audit task. Enumerating non-read dashboard routes provides candidates, not a coverage score: shared pages have multiple policy gates and some routes support several verbs. The full shared-page inventory and the partial handler variants remain open; this pass does not claim dashboard mutation parity.
+
 ## How to Run & Test
 
 From the repository root with the usual HCB local services and dependencies running:

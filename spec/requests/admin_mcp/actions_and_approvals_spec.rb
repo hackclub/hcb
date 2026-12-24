@@ -92,8 +92,15 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     expect(event.reload.risk_level).to eq("high")
     approve_dashboard_action("freeze_organization", event)
     expect(event.reload).to be_financially_frozen
-    expect { approve_dashboard_action("resend_invitation", invite) }.to have_enqueued_mail(OrganizerPositionInvitesMailer, :notify)
-    approve_dashboard_action("cancel_invitation", invite)
+    expect do
+      approve_dashboard_action("resend_invitation", invite) do |review|
+        expect(review.at_css("a[href='#{organizer_position_invite_path(invite)}']")).to be_present
+      end
+    end.to have_enqueued_mail(OrganizerPositionInvitesMailer, :notify)
+    expect(AdminMcp::AuditLog.find_by!(action_name: "resend_invitation").after_state).to include("audit_recipient" => invite.user.email)
+    approve_dashboard_action("cancel_invitation", invite) do |review|
+      expect(review.at_css("a[href='#{organizer_position_invite_path(invite)}']")).to be_present
+    end
     expect(invite.reload).to be_cancelled
     approve_dashboard_action("archive_invoice", invoice) do |review|
       expect(review.text).to include("Current amount: #{Money.from_cents(invoice.item_amount).format(with_currency: true)}", "Sponsor: #{invoice.sponsor.name}")
@@ -233,6 +240,18 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     expect(audit_task.reload).to have_attributes(status: "reviewed", reviewer: user)
   end
 
+  it "flags a ledger item after approval and rejects a duplicate flag" do
+    item = create(:canonical_transaction, event:).ledger_item
+    code = item.hcb_code
+    sign_in(user)
+    approve_dashboard_action("create_ledger_audit_task", item)
+    expect(Admin::LedgerAudit::Task.find_by!(ledger_item: item)).to have_attributes(hcb_code: code, status: "flagged", reviewer: user)
+
+    action = { action_name: "create_ledger_audit_task", target_type: "Ledger::Item", target_id: item.id }
+    tool("request_actions", actions: [action], idempotency_key: "duplicate-flag", reason: "Duplicate flag")
+    expect(response.parsed_body.dig("result", "isError")).to be(true)
+  end
+
   it "edits a Wise USD amount within staff approval limits and links the paid transfer to its settlement" do
     source = create(:event, :with_positive_balance)
     create(:governance_admin_transfer_limit, user:, amount_cents: 100_000)
@@ -249,6 +268,9 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
       expect(review.text).to include("$26.00 USD")
     end
     expect(wise.reload.usd_amount_cents).to eq(2600)
+    expect(connection.audit_logs.find_by!(action_name: "update_wise_transfer").after_state).to include(
+      "audit_amount_cents" => 2600, "audit_currency" => "USD", "audit_recipient" => "Vendor"
+    )
     approve_dashboard_action("link_wise_to_canonical_transaction", entry, wise_transfer_id: wise.id)
     expect(wise.reload).to be_deposited
     expect(entry.reload).to have_attributes(transaction_source: wise, canonical_pending_transaction: pending)
@@ -269,11 +291,15 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     sign_in(user)
     group = Event::Group.find(approve_dashboard_action("create_event_group", nil, name: "Staff workshop cohort").fetch("id"))
     group.memberships.create!(event:)
-    approve_dashboard_action("delete_event_group", group)
+    approve_dashboard_action("delete_event_group", group) do |review|
+      expect(review.at_css("a[href='#{statement_of_activity_admin_event_group_path(group)}']")).to be_present
+    end
     expect(Event::Group.exists?(group.id)).to be(false)
     expect(event.reload).to be_persisted
     program = Referral::Program.find(approve_dashboard_action("create_referral_program", nil, name: "Workshop signups", redirect_to: "https://example.org/workshop").fetch("id"))
-    approve_dashboard_action("create_referral_link", program, name: "Workshop link", slug: "workshop-signup")
+    approve_dashboard_action("create_referral_link", program, name: "Workshop link", slug: "workshop-signup") do |review|
+      expect(review.at_css("a[href='#{referral_programs_admin_index_path(anchor: ActionView::RecordIdentifier.dom_id(program))}']")).to be_present
+    end
     expect(program.links.sole).to have_attributes(name: "Workshop link", slug: "workshop-signup")
   end
 
@@ -632,6 +658,14 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     expect(wise.canonical_pending_transaction.reload.amount_cents).to eq(-2550)
     expect(approve_dashboard_action("send_paypal_transfer", paypal, confirmed_manually_sent: true)).to include("provider_mode" => "demo_adapter")
     expect(paypal.reload).to be_approved
+    expect(connection.audit_logs.find_by!(action_name: "send_wise_transfer").after_state).to include(
+      "audit_amount_cents" => 2550, "audit_recipient" => "Demo vendor", "audit_currency" => "USD"
+    )
+    expect(connection.audit_logs.find_by!(action_name: "send_paypal_transfer").after_state).to include(
+      "audit_amount_cents" => 2000, "audit_recipient" => "Demo vendor"
+    )
+    get admin_mcp_settings_path
+    expect(Nokogiri::HTML(response.body).text).to include("$25.50 USD", "Demo vendor")
   end
 
   it "does not record a non-demo PayPal payment without confirmation" do
@@ -883,7 +917,8 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     log = connection.audit_logs.find_by!(action_name: "create_disbursement")
     expect(log.before_state).to eq({})
     expect(log.after_state).to eq("status" => "reviewing", "amount_cents" => 500, "destination_event_id" => destination.id,
-                                  "destination_event_name" => destination.name)
+                                  "destination_event_name" => destination.name, "audit_amount_cents" => 500,
+                                  "audit_recipient" => destination.name, "audit_currency" => "USD")
     get admin_mcp_settings_path
     expect(response.body).to include("Created disbursement: $5.00 USD to Funded destination (reviewing)")
   end
@@ -921,7 +956,7 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     get admin_mcp_approval_path(result.fetch("batch_id"))
     expect(response).to have_http_status(:ok)
     page = Nokogiri::HTML(response.body).at_css("#action-0")
-    expect(page.at_css("a[href='#{event_team_path(event)}']").text).to eq(position.user.name)
+    expect(page.at_css("a[href='#{event_team_path(event, anchor: ActionView::RecordIdentifier.dom_id(position))}']").text).to eq(position.user.name)
     expect(page.text).to include("Member", "Balance:")
     post approve_admin_mcp_approval_path(result.fetch("batch_id"))
     expect(connection.approval_batches.find(result.fetch("batch_id")).items.sole).to be_succeeded
@@ -978,11 +1013,12 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     expect(connection.approval_batches.find(result.fetch("batch_id")).items.map { |item| item.result.fetch("outcome") }).to eq(%w[executed executed])
     expect(connection.audit_logs.find_by!(action_name: "void_invoice")).to have_attributes(
       before_state: { "status" => "open_v2", "manually_marked_as_paid_at" => nil },
-      after_state: { "status" => "void_v2", "manually_marked_as_paid_at" => nil }
+      after_state: include("status" => "void_v2", "manually_marked_as_paid_at" => nil, "audit_recipient" => unpaid.sponsor.name)
     )
     expect(connection.audit_logs.find_by!(action_name: "mark_invoice_paid")).to have_attributes(
       before_state: { "status" => "open_v2", "manually_marked_as_paid_at" => nil },
-      after_state: { "status" => "void_v2", "manually_marked_as_paid_at" => paid_outside_stripe.manually_marked_as_paid_at.iso8601 }
+      after_state: include("status" => "void_v2", "manually_marked_as_paid_at" => paid_outside_stripe.manually_marked_as_paid_at.iso8601,
+                           "audit_recipient" => paid_outside_stripe.sponsor.name)
     )
   end
 
@@ -1043,8 +1079,9 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     expect(deposit.reload).to be_rejected
     expect(deposit.rejection_reason).to eq("duplicate")
     expect(deposit.canonical_pending_transaction).to be_declined
-    expect(connection.audit_logs.order(:id).pluck(:after_state)).to eq(
-      [{ "status" => "rejected" }, { "status" => "rejected", "rejection_reason" => "duplicate" }]
+    expect(connection.audit_logs.order(:id).pluck(:after_state)).to match(
+      [include("status" => "rejected", "audit_recipient" => wire.recipient_name),
+       include("status" => "rejected", "rejection_reason" => "duplicate", "audit_recipient" => event.name)]
     )
   end
 
@@ -1106,6 +1143,15 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
       expect(item.status).to eq("succeeded"), "#{action_name}: #{item.error_message}"
       expect(item.result).to include("outcome" => "executed", "provider_mode" => "demo_adapter", "provider_sync" => "skipped_placeholder_credentials")
       expect(connection.audit_logs.find_by!(approval_item: item).after_state).to include("provider_mode" => "demo_adapter")
+      if action_name == "send_wire"
+        expect(connection.audit_logs.find_by!(approval_item: item).after_state).to include(
+          "audit_amount_cents" => item.parameters.fetch("reviewed_facts").fetch("amount_cents"), "audit_recipient" => wire.recipient_name
+        )
+      elsif action_name == "submit_check_deposit"
+        expect(connection.audit_logs.find_by!(approval_item: item).after_state).to include(
+          "audit_amount_cents" => deposit.amount_cents, "audit_recipient" => source.name
+        )
+      end
       expect(changed_record.reload.public_send(predicate)).to be(true)
     end
     expect(transaction.fee.reload.reason).to eq("donation_refunded")
@@ -1229,7 +1275,10 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
 
     expect(ach.reload).to have_attributes(aasm_state: "scheduled", processor: user)
     expect(connection.approval_batches.find(result.fetch("batch_id")).items.sole.result).to include("outcome" => "executed")
-    expect(connection.audit_logs.sole).to have_attributes(before_state: { "status" => "pending" }, after_state: { "status" => "scheduled" })
+    expect(connection.audit_logs.sole).to have_attributes(
+      before_state: { "status" => "pending" },
+      after_state: { "status" => "scheduled", "audit_amount_cents" => ach.amount, "audit_recipient" => ach.recipient_name, "audit_currency" => "USD" }
+    )
   end
 
   it "records the recipient and role when the invitation is approved" do
@@ -1548,6 +1597,7 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     sign_in(user)
     get admin_mcp_approval_path(batch.fetch("batch_id"))
     expect(response.body).to include("Manual transaction for Test ledger on 2026-01-02", "High risk")
+    expect(Nokogiri::HTML(response.body).at_css("a[href='#{raw_transactions_admin_index_path(unique_bank_identifier: 'Test ledger')}']")).to be_present
     expect do
       post approve_admin_mcp_approval_path(batch.fetch("batch_id"))
     end.not_to change(RawCsvTransaction, :count)
@@ -1607,5 +1657,55 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     end
     expect(card.reload).to be_initially_activated
     expect(card).to be_active
+  end
+
+  it "discloses unavailable providers before approval on non-demo records" do
+    sign_in(user)
+    batch = request_actions([{ action_name: "issue_standalone_card", target_type: "Event", target_id: event.id }])
+    get admin_mcp_approval_path(batch.fetch("batch_id"))
+    expect(response.body).to include("Provider unavailable", "It will not perform this operation")
+    expect do
+      post approve_admin_mcp_approval_path(batch.fetch("batch_id"))
+    end.not_to change(StripeCard, :count)
+  end
+
+  it "issues and activates standalone demo cards without calling Stripe" do
+    source = create(:event, slug: AdminMcp::DemoProvider::SOURCE_SLUG)
+    sign_in(user)
+    expect(StripeCardService::Create).not_to receive(:new)
+    approve_dashboard_action("issue_standalone_card", source) do |review|
+      expect(review.text).to include("Requested provider mode:", "Local demo adapter")
+    end
+    expect(source.stripe_cards.sole).to have_attributes(user:, stripe_status: "active", card_type: "virtual")
+
+    card_id = StripeCard.insert_all!([{
+                                       event_id: source.id, stripe_cardholder_id: user.reload.stripe_cardholder.id, stripe_id: AdminMcp::DemoProvider::STANDALONE_ACTIVATION_CARD,
+      card_type: "physical", stripe_status: "inactive", last4: "0000",
+                                     }]).rows.sole.sole
+    card = StripeCard.find(card_id)
+    approve_dashboard_action("activate_standalone_card", card, last4: "0000") do |review|
+      expect(review.text).to include("Local demo adapter", "inactive")
+    end
+    expect(card.reload).to have_attributes(initially_activated: true, stripe_status: "active")
+  end
+
+  it "queues local contract reissue mail and audits the intended party" do
+    allow(User).to receive(:system_user).and_return(user)
+    applicant = create(:user, email: AdminMcp::DemoProvider::DEMO_OWNER)
+    application = create(:event_application, user: applicant, name: "Admin MCP Demo reissue application", aasm_state: "approved")
+    contract = Contract::FiscalSponsorship.create!(contractable: application, include_videos: false)
+    contract.parties.create!(user: applicant, role: :signee)
+    sign_in(user)
+
+    expect do
+      approve_dashboard_action("reissue_contract", contract, reissue_messages: { signee: "Updated terms" }) do |review|
+        expect(review.text).to include("Local demo adapter")
+      end
+    end.to have_enqueued_mail(Contract::PartyMailer, :reissued)
+    expect(contract.reload).to be_voided
+    expect(contract.reissued_contract).to be_sent
+    expect(AdminMcp::AuditLog.find_by!(action_name: "reissue_contract").after_state).to include(
+      "delivery_status" => "queued", "audit_recipient" => include(applicant.email)
+    )
   end
 end

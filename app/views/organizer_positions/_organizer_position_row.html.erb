@@ -1,4 +1,4 @@
-<tr>
+<tr id="<%= dom_id(organizer_position) %>">
   <td>
     <%= format_date(organizer_position.created_at) %>
     <% if allowed_to?(:view_last_active?, organizer_position) %>

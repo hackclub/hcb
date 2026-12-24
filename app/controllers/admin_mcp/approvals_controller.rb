@@ -18,10 +18,14 @@ module AdminMcp
                           end
         funding_step = ActionBatch.funding_step(items, item)&.position&.next if item.action_name == "create_organization" && requested["unfreeze"]
         workspaces = ActionRegistry.eligible_workspaces_for_verification if @batch.pending? && item.action_name == "bulk_verify_workspaces"
-        { item:, live: live_state(target, action_name: item.action_name), requested:, current_summary:, funding_step:, workspaces:,
+        live = live_state(target, action_name: item.action_name)
+        if item.action_name == "create_raw_transaction"
+          live = { record_type: "Bank ledger", url: raw_transactions_admin_index_path(unique_bank_identifier: requested.fetch("unique_bank_identifier")) }
+        end
+        { item:, live:, requested:, current_summary:, funding_step:, workspaces:,
           action_state: review_state(item, target, requested, workspaces:), demo: @batch.pending? && DemoProvider.for_action?(item.action_name, target, parameters: requested),
           organizations: live_organizations(item, target, requested, references)
-}
+        }
       rescue Authz::NotAuthorized, ActiveRecord::RecordNotFound, ArgumentError, KeyError
         nil
       end
@@ -129,7 +133,7 @@ module AdminMcp
       case target
       when OrganizerPosition
         {
-          record_type: "organizer_position", id: target.id, url: event_team_path(target.event), name: target.user.name,
+          record_type: "organizer_position", id: target.id, url: event_team_path(target.event, anchor: helpers.dom_id(target)), name: target.user.name,
           status: target.deleted? ? "removed" : target.role,
         }
       when GSuite
@@ -158,15 +162,20 @@ module AdminMcp
               end
         { record_type: "recurring_donation", id: target.id, url:, status: target.stripe_status, amount_cents: target.amount, currency: "USD" }
       when Event::Group
-        { record_type: "event_group", id: target.id, url: admin_event_groups_path, name: target.name }
+        { record_type: "event_group", id: target.id, url: statement_of_activity_admin_event_group_path(target), name: target.name }
       when Admin::LedgerAudit::Task
         { record_type: "ledger_audit_task", id: target.id, url: admin_ledger_audits_task_path(target), status: target.status }
       when Referral::Program
-        { record_type: "referral_program", id: target.id, url: referral_programs_admin_index_path, name: target.name }
+        { record_type: "referral_program", id: target.id, url: referral_programs_admin_index_path(anchor: helpers.dom_id(target)), name: target.name }
       when Sponsor
         { record_type: "sponsor", id: target.id, url: sponsor_path(target), name: target.name }
       when OrganizerPositionInvite
-        { record_type: "organizer_position_invite", id: target.id, url: event_team_path(target.event), status: ActionRegistry.invitation_pending?(target) ? "pending" : "not pending" }
+        url = if context.authz.allowed_to?(:show?, target)
+                organizer_position_invite_path(target)
+              else
+                event_team_path(target.event, anchor: helpers.dom_id(target))
+              end
+        { record_type: "organizer_position_invite", id: target.id, url:, status: ActionRegistry.invitation_pending?(target) ? "pending" : "not pending" }
       when Ledger::Item
         {
           record_type: "ledger_item", id: target.id, url: ledger_item_path(target),

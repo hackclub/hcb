@@ -10,12 +10,24 @@ module AdminMcp
     REVERSAL_ACH = "#{FIXTURE_LABEL} reversal ACH".freeze
     INVOICE_REFUND_CHARGE = "ch_admin_mcp_demo_invoice_refund"
     DEMO_RECIPIENT = "payments@example.com"
+    STANDALONE_ISSUED_PREFIX = "ic_admin_mcp_demo_issued_"
+    STANDALONE_ACTIVATION_CARD = "ic_admin_mcp_demo_physical"
     SYNC = { "provider_mode" => "demo_adapter", "provider_sync" => "skipped_placeholder_credentials" }.freeze
 
     module_function
 
     def for_action?(name, target, parameters: {})
       case name
+      when "issue_standalone_card"
+        local_environment? && placeholder?(Stripe.api_key) && target&.slug == SOURCE_SLUG
+      when "activate_standalone_card"
+        local_environment? && placeholder?(Stripe.api_key) && target&.event&.slug == SOURCE_SLUG &&
+          target.stripe_id == STANDALONE_ACTIVATION_CARD && target.physical?
+      when "reissue_contract"
+        local_environment? && placeholder?(Credentials.fetch(:DOCUSEAL)) && target.is_a?(Contract::FiscalSponsorship) &&
+          target.external_id.blank? && target.contractable.is_a?(Event::Application) &&
+          target.contractable.user.email == DEMO_OWNER && target.contractable.name.to_s.start_with?("#{FIXTURE_LABEL} ") &&
+          target.parties.not_hcb.any? && target.parties.not_hcb.all? { |party| party.email == DEMO_OWNER }
       when "freeze_card_grant", "unfreeze_card_grant", "cancel_card_grant"
         card = target&.stripe_card
         card.present? && !card.canceled? && eligible?(card, Stripe.api_key)
@@ -125,6 +137,34 @@ module AdminMcp
         card.update!(stripe_status: "active")
         card.card_grant.update!(one_time_use: false) if card.card_grant&.one_time_use?
       end
+    end
+
+    def issue_standalone_card!(event, actor:)
+      actor = User.lock.find(actor.id)
+      holder = actor.stripe_cardholder || StripeCardholder.find(
+        StripeCardholder.insert_all!([{ user_id: actor.id, stripe_id: "ich_admin_mcp_demo_reviewer_#{actor.id}", stripe_name: actor.name }]).rows.sole.sole
+      )
+      attributes = {
+        event_id: event.id, stripe_cardholder_id: holder.id, stripe_id: "#{STANDALONE_ISSUED_PREFIX}#{SecureRandom.hex(8)}",
+        stripe_status: "active", initially_activated: true, card_type: "virtual", stripe_brand: "Visa",
+        stripe_exp_month: "12", stripe_exp_year: "2099", last4: "0000",
+      }
+      StripeCard.find(StripeCard.insert_all!([attributes]).rows.sole.sole)
+    end
+
+    def activate_standalone_card!(card)
+      card.update_columns(initially_activated: true, stripe_status: "active", updated_at: Time.current)
+    end
+
+    def reissue_contract!(contract, messages:)
+      contract.mark_voided!(reissuing: true)
+      replacement = contract.class.create!(contractable: contract.contractable, include_videos: contract.include_videos,
+                                           prefills: contract.prefills, reissue_of: contract)
+      contract.parties.not_hcb.each do |party|
+        replacement.parties.create!(user: party.user, external_email: party.external_email, role: party.role)
+      end
+      replacement.mark_sent!(messages)
+      replacement
     end
 
     def activate_grant!(grant)

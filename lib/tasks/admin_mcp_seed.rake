@@ -137,6 +137,8 @@ namespace :admin_mcp do
             contractable_id: application.id, contractable_type: application.class.name, aasm_state: "pending", include_videos: false,
           }])
         end
+        contract = application.contract
+        contract.parties.find_or_create_by!(role: :signee, user: owner) if contract.pending? && contract.parties.not_hcb.none?
       end
 
       activation = Event::Application.find_by(user: owner, name: AdminMcp::DemoProvider::ACTIVATION_APPLICATION)
@@ -163,10 +165,13 @@ namespace :admin_mcp do
       sponsor_slug = AdminMcp::DemoProvider::INVOICE_SPONSOR
       sponsor_id = Sponsor.find_by(slug: sponsor_slug)&.id ||
                    Sponsor.insert_all!([{ name: "#{prefix} Sponsor", event_id: source.id, slug: sponsor_slug, contact_email: "sponsor@example.com" }]).rows.sole.sole
-      unless RecurringDonation.exists?(stripe_subscription_id: "sub_admin_mcp_demo")
+      subscription = RecurringDonation.find_by(stripe_subscription_id: "sub_admin_mcp_demo")
+      if subscription
+        subscription.update_columns(url_hash: SecureRandom.hex(8)) if subscription.url_hash.blank?
+      else
         RecurringDonation.insert_all!([{
           event_id: source.id, name: "#{prefix} recurring donor", email: "recurring@example.com",
-          amount: 500, stripe_status: "active", stripe_subscription_id: "sub_admin_mcp_demo",
+          amount: 500, stripe_status: "active", stripe_subscription_id: "sub_admin_mcp_demo", url_hash: SecureRandom.hex(8),
         }])
       end
       ["workshop sponsorship", "workshop reimbursement sponsorship"].each do |purpose|
@@ -203,6 +208,16 @@ namespace :admin_mcp do
         Ledger.insert_all!([{ card_grant_id: grant_id, primary: true }])
       end
       grant = CardGrant.find_by!(event_id: source.id, purpose: grant_purpose)
+      reviewer_holder = contact.stripe_cardholder || StripeCardholder.find(
+        StripeCardholder.insert_all!([{ user_id: contact.id, stripe_id: "ich_admin_mcp_demo_reviewer_#{contact.id}", stripe_name: contact.name }]).rows.sole.sole
+      )
+      unless StripeCard.exists?(stripe_id: AdminMcp::DemoProvider::STANDALONE_ACTIVATION_CARD)
+        StripeCard.insert_all!([{
+                                 event_id: source.id, stripe_cardholder_id: reviewer_holder.id, stripe_id: AdminMcp::DemoProvider::STANDALONE_ACTIVATION_CARD,
+          stripe_status: "inactive", initially_activated: false, card_type: "physical", stripe_brand: "Visa",
+          stripe_exp_month: "12", stripe_exp_year: "2099", last4: "0000", name: "#{prefix} physical activation card",
+                               }])
+      end
       %w[grant standalone].each do |kind|
         card_id = "ic_admin_mcp_demo_#{kind}"
         card = StripeCard.find_by(stripe_id: card_id) ||
