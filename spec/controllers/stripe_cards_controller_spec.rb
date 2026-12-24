@@ -104,7 +104,7 @@ RSpec.describe StripeCardsController do
           :stripe_card,
           :with_stripe_id,
           event:,
-          stripe_cardholder: create(:stripe_cardholder, user:),
+          stripe_cardholder: user.stripe_cardholder,
           personalization_design: design,
           initially_activated: false,
           card_type: "physical",
