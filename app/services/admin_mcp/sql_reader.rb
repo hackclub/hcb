@@ -126,7 +126,8 @@ module AdminMcp
       parsed = PgQuery.parse(sql)
       raise ArgumentError unless parsed.tree.stmts.size == 1 && parsed.tree.stmts.first.stmt.select_stmt
 
-      if normalize_composite_targets!(parsed.tree.stmts.first.stmt.select_stmt)
+      select = parsed.tree.stmts.first.stmt.select_stmt
+      if normalize_literal_targets!(select) | normalize_composite_targets!(select)
         sql = parsed.deparse
         parsed = PgQuery.parse(sql)
       end
@@ -162,6 +163,35 @@ module AdminMcp
       raise InvalidQuery, QUERY_HINT
     rescue ArgumentError, PgQuery::ParseError
       raise InvalidQuery, QUERY_HINT
+    end
+
+    def normalize_literal_targets!(select)
+      changed = false
+      select.target_list.each do |entry|
+        target = entry.res_target
+        indirection = target&.val&.a_indirection
+        next unless indirection&.indirection&.size == 1
+
+        field = indirection.indirection.first.string&.sval
+        argument = indirection.arg
+        cast = argument.type_cast
+        row = argument.row_expr
+        if field == "length" && cast&.arg&.a_const&.sval &&
+           cast.type_name.names.map { |name| name.string&.sval } == ["text"] && cast.type_name.typmods.empty? && cast.type_name.array_bounds.empty?
+          name = PgQuery::Node.new(string: PgQuery::String.new(sval: "length"))
+          target.val = PgQuery::Node.new(func_call: PgQuery::FuncCall.new(funcname: [name], args: [argument]))
+        elsif row && field&.match?(/\Af[1-9][0-9]*\z/) && row.args.all?(&:a_const)
+          value = row.args.to_a[field.delete_prefix("f").to_i - 1]
+          next unless value
+
+          target.val = value
+          target.name = field if target.name.empty?
+        else
+          next
+        end
+        changed = true
+      end
+      changed
     end
 
     def normalize_composite_targets!(select)

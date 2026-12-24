@@ -63,6 +63,9 @@ module AdminMcp
         wires: pending_summaries(Wire.pending, context),
         wise_transfers: pending_summaries(WiseTransfer.pending, context),
         paypal_transfers: pending_summaries(PaypalTransfer.pending, context),
+        increase_checks: pending_summaries(IncreaseCheck.pending, context),
+        check_deposits: pending_summaries(CheckDeposit.where(increase_status: %w[pending manual_submission_required submitted]), context),
+        disbursements: pending_summaries(Disbursement.pending.or(Disbursement.reviewing), context),
       }
     end
 

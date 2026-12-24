@@ -44,15 +44,11 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     result.fetch("structuredContent")
   end
 
-  it "runs reporting under a limited database role and rejects attribute access" do
+  it "runs reporting under a limited database role and accepts supported literal fields" do
     expect(run_tool("query_sql", sql: "SELECT 1")).to include("rows" => [[1]])
     expect(run_tool("query_sql", sql: "SELECT count(*) FROM events").fetch("rows").sole.sole).to be_a(Integer)
-    result = tool("query_sql", sql: "SELECT ('test'::text).length")
-    expect(result).to include("isError" => true)
-    expect(result).not_to have_key("structuredContent")
-    expect(JSON.parse(result.fetch("content").sole.fetch("text"))).to eq(
-      "error" => "invalid_argument", "hint" => AdminMcp::SqlReader::QUERY_HINT
-    )
+    expect(run_tool("query_sql", sql: "SELECT ('test'::text).length, (row(1,'a')).f1")).to include("rows" => [[4, 1]])
+    expect(tool("query_sql", sql: "SELECT (row(1,'a')).f3")).to include("isError" => true)
   end
 
   it "does not grant sensitive relations or functions to the reporting role" do
@@ -240,12 +236,13 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
   it "lets a reader list and read outgoing disbursements and ACH transfers for a scoped team" do
     source, destination = create_list(:event, 2, :with_positive_balance, is_public: false)
     create(:organizer_position, event: source, user:, role: :reader)
-    transfer = create(:disbursement, source_event: source, event: destination)
+    transfer = create(:disbursement, source_event: source, event: destination, fulfilled_by: user)
     ach = create(:ach_transfer, event: source, creator: user)
     connection.update!(pretend_is_not_admin: true, scoped_records: { event_ids: [source.id] })
 
     expect(run_tool("list_records", record_type: "disbursement").fetch("records").sole).to include("id" => transfer.id)
     expect(run_tool("get_record", record_type: "disbursement", id: transfer.id)).to include("destination_event" => nil)
+    expect(run_tool("get_record", record_type: "disbursement", id: transfer.id).dig("_hidden_fields", "fulfilled_by", "reason")).to eq("out_of_scope")
     expect(run_tool("list_records", record_type: "ach_transfer").fetch("records").sole).to include("id" => ach.id)
     expect(run_tool("get_record", record_type: "ach_transfer", id: ach.id)).to include("comments" => [], "tags" => [])
     expect(run_tool("get_record", record_type: "event", id: source.id)).to include("pending_transfer_count" => 2)
@@ -474,6 +471,15 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
       a_hash_including("linked_object_type" => "WiseTransfer", "id" => wise.ledger_item.id),
       a_hash_including("linked_object_type" => "PaypalTransfer", "id" => paypal.ledger_item.id)
     )
+    position = create(:organizer_position, user:, event:, role: :reader)
+    connection.update!(pretend_is_not_admin: true)
+    expect(run_tool("get_record", record_type: "wise_transfer", id: wise_id)).to include("recipient_email" => wise.recipient_email)
+    expect(run_tool("list_records", record_type: "paypal_transfer", event_id: event.id).fetch("records").pluck("id")).to eq([paypal_id])
+    position.update!(role: :member)
+    expect(run_tool("get_record", record_type: "paypal_transfer", id: paypal_id)).to include("recipient_email" => paypal.recipient_email)
+    position.destroy!
+    expect(tool("get_record", record_type: "wise_transfer", id: wise_id)).to include("isError" => true)
+    connection.update!(pretend_is_not_admin: false)
     item = create(:ledger_item)
     Ledger::Mapping.create!(ledger: event.ledger, ledger_item: item, on_primary_ledger: true)
     item.update_columns(receipt_required: true)
@@ -583,6 +589,8 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     expect(detail).to include("instructions" => grant.instructions, "expires_at" => grant.expiration_at.iso8601, "recent_transactions" => [])
     expect(detail).to include("remaining_balance_cents" => grant.balance_cents, "unspent_funds_policy" => "Return to #{event.name}")
     expect(detail.fetch("_untrusted_content_fields")).to include("instructions", "spending_controls", "unspent_funds_policy")
+    connection.update!(scoped_records: { card_grant_ids: [grant.id] })
+    expect(run_tool("get_record", record_type: "card_grant", id: grant.id).dig("_hidden_fields", "unspent_funds_policy", "reason")).to eq("out_of_scope")
     expect(detail.fetch("_hidden_fields").fetch("recipient_email")).to include("_hidden" => true)
     expect(detail.to_json).not_to include(grant.email)
     args = { record_type: "card_grant", id: grant.id, fields: ["recipient_email"], reason: "Verify recipient", idempotency_key: "grant-email" }
@@ -693,7 +701,7 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     expect(approved.fetch("fields")).to include(
       "account_number" => wire.account_number, "bic_code" => wire.bic_code, "address" => a_hash_including("address_line1" => wire.address_line1)
     )
-    expect(approved.fetch("_untrusted_content_fields")).to include("address")
+    expect(approved.fetch("_untrusted_content_fields")).to include("address", "account_number", "bic_code")
 
     create(:organizer_position, user:, event:, role: :reader)
     connection.update!(pretend_is_not_admin: true)
@@ -705,20 +713,27 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
 
   it "shows the team and its ledger items to a reader but not to outsiders" do
     event = create(:event, is_public: false, description: "Teach electronics")
+    public_child = create(:event, parent: event, is_public: true)
+    private_child = create(:event, parent: event, is_public: false)
     teammate = create(:user)
     outsider = create(:user)
     create(:organizer_position, user:, event:, role: :reader)
     create(:organizer_position, user: teammate, event:)
     item = create(:ledger_item)
     Ledger::Mapping.create!(ledger: event.ledger, ledger_item: item, on_primary_ledger: true)
+    comment = create(:comment, commentable: item, user: teammate)
     connection.update!(pretend_is_not_admin: true)
 
     detail = run_tool("get_record", record_type: "event", id: event.id)
     expect(detail.fetch("mission")).to eq(event.description)
+    expect(detail.fetch("sub_organizations").pluck("id")).to contain_exactly(public_child.id, private_child.id)
     expect(detail.fetch("organizers").pluck("id")).to contain_exactly(user.id, teammate.id)
     expect(run_tool("list_records", record_type: "user").fetch("records").pluck("id")).to contain_exactly(user.id, teammate.id)
     expect(tool("get_record", record_type: "user", id: outsider.id)).to include("isError" => true)
     expect(run_tool("get_record", record_type: "ledger_item", id: item.id)).to include("id" => item.id, "memo" => item.memo)
+    expect(run_tool("get_record", record_type: "ledger_item", id: item.id).fetch("comments")).to include(
+      a_hash_including("id" => comment.id, "author" => { "id" => teammate.id, "name" => teammate.name })
+    )
     expect(run_tool("list_records", record_type: "ledger_item", event_id: event.id).fetch("records").pluck("id")).to eq([item.id])
     expect(tool("get_record", record_type: "ledger_item", id: create(:ledger_item).id)).to include("isError" => true)
   end
@@ -752,6 +767,29 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
       end
       pretending.update!(pretend_is_not_admin: false)
     end
+  end
+
+  it "explains when only the first ten pending transfers are returned" do
+    source = create(:event, :with_positive_balance)
+    create_list(:disbursement, 11, source_event: source, aasm_state: "reviewing")
+    expect(run_tool("get_record", record_type: "event", id: source.id)).to include(
+      "pending_transfer_count" => 11, "pending_transfers_truncated" => true, "pending_transfers" => have_attributes(size: 10)
+    )
+  end
+
+  it "lists organization metadata without exposing Workspace verification keys" do
+    event = create(:event, is_public: false)
+    document = Document.create!(event:, user:, name: "Organization handbook", file: fixture_file_upload("receipt.png", "image/png"))
+    workspace = create(:g_suite, event:)
+    create(:organizer_position, event:, user:, role: :reader)
+    connection.update!(pretend_is_not_admin: true)
+
+    expect(run_tool("get_record", record_type: "document", id: document.id)).to include("name" => document.name)
+    expect(run_tool("get_record", record_type: "g_suite", id: workspace.id)).to include("domain" => workspace.domain)
+    expect(run_tool("get_record", record_type: "g_suite", id: workspace.id)).not_to have_key("verification_key")
+    expect(run_tool("list_records", record_type: "recurring_donation", event_id: event.id)).to include("records" => [])
+    expect(run_tool("list_records", record_type: "announcement", event_id: event.id)).to include("records" => [])
+    expect(tool("get_record", record_type: "g_suite", id: create(:g_suite).id)).to include("isError" => true)
   end
 
   it "runs aggregate SQL over curated tables and caps and filters its output" do

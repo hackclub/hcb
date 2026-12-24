@@ -3,7 +3,6 @@
 module AdminMcp
   module SensitiveFields
     ADDRESS_FIELDS = %w[address_line1 address_line2 address_city address_state address_postal_code address_country].freeze
-    USER_SUPPLIED_FIELDS = (ADDRESS_FIELDS + %w[address street_address billing_address birthday email phone_number recipient_address recipient_email]).freeze
     TIN_STATUS_FIELDS = %w[tin_type tin_verified].freeze
     TIN_FIELDS = %w[tax_id tin].freeze
     RULES = {
@@ -34,6 +33,15 @@ module AdminMcp
 
     def rules(record)
       RULES.fetch(Records.type_for(record), {})
+    end
+
+    def untrusted_value?(value)
+      case value
+      when String, Date then true
+      when Hash then value.values.any? { |entry| untrusted_value?(entry) }
+      when Array then value.any? { |entry| untrusted_value?(entry) }
+      else false
+      end
     end
 
     def visible?(record, field, context:)

@@ -24,6 +24,10 @@ module AdminMcp
       "check_deposit"         => [CheckDeposit, [], :increase_status, :admin_check_deposit_path],
       "stripe_card"           => [StripeCard, [], :stripe_status, :stripe_card_path],
       "tax_form"              => [Tax::Form, %i[form_type entity_type], :aasm_state, :tax_form_path],
+      "announcement"          => [Announcement, %i[title], :aasm_state, :announcement_path],
+      "document"              => [Document, %i[name], :aasm_state, :document_path],
+      "recurring_donation"    => [RecurringDonation, [], :stripe_status, nil],
+      "g_suite"               => [GSuite, [], :aasm_state, nil],
     }.freeze
 
     module_function
@@ -55,11 +59,14 @@ module AdminMcp
         context.staff_read? || record.user_id == context.effective_user.id ||
           (item.is_a?(Ledger::Item) && event && context.authz.allowed_to?(:view_as_team?, event) && context.authz.allowed_to?(:show?, item))
       when Contract then context.staff_read? || contract_party(record, context:).present?
-      when Wire, IncreaseCheck
-        context.authz.allowed_to?(:view_processing_tools?, record) ||
-          (record.event.present? && context.authz.allowed_to?(:view_as_team?, record.event) &&
-           record.ledger_item.present? && context.authz.allowed_to?(:show?, record.ledger_item))
-      when PaypalTransfer then context.authz.allowed_to?(:view_processing_tools?, record)
+      when Announcement
+        context.authz.allowed_to?(:show?, record.event) && context.authz.allowed_to?(:show?, record)
+      when Document
+        context.authz.allowed_to?(:show?, record) || (!record.archived? && context.authz.allowed_to?(:download?, record))
+      when RecurringDonation
+        context.staff_read? || context.authz.allowed_to?(:view_as_team?, record.event)
+      when Wire, IncreaseCheck, WiseTransfer, PaypalTransfer
+        context.authz.allowed_to?(:view_processing_tools?, record) || transfer_dashboard_visible?(record, context:)
       when User
         context.authz.allowed_to?(:show?, record) || teammate?(record, context:)
       when AchTransfer, Check, Disbursement
@@ -69,6 +76,12 @@ module AdminMcp
           end
       else context.authz.allowed_to?(:show?, record)
       end
+    end
+
+    def transfer_dashboard_visible?(record, context:)
+      event = record.event
+      event && context.authz.allowed_to?(:view_as_team?, event) &&
+        record.ledger_item && context.allowed_to_read?(record.ledger_item)
     end
 
     def teammate?(record, context:)
@@ -103,7 +116,7 @@ module AdminMcp
         else
           routes.ledger_item_path(record.receiptable)
         end
-      when Wire, IncreaseCheck
+      when Wire, IncreaseCheck, WiseTransfer, PaypalTransfer
         if context.authz.allowed_to?(:view_processing_tools?, record)
           routes.public_send(definition(type_for(record)).last, record)
         else
@@ -112,6 +125,20 @@ module AdminMcp
       when Contract
         party = contract_party(record, context:)
         party ? routes.contract_party_path(party) : routes.contracts_admin_index_path
+      when CheckDeposit
+        if context.staff_read?
+          routes.admin_check_deposit_path(record)
+        elsif record.ledger_item && context.allowed_to_read?(record.ledger_item)
+          routes.ledger_item_path(record.ledger_item)
+        else
+          routes.event_check_deposits_path(record.event)
+        end
+      when Document
+        context.authz.allowed_to?(:show?, record) ? routes.document_path(record) : routes.document_download_path(record)
+      when RecurringDonation
+        context.staff_read? ? routes.recurring_donations_admin_index_path(recurring_donation_id: record.id) : routes.event_donation_overview_path(record.event)
+      when GSuite
+        context.staff_read? ? routes.google_workspace_process_admin_path(record) : routes.event_g_suite_overview_path(record.event)
       else
         routes.public_send(definition(type_for(record)).last, record)
       end

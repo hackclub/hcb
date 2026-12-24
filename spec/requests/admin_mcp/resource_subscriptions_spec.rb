@@ -113,4 +113,40 @@ RSpec.describe "Admin MCP resource subscriptions", type: :request do
     read_stream
     expect(notifications).to be_empty
   end
+
+  it "prunes a private event subscription if membership is removed between polls" do
+    organization = create(:event, is_public: false)
+    member = create(:organizer_position, event: organization, user:, role: :reader)
+    connection.update!(pretend_is_not_admin: true)
+    uri = "hcb://events/#{organization.id}"
+    expect(rpc("resources/subscribe", { uri: })).to include("result" => {})
+    stub_const("AdminMcpController::POLL_COUNT", 2)
+    allow_any_instance_of(AdminMcpController).to receive(:sleep) do
+      member.delete
+      organization.update_columns(name: "After removal")
+    end
+
+    read_stream
+    expect(notifications).to be_empty
+    expect(connection.resource_subscriptions).to be_empty
+  end
+
+  it "includes pending mailed checks, deposits and disbursements only when visible" do
+    organization = create(:event, :with_positive_balance)
+    check = IncreaseCheck.create!(event: organization, user:, memo: "Workshop", payment_for: "Supplies", amount: 4500,
+                                  recipient_name: "Example Supplier", recipient_email: "vendor@example.com",
+                                  address_line1: "123 Example Avenue", address_city: "San Francisco", address_state: "CA", address_zip: "94105")
+    deposit_id = CheckDeposit.insert_all!([{ event_id: organization.id, created_by_id: user.id, amount_cents: 425, increase_status: "pending" }]).rows.sole.sole
+    transfer = create(:disbursement, source_event: organization, aasm_state: "reviewing")
+    uri = "hcb://money-movement/pending"
+    read_pending = -> { JSON.parse(rpc("resources/read", { uri: }).dig("result", "contents", 0, "text")) }
+
+    expect(read_pending.call).to include(
+      "increase_checks" => [a_hash_including("id" => check.id)],
+      "check_deposits"  => [a_hash_including("id" => deposit_id)],
+      "disbursements"   => [a_hash_including("id" => transfer.id)]
+    )
+    connection.update!(scoped_records: { event_ids: [] })
+    expect(read_pending.call).to include("increase_checks" => [], "check_deposits" => [], "disbursements" => [])
+  end
 end

@@ -27,7 +27,7 @@ module AdminMcp
             needed_approval: true, agent_reason: batch.agent_reason, metadata: { fields: }
           )
           untrusted_fields = values.filter_map do |field, value|
-            field if value.present? && SensitiveFields::USER_SUPPLIED_FIELDS.include?(field)
+            field if SensitiveFields.untrusted_value?(value)
           end
           { batch_id: batch.id, id: record.id, record_type: item.parameters.fetch("record_type"), fields: values, _untrusted_content_fields: untrusted_fields }
         end

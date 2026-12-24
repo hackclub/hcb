@@ -473,6 +473,15 @@ The independent grader tested `b50ea6b9a` live with PostgreSQL: **A1 C; A4, A6, 
 - Audit summaries include transfer amounts and parties across money movement and name recipients of invitation and contract mail. Queued mail is not confirmation of delivery.
 - Direct-handler follow-up: the two ledger-audit updates, atomic group replacement, bulk mapping and Wise settlement linking landed in 11A; 11C adds creation of a flagged ledger-audit task. Enumerating non-read dashboard routes provides candidates, not a coverage score: shared pages have multiple policy gates and some routes support several verbs. The full shared-page inventory and the partial handler variants remain open; this pass does not claim dashboard mutation parity.
 
+### Iteration 11D — Independent Reads report and follow-up
+
+The independent grader tested `b50ea6b9a` against the running MCP endpoint, PostgreSQL, and rendered dashboard pages: **R1 C; R3–R6 and UGC B; R2, R7, R8 A**. The three independent reports together graded 20 of 32 requirements A. The grader could not open the spec attachments and used the earlier requirement definitions.
+
+- Member and reader Wise/PayPal reads now require access to the transaction's dashboard ledger item. Transfer details use the dashboard-visible recipient fields, a quoted Wise USD amount where needed, and permission-checked check deposit image links. Comments name their authors, and nested associations distinguish out-of-scope or unauthorized values from absent values.
+- Added announcement, document, recurring donation, and Workspace record metadata using dashboard permissions. Their curated SQL views already landed in 11A. Event details show visible sub-organizations and label truncation on pending transfers.
+- The SSE poll rechecks authorization without the previous membership cache. Pending money movement now also includes mailed checks, check deposits, and disbursements. Approval-gated sensitive reads label bank and other text values as untrusted.
+- The reporting projection notice and curated relation field selection landed in 11A. 11D supports literal row fields and text length on literal casts. General expression attribute access, the remaining SQL compatibility examples, and a SQL response byte cap are still open. Full dashboard mutation parity and expanded-event query cost remain open as noted above.
+
 ## How to Run & Test
 
 From the repository root with the usual HCB local services and dependencies running:

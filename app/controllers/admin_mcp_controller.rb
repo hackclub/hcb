@@ -108,6 +108,7 @@ class AdminMcpController < ActionController::API
   def with_stream_context(base_url)
     ActiveRecord::Base.connection_pool.with_connection(prevent_permanent_checkout: true) do
       ActiveRecord::Base.uncached do
+        Current.role_at_least_cache = nil
         @connection.reload
         next if @connection.revoked_at? || @connection.user.locked? || (@oauth_token && !@oauth_token.reload.accessible?)
 
