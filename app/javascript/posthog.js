@@ -71,6 +71,21 @@ const SAFE_DATA_ATTRIBUTES = new Set([
   'data-testid',
 ])
 
+const SAFE_REPLAY_DATA_ATTRIBUTES = new Set([
+  ...SAFE_DATA_ATTRIBUTES,
+  'data-dark',
+])
+
+const URL_ATTRIBUTES = new Set(['href', 'action', 'src', 'formaction'])
+
+const URL_ELEMENT_KEYS = new Set([
+  'href',
+  'attr__href',
+  'attr__action',
+  'attr__formaction',
+  'attr__src',
+])
+
 const REPLAY_MASKED_ATTRIBUTES_IN_PH_MASK = new Set([
   'title',
   'aria-label',
@@ -159,7 +174,7 @@ export function sanitizeElementsChain(chain) {
   return chain.replace(
     /(attr__[a-zA-Z0-9_-]+|href)="((?:\\.|[^"\\])*)"/g,
     (match, key, value) => {
-      if (key === 'href' || key === 'attr__href' || key === 'attr__action') {
+      if (URL_ELEMENT_KEYS.has(key)) {
         return `${key}="${redactUrlQueryValues(value)}"`
       }
       if (key.startsWith('attr__')) {
@@ -200,7 +215,7 @@ function sanitizeElement(element) {
   if (!element || typeof element !== 'object') return
 
   for (const key of Object.keys(element)) {
-    if (key === 'href' || key === 'attr__href' || key === 'attr__action') {
+    if (URL_ELEMENT_KEYS.has(key)) {
       if (typeof element[key] === 'string') {
         element[key] = redactUrlQueryValues(element[key])
       }
@@ -251,11 +266,19 @@ export function sanitizeEvent(event) {
 export function maskReplayAttribute(name, value, element) {
   if (typeof value !== 'string') return value
 
-  if ((name === 'href' || name === 'action') && value.includes('?')) {
+  if (URL_ATTRIBUTES.has(name) && value.includes('?')) {
     return redactUrlQueryValues(value)
   }
 
-  if (name === 'data-clipboard-text-value') {
+  if (
+    name === 'value' &&
+    element?.tagName === 'INPUT' &&
+    element.type?.toLowerCase() === 'hidden'
+  ) {
+    return '***'
+  }
+
+  if (name.startsWith('data-') && !SAFE_REPLAY_DATA_ATTRIBUTES.has(name)) {
     return '***'
   }
 

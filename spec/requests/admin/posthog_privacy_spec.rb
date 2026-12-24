@@ -275,6 +275,24 @@ RSpec.describe "Admin PostHog privacy masking", type: :request do
       expect(doc.css("label:contains('Routing number') + input, label:contains('Account number') + input").map { |input| input["class"] }).to all(match(/ph-(no-capture|mask)/))
     end
 
+    it "excludes saved recipients on the check form" do
+      event = create(:event)
+      create(
+        :payment_recipient,
+        event:,
+        payment_model: "IncreaseCheck",
+        name: "Grace Hopper",
+        address_city: "Arlington",
+        address_state: "VA"
+      )
+
+      get new_event_increase_check_path(event)
+
+      expect(response).to have_http_status(:ok)
+      expect(doc.at_css("button.ph-no-capture[data-payment-recipient-recipient-param]")).to be_present
+      expect(doc.css("button.ph-no-capture").map(&:text).join(" ")).to include("Grace Hopper", "Arlington")
+    end
+
     it "excludes saved recipients and bank fields on the wire form" do
       event = create(:event)
       create(:payment_recipient, event:, payment_model: "Wire", bic_code: "NWBKGB2L", account_number: "GB29NWBK60161331926819")
