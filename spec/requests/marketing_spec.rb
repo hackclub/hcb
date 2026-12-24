@@ -104,7 +104,7 @@ RSpec.describe "Funders landing page", type: :request do
       assert_select ".hcb-sub-sections a[href=?]", root_path(anchor: "comparison")
       assert_select ".hcb-subnav a[href=?]", new_application_path, text: "Apply"
       assert_select ".hcb-subnav a[href=?]", auth_users_path, text: "Sign in"
-      assert_select "#home-login form[action=?] input[name=remember_me]", logins_path
+      assert_select "form[action=?]", logins_path, count: 0
       assert_select "#talk-to-us form[action=?] input[name=subtitle]", funder_inquiry_path
     end
 
@@ -130,7 +130,7 @@ RSpec.describe "Funders landing page", type: :request do
       assert_select ".hcb-subnav a[href=?]", home_path(anchor: "fees")
       assert_select ".ais-hero .ais-crosslink a[href=?]", home_path, text: "Explore fiscal sponsorship"
       assert_select "footer a[href=?]", home_path, text: "Fiscal sponsorship"
-      assert_select "#home-login", count: 0
+      assert_select "a[href=?]", auth_users_path, count: 0
     end
   end
 

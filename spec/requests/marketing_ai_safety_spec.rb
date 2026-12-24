@@ -202,7 +202,7 @@ RSpec.describe "AI safety landing page", type: :request do
         assert_select ".hcb-subnav a.is-ai[aria-current=page]" if path == ai_safety_path
         assert_select ".hcb-subnav a[href=?]", root_path(anchor: "fees")
         assert_select ".hcb-subnav a[href=?]", new_application_path, text: "Apply"
-        assert_select ".hcb-subnav a[aria-controls=home-login]", text: "Sign in"
+        assert_select ".hcb-sub-signin[href=?]:not([data-modal])", auth_users_path, text: "Sign in"
         assert_select ".hcb-subnav a[href=?]", funders_path
         assert_select "body > footer", text: /Stripe and issued by Celtic Bank/
         assert_select "body > footer", text: /Column N\.A\., Member FDIC/

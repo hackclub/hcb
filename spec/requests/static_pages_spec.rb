@@ -6,8 +6,11 @@ RSpec.describe "Static pages", type: :request do
   describe "GET /" do
     include WebAuthnSupport
 
-    def submit_home_form(user)
+    def sign_in_from_home(user)
       get root_path
+      get css_select(".hcb-sub-signin").sole["href"]
+      assert_select "h1", text: "Sign in to HCB"
+      assert_select "input[name=remember_me]"
       form = Nokogiri::HTML(response.body).at_css("form[action='#{logins_path}']")
       fields = form.css("input[type=hidden][name^='login[']").to_h { |field| [field["name"], field["value"]] }
       post form["action"], params: Rack::Utils.parse_nested_query(fields.to_query).merge(email: user.email)
@@ -24,15 +27,8 @@ RSpec.describe "Static pages", type: :request do
       assert_select "a[href=?]", new_application_path
       assert_select ".hcb-hero form", count: 0
       assert_select ".hcb-welcome", count: 0
-      assert_select ".hcb-sub-signin[href=?][aria-controls=home-login]", auth_users_path, text: "Sign in"
-      assert_select "#home-login #home-login_title", text: "Sign in to HCB"
-      assert_select "#home-login a[href=?]", auth_users_path(signup: true), text: "Sign up"
-      assert_select "#home-login button.btn[type=submit]", text: "Continue"
-      assert_select "#home-login button[data-modal-close]"
-      assert_select ".hcb-sub-signin[data-modal=home-login]"
-      assert_select "dialog#home-login[data-show-on-load=false] form[action=?] input[type=email][required]", logins_path
-      assert_select "a[aria-controls=home-login]", count: 1
-      assert_select "input[name=remember_me]"
+      assert_select ".hcb-sub-signin[href=?]:not([data-modal])", auth_users_path, text: "Sign in"
+      assert_select "form[action=?]", logins_path, count: 0
       assert_select "#hc-proof-title", text: "These funders work with HCB."
       assert_select "body > footer" do
         assert_select "a[href=?]", docs_api_index_path, text: "API docs"
@@ -67,15 +63,14 @@ RSpec.describe "Static pages", type: :request do
       assert_select "#tip-comparison-sponsor a[href]", count: 2
     end
 
-    it "offers the sign-in dialog to visitors with a leftover session cookie" do
+    it "links to sign-in to visitors with a leftover session cookie" do
       cookies[:session_token] = "expired"
       get root_path
 
       assert_select "section.hcb-welcome[aria-label='Welcome back']" do
-        assert_select "a[href=?][data-modal=home-login]", auth_users_path, text: "Sign in to HCB"
+        assert_select "a[href=?]:not([data-modal])", auth_users_path, text: "Sign in to HCB"
         assert_select "button[aria-label='Dismiss sign-in reminder']"
       end
-      assert_select "#home-login[data-show-on-load=false]"
     end
 
     it "presents the funder and AI safety guides as internal pages" do
@@ -96,13 +91,15 @@ RSpec.describe "Static pages", type: :request do
     it "keeps sign-up, prefilled email and safe return destinations" do
       get root_path(signup: true, email: "alex@example.com", return_to: security_path)
 
-      assert_select "dialog[data-show-on-load=true] #home-login_title", text: "Sign up for HCB"
-      assert_select ".hcb-sub-signin[aria-controls]", count: 0
+      expect(response).to redirect_to(auth_users_path(signup: true, email: "alex@example.com", return_to: security_path))
+      follow_redirect!
+      assert_select "h1", text: "Sign up for HCB"
       assert_select "input#email[value=?]", "alex@example.com"
       assert_select "input#login_return_to[value=?]", security_path
       assert_select "a[href=?]", auth_users_path(return_to: security_path), text: "Sign in"
 
-      get root_path(return_to: "https://example.org/")
+      get home_path(email: "alex@example.com", return_to: "https://example.org/")
+      follow_redirect!
       assert_select "input#login_return_to[value]", count: 0
     end
 
@@ -111,16 +108,16 @@ RSpec.describe "Static pages", type: :request do
       create_webauthn_credential(user:)
       create(:login, user:, authentication_factors: { webauthn: true })
 
-      login = submit_home_form(user)
+      login = sign_in_from_home(user)
       expect(response).to redirect_to(security_key_login_path(login))
       follow_redirect!
       assert_select "form[data-controller=webauthn-auth]"
       assert_select "a[href=?]", choose_login_preference_login_path(login), text: "Sign in another way"
     end
 
-    it "completes email sign-in from the home form and shows the dashboard" do
+    it "completes email sign-in from the home page and shows the dashboard" do
       user = create(:user, phone_number: "+18556254225")
-      login = submit_home_form(user)
+      login = sign_in_from_home(user)
       expect(response).to redirect_to(email_login_path(login))
       follow_redirect!
       assert_select "form[action=?] input[autocomplete=one-time-code]", complete_login_path(login)
@@ -132,7 +129,7 @@ RSpec.describe "Static pages", type: :request do
       expect(marker.downcase).to include("expires=", "httponly", "samesite=lax")
       follow_redirect!
       assert_select "h1", text: /Welcome to HCB/
-      assert_select ".home-login, .hcb-welcome", count: 0
+      assert_select ".hcb-welcome", count: 0
       assert_select "[data-menu-placement-value=bottom-start]:has([name=header-logo]) .menu__content a[href=?]", home_path, text: "HCB home page"
 
       delete logout_users_path
@@ -150,7 +147,7 @@ RSpec.describe "Static pages", type: :request do
       assert_select "h1", text: /Raise more through\s+fiscal sponsorship/
       assert_select ".hcb-subnav a[href='#fees']", text: "Pricing"
       assert_select ".hcb-welcome", count: 0
-      assert_select "#home-login form[action=?] input[name=remember_me]", logins_path
+      assert_select ".hcb-sub-signin[href=?]:not([data-modal])", auth_users_path, text: "Sign in"
       assert_select "button[aria-label='Freeze sample card'][aria-pressed=false]" do
         assert_select ".hcb-card-ready", text: /Done using this card/
         assert_select ".hcb-card-frozen", text: "Frozen. Unfreeze anytime."
@@ -181,7 +178,7 @@ RSpec.describe "Static pages", type: :request do
       cookies[:hcb_signed_in_before] = "1"
       get home_path
 
-      assert_select ".hcb-welcome a[href=?][data-modal=home-login]", auth_users_path, text: "Sign in to HCB"
+      assert_select ".hcb-welcome a[href=?]:not([data-modal])", auth_users_path, text: "Sign in to HCB"
     end
 
     it "offers the dashboard and Apply without a login form to signed-in users" do
@@ -197,7 +194,7 @@ RSpec.describe "Static pages", type: :request do
       assert_select "h1", text: /Raise more through\s+fiscal sponsorship/
       assert_select ".hcb-subnav a[href=?]", root_path, text: "Dashboard"
       assert_select ".hcb-subnav a[href=?]", new_application_path, text: "Apply"
-      assert_select "dialog#home-login, form[action=?], [aria-controls=home-login]", logins_path, count: 0
+      assert_select "form[action=?]", logins_path, count: 0
 
       get root_path
       assert_select "h1", text: /Welcome to HCB/

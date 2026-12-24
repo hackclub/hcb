@@ -23,7 +23,8 @@ RSpec.describe "Organization directory", type: :request do
     expect(page.at_css("html")["data-dark"]).to eq("true")
     assert_select ".hcb-subnav a[href=?]", new_application_path, text: "Apply"
     assert_select "footer a[aria-current=page][href=?]", directory_path
-    assert_select "#home-login form[action=?]", logins_path
+    assert_select ".hcb-sub-signin[href=?]:not([data-modal])", auth_users_path, text: "Sign in"
+    assert_select "form[action=?]", logins_path, count: 0
   end
 
   it "links signed-in visitors to the dashboard and marketing home" do
@@ -33,7 +34,7 @@ RSpec.describe "Organization directory", type: :request do
     get directory_path
     assert_select ".hcb-subnav a[href=?]", root_path, text: "Dashboard"
     assert_select ".hcb-sub-brand[href=?]", home_path
-    assert_select "#home-login", count: 0
+    assert_select ".hcb-subnav a[href=?]", auth_users_path, count: 0
   end
 
   it "lists only directory organizations, hiding opted-out, hidden, demo and private ones" do

@@ -3,10 +3,7 @@
 # Public directory of organizations on HCB (replaces hackclub.com/fiscal-sponsorship/directory).
 # Lists the same organizations as the directory API (Event.directory).
 class DirectoryController < ApplicationController
-  include LoginForm
-
   layout "marketing"
-  before_action :prepare_login_form, unless: :signed_in?
 
   skip_before_action :signed_in_user
   skip_before_action :redirect_to_onboarding
