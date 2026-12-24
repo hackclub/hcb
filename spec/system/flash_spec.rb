@@ -20,4 +20,3 @@ RSpec.describe "Turbo-stream flashes", type: :sysytem do
     end
   end
 end
-
