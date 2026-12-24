@@ -73,6 +73,22 @@ RSpec.describe "Non-admin PostHog privacy masking", type: :request do
       expect(unmasked("Grace Hopper")).to be_empty
       expect(all_excluded?("grace.organizer@example.com")).to be(true)
     end
+
+    it "wraps the winter snow canvas in a zero-sized ph-no-capture container" do
+      organizer.update_column(:seasonal_themes_enabled, true)
+      allow(Date).to receive(:today).and_return(Date.new(2026, 12, 24))
+
+      get root_path
+
+      expect(response).to have_http_status(:ok)
+      snow = doc.at_css("[data-react-class='holiday/Snow']")
+      expect(snow).to be_present
+      expect(snow.classes).to include("ph-no-capture")
+      expect(snow["style"]).to include("width:0")
+      expect(snow["style"]).to include("height:0")
+      expect(snow["style"]).not_to include("width:100%")
+      expect(snow["style"]).not_to include("height:100%")
+    end
   end
 
   describe "donations overview and donation partials" do
