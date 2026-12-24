@@ -307,7 +307,7 @@ RSpec.describe DisbursementsController do
       disbursement = DisbursementService::Create.new(
         name: "Repayment", amount: "100.00", requested_by_id: requestor.id,
         source_event_id: source_event.id, destination_event_id: expense.event.id,
-        transfer_type: "repayment", repaid_ledger_item_ids: [expense.ledger_item.id]
+        transfer_type: "repayment", repaid_ledger_item_id: expense.ledger_item.id
       ).run
       create_session(create(:user, :make_admin), verified: true)
 
@@ -346,6 +346,27 @@ RSpec.describe DisbursementsController do
 
       expect(response).to redirect_to(root_path)
       expect(flash[:error]).to eq("You are not authorized to perform this action.")
+    end
+
+    {
+      "shows auditors the admin options grayed out" => [{ access_level: :auditor }, true],
+      "lets admins set the admin options"           => [{ access_level: :admin }, false],
+    }.each do |description, (attributes, disabled)|
+      it description do
+        create_session(create(:user, **attributes), verified: true)
+
+        get(:new)
+
+        page = Nokogiri::HTML(response.body)
+        fields = [
+          'input[type="checkbox"][name="disbursement[should_charge_fee]"]',
+          'select[name="disbursement[source_transaction_category_slug]"]',
+          'select[name="disbursement[destination_transaction_category_slug]"]',
+          'select[name="disbursement[scheduled_on(1i)]"]'
+        ].map { |selector| page.at_css(selector) }
+        expect(fields).to all(be_present)
+        expect(fields.map { |field| field.key?("disabled") }).to all(eq(disabled))
+      end
     end
   end
 
@@ -557,8 +578,33 @@ RSpec.describe DisbursementsController do
 
       disbursement = Disbursement.last
       expect(disbursement).to be_transfer_type_repayment
-      expect(disbursement.repaid_ledger_items).to eq([expense.ledger_item])
+      expect(disbursement.repaid_ledger_item).to eq(expense.ledger_item)
       expect(disbursement.source_transaction_category.slug).to eq("food-fun")
+    end
+
+    it "repays what's left of a partly repaid transaction, and lists it with that amount" do
+      income = create(:canonical_transaction, event: destination_event, amount_cents: 60_00)
+      Repayment.create!(repaying_ledger_item: income.ledger_item, repaid_ledger_item: expense.ledger_item, amount_cents: 60_00, created_by: sender)
+
+      get(:repayable_transactions, params: { destination_event_id: destination_event.public_id })
+
+      expect(response.body).to include(%(data-transaction-selection-amount-param="40.00"))
+      expect(response.body).to include("$40.00 left to repay")
+
+      snacks = create(:canonical_transaction, event: destination_event, amount_cents: -10_00, memo: "Snacks")
+      post(:create, params: {
+             disbursement: {
+               name: "Repaying 2 transactions",
+               source_event_id: source_event.public_id,
+               event_id: destination_event.public_id,
+               amount: "50.00",
+               transfer_type: "repayment",
+               repaid_ledger_item_ids: [expense.ledger_item.hashid, snacks.ledger_item.hashid]
+             }
+           })
+
+      expect(Disbursement.last(2).map { |d| [d.repaid_ledger_item, d.amount] }).to contain_exactly([expense.ledger_item, 40_00], [snacks.ledger_item, 10_00])
+      expect(expense.ledger_item.unrepaid_cents).to eq(0)
     end
 
     describe "of several transactions" do
@@ -585,9 +631,9 @@ RSpec.describe DisbursementsController do
 
         expect(response).to redirect_to(event_transfers_path(source_event))
         expect(flash[:success]).to eq("4 transfers requested, one for each transaction.")
-        expect(Disbursement.last(4).map { |d| [d.source_transaction_category&.slug, d.amount, d.name, d.repaid_ledger_items.map(&:id)] }).to contain_exactly(
+        expect(Disbursement.last(4).map { |d| [d.source_transaction_category&.slug, d.amount, d.name, d.repaid_ledger_item.id] }).to contain_exactly(
           *[[expense, "food-fun", 100_00], [snacks, "food-fun", 10_00], [venue, "venue", 23_45], [uncategorized, nil, 5_00]].map do |transaction, slug, cents|
-            [slug, cents, "Repaying #{transaction.ledger_item.memo}", [transaction.ledger_item.id]]
+            [slug, cents, "Repaying #{transaction.ledger_item.memo}", transaction.ledger_item.id]
           end
         )
       end

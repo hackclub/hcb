@@ -44,6 +44,10 @@ class Event
         true
       end
 
+      def hides_income_and_expenses?
+        true
+      end
+
       def mileage_rate(date)
         return 67 if date < Date.new(2025, 1, 1)
         return 70 if date < Date.new(2025, 3, 27)

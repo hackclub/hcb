@@ -10,12 +10,12 @@ class EmburseCardsController < ApplicationController
   # GET /emburse_cards
   def index
     @emburse_cards = EmburseCard.all.includes(:event, :user).page params[:page]
-    authorize @emburse_cards
+    authorize! @emburse_cards
   end
 
   # GET /emburse_cards/1
   def show
-    authorize @emburse_card
+    authorize! @emburse_card
     @emburse_transfers = @emburse_card.emburse_transfers
     @emburse_transactions = @emburse_card.emburse_transactions.order(transaction_time: :desc)
   end
