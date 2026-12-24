@@ -91,8 +91,6 @@ module AdminMcp
           t.column :public_reimbursements_enabled, "e.public_reimbursement_page_enabled", "Anyone with the link can ask to be reimbursed"
           t.user_written :public_reimbursements_message, "e.public_reimbursement_page_message"
           t.column :reimbursements_need_peer_review, "e.reimbursements_require_organizer_peer_review"
-          t.staff :fee_waiver_eligible, "e.fee_waiver_eligible"
-          t.staff :fee_waiver_applied, "e.fee_waiver_applied"
           t.sensitive :address, Event, present: "e.address IS NOT NULL AND e.address NOT IN ('', 'N/A')"
         end
 

@@ -545,6 +545,17 @@ RSpec.describe EventsController do
       expect(response.body).to match(/was removed .* ago\s*by Departed Organizer/m)
     end
 
+    it "shows a removal request as pending, not a remove button, while it's assigned to an admin" do
+      position = create(:organizer_position, event:, role: :member)
+      OrganizerPositionDeletionRequest.create!(organizer_position: position, submitted_by: position.user, reason: "Leaving", assignee: admin)
+      create_session(position.user, verified: true)
+
+      get(:team, params: { event_id: event.slug })
+
+      expect(response.body).to include("Pending removal request")
+      expect(response.body).not_to include("Remove user from organization")
+    end
+
     it "prefers the deletion request's context when there is one" do
       removed = create(:user, full_name: "Requested Organizer")
       submitter = create(:user, full_name: "Requesting Manager")
@@ -1638,6 +1649,19 @@ RSpec.describe EventsController do
         tags = main_list.css(".event_#{transparent_sub.id}_scoped_tags [data-scoped-tag]").map { |badge| badge.text.strip }
         expect(main_list.text).not_to include("Private Sub-organization")
         expect(tags).to match_array(%w[alpha beta])
+      end
+
+      # Tag names are only unique within a parent organization. The other
+      # organization's tag is created first, so an unscoped lookup would find it.
+      it "filters the grid by this organization's tag, not another organization's with the same name" do
+        Event::ScopedTag.create!(name: "alpha", parent_event: create(:event))
+        transparent_sub.scoped_tags << Event::ScopedTag.create!(name: "alpha", parent_event: parent)
+        sign_in_organizer_of(parent)
+
+        get(:sub_organizations, params: { event_id: parent.slug, view: "grid", tag: "alpha" })
+
+        titles = Nokogiri::HTML5(response.body).css("ul#sub_organizations [id$='-title']").map { |title| title.text.strip }
+        expect(titles).to eq(["Transparent Sub-organization"])
       end
 
       it "deletes a tag from a card through the parent organization, which owns it" do

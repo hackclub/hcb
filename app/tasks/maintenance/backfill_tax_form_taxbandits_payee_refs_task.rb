@@ -33,9 +33,10 @@ module Maintenance
         raise Unmatched, "no certificate at TaxBandits under #{candidate_payee_refs(form).join(" or ")} has submission #{submission_id}"
       end
 
-      # update_columns: nothing else about the form is changing, and its
-      # validations and callbacks (which may call TaxBandits) shouldn't run.
-      form.update_columns(external_id: payee_ref)
+      # update_all: nothing else about the form is changing, and its validations
+      # and callbacks (which may call TaxBandits) shouldn't run. update_columns
+      # would skip those too, but raises on soft-deleted forms.
+      Tax::Form.with_deleted.where(id: form.id).update_all(external_id: payee_ref)
     rescue Unmatched, ActiveRecord::RecordNotUnique, Faraday::Error => e
       Rails.error.report(e, handled: true, context: { form: form.public_id })
     end
