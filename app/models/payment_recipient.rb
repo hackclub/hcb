@@ -25,18 +25,20 @@
 class PaymentRecipient < ApplicationRecord
   has_paper_trail
 
+  include Hashid::Rails
+
   default_scope { order_by_last_used }
 
   belongs_to :event
   has_many :ach_transfers
 
-  scope :order_by_last_used, -> { includes(:ach_transfers).order("ach_transfers.created_at DESC") }
+  scope :order_by_last_used, -> { order(Arel.sql("(SELECT MAX(ach_transfers.created_at) FROM ach_transfers WHERE ach_transfers.payment_recipient_id = payment_recipients.id) DESC"), id: :desc) }
 
   validates_email_format_of :email
   normalizes :email, with: ->(email) { email.strip.downcase }
 
   has_encrypted :information, type: :json
-  store :information, accessors: [:account_number, :routing_number, :bank_name, :address_line1, :address_line2, :address_city, :address_state, :address_zip, :address_postal_code, :recipient_country, :bic_code, :recipient_information]
+  store :information, accessors: [:account_number, :routing_number, :bank_name, :address_line1, :address_line2, :address_city, :address_state, :address_zip, :address_postal_code, :recipient_country, :bic_code, :recipient_information, :recipient_company]
 
   def masked_account_number
     return account_number if account_number.length <= 4
@@ -46,7 +48,7 @@ class PaymentRecipient < ApplicationRecord
 
   def to_safe_hash
     base = {
-      id:,
+      id: hashid,
       name:,
       email:,
     }
@@ -60,6 +62,7 @@ class PaymentRecipient < ApplicationRecord
                  })
     when IncreaseCheck.name
       base.merge({
+                   recipient_company:,
                    address_line1:,
                    address_line2:,
                    address_city:,

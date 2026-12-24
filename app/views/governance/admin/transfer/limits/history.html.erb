@@ -5,7 +5,7 @@
         <tr>
           <th>Date</th>
           <th>Transfer Limit</th>
-          <th>Set By</th>
+          <th class="text-right">Set By</th>
         </tr>
       </thead>
       <tbody>
@@ -17,17 +17,10 @@
               <%= version.created_at.strftime("%b %-d, %Y") %>
             </td>
             <td class="py-[10px]">
-              <%= number_to_currency(changes["amount_cents"]&.last.to_i / 100.0) %>
+              <%= render_money(changes["amount_cents"]&.last) %>
             </td>
-            <td>
-              <div class="flex items-center gap-2">
-                <% if changer.present? %>
-                  <%= avatar_for changer, class: "align-middle author", cached: true %>
-                  <span><%= changer.name || changer.email %></span>
-                <% else %>
-                  <span>Unknown</span>
-                <% end %>
-              </div>
+            <td class="text-right">
+              <%= user_mention changer, default_name: "Unknown" %>
             </td>
           </tr>
         <% end %>

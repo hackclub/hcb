@@ -1,0 +1,16 @@
+<% title "Application reminders" %>
+
+<div class="flex flex-col gap-3 items-center max-w-3xl mx-auto text-center mt-4 md:mt-10">
+  <% if @application.archived? %>
+    <h1 class="border-0 p-0 text-3xl md:text-4xl m-0 text-balance">You're unsubscribed</h1>
+    <p class="max-w-xl md:text-center">Your application has been archived. We won't send you any more reminders to complete it.</p>
+  <% elsif !@application.draft? %>
+    <h1 class="border-0 p-0 text-3xl md:text-4xl m-0 text-balance">Your application has already been submitted</h1>
+    <p class="max-w-xl md:text-center">We won't send you any more reminders to complete it. Your application has not been changed.</p>
+  <% else %>
+    <h1 class="border-0 p-0 text-3xl md:text-4xl m-0 text-balance">Stop application reminders?</h1>
+    <p class="max-w-xl md:text-center">This will archive your application<% if @application.name.present? %> for <strong><%= @application.name %></strong><% end %>. We won't send you any more reminders to complete it.</p>
+
+    <%= button_to "Archive application and stop reminders", unsubscribe_application_path(params[:id]), class: "btn btn--destroy !h-auto !py-2" %>
+  <% end %>
+</div>

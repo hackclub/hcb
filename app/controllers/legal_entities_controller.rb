@@ -1,19 +1,38 @@
 # frozen_string_literal: true
 
 class LegalEntitiesController < ApplicationController
+  include MigratesLegalEntityPayees
+
   before_action :set_legal_entity, only: [:show, :replace]
 
   def show
-    authorize @legal_entity
+    authorize! @legal_entity
+
+    render :frame if params[:frame].present? && turbo_frame_request?
   end
 
   def replace
-    authorize @legal_entity
+    authorize! @legal_entity
+
+    if @legal_entity.linked_tax_legal_entity?
+      flash[:error] = "Update this tax information on #{@legal_entity.tax_legal_entity.name.presence || "the legal entity it comes from"} instead."
+      redirect_to legal_entity_path(@legal_entity.tax_legal_entity)
+      return
+    end
 
     new_tax_form = @legal_entity.tax_forms.find_by_hashid!(params[:new_tax_form_id])
-    authorize new_tax_form, :switch_legal_entity?
+    authorize! new_tax_form, to: :switch_legal_entity?
 
     return if reject_unusable_tax_form!(new_tax_form, redirect_to: @legal_entity)
+
+    # Managed entities only hold forms their organization entered, so the
+    # recipient links one of their own entities instead.
+    if @legal_entity.managed? && !new_tax_form.manual?
+      flash[:error] = "This legal entity is managed by #{@legal_entity.managing_event.name}, so it can't switch to the TIN on your tax form. Choose who's being paid instead."
+      payee = @legal_entity.managed_payee
+      redirect_to payee.present? ? choose_legal_entity_payee_path(payee) : legal_entity_path(@legal_entity)
+      return
+    end
 
     if new_tax_form.entity_type != @legal_entity.entity_type
       flash[:error] = "That tax form is for a #{new_tax_form.entity_type}, so it can't replace this #{@legal_entity.entity_type} legal entity. Discard it and submit a new one, or create a separate legal entity."
@@ -24,14 +43,22 @@ class LegalEntitiesController < ApplicationController
     new_le = nil
 
     ActiveRecord::Base.transaction do
+      @legal_entity.lock!
+
+      # Each is archived and replaced below, once the new entity exists.
+      linked_managed_les = @legal_entity.linked_managed_legal_entities.not_archived.to_a
+
       @legal_entity.archive!
 
       new_le = LegalEntity.create!(
         name: @legal_entity.name,
         tin_hash: new_tax_form.tin_hash,
         entity_type: new_tax_form.entity_type,
-        users: @legal_entity.users
+        users: @legal_entity.users,
+        managing_event: @legal_entity.managing_event,
+        banned_reason: @legal_entity.effective_banned_reason
       )
+      @legal_entity.update!(replaced_by: new_le)
 
       new_tax_form.update!(legal_entity: new_le)
 
@@ -39,7 +66,14 @@ class LegalEntitiesController < ApplicationController
       # over so they don't have to re-enter and re-verify them.
       @legal_entity.payout_methods.each { |payout_method| payout_method.update!(legal_entity: new_le) }
 
-      migrate_pending_payments(from_le: @legal_entity, to_le: new_le, archive_remaining_payees: true)
+      migrate_pending_payee_assocs(from_le: @legal_entity, to_le: new_le, archive_remaining_payees: true, include_payroll_positions: true)
+
+      carry_over_managed_payee!(from_le: @legal_entity, to_le: new_le) if new_le.managed?
+
+      # Linked managed entities are replaced with ones linked to the new entity.
+      linked_managed_les.each do |old_managed_le|
+        replace_managed_legal_entity!(old_managed_le, tax_legal_entity: new_le)
+      end
     end
 
     redirect_to legal_entity_path(new_le)
@@ -47,10 +81,10 @@ class LegalEntitiesController < ApplicationController
 
   def create_from_tax_form
     tax_form = Tax::Form.find_by_hashid!(params[:new_tax_form_id])
-    authorize tax_form, :create_legal_entity?
+    authorize! tax_form, to: :create_legal_entity?
 
     old_le = LegalEntity.find_by_hashid(params[:old_le_id])
-    authorize old_le, :switch? if old_le.present?
+    authorize! old_le, to: :switch? if old_le.present?
 
     return if reject_unusable_tax_form!(tax_form, redirect_to: old_le || tax_form.legal_entity)
 
@@ -68,10 +102,42 @@ class LegalEntitiesController < ApplicationController
 
       # The old entity stays active here (the payee owns both), so only payments
       # that haven't gone out yet move across.
-      migrate_pending_payments(from_le: old_le, to_le: new_le) if old_le.present?
+      migrate_pending_payee_assocs(from_le: old_le, to_le: new_le) if old_le.present?
     end
 
     redirect_to legal_entity_path(new_le)
+  end
+
+  def create
+    le = LegalEntity.new(
+      name: params[:name],
+      entity_type: params[:entity_type],
+      users: [current_user]
+    )
+
+    authorize! le
+
+    payee = Payee.find(params[:payee_id]) if params[:payee_id].present?
+
+    # A managed payee keeps its managed entity and links it to the new one.
+    if payee&.managed?
+      authorize! payee, to: :link_tax_legal_entity?
+
+      link_payee_to_tax_legal_entity(payee) { le.tap(&:save!) }
+      return
+    end
+
+    le.save!
+
+    if payee.present?
+      authorize! payee, to: :set_legal_entity?
+
+      payee.update!(legal_entity: le)
+    end
+
+    flash[:success] = "Legal entity created"
+
+    redirect_to legal_entity_path(le)
   end
 
   private
@@ -89,43 +155,6 @@ class LegalEntitiesController < ApplicationController
     flash[:error] = "That tax form isn't finished processing yet. Try again in a few minutes."
     redirect_to legal_entity_path(redirect_to)
     true
-  end
-
-  # Payments that already went out stay on the old legal entity: they were paid
-  # under the old TIN, and that is the TIN the IRS expects on their 1099.
-  #
-  # Scans every payee, archived or not: an archived payee can still carry a payment
-  # stuck in pending_legal_entity (archiving a payee doesn't cancel its payments),
-  # and that payment has to move off an entity we're about to archive or it can
-  # never be sent.
-  def migrate_pending_payments(from_le:, to_le:, archive_remaining_payees: false)
-    from_le.payees.find_each do |payee|
-      pending = payee.payments.pending_legal_entity.to_a
-
-      if pending.any?
-        new_payee = payee.event.payees.find_by(legal_entity: to_le) ||
-                    payee.event.payees.create!(
-                      display_name: payee.display_name,
-                      email: payee.email,
-                      legal_entity: to_le
-                    )
-
-        # Re-point each payment at the new payee and then re-run the payability
-        # check: these have been waiting in pending_legal_entity, and moving them
-        # onto an already-payable entity is exactly the moment they can proceed.
-        # refresh_legal_entity_state! no-ops unless the new entity is payable, so a
-        # not-yet-payable target leaves them pending, as before.
-        pending.each do |payment|
-          payment.update!(payee: new_payee)
-          payment.refresh_legal_entity_state!
-        end
-      end
-
-      # When the old entity is being archived, every payee still pointing at it has
-      # to go too. Leaving one active lets its organization send a payment that can
-      # never be paid out, because an archived legal entity is never payable.
-      payee.archive! if !payee.archived? && (archive_remaining_payees || pending.any?)
-    end
   end
 
 end

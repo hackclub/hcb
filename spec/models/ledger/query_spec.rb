@@ -5,24 +5,27 @@ require "rails_helper"
 RSpec.describe Ledger::Query, type: :model do
   # Shared test dataset - created once and reused across all tests
   # Using a dedicated ledger for isolation from existing DB data
-  let(:test_event) { create(:event) }
-  let(:test_ledger) { test_event.ledger }
+  let_it_be(:test_event) { create(:event) }
+  let_it_be(:test_ledger) { test_event.ledger }
 
   # Dataset designed to cover all operator edge cases:
   # - Varying amounts: 0, 100, 150, 200, 300, 500 (plus duplicate 100)
   # - Varying memos: "zero item", "alpha payment", "alpha refund", "beta refund", "beta payment", "gamma payment", "delta payment"
   # - Varying dates: spread across Jan-Mar 2024
   # Note: memo is required by validation, so we can't test null on memo directly
-  let(:item_a) { create_mapped_item(amount_cents: 0,   memo: "zero item",      datetime: Date.new(2024, 1, 1)) }
-  let(:item_b) { create_mapped_item(amount_cents: 100, memo: "alpha payment",  datetime: Date.new(2024, 1, 2)) }
-  let(:item_c) { create_mapped_item(amount_cents: 150, memo: "alpha refund",   datetime: Date.new(2024, 1, 3)) }
-  let(:item_d) { create_mapped_item(amount_cents: 200, memo: "beta refund",    datetime: Date.new(2024, 2, 1)) }
-  let(:item_e) { create_mapped_item(amount_cents: 300, memo: "beta payment",   datetime: Date.new(2024, 2, 15)) }
-  let(:item_f) { create_mapped_item(amount_cents: 500, memo: "gamma payment",  datetime: Date.new(2024, 3, 1)) }
-  let(:item_g) { create_mapped_item(amount_cents: 100, memo: "delta payment",  datetime: Date.new(2024, 3, 15)) }
+  let_it_be(:item_a) { create_mapped_item(amount_cents: 0,   memo: "zero item",      datetime: Date.new(2024, 1, 1)) }
+  let_it_be(:item_b) { create_mapped_item(amount_cents: 100, memo: "alpha payment",  datetime: Date.new(2024, 1, 2)) }
+  let_it_be(:item_c) { create_mapped_item(amount_cents: 150, memo: "alpha refund",   datetime: Date.new(2024, 1, 3)) }
+  let_it_be(:item_d) { create_mapped_item(amount_cents: 200, memo: "beta refund",    datetime: Date.new(2024, 2, 1)) }
+  let_it_be(:item_e) { create_mapped_item(amount_cents: 300, memo: "beta payment",   datetime: Date.new(2024, 2, 15)) }
+  let_it_be(:item_f) { create_mapped_item(amount_cents: 500, memo: "gamma payment",  datetime: Date.new(2024, 3, 1)) }
+  let_it_be(:item_g) { create_mapped_item(amount_cents: 100, memo: "delta payment",  datetime: Date.new(2024, 3, 15)) }
 
-  # Ensure all items are created before each test
-  before { [item_a, item_b, item_c, item_d, item_e, item_f, item_g] }
+  # The items are created once for the file (let_it_be); each example's
+  # changes to them roll back with its transaction. Load the refound ledger
+  # up front, as the per-example setup used to, so query-count examples
+  # don't count its lookup.
+  before { test_ledger }
 
   def create_mapped_item(**attrs)
     item = create(:ledger_item, **attrs)
@@ -41,6 +44,17 @@ RSpec.describe Ledger::Query, type: :model do
 
   def ids_of(*items)
     items.map(&:id)
+  end
+
+  def count_queries
+    count = 0
+    subscriber = ActiveSupport::Notifications.subscribe("sql.active_record") do |*, payload|
+      count += 1 unless payload[:name].to_s.match?(/SCHEMA|TRANSACTION/)
+    end
+    yield
+    count
+  ensure
+    ActiveSupport::Notifications.unsubscribe(subscriber)
   end
 
   describe "predicates" do
@@ -462,7 +476,7 @@ RSpec.describe Ledger::Query, type: :model do
   end
 
   describe "ledger scoping" do
-    let(:other_event) { create(:event) }
+    let_it_be(:other_event) { create(:event) }
     let(:other_ledger) { other_event.ledger }
     let(:other_item) { create_other_ledger_item(amount_cents: 100, memo: "other ledger item") }
 
@@ -554,7 +568,7 @@ RSpec.describe Ledger::Query, type: :model do
   end
 
   describe "virtual fields" do
-    # Wiring up a tag, a category or a merchant touches the ledger item, and a
+    # Wiring up a category or a merchant touches the ledger item, and a
     # touched item refreshes itself from its (nonexistent) canonical
     # transactions — undoing what create_mapped_item pinned. Pin it back, so the
     # item still looks like a real transaction to the query.
@@ -567,9 +581,7 @@ RSpec.describe Ledger::Query, type: :model do
       let(:tag) { Tag.create!(event: test_event, label: "Travel", emoji: "✈️", color: "red") }
 
       before do
-        hcb_code = create(:hcb_code, ledger_item: item_b)
-        HcbCodeTag.create!(hcb_code:, tag:)
-        repin(item_b)
+        Ledger::Item::Tag.create!(ledger_item: item_b, tag:)
       end
 
       it "matches only items tagged with it" do
@@ -631,7 +643,7 @@ RSpec.describe Ledger::Query, type: :model do
     it "narrows, rather than replaces, the rest of the query" do
       tag = Tag.create!(event: test_event, label: "Travel", emoji: "✈️", color: "red")
       { item_b => Date.new(2024, 1, 2), item_g => Date.new(2024, 3, 15) }.each do |item, datetime|
-        HcbCodeTag.create!(hcb_code: create(:hcb_code, ledger_item: item), tag:)
+        Ledger::Item::Tag.create!(ledger_item: item, tag:)
         repin(item, datetime:)
       end
 
@@ -688,6 +700,114 @@ RSpec.describe Ledger::Query, type: :model do
       result = execute_query({ amount_cents: 100 })
 
       expect(result.pluck(:id)).to include(item_b.id)
+    end
+  end
+
+  describe "preloading" do
+    # Every page that renders a ledger reads these per row, so the query loads
+    # them up front — otherwise a page's query count grows with its rows. Pages
+    # needing more (the API serializer wants canonical transactions and receipts)
+    # chain their own preloads on top.
+    it "loads what the ledger row renders, so touching it costs no further queries" do
+      # hcb_code is a has_one keyed on ledger_item_id, so point one at an item to
+      # exercise the nested event preload rather than a set of nils.
+      create(:hcb_code, ledger_item: item_c, event: test_event)
+
+      items = execute_query({}).to_a
+
+      queries = count_queries do
+        items.each do |item|
+          item.author
+          item.linked_object
+          item.tags.to_a
+          item.hcb_code&.event
+        end
+      end
+
+      expect(queries).to be_zero
+    end
+
+    it "costs nothing on a query that only aggregates" do
+      # preload values don't fire until records are materialized, so callers
+      # summing or counting don't pay for the row preloads.
+      expect(count_queries { execute_query({}).sum(:amount_cents) }).to eq(1)
+    end
+  end
+
+  describe "ordering" do
+    # Items are born pending, so settle the whole set first — these tests are
+    # about which items lead, and that only means something against a baseline
+    # of settled ones.
+    before { Ledger::Item.update_all(status: "settled") }
+
+    # Every page that renders a ledger executes a query to get this ordering, so
+    # it's the query's job rather than each page's.
+    it "sorts pending items first, then newest first" do
+      item_a.update_columns(status: "pending")
+      item_e.update_columns(status: "pending")
+
+      result = execute_query({})
+
+      # item_e (Feb 15) and item_a (Jan 1) lead despite being older than
+      # everything below them.
+      expect(result.pluck(:id)).to eq(ids_of(item_e, item_a, item_g, item_f, item_d, item_c, item_b))
+    end
+
+    it "keeps pending items first once a narrowing predicate is applied" do
+      item_b.update_columns(status: "pending")
+
+      result = execute_query({ amount_cents: { "$lte" => 150 } })
+
+      expect(result.pluck(:id)).to eq(ids_of(item_b, item_g, item_c, item_a))
+    end
+  end
+
+  describe ".running_balance_cents" do
+    before { Ledger::Item.update_all(status: "settled") }
+
+    def running_balances(items, ledgers: [test_ledger])
+      described_class.running_balance_cents(items:, ledgers:)
+    end
+
+    it "is the ledger's balance after each item, newest row equal to the ledger balance" do
+      balances = running_balances([item_g, item_d, item_b])
+
+      # Items accumulate oldest to newest: a(0) b(100) c(150) d(200) e(300) f(500) g(100)
+      expect(balances).to eq(item_b.id => 100, item_d.id => 450, item_g.id => 1350)
+      expect(balances[item_g.id]).to eq(test_ledger.balance_cents)
+    end
+
+    it "counts pending items last, so the newest pending row carries the ledger balance" do
+      item_a.update_columns(status: "pending")
+      item_e.update_columns(status: "pending")
+
+      balances = running_balances([item_e, item_a, item_g])
+
+      # Settled b..d, f, g sum to 1050; then the pending a, e land on top.
+      expect(balances).to eq(item_g.id => 1050, item_a.id => 1050, item_e.id => 1350)
+    end
+
+    it "sums over the whole ledger, not just the items asked about" do
+      page = execute_query({ memo: { "$search" => "refund" } })
+
+      balances = running_balances(page)
+
+      expect(page.pluck(:id)).to match_array(ids_of(item_c, item_d))
+      expect(balances).to eq(item_c.id => 250, item_d.id => 450)
+    end
+
+    it "ignores items on other ledgers" do
+      other = create(:event).ledger
+      stray = create(:ledger_item, amount_cents: 9_999, datetime: Date.new(2024, 1, 1))
+      Ledger::Mapping.create!(ledger: other, ledger_item: stray, on_primary_ledger: true)
+      stray.update_columns(ct_count: 1, amount_cents: 9_999)
+
+      expect(running_balances([item_g])).to eq(item_g.id => 1350)
+      expect(running_balances([stray], ledgers: [other])).to eq(stray.id => 9_999)
+    end
+
+    it "is empty for no items without querying" do
+      expect(count_queries { running_balances([]) }).to be_zero
     end
   end
 end

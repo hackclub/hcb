@@ -7,21 +7,26 @@ class Event
     before_action :prevent_access_if_archived, only: [:project_info, :personal_info, :review, :videos, :agreement, :sign_agreement]
     before_action :set_steps, only: [:show, :sign_agreement]
     after_action :record_pageview
-    skip_before_action :signed_in_user, only: [:new, :apply, :create]
-    skip_after_action :verify_authorized, only: :create
+    skip_before_action :signed_in_user, only: [:new, :apply, :create, :unsubscribe]
+    skip_verify_authorized only: :create
     skip_before_action :redirect_to_onboarding
 
     layout "apply"
 
+    after_action only: [:new, :apply] do
+      # Allow indexing the public start page, and following /apply to it
+      response.delete_header("X-Robots-Tag")
+    end
+
     def index
-      skip_authorization
+      skip_verify_authorized!
 
       @applications = current_user.applications.active
       @referral_code = params[:ref]
     end
 
     def apply
-      skip_authorization
+      skip_verify_authorized!
 
       if signed_in? && current_user.applications.not_archived.draft.one?
         redirect_to application_path(current_user.applications.not_archived.draft.first)
@@ -33,25 +38,25 @@ class Event
     end
 
     def new
-      skip_authorization
+      skip_verify_authorized!
 
       @referral_code = params[:ref]
     end
 
     def show
-      authorize @application
+      authorize! @application
 
       redirect_to sign_agreement_application_path(@application) if signing_next?
     end
 
     def sign_agreement
-      authorize @application
+      authorize! @application
 
       redirect_to application_path(@application) unless signing_next?
     end
 
     def airtable
-      authorize @application
+      authorize! @application
 
       if @application.airtable_url.present?
         redirect_to @application.airtable_url, allow_other_host: true
@@ -66,14 +71,15 @@ class Event
     end
 
     def admin_approve
-      authorize @application
+      authorize! @application
 
       @application.mark_approved!
       flash[:success] = "Application approved."
 
       if @application.teen_led?
         party = @application.contract.party :hcb
-        party.update!(user: current_user)
+        # An admin may have signed for HCB before approving; a signed party can't change hands.
+        party.update!(user: current_user) if party.pending?
         redirect_to contract_party_path(party)
       else
         redirect_to submission_application_path(@application)
@@ -81,51 +87,60 @@ class Event
     end
 
     def admin_reject
-      authorize @application
+      authorize! @application
 
-      @application.mark_rejected!(params[:rejection_message])
+      @application.mark_rejected!(
+        params[:rejection_message],
+        params[:rejection_reason]
+      )
 
       flash[:success] = "Application rejected."
       redirect_back_or_to application_path(@application)
     end
 
     def admin_activate
-      authorize @application
+      authorize! @application
+
+      unless @application.approved?
+        flash[:error] = "Approve this application before activating it."
+        return redirect_back_or_to application_path(@application)
+      end
 
       @application.activate_event!(tags: params[:tags], risk_level: params[:risk_level], point_of_contact: current_user)
 
-      redirect_to event_path(@application.event), flash: { success: "Successfully activated #{@application.event.name}!" }
+      redirect_to event_path(@application.event), flash: { success: "#{@application.event.name} activated!" }
     end
 
     def submission
-      authorize @application
+      authorize! @application
     end
 
     def create
       unless signed_in?
-        redirect_to auth_users_path(return_to: start_applications_path(teen_led: params[:teen_led].presence), require_reload: true, purpose: "application") and return
+        return_to = start_applications_path(teen_led: params[:teen_led].presence, referral_code:)
+        redirect_to auth_users_path(return_to:, require_reload: true, purpose: "application") and return
       end
 
-      authorize(@application = Event::Application.new(user: current_user, teen_led: params[:teen_led] == "true", referral_code: params[:referral_code]))
+      authorize!(@application = Event::Application.new(user: current_user, teen_led: params[:teen_led] == "true", referral_code:))
       @application.save!
 
       redirect_to project_info_application_path(@application)
     end
 
     def personal_info
-      authorize @application
+      authorize! @application
     end
 
     def project_info
-      authorize @application
+      authorize! @application
     end
 
     def videos
-      authorize @application
+      authorize! @application
     end
 
     def agreement
-      authorize @application
+      authorize! @application
 
       @contract = @application.contract
       @party = @contract&.party(:signee)
@@ -144,7 +159,7 @@ class Event
     end
 
     def mark_videos_watched
-      authorize @application
+      authorize! @application
 
       @application.update!(videos_watched: true)
 
@@ -152,17 +167,17 @@ class Event
     end
 
     def review
-      authorize @application
+      authorize! @application
     end
 
     def edit
-      authorize @application
+      authorize! @application
     end
 
     def update
       @application.assign_attributes(application_params)
 
-      authorize @application
+      authorize! @application
 
       @application.save!
 
@@ -174,20 +189,22 @@ class Event
         end
       end
 
-      if params[:autosave] != "true"
-        @return_to = url_from(params[:return_to])
+      if params[:autosave] == "true"
+        head :no_content
+      else
         flash[:success] = "Changes saved." if params[:confirm] == "true"
 
-        return redirect_to @return_to if @return_to.present?
-
-        redirect_back_or_to application_path(@application)
+        return_to = url_from(params[:return_to])
+        if return_to.present?
+          redirect_to return_to
+        else
+          redirect_back_or_to application_path(@application)
+        end
       end
-
-      head :no_content
     end
 
     def submit
-      authorize @application
+      authorize! @application
 
       begin
         @application.mark_submitted!
@@ -199,8 +216,17 @@ class Event
       end
     end
 
+    def unsubscribe
+      skip_verify_authorized!
+
+      if request.post?
+        @application.archive! if @application.draft? && !@application.archived?
+        redirect_to unsubscribe_application_path(params[:id])
+      end
+    end
+
     def archive
-      authorize @application
+      authorize! @application
 
       @application.archive!
       flash[:success] = "Application archived"
@@ -209,7 +235,7 @@ class Event
     end
 
     def unarchive
-      authorize @application
+      authorize! @application
 
       @application.unarchive!
       flash[:success] = "Application unarchived"
@@ -217,7 +243,7 @@ class Event
     end
 
     def resend_to_cosigner
-      authorize @application
+      authorize! @application
 
       new_cosigner_email = params[:event_application][:cosigner_email]&.strip
 
@@ -239,8 +265,20 @@ class Event
 
     private
 
+    # The `ref` from the landing page link. Only a plain string is accepted (a
+    # nested param would raise when built into a URL), capped so it can't bloat
+    # the login's return_to, and blank becomes nil.
+    def referral_code
+      code = params[:referral_code]
+      code.strip.first(100).presence if code.is_a?(String)
+    end
+
     def set_application
-      @application = Application.find(params[:id])
+      @application = if action_name == "unsubscribe"
+                       Application.find_signed(params[:id], purpose: :unsubscribe) || raise(ActiveRecord::RecordNotFound)
+                     else
+                       Application.find(params[:id])
+                     end
     end
 
     def set_steps
@@ -288,7 +326,7 @@ class Event
         label: "Await review",
         shorthand: "Review",
         name: "Wait for a response from the HCB team",
-        description: "Our team will review your application and respond within #{helpers.pluralize(@application.response_business_days, "business day")}. You'll hear back soon on whether your application was approved or rejected.",
+        description: "Our team will review your application and respond within #{helpers.pluralize(@application.response_business_days, "business day")}. You'll hear back soon with our decision.",
         completed: @application.approved? && (contract_signed || !@application.teen_led?)
       }
       @steps << contract_step unless @application.teen_led?
@@ -330,13 +368,13 @@ class Event
     end
 
     def prevent_access_after_submission
-      unless @application.draft? || current_user.auditor?
+      unless @application.draft? || allowed_to?(:open_steps_in_any_state?, @application)
         redirect_to application_path(@application)
       end
     end
 
     def prevent_access_if_archived
-      if @application.archived? && !current_user.auditor?
+      if @application.archived? && !allowed_to?(:open_steps_in_any_state?, @application)
         redirect_to application_path(@application)
       end
     end

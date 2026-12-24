@@ -1,3 +1,5 @@
+<%# locals: () %>
+
 <% @check = @hcb_code.increase_check %>
 <% @account_details = @check.increase? ? @event.increase_account_number : @event.column_account_number %>
 
@@ -73,6 +75,13 @@
       <%= @hcb_code.increase_check.recipient_name %>
     </p>
 
+    <% if @hcb_code.increase_check.recipient_company.present? %>
+      <p>
+        <strong>Company</strong>
+        <%= @hcb_code.increase_check.recipient_company %>
+      </p>
+    <% end %>
+
     <p>
       <strong>Addressed to</strong>
       <%= @hcb_code.increase_check.address %>
@@ -93,6 +102,8 @@
       <%= @hcb_code.increase_check.payment_for %>
     </p>
 
+    <%= render partial: "hcb_codes/associated_payment", locals: { payout: @hcb_code.increase_check } %>
+
     <% if @hcb_code.increase_check.check_number.present? %>
       <p>
         <strong>Check number</strong>
@@ -107,29 +118,30 @@
       <% end %>
     <% end %>
 
+    <%= render "ledger/items/repayments", ledger_item: @hcb_code.ledger_item if @hcb_code.ledger_item %>
     <%= render "hcb_codes/tags", hcb_code: @hcb_code, event: @event || @hcb_code.event %>
   </section>
 
-  <% if @hcb_code.increase_check.may_mark_rejected? || @hcb_code.increase_check.column_id.present? %>
+  <% if @hcb_code.increase_check.may_mark_rejected? || @hcb_code.increase_check.column_id.present? || allowed_to?(:view_processing_tools?, @hcb_code.increase_check) %>
     <div class="card__banner card__darker border-top overflow-hidden flex items-center g2">
       <% if @hcb_code.increase_check.may_mark_rejected? %>
-        <% cancel_button = button_to "Cancel check", reject_increase_check_path(@hcb_code.increase_check), class: "btn bg-error", data: { turbo_confirm: "Are you sure you want to cancel this check?", turbo_confirm_danger: true }, disabled: !policy(@hcb_code.increase_check).reject? %>
-        <% if policy(@hcb_code.increase_check).reject? %>
+        <% cancel_button = button_to "Cancel check", reject_increase_check_path(@hcb_code.increase_check), class: "btn bg-error", data: { turbo_confirm: "Are you sure you want to cancel this check?", turbo_confirm_danger: true }, disabled: !allowed_to?(:reject?, @hcb_code.increase_check) %>
+        <% if allowed_to?(:reject?, @hcb_code.increase_check) %>
           <%= cancel_button %>
         <% else %>
           <div class="tooltipped tooltipped--e w-fit" aria-label="Only managers can cancel checks!">
             <%= cancel_button %>
           </div>
         <% end %>
+      <% end %>
 
-        <% admin_tool do %>
-          <%= button_to "Process", increase_check_process_admin_path(@hcb_code.increase_check), class: "btn", method: :get, data: { turbo_frame: "_top" } %>
-        <% end %>
+      <% admin_tool do %>
+        <%= button_to "Process", increase_check_process_admin_path(@hcb_code.increase_check), class: "btn", method: :get, data: { turbo_frame: "_top" } %>
       <% end %>
 
       <% if @hcb_code.increase_check.column_id.present? %>
-        <% stop_button = button_to "Stop payment", stop_increase_check_path(@hcb_code.increase_check), class: "btn bg-error", target: "_blank", data: { turbo_confirm: "This action will stop the check and is irreversible. The recipient may still receive a check in the mail. This check will no longer be valid and can be disposed of safely.", turbo_confirm_danger: true }, disabled: !policy(@hcb_code.increase_check).stop? %>
-        <% if policy(@hcb_code.increase_check).stop? %>
+        <% stop_button = button_to "Stop payment", stop_increase_check_path(@hcb_code.increase_check), class: "btn bg-error", target: "_blank", data: { turbo_confirm: "This action will stop the check and is irreversible. The recipient may still receive a check in the mail. This check will no longer be valid and can be disposed of safely.", turbo_confirm_danger: true }, disabled: !allowed_to?(:stop?, @hcb_code.increase_check) %>
+        <% if allowed_to?(:stop?, @hcb_code.increase_check) %>
           <%= stop_button %>
         <% elsif @hcb_code.increase_check.can_stop? %>
           <div class="tooltipped tooltipped--e w-fit" aria-label="Only managers can stop checks!">

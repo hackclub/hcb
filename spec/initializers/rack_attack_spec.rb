@@ -19,8 +19,9 @@ RSpec.describe Rack::Attack, type: :request do
     end
   end
 
-  def request_for(path, method: "GET", session_token: nil, content_length: nil)
-    env = Rack::MockRequest.env_for(path, method:, "REMOTE_ADDR" => "203.0.113.7")
+  def request_for(path, method: "GET", session_token: nil, content_length: nil, params: nil, authorization: nil)
+    env = Rack::MockRequest.env_for(path, method:, params:, "REMOTE_ADDR" => "203.0.113.7")
+    env["HTTP_AUTHORIZATION"] = authorization if authorization
     env["HTTP_COOKIE"] = "session_token=#{session_token}" if session_token
     env["CONTENT_LENGTH"] = content_length.to_s if content_length
     Rack::Attack::Request.new(env)
@@ -32,6 +33,258 @@ RSpec.describe Rack::Attack, type: :request do
 
   def blocklisted?(blocklist, path, **)
     !!Rack::Attack.blocklists.fetch(blocklist).block.call(request_for(path, **))
+  end
+
+  describe "Request#ip" do
+    it "ignores a client-sent Forwarded header" do
+      request = request_for("/logins")
+      request.env["REMOTE_ADDR"] = "127.0.0.1"
+      request.env["HTTP_FORWARDED"] = "for=198.51.100.1"
+
+      expect(request.ip).to eq("127.0.0.1")
+      expect(::Rack::Request.new(request.env).ip).to eq("127.0.0.1")
+      expect(ActionDispatch::Request.new(request.env).remote_ip).to eq("127.0.0.1")
+    end
+
+    it "uses the address ActionDispatch::RemoteIp worked out" do
+      request = request_for("/logins")
+      request.env["action_dispatch.remote_ip"] = "198.51.100.2"
+
+      expect(request.ip).to eq("198.51.100.2")
+    end
+
+    it "still reads X-Forwarded-For from our proxies" do
+      env = Rack::MockRequest.env_for("/logins", "REMOTE_ADDR" => "10.0.0.5", "HTTP_X_FORWARDED_FOR" => "198.51.100.4")
+
+      expect(ActionDispatch::Request.new(env).remote_ip).to eq("198.51.100.4")
+    end
+
+    it "can't be spoofed into a safelist through a real request" do
+      office_ip = "198.51.100.3"
+      Rack::Attack.safelist("spec office") { |req| req.ip == office_ip }
+
+      post "/logins/abc123/complete", headers: { "Forwarded" => "for=#{office_ip}" }
+
+      expect(request.env["rack.attack.matched"]).not_to eq("spec office")
+    ensure
+      Rack::Attack.safelists.delete("spec office")
+    end
+  end
+
+  describe "marketing/inquiry" do
+    it "throttles both inquiry forms by IP, however the path is spelled" do
+      ["/for/ai-safety/inquiry", "/for/ai-safety/inquiry.html", "/for/ai-safety/inquiry/", "/for/funders/inquiry"].each do |path|
+        expect(discriminator("marketing/inquiry/ip", path, method: "POST")).to eq("203.0.113.7"), path
+        expect(discriminator("marketing/inquiry/email", path, method: "POST", params: { "email" => "a@b.co" })).to eq("a@b.co"), path
+      end
+    end
+
+    # MockRequest.env_for reads "//x" as protocol-relative, so set the path Rack would see.
+    it "covers a doubled leading slash" do
+      request = request_for("/for/funders/inquiry", method: "POST")
+      request.env["PATH_INFO"] = "//for/funders/inquiry"
+
+      expect(Rack::Attack.throttles.fetch("marketing/inquiry/ip").block.call(request)).to eq("203.0.113.7")
+    end
+
+    it "keys the email throttle on the normalized recipient" do
+      nested = discriminator("marketing/inquiry/email", "/for/ai-safety/inquiry", method: "POST",
+                                                                                  params: { "ai_safety_inquiry" => { "email" => "A.B+x@GMail.com" } })
+
+      expect(nested).to eq("ab@gmail.com")
+      expect(described_class.normalized_inquiry_email("ab@gmail.com")).to eq(nested)
+    end
+
+    it "ignores GETs and the pages themselves" do
+      expect(discriminator("marketing/inquiry/ip", "/for/ai-safety/inquiry")).to be_nil
+      expect(discriminator("marketing/inquiry/ip", "/for/funders", method: "POST")).to be_nil
+    end
+  end
+
+  describe "logins/complete" do
+    it "throttles completions by IP and by Login" do
+      expect(discriminator("logins/complete/ip", "/logins/abc123/complete", method: "POST")).to eq("203.0.113.7")
+      expect(discriminator("logins/complete/login", "/logins/abc123/complete", method: "POST")).to eq("abc123")
+    end
+
+    it "ignores other login paths" do
+      ["/logins", "/logins/abc123/email", "/logins/abc123/complete/extra"].each do |path|
+        expect(discriminator("logins/complete/ip", path, method: "POST")).to be_nil, "expected #{path} not to be throttled"
+        expect(discriminator("logins/complete/login", path, method: "POST")).to be_nil, "expected #{path} not to be throttled"
+      end
+    end
+
+    it "blocks an IP once it has failed too many completions" do
+      key = Rack::Attack.login_complete_fail2ban_key("203.0.113.7")
+      options = Rack::Attack::LOGIN_COMPLETE_FAIL2BAN
+
+      (options[:maxretry] - 1).times { Rack::Attack::Fail2Ban.filter(key, options) { true } }
+      expect(blocklisted?("fail2ban failed login completions", "/logins/abc123/complete", method: "POST")).to be false
+
+      Rack::Attack::Fail2Ban.filter(key, options) { true }
+      expect(blocklisted?("fail2ban failed login completions", "/logins/abc123/complete", method: "POST")).to be true
+      expect(blocklisted?("fail2ban failed login completions", "/logins", method: "POST")).to be false
+    end
+  end
+
+  describe "login path variants" do
+    def expect_routed_to(path, controller, action)
+      expect(Rails.application.routes.recognize_path(path, method: "POST")).to include(controller:, action:)
+    end
+
+    {
+      "/logins"                            => ["logins", "create", "logins/ip"],
+      "/first"                             => ["users/first", "create", "logins/ip"],
+      "/logins/abc123/email"               => ["logins", "email", "logins/factor-trigger/ip"],
+      "/logins/abc123/sms"                 => ["logins", "sms", "logins/factor-trigger/ip"],
+      "/logins/abc123/complete"            => ["logins", "complete", "logins/complete/ip"],
+      "/logins/complete"                   => ["logins", "complete", "logins/complete/ip"],
+      "/users/start_sms_auth_verification" => ["users", "start_sms_auth_verification", "sms_verify/ip"],
+    }.each do |path, (controller, action, throttle)|
+      it "applies #{throttle} to every spelling of #{path}" do
+        doubled = path.gsub("/", "//").delete_prefix("/")
+        [path, "#{path}/", "#{path}.json", "#{path}.json/", "#{path}.anything", doubled, "#{doubled}.json//"].each do |variant|
+          expect_routed_to(variant, controller, action)
+          expect(discriminator(throttle, variant, method: "POST")).to eq("203.0.113.7"), variant
+        end
+      end
+    end
+
+    it "covers organization invite requests with a format" do
+      expect(discriminator("first/request_org_invite/user", "/first/request_org_invite.json", method: "POST", session_token: "abc")).to eq("abc")
+    end
+
+    it "keys the per-Login throttles on the decoded id" do
+      ["abc123", "%61bc123", "a%62c%31%32%33"].each do |id|
+        expect(discriminator("logins/complete/login", "/logins/#{id}/complete.json", method: "POST")).to eq("abc123"), id
+        expect(discriminator("logins/factor-trigger/login", "/logins/#{id}/sms.json", method: "POST")).to eq("abc123"), id
+        expect(discriminator("logins/factor-trigger/login", "/logins/#{id}/email", method: "POST")).to eq("abc123"), id
+      end
+    end
+
+    it "gives /logins/complete no per-Login budget, since it takes no id" do
+      expect(discriminator("logins/complete/login", "/logins/complete?id=abc123", method: "POST")).to be_nil
+    end
+
+    it "enforces the fail2ban ban on every completion path" do
+      options = Rack::Attack::LOGIN_COMPLETE_FAIL2BAN
+      options[:maxretry].times { Rack::Attack::Fail2Ban.filter(Rack::Attack.login_complete_fail2ban_key("203.0.113.7"), options) { true } }
+
+      ["/logins/abc123/complete.json", "/logins/complete", "/logins/complete.json"].each do |path|
+        expect(blocklisted?("fail2ban failed login completions", path, method: "POST")).to be(true), path
+      end
+    end
+
+    # The router only decodes ids, and is case-sensitive, so these never reach the action.
+    it "doesn't need to cover encoded or uppercase path names" do
+      ["/%6Cogins", "/LOGINS", "/logins%2Ejson", "/logins/abc123/%63omplete", "/logins/abc123/complete%2Ejson"].each do |path|
+        route = begin
+          Rails.application.routes.recognize_path(path, method: "POST")
+        rescue ActionController::RoutingError
+          {}
+        end
+
+        expect(route[:controller]).not_to eq("logins"), path
+      end
+    end
+
+    it "ignores GETs of the login pages" do
+      expect(discriminator("logins/ip", "/first.json")).to be_nil
+      expect(discriminator("logins/complete/login", "/logins/abc123/complete")).to be_nil
+    end
+
+    it "doesn't raise on a malformed id" do
+      ["%", "%zz", "%FF", "%00", "\xFF".b].each do |id|
+        request = request_for("/logins/x/complete", method: "POST")
+        request.env["PATH_INFO"] = "/logins/#{id}/complete".b
+
+        expect { Rack::Attack.configuration.throttled?(request) }.not_to raise_error
+      end
+    end
+
+    it "counts doubled slashes towards the same limit" do
+      limit = Rack::Attack.throttles.fetch("logins/complete/login").limit
+
+      freeze_time do
+        limit.times { post "/logins//abc123/complete" }
+        expect(response).not_to have_http_status(:too_many_requests)
+
+        post "/logins/abc123//complete"
+        expect(response).to have_http_status(:too_many_requests)
+      end
+    end
+
+    it "responds with 429 to repeated completions sent as .json" do
+      limit = Rack::Attack.throttles.fetch("logins/complete/login").limit
+
+      freeze_time do
+        limit.times { post "/logins/abc123/complete.json" }
+        expect(response).not_to have_http_status(:too_many_requests)
+
+        post "/logins/abc123/complete.json"
+        expect(response).to have_http_status(:too_many_requests)
+      end
+    end
+  end
+
+  describe "logins/email" do
+    def email_key(path, body: nil, content_type: "application/x-www-form-urlencoded")
+      env = Rack::MockRequest.env_for(path, method: "POST", input: body.to_s, "CONTENT_TYPE" => content_type)
+      Rack::Attack.throttles.fetch("logins/email").block.call(Rack::Attack::Request.new(env))
+    end
+
+    it "normalizes the address from a form" do
+      expect(email_key("/logins", body: "email=+A%40b.co+")).to eq("a@b.co")
+      expect(email_key("/logins.json", body: "email=a%40b.co")).to eq("a@b.co")
+      expect(email_key("/first", body: "user[email]=A%40b.co")).to eq("a@b.co")
+    end
+
+    it "reads JSON bodies" do
+      expect(email_key("/logins", body: { email: "a@b.co" }.to_json, content_type: "application/json")).to eq("a@b.co")
+      expect(email_key("/first", body: { user: { email: "a@b.co" } }.to_json, content_type: "application/json")).to eq("a@b.co")
+    end
+
+    it "prefers the query string over the body, like Rails" do
+      expect(email_key("/logins?email=a%40b.co", body: "email=decoy%40b.co")).to eq("a@b.co")
+    end
+
+    it "only reads the param each action uses" do
+      expect(email_key("/first", body: "email=decoy%40b.co&user[email]=a%40b.co")).to eq("a@b.co")
+      expect(email_key("/first", body: "email=&user[email]=a%40b.co")).to eq("a@b.co")
+      expect(email_key("/logins", body: "user[email]=decoy%40b.co")).to be_nil
+    end
+
+    it "doesn't raise on unexpected input" do
+      [
+        ["email[]=a", nil],
+        ["email[a]=b", nil],
+        ["email=%FF", nil],
+        ["email=%", nil],
+        ["email=a&email[b]=c", nil],
+        ["user=a", nil],
+        ["user[]=a", nil],
+        ["user[email][]=a", nil],
+        ["{", "application/json"],
+        ["[1]", "application/json"],
+        ["null", "application/json"],
+        ['{"user":[1],"email":{"a":1}}', "application/json"],
+        ["\xFF".b, "application/json"],
+        ["x", "multipart/form-data; boundary=y"],
+      ].each do |body, content_type|
+        ["/logins", "/first"].each do |path|
+          expect { email_key(path, body:, **{ content_type: }.compact) }.not_to raise_error, "#{path} #{body.inspect}"
+        end
+      end
+      expect { email_key("/logins?email=%FF&a=%") }.not_to raise_error
+    end
+
+    it "leaves the body readable for the controller" do
+      email = "json-#{SecureRandom.hex(4)}@example.invalid"
+
+      expect {
+        post "/logins", params: { email:, login: { return_to: "/" } }, as: :json
+      }.to change { User.where(email:).count }.by(1)
+    end
   end
 
   describe "transparency/ledger/ip" do
@@ -156,6 +409,73 @@ RSpec.describe Rack::Attack, type: :request do
       request.env["PATH_INFO"] = "/#{path}"
 
       expect(Rack::Attack.blocklists.fetch("oversized csp reports").block.call(request)).to be_truthy
+    end
+  end
+
+  describe "mcp" do
+    let(:authorization) { "Bearer hcb_mcp_token" }
+
+    it "limits MCP requests per token instead of on the shared per-IP budget" do
+      expect(discriminator("mcp/token", "/mcp", method: "POST", authorization:)).to eq(Digest::SHA256.hexdigest(authorization))
+      expect(discriminator("mcp/ip", "/mcp", method: "POST", authorization:)).to eq("203.0.113.7")
+      expect(discriminator("req/ip", "/mcp", method: "POST", authorization:)).to be_nil
+    end
+
+    it "gives each token its own budget" do
+      expect(discriminator("mcp/token", "/mcp", method: "POST", authorization: "Bearer one"))
+        .not_to eq(discriminator("mcp/token", "/mcp", method: "POST", authorization: "Bearer two"))
+    end
+
+    it "covers the path variants that also route to the controller" do
+      ["/mcp/", "/mcp.json", "//mcp"].each do |path|
+        request = request_for("/mcp", method: "POST", authorization:)
+        request.env["PATH_INFO"] = path
+
+        expect(Rack::Attack.throttles.fetch("mcp/token").block.call(request)).to be_present, path
+      end
+    end
+
+    it "leaves requests without a token on the shared per-IP budget" do
+      expect(discriminator("mcp/token", "/mcp", method: "POST")).to be_nil
+      expect(discriminator("mcp/ip", "/mcp", method: "POST")).to be_nil
+      expect(discriminator("req/ip", "/mcp", method: "POST")).to eq("203.0.113.7")
+    end
+
+    it "ignores tokens sent to other paths" do
+      expect(discriminator("mcp/token", "/api/v4/user", authorization:)).to be_nil
+      expect(discriminator("req/ip", "/api/v4/user", authorization:)).to eq("203.0.113.7")
+    end
+
+    it "responds with 429 once a token passes its limit" do
+      limit = Rack::Attack.throttles.fetch("mcp/token").limit
+      headers = { "Authorization" => authorization, "Content-Type" => "application/json" }
+
+      freeze_time do
+        limit.times { post "/mcp", headers: }
+        expect(response).to have_http_status(:unauthorized)
+
+        post "/mcp", headers: headers
+        expect(response).to have_http_status(:too_many_requests)
+
+        post "/mcp", headers: headers.merge("Authorization" => "Bearer another_token")
+        expect(response).to have_http_status(:unauthorized)
+      end
+    end
+  end
+
+  describe "mcp/receipts/ip" do
+    it "throttles uploads to receipt upload URLs by IP, however the path is spelled" do
+      ["/mcp/receipts", "//mcp/receipts", "/mcp/receipts/", "/mcp//receipts"].each do |path|
+        # Set directly: env_for would read a leading // as a host.
+        request = request_for("/mcp/receipts?token=abc", method: "POST")
+        request.env["PATH_INFO"] = path
+
+        expect(Rack::Attack.throttles.fetch("mcp/receipts/ip").block.call(request)).to eq("203.0.113.7"), path
+      end
+    end
+
+    it "ignores the MCP server itself" do
+      expect(discriminator("mcp/receipts/ip", "/mcp", method: "POST")).to be_nil
     end
   end
 end

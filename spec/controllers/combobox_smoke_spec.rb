@@ -34,7 +34,7 @@ RSpec.describe "combobox rendering" do
         ach checks donations invoices users disbursements recurring_donations
         sponsors bank_fees wires reimbursements account_numbers google_workspaces
         paypal_transfers wise_transfers ledger pending_ledger
-        stripe_card_personalization_designs
+        stripe_card_personalization_designs event_new
       ].each do |action|
         get action
 
@@ -59,9 +59,9 @@ RSpec.describe "combobox rendering" do
       expect(combobox_ids.map { |id| all_ids[id] }).to all(eq(1))
     end
 
-    # `combobox_tag` renders the preselected label itself, while the dropdown
-    # rows come from the search endpoint. If the two disagree, the field silently
-    # changes its text the moment the user re-picks the value it already had.
+    # `combobox_tag` renders the preselected label and badge itself, while the
+    # dropdown rows come from the search endpoint. If the two disagree, the field
+    # silently changes the moment the user re-picks the value it already had.
     describe "preselected label agreement" do
       [true, false].each do |as_admin|
         context "as #{as_admin ? 'an admin' : 'a non-admin auditor'}" do
@@ -72,14 +72,13 @@ RSpec.describe "combobox rendering" do
 
             get :ledger, params: { event_id: event.id }
             rendered = Nokogiri::HTML(response.body)
-                               .css("[data-combobox-url-value*='event_search']")
-                               .first["data-combobox-label-value"]
+                               .css("[data-combobox-url-value*='event_search']").first
 
             get(:event_search, params: { q: "Hack Club HQ" }, format: :json)
-            from_endpoint = JSON.parse(response.body)
-                                .find { |o| o["value"] == event.id.to_s }["label"]
+            from_endpoint = JSON.parse(response.body).find { |o| o["value"] == event.id.to_s }
 
-            expect(rendered).to eq(from_endpoint)
+            expect(rendered["data-combobox-label-value"]).to eq(from_endpoint["label"])
+            expect(rendered["data-combobox-badge-value"]).to eq(from_endpoint["badge"])
           end
 
           it "renders a user with the label user_search returns for them" do
@@ -89,14 +88,13 @@ RSpec.describe "combobox rendering" do
 
             get :ledger, params: { user_id: user.id }
             rendered = Nokogiri::HTML(response.body)
-                               .css("[data-combobox-url-value*='user_search']")
-                               .first["data-combobox-label-value"]
+                               .css("[data-combobox-url-value*='user_search']").first
 
             get(:user_search, params: { q: "Jane Doe" }, format: :json)
-            from_endpoint = JSON.parse(response.body)
-                                .find { |o| o["value"] == user.id.to_s }["label"]
+            from_endpoint = JSON.parse(response.body).find { |o| o["value"] == user.id.to_s }
 
-            expect(rendered).to eq(from_endpoint)
+            expect(rendered["data-combobox-label-value"]).to eq(from_endpoint["label"])
+            expect(rendered["data-combobox-badge-value"]).to eq(from_endpoint["badge"])
           end
         end
       end
@@ -118,6 +116,33 @@ RSpec.describe "combobox rendering" do
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to include('data-controller="combobox"')
+    end
+
+    # These used to list every admin's email in a <select>.
+    it "renders the point-of-contact picker on the current point of contact in event settings" do
+      admin = create(:user, :make_admin, full_name: "Orpheus Dino")
+      event = create(:event, point_of_contact: admin)
+      allow_any_instance_of(Event).to receive(:airtable_record).and_return(nil)
+      create_session(admin, verified: true)
+
+      get :edit, params: { id: event.slug, tab: "admin" }
+
+      doc = Nokogiri::HTML(response.body)
+      picker = doc.at_css(".combobox:has(#event_point_of_contact_id)")
+      expect(picker["data-combobox-url-value"]).to include("admins=true")
+      expect(picker["data-combobox-label-value"]).to eq("Orpheus Dino")
+      expect(doc.at_css("label[for='event_point_of_contact_id']")).to be_present
+    end
+
+    it "starts the activation flow's point-of-contact picker on the admin activating" do
+      admin = create(:user, :make_admin, full_name: "Orpheus Dino")
+      event = create(:event, demo_mode: true)
+      create_session(admin, verified: true)
+
+      get :activation_flow, params: { event_id: event.slug }
+
+      picker = Nokogiri::HTML(response.body).at_css(".combobox:has(#event_point_of_contact_id)")
+      expect(picker["data-combobox-selected-value"]).to eq(admin.id.to_s)
     end
   end
 

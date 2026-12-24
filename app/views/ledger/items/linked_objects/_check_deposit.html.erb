@@ -4,9 +4,15 @@
 <%= turbo_stream_from check_deposit %>
 
 <% if check_deposit.column_id.present? %>
-  <% admin_tool("mt3") do %>
+  <% admin_tool("mt3 flex flex-wrap items-center gap-2") do %>
     <%= link_to "View check on Column", "https://dashboard.column.com/app/transfers/edit/check/#{check_deposit.column_id}", class: "btn bg-accent", target: "_blank" %>
     <%= link_to check_deposit.canonical_pending_transaction.fronted ? "De-front check" : "Front check", toggle_fronted_event_check_deposit_path(check_deposit.event, check_deposit), class: "btn bg-accent", data: { turbo_method: :post } %>
+  <% end %>
+<% end %>
+
+<% if check_deposit.manual_submission_required? %>
+  <% admin_tool("mt3") do %>
+    <%= button_to "Process", admin_check_deposit_path(check_deposit), class: "btn", method: :get, data: { turbo_frame: "_top" } %>
   <% end %>
 <% end %>
 
@@ -57,32 +63,34 @@
       <% if check_deposit.estimated_arrival_date&.after?(2.days.ago) %>
         <div>
           <strong>Estimated arrival</strong>
-          <%= check_deposit.estimated_arrival_date.strftime("%b %e, %Y") %>
+          <%= format_date check_deposit.estimated_arrival_date %>
         </div>
       <% end %>
     <% end %>
+    <%= render "ledger/items/repayments", ledger_item: %>
+    <%= render "ledger/items/tags_detail", item: ledger_item %>
   </section>
 
   <div class="grid gap-4 grid-cols-2 grid-rows-[auto_auto] place-items-center my-4">
     <div>
-      <% if policy(check_deposit).view_image? %>
-        <%= link_to check_deposit.front, target: "_blank" do %>
+      <% if allowed_to?(:view_image?, check_deposit) %>
+        <%= link_to check_deposit.front, target: "_blank", class: "fs-exclude" do %>
           <%= image_tag check_deposit.front.representation(resize_to_limit: [300, nil]), class: "rounded", width: 200 %>
         <% end %>
       <% else %>
         <div class="tooltipped tooltipped--n" aria-label="You don't have permission to view this image">
-          <%= image_tag check_deposit.front.representation(resize_to_limit: [25, 25], blur: "0x2"), class: "rounded", width: 200 %>
+          <%= image_tag blurred_image_event_check_deposit_path(check_deposit.event, check_deposit, side: "front"), class: "rounded", width: 200 %>
         </div>
       <% end %>
     </div>
     <div>
-      <% if policy(check_deposit).view_image? %>
-        <%= link_to check_deposit.back, target: "_blank" do %>
+      <% if allowed_to?(:view_image?, check_deposit) %>
+        <%= link_to check_deposit.back, target: "_blank", class: "fs-exclude" do %>
           <%= image_tag check_deposit.back.representation(resize_to_limit: [300, nil]), class: "rounded", width: 200 %>
         <% end %>
       <% else %>
         <div class="tooltipped tooltipped--n" aria-label="You don't have permission to view this image">
-          <%= image_tag check_deposit.back.representation(resize_to_limit: [25, 25], blur: "0x2"), class: "rounded", width: 200 %>
+          <%= image_tag blurred_image_event_check_deposit_path(check_deposit.event, check_deposit, side: "back"), class: "rounded", width: 200 %>
         </div>
       <% end %>
     </div>

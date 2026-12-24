@@ -1,13 +1,13 @@
 <% title @application.contract&.reissue? ? "Resign the fiscal sponsorship agreement" : "Sign the fiscal sponsorship agreement" %>
 
-<%= render partial: "status_header", locals: {
+<%= render partial: "event/applications/status_header", locals: {
       application: @application,
       steps: @steps,
       heading: @application.contract&.reissue? ? "Resign the fiscal sponsorship agreement" : "Sign the fiscal sponsorship agreement",
       subheading: @application.contract&.reissue? ? "We found an issue with your signed agreement, so you'll need to resign it" : "Your application for #{@application.name} has been #{@application.approved? ? "approved" : "submitted"}"
     } %>
 
-<div class="flex flex-col mt-9 items-center justify-start">
+<div class="card mt-7 mx-auto max-w-2xl flex flex-col items-center !p-6">
   <div class="flex flex-col gap-3 w-full max-w-xl items-start md:items-center">
     <p class="m-0 md:text-center"><%= @current_step[:description] %></p>
 
@@ -18,18 +18,17 @@
         <% end %>
 
         <% if @application.contract.party(:cosigner)&.pending? %>
-          <button class="btn" data-behavior="modal_trigger" data-modal="parent_agreement">Manage parent's agreement</button>
+          <button class="btn" data-modal="parent_agreement">Manage parent's agreement</button>
         <% end %>
       </div>
     <% end %>
   </div>
 </div>
 
-<%= render partial: "status_footer", locals: { application: @application } %>
+<%= render partial: "event/applications/status_footer", locals: { application: @application } %>
 
 <% if @application.contract&.party(:cosigner)&.present? %>
-  <section data-behavior="modal" role="dialog" id="parent_agreement" class="modal modal--scroll">
-    <%= modal_header "Manage parent's agreement" %>
+  <%= modal "Manage parent's agreement", id: "parent_agreement" do %>
     <p>
       The fiscal sponsorship agreement has been sent to <span class="font-bold"><%= @application.cosigner_email %></span> for them to sign.
       You can change your parent or legal guardian's email here, or resend it to the same address.
@@ -46,5 +45,5 @@
       <%= form.email_field :cosigner_email, required: true, placeholder: "orpheus@hackclub.com" %>
       <%= form.submit "Resend parent's agreement", class: "btn mt-2" %>
     <% end %>
-  </section>
+  <% end %>
 <% end %>

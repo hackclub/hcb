@@ -1,0 +1,15 @@
+<%# locals: (destination_event:, selected_transactions: []) %>
+
+<%# Rendered outside the transfer form, since the modal has a form of its own. %>
+<%= modal "What are you repaying?", id: "repayment_picker", size: :wide, data: { controller: "repayment-picker transaction-selection", transaction_selection_transactions_value: selected_transactions, transaction_selection_max_value: DisbursementsController::MAX_REPAID_EXPENSES_PER_REQUEST, action: "transaction-selection:change->repayment-picker#selectionChanged repayment-picker:reset->transaction-selection#clear repayment-picker:set->transaction-selection#set" } do %>
+  <%= render "disbursements/repayable_transactions_browser", destination_event: %>
+
+  <footer class="flex items-center gap-2">
+    <p class="flex-1 m-0 min-w-0" aria-live="polite">
+      <strong class="tabular-nums" data-transaction-selection-target="total"></strong>
+      <span class="muted text-sm block sm:inline sm:ml-1" data-transaction-selection-target="summary"></span>
+    </p>
+    <button type="button" class="btn btn-small" data-action="transaction-selection#clear" data-transaction-selection-target="clear">Clear</button>
+    <button type="button" class="btn btn-small bg-blue" data-action="repayment-picker#done">Done</button>
+  </footer>
+<% end %>

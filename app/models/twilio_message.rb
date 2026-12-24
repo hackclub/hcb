@@ -14,17 +14,17 @@
 #  created_at         :datetime         not null
 #  updated_at         :datetime         not null
 #
+# Indexes
+#
+#  index_twilio_messages_on_to  (to)
+#
 class TwilioMessage < ApplicationRecord
   validates_presence_of :to, :from, :body, :twilio_sid, :twilio_account_sid
 
   has_one :outgoing_twilio_message, required: false
 
-  has_one :hcb_code, through: :outgoing_twilio_message
+  has_one :ledger_item, through: :outgoing_twilio_message
 
   has_many_attached :files
-
-  def twilio_log_url
-    "https://www.twilio.com/console/sms/logs/#{twilio_account_sid}/#{twilio_sid}"
-  end
 
 end

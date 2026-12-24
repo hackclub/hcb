@@ -1,10 +1,13 @@
-<% disabled = !policy(@event).create_transfer? %>
+<%# locals: (initial_country: @wire.recipient_country.to_s) %>
+<%# herb:slots client %>
+<%# herb:state (selected_recipient_country: initial_country) %>
+<% disabled = !allowed_to?(:create_transfer?, @event) %>
 
 <% title "Edit a wire" %>
 <%= render "events/nav", selected: :transfers %>
 <% page_sm %>
 
- <% if @event.present? && !policy(@event).create_transfer? %>
+ <% if @event.present? && !allowed_to?(:create_transfer?, @event) %>
   <%= render partial: "events/unauthorized_callout", locals: { action: "edit a wire" } %>
 <% end %>
 
@@ -12,9 +15,7 @@
 
 <hr class="mt1 mb1">
 
-<%= form_with(model: @wire, local: true, html: {
-                "x-data": "{ country: #{@wire.recipient_country ? "'#{@wire.recipient_country}'" : "null"} }"
-              }) do |form| %>
+<%= form_with(model: @wire, local: true) do |form| %>
 
   <%= form_errors(@wire, "wire", "We couldn't send this") %>
 
@@ -38,7 +39,7 @@
   <%= form.email_field :recipient_email, placeholder: "fionah@gmail.com", required: true, disabled: %>
   </div>
 
-  <%= render partial: "transfers/recipient_details", locals: { form:, disabled:, required: true } %>
+  <%= render "transfers/recipient_details", form:, disabled:, required: true, state: { selected_recipient_country: selected_recipient_country } %>
 
   <h2 class="mb2 mt3">Payment information</h2>
 
