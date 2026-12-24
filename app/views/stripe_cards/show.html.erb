@@ -9,7 +9,7 @@
       <section class="center mt0 <%= "mx-auto w-full max-w-xs [@media(max-width:600px)]:max-w-[25rem] sm:mx-0 sm:w-[300px] sm:shrink-0" unless @frame %>">
         <% if @card.card_grant.present? %>
           <% admin_tool do %>
-            This card is linked to a <%= link_to "#{@card.card_grant.amount.format} grant", @card.card_grant, data: { turbo_frame: "_top" } %> to <%= mail_to @card.card_grant.user.email, class: "ph-no-capture" %>.
+            This card is linked to a <%= link_to "#{@card.card_grant.amount.format} grant", card_grant_path(@card.card_grant), data: { turbo_frame: "_top" } %> to <span class="ph-no-capture"><%= mail_to @card.card_grant.user.email %></span>.
             <br>
             <%= link_to "View grant", card_grant_path(@card.card_grant), class: "btn bg-accent m1", data: { turbo_frame: "_top" } %>
           <% end %>

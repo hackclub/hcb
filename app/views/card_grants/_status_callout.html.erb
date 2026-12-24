@@ -67,7 +67,7 @@
 <% elsif stripe_card&.frozen? %>
   <% frozen_by = stripe_card.last_frozen_by if stripe_card.last_frozen_by && stripe_card.last_frozen_by != User.system_user %>
   <%= render "application/callout", type: "warning", icon: "freeze", title: "This card is frozen" do %>
-    <p class="m-0">
+    <p class="m-0 ph-mask">
       <% if frozen_by %>
         Frozen by <%= user_mention frozen_by, disable_tooltip: true %>.
       <% end %>
@@ -77,7 +77,7 @@
       <% elsif card_grant.event.financially_frozen? || card_grant.user.locked? %>
         Only the HCB team can defrost it. <%= help_message %>
       <% elsif frozen_by && frozen_by != current_user %>
-        To use it again, ask <span class="ph-mask"><%= frozen_by.name %></span> or a manager of <%= event_name %> to defrost it.
+        To use it again, ask <%= frozen_by.name %> or a manager of <%= event_name %> to defrost it.
       <% else %>
         To use it again, ask a manager of <%= event_name %> to defrost it.
       <% end %>

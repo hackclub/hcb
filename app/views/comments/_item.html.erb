@@ -34,7 +34,7 @@
           <% end %>
         <% elsif viewing_commentable.is_a?(Payment) %>
           <% if comment.shared? %>
-            <span class="muted right">visible to <span class="ph-mask"><%= viewing_commentable.payee.display_name %></span></span>
+            <span class="muted right ph-mask">visible to <%= viewing_commentable.payee.display_name %></span>
           <% else %>
             <span class="muted right">only visible to <%= viewing_commentable.event.name %></span>
           <% end %>
