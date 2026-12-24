@@ -21,8 +21,9 @@
 #
 # Indexes
 #
-#  index_employee_payments_on_employee_id     (employee_id)
-#  index_employee_payments_on_reviewed_by_id  (reviewed_by_id)
+#  index_employee_payments_on_employee_id                (employee_id)
+#  index_employee_payments_on_payout_type_and_payout_id  (payout_type,payout_id)
+#  index_employee_payments_on_reviewed_by_id             (reviewed_by_id)
 #
 # Foreign Keys
 #

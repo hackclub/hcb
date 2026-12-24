@@ -220,9 +220,41 @@ RSpec.describe "Recurring donations", type: :request do
     end
   end
 
+  describe "starting a monthly donation" do
+    let(:event) { create(:event) }
+
+    before do
+      allow_any_instance_of(RecurringDonation).to receive(:create_stripe_subscription) do |donation|
+        donation.assign_attributes(stripe_subscription_id: "sub_new", stripe_status: "incomplete", stripe_client_secret: "pi_test_secret_test")
+      end
+    end
+
+    it "uses the url_hash in the payment page's link and Stripe's return URL" do
+      post event_recurring_donations_path(event), params: { recurring_donation: { name: "Jane Smith", email: "jane@example.com", amount: "12.34" } }
+
+      donation = event.recurring_donations.sole
+      expect(response).to redirect_to(pay_event_recurring_donation_path(event, donation.url_hash))
+
+      follow_redirect!
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include(finished_event_recurring_donation_url(event, donation.url_hash))
+    end
+  end
+
+  describe "GET pay" do
+    it "isn't found by hashid, which can be calculated" do
+      recurring_donation.update!(stripe_status: "incomplete")
+
+      get pay_event_recurring_donation_path(recurring_donation.event, recurring_donation.hashid)
+
+      expect(response).to have_http_status(:not_found)
+    end
+  end
+
   describe "GET finished" do
     def finish
-      get finished_event_recurring_donation_path(recurring_donation.event, recurring_donation)
+      get finished_event_recurring_donation_path(recurring_donation.event, recurring_donation.url_hash)
     end
 
     # What `create` leaves in the donor's browser. Creating a monthly donation
@@ -238,6 +270,20 @@ RSpec.describe "Recurring donations", type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("has been started")
+      expect(response.body).to include("jane@example.com")
+      expect(response.body).to include("$10.00")
+    end
+
+    it "isn't found by hashid, which can be calculated" do
+      get finished_event_recurring_donation_path(recurring_donation.event, recurring_donation.hashid)
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "isn't found through another organization" do
+      get finished_event_recurring_donation_path(create(:event), recurring_donation.url_hash)
+
+      expect(response).to have_http_status(:not_found)
     end
 
     context "when the organization redirects its donors" do
@@ -251,7 +297,7 @@ RSpec.describe "Recurring donations", type: :request do
         expect(response.location).to start_with("https://example.com/thanks?donation_token=")
       end
 
-      it "shows HCB's page to anyone else who opens the link, which can be guessed" do
+      it "shows HCB's page to anyone else who opens the link" do
         finish
 
         expect(response).to have_http_status(:ok)

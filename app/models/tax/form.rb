@@ -37,6 +37,7 @@
 #  index_tax_forms_on_legal_entity_id                   (legal_entity_id)
 #  index_tax_forms_on_tin_hash                          (tin_hash)
 #  index_tax_forms_unique_live_tax1099_tin_hash         (tin_hash) UNIQUE WHERE (((source)::text = 'tax1099'::text) AND ((aasm_state)::text <> 'discarded'::text) AND (deleted_at IS NULL))
+#  index_tax_forms_unique_live_taxbandits_external_id   (external_id) UNIQUE WHERE (((external_service)::text = 'taxbandits'::text) AND ((aasm_state)::text <> 'discarded'::text) AND (deleted_at IS NULL))
 #
 
 module Tax
@@ -186,9 +187,28 @@ module Tax
       end
     end
 
+    # TaxBandits' SubmissionId format. Only used to recognise a form whose
+    # external_id hasn't been backfilled to its PayeeRef yet.
+    TAXBANDITS_SUBMISSION_ID_FORMAT = /\A\h{8}-\h{4}-\h{4}-\h{4}-\h{12}\z/
+
+    # The PayeeRef TaxBandits knows this form's certificate by, which is what
+    # every TaxBandits lookup (and the webhook) keys on. Stored in external_id;
+    # for a form HCB sent, it's the form's public_id (or, for forms sent before
+    # #14242, its legal entity's). nil until the form is linked to a certificate.
+    def taxbandits_payee_ref
+      return nil unless sent_with_taxbandits?
+
+      # TODO: remove once Maintenance::BackfillTaxFormTaxbanditsPayeeRefsTask has
+      # run. Until then, a form HCB sent may still hold its SubmissionId, and HCB
+      # sends certificates under the form's public_id.
+      return public_id if external_id.to_s.match?(TAXBANDITS_SUBMISSION_ID_FORMAT)
+
+      external_id
+    end
+
     def sync_with_taxbandits
       # A manually entered form has no certificate at TaxBandits to sync against.
-      return unless sent_with_taxbandits?
+      return if taxbandits_payee_ref.blank?
 
       submission = begin
         remote_taxbandits_submission
@@ -207,7 +227,7 @@ module Tax
         form_status = form_hash[form_status_field]
         tin_match_status = form_hash["TINMatching"]&.[]("Status")
       else
-        status_response = TaxbanditsService.get_status(public_id)
+        status_response = TaxbanditsService.get_status(taxbandits_payee_ref)
         return if status_response.nil?
 
         form_status = status_response["FormStatus"]
@@ -227,11 +247,11 @@ module Tax
     # A manually entered form has no TaxBandits certificate to read from, so it has
     # no maskable TIN. Callers must handle nil.
     def masked_tin
-      return nil unless sent_with_taxbandits?
+      return nil if taxbandits_payee_ref.blank?
       return @masked_tin if defined?(@masked_tin)
 
       @masked_tin = begin
-        entry = TaxbanditsService.get_list_entry(public_id)
+        entry = TaxbanditsService.get_list_entry(taxbandits_payee_ref)
         tin = entry&.[]("TIN")
 
         if tin.present? && tin.count("Xx") >= 3
@@ -311,7 +331,9 @@ module Tax
     # import_taxbandits_data may call it, and what it derives (entity type, TIN
     # type, address) is persisted so that no page render ever needs it again.
     def remote_taxbandits_submission
-      TaxbanditsService.get_submission(public_id)
+      return nil if taxbandits_payee_ref.blank?
+
+      TaxbanditsService.get_submission(taxbandits_payee_ref)
     end
 
     def tin_hash_cannot_change
@@ -338,7 +360,9 @@ module Tax
     def send_using_taxbandits!
       response = TaxbanditsService.create_whcertificate(id: public_id, name: legal_entity.name)
 
-      update!(external_service: :taxbandits, signing_url: response["Url"], external_id: response["SubmissionId"])
+      # The certificate is created under PayeeRef public_id, so that's what
+      # TaxBandits (and its webhooks) will know it by.
+      update!(external_service: :taxbandits, signing_url: response["Url"], external_id: public_id)
       sync_with_taxbandits
     end
 

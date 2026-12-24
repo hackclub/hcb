@@ -1,5 +1,5 @@
 <%# locals: (legal_entity:) %>
-<%# Links an unlinked managed legal entity to one of its recipient's own, or to a new business for them. %>
+<%# Links an unlinked managed legal entity to one of its recipient's own. %>
 <% email = legal_entity.managed_recipient_email %>
 <% recipient_les = legal_entity.managed_recipient_legal_entities.includes(:own_latest_tax_form).to_a %>
 <% candidates = legal_entity.tax_link_candidates(recipient_les) %>
@@ -21,14 +21,5 @@
        end %>
     <%= form.select :tax_legal_entity_id, options, { include_blank: "Choose a legal entity…" }, required: true, aria: { label: "Legal entity of #{email} to link #{legal_entity.name} to" } %>
     <%= form.submit "Link", class: "btn btn-small" %>
-  <% end %>
-<% end %>
-
-<% if legal_entity.managed_recipient.present? && !legal_entity.managed_recipient_banned?(recipient_les) %>
-  <%= form_with url: link_url, method: :post, class: "flex flex-wrap items-center gap-2 mt-1", data: { turbo_confirm: "Create this business for #{email} and link #{legal_entity.name} to it? This can't be undone." } do |form| %>
-    <%= form.hidden_field :new_tax_legal_entity, value: "1" %>
-    <%= form.text_field :name, value: legal_entity.name, required: true, placeholder: "Legal business name", aria: { label: "Legal name of the new business for #{email}" } %>
-    <%= form.select :entity_type, LegalEntity::RECIPIENT_BUSINESS_TYPES.map { |type| [type.humanize, type] }, {}, aria: { label: "Type of the new business for #{email}" } %>
-    <%= form.submit "Create business and link", class: "btn btn-small" %>
   <% end %>
 <% end %>
