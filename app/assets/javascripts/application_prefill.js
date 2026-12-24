@@ -15,6 +15,10 @@ function openApplicationPrefill() {
       const key = 'hcb-application:' + resume
       fields = new URLSearchParams(sessionStorage.getItem(key) || '')
       sessionStorage.removeItem(key)
+      // Only the review form stores new projects. A link alone never saves.
+      if (!fields.has('draft') && !form.dataset.signInUrl) {
+        form.action = form.dataset.saveUrl
+      }
     }
 
     const project = new URLSearchParams()
@@ -28,7 +32,10 @@ function openApplicationPrefill() {
     }
     if (!project.size) return false
 
-    if (form.dataset.signInUrl) {
+    // Existing drafts require the owner to sign in before HCB can load them.
+    // New applications can be reviewed anonymously and only ask for sign-in
+    // when the applicant chooses to save.
+    if (form.dataset.signInUrl && project.has('draft')) {
       sessionStorage.setItem(
         'hcb-application:' + form.dataset.resume,
         project.toString()

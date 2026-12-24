@@ -7,17 +7,27 @@ RSpec.describe "Application prefills", type: :request do
     get apply_llms_path
 
     expect(response).to have_http_status(:ok)
+    expect(response.headers["X-Robots-Tag"]).to be_nil
     expect(response.media_type).to eq("text/plain")
     expect(response.body).to include("150–250 words", "charitable purpose", "#{prefill_applications_url}#teen_led=true")
   end
 
-  it "requires a signed-in applicant to preview or save" do
-    [preview_prefill_applications_path, save_prefill_applications_path].each do |path|
-      post path, params: { application_prefill: { name: "Example", teen_led: "true" } }
-      expect(response).to have_http_status(:redirect)
-      expect(response.location).to include(auth_users_path)
-    end
+  it "allows a new project preview before sign-in but requires authentication to save" do
+    post preview_prefill_applications_path, params: { application_prefill: { name: "Example", teen_led: "true" } }
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include("Example")
+
+    post save_prefill_applications_path, params: { application_prefill: { name: "Example", teen_led: "true" } }
+    expect(response).to have_http_status(:redirect)
+    expect(response.location).to include(auth_users_path)
     expect(Event::Application.count).to eq(0)
+  end
+
+  it "does not reveal a saved draft through a public preview" do
+    draft = create(:event_application)
+    post preview_prefill_applications_path, params: { application_prefill: { draft: draft.to_param } }
+    expect(response).to have_http_status(:not_found)
+    expect(response.body).not_to include(draft.name)
   end
 
   context "when signed in" do
@@ -40,6 +50,12 @@ RSpec.describe "Application prefills", type: :request do
           expect(application.reload.name).not_to eq("Changed")
         end
       end
+    end
+
+    it "discards a hidden funding source when the applicant cleared the amount" do
+      post save_prefill_applications_path, params: { application_prefill: { name: "Workshops", teen_led: "false", funding_source: "Old grant" } }
+
+      expect(user.applications.sole).to have_attributes(committed_amount: nil, funding_source: nil)
     end
 
     it "ignores account, submission and adult-only fields for a teen-led project" do

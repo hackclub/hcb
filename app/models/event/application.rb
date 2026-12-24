@@ -13,6 +13,7 @@
 #  address_line2                :string
 #  address_postal_code          :string
 #  address_state                :string
+#  ai_assisted                  :boolean          default(FALSE), not null
 #  airtable_status              :string
 #  airtable_synced_at           :datetime
 #  annual_budget_cents          :integer

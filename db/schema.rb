@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_23_045601) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_000000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1044,6 +1044,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045601) do
     t.string "address_line2"
     t.string "address_postal_code"
     t.string "address_state"
+    t.boolean "ai_assisted", default: false, null: false
     t.string "airtable_record_id"
     t.string "airtable_status"
     t.datetime "airtable_synced_at"

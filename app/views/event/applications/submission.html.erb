@@ -3,9 +3,16 @@
 <div class="w-full flex flex-grow flex-col items-center">
   <div class="md:max-w-[800px] w-full space-y-8 pb-5">
     <div class="flex flex-col mt-2">
-      <span class="badge bg-<%= @application.status_color %> m-0 w-max">
-        <%= @application.archived? ? "Archived" : @application.aasm_state.humanize %>
-      </span>
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="badge bg-<%= @application.status_color %> m-0 w-max">
+          <%= @application.archived? ? "Archived" : @application.aasm_state.humanize %>
+        </span>
+        <% if @application.ai_assisted? %>
+          <% admin_tool("badge bg-muted m-0", "span") do %>
+            AI-assisted
+          <% end %>
+        <% end %>
+      </div>
 
       <h1 class="border-0 p-0 text-3xl md:text-4xl mt-3 mb-2 text-balance">
         <%= current_user == @application.user ? "Your" : "#{@application.user.name}'s" %> application for <%= @application.event.present? ? link_to(@application.name, @application.event) : @application.name %>

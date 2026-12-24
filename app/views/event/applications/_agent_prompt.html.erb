@@ -7,9 +7,9 @@ Help me apply for fiscal sponsorship through HCB at Hack Club. Read <%= apply_ll
 I’m <%= application.teen_led? ? "18 or under" : "over 18" %>. Include draft=<%= application.to_param %> in the link to continue this draft.
 <% end %>
 
-Use what you know about our project and ask me about missing facts. Write 150–250 words with a concrete example of who benefits, progress so far and how we’ll use the funds. Leave personal details and submission to me.
+Use what you know about our project and ask me about missing facts. Write 150–250 words with a concrete example of who benefits, progress so far, and how we’ll use the funds. Leave personal details and submission to me.
 
-Build the link with <%= prefill_applications_url %># followed by URL-encoded fields including name, description and teen_led (true if I’m 18 or under, false otherwise). Include the full description in the link.
+Build the link with <%= prefill_applications_url %># followed by URL-encoded fields for name and the full description.<% unless application %> Set teen_led to true if I’m 18 or under and false if I’m over 18.<% end %>
 <% end.strip %>
 
 <div class="<%= start_page ? "flex justify-center mt-2 text-sm" : "ml-auto" %>" data-controller="menu" data-menu-placement-value="<%= start_page ? "bottom" : "bottom-end" %>">
@@ -21,7 +21,7 @@ Build the link with <%= prefill_applications_url %># followed by URL-encoded fie
     <div class="menu__content menu__content--2 application-prompt" role="dialog" aria-label="Draft with AI" data-controller="clipboard" data-clipboard-confirm-text-value="Copied!">
       <div class="mb-3 text-base text-pretty">
         <p class="m-0" role="alert" data-clipboard-target="error" hidden>Couldn’t copy automatically. Copy the selected prompt manually.</p>
-        <p class="m-0">Paste this into your AI agent. It’ll give you a link to review your answers on HCB.</p>
+        <p class="m-0">Give this prompt to your AI agent to get a link to your prefilled application.</p>
       </div>
       <div class="bg-snow dark:bg-dark rounded-md shadow-border py-2.5">
         <textarea readonly aria-label="Application prompt" rows="6" data-clipboard-target="source"><%= prompt %></textarea>
