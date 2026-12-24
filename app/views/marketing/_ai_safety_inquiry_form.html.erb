@@ -2,7 +2,7 @@
 <%# Inquiry form for /for/ai-safety. Posts to MarketingController#ai_safety_inquiry. Turbo is off
     for a plain POST, redirect, GET, so the flash and the #talk-to-us anchor survive. %>
 <%= form_with url: ai_safety_inquiry_path, scope: :ai_safety_inquiry, method: :post, data: { turbo: false },
-      class: "marketing-form marketing-form--detailed marketing-form--labelled plausible-event-name=AIS+Inquiry+Submit" do |f| %>
+      class: "marketing-form plausible-event-name=AIS+Inquiry+Submit" do |f| %>
   <%# Anti-bot honeypot via the invisible_captcha gem (rejected in MarketingController). %>
   <%= invisible_captcha :subtitle %>
 
@@ -50,7 +50,7 @@
   <%= f.hidden_field :source, value: grantmaker ? "grantmakers" : "research" %>
   <%= f.hidden_field :ref, value: prefill["ref"].presence || @ref %>
 
-  <button type="submit" class="marketing-btn marketing-btn--primary marketing-btn--lg marketing-form__submit">Send message</button>
+  <button type="submit" class="marketing-form__submit btn bg-primary">Send message</button>
 
   <p class="marketing-form__hint">Have a grant letter? Reply to our confirmation email with it attached.</p>
 <% end %>

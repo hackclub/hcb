@@ -1,0 +1,198 @@
+/* Sticky marketing navigation */
+.hcb-subnav {
+  position: sticky;
+  top: 0;
+  z-index: 950;
+  background: color-mix(in srgb, var(--hcb-paper) 88%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-top: 1px solid var(--hcb-line);
+  border-bottom: 1px solid var(--hcb-line);
+}
+.hcb-subnav-in {
+  max-width: 1540px;
+  margin: 0 auto;
+  padding: 0 clamp(16px, 4vw, 55px);
+  height: calc(var(--hcb-nav-height) - 2px);
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
+  align-items: center;
+  gap: 16px;
+}
+.hcb-subnav .hcb-sub-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  color: var(--primary);
+  justify-self: start;
+}
+.hcb-sub-brand img {
+  width: 24px;
+  height: 24px;
+  display: block;
+}
+.hcb-sub-links,
+.hcb-sub-sections {
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 2.2vw, 32px);
+}
+.hcb-sub-links a {
+  position: relative;
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--hcb-ink);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.hcb-sub-links a:hover,
+.hcb-sub-links a[aria-current] {
+  color: var(--hcb-link);
+}
+.hcb-sub-links a::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -5px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--hcb-link);
+  opacity: 0;
+  transform: scaleX(0.6);
+}
+.hcb-sub-links a[aria-current]::after {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hcb-sub-links a::after {
+    transition:
+      opacity 150ms ease,
+      transform 180ms ease;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hcb-sub-links a {
+    transition: none;
+  }
+}
+.hcb-sub-end {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-self: end;
+}
+.hcb-sub-signin {
+  gap: 6px;
+  white-space: nowrap;
+}
+.hcb-sub-apply {
+  padding: 6px;
+  color: var(--hcb-link);
+  font-weight: 500;
+  text-decoration: none;
+}
+@media (max-width: 1139px) {
+  .hcb-subnav {
+    background: var(--hcb-paper);
+  }
+  .hcb-subnav-in {
+    padding-inline: 16px;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: 56px 48px;
+    gap: 0;
+  }
+  .hcb-sub-links {
+    grid-column: 1/-1;
+    grid-row: 2;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    margin-inline: -16px;
+    padding-inline: 16px;
+    scroll-padding-inline: 16px;
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      black 16px,
+      black calc(100% - 16px),
+      transparent
+    );
+    justify-content: space-between;
+    gap: 22px;
+  }
+  .hcb-sub-sections {
+    display: contents;
+  }
+  .hcb-sub-links a {
+    height: 48px;
+    flex: none;
+    outline-offset: -2px;
+  }
+  .hcb-sub-links a::after {
+    bottom: 4px;
+  }
+  .hcb-sub-end {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+
+body:has(> .hcb-welcome:not([hidden])) {
+  --hcb-welcome-height: 44px;
+}
+
+.hcb-welcome:not([hidden]) {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0 5px;
+  padding-inline: 44px;
+  min-height: var(--hcb-welcome-height);
+  background: color-mix(in srgb, var(--primary) 10%, var(--hcb-paper));
+  color: var(--hcb-ink);
+  font-size: 0.875rem;
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 36px;
+    font-weight: 500;
+    color: var(--primary);
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
+  }
+
+  a:hover {
+    text-decoration-thickness: 2px;
+  }
+
+  button:not([hidden]) {
+    position: absolute;
+    right: calc(max(0px, (100% - 1540px) / 2) + clamp(12px, 4vw, 55px) - 12px);
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    background: none;
+    color: inherit;
+    border: 0;
+    cursor: pointer;
+  }
+
+  button:hover svg {
+    background: color-mix(in srgb, currentColor 10%, transparent);
+    box-shadow: 0 0 0 5px color-mix(in srgb, currentColor 10%, transparent);
+    border-radius: 50%;
+  }
+
+  :focus-visible {
+    outline-offset: -2px;
+  }
+}

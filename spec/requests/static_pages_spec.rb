@@ -3,6 +3,205 @@
 require "rails_helper"
 
 RSpec.describe "Static pages", type: :request do
+  describe "GET /" do
+    include WebAuthnSupport
+
+    def submit_home_form(user)
+      get root_path
+      form = Nokogiri::HTML(response.body).at_css("form[action='#{logins_path}']")
+      fields = form.css("input[type=hidden][name^='login[']").to_h { |field| [field["name"], field["value"]] }
+      post form["action"], params: Rack::Utils.parse_nested_query(fields.to_query).merge(email: user.email)
+      user.logins.last
+    end
+
+    it "offers fiscal sponsorship and sign-in without redirecting logged-out visitors" do
+      get root_path
+
+      expect(response).to have_http_status(:ok)
+      assert_select "title", text: "HCB – Fiscal sponsorship by Hack Club"
+      assert_select ".hcb-sub-brand[href=?]", root_path, text: "HCB"
+      assert_select "h1", text: /Raise more through\s+fiscal sponsorship/
+      assert_select "a[href=?]", new_application_path
+      assert_select ".hcb-hero form", count: 0
+      assert_select ".hcb-welcome", count: 0
+      assert_select ".hcb-sub-signin[href=?][aria-controls=home-login]", auth_users_path, text: "Sign in"
+      assert_select "#home-login #home-login_title", text: "Sign in to HCB"
+      assert_select "#home-login a[href=?]", auth_users_path(signup: true), text: "Sign up"
+      assert_select "#home-login button.btn[type=submit]", text: "Continue"
+      assert_select "#home-login button[data-modal-close]"
+      assert_select ".hcb-sub-signin[data-modal=home-login]"
+      assert_select "dialog#home-login[data-show-on-load=false] form[action=?] input[type=email][required]", logins_path
+      assert_select "a[aria-controls=home-login]", count: 1
+      assert_select "input[name=remember_me]"
+      assert_select "#hc-proof-title", text: "These funders work with HCB."
+      assert_select "body > footer" do
+        assert_select "a[href=?]", docs_api_index_path, text: "API docs"
+        assert_select "p", text: /HCB Visa® Commercial cards are powered by Stripe and issued by Celtic Bank\./
+        assert_select "p", text: /Column N\.A\., Member FDIC/
+        assert_select "p", text: /The Hack Foundation.*501\(c\)\(3\).*81-2908499/
+      end
+    end
+
+    it "shows year-one costs and remaining funds before the calculator connects" do
+      get root_path
+
+      assert_select "#fees h3", text: "Year-one cost"
+      assert_select "#fees button[aria-pressed=true]", text: "$100k"
+      assert_select "#fees [data-plan=hcb] [data-cost]", text: "$7,000"
+      assert_select "#fees [data-plan=sponsor] [data-cost]", text: "$8,000 – $15,000"
+      assert_select "#fees [data-plan=nonprofit] [data-cost]", text: "$10,600 – $15,600"
+      assert_select "#fees [data-plan=nonprofit] [data-kept]", text: "$84,400 – $89,400"
+      assert_select "#comparison button", text: "About 6 months (IRS)"
+      assert_select "#comparison button", text: "$1k–$6k est."
+      assert_select "#comparison button", text: "Varies by size"
+    end
+
+    it "shows the same fee explanations in the calculator and comparison" do
+      get root_path
+
+      %w[hcb sponsor setup overhead].each do |fee|
+        explanation = css_select("#tip-#{fee}").sole.text.squish
+        assert_select "#comparison button[aria-describedby=?]", "tip-comparison-#{fee}"
+        expect(css_select("#tip-comparison-#{fee}").sole.text.squish).to eq(explanation)
+      end
+      assert_select "#tip-comparison-sponsor a[href]", count: 2
+    end
+
+    it "offers the sign-in dialog to visitors with a leftover session cookie" do
+      cookies[:session_token] = "expired"
+      get root_path
+
+      assert_select "section.hcb-welcome[aria-label='Welcome back']" do
+        assert_select "a[href=?][data-modal=home-login]", auth_users_path, text: "Sign in to HCB"
+        assert_select "button[aria-label='Dismiss sign-in reminder']"
+      end
+      assert_select "#home-login[data-show-on-load=false]"
+    end
+
+    it "presents the funder and AI safety guides as internal pages" do
+      get root_path
+
+      assert_select "#questions a.btn[href=?]", ai_safety_path, text: "HCB for AI safety teams"
+
+      assert_select "#questions a.btn[href=?]", ai_safety_grantmakers_path, text: "HCB for AI safety grantmakers"
+
+      [funders_path, ai_safety_path, ai_safety_grantmakers_path].each do |path|
+        assert_select ".hcb-sub-links a[href=?]", path
+        assert_select "a[href=?][target]", path, count: 0
+        assert_select "a[href=?][rel]", path, count: 0
+      end
+    end
+
+    it "keeps sign-up, prefilled email and safe return destinations" do
+      get root_path(signup: true, email: "alex@example.com", return_to: security_path)
+
+      assert_select "dialog[data-show-on-load=true] #home-login_title", text: "Sign up for HCB"
+      assert_select ".hcb-sub-signin[aria-controls]", count: 0
+      assert_select "input#email[value=?]", "alex@example.com"
+      assert_select "input#login_return_to[value=?]", security_path
+      assert_select "a[href=?]", auth_users_path(return_to: security_path), text: "Sign in"
+
+      get root_path(return_to: "https://example.org/")
+      assert_select "input#login_return_to[value]", count: 0
+    end
+
+    it "uses the existing security key flow when that was the last login method" do
+      user = create(:user)
+      create_webauthn_credential(user:)
+      create(:login, user:, authentication_factors: { webauthn: true })
+
+      login = submit_home_form(user)
+      expect(response).to redirect_to(security_key_login_path(login))
+      follow_redirect!
+      assert_select "form[data-controller=webauthn-auth]"
+      assert_select "a[href=?]", choose_login_preference_login_path(login), text: "Sign in another way"
+    end
+
+    it "completes email sign-in from the home form and shows the dashboard" do
+      user = create(:user, phone_number: "+18556254225")
+      login = submit_home_form(user)
+      expect(response).to redirect_to(email_login_path(login))
+      follow_redirect!
+      assert_select "form[action=?] input[autocomplete=one-time-code]", complete_login_path(login)
+
+      post complete_login_path(login), params: { method: "email", login_code: ActionMailer::Base.deliveries.last.subject.delete_prefix("HCB Login Code: ") }
+      expect(response).to redirect_to(root_path)
+      marker = Array(response.headers["set-cookie"]).find { |cookie| cookie.start_with?("hcb_signed_in_before=") }
+      expect(marker).to start_with("hcb_signed_in_before=1;")
+      expect(marker.downcase).to include("expires=", "httponly", "samesite=lax")
+      follow_redirect!
+      assert_select "h1", text: /Welcome to HCB/
+      assert_select ".home-login, .hcb-welcome", count: 0
+      assert_select "[data-menu-placement-value=bottom-start]:has([name=header-logo]) .menu__content a[href=?]", home_path, text: "HCB home page"
+
+      delete logout_users_path
+      follow_redirect!
+      expect(cookies["session_token"]).to be_blank
+      assert_select ".hcb-welcome a[href=?]", auth_users_path, text: "Sign in to HCB"
+    end
+  end
+
+  describe "GET /home" do
+    it "renders the marketing home with sign-in and local section links" do
+      get home_path
+
+      expect(response).to have_http_status(:ok)
+      assert_select "h1", text: /Raise more through\s+fiscal sponsorship/
+      assert_select ".hcb-subnav a[href='#fees']", text: "Pricing"
+      assert_select ".hcb-welcome", count: 0
+      assert_select "#home-login form[action=?] input[name=remember_me]", logins_path
+      assert_select "button[aria-label='Freeze sample card'][aria-pressed=false]" do
+        assert_select ".hcb-card-ready", text: /Done using this card/
+        assert_select ".hcb-card-frozen", text: "Frozen. Unfreeze anytime."
+      end
+    end
+
+    it "pairs each tour choice with its animation and links to the real ledger from Share your books" do
+      get home_path
+
+      %w[donations cards reimbursements contractors books].each do |panel|
+        assert_select ".hcb-choice button[data-show=?][aria-controls=?]", panel, "hc-t-#{panel}"
+        assert_select ".hcb-demo [data-img=?] [data-controller=home--story]", panel
+      end
+      assert_select ".hcb-demo [data-img=donations] [data-step]", count: 3
+      assert_select ".gift-counter span:last-child", text: "$1,275.00"
+      assert_select ".hcb-choice button[data-show=cards]", text: /Manage team spending/
+      assert_select ".gift-receipts .receipts-gallery .receipt--card"
+      assert_select ".hcb-directory", text: /Browse all public projects/
+      assert_select ".hcb-choice button[data-show=reimbursements]", text: /Reimburse your team/
+      assert_select ".hcb-choice button[data-show=contractors]", text: /Pay people/
+      assert_select "#how-it-works a[href='https://hcb.hackclub.com/reboot']", count: 1
+      assert_select "#hc-t-books a[href='https://hcb.hackclub.com/reboot']"
+    end
+
+    it "welcomes returning visitors without a session token" do
+      cookies[:hcb_signed_in_before] = "1"
+      get home_path
+
+      assert_select ".hcb-welcome a[href=?][data-modal=home-login]", auth_users_path, text: "Sign in to HCB"
+    end
+
+    it "offers the dashboard and Apply without a login form to signed-in users" do
+      user = create(:user, verified: true, phone_number: "+18556254225")
+      session = create(:user_session, user:, verified: true, expiration_at: 1.hour.from_now)
+      allow_any_instance_of(SessionsHelper).to receive(:find_current_session).and_return(session)
+
+      cookies[:hcb_signed_in_before] = "1"
+      get home_path
+
+      expect(response).to have_http_status(:ok)
+      assert_select ".hcb-welcome", count: 0
+      assert_select "h1", text: /Raise more through\s+fiscal sponsorship/
+      assert_select ".hcb-subnav a[href=?]", root_path, text: "Dashboard"
+      assert_select ".hcb-subnav a[href=?]", new_application_path, text: "Apply"
+      assert_select "dialog#home-login, form[action=?], [aria-controls=home-login]", logins_path, count: 0
+
+      get root_path
+      assert_select "h1", text: /Welcome to HCB/
+      assert_select ".hcb-subnav", count: 0
+    end
+  end
+
   describe "GET /branding" do
     it "emits an absolute Open Graph image URL for social previews" do
       get branding_path

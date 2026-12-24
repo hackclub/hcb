@@ -62,7 +62,7 @@ RSpec.describe "Event::ApplicationsController", type: :request do
       )
       expect(page.css(".app-begin__quotes summary").map { |summary| summary.text.squish }).to eq(["About Jasmine Sun", "About Richard Littauer"])
       expect(page.css(".app-begin__raised").pluck("href")).to eq(["https://hcb.hackclub.com/reboot", "https://hcb.hackclub.com/curioss"])
-      expect(page.css(".app-begin__facts a").pluck("href")).to eq(["https://the.hackfoundation.org", funders_path, "https://hackclub.com/fiscal-sponsorship"])
+      expect(page.css(".app-begin__facts a").pluck("href")).to eq(["https://the.hackfoundation.org", funders_path, home_path])
     end
   end
 

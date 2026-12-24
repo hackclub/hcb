@@ -1,0 +1,77 @@
+#hcb-home {
+  container: hcb-page / inline-size;
+  --hcb-frost: url('<%= asset_path "card-frost.png" %>');
+  --hcb-robot: url('<%= asset_path "applications/projects/green-mountain-robotics.webp" %>');
+  --hcb-forum: url('/hcb-home/ai-security-forum.webp');
+  --px: min(1cqw, 15.4px);
+  --hcb-space: clamp(56px, 6.25cqw, 96px);
+  --hcb-prose: 1.125rem;
+  --hcb-small: 1rem;
+
+  :is(figure, blockquote, ul, ol, dl, dd) {
+    margin: 0;
+    padding: 0;
+  }
+  a:not(.btn, .link-reset) {
+    color: var(--hcb-link);
+    text-decoration: none;
+  }
+  button:where(:not(.btn)) {
+    background: none;
+    border: 0;
+    font: inherit;
+    color: inherit;
+    padding: 0;
+    cursor: pointer;
+  }
+  :is(img, svg) {
+    display: block;
+    max-width: 100%;
+    height: auto;
+  }
+  svg[fill='none'] {
+    fill: none;
+  }
+  article {
+    isolation: isolate;
+    overflow: clip;
+  }
+  .hcb-wrap {
+    width: 86%;
+    max-width: 1230px;
+    margin-inline: auto;
+  }
+  .hcb-title {
+    font-size: 2rem;
+    font-weight: 500;
+  }
+  .hcb-prose {
+    font-size: var(--hcb-prose);
+    line-height: 1.42;
+    letter-spacing: -0.008em;
+    color: var(--hcb-text);
+  }
+  :is(.hcb-tour, .hcb-projects, .hcb-fees, .hcb-compare, .hcb-questions, .hcb-about) {
+    padding: var(--hcb-space) 0;
+  }
+  :is(.hcb-tour, .hcb-compare, .hcb-about) {
+    background: var(--hcb-white);
+  }
+  :is(.hcb-projects, .hcb-questions, .hcb-about, .hcb-closing) {
+    border-top: 1px solid var(--hcb-line);
+  }
+  @container hcb-page (max-width:960px) {
+    .hcb-wrap {
+      width: 89%;
+    }
+  }
+  @container hcb-page (max-width:695px) {
+    & article {
+      --hcb-space: 44px;
+      --hcb-prose: 1rem;
+    }
+    .hcb-wrap {
+      width: calc(100% - 40px);
+    }
+  }
+}

@@ -1,0 +1,174 @@
+<%# locals: () %>
+
+<% grant = 120_000
+   previous_gift = 2_500
+   donation = 5_000
+   balance = grant + previous_gift %>
+
+<%= render layout: "static_pages/home/story", locals: {
+      steps: %w[Donation Receipt Balance],
+      description: "Alex Example donates $50 and receives an email receipt. With a $1,200 grant and a previous $25 gift, the balance rises from $1,225 to $1,275."
+    } do %>
+  <div class="gift-form">
+    <div class="gift-tabs">
+      <span>One-time</span>
+      <span>Monthly</span>
+    </div>
+    <div class="gift-sheet">
+      <div class="gift-name">
+        Your name
+        <div class="gift-input"><i class="gift-focus"></i><span class="gift-text"><span>Alex Example</span></span></div>
+      </div>
+      <div class="gift-email">
+        Your email
+        <small>
+          Reboot will send a receipt here for your tax records, and may use it to communicate with you.
+        </small>
+        <div class="gift-input"><i class="gift-focus"></i><span class="gift-text"><span>alex@example.org</span></span></div>
+      </div>
+      <div class="gift-note">
+        Message
+        <small>Optionally include a note.</small>
+        <div class="gift-input"><i class="gift-focus"></i><span class="gift-text"><span>Keep up the good work!</span></span></div>
+      </div>
+      <div class="gift-amount">
+        Donation amount
+        <div>
+          <b>$</b>
+          <div class="gift-input"><i class="gift-focus"></i><span class="gift-text"><span>50.00</span></span></div>
+        </div>
+      </div>
+      <div class="gift-check">I&#x27;m receiving goods for this donation.</div>
+      <div class="gift-check">
+        <span class="gift-stack">
+          <span class="gift-zero">Add $0.00 to cover all fees</span>
+          <span class="gift-fee">Add $3.77 to cover all fees</span>
+        </span>
+      </div>
+      <div class="btn bg-success gift-continue">Continue</div>
+    </div>
+  </div>
+  <%= render layout: "static_pages/home/story_mail" do %>
+    <p>Hi Alex Example,</p>
+    <p>
+      Thank you for your generous donation of $50.00 to Reboot. Please consider this email a receipt for
+      your gift.
+    </p>
+    <p>This charge will show up on your statement as <strong>HCB* Reboot</strong>.</p>
+    <p>
+      Reboot is fiscally sponsored by Hack Club, a <span class="whitespace-nowrap">501(c)(3)</span> nonprofit. Our EIN is 81-2908499. Per IRS
+      guidelines, you agree that no goods or services will be provided in return for this gift.
+    </p>
+    <p>
+      If you have any questions or concerns, please reply directly to this email and our financial
+      operations team will assist.
+    </p>
+    <p>
+      Best regards,
+      <br>
+      The HCB Team
+    </p>
+  <% end %>
+  <div class="gift-device">
+    <div class="gift-handset">
+      <div class="gift-overview">
+        <div class="gift-top">
+          <svg aria-hidden="true" class="gift-icon gift-icon-chevron-back">
+            <use href="/hcb-home/story/story-icons.svg#chevron-back"></use>
+          </svg>
+          Reboot
+          <svg aria-hidden="true" class="gift-icon gift-icon-share-outline">
+            <use href="/hcb-home/story/story-icons.svg#share-outline"></use>
+          </svg>
+        </div>
+        <div class="gift-account">
+          <div class="gift-box gift-balance">
+            <div>Account Balance</div>
+            <div class="gift-counter">
+              <div>
+                <span><%= render_money(balance) %></span>
+                <span><%= render_money(balance + donation) %></span>
+              </div>
+            </div>
+            <svg viewBox="0 0 350 140">
+              <defs>
+                <linearGradient id="gift-fill" x1="0" y1="0" x2="0" y2="1">
+                  <stop stop-color="#33d6a6" stop-opacity=".4"></stop>
+                  <stop offset="1" stop-color="#33d6a6" stop-opacity=".05"></stop>
+                </linearGradient>
+              </defs>
+              <path
+                d="M0,91.1 L14,91.1 L28,94.6 L42,71.4 L56,71.4 L70,75.8 L84,75.8 L98,52.4 L112,55.1 L126,56.7 L140,56.7 L154,58.4 L168,32.2 L182,32.2 L196,38.7 L210,38.7 L224,41.4 L238,14.2 L252,14.2 L266,20.2 L280,20.2 L294,3.8 L308,3.8 L322,7.1 L336,7.1 L350,2.0 L350,140 L0,140 Z"
+                fill="url(#gift-fill)"></path>
+              <path
+                d="M0,91.1 L14,91.1 L28,94.6 L42,71.4 L56,71.4 L70,75.8 L84,75.8 L98,52.4 L112,55.1 L126,56.7 L140,56.7 L154,58.4 L168,32.2 L182,32.2 L196,38.7 L210,38.7 L224,41.4 L238,14.2 L252,14.2 L266,20.2 L280,20.2 L294,3.8 L308,3.8 L322,7.1 L336,7.1 L350,2.0"
+                fill="none"
+                stroke="#33d6a6"
+                stroke-width="2"
+                stroke-linejoin="round"></path>
+            </svg>
+          </div>
+          <div class="gift-chips">
+            <span class="gift-box">
+              <svg aria-hidden="true" class="gift-icon gift-icon-briefcase">
+                <use href="/hcb-home/story/story-icons.svg#briefcase"></use>
+              </svg>
+              Check Deposits
+            </span>
+            <span class="gift-box">
+              <svg aria-hidden="true" class="gift-icon gift-icon-bank-circle">
+                <use href="/hcb-home/story/story-icons.svg#bank-circle"></use>
+              </svg>
+              Account Numbers
+            </span>
+            <span class="gift-box">
+              <svg aria-hidden="true" class="gift-icon gift-icon-support">
+                <use href="/hcb-home/story/story-icons.svg#support"></use>
+              </svg>
+              Collect Donations
+            </span>
+          </div>
+          <div class="gift-box">
+            <div class="gift-recent">
+              Recent transactions
+              <span>
+                See all
+                <svg aria-hidden="true" class="gift-icon gift-icon-chevron-forward">
+                  <use href="/hcb-home/story/story-icons.svg#chevron-forward"></use>
+                </svg>
+              </span>
+            </div>
+            <div class="gift-list">
+              <div class="gift-ledger">
+                <div class="gift-credit">
+                  <div class="gift-row gift-income gift-highlight">
+                    <i class="gift-flash"></i>
+                    <svg aria-hidden="true" class="gift-icon gift-icon-support">
+                      <use href="/hcb-home/story/story-icons.svg#support"></use>
+                    </svg>
+                    <span>Donation from Alex Example</span>
+                    <%= render_money(donation) %>
+                  </div>
+                </div>
+                <div class="gift-row gift-income">
+                  <svg aria-hidden="true" class="gift-icon gift-icon-support">
+                    <use href="/hcb-home/story/story-icons.svg#support"></use>
+                  </svg>
+                  <span>Donation from Sam Rivera</span>
+                  <%= render_money(previous_gift) %>
+                </div>
+                <div class="gift-row gift-income">
+                  <svg aria-hidden="true" class="gift-icon gift-icon-briefcase">
+                    <use href="/hcb-home/story/story-icons.svg#briefcase"></use>
+                  </svg>
+                  <span>Community grant</span>
+                  <%= render_money(grant) %>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+<% end %>

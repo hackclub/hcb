@@ -1,0 +1,12 @@
+{
+  "hcbPercent": 7,
+  "sponsorPercent": [8, 15],
+  "setupEstimate": "$1k–$6k",
+  "nonprofit": [
+    { "raised": 50000, "lean": 3300, "funderReady": 11500 },
+    { "raised": 100000, "lean": 10600, "funderReady": 15600 },
+    { "raised": 250000, "lean": 14500, "funderReady": 40600 },
+    { "raised": 500000, "lean": 25100, "funderReady": 66800 },
+    { "raised": 1000000, "lean": 50800, "funderReady": 102500 }
+  ]
+}

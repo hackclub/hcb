@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-260 0 1960 720" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <pattern id="shade" width="5" height="5" patternUnits="userSpaceOnUse">
+      <path d="M0 5 5 0" stroke-width="1.3"/>
+    </pattern>
+    <g id="bank">
+      <path d="M-24-6 0-20 24-6 M-15-4V12 M0-4V12 M15-4V12 M-20 19H20" stroke-width="4.5"/>
+    </g>
+    <g id="key">
+      <rect width="21" height="16" rx="4"/>
+      <path d="M0 10v5q0 4 4 4h13q4 0 4-4v-5" stroke-width="1.3"/>
+    </g>
+    <g id="row">
+      <use href="#key"/><use href="#key" x="27"/><use href="#key" x="54"/><use href="#key" x="81"/>
+    </g>
+    <g id="calculator">
+      <rect x="-66" y="-96" width="132" height="192" rx="13"/>
+      <rect x="-61" y="-91" width="122" height="181" rx="9" stroke-width="1.3"/>
+      <rect x="-52" y="-80" width="104" height="31" rx="3"/>
+      <path d="M-51-50v-25h102M2-70h8v6H2v7h8M16-70h8v13h-8zM31-70v13M38-70h8v13h-8zm0 6h8"/>
+      <path d="M-51-39h34m-34 5h24" stroke-width="2.5"/>
+      <rect x="6" y="-42" width="45" height="10" rx="2" fill="url(#shade)"/>
+      <path d="M17-42v10m11-10v10m11-10v10"/>
+      <g transform="translate(-51 -24)">
+        <use href="#row"/><use href="#row" y="26"/><use href="#row" y="52"/>
+        <rect y="78" width="48" height="16" rx="4"/><path d="M0 87v5q0 5 5 5h38q5 0 5-5v-5"/>
+        <use href="#key" x="54" y="78"/><use href="#key" x="81" y="78"/>
+        <path d="M88 8h7m-3.5-3.5v7m-3.5 23h7m-6 23 5 5m0-5-5 5m-1 21h7m-7 4h7" stroke-width="1.6"/>
+      </g>
+    </g>
+    <g id="pen">
+      <path d="M-7-101q7-3 14 0v136h-14zm0 137 3 13h8l3-13M-3 50q-1 12-6 21l9 24 9-24Q4 62 3 50"/>
+      <path d="M-7-94H7M-7-87H7M-7 0H7M-7 5H7M-7 29H7M-3 8v17M0 71v22"/>
+      <circle cy="68" r="2.2"/><path d="M-7-84q-8 0-8 7v50q1 5 5 4v-54h3"/>
+    </g>
+    <g id="clip">
+      <path d="M-11 6v-34a14 14 0 0 1 28 0v55a19 19 0 0 1-38 0v-52m7 0v52a12 12 0 0 0 24 0v-55a7 7 0 0 0-14 0v34a3.5 3.5 0 0 1-7 0Z"/>
+    </g>
+    <g id="coin">
+      <circle r="41"/><circle r="36" stroke-width="4" stroke-dasharray="1 5.28"/>
+      <circle r="31" stroke-width="1.4"/><use href="#bank" transform="scale(.83)"/>
+    </g>
+    <g id="card">
+      <rect x="-91" y="-56" width="182" height="112" rx="10"/>
+      <path d="M-80 34h12m6 0h12m6 0h12m6 0h12M-80 45h27m4 0h20" stroke-width="3"/>
+      <rect x="-79" y="-12" width="26" height="21" rx="4"/>
+      <path d="M-79-5h7l4-7m-11 14h7l4 7m-4-14v7m19-7h-7l-4-7m11 14h-7l-4 7m4-14v7M-45-6q3 5 0 10m4-13q5 8 0 16m4-19q7 11 0 22" stroke-width="1.45"/>
+      <use href="#bank" transform="translate(-70 -34) scale(.4)"/>
+      <g stroke-width="1.35">
+        <path id="wave" d="M-6-56C59 0-26-11 28 56"/>
+        <use href="#wave" x="7"/><use href="#wave" x="14"/><use href="#wave" x="21"/>
+        <use href="#wave" x="28"/><use href="#wave" x="35"/><use href="#wave" x="42"/>
+        <use href="#wave" x="49"/><use href="#wave" x="56"/>
+      </g>
+    </g>
+    <g id="mail">
+      <rect x="-98" y="-61" width="196" height="122" rx="4"/>
+      <rect x="-93" y="-56" width="186" height="112" rx="2" stroke-dasharray="12 8" stroke-width="4"/>
+      <rect x="43" y="-43" width="37" height="42" stroke-dasharray="2 3" stroke-width="3"/>
+      <rect x="47" y="-39" width="29" height="34"/>
+      <use href="#bank" transform="translate(61 -22) scale(.44)"/>
+      <circle cx="17" cy="-21" r="17"/><circle cx="17" cy="-21" r="12" stroke-width="1.3"/>
+      <path id="postmark" d="M31-24c11-9 16 5 30-3" stroke-width="1.45"/>
+      <use href="#postmark" y="5"/><use href="#postmark" y="10"/>
+      <path d="M-78-38h36m-36 7h50m-50 7h19m5 0h15M-59 11h90m-90 13h122m-122 13h92"/>
+      <path d="M44 37h2m4 0h2m6 0h6" stroke-width="4"/>
+    </g>
+    <g id="loop">
+      <circle r="4"/><path d="M-11 0H6q6 0 6 5T6 10h-17" stroke-width="3"/>
+    </g>
+    <g id="books">
+      <rect x="-77" y="-99" width="154" height="198" rx="9"/>
+      <rect x="-68" y="-99" width="141" height="192" rx="7"/>
+      <path d="M-43-99V93m8-139h91m-91 12h91m-91 12h91m-91 12h91m-91 12h91m-91 12h91m-91 12h91m-91 12h91m-91 12h91M26-46v96" stroke-width="1.5"/>
+      <path d="M-34-77H8m-42 9h67m-67 8h33m-33 123h89m-89 4h89" stroke-width="2.5"/>
+      <path d="M-27-40h19m-19 12h34m-34 12h12m-12 12h15m-15 12h32m-32 12h13M36-40h13m-13 12h9m-9 12h13m-13 12h13m-13 12h7m-7 12h13M36 56h13"/>
+      <g transform="translate(-73 -84)">
+        <use href="#loop"/><use href="#loop" y="24"/><use href="#loop" y="48"/><use href="#loop" y="72"/>
+        <use href="#loop" y="96"/><use href="#loop" y="120"/><use href="#loop" y="144"/>
+      </g>
+    </g>
+    <g id="stamp">
+      <path d="M-47 46v-10l32-10 3-22c1-14-12-14-12-34a24 24 0 0 1 48 0C24-10 11-10 12 4l3 22 32 10v10Zm0-10h94m-62-10h30M-12 5h24m-24 5h24"/>
+      <rect x="-42" y="46" width="84" height="8" fill="url(#shade)"/>
+      <path d="M-17-26q-1-15 12-20" stroke-width="3"/>
+    </g>
+    <g id="check">
+      <rect x="-118" y="-50" width="236" height="100" rx="4"/>
+      <rect x="-113" y="-45" width="226" height="90" rx="2" stroke-width="1.2"/>
+      <use href="#bank" transform="translate(-89 -25) scale(.52)"/>
+      <path d="M-67-30h50m-50 7h35M56-24h46M-103-3H47m-150 17h205m-205 14h69m55 0h81"/>
+      <rect x="57" y="-11" width="46" height="13" rx="2" fill="url(#shade)"/>
+      <path d="M-99 38h77" stroke-dasharray="2 3 2 5 4 3" stroke-width="4"/>
+      <path d="M28 29q24-26 12-6t11 0q2-5 2 0t9-1q5 4 14 0l11 2"/>
+    </g>
+  </defs>
+  <!-- The rails and tabs join each item into a single model kit. -->
+  <g transform="translate(402 408) rotate(-27)">
+    <g stroke-width="3">
+      <rect x="-642" y="-390" width="251" height="362" rx="18"/>
+      <path d="M-642-256h251m-76 0v228"/>
+      <rect x="852" y="161" width="298" height="279" rx="16"/>
+      <path d="M852 299h298m-126-138v138m-19 0v141"/>
+      <rect x="681" y="440" width="440" height="251" rx="18"/>
+      <path d="M681 578h440M964 440v138M636 82h-93v79"/>
+    </g>
+    <use href="#mail" x="-516" y="-322"/>
+    <use href="#books" transform="translate(-554 -143) scale(.94)"/>
+    <use href="#pen" x="-426" y="-143"/>
+    <use href="#stamp" x="935" y="231"/>
+    <use href="#coin" x="1088" y="232"/>
+    <use href="#clip" x="900" y="367"/><use href="#clip" x="960" y="367"/>
+    <use href="#stamp" x="1078" y="366"/>
+    <use href="#check" x="823" y="508"/>
+    <use href="#coin" x="1044" y="508"/>
+    <use href="#pen" transform="translate(823 630) rotate(90)"/>
+    <path d="M-554-256v20m0 186v22M-426-256v10m0 198v20M-467-143h26m22 0h28M-642-143h24M-482-143h15M-642-322h28m196 0h27M935 161v16m0 108v14m153-138v30m0 82v26m-236-60h59m48 0h65M900 299v26m0 88v27m60-141v26m0 88v27m118-141v13m0 108v20M823 440v18m0 100v20M681 508h24m236 0h62m82 0h36M1044 440v27m0 82v29M823 578v45m0 14v54" stroke-width="2.5"/>
+    <g stroke-width="3">
+      <rect x="-391" y="-379" width="301" height="509" rx="19"/>
+      <path d="M-391-216H-90m-301 152H-90M-244-64v194"/>
+      <rect x="-90" y="-128" width="249" height="258" rx="16"/>
+      <path d="M90-128v258M-90 130v158q0 16 16 16h308q14 0 14-14V130h-95M159 88h230q18 0 18 18v198H232"/>
+      <rect x="407" y="161" width="445" height="279" rx="16"/>
+      <path d="M407 369h445M550 161v45H407M671 161v208M636 161V22q0-18 18-18h265q18 0 18 18v139M712 4v157"/>
+    </g>
+    <use href="#card" x="-240" y="-296"/>
+    <use href="#check" x="-240" y="-140"/>
+    <use href="#stamp" x="-317" y="31"/>
+    <use href="#clip" x="-195" y="32"/><use href="#clip" x="-140" y="32"/>
+    <use href="#calculator"/>
+    <use href="#pen" x="128"/>
+    <use href="#card" x="28" y="215"/>
+    <use href="#coin" x="184" y="211"/>
+    <use href="#books" transform="translate(326 198) scale(.82)"/>
+    <use href="#mail" x="539" y="288"/>
+    <use href="#books" transform="translate(761 263) scale(.88)"/>
+    <use href="#coin" transform="translate(586 122) scale(.79)"/>
+    <use href="#clip" transform="translate(477 183) rotate(90) scale(.78)"/>
+    <use href="#clip" transform="translate(599 181) rotate(90) scale(.75)"/>
+    <use href="#pen" transform="translate(819 86) rotate(90) scale(.85)"/>
+    <use href="#clip" x="674" y="77"/>
+    <use href="#check" transform="translate(535 405) scale(.66)"/>
+    <path d="M-240-379v27m0 112v24m-151-85h60m182 0h59M-240-216v26m0 100v26M-391-140h33m236 0h32M-317-64v41m0 108v45M-192-64v22m55-22v22M-197 78v52m55-52v52M-90-42h24m-24 109h24m132-109h24m-24 109h24M0-128v32m0 192v34m128-258v25m0 198v35M90-29h23m22 47h24M28 130v29m0 112v33M-90 216h27m182 0h24m82 0h23m-64-86v40m0 82v52M326 88v29m0 162v25m-78-66h15m126 0h18M407 288h34m196 0h34M539 206v21m0 122v20m-62-208v7m0 29v9M586 82v7m0 65v7M599 194v33M671 277h22m136 0h23M761 161v15m0 174v19M674 4v31m0 88v38m38-75h26m81-82v76m0 12v69" stroke-width="2.5"/>
+  </g>
+</svg>

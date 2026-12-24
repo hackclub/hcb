@@ -1,29 +1,35 @@
-<%# locals: () %>
+<%# locals: (home:) %>
 
-<%# Shared marketing header. Auth-aware (rendered per-request). Reused by all
-    /for/* landing pages — keep it page-agnostic. %>
-<header class="marketing-nav">
-  <nav class="marketing-nav__inner" aria-label="Primary">
-    <% logo_env = Rails.env.local? ? "development" : Rails.env %>
-    <% if content_for?(:nav_brand) %>
-      <%= yield :nav_brand %>
-    <% else %>
-      <a href="<%= root_path %>" class="marketing-nav__logo" aria-label="HCB home">
-        <%= image_tag "logo-#{logo_env}.svg", alt: "HCB", height: 30 %>
-      </a>
-    <% end %>
-
-    <div class="marketing-nav__actions">
-      <% if signed_in? %>
-        <a href="<%= root_path %>" class="marketing-nav__dashboard">
-          <%= avatar_for current_user, size: 26 %>
-          <span>Dashboard</span>
-          <span class="marketing-nav__arrow" aria-hidden="true">&rarr;</span>
-        </a>
-      <% else %>
-        <a href="<%= auth_users_path %>" class="marketing-nav__login">Log in</a>
-        <a href="<%= content_for(:contact_path) || "#talk-to-us" %>" class="marketing-btn marketing-btn--sm marketing-btn--primary">Talk to our team</a>
+<% sections_path = home ? "" : marketing_home_path %>
+<% funders = action_name.in?(%w[funders funders_faq]) %>
+<nav class="hcb-subnav" aria-label="HCB sections"
+     data-controller="home--navigation"
+     data-action="hashchange@window->home--navigation#reveal click@document->home--navigation#openEligibility">
+  <div class="hcb-subnav-in">
+    <a class="hcb-sub-brand" href="<%= marketing_home_path %>">
+      <img src="/brand/hcb-icon-icon-original.svg" alt="">
+      <span class="text-xl font-medium tracking-tight">HCB</span>
+    </a>
+    <div class="hcb-sub-links">
+      <div class="hcb-sub-sections">
+        <a href="<%= sections_path %>#how-it-works">How it works</a>
+        <a href="<%= sections_path %>#organizations">Projects</a>
+        <a href="<%= sections_path %>#fees">Pricing</a>
+        <a href="<%= sections_path %>#comparison">Compare</a>
+      </div>
+      <%= link_to funders_path(ref: @ref), aria: { current: ("page" if funders) } do %>
+        For funders
+      <% end %>
+      <%= link_to ai_safety_path(ref: @ref), aria: { current: ("page" if action_name == "ai_safety") } do %>
+        For AI safety
+      <% end %>
+      <%= link_to ai_safety_grantmakers_path(ref: @ref), aria: { current: ("page" if action_name == "ai_safety_grantmakers") } do %>
+        For grantmakers
       <% end %>
     </div>
-  </nav>
-</header>
+    <div class="hcb-sub-end">
+      <a class="hcb-sub-apply" href="<%= new_application_path %>">Apply</a>
+      <%= render "marketing/account_link", css_class: "hcb-sub-signin btn bg-primary" %>
+    </div>
+  </div>
+</nav>

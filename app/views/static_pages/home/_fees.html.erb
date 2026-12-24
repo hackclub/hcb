@@ -1,0 +1,94 @@
+<%# locals: () %>
+
+<section id="fees" class="hcb-fees">
+  <div class="hcb-wrap hcb-fee-grid">
+    <div class="hcb-fee-intro">
+      <h2 class="hcb-title">
+        Keep more of
+        <span>what you raise.</span>
+      </h2>
+      <p class="hcb-prose">
+        A flat <%= home_pricing[:hcbPercent] %>% fee. No setup costs or monthly minimums.
+        Covers team cards, accounting, annual audits, Form 990s, and support.
+      </p>
+      <p class="hcb-notice">
+        International transfers and employer-of-record payroll are billed at cost.
+      </p>
+      <a class="hcb-compare-link" href="#comparison">
+        Compare all three options
+      </a>
+    </div>
+    <% presets = home_pricing.fetch(:nonprofit) %>
+    <% default = presets.second %>
+    <% raised = default.fetch(:raised) %>
+    <div
+      class="card hcb-calculator"
+      data-controller="home--calculator"
+      data-home--calculator-pricing-value="<%= home_pricing.to_json %>"
+      role="group"
+      aria-labelledby="hc-cost-title">
+      <div class="hcb-amount">
+        <label for="hc-budget">If you raise</label>
+        <strong data-home--calculator-target="raised"><%= home_cost_range([raised]) %></strong>
+      </div>
+      <input
+        id="hc-budget" data-home--calculator-target="budget"
+        data-action="input->home--calculator#compute change->home--calculator#announce"
+        type="range"
+        min="0"
+        max="<%= presets.last.fetch(:raised) %>"
+        step="10000"
+        value="<%= raised %>"
+        aria-valuetext="<%= home_cost_range([raised]) %>">
+      <div class="hcb-presets" role="group" aria-label="Budget presets">
+        <% presets.each do |preset| %>
+          <button
+            class="btn" type="button"
+            data-action="home--calculator#preset" data-home--calculator-target="preset"
+            data-budget="<%= preset[:raised] %>"
+            aria-pressed="<%= preset == default %>">
+            $<%= number_to_human(preset[:raised], units: { thousand: "k", million: "M" }, format: "%n%u") %>
+          </button>
+        <% end %>
+      </div>
+      <h3 id="hc-cost-title">Year-one cost</h3>
+      <dl class="hcb-costs">
+        <% home_preset_costs(default).each do |plan, costs| %>
+          <div data-home--calculator-target="row" data-plan="<%= plan %>">
+            <dt>
+              <% case plan %>
+              <% when :hcb %>
+                <span>HCB</span>
+                <small><%= render "static_pages/home/fee_tip", fee: :hcb %><span class="ml-2">$0 setup</span></small>
+              <% when :sponsor %>
+                <span>Another fiscal sponsor</span>
+                <small><%= render "static_pages/home/fee_tip", fee: :sponsor %> est.</small>
+              <% when :nonprofit %>
+                <span>New 501(c)(3)</span>
+                <small>
+                  <%= render "static_pages/home/fee_tip", fee: :setup %>
+                  +
+                  <%= render "static_pages/home/fee_tip", fee: :overhead %>
+                </small>
+              <% end %>
+            </dt>
+            <dd>
+              <span data-cost><%= home_cost_range(costs) %></span>
+              <small>
+                You keep <span data-kept><%= home_cost_range(costs.reverse.map { |cost| raised - cost }) %></span>
+              </small>
+              <% if plan == :sponsor %>
+                <small>A minimum fee may apply.</small>
+              <% end %>
+            </dd>
+          </div>
+        <% end %>
+      </dl>
+      <p class="hcb-fine" data-home--calculator-target="caveat" hidden>
+        Below <%= home_cost_range([presets.first[:raised]]) %>, we scale costs proportionally.
+        Fixed filing fees still apply.
+      </p>
+      <span class="sr-only" role="status" data-home--calculator-target="status" aria-atomic="true"></span>
+    </div>
+  </div>
+</section>

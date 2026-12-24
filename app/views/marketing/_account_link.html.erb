@@ -1,0 +1,15 @@
+<%# locals: (css_class: nil, sign_in_label: "Sign in") %>
+
+<%# Keep a working link to the full sign-in page if JavaScript is unavailable. %>
+<% if signed_in? %>
+  <% destination = root_path %>
+<% else %>
+  <% destination = auth_users_path(return_to: @login.return_to, purpose: @login.purpose, referral: @login.referral_link&.slug, email: @prefill_email) %>
+  <% dialog = !@signup %>
+<% end %>
+<%= link_to destination,
+      class: css_class,
+      aria: ({ haspopup: "dialog", controls: "home-login" } if dialog),
+      data: ({ modal: "home-login" } if dialog) do %>
+  <%= signed_in? ? "Dashboard" : sign_in_label %>
+<% end %>

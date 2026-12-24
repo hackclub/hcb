@@ -7,6 +7,33 @@ RSpec.describe "LoginsController", type: :request do
   let(:program) { Referral::Program.create!(name: "Referral test program", creator:) }
   let(:link)    { program.links.create!(name: "Primary", creator:) }
 
+  it "shows the Hack Club eyebrow on the standalone sign-in page" do
+    get auth_users_path
+
+    assert_select ".eyebrow", text: "Hack Club"
+  end
+
+  it "keeps referrals on both sign-in forms" do
+    [root_path, auth_users_path].each do |path|
+      get path, params: { referral: link.slug, return_to: apply_path }
+
+      assert_select "input#login_referral_link_id[value=?]", link.slug
+      assert_select "input#login_return_to[value=?]", apply_path
+      if path == root_path
+        assert_select ".hcb-sub-signin[href=?]", auth_users_path(referral: link.slug, return_to: apply_path)
+      end
+    end
+  end
+
+  it "keeps application verification on the existing login page" do
+    get auth_users_path(purpose: "application", return_to: apply_path)
+
+    assert_select ".apply-login h1", text: "Sign in to HCB"
+    assert_select "p", text: /Verify your email to save your application/
+    assert_select "input#login_purpose[value=application]"
+    assert_select ".home-login", count: 0
+  end
+
   describe "POST /logins" do
     it "binds a prior referral click to the user signing in" do
       get "/referrals/#{link.slug}"

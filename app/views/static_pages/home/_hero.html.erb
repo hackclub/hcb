@@ -1,0 +1,114 @@
+<%# locals: () %>
+
+<section class="hcb-hero" id="apply" aria-label="Fiscal sponsorship by Hack Club">
+  <div class="hcb-hero-in">
+    <div class="hcb-heading">
+      <h1 class="text-3xl md:text-4xl lg:text-5xl xl:text-6xl">
+        <span>Raise more through</span>
+        <span>fiscal sponsorship</span>
+      </h1>
+      <p class="hcb-lead">
+        With HCB, you can accept grants and donations without starting your own <span class="whitespace-nowrap">501(c)(3)</span> nonprofit.
+      </p>
+      <div class="hcb-act">
+        <a class="btn bg-primary gap-2" href="<%= new_application_path %>">
+          Apply now
+        </a>
+        <a class="hcb-link" href="#comparison">
+          Compare options
+        </a>
+      </div>
+      <div class="hcb-quick">
+        <a href="#fees">See pricing</a>
+        <a href="#who-can-apply">Who can apply?</a>
+      </div>
+    </div>
+    <div class="hcb-objects" data-controller="home--photos" data-action="pointerover->home--photos#peek pointerout->home--photos#leave">
+      <div class="hcb-plastic">
+        <button type="button" class="hcb-card-face" aria-label="Freeze sample card" aria-pressed="false" data-action="home--photos#toggleFreeze">
+          <%= inline_icon "freeze", "aria-hidden": true %>
+          <img src="<%= image_path "home/emburse-chip.svg" %>" alt="">
+          <span class="hcb-card-number">•••• •••• •••• 2018</span>
+          <strong>
+            HACK CLUB
+            <small>ACTIVE</small>
+            <small>FROZEN</small>
+          </strong>
+          <span class="hcb-card-caption" aria-hidden="true">
+            <%= inline_icon "freeze", "aria-hidden": true %>
+            <span class="hcb-card-ready">
+              Done using this card?
+              <span class="hcb-card-action">Click to freeze.</span>
+            </span>
+            <span class="hcb-card-frozen">Frozen. Unfreeze anytime.</span>
+          </span>
+        </button>
+      </div>
+      <div class="hcb-photo">
+        <div class="hcb-paperpic"><img alt="Students working together on a laptop" src="<%= image_path "home/hackers.webp" %>"></div>
+      </div>
+      <div class="hcb-photo-left">
+        <div class="hcb-paperpic"><img alt="Hackers gathered at Assemble" src="<%= image_path "home/assemble.webp" %>"></div>
+      </div>
+      <div class="hcb-photo-right">
+        <div class="hcb-paperpic"><img alt="Hack Club members greeting the camera at a beach gathering" src="<%= image_path "home/beach-gathering.webp" %>"></div>
+      </div>
+    </div>
+  </div>
+  <section class="hcb-proof" data-controller="home--marquee" id="funder-ready">
+    <h2 class="hcb-wrap" id="hc-proof-title">These funders work with HCB.</h2>
+    <button type="button" class="hcb-motion btn" aria-label="Pause funder logos">
+      <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">
+        <path d="M3 2h4v12H3zm6 0h4v12H9z" />
+      </svg>
+    </button>
+    <div class="hcb-logo-strip" tabindex="0" role="region" aria-labelledby="hc-proof-title">
+      <ul class="hcb-logos" role="list">
+        <li data-mark="longview">
+          <img src="<%= image_path "applications/funders/longview-philanthropy.svg" %>" alt="Longview Philanthropy">
+        </li>
+        <li data-mark="bluedot"><img src="<%= image_path "applications/funders/bluedot-impact.svg" %>" alt="BlueDot Impact"></li>
+        <li data-mark="founders"><img src="<%= image_path "applications/funders/founders-pledge.svg" %>" alt="Founders Pledge"></li>
+        <li data-mark="goldman"><img src="<%= image_path "applications/funders/goldman-sachs.svg" %>" alt="Goldman Sachs"></li>
+        <li data-mark="hewlett">
+          <img src="<%= image_path "home/hewlett-foundation.png" %>" alt="William &amp; Flora Hewlett Foundation">
+        </li>
+        <li data-mark="coefficient"><img src="<%= image_path "applications/funders/coefficient-giving.svg" %>" alt="Coefficient Giving"></li>
+        <li data-mark="gates"><img src="<%= image_path "applications/funders/gates-foundation.svg" %>" alt="Gates Foundation"></li>
+        <li data-mark="schmidt"><img src="<%= image_path "applications/funders/schmidt-sciences.svg" %>" alt="Schmidt Sciences"></li>
+        <li data-mark="ford"><img src="<%= image_path "applications/funders/ford-foundation.png" %>" alt="Ford Foundation"></li>
+        <li data-mark="omidyar"><img src="<%= image_path "applications/funders/omidyar-network.png" %>" alt="Omidyar Network"></li>
+      </ul>
+    </div>
+  </section>
+  <a class="hcb-guide hcb-wrap card card--hover link-reset" href="<%= ai_safety_path %>">
+    <svg
+      class="hcb-orbit"
+      aria-hidden="true"
+      viewBox="0 0 40 40"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2.2"
+      stroke-linejoin="round"
+      stroke-linecap="round">
+      <path d="M31 17V11L23 3H9Q6 3 6 6V34Q6 37 9 37H28Q31 37 31 34V30M22 4V12H30M12 12H16M12 18H22" />
+      <path d="M11 30Q18 17 16 27T21 28L23 30M26 28L27 24L35 16L38 19L30 27Z" />
+    </svg>
+    <div class="hcb-guide-copy">
+      <h2>Working on AI safety?</h2>
+      <p>We sign your grant agreements, run US payroll, and pay contractors around the world.</p>
+    </div>
+    <span class="hcb-guide-cta">
+      HCB for AI safety
+    </span>
+  </a>
+  <div class="hcb-audits hcb-wrap">
+    <strong>Clean CPA audits (FY2021 – FY2025)</strong>
+    <a class="hcb-foot-link" href="https://the.hackfoundation.org/">
+      Audits &amp; Form 990s
+    </a>
+    <a class="hcb-foot-link" href="<%= funders_path %>">
+      Guide for funders
+    </a>
+  </div>
+</section>

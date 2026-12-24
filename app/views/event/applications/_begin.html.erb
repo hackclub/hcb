@@ -189,7 +189,7 @@
         Start raising in days
       </h2>
       <p class="m-0 text-sm leading-relaxed text-pretty text-slate dark:text-smoke/80">Hack Club can sign grant agreements for your project while you focus on your work. You don’t need your own <span class="whitespace-nowrap">501(c)(3)</span>.</p>
-      <%= link_to "https://hackclub.com/fiscal-sponsorship", target: "_blank", rel: "noopener noreferrer" do %>
+      <%= link_to home_path, target: "_blank", rel: "noopener noreferrer" do %>
         <span>How fiscal sponsorship works</span> <span aria-hidden="true">↗</span>
       <% end %>
     </div>
@@ -197,7 +197,7 @@
 
   <footer class="app-begin__footer flex flex-col lg:flex-row lg:items-center gap-4 lg:gap-12 py-6 text-xs muted">
     <p>
-      HCB is a <%= link_to "fiscal sponsor", "https://hackclub.com/fiscal-sponsorship", target: "_blank", rel: "noopener noreferrer" %> operated by The Hack Foundation (EIN 81-2908499), not a bank. Funds are held with <%= link_to "Column N.A.", "https://column.com", target: "_blank", rel: "noopener noreferrer" %>, Member FDIC. We do not provide direct funding.
+      HCB is a <%= link_to "fiscal sponsor", home_path, target: "_blank", rel: "noopener noreferrer" %> operated by The Hack Foundation (EIN 81-2908499), not a bank. Funds are held with <%= link_to "Column N.A.", "https://column.com", target: "_blank", rel: "noopener noreferrer" %>, Member FDIC. We do not provide direct funding.
     </p>
     <nav aria-label="Resources" class="flex flex-wrap gap-3 shrink-0 font-medium">
       <%= link_to "Form 990s & audits ↗", "https://the.hackfoundation.org", target: "_blank", rel: "noopener noreferrer" %>

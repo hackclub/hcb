@@ -1,14 +1,23 @@
+<% home = local_assigns.fetch(:home, false) %>
+<% turbo_page_requires_reload %>
 <!DOCTYPE html>
-<%# Marketing pages opt out of the app theme. The guides handle system colors in its own CSS. %>
-<html lang="en" data-dark="false">
+<html lang="en" data-dark="<%= @is_dark %>" data-theme="<%= cookies[:theme].presence_in(%w[light dark]) || "system" %>" data-scroll-behavior="smooth">
   <head>
-    <%= render "layouts/head", force_light: true %>
+    <%= render "layouts/head", title_suffix: home ? "HCB – Fiscal sponsorship by Hack Club" : "HCB" %>
+    <%= stylesheet_link_tag "marketing", "data-turbo-track": "reload" %>
+    <%= stylesheet_link_tag "home", "data-turbo-track": "reload" if home %>
   </head>
-  <body class="marketing">
-    <%= render "marketing/nav" %>
-    <main class="marketing__main">
+  <body class="marketing" data-turbo="false" data-controller="<%= "home--login" unless signed_in? %>">
+    <a class="skip-to-main" href="#main">Skip to main content</a>
+    <%= render "marketing/icons" if home %>
+    <%= render "static_pages/home/welcome_back" if home && returning_visitor? %>
+    <%= render "marketing/nav", home: %>
+    <%= render "application/flash" if home %>
+    <main id="main" tabindex="-1">
       <%= yield %>
     </main>
-    <%= render "marketing/footer" %>
+    <%= render "marketing/login" unless signed_in? %>
+    <%= render "application/footer", help_message: false, marketing: true %>
+    <div id="tooltip-container"></div>
   </body>
 </html>

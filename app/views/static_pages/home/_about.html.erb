@@ -1,0 +1,49 @@
+<%# locals: () %>
+
+<section class="hcb-about">
+  <div class="hcb-wrap">
+    <div class="hcb-about-inner">
+      <div class="hcb-paperpic hcb-taped hcb-image-story">
+        <img
+          loading="lazy"
+          src="<%= image_path "home/hack-club.webp" %>"
+          alt="Teenagers gathered around a long worktable at a Hack Club event">
+      </div>
+      <div class="hcb-summary">
+        <h2 class="hcb-title">Run by The Hack Foundation.</h2>
+        <p class="hcb-prose">
+          HCB is operated by The Hack Foundation (EIN 81-2908499), a <span class="whitespace-nowrap">501(c)(3)</span> public charity with five
+          consecutive clean CPA audits.
+        </p>
+        <p class="hcb-prose">
+          Started at Hack Club in 2018, the same open-source platform now powers multi-million-dollar research
+          groups, publications, and student teams.
+        </p>
+        <div class="hcb-about-actions">
+          <a class="hcb-foot-link" href="https://hackclub.com/">
+            Meet Hack Club
+          </a>
+          <a class="hcb-foot-link" href="https://github.com/hackclub/hcb">
+            HCB on GitHub
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="hcb-closing" aria-label="Apply for fiscal sponsorship">
+  <div class="hcb-wrap">
+    <h2 class="hcb-title">Apply before your next grant deadline.</h2>
+    <p class="hcb-prose hcb-closing-sub">
+      Tell us what you’re building and who’s funding it. We’ll help you get ready to accept grants.
+    </p>
+    <div class="hcb-closing-actions">
+      <a class="btn bg-primary gap-2" href="<%= new_application_path %>">
+        Apply now
+      </a>
+      <a class="hcb-foot-link font-medium" href="mailto:hcb@hackclub.com">
+        Talk to our team
+      </a>
+    </div>
+  </div>
+</section>

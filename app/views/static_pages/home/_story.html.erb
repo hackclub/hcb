@@ -1,0 +1,34 @@
+<%# locals: (steps:, description:) %>
+
+<div class="gift-story" data-controller="home--story">
+  <span class="gift-description"><%= description %></span>
+  <div class="gift-stage" aria-hidden="true">
+    <%= yield %>
+  </div>
+  <div class="gift-controls">
+    <button
+      type="button"
+      data-toggle
+      data-pause="Pause animation"
+      data-play="Play animation"
+      aria-label="Pause animation">
+      <svg aria-hidden="true" class="gift-icon gift-icon-pause">
+        <use href="/hcb-home/story/story-icons.svg#pause"></use>
+      </svg>
+      <svg aria-hidden="true" class="gift-icon gift-icon-play">
+        <use href="/hcb-home/story/story-icons.svg#play"></use>
+      </svg>
+    </button>
+    <% steps.each_with_index do |label, index| %>
+      <button type="button" data-step="<%= index %>">
+        <%= label %>
+        <span><span class="gift-progress"></span></span>
+      </button>
+    <% end %>
+    <button type="button" data-replay aria-label="Replay animation">
+      <svg aria-hidden="true" class="gift-icon gift-icon-refresh">
+        <use href="/hcb-home/story/story-icons.svg#refresh"></use>
+      </svg>
+    </button>
+  </div>
+</div>

@@ -1,0 +1,115 @@
+<%# locals: () %>
+
+<%= render layout: "static_pages/home/story", locals: {
+      steps: %w[Invite Setup Invoice Paid],
+      description: "Reboot offers Maya Chen $750 to illustrate a magazine cover. After Reboot signs and HCB reviews the contract, Maya submits tax information, signs and adds a payout method. Reboot approves her invoice and HCB pays her by ACH."
+    } do %>
+  <%# payees/recipient_section and payroll/positions/form %>
+  <div class="gift-web gift-contract">
+    <div class="gift-question">Recipient</div>
+    <div class="card gift-recipient">
+      <span>MC</span>
+      <div><strong>Maya Chen</strong><br>maya@example.org</div>
+      <small>Edit</small>
+    </div>
+    <div class="gift-question">Contract details</div>
+    <div class="card gift-terms">
+      <div class="gift-role">
+        Title
+        <div class="gift-input"><i class="gift-focus"></i><span class="gift-text"><span>Illustrator</span></span></div>
+      </div>
+      <div class="gift-rate">
+        Rate
+        <div>
+          <div class="gift-rate-type">Recurring <span class="bg-blue white">Fixed</span></div>
+          <div class="gift-input">$<i class="gift-focus"></i><span class="gift-text"><span>750.00</span></span></div>
+          / whole contract
+        </div>
+      </div>
+      <div>Duration <div class="gift-input"><span class="gift-dates">2026-12-01 &nbsp; to &nbsp; 2026-12-14</span></div></div>
+      <div class="gift-purpose">
+        Purpose
+        <div class="gift-input"><i class="gift-focus"></i><span class="gift-text"><span>Winter issue cover</span></span></div>
+      </div>
+      <div>Manager <div class="gift-input">Alex Lee <%= inline_icon "down-caret" %></div></div>
+    </div>
+    <span class="btn bg-blue gift-continue">Continue <%= inline_icon "view-forward" %></span>
+  </div>
+
+  <%# payroll/positions/onboarding and onboarding_flow, as the contractor %>
+  <div class="gift-web gift-onboarding">
+    <div class="gift-question">Welcome, Maya Chen!</div>
+    <p>Reboot is onboarding you as a contractor through HCB.</p>
+    <div class="gift-question">Onboarding</div>
+    <div class="card">
+      <% [
+           ["Sign the contract", "Alex Lee", "Starts the onboarding process"],
+           ["HCB team review", "HCB team", "The contractor is emailed once HCB signs"],
+           ["Submit tax information", "You", "Needed before contractor signs", "Add tax info"],
+           ["Contractor signs", "You", "Makes the agreement official", "Sign contract"],
+           ["Add a payout method", "You", "Can be done at any time", "Add payout method"]
+         ].each_with_index do |(label, owner, hint, action), index| %>
+        <div class="gift-task">
+          <span class="gift-stack">
+            <% if action %><span class="gift-number"><%= index == 4 ? "•" : index + 1 %></span><% end %>
+            <%= inline_icon "badge-check-fill", class: "gift-done onboarding-flow__status--done" %>
+          </span>
+          <div>
+            <strong><%= label %></strong>
+            <small>
+              <span class="<%= class_names("onboarding-flow__owner", "onboarding-flow__owner--mine": action.present?) %>"><%= owner %></span>
+              <%= hint %>
+            </small>
+          </div>
+          <div class="gift-stack">
+            <% if action %><span class="btn btn-small bg-info"><%= action %></span><% end %>
+            <span class="gift-done onboarding-flow__status--done">Done</span>
+          </div>
+        </div>
+      <% end %>
+    </div>
+  </div>
+
+  <%# payroll/invoices/show, as the organizer %>
+  <div class="gift-web gift-invoice">
+    <div class="card">
+      <div class="gift-person">
+        <strong>Winter issue cover</strong>
+        <span class="badge bg-warning">Submitted</span>
+      </div>
+      <p>from Maya Chen</p>
+      <div class="gift-rows">
+        <strong>Amount</strong> <span>$750.00</span>
+        <strong>Period</strong> <span>Dec 1–14, 2026</span>
+        <strong>Rate</strong> <span>$750.00 (fixed)</span>
+        <strong>Submitted</strong> <span>just now</span>
+      </div>
+      <p>Cover illustration for Reboot’s winter issue.</p>
+      <div class="gift-decision">
+        <span class="btn bg-success">Approve</span>
+        <span class="btn bg-muted">Reject</span>
+      </div>
+    </div>
+  </div>
+
+  <%# payments/show, after the ACH transfer succeeds %>
+  <div class="gift-web gift-payment">
+    <div class="card">
+      <div class="gift-person">
+        <span>Payment to <strong>Maya Chen</strong> for $750.00</span>
+        <span class="badge bg-success">Successful</span>
+      </div>
+      <div class="gift-rows">
+        <span>Recipient</span> <span>Maya Chen</span>
+        <span>Email</span> <span>maya@example.org</span>
+        <span>Purpose</span> <span>Winter issue cover</span>
+        <span>Amount</span> <span>$750.00</span>
+        <span>Organization</span> <u>Reboot</u>
+        <span>Contractor</span> <u>Maya Chen</u>
+        <span>Status</span> <span>Successful</span>
+        <span>Payout method</span>
+        <span class="gift-bank"><%= inline_icon "bank-account" %> ACH transfer <span>— Account ••••6789</span></span>
+      </div>
+    </div>
+  </div>
+<% end %>

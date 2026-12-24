@@ -1,0 +1,181 @@
+<%# locals: () %>
+
+<section id="how-it-works" class="hcb-tour" data-controller="home--tour">
+  <div class="hcb-wrap">
+    <h2 class="hcb-title">What HCB handles for you.</h2>
+    <div class="hcb-columns">
+      <div>
+        <p class="hcb-prose">
+          Your project operates under The Hack Foundation’s <span class="whitespace-nowrap">501(c)(3)</span>. You decide how to spend your budget. We
+          handle the bookkeeping, tax filings, and paperwork your funders need.
+        </p>
+        <div class="hcb-choices">
+          <div class="hcb-choice">
+            <button
+              type="button"
+              data-action="home--tour#show"
+              data-show="donations"
+              aria-expanded="true"
+              aria-controls="hc-t-donations">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linejoin="round"
+                stroke-linecap="round"
+                aria-hidden="true">
+                <path d="M12 21S2 14 2 8.5C2 3 8 1.2 12 6.3 16 1.2 22 3 22 8.5 22 14 12 21 12 21Z" />
+              </svg>
+              Receive grants and donations
+            </button>
+            <div class="hcb-choice-panel" id="hc-t-donations" data-open="true" aria-hidden="false">
+              <div class="hcb-choice-inner">
+                <p>
+                  Share a donation page to fund a community workshop or the next issue of your magazine.
+                  Supporters can give once or monthly, and HCB emails each donor a receipt with your thank-you
+                  note. We also sign grant agreements and accept wire transfers and gifts from donor-advised
+                  funds.
+                </p>
+              </div>
+            </div>
+          </div>
+          <div class="hcb-choice">
+            <button
+              type="button"
+              data-action="home--tour#show"
+              data-show="cards"
+              aria-expanded="false"
+              aria-controls="hc-t-cards">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linejoin="round"
+                stroke-linecap="round"
+                aria-hidden="true">
+                <rect x="2" y="5" width="20" height="14" rx="3" />
+                <path d="M2 10h20M6 15h3" />
+              </svg>
+              Manage team spending
+            </button>
+            <div class="hcb-choice-panel" id="hc-t-cards" data-open="false" aria-hidden="true">
+              <div class="hcb-choice-inner">
+                <p>
+                  Give teammates physical Visa cards for workshop supplies or virtual cards for software
+                  subscriptions so they don’t have to pay out of pocket. Set a spending limit for each person.
+                  Teammates can add a receipt directly to the transaction.
+                </p>
+              </div>
+            </div>
+          </div>
+          <div class="hcb-choice">
+            <button
+              type="button"
+              data-action="home--tour#show"
+              data-show="reimbursements"
+              aria-expanded="false"
+              aria-controls="hc-t-reimbursements">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linejoin="round"
+                stroke-linecap="round"
+                aria-hidden="true">
+                <path d="m16 3 5 5-5 5m5-5H3m5 3-5 5 5 5m-5-5h18" />
+              </svg>
+              Reimburse your team
+            </button>
+            <div class="hcb-choice-panel" id="hc-t-reimbursements" data-open="false" aria-hidden="true">
+              <div class="hcb-choice-inner">
+                <p>
+                  Send anyone a link to upload receipts and choose how to get paid back.
+                  After you approve their expenses, HCB reviews the report, which can take up to two
+                  business days. We can then send money to US bank accounts by same-day ACH if we
+                  meet the cutoff.
+                </p>
+              </div>
+            </div>
+          </div>
+          <div class="hcb-choice">
+            <button
+              type="button"
+              data-action="home--tour#show"
+              data-show="contractors"
+              aria-expanded="false"
+              aria-controls="hc-t-contractors">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linejoin="round"
+                stroke-linecap="round"
+                aria-hidden="true">
+                <rect x="2" y="7" width="20" height="14" rx="3" />
+                <path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M2 12a26 26 0 0 0 20 0M12 13v3" />
+              </svg>
+              Pay people
+            </button>
+            <div class="hcb-choice-panel" id="hc-t-contractors" data-open="false" aria-hidden="true">
+              <div class="hcb-choice-inner">
+                <p>
+                  Set a rate and sign a contract. HCB reviews the agreement and collects the contractor’s
+                  tax and payout details. You approve invoices, and we send payments and issue a 1099
+                  when required. We also run payroll for US W-2 employees.
+                </p>
+              </div>
+            </div>
+          </div>
+          <div class="hcb-choice">
+            <button
+              type="button"
+              data-action="home--tour#show"
+              data-show="books"
+              aria-expanded="false"
+              aria-controls="hc-t-books">
+              <%= inline_icon "view" %>
+              Share your books
+            </button>
+            <div class="hcb-choice-panel" id="hc-t-books" data-open="false" aria-hidden="true">
+              <div class="hcb-choice-inner">
+                <p>
+                  Turn on Transparency Mode to let anyone see where your funding goes. Visitors can search
+                  your transactions and see amounts, merchant names, and memos without signing in.
+                  <a class="hcb-foot-link font-semibold" href="https://hcb.hackclub.com/reboot" target="_blank" rel="noopener noreferrer">
+                    See Reboot’s public books
+                  </a>
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <figure class="hcb-demo" data-show="donations" aria-label="HCB product tour">
+          <svg class="hcb-wing" viewBox="0 0 490 490" aria-hidden="true" fill="none">
+            <path
+              d="M-22 365C265 326 343 25 154 66S-182 518 162 414 727-91 245 200 200 571 551 207"
+              stroke="currentColor"
+              stroke-width="37"
+              stroke-linecap="round" />
+          </svg>
+          <div class="hcb-window hcb-gift is-active" data-img="donations" aria-hidden="false">
+            <%= render "static_pages/home/donation" %>
+          </div>
+          <% %w[cards reimbursements contractors books].each do |panel| %>
+            <div class="hcb-window hcb-gift" data-img="<%= panel %>" aria-hidden="true" inert>
+              <%= render "static_pages/home/#{panel}" %>
+            </div>
+          <% end %>
+        </figure>
+        <div class="hcb-mini-foot">
+          <span aria-live="polite" id="hc-demo-caption">Receiving a donation and tracking your balance</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

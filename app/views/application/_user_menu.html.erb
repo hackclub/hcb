@@ -22,6 +22,10 @@
             <%= inline_icon "settings", style: "width:30px;height:30px;margin-left:-5px;margin-right:-2px" %>
             Settings
           <% end %>
+          <%= link_to home_path do %>
+            <%= inline_icon "web", size: 23 %>
+            HCB home page
+          <% end %>
           <%= link_to logout_users_path, data: { turbo_method: :delete } do %>
             <%= inline_icon "door-leave", size: 23 %>
             Sign out

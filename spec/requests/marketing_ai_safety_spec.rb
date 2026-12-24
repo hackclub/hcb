@@ -18,7 +18,7 @@ RSpec.describe "AI safety landing page", type: :request do
       get ai_safety_path
 
       expect(response).to have_http_status(:ok)
-      expect(page.at_css(".marketing-nav__brand").text.squish).to eq("HCB for AI safety teams")
+      assert_select ".hcb-sub-brand[href=?]", root_path, text: "HCB"
       expect(page.at_css("h1").text.squish).to eq("Accept research grants without forming a nonprofit.")
       expect(page.at_css(".mk-ais__qualifier").text.squish).to eq("For committed grants or grants in final diligence.")
       expect(response.headers["X-Robots-Tag"]).to be_nil
@@ -195,27 +195,29 @@ RSpec.describe "AI safety landing page", type: :request do
       end
     end
 
-    it "keeps each guide focused and links all three pages in the footer" do
-      { ai_safety_path => "AI safety teams", ai_safety_grantmakers_path => "AI safety grantmakers" }.each do |path, label|
+    it "shows the shared guide navigation and HCB footer on both pages" do
+      [ai_safety_path, ai_safety_grantmakers_path].each do |path|
         get path
-        expect(page.css(".marketing-nav a").map { |link| link["href"] }).to eq([root_path, auth_users_path, "#talk-to-us"])
-        expect(page.at_css(".marketing-nav__brand").text.squish).to eq("HCB for #{label}")
-        footer = page.at_css(".marketing-footer")
-        expect(footer.css("a[aria-current=page]").map { |a| a.text.squish }).to eq([label])
-        expect(footer.css("a").map { |a| a["href"] }).to include(funders_path, ai_safety_path, ai_safety_grantmakers_path)
+        assert_select ".hcb-subnav a[aria-current=page][href=?]", path
+        assert_select ".hcb-subnav a[href=?]", root_path(anchor: "fees")
+        assert_select ".hcb-subnav a[href=?]", new_application_path, text: "Apply"
+        assert_select ".hcb-subnav a[aria-controls=home-login]", text: "Sign in"
+        assert_select ".hcb-subnav a[href=?]", funders_path
+        assert_select "body > footer", text: /Stripe and issued by Celtic Bank/
+        assert_select "body > footer", text: /Column N\.A\., Member FDIC/
+        assert_select "body > footer", text: /81-2908499/
       end
     end
 
     it "keeps the referral through the grantmaker guide, clickable packet links, and diligence modal" do
       get ai_safety_path(ref: "newsletter_1")
-      path = page.at_css(".marketing-footer a[href*=grantmakers]")["href"]
+      path = page.at_css(".ais-hero .ais-button + #grantmakers a")["href"]
       expect(path).to eq("/for/ai-safety/grantmakers?ref=newsletter_1")
-      expect(page.at_css(".ais-hero .ais-button + #grantmakers a")["href"]).to eq(path)
       expect(page.css(".ais-content .ais-crosslink")).to be_empty
 
       get path
       packet_href = "/for/ai-safety/grantmakers?ref=newsletter_1&request=diligence#talk-to-us"
-      expect(page.at_css(".marketing-footer a[href^='/for/ai-safety?']")["href"]).to eq("/for/ai-safety?ref=newsletter_1")
+      expect(page.at_css(".hcb-subnav a[href^='/for/ai-safety?']")["href"]).to eq("/for/ai-safety?ref=newsletter_1")
       expect(page.at_css(".ais-hero .ais-button + .ais-crosslink a")["href"]).to eq("/for/ai-safety?ref=newsletter_1")
       expect(page.css(".ais-content .ais-crosslink")).to be_empty
       expect(page.at_css(".ais-packet").text).to include("Form W-9", "Audited financial statements")
@@ -223,15 +225,15 @@ RSpec.describe "AI safety landing page", type: :request do
       expect(packet_links.size).to eq(5)
       form_990_link = packet_links.find { |a| a.text.squish == "Recent Form 990s" }
       expect(form_990_link["href"]).to eq("https://projects.propublica.org/nonprofits/organizations/812908499")
-      expect(form_990_link["data-action"]).to be_nil
+      expect(form_990_link["data-modal"]).to be_nil
       modal_links = packet_links - [form_990_link]
       expect(modal_links.size).to eq(4)
       expect(modal_links.map { |a| a["href"] }).to all(eq(packet_href))
-      expect(modal_links.map { |a| a["data-action"] }).to all(eq("click->diligence-modal#open"))
+      expect(modal_links.map { |a| a["data-modal"] }).to all(eq("diligence-modal"))
       expect(modal_links.map { |a| a["aria-label"] }).to all(start_with("Request due-diligence packet"))
       expect(page.at_css(".ais-hero .ais-button")["href"]).to eq(packet_href)
-      expect(page.at_css(".ais-hero .ais-button")["data-action"]).to eq("click->diligence-modal#open")
-      modal = page.at_css("dialog.ais-modal")
+      expect(page.at_css(".ais-hero .ais-button")["data-modal"]).to eq("diligence-modal")
+      modal = page.at_css("dialog#diligence-modal")
       expect(modal).to be_present
       expect(page.css("#subtitle").size).to eq(1)
       expect(page.css("#diligence_modal_subtitle").size).to eq(1)
@@ -279,11 +281,12 @@ RSpec.describe "AI safety landing page", type: :request do
       end
     end
 
-    it "emits light and dark theme-color tags" do
+    it "respects the shared dark theme preference" do
+      cookies[:theme] = "dark"
       get ai_safety_path
 
-      colors = page.css("meta[name=theme-color]").map { |m| [m["media"], m["content"]] }
-      expect(colors).to include(["(prefers-color-scheme: light)", "#fcfcfb"], ["(prefers-color-scheme: dark)", "#141416"])
+      assert_select "html[data-dark=true]"
+      assert_select "meta[name=theme-color][content='#17171d']"
     end
   end
 
