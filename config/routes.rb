@@ -395,7 +395,13 @@ Rails.application.routes.draw do
     resources :payroll_positions, only: [:index] do
       post "reject", on: :member
     end
-    resources :legal_entities, only: [:index]
+    resources :legal_entities, only: [:index] do
+      member do
+        post "link_tax_legal_entity"
+        post "relink"
+        post "move_payment"
+      end
+    end
     resources :tax_forms, only: [:index]
     resources :tax1099_imports, only: [:new, :create] do
       get :legal_entities, on: :collection
@@ -761,6 +767,7 @@ Rails.application.routes.draw do
     controllers applications: "oauth_applications", tokens: "oauth_tokens"
   end
   use_doorkeeper_device_authorization_grant scope: "api/v4/oauth"
+  post "api/v4/oauth/applications/:id/regenerate_secret", to: "oauth_applications#regenerate_secret", as: :regenerate_secret_oauth_application
 
   namespace :api do
     namespace :v4 do
@@ -984,6 +991,7 @@ Rails.application.routes.draw do
     member do
       get "choose_legal_entity"
       post "set_legal_entity"
+      post "link_tax_legal_entity"
     end
   end
 
@@ -1072,7 +1080,6 @@ Rails.application.routes.draw do
     put "toggle_hidden"
     post "claim_point_of_contact"
     post "create_sub_organization"
-    post "toggle_fee_waiver_eligible"
 
     post "remove_header_image"
     post "remove_background_image"

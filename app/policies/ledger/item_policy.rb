@@ -21,13 +21,10 @@ class Ledger::ItemPolicy < ApplicationPolicy
   # org too.
   def remove_tag? = staff?(:write) || toggle_tag?
 
-  # Members link money in on their own ledger. A manager of another
-  # organization can link a transfer it sent, from here or from their own
-  # side. Repayment.match_candidates decides which transactions each sees.
-  def mark_repayment?
-    member? || (user.present? && user.manageable_events.exists? &&
-      allowed_to?(:repay?, ::Disbursement.new(destination_event: record.primary_ledger&.event)))
-  end
+  # Members link money in on their own ledger. For a transfer from another
+  # organization, they must also be a member of the sender (enforced in
+  # Repayment.repaying_ledger_items).
+  def mark_repayment? = member?
 
   # A ledger item has one primary ledger (an org's or a card grant's), so a
   # tag applies within that one org. Asked as a rule, there's no tag; callers

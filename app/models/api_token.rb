@@ -72,8 +72,6 @@ class ApiToken < ApplicationRecord
     update_columns(last_used_at: Time.now)
   end
 
-  def abbreviated = "#{token[..7]}...#{token[-3..]}"
-
   # Tokens for the MCP server (/mcp). They only work there, not on the v4 API.
   def mcp? = scopes.include?(McpController::SCOPE)
 

@@ -28,7 +28,7 @@ Doorkeeper.configure do
   # every time somebody will try to access the admin web interface.
   #
   admin_authenticator do
-    unless current_user&.admin?
+    unless allowed_to?(:manage_oauth_applications?, :staff)
       redirect_to root_path
     end
   end
@@ -164,6 +164,12 @@ Doorkeeper.configure do
   # This can be done by adding 'fallback: plain', e.g. :
   #
   # hash_application_secrets using: '::Doorkeeper::SecretStoring::BCrypt', fallback: :plain
+
+  # Store SHA256 digests of tokens, grants, device codes, and application
+  # secrets. `fallback: :plain` keeps pre-existing plaintext values working;
+  # tokens/grants are upgraded to hashes the first time they're looked up.
+  hash_token_secrets fallback: :plain
+  hash_application_secrets fallback: :plain
 
   # Issue access tokens with refresh token (disabled by default), you may also
   # pass a block which accepts `context` to customize when to give a refresh
@@ -429,6 +435,14 @@ Doorkeeper.configure do
   # token itself isn't revoked, so a refresh token that outlived `User#lock!`
   # could keep minting access tokens for a locked user. Refuse those outright.
   before_successful_authorization do |controller, _context|
+    # MCP clients name the server they want a token for (RFC 8707), on token
+    # requests as well as authorization requests (checked in PreAuthorization below).
+    if controller.is_a?(Doorkeeper::TokensController) &&
+       controller.params[:client_id] == McpService::OauthApplication::UID &&
+       !McpService::OauthApplication.resource_allowed?(controller.params[:resource])
+      raise Doorkeeper::Errors::InvalidTarget, Doorkeeper::OAuth::ErrorResponse.new(name: :invalid_target)
+    end
+
     case controller.params[:grant_type]
     when "refresh_token"
       refresh_token = controller.params[:refresh_token]
@@ -514,14 +528,51 @@ Doorkeeper.configure do
   # realm "Doorkeeper"
 end
 
-# The shared MCP application takes any well-formed callback instead of a
-# registered list, so MCP clients never need registering (see McpService::OauthApplication).
+# RFC 8707's error for a token asked for some other server (see below).
+Doorkeeper::Errors::InvalidTarget = Class.new(Doorkeeper::Errors::BaseResponseError)
+
+# Sign-in rules for the shared MCP application (McpService::OauthApplication),
+# from the MCP authorization spec.
 Doorkeeper::OAuth::PreAuthorization.prepend(Module.new do
+  def self.prepended(base)
+    base.validate :resource, error: Doorkeeper::Errors::InvalidTarget
+  end
+
+  def initialize(server, parameters = {}, resource_owner = nil)
+    super
+    @resource = parameters[:resource]
+  end
+
   private
 
+  def mcp_client?
+    client&.uid == McpService::OauthApplication::UID
+  end
+
+  # It takes any well-formed callback instead of a registered list, so MCP
+  # clients never need registering.
   def validate_redirect_uri
-    return super unless client&.uid == McpService::OauthApplication::UID
+    return super unless mcp_client?
 
     McpService::OauthApplication.allowed_redirect_uri?(redirect_uri)
+  end
+
+  # PKCE with S256, checked here so a client without it is turned away before
+  # the user approves rather than after. The token request checks again
+  # (before_successful_authorization), for codes issued before this check.
+  def validate_code_challenge
+    return super unless mcp_client?
+    return true if code_challenge.present? && code_challenge_method == "S256"
+
+    @invalid_request_reason = :mcp_pkce_required
+    false
+  end
+
+  # Tokens only for HCB's own MCP server, so a malicious server that points
+  # clients at HCB to sign in can't be handed a token that also works here.
+  def validate_resource
+    return true unless mcp_client?
+
+    McpService::OauthApplication.resource_allowed?(@resource)
   end
 end)

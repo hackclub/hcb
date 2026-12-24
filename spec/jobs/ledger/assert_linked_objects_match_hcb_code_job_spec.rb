@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe Ledger::AssertLinkedObjectsMatchHcbCodeJob do
-  let(:bank_fee) { create(:bank_fee) }
+  let_it_be(:bank_fee) { create(:bank_fee) }
 
   def anomalies
     reported = []

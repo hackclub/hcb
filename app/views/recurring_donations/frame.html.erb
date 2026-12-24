@@ -21,7 +21,7 @@
     <p>
       <strong>Payment method</strong>
       <% if @recurring_donation.last4.present? %>
-        <span class="flex items-center">
+        <span class="flex items-center fs-mask">
           <%= inline_icon "card", size: 24, class: "muted mr1" %>
           ••••<%= @recurring_donation.last4 %>
         </span>

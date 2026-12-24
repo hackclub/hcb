@@ -166,7 +166,7 @@ RSpec.describe ReceiptService::Extract do
     let(:item_target) { ActionView::RecordIdentifier.dom_id(ledger_item, :ai_memo) }
 
     context "on a receipt attached to a ledger item with an HCB code" do
-      let(:ledger_item) { create(:ledger_item) }
+      let_it_be(:ledger_item) { create(:ledger_item) }
 
       before { create(:hcb_code, ledger_item:) }
 
@@ -196,7 +196,7 @@ RSpec.describe ReceiptService::Extract do
     end
 
     context "on a receipt attached to a ledger item with no HCB code" do
-      let(:ledger_item) { create(:ledger_item) }
+      let_it_be(:ledger_item) { create(:ledger_item) }
 
       it "broadcasts to the item's heading only" do
         receipt = build_receipt(receiptable: ledger_item)
@@ -214,6 +214,38 @@ RSpec.describe ReceiptService::Extract do
       expect(Turbo::StreamsChannel).not_to receive(:broadcast_action_later_to)
 
       described_class.new(receipt:).run!
+    end
+  end
+
+  describe "the extracted details shown in the receipt bin" do
+    let(:extracted_data) do
+      { total_amount_cents: 500, merchant_name: "Ace Hardware", merchant_url: }
+    end
+
+    def broadcast_html
+      html = nil
+      allow(ActionCable.server).to receive(:broadcast) { |_stream, content| html = content }
+      described_class.new(receipt: build_receipt).run!
+      html
+    end
+
+    context "when the merchant's URL is safe" do
+      let(:merchant_url) { "https://acehardware.com" }
+
+      it "broadcasts a link to it" do
+        expect(broadcast_html).to include("Ace Hardware</a>").and include(%(href="https://acehardware.com"))
+      end
+    end
+
+    context "when the merchant's URL is a javascript: URL" do
+      let(:merchant_url) { "javascript:alert(1)" }
+
+      it "broadcasts the merchant's name without the URL" do
+        html = broadcast_html
+
+        expect(html).to include("Ace Hardware")
+        expect(html).not_to include("javascript:")
+      end
     end
   end
 
