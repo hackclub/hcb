@@ -22,7 +22,7 @@ module ModalHelper
     tag.header class: "pb2" do
       modal_close +
         (external_link ? modal_external_link(external_link) : "") +
-        tag.h2(modal_title(text), id:, class: "h1 mt0 mb0 pb0 border-none")
+        tag.h2(text, id:, class: "h1 mt0 mb0 pb0 border-none")
     end
   end
 
@@ -39,10 +39,5 @@ module ModalHelper
 
   def modal_close_button(extra_class = nil)
     tag.button inline_icon("view-close", size: 28), type: "button", class: token_list("pop modal__close muted", extra_class), aria: { label: "Close" }, data: { modal_close: true }
-  end
-
-  # Titles repeat down a page (a "Select receipt" per transaction), so each is sanitized once
-  def modal_title(text)
-    (@modal_titles ||= {})[text] ||= sanitize(text)
   end
 end

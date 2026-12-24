@@ -18,13 +18,24 @@ class PublicActivity::Activity
     preload(
       :recipient,
       owner: { profile_picture_attachment: :blob },
-      trackable: [:event, :ledger_item, { commentable: :ledger_item }, { canonical_pending_transaction: { ledger_item: [:linked_object, { primary_ledger: :event }] } }]
+      trackable: [
+        :event, :ledger_item, :user, :report, :source_event, :destination_event, :recurring_donation,
+        { commentable: :ledger_item },
+        { card_grant: :user },
+        { canonical_pending_transaction: { ledger_item: [{ linked_object: [:raw_stripe_transactions, :raw_pending_stripe_transaction, { stripe_card: :event }] }, { primary_ledger: :event }] } }
+      ]
     )
   }
 
   scope :for_event, ->(event) {
     where(event_id: event.id)
       .or(where(recipient_type: "Event", recipient_id: event.id))
+  }
+
+  # Drops every activity about a rejected transfer or card grant, including the
+  # one from when it was created. The public ledger doesn't show them either.
+  scope :without_rejected_disbursements, -> {
+    where.not(trackable_type: "Disbursement", trackable_id: Disbursement.rejected.select(:id))
   }
 
   scope :before, ->(time) {
@@ -106,7 +117,7 @@ class PublicActivity::Activity
   # destination — the two differ).
   #
   # `#event` returns the latter when present. Callers that need to know
-  # *which id* will be used (e.g. Api::ActivityPolicy, which must
+  # *which id* will be used (e.g. Api::V3::ActivityPolicy, which must
   # authorize against the same event the entity serializes) should use
   # `#serialized_event_id` rather than re-deriving the precedence.
   def serialized_event_id

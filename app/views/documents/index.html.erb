@@ -8,7 +8,7 @@
     <%= link_to "Upload a document",
     new_document_path(event_id: @event.slug),
     class: "btn bg-success",
-    disabled: !admin_signed_in? %>
+    disabled: !allowed_to?(:create?, Document) %>
   <% end %>
 </h1>
 
@@ -21,57 +21,62 @@
   <% end %>
 </ul>
 
+<% active_documents_by_category = @active_documents.group_by(&:category) %>
+<% active_common_documents_by_category = @active_common_documents.group_by(&:category) %>
+
 <ul class="grid">
   <div class="grid-row text">
     <h3>General documents</h3>
     <div class="grid grid-cols-3 gap-4">
       <% if @event.approved? && !@event.demo_mode? %>
-        <%= link_to event_verification_letter_path(event_id: @event.slug, format: "pdf") do %>
-          <li class="card card--hover h-100">
-            <div class="overflow-hidden" style="max-height: 250px;">
-              <%= image_tag event_verification_letter_path(event_id: @event.slug, format: "png"), width: 330, style: "max-width: 100%;" %>
-            </div>
+        <% if allowed_to?(:verification_letter?, @event, with: DocumentPolicy) %>
+          <%= link_to event_verification_letter_path(event_id: @event.slug, format: "pdf") do %>
+            <li class="card card--hover h-100">
+              <div class="overflow-hidden" style="max-height: 250px;">
+                <%= image_tag event_verification_letter_path(event_id: @event.slug, format: "png"), width: 330, style: "max-width: 100%;" %>
+              </div>
 
-            <strong class="h3 block mt1 leading-[1.125]">Verification Letter</strong>
-            <%= user_mention @event.point_of_contact %>
-          </li>
-        <% end if @event.account_number %>
+              <strong class="h3 block mt1 leading-[1.125]">Verification letter</strong>
+              <%= user_mention @event.point_of_contact %>
+            </li>
+          <% end %>
+        <% end %>
         <%= link_to event_fiscal_sponsorship_letter_path(event_id: @event.slug, format: "pdf") do %>
             <li class="card card--hover h-100 w-fit">
               <div class="overflow-hidden" style="max-height: 250px;">
                 <%= image_tag event_fiscal_sponsorship_letter_path(event_id: @event.slug, format: "png"), width: 330, style: "max-width: 100%;" %>
               </div>
-              <strong class="h3 block mt1 leading-[1.125]">Fiscal Sponsorship Confirmation</strong>
+              <strong class="h3 block mt1 leading-[1.125]">Fiscal sponsorship confirmation</strong>
               <%= user_mention @event.point_of_contact %>
             </li>
           <% end %>
       <% end %>
-      <%= render partial: "documents/document", collection: @active_documents&.general %>
-      <%= render partial: "documents/document", collection: @active_common_documents.general %>
+      <%= render partial: "documents/document", collection: active_documents_by_category["general"] %>
+      <%= render partial: "documents/document", collection: active_common_documents_by_category["general"] %>
     </div>
 
     <h3>Nonprofit status</h3>
     <div class="grid grid-cols-3 gap-4">
-      <%= render partial: "documents/document", collection: @active_documents&.nonprofit_status %>
-      <%= render partial: "documents/document", collection: @active_common_documents.nonprofit_status %>
+      <%= render partial: "documents/document", collection: active_documents_by_category["nonprofit_status"] %>
+      <%= render partial: "documents/document", collection: active_common_documents_by_category["nonprofit_status"] %>
     </div>
 
     <h3>Tax-exemption documents</h3>
     <div class="grid grid-cols-3 gap-4">
-      <%= render partial: "documents/document", collection: @active_documents&.tax_exemption %>
-      <%= render partial: "documents/document", collection: @active_common_documents.tax_exemption %>
+      <%= render partial: "documents/document", collection: active_documents_by_category["tax_exemption"] %>
+      <%= render partial: "documents/document", collection: active_common_documents_by_category["tax_exemption"] %>
     </div>
 
     <h3>Forms</h3>
     <div class="grid grid-cols-3 gap-4">
-      <%= render partial: "documents/document", collection: @active_documents&.forms %>
-      <%= render partial: "documents/document", collection: @active_common_documents.forms %>
+      <%= render partial: "documents/document", collection: active_documents_by_category["forms"] %>
+      <%= render partial: "documents/document", collection: active_common_documents_by_category["forms"] %>
     </div>
 
     <h3>Contracts</h3>
     <div class="grid grid-cols-3 gap-4">
-      <%= render partial: "documents/document", collection: @active_documents&.contracts %>
-      <%= render partial: "documents/document", collection: @active_common_documents.contracts %>
+      <%= render partial: "documents/document", collection: active_documents_by_category["contracts"] %>
+      <%= render partial: "documents/document", collection: active_common_documents_by_category["contracts"] %>
     </div>
   </div>
 </ul>

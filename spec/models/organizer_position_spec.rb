@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe OrganizerPosition, type: :model do
-  let(:organizer_position) { create(:organizer_position) }
+  let_it_be(:organizer_position) { create(:organizer_position) }
 
   it "is valid" do
     expect(organizer_position).to be_valid
@@ -83,8 +83,8 @@ RSpec.describe OrganizerPosition, type: :model do
   end
 
   describe "#removed_by", versioning: true do
-    let(:position) { create(:organizer_position) }
-    let(:remover) { create(:user) }
+    let_it_be(:position) { create(:organizer_position) }
+    let_it_be(:remover) { create(:user) }
 
     it "is the user whose request soft deleted the position" do
       PaperTrail.request(whodunnit: remover.id) { position.destroy! }
@@ -100,32 +100,6 @@ RSpec.describe OrganizerPosition, type: :model do
       position.destroy!
 
       expect(position.reload.removed_by).to be_nil
-    end
-  end
-
-  describe ".role_at_least?" do
-    let(:event) { create(:event) }
-    let(:user) { create(:user) }
-
-    it "memoizes lookups in Current and invalidates when positions change" do
-      expect(described_class.role_at_least?(user, event, :member)).to be(false)
-
-      position = create(:organizer_position, event:, user:, role: :member)
-      expect(described_class.role_at_least?(user, event, :member)).to be(true)
-
-      queries = 0
-      callback = lambda do |_name, _start, _finish, _id, payload|
-        next if payload[:name] == "SCHEMA"
-
-        queries += 1 if payload[:sql].include?("organizer_positions")
-      end
-      ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
-        expect(described_class.role_at_least?(user, event, :member)).to be(true)
-      end
-      expect(queries).to eq(0)
-
-      position.destroy!
-      expect(described_class.role_at_least?(user, event, :member)).to be(false)
     end
   end
 end

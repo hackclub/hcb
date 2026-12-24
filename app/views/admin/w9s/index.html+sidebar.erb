@@ -18,7 +18,7 @@
       <th>Signed at</th>
     </tr>
   </thead>
-  <tbody>
+  <tbody class="fs-exclude">
     <% @w9s.each do |w9| %>
       <tr>
         <td><%= link_to w9.user.name, edit_user_path(w9.user) %> (<%= w9.user.email %>)</td>

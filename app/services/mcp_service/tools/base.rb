@@ -34,12 +34,36 @@ module McpService
           Event.find_by_public_id(id) || Event.find_by!(slug: id)
         end
 
+        # A transaction is a ledger item, and its ID is the ledger item's (lit_...).
+        # HcbCode IDs (txn_...) are deprecated but still accepted, for clients
+        # that stored them. Only items with an HCB code are transactions here,
+        # as on a ledger (see Serializer.transaction).
         def find_transaction!(id)
-          HcbCode.find_by_public_id!(id)
+          item = Ledger::Item.find_by_public_id(id) || HcbCode.find_by_public_id(id)&.ledger_item
+          raise ActiveRecord::RecordNotFound if item&.hcb_code.nil?
+
+          item
+        end
+
+        # A card's last four digits are the cardholder's, and on the web
+        # the card's team's too (StripeCardPolicy#view_card_number?).
+        def show_last4?(context, card)
+          card.user == context.user || context.allowed_to?(card, :view_card_number?)
+        end
+
+        # A slug can be the start of its user's email, which a card grant's
+        # recipient usually signed up with, so theirs is only for whoever may
+        # see that email.
+        def show_grant_recipient_slug?(context, card_grant)
+          card_grant.nil? || card_grant.user == context.user || context.allowed_to?(card_grant, :view_email?)
+        end
+
+        def serialize_card(context, card)
+          Serializer.card(card, show_last4: show_last4?(context, card), show_slug: show_grant_recipient_slug?(context, card.card_grant))
         end
 
         def serialize_transactions(items)
-          items.map { |item| Serializer.transaction(item) }
+          Serializer.transactions(items)
         end
 
       end
