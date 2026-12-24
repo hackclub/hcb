@@ -9,6 +9,7 @@ RSpec.describe Authz::Checker do
     Class.new(ApplicationPolicy) do
       def show? = true
       def with_api? = user.present? && api.present?
+      def with_session? = user_session.present?
 
       relation_scope { it.where(id: user.id) }
     end
@@ -20,13 +21,20 @@ RSpec.describe Authz::Checker do
     end
   end
 
-  let(:user) { create(:user) }
+  let_it_be(:user) { create(:user) }
 
   it "passes the user and API access to the policy" do
     api = instance_double(Authz::ApiAccess)
 
     expect(Authz.for(user, api:).allowed_to?(:with_api?, :thing, with: allowing)).to be(true)
     expect(Authz.for(user).allowed_to?(:with_api?, :thing, with: allowing)).to be(false)
+  end
+
+  it "passes the session to the policy when given one" do
+    user_session = create(:user_session, user:)
+
+    expect(Authz.for(user, user_session:).allowed_to?(:with_session?, :thing, with: allowing)).to be(true)
+    expect(Authz.for(user).allowed_to?(:with_session?, :thing, with: allowing)).to be(false)
   end
 
   it "returns the record from authorize!, as controllers do" do

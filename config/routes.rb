@@ -13,6 +13,7 @@ Rails.application.routes.draw do
   # These sit above the events routes, which would otherwise take /mcp as a slug.
   match "mcp", to: "mcp#handle", via: [:get, :post, :delete]
   post "mcp/receipts", to: "mcp_receipts#create", as: :mcp_receipts, format: false
+  put "mcp/receipts/staged", to: "mcp_receipts#stage", as: :mcp_staged_receipt, format: false
   post "mcp/oauth/register", to: "mcp_oauth#register", as: :mcp_oauth_register
   get ".well-known/oauth-protected-resource/mcp", to: "mcp_oauth#protected_resource", as: :mcp_protected_resource_metadata
   get ".well-known/oauth-protected-resource", to: "mcp_oauth#protected_resource"
@@ -73,6 +74,7 @@ Rails.application.routes.draw do
 
     member do
       post "reverse"
+      get "reimbursement_form"
     end
   end
 
@@ -87,6 +89,7 @@ Rails.application.routes.draw do
       member do
         patch :set_default
         patch :archive
+        patch :complete_details
       end
     end
     get "settings/previews", to: "users#edit_featurepreviews"
@@ -386,7 +389,13 @@ Rails.application.routes.draw do
     resources :payroll_positions, only: [:index] do
       post "reject", on: :member
     end
-    resources :legal_entities, only: [:index]
+    resources :legal_entities, only: [:index] do
+      member do
+        post "link_tax_legal_entity"
+        post "relink"
+        post "move_payment"
+      end
+    end
     resources :tax_forms, only: [:index]
     resources :tax1099_imports, only: [:new, :create] do
       get :legal_entities, on: :collection
@@ -749,9 +758,10 @@ Rails.application.routes.draw do
 
   use_doorkeeper scope: "api/v4/oauth" do
     skip_controllers :authorized_applications
-    controllers applications: "oauth_applications"
+    controllers applications: "oauth_applications", tokens: "oauth_tokens"
   end
   use_doorkeeper_device_authorization_grant scope: "api/v4/oauth"
+  post "api/v4/oauth/applications/:id/regenerate_secret", to: "oauth_applications#regenerate_secret", as: :regenerate_secret_oauth_application
 
   namespace :api do
     namespace :v4 do
@@ -976,6 +986,7 @@ Rails.application.routes.draw do
     member do
       get "choose_legal_entity"
       post "set_legal_entity"
+      post "link_tax_legal_entity"
     end
   end
 
@@ -1060,10 +1071,10 @@ Rails.application.routes.draw do
     get "ledger"
     get "stats"
     get "merchants_filter"
+    get "users_filter"
     put "toggle_hidden"
     post "claim_point_of_contact"
     post "create_sub_organization"
-    post "toggle_fee_waiver_eligible"
 
     post "remove_header_image"
     post "remove_background_image"

@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe Event, type: :model do
-  let(:event) { create(:event) }
+  let_it_be(:event) { create(:event) }
 
   it "is valid" do
     expect(event).to be_valid
@@ -66,8 +66,8 @@ RSpec.describe Event, type: :model do
   end
 
   describe "#organizer_contact_emails" do
-    let(:manager) { create(:user) }
-    let(:member) { create(:user) }
+    let_it_be(:manager) { create(:user) }
+    let_it_be(:member) { create(:user) }
 
     before do
       create(:organizer_position, event:, user: manager, role: :manager)
@@ -207,8 +207,8 @@ RSpec.describe Event, type: :model do
   end
 
   describe "#forced_transparency?" do
-    let(:public_parent) { create(:event, is_public: true) }
-    let(:private_parent) { create(:event, is_public: false) }
+    let_it_be(:public_parent) { create(:event, is_public: true) }
+    let_it_be(:private_parent) { create(:event, is_public: false) }
 
     it "is true for an Argosy event under a transparent parent" do
       event = create(:event, parent: public_parent, plan_type: Event::Plan::Argosy2025)
@@ -313,9 +313,9 @@ RSpec.describe Event, type: :model do
   end
 
   describe "#visible_descendant_ids" do
-    let(:root) { create(:event, is_public: true) }
-    let!(:transparent_child) { create(:event, parent: root, is_public: true) }
-    let!(:private_child) { create(:event, parent: root, is_public: false) }
+    let_it_be(:root) { create(:event, is_public: true) }
+    let_it_be(:transparent_child) { create(:event, parent: root, is_public: true) }
+    let_it_be(:private_child) { create(:event, parent: root, is_public: false) }
 
     it "omits private descendants, and their subtrees, from a signed out visitor" do
       create(:event, parent: private_child, is_public: true)
@@ -372,7 +372,7 @@ RSpec.describe Event, type: :model do
   # Each example below asserts both, so a rule that drifts apart in one of them
   # fails here.
   describe "#visible_subevents" do
-    let(:root) { create(:event, is_public: true) }
+    let_it_be(:root) { create(:event, is_public: true) }
 
     it "is empty for a signed out visitor when only a private subtree exists", :aggregate_failures do
       private_child = create(:event, parent: root, is_public: false)
@@ -413,8 +413,8 @@ RSpec.describe Event, type: :model do
 
   # A row that opens must be one #visible_subevents would fill.
   describe "#expandable_subevent_ids" do
-    let(:root) { create(:event, is_public: true) }
-    let!(:child) { create(:event, parent: root, is_public: true) }
+    let_it_be(:root) { create(:event, is_public: true) }
+    let_it_be(:child) { create(:event, parent: root, is_public: true) }
 
     it "is empty when no sub-organization has sub-organizations of its own" do
       expect(root.expandable_subevent_ids(nil)).to be_empty
@@ -704,6 +704,21 @@ RSpec.describe Event, type: :model do
       it "still exempts the organization from the wire minimum" do
         expect(event.minimum_wire_amount_cents).to eq 100
       end
+    end
+  end
+
+  describe "#point_of_contact_history", versioning: true do
+    it "lists previous points of contact in the same order as the reified versions" do
+      first, second, third = create_list(:user, 3, access_level: :admin)
+      event = create(:event, point_of_contact: nil)
+      [first, second, nil, first, third].each { |poc| event.update!(point_of_contact: poc) }
+      event.update!(name: "Renamed")
+
+      expected = event.versions.filter_map { |v| v.changeset["point_of_contact_id"].presence }
+                      .filter_map { |(old_id, _new_id)| User.find_by(id: old_id) }
+
+      expect(Event.find(event.id).point_of_contact_history).to eq(expected)
+      expect(expected).to eq([first, second, first])
     end
   end
 end

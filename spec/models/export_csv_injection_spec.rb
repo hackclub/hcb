@@ -4,8 +4,8 @@ require "rails_helper"
 
 RSpec.describe "CSV Injection Protection", type: :model do
   describe "Export::Event::Transactions::Csv" do
-    let(:event) { create(:event) }
-    let(:user) { create(:user) }
+    let_it_be(:event) { create(:event) }
+    let_it_be(:user) { create(:user) }
 
     it "protects against CSV formula injection in transaction exports" do
       # Create a transaction with a dangerous formula in custom_memo

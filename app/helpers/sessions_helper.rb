@@ -116,59 +116,10 @@ module SessionsHelper
     signed_in? ? "Members only" : "Sign in to view"
   end
 
-  def auditor_signed_in?
-    signed_in? && current_user&.auditor?
-  end
-
-  def admin_signed_in?
-    signed_in? && current_user&.admin?
-  end
-
   # Auditors and admins can flip the activity feed between their own
   # activities and everyone's via MyController#toggle_admin_activities.
   def viewing_all_activities?
-    auditor_signed_in? && cookies[:admin_activities] == "everyone"
-  end
-
-  def superadmin_signed_in?
-    signed_in? &&
-      current_user&.superadmin? &&
-      !current_session&.impersonated?
-  end
-
-  def organizer_signed_in?(event = @event, as: :reader)
-    run = ->(inner_event:, inner_as:) do
-      next true if auditor_signed_in? && inner_as == :reader
-      next true if admin_signed_in? && inner_as == :member
-      next false unless signed_in? && inner_event.present?
-
-      required_role_num = OrganizerPosition.roles[inner_as]
-      raise ArgumentError, "invalid role #{inner_as}" unless required_role_num.present?
-
-      valid_position = inner_event.ancestor_organizer_positions.find do |op|
-        next false unless op.user_id == current_user.id
-
-        role_num = OrganizerPosition.roles[op.role]
-        next false unless role_num.present?
-
-        if inner_as.to_s == "member" && op.event_id != inner_event.id
-          next op.manager?
-        end
-
-        # Allows higher roles to succeed when checking for lower role
-        # For example, `organizer_signed_in?(as: :member)` returns true if you're a manager
-        role_num >= required_role_num
-      end
-
-      valid_position.present?
-    end
-
-    # Memoize results based on method arguments
-    @organizer_signed_in ||= Hash.new do |h, key|
-      h[key] = run.call(**key)
-    end
-    key = { inner_event: event, inner_as: as }
-    @organizer_signed_in[key]
+    allowed_to?(:view_everyones_activity?, :staff) && cookies[:admin_activities] == "everyone"
   end
 
   def current_user(allow_unverified: false)
@@ -215,7 +166,7 @@ module SessionsHelper
   end
 
   def signed_in_admin
-    unless auditor_signed_in?
+    unless allowed_to?(:open_admin_pages?, :staff)
       redirect_to auth_users_path(require_reload: true), flash: { error: "You’ll need to sign in as an admin." }
     end
   end

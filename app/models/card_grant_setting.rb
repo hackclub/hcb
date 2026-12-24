@@ -30,10 +30,17 @@
 #  fk_rails_...  (event_id => events.id)
 #
 class CardGrantSetting < ApplicationRecord
+  SUPPORT_LINK_FORMAT = /\A(https?:\/\/|mailto:)\S/i
+
   has_paper_trail
+
+  include HasKeywordLock
 
   belongs_to :event
   validates :event, uniqueness: true
+  # Only checked when it changes, so that settings saved with an unusable link
+  # before this validation existed can still be updated.
+  validate :support_url_is_a_safe_link, if: :support_url_changed?
   serialize :merchant_lock, coder: CommaSeparatedCoder # convert comma-separated merchant list to an array
   serialize :category_lock, coder: CommaSeparatedCoder
   serialize :banned_merchants, coder: CommaSeparatedCoder
@@ -50,8 +57,24 @@ class CardGrantSetting < ApplicationRecord
     "2 years": 365 * 2
   }, prefix: :expires_after
 
+  # Whether these settings already limit every grant to approved merchants. If
+  # they don't, approving a first merchant would block all the others on grants
+  # with no limits of their own, instead of only allowing one more.
+  def restricts_merchants?
+    merchant_lock.present? || category_lock.present? || keyword_lock.present?
+  end
+
   def support?
-    support_message.present? || support_url.present?
+    support_message.present? || support_link.present?
+  end
+
+  # The support URL, if it's safe to link to. Organizers write it and grantees
+  # click on it, so anything other than a web or email link (such as a
+  # `javascript:` URL) is nil. Always use this for an `href`, not `support_url`,
+  # which may hold values saved before it was validated.
+  def support_link
+    link = support_url&.strip
+    link if link&.match?(SUPPORT_LINK_FORMAT)
   end
 
   def slack_support?
@@ -64,6 +87,14 @@ class CardGrantSetting < ApplicationRecord
 
   def email_support?
     support_url&.start_with?("mailto:")
+  end
+
+  private
+
+  def support_url_is_a_safe_link
+    return if support_url.blank? || support_link.present?
+
+    errors.add(:support_url, "must start with https://, http://, or mailto: (for an email address, use mailto:you@example.com)")
   end
 
 end

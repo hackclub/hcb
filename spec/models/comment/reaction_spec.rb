@@ -3,9 +3,9 @@
 require "rails_helper"
 
 RSpec.describe Comment::Reaction, type: :model do
-  let(:event) { create(:event) }
-  let(:comment) { create(:comment, commentable: event) }
-  let(:reactor) { create(:user) }
+  let_it_be(:event) { create(:event) }
+  let_it_be(:comment) { create(:comment, commentable: event) }
+  let_it_be(:reactor) { create(:user) }
 
   describe "emoji uniqueness" do
     it "rejects a duplicate reaction from the same user" do

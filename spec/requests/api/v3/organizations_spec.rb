@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "Api::V3 organizations", type: :request do
-  let(:event) { create(:event, is_public: true) }
+  let_it_be(:event) { create(:event, is_public: true) }
 
   describe "GET /organizations" do
     it "rejects per_page above the cap" do
