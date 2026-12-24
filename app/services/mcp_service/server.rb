@@ -46,6 +46,10 @@ module McpService
       instead; HCB downloads it.
     TEXT
 
+    # Changes whenever a deploy changes the instructions or a tool's
+    # definition, so McpController can end the sessions started before it.
+    FINGERPRINT = Digest::SHA256.hexdigest({ instructions: INSTRUCTIONS, tools: TOOLS.map(&:to_h) }.to_json)
+
     module_function
 
     def build(user:, token:)

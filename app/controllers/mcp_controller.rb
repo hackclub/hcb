@@ -16,6 +16,7 @@ class McpController < ActionController::API
 
   before_action :send_visitors_to_setup_guide
   before_action :authenticate!
+  before_action :end_stale_session
   before_action :set_paper_trail_whodunnit
 
   def handle
@@ -33,6 +34,10 @@ class McpController < ActionController::API
     )
 
     status, headers, body = transport.handle_request(request)
+
+    if request.request_parameters["method"] == "initialize" && status == 200 && JSON.parse(body.first).key?("result")
+      headers["mcp-session-id"] = "#{session_id_prefix}#{SecureRandom.uuid}"
+    end
 
     self.status = status
     response.headers.merge!(headers)
@@ -72,6 +77,23 @@ class McpController < ActionController::API
     @current_token = token
     @current_user = token.user
     token.touch_last_used_at
+  end
+
+  # The server keeps no sessions, but the session ID handed out on initialize
+  # records which tools the client was shown. Once a deploy changes them, a
+  # request with an older session ID gets a 404, and the spec has the client
+  # start a new session, which lists the tools again. Clients that started
+  # without a session ID keep being served.
+  # https://modelcontextprotocol.io/specification/2025-06-18/basic/transports#session-management
+  def end_stale_session
+    session_id = request.headers["Mcp-Session-Id"]
+    return if session_id.nil? || session_id.start_with?(session_id_prefix)
+
+    render json: { jsonrpc: "2.0", error: { code: JsonRpcHandler::ErrorCode::INVALID_REQUEST, message: "Session not found" } }, status: :not_found
+  end
+
+  def session_id_prefix
+    "#{McpService::Server::FINGERPRINT}-"
   end
 
   def info_for_paper_trail
