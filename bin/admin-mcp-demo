@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+#
+# Try the admin MCP on made-up data, without touching your own database:
+#
+#   bin/admin-mcp-demo           # set up if needed, then start the server
+#   bin/admin-mcp-demo --reset   # throw the made-up data away and start again
+#
+# It makes a separate local database, fills it with HCB's usual seeds plus
+# db/seeds/admin_mcp_demo.rb, and starts HCB on port 3999. Needs the same
+# things `bin/dev` does: Postgres running, gems installed, and `yarn build`
+# and `yarn build:css` run at least once.
+
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+DB="${ADMIN_MCP_DEMO_DB:-hcb_admin_mcp_demo}"
+PORT="${PORT:-3999}"
+URL="http://localhost:$PORT"
+
+# The one thing this script may create or drop.
+if [[ ! "$DB" =~ ^hcb_admin_mcp_demo[a-z0-9_]*$ ]]; then
+  echo "The database's name has to start with hcb_admin_mcp_demo." >&2
+  exit 1
+fi
+
+export RAILS_ENV=development
+export DATABASE_URL="postgres://localhost:5432/$DB"
+export SKIP_TEST_DATABASE=1 # so Rails leaves the test database alone too
+export TEST_URL_HOST="localhost:$PORT" # so links in what agents are told come back here
+
+exists() { psql -d postgres -Atc "SELECT 1 FROM pg_database WHERE datname = '$DB'" | grep -q 1; }
+
+if [[ "${1:-}" == "--reset" ]] && exists; then
+  echo "Dropping $DB..."
+  dropdb "$DB" || { echo "Stop the demo server first, then try again." >&2; exit 1; }
+  rm -f tmp/admin_mcp_demo_token
+fi
+
+if ! exists; then
+  echo "Making $DB (about a minute, once)..."
+  createdb "$DB"
+  bin/rails db:schema:load db:seed
+fi
+bin/rails runner db/seeds/admin_mcp_demo.rb
+
+cat <<TEXT
+
+HCB is starting at $URL with made-up data.
+
+To watch an agent's requests and approve them, log in as admin@bank.engineering.
+The login code arrives at $URL/letter_opener.
+
+  Agents      $URL/admin/mcp/agents
+  Requests    $URL/admin/mcp/requests
+  Dashboards  $URL/admin/mcp/dashboards
+
+TEXT
+
+if [[ -f tmp/admin_mcp_demo_token ]]; then
+  cat <<TEXT
+To connect Claude Code as that person, with an agent that's already set up:
+
+  claude mcp add --transport http hcb-admin-demo $URL/admin/mcp --header "Authorization: Bearer $(cat tmp/admin_mcp_demo_token)"
+
+TEXT
+fi
+
+cat <<TEXT
+To sign an agent in yourself instead:
+
+  claude mcp add --transport http hcb-admin-demo $URL/admin/mcp && claude mcp login hcb-admin-demo
+
+TEXT
+
+exec bin/rails server -p "$PORT" --pid "tmp/pids/admin_mcp_demo.pid"
