@@ -47,7 +47,7 @@
       </p>
 
       <% if ach_transfer.recipient_tel.present? %>
-        <p class="fs-mask">
+        <p class="ph-mask">
           <strong>Recipient phone</strong>
           <%= allowed_to?(:view_recipient_details?, ach_transfer) ? ach_transfer.recipient_tel : restricted_detail_label %>
         </p>
@@ -66,7 +66,7 @@
       </p>
 
       <% if allowed_to?(:view_account_routing_numbers?, ach_transfer) %>
-        <p class="fs-mask">
+        <p class="ph-mask">
           <strong>Routing number</strong>
           <% if @show_ach_details %>
             <%= ach_transfer.routing_number %>
@@ -75,7 +75,7 @@
           <% end %>
         </p>
 
-        <p class="fs-mask">
+        <p class="ph-mask">
           <strong>Account number</strong>
           <% if @show_ach_details %>
             <%= ach_transfer.account_number %>

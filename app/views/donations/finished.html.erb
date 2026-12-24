@@ -8,7 +8,7 @@
   <%= inline_icon :checkmark, size: 48, class: "success block mx-auto mb1" %>
   <h2 class="border-none center mt1 ml0 mr0 regular">Thanks for donating!</h2>
   <p class="center secondary">
-    Your generous donation of <%= render_money @donation.amount %> to <%= @event.name %> is on its way. We'll send a receipt to <%= mail_to @donation.email %> shortly.
+    Your generous donation of <%= render_money @donation.amount %> to <%= @event.name %> is on its way. We'll send a receipt to <span class="ph-no-capture"><%= mail_to @donation.email %></span> shortly.
   </p>
   <p class="center secondary">
     It'll show up on your statement as <strong><%= @event.statement_descriptor %></strong>.

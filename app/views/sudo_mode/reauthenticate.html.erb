@@ -37,7 +37,7 @@
   <%# These can be a transfer form's bank details. %>
   <% forwarded_params.each do |name, values| %>
     <% values.each do |value| %>
-      <%= hidden_field_tag(name, value, class: "fs-exclude") %>
+      <%= hidden_field_tag(name, value, class: "ph-no-capture") %>
     <% end %>
   <% end %>
 
@@ -52,7 +52,7 @@
          autofocus: true,
          autocomplete: "one-time-code",
          inputmode: "numeric",
-         class: "fs-exclude",
+         class: "ph-no-capture",
        )
      } %>
 

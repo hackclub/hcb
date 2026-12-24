@@ -67,11 +67,10 @@ RSpec.describe "Content Security Policy", type: :request do
     get root_path
 
     expect(sources_for("script-src")).to include(
-      "https://js.stripe.com", "https://cdn.plaid.com", "https://challenges.cloudflare.com",
-      "https://edge.fullstory.com"
+      "https://js.stripe.com", "https://cdn.plaid.com", "https://challenges.cloudflare.com"
     )
     expect(sources_for("connect-src")).to include(
-      "https://api.stripe.com", "https://*.fullstory.com", "https://docuseal.co"
+      "https://api.stripe.com", "https://docuseal.co"
     )
     expect(sources_for("frame-src")).to include(
       "https://hooks.stripe.com", "https://docuseal.co", "https://links.taxbandits.io"
