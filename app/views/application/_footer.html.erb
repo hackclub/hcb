@@ -2,7 +2,7 @@
   <% if local_assigns[:marketing] %>
     <nav aria-label="Footer" class="flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm font-semibold">
       <%= link_to "Fiscal sponsorship", marketing_home_path %>
-      <%= link_to "Directory", directory_path %>
+      <%= link_to "Directory", directory_path, aria: { current: ("page" if controller_name == "directory") } %>
       <%= link_to "Help center", "https://help.hcb.hackclub.com" %>
       <%= link_to "Security", security_path %>
       <%= link_to "Privacy & Terms", privacy_path %>

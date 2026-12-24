@@ -22,7 +22,7 @@ RSpec.describe "Organization directory", type: :request do
     page = Nokogiri::HTML(response.body)
     expect(page.at_css("html")["data-dark"]).to eq("true")
     assert_select ".hcb-subnav a[href=?]", new_application_path, text: "Apply"
-    assert_select ".hcb-subnav a[aria-current=page][href=?]", directory_path
+    assert_select "footer a[aria-current=page][href=?]", directory_path
     assert_select "#home-login form[action=?]", logins_path
   end
 

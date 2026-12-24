@@ -16,13 +16,14 @@
       </p>
       <a class="hcb-compare-link" href="#comparison">
         Compare all three options
+        <svg class="hcb-arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="#hcb-arrow-down" /></svg>
       </a>
     </div>
     <% presets = home_pricing.fetch(:nonprofit) %>
     <% default = presets.second %>
     <% raised = default.fetch(:raised) %>
     <div
-      class="card hcb-calculator"
+      class="hcb-calculator"
       data-controller="home--calculator"
       data-home--calculator-pricing-value="<%= home_pricing.to_json %>"
       role="group"
@@ -43,7 +44,7 @@
       <div class="hcb-presets" role="group" aria-label="Budget presets">
         <% presets.each do |preset| %>
           <button
-            class="btn" type="button"
+            type="button"
             data-action="home--calculator#preset" data-home--calculator-target="preset"
             data-budget="<%= preset[:raised] %>"
             aria-pressed="<%= preset == default %>">
@@ -59,7 +60,7 @@
               <% case plan %>
               <% when :hcb %>
                 <span>HCB</span>
-                <small><%= render "static_pages/home/fee_tip", fee: :hcb %><span class="ml-2">$0 setup</span></small>
+                <small><%= render "static_pages/home/fee_tip", fee: :hcb %> · $0 setup</small>
               <% when :sponsor %>
                 <span>Another fiscal sponsor</span>
                 <small><%= render "static_pages/home/fee_tip", fee: :sponsor %> est.</small>
@@ -75,18 +76,18 @@
             <dd>
               <span data-cost><%= home_cost_range(costs) %></span>
               <small>
-                You keep <span data-kept><%= home_cost_range(costs.reverse.map { |cost| raised - cost }) %></span>
+                <span data-net-label>You keep</span> <span data-kept><%= home_cost_range(costs.reverse.map { |cost| raised - cost }) %></span>
               </small>
               <% if plan == :sponsor %>
-                <small>A minimum fee may apply.</small>
+                <small data-minimum>A minimum fee may apply.</small>
               <% end %>
             </dd>
           </div>
         <% end %>
       </dl>
       <p class="hcb-fine" data-home--calculator-target="caveat" hidden>
-        Below <%= home_cost_range([presets.first[:raised]]) %>, we scale costs proportionally.
-        Fixed filing fees still apply.
+        Nonprofit estimates include <%= home_cost_range(home_pricing[:setupEstimate].values) %> in startup costs even if you raise nothing.
+        Sponsor estimates exclude any minimum fee.
       </p>
       <span class="sr-only" role="status" data-home--calculator-target="status" aria-atomic="true"></span>
     </div>

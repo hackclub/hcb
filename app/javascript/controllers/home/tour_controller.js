@@ -1,6 +1,8 @@
 import { Controller } from '@hotwired/stimulus'
 
 const labels = {
+  integrations:
+    'Finding transactions and uploading receipts in ChatGPT via MCP',
   cards: 'Buying supplies and adding a receipt',
   books: 'A sample public ledger in Transparency Mode',
   donations: 'Receiving a donation and tracking your balance',

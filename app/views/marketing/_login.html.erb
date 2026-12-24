@@ -1,11 +1,11 @@
 <%# locals: () %>
 
 <%= modal @login_title, id: "home-login",
-          class: "home-login",
-          data: {
-            home__login_target: "dialog",
-            show_on_load: @signup || @prefill_email.present?,
-            action: "invalid->home--login#invalid:capture input->home--login#clearError"
-          } do %>
+                        class: "home-login",
+                        data: {
+                          home__login_target: "dialog",
+                          show_on_load: @signup || @prefill_email.present?,
+                          action: "invalid->home--login#invalid:capture input->home--login#clearError"
+                        } do %>
   <%= render "logins/form", dialog: true %>
 <% end %>

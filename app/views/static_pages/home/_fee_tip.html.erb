@@ -2,10 +2,11 @@
 
 <% id = "tip-#{'comparison-' if comparison}#{fee}" %>
 <% rate = home_pricing[:hcbPercent] %>
+<% setup_range = home_pricing[:setupEstimate].values.map { |amount| "$#{amount / 1000}k" }.join("–") %>
 <% labels = {
      hcb: "#{rate}% flat",
      sponsor: "#{home_pricing[:sponsorPercent].join(' – ')}% #{comparison ? 'est.' : 'fee'}",
-     setup: comparison ? "#{home_pricing[:setupEstimate]} est." : "Setup",
+     setup: comparison ? "#{setup_range} est." : "Setup",
      overhead: comparison ? "Varies by size" : "annual costs",
      wait: "About 6 months (IRS)"
    } %>

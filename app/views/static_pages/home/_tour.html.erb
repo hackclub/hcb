@@ -44,6 +44,39 @@
             <button
               type="button"
               data-action="home--tour#show"
+              data-show="integrations"
+              aria-expanded="false"
+              aria-controls="hc-t-integrations">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true">
+                <path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16" />
+              </svg>
+              Use the API and MCP
+            </button>
+            <div class="hcb-choice-panel" id="hc-t-integrations" data-open="false" aria-hidden="true">
+              <div class="hcb-choice-inner">
+                <p>
+                  Use the <a href="<%= docs_api_index_path %>">HCB API</a> to pull transactions into your own reports
+                  or show live fundraising totals on your website.
+                </p>
+                <p>
+                  Use <a href="https://help.hcb.hackclub.com/en/articles/19098606-how-do-i-connect-my-ai-assistant-to-hcb">our MCP</a>
+                  to connect HCB to your favorite AI assistant, like Claude or ChatGPT. Upload receipts right in the chat.
+                  If you’ve connected Gmail, ask your assistant to find missing receipts in your inbox.
+                </p>
+              </div>
+            </div>
+          </div>
+          <div class="hcb-choice">
+            <button
+              type="button"
+              data-action="home--tour#show"
               data-show="cards"
               aria-expanded="false"
               aria-controls="hc-t-cards">
@@ -58,14 +91,14 @@
                 <rect x="2" y="5" width="20" height="14" rx="3" />
                 <path d="M2 10h20M6 15h3" />
               </svg>
-              Manage team spending
+              Issue team cards
             </button>
             <div class="hcb-choice-panel" id="hc-t-cards" data-open="false" aria-hidden="true">
               <div class="hcb-choice-inner">
                 <p>
                   Give teammates physical Visa cards for workshop supplies or virtual cards for software
                   subscriptions so they don’t have to pay out of pocket. Set a spending limit for each person.
-                  Teammates can add a receipt directly to the transaction.
+                  Teammates can reply to a purchase notification with a photo of the receipt.
                 </p>
               </div>
             </div>
@@ -87,15 +120,14 @@
                 aria-hidden="true">
                 <path d="m16 3 5 5-5 5m5-5H3m5 3-5 5 5 5m-5-5h18" />
               </svg>
-              Reimburse your team
+              Reimburse volunteers
             </button>
             <div class="hcb-choice-panel" id="hc-t-reimbursements" data-open="false" aria-hidden="true">
               <div class="hcb-choice-inner">
                 <p>
-                  Send anyone a link to upload receipts and choose how to get paid back.
-                  After you approve their expenses, HCB reviews the report, which can take up to two
-                  business days. We can then send money to US bank accounts by same-day ACH if we
-                  meet the cutoff.
+                  Send volunteers a link to upload receipts and choose how to get paid back. After you approve
+                  their expenses, HCB reviews the report, which can take up to two business days. We can then
+                  send money to US bank accounts by same-day ACH if we meet the cutoff.
                 </p>
               </div>
             </div>
@@ -118,14 +150,14 @@
                 <rect x="2" y="7" width="20" height="14" rx="3" />
                 <path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M2 12a26 26 0 0 0 20 0M12 13v3" />
               </svg>
-              Pay people
+              Pay contractors
             </button>
             <div class="hcb-choice-panel" id="hc-t-contractors" data-open="false" aria-hidden="true">
               <div class="hcb-choice-inner">
                 <p>
-                  Set a rate and sign a contract. HCB reviews the agreement and collects the contractor’s
-                  tax and payout details. You approve invoices, and we send payments and issue a 1099
-                  when required. We also run payroll for US W-2 employees.
+                  Set a rate and sign the agreement. HCB reviews it and invites your contractor to submit a tax
+                  form, sign and choose how to get paid. You approve their invoices. We pay them by ACH, check,
+                  wire or Wise and send a 1099 when required.
                 </p>
               </div>
             </div>
@@ -147,6 +179,7 @@
                   your transactions and see amounts, merchant names, and memos without signing in.
                   <a class="hcb-foot-link font-semibold" href="https://hcb.hackclub.com/reboot" target="_blank" rel="noopener noreferrer">
                     See Reboot’s public books
+                    <svg class="hcb-ext" viewBox="0 0 16 16" aria-hidden="true"><use href="#hcb-er" /></svg>
                   </a>
                 </p>
               </div>
@@ -166,7 +199,7 @@
           <div class="hcb-window hcb-gift is-active" data-img="donations" aria-hidden="false">
             <%= render "static_pages/home/donation" %>
           </div>
-          <% %w[cards reimbursements contractors books].each do |panel| %>
+          <% %w[integrations cards reimbursements contractors books].each do |panel| %>
             <div class="hcb-window hcb-gift" data-img="<%= panel %>" aria-hidden="true" inert>
               <%= render "static_pages/home/#{panel}" %>
             </div>
