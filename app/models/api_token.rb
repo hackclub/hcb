@@ -7,6 +7,7 @@
 #  id                       :bigint           not null, primary key
 #  expires_in               :integer
 #  ip_address               :inet
+#  last_used_at             :datetime
 #  refresh_token_bidx       :text
 #  refresh_token_ciphertext :text
 #  revoked_at               :datetime
@@ -22,6 +23,7 @@
 #
 #  index_api_tokens_on_application_id      (application_id)
 #  index_api_tokens_on_ip_address          (ip_address)
+#  index_api_tokens_on_last_used_at        (last_used_at)
 #  index_api_tokens_on_refresh_token_bidx  (refresh_token_bidx) UNIQUE
 #  index_api_tokens_on_token_bidx          (token_bidx) UNIQUE
 #  index_api_tokens_on_user_id             (user_id)
@@ -32,6 +34,10 @@
 #
 class ApiToken < ApplicationRecord
   include ::Doorkeeper::Orm::ActiveRecord::Mixins::AccessToken
+  # No `tracked`: apps refresh their tokens every two hours, and each refresh
+  # creates and revokes a row. Activities are only created for things the
+  # user did (see the `create_*_activity` methods below).
+  include PublicActivity::Model
 
   self.table_name = "api_tokens"
 
@@ -44,6 +50,9 @@ class ApiToken < ApplicationRecord
   scope :not_revoked, -> { where(revoked_at: nil).or(where(revoked_at: Time.now..)) }
 
   scope :accessible, -> { not_expired.and(not_revoked) }
+  scope :from_trusted_application, -> { joins(:application).where(oauth_applications: { trusted: true }) }
+
+  LAST_USED_AT_COOLDOWN = 5.minutes
 
   has_encrypted :token
   has_encrypted :refresh_token
@@ -57,7 +66,14 @@ class ApiToken < ApplicationRecord
     PREFIX + SecureRandom.urlsafe_base64(token_size)
   end
 
-  def abbreviated = "#{token[..7]}...#{token[-3..]}"
+  def touch_last_used_at
+    return if last_used_at&.after?(LAST_USED_AT_COOLDOWN.ago) # prevent spamming writes
+
+    update_columns(last_used_at: Time.now)
+  end
+
+  # Tokens for the MCP server (/mcp). They only work there, not on the v4 API.
+  def mcp? = scopes.include?(McpController::SCOPE)
 
   def geocode_result
     return nil unless ip_address.present?
@@ -72,6 +88,25 @@ class ApiToken < ApplicationRecord
 
   def longitude
     geocode_result&.longitude
+  end
+
+  # The app's name is stored on the activity because apps can be deleted.
+  # Never put the token itself (or its refresh token) in the parameters.
+
+  def create_authorized_activity
+    create_activity(key: "api_token.authorized", owner: user, recipient: user, parameters: { "application_name" => application&.name, "scopes" => scopes.to_a })
+  end
+
+  def create_revoked_activity(owner:)
+    create_activity(key: "api_token.revoked", owner:, recipient: user, parameters: { "application_name" => application&.name })
+  end
+
+  def create_signed_out_activity
+    create_activity(key: "api_token.signed_out", owner: user, recipient: user, parameters: { "application_name" => application&.name })
+  end
+
+  def create_made_eternal_activity(owner:)
+    create_activity(key: "api_token.made_eternal", owner:, recipient: user, parameters: { "application_name" => application&.name })
   end
 
 end

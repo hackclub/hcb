@@ -14,22 +14,19 @@
         <%= link_to edit_topup_event_card_grant_path(@card_grant),
                     data: { turbo: true },
                     class: "btn !w-full bg-success",
-                    disabled: !policy(@card_grant).topup? do %>
+                    disabled: !allowed_to?(:topup?, @card_grant) do %>
           <%= inline_icon "plus", size: 20 %> Topup
         <% end %>
         <%= link_to edit_withdraw_event_card_grant_path(@card_grant),
                     data: { turbo: true },
                     class: "btn !w-full bg-primary",
-                    disabled: !policy(@card_grant).withdraw? do %>
+                    disabled: !allowed_to?(:withdraw?, @card_grant) do %>
           <%= inline_icon "minus", size: 20 %> Withdraw
         <% end %>
     </div>
   <% end %>
 </section>
 <ul class="tab-container">
-  <%= settings_tab active: active == "overview" do %>
-    <%= link_to "Overview", edit_overview_event_card_grant_path(@card_grant), data: { turbo: true } %>
-  <% end %>
   <%= settings_tab active: active == "purpose" do %>
     <%= link_to "Purpose and instructions", edit_purpose_event_card_grant_path(@card_grant), data: { turbo: true } %>
   <% end %>

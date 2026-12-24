@@ -3,7 +3,7 @@
 FactoryBot.define do
   factory :donation do
     association :event
-    name { Faker::Name.unique.name }
+    name { Faker::Name.name }
     email { Faker::Internet.email }
     amount { Faker::Number.number(digits: 4) }
   end

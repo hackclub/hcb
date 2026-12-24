@@ -5,8 +5,9 @@ require "rails_helper"
 RSpec.describe ReceiptsHelper, type: :helper do
   let(:now) { Time.zone.parse("2026-08-06 14:00:00") }
 
+  # A charge is a ledger item; its deadline and settlement time are its own columns.
   def charge(due_at, settled: true)
-    instance_double(HcbCode, receipt_due_at: due_at, canonical_transactions: settled ? [instance_double(CanonicalTransaction)] : [])
+    instance_double(Ledger::Item, receipt_due_at: due_at, settled_at: settled ? now - 1.day : nil)
   end
 
   describe "#receipt_due_group" do
@@ -87,6 +88,26 @@ RSpec.describe ReceiptsHelper, type: :helper do
         icon = helper.receipt_due_group_style(group, now:)[:icon]
         expect(Rails.root.join("app/assets/images/icons/#{icon}.svg")).to exist, "missing icon #{icon}.svg"
       end
+    end
+  end
+
+  describe "#no_or_lost_receipt_label" do
+    it "says the statement is generating until its PDF is attached, for a few minutes" do
+      allow(CloudflareBrowserRun).to receive(:pdf).and_return("%PDF-1.4")
+      hcb_code = create(:canonical_pending_transaction, amount_cents: -100).local_hcb_code
+      expect(helper.no_or_lost_receipt_label(hcb_code)).to eq("Marked no/lost receipt")
+
+      statement = LostReceipt::Statement.new(date: Date.current, merchant: "Shop", purpose: "Supplies", signer_name: "Alex", confirmed: true,
+                                             items_attributes: [{ description: "Pens", quantity: 1, unit_amount_cents: 100 }])
+      expect(statement.submit(receiptable: hcb_code)).to eq(true)
+      expect(helper.no_or_lost_receipt_label(hcb_code.reload)).to include("Generating lost receipt statement", 'data-controller="reload"')
+      # The ledger item's page shows the same thing.
+      expect(helper.no_or_lost_receipt_label(hcb_code.ledger_item)).to include("Generating lost receipt statement")
+
+      travel_to((LostReceipt::Statement::PDF_GENERATION_WINDOW + 1.minute).from_now) { expect(helper.no_or_lost_receipt_label(hcb_code)).to eq("Marked no/lost receipt") }
+
+      statement.attach_pdf!
+      expect(helper.no_or_lost_receipt_label(hcb_code)).to eq("Marked no/lost receipt")
     end
   end
 end

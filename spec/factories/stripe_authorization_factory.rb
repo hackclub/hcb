@@ -5,6 +5,7 @@ FactoryBot.define do
     skip_create
     initialize_with { Stripe::Issuing::Authorization.construct_from(attributes) }
 
+    sequence(:id) { |n| "iauth_#{n}" }
     amount { 0 }
     approved { true }
     merchant_data do
@@ -32,6 +33,17 @@ FactoryBot.define do
           category_code: "6011",
           network_id: "1234567890",
           name: "HCB-ATM-TEST"
+        }
+      end
+    end
+
+    trait :teller_cash_advance do
+      merchant_data do
+        {
+          category: "manual_cash_disburse",
+          category_code: "6010",
+          network_id: "1234567890",
+          name: "HCB-BANK-TEST"
         }
       end
     end

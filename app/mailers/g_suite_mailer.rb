@@ -23,6 +23,7 @@ class GSuiteMailer < ApplicationMailer
 
   def notify_operations_of_entering_created_state
     @g_suite = GSuite.find(params[:g_suite_id])
+    @previous_domain = params[:previous_domain] # only given when the domain was changed
     attrs = {
       to: ::ApplicationMailer::OPERATIONS_EMAIL,
       subject: "[OPS] [ACTION] [Google Workspace] Process #{@g_suite.domain}"
@@ -37,9 +38,7 @@ class GSuiteMailer < ApplicationMailer
   end
 
   def recipients
-    emails = @g_suite.event.organizer_positions.where(role: :manager).includes(:user).map(&:user).map(&:email_address_with_name)
-    emails << @g_suite.event.config.contact_email if @g_suite.event.config.contact_email.present?
-    emails
+    @g_suite.event.organizer_contact_emails(only_managers: true)
   end
 
 end

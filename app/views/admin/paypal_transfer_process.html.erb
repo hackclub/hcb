@@ -18,11 +18,11 @@
       <td style="text-align: right;">Requested at:</td>
       <td><%= format_datetime @paypal_transfer.created_at %></td>
     </tr>
-    <tr>
+    <tr class="fs-exclude">
       <td style="text-align: right;">Sent To:</td>
       <td><%= @paypal_transfer.recipient_name %></td>
     </tr>
-    <tr>
+    <tr class="fs-exclude">
       <td style="text-align: right;">PayPal Email:</td>
       <td><%= @paypal_transfer.recipient_email %></td>
     </tr>
@@ -41,7 +41,7 @@
       </tr>
     <% end %>
     <% if @paypal_transfer.employee_payment.present? %>
-      <tr>
+      <tr class="fs-exclude">
         <td style="text-align: right;">Employee:</td>
         <td><%= @paypal_transfer.employee_payment.employee.user.name %></td>
       </tr>
@@ -66,7 +66,9 @@
   </tbody>
 </table>
 
-<%= render partial: "receipts/receipt", collection: @paypal_transfer.local_hcb_code.receipts.order(created_at: :asc), as: :receipt, locals: { link_to_file: true } %>
+<div class="grid receipts_list text-left mt2 mb2">
+  <%= render partial: "receipts/receipt", collection: @paypal_transfer.local_hcb_code.receipts.order(created_at: :asc), as: :receipt, locals: { link_to_file: true } %>
+</div>
 
 <hr>
 
@@ -80,7 +82,7 @@
   <%= form_with(model: false, local: true, url: reject_paypal_transfer_path(@paypal_transfer), method: :post) do |form| %>
     <div class="field">
       <%= form.label "Reject with a comment", class: "bold mb1" %> <br>
-      <%= form.text_area :comment, style: "width: 400px;", placeholder: "(Markdown supported)" %>
+      <%= form.text_area :comment, "data-behavior": "ctrl_enter_submit", style: "width: 400px;", placeholder: "(Markdown supported)" %>
     </div>
     <%= form.submit "Reject", data: { turbo_confirm: "Mark as rejected? This requires you to communicate to the organizer about the reason why.", turbo_confirm_danger: true } %>
     <small>(This requires you to communicate to the organizer about the reason why.)</small>
@@ -90,3 +92,5 @@
 <% if @paypal_transfer.may_mark_failed? %>
   <%= button_to "Mark failed", mark_failed_paypal_transfer_path(@paypal_transfer) %>
 <% end %>
+
+<%= render "governance/admin/transfer/approval_attempts/history", transfer: @paypal_transfer %>

@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe Ledger::AssertLinkedObjectsMatchHcbCodeJob do
-  let(:bank_fee) { create(:bank_fee) }
+  let_it_be(:bank_fee) { create(:bank_fee) }
 
   def anomalies
     reported = []
@@ -44,6 +44,14 @@ RSpec.describe Ledger::AssertLinkedObjectsMatchHcbCodeJob do
     hcb_code_for(item, "HCB-600-iauth_missing")
 
     expect(anomalies).to contain_exactly(a_string_including("Ledger::Item #{item.hashid}"))
+  end
+
+  it "reports nothing for a fee reimbursement group's ledger item" do
+    # The group's ledger item is mapped to the Hack Club Bank event.
+    create(:event, id: EventMappingEngine::EventIds::HACK_CLUB_BANK)
+    create(:fee_reimbursement_group)
+
+    expect(anomalies).to be_empty
   end
 
   it "ignores items with no linked object" do

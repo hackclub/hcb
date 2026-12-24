@@ -138,11 +138,6 @@ class Contract < ApplicationRecord
     docuseal_client.get("submissions/#{external_id}").body
   end
 
-  def pending_signee_information
-    # This method should be overwritten in subclasses of Contract
-    raise NotImplementedError, "The #{self.class.name} model hasn't implemented its own pending signee information."
-  end
-
   def payload
     # This method should be overwritten in subclasses of Contract
     raise NotImplementedError, "The #{self.class.name} model hasn't implemented its own contract payload data."
@@ -183,6 +178,11 @@ class Contract < ApplicationRecord
   def agreement_name
     # Overridden in subclasses
     "agreement"
+  end
+
+  def standard_fiscal_sponsorship?
+    # Overridden in Contract::FiscalSponsorship
+    false
   end
 
   def redirect_path
@@ -243,6 +243,20 @@ class Contract < ApplicationRecord
 
   def reissue?
     reissue_of_id.present?
+  end
+
+  def latest_reissued_contract
+    current = reissued_contract
+    seen = Set[id]
+
+    while current && seen.add?(current.id)
+      next_contract = current.reissued_contract
+      return current if next_contract.nil?
+
+      current = next_contract
+    end
+
+    nil
   end
 
   def inline_documents?

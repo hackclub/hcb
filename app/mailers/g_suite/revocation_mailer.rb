@@ -46,9 +46,7 @@ class GSuite
     end
 
     def recipients
-      emails = @g_suite.event.organizer_positions.where(role: :manager).includes(:user).map(&:user).map(&:email_address_with_name)
-      emails << @g_suite.event.config.contact_email if @g_suite.event.config.contact_email.present?
-      emails
+      @g_suite.event.organizer_contact_emails(only_managers: true)
     end
 
   end

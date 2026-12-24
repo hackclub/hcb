@@ -2,19 +2,18 @@
 
 class PayeesController < ApplicationController
   include SetEvent
+  include MigratesLegalEntityPayees
 
   before_action :set_event, only: [:index, :create, :update, :archive, :check_email]
-  before_action :set_payee, only: [:choose_legal_entity, :set_legal_entity]
+  before_action :set_payee, only: [:choose_legal_entity, :set_legal_entity, :link_tax_legal_entity]
 
   class InvalidManualPayeeEntityType < StandardError; end
 
   def index
-    authorize @event, policy_class: PayeePolicy
-    all = @event.payees.not_archived.includes(:legal_entity, :payments)
+    authorize! @event, with: PayeePolicy
+    all = @event.payees.not_archived.includes(:payments, legal_entity: [:managing_event, :tax_legal_entity])
     payees = params[:q].present? ? all.search(params[:q]) : all
-    @payees = payees.order(created_at: :desc).page(params[:page]).per(15)
-
-    @selected = all.find_by_hashid(params[:payee_id]) if params[:payee_id].present?
+    @payees = payees.order(created_at: :desc).page(params[:page]).per(5)
 
     render layout: false
   end
@@ -27,7 +26,7 @@ class PayeesController < ApplicationController
     end
 
     payee = @event.payees.build(display_name: params[:name], email: params[:email])
-    authorize payee
+    authorize! payee
 
     ActiveRecord::Base.transaction do
       if manual
@@ -49,14 +48,15 @@ class PayeesController < ApplicationController
 
   def update
     payee = @event.payees.not_archived.find_by_hashid!(params[:id])
-    authorize payee
+    authorize! payee
 
-    if payee.update(payee_params)
+    # Locked so the email can't change while the recipient is linking.
+    if payee.with_lock { payee.update(payee_params) }
       flash[:success] = "Recipient updated."
 
       if (position = payee.organizer_resign_position)
         flash[:info] = "The contract was reissued with the new email. Please sign it."
-        redirect_to contract_event_payroll_position_path(event_id: @event.slug, id: position.id)
+        redirect_to contract_payroll_position_path(position)
       elsif params[:payee][:redirect_to_destination_id].present?
         redirect_to helpers.updated_recipient_transfer_path(params[:payee][:destination], params[:payee][:redirect_to_destination_id])
       else
@@ -75,7 +75,7 @@ class PayeesController < ApplicationController
 
   def archive
     payee = @event.payees.not_archived.find_by_hashid!(params[:id])
-    authorize payee
+    authorize! payee
 
     payee.archive!
 
@@ -84,7 +84,7 @@ class PayeesController < ApplicationController
   end
 
   def check_email
-    authorize @event, :create_payment?
+    authorize! @event, to: :create_payment?
 
     email = Payee.normalize_value_for(:email, params[:email])
     destination = params[:destination].presence || "payments"
@@ -104,7 +104,19 @@ class PayeesController < ApplicationController
   end
 
   def choose_legal_entity
-    authorize @payee
+    authorize! @payee
+
+    if @payee.legal_entity&.can_link_tax_legal_entity? && !@payee.legal_entity.tin_banned?
+      @legal_entities = LegalEntity.active_owned_by(User.find_by(email: @payee.email))
+      @supersedes_own_tax_form = @payee.legal_entity.completed_tax_form?
+      unfinished_form = @payee.legal_entity.latest_tax_form
+      @discards_unfinished_form = unfinished_form.present? && (unfinished_form.pending? || unfinished_form.sent?)
+      @payments = @payee.payments.pending_or_under_review.order(created_at: :desc)
+      @payroll_positions = @payee.payroll_positions.onboarding.order(created_at: :desc)
+
+      render :choose_tax_legal_entity
+      return
+    end
 
     if @payee.legal_entity.present?
       redirect_to legal_entity_path(@payee.legal_entity)
@@ -115,11 +127,20 @@ class PayeesController < ApplicationController
     @legal_entities = user&.legal_entities || []
   end
 
-  def set_legal_entity
-    authorize @payee
+  def link_tax_legal_entity
+    authorize! @payee
 
-    le = LegalEntity.find(params[:legal_entity_id])
-    authorize le
+    le = LegalEntity.find_by_hashid!(params[:legal_entity_id])
+    authorize! le, to: :link_as_tax_legal_entity?
+
+    link_payee_to_tax_legal_entity(@payee) { le }
+  end
+
+  def set_legal_entity
+    authorize! @payee
+
+    le = LegalEntity.find_by_hashid!(params[:legal_entity_id])
+    authorize! le
 
     if le.tin_banned?
       flash[:error] = "This legal entity is banned."
@@ -127,9 +148,9 @@ class PayeesController < ApplicationController
       return
     end
 
-    @payee.update!(legal_entity: le)
+    @payee.assign_legal_entity!(le)
 
-    flash[:success] = "Legal entity successfully assigned"
+    flash[:success] = "Legal entity assigned"
 
     redirect_to legal_entity_path(le)
   end
