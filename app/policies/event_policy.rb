@@ -209,6 +209,7 @@ class EventPolicy < ApplicationPolicy
   alias_rule :link_money_in_as_repayment?, to: :admin_or_member?
 
   def donation_overview? = show? && donation_page?
+  alias_rule :donations?, :recurring_donations?, to: :donation_overview?
   def donation_page? = record.approved? && record.plan.donations_enabled? && record.donation_page_enabled?
   # Donor names (anonymous ones too) and emails on the donations page and in
   # its search.
