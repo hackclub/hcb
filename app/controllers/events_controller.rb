@@ -1441,8 +1441,7 @@ class EventsController < ApplicationController
     authorize! @event
     @per = safe_per(100)
 
-    @items = ledger_query.execute(ledgers: @ledgers)
-                         .page(params[:page]).per(@per)
+    @items = ledger_page
 
     # Unlike the old transactions page, every filter is safe here: the running
     # balance is computed over the whole ledger, not the filtered page.

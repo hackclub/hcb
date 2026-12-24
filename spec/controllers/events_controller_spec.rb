@@ -339,6 +339,50 @@ RSpec.describe EventsController do
         expect(response).to have_http_status(:ok)
       end
 
+      it "distinguishes a search with no matches from an empty ledger" do
+        item = create(:ledger_item, custom_memo: "DOORDASH", datetime: Time.current)
+        Ledger::Mapping.create!(ledger: event.ledger, ledger_item: item, on_primary_ledger: true)
+        item.update_columns(amount_cents: -500, ct_count: 1)
+
+        get(:ledger, params: { event_id: event.slug, q: "dash door" })
+        expect(response.body).to include("DOORDASH")
+
+        get(:ledger, params: { event_id: event.slug, q: "dash refund" })
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include("No transactions match your search.")
+        expect(response.body).not_to include("This ledger has no items yet")
+        expect(response.body).not_to include("DOORDASH")
+
+        get(:ledger, params: { event_id: event.slug, q: ["refund"] })
+        expect(response.body).to include("DOORDASH")
+      end
+
+      it "suggests similar memos only when the filtered ledger has no substring matches" do
+        [[event, "DOORDASH MARKET", -500], [event, "DOORDSH MARKET", 500], [create(:event), "DOORDASH OTHER", -500]].each do |owner, memo, amount|
+          item = create(:ledger_item, custom_memo: memo, datetime: Time.current)
+          Ledger::Mapping.create!(ledger: owner.ledger, ledger_item: item, on_primary_ledger: true)
+          item.update_columns(amount_cents: amount, ct_count: 1)
+        end
+
+        get(:ledger, params: { event_id: event.slug, q: "doordsh mar" })
+        expect(response.body).to include("DOORDSH MARKET")
+        expect(response.body).not_to include("DOORDASH MARKET")
+        expect(response.body).not_to include("Showing similar transactions")
+
+        get(:ledger, params: { event_id: event.slug, q: "doordsh", direction: "expenses" })
+        expect(response.body).to include("Showing similar transactions", "DOORDASH MARKET")
+        expect(response.body).not_to include("DOORDSH MARKET")
+        expect(response.body).not_to include("DOORDASH OTHER")
+
+        get(:ledger, params: { event_id: event.slug, q: "doordsh mar ket", direction: "expenses" })
+        expect(response.body).to include("No transactions match your search.")
+
+        get(:ledger, params: { event_id: event.slug, q: "doordsh", per: 1, page: 2 })
+        expect(response.body).to include("No transactions on this page.")
+        expect(response.body).not_to include("Showing similar transactions")
+        expect(response.body).not_to include("DOORDASH MARKET")
+      end
+
       # Receipt and comment changes stream fresh counts into this element
       it "wraps each row's badges in an element that streams can target" do
         hcb_code = create(:canonical_pending_transaction, event:, amount_cents: -1000).local_hcb_code

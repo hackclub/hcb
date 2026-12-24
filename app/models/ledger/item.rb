@@ -36,6 +36,7 @@
 #  index_ledger_items_on_author_id            (author_id)
 #  index_ledger_items_on_datetime             (datetime)
 #  index_ledger_items_on_linked_object        (linked_object_type,linked_object_id)
+#  index_ledger_items_on_memo_trgm            (memo) USING gin
 #  index_ledger_items_on_open_receipt_due_at  (receipt_due_at) WHERE ((receipt_due_at IS NOT NULL) AND receipt_required AND (receipt_count = 0) AND (marked_no_or_lost_receipt_at IS NULL))
 #  index_ledger_items_on_receipt_missing      (id) WHERE (receipt_required AND (marked_no_or_lost_receipt_at IS NULL) AND (receipt_count = 0))
 #  index_ledger_items_on_short_code           (short_code) UNIQUE
@@ -49,8 +50,24 @@ class Ledger
   class Item < ApplicationRecord
     self.table_name = "ledger_items"
 
-    include PgSearch::Model
-    pg_search_scope :search_memo, against: [:memo], ranked_by: "ledger_items.datetime"
+    # Every word in the query must appear somewhere in the memo (see
+    # MemoSearch). A query with no searchable words matches nothing, so this
+    # is safe inside an OR.
+    scope :search_memo, lambda { |query, fuzzy: false|
+      tokens = MemoSearch.tokens(query)
+      next none if tokens.empty?
+      # Each additional similarity check also runs in the pagination count.
+      next none if fuzzy && (tokens.size > 2 || tokens.none? { |token| MemoSearch.fuzzy_candidate?(token) })
+
+      tokens.reduce(all) do |relation, token|
+        match = arel_table[:memo].matches(MemoSearch.pattern(token))
+        if fuzzy && MemoSearch.fuzzy_candidate?(token)
+          # The indexed word-similarity operator takes the search word on the left.
+          match = match.or(Arel.sql("? <% ledger_items.memo", token))
+        end
+        relation.where(match)
+      end
+    }
 
     include Hashid::Rails
     include PublicIdentifiable

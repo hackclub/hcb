@@ -716,6 +716,21 @@ RSpec.describe CardGrantsController do
       Nokogiri::HTML5(response.body)
     end
 
+    it "paginates suggestions only within the event's card grant ledgers" do
+      create_session(create(:user, :make_admin), verified: true)
+      item.update_columns(memo: "DOORDASH FIRST", datetime: 2.days.ago)
+      [[card_grant.ledger, "DOORDASH SECOND"], [event.ledger, "DOORDSH EXACT"]].each do |ledger, memo|
+        purchase = create(:ledger_item, custom_memo: memo, datetime: Time.current)
+        Ledger::Mapping.create!(ledger:, ledger_item: purchase, on_primary_ledger: true)
+        purchase.update_columns(amount_cents: -100, ct_count: 1)
+      end
+
+      get(:transaction_index, params: { event_id: event.slug, q: "doordsh", per: 1, page: 2 })
+      expect(response.body).to include("Showing similar transactions", "DOORDASH FIRST")
+      expect(response.body).not_to include("DOORDASH SECOND")
+      expect(response.body).not_to include("DOORDSH EXACT")
+    end
+
     it "ends each ledger row in receipt upload buttons" do
       user = create(:user)
       create(:organizer_position, user:, event:, role: :member)
