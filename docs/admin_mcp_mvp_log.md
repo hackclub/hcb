@@ -325,6 +325,12 @@ SQL already combined set branches by column position and traversed derived table
 - Seed a workshop cohort across the three synthetic organizations, tags linked through both the current ledger join and the legacy HCB-code join, and a synthetic referral attribution. The fixtures can be reseeded without duplicating those joins.
 - `list_records` keeps summaries by default. With `expand: true` it returns `get_record` detail under the same policies, redaction, and scope, capped at 20 per page. Follow `next_offset` with the same filters and expansion to continue; one call is enough for up to 20 details.
 
+### Iteration 7C — Read-only query syntax and shared ledger panels
+
+- The reads grader tested `5cd4f9c30`, not the 7A audit commit `09931524b`. R2, R3, R5–R8, and untrusted-content labels were A; R1 and R4 were B. The previously sampled pages were fixed, but the next sample found gaps in disbursements, invoices, card grants, and reimbursement reports. Users and donations passed.
+- The SQL syntax allowlist was rejecting valid subquery predicates and windows before PostgreSQL could validate them. Nested SELECTs, nested non-recursive CTEs, windows, aggregate ordering, and expressions now use PostgreSQL's grammar rather than a node or operator name list. Keep curated relation/column projections, read-only transactions, the five-second timeout, and a positive policy for callable built-in functions and types: a read-only transaction does not prevent arbitrary functions from reading privileged information or producing side effects. The 7A/7B string, aggregate, and JSON functions are covered alongside the new constructs. This is not unrestricted PostgreSQL execution.
+- Reuse a shared ledger-panel projection for the exposed ACH, check, invoice, donation, canonical transaction, and disbursement records. It supplies authorized ledger links and receipt summaries, with explicit outgoing/incoming disbursement sides. The invoice code and grant creation date already existed in 7A; grant details now include masked card metadata (last four and expiry), never the full card number or CVC. Reimbursement details include the payout transition shown in the timeline and its ledger link when authorized. This covers these shared panels and the reported gaps, not every dashboard tab.
+
 ## How to Run & Test
 
 From the repository root with the usual HCB local services and dependencies running:

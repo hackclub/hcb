@@ -61,6 +61,11 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     destination = create(:event, :with_positive_balance, description: "Teach electronics")
     previous = create(:disbursement, source_event: source, event: destination)
     transfer = create(:disbursement, :pending, source_event: source, event: destination)
+    outgoing = create(:ledger_item)
+    incoming = create(:ledger_item)
+    HcbCode.find_by!(hcb_code: transfer.outgoing_hcb_code).update!(ledger_item: outgoing)
+    HcbCode.find_by!(hcb_code: transfer.incoming_hcb_code).update!(ledger_item: incoming)
+    receipt_id = Receipt.insert_all!([{ user_id: user.id, receiptable_type: "Ledger::Item", receiptable_id: outgoing.id }]).rows.sole.sole
     mcp_comment = create(:comment, commentable: transfer)
     manual_comment = create(:comment, commentable: transfer)
     AdminMcp::AuditLog.create!(connection:, user:, action_name: "add_internal_note", target_type: "Comment", target_id: mcp_comment.id)
@@ -68,6 +73,13 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     detail = run_tool("get_record", record_type: "disbursement", id: transfer.id)
     expect(detail).to include("url" => "http://www.example.com#{disbursement_path(transfer)}", "memo" => transfer.name)
     expect(detail).to include("status_label" => transfer.state_text, "scheduled_on" => nil, "transfer_sides" => be_an(Array))
+    expect(detail.fetch("transfer_sides")).to contain_exactly(
+      a_hash_including("direction" => "outgoing", "hcb_code" => transfer.outgoing_hcb_code,
+                       "ledger_item" => a_hash_including("id" => outgoing.id, "url" => "http://www.example.com#{ledger_item_path(outgoing)}"),
+                       "receipts" => [a_hash_including("id" => receipt_id)]),
+      a_hash_including("direction" => "incoming", "hcb_code" => transfer.incoming_hcb_code,
+                       "ledger_item" => a_hash_including("id" => incoming.id), "receipts" => [])
+    )
     expect(detail.fetch("_untrusted_content_fields")).to include("memo", "comments", "source_event")
     expect(detail.fetch("source_event")).to include(
       "description" => "Build robots", "balance_cents" => source.reload.balance_v2_cents, "recent_activity_count" => 1
@@ -195,6 +207,7 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     expect(run_tool("get_record", record_type: "invoice", id: invoice.id)).to include(
       "item_description" => invoice.item_description, "due_date" => be_present, "_untrusted_content_fields" => include("item_description"),
       "sponsor_name" => invoice.sponsor.name, "status_label" => invoice.state_text, "hcb_code" => invoice.hcb_code,
+      "ledger_item" => a_hash_including("id" => invoice.reload.ledger_item.id, "url" => "http://www.example.com#{ledger_item_path(invoice.ledger_item)}"),
       "_hidden_fields" => a_hash_including("sponsor_contact_email" => { "_hidden" => true, "reason" => "available_in_dashboard_only" }),
       "url" => "http://www.example.com#{invoice_path(invoice.slug)}"
     )
@@ -293,7 +306,7 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     report = create(:reimbursement_report, aasm_state: :submitted)
     expect(run_tool("get_record", record_type: "reimbursement_report", id: report.id)).to include(
       "expenses_approved_count" => 0, "expenses_total_count" => 0, "amount_approved_cents" => 0,
-      "payout_method_configured" => false, "payout_method_label" => "No payout method configured"
+      "payout_method_configured" => false, "payout_method_label" => "No payout method configured", "payout_timeline" => []
     )
     expense = create(:reimbursement_expense, report:, value: 96, aasm_state: :approved, approved_by: user)
     create(:reimbursement_expense, report:, value: 10)
@@ -302,6 +315,21 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     expect(detail.fetch("expenses")).to include(
       a_hash_including("id" => expense.id, "approved" => true, "approver_id" => user.id, "approver_name" => user.initial_name),
       a_hash_including("approved" => false, "approver_id" => nil, "approver_name" => nil)
+    )
+  end
+
+  it "returns the reimbursement payout transition and its visible ledger link", versioning: true do
+    clearing = create(:event, :with_positive_balance, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING)
+    report = create(:reimbursement_report, event: create(:event, :with_positive_balance), aasm_state: :reimbursement_approved)
+    transfer = create(:ach_transfer, event: clearing)
+    item = transfer.ledger_item || create(:ledger_item, linked_object: transfer)
+    Reimbursement::PayoutHolding.create!(report:, amount_cents: 2500, ach_transfer: transfer, aasm_state: :settled)
+    report.update!(aasm_state: :reimbursed)
+
+    entry = run_tool("get_record", record_type: "reimbursement_report", id: report.id).fetch("payout_timeline").sole
+    expect(entry).to include(
+      "event" => "reimbursed", "created_at" => be_present, "verb" => "initiated", "transfer_type" => "ACH transfer", "amount_cents" => 2500,
+      "ledger_item" => a_hash_including("id" => item.id, "url" => "http://www.example.com#{ledger_item_path(item)}")
     )
   end
 
@@ -325,8 +353,10 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
   it "puts a recipient billing address behind grant-level approval" do
     event = create(:event, :with_positive_balance)
     cardholder = create(:stripe_cardholder)
-    grant = create(:card_grant, event:, user: cardholder.user, email: cardholder.user.email, sent_by: user)
+    stripe_card = create(:stripe_card, :with_stripe_id, event:, stripe_cardholder: cardholder)
+    grant = create(:card_grant, event:, user: cardholder.user, email: cardholder.user.email, sent_by: user, stripe_card:)
     detail = run_tool("get_record", record_type: "card_grant", id: grant.id)
+    expect(detail).to include("created_at" => be_present, "stripe_card" => a_hash_including("last4" => "9876", "exp_month" => 2, "exp_year" => 2030, "expiry" => "02/2030"))
     expect(detail.dig("_hidden_fields", "billing_address")).to include("_hidden" => true, "reason" => "sensitive_data_requires_approval")
     expect(detail.to_json).not_to include(cardholder.address_line1)
   end
@@ -600,6 +630,32 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     end
   end
 
+  it "runs subquery predicates, nested CTEs, and named windows on curated projections" do
+    data = run_tool("query_sql", sql: <<~SQL)
+      WITH sample AS (
+        WITH input AS (SELECT id, name FROM events UNION ALL VALUES (-2, 'alpha'), (-1, 'beta'))
+        SELECT id, name FROM input WHERE id IN (SELECT id FROM input WHERE id < 0)
+      )
+      SELECT id, SUM(id) OVER w AS running_sum, FIRST_VALUE(name) OVER w AS first_name,
+             name IN (SELECT name FROM sample) AS matched
+      FROM sample WINDOW w AS (ORDER BY id) ORDER BY id
+    SQL
+    expect(data).to include("rows" => [[-2, "-2.0", "alpha", true], [-1, "-3.0", "alpha", true]], "_untrusted_content_columns" => ["first_name"])
+    expect(run_tool("query_sql", sql: "SELECT id FROM events WHERE id IN (SELECT id FROM events WHERE false)")).to include("rows" => [])
+  end
+
+  it "keeps content labels through string transforms and ordered aggregates" do
+    data = run_tool("query_sql", sql: <<~SQL)
+      WITH sample AS (SELECT name FROM events WHERE false UNION ALL VALUES ('one'), ('two'))
+      SELECT STRING_AGG(name, ',' ORDER BY name) AS strings, ARRAY_AGG(name ORDER BY name) AS names,
+             JSON_AGG(name ORDER BY name) AS json_names,
+             SUBSTRING(CONCAT(MIN(name), '-' || MAX(name)) FROM 1 FOR 5) AS excerpt
+      FROM sample
+    SQL
+    expect(data.fetch("rows").sole).to eq(["one,two", "{one,two}", '["one", "two"]', "one-t"])
+    expect(data.fetch("_untrusted_content_columns")).to eq(%w[strings names json_names excerpt])
+  end
+
   it "queries curated affiliation and referral attribution fields" do
     affiliations = run_tool("query_sql", sql: "SELECT * FROM event_affiliations WHERE id = 0")
     expect(affiliations).to include("columns" => %w[id affiliable_type affiliable_id name created_at updated_at], "rows" => [])
@@ -633,6 +689,12 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
       "SELECT id FROM users WHERE birthday_ciphertext IS NOT NULL", "SELECT pg_sleep(9)",
       "WITH updated AS (DELETE FROM events RETURNING id) SELECT id FROM updated",
       "SELECT id INTO new_table FROM events", "SELECT id FROM events FOR UPDATE",
+      "SELECT id FROM events WHERE id IN (SELECT id FROM api_tokens)",
+      "SELECT id FROM events WHERE EXISTS (SELECT id FROM public.events)",
+      "SELECT id FROM events WHERE EXISTS (WITH events AS (SELECT id FROM api_tokens) SELECT id FROM events)",
+      "WITH sample AS (SELECT id FROM pg_class), pg_class AS (SELECT 1 AS id) SELECT id FROM sample",
+      "SELECT pg_catalog.current_setting('search_path')", "SELECT set_config('statement_timeout', '0', true)",
+      "SELECT query_to_xml('SELECT * FROM users', true, false, '')", "SELECT 0::regclass",
     ].each do |sql|
       expect(tool("query_sql", sql:)).to include("isError" => true), sql
     end

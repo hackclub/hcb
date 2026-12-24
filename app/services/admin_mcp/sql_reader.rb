@@ -4,7 +4,7 @@ module AdminMcp
   module SqlReader
     class InvalidQuery < ArgumentError; end
 
-    QUERY_HINT = "Use one read-only SELECT (optionally with non-recursive CTEs). Check list_sql_schema for supported tables and columns."
+    QUERY_HINT = "Use one read-only SELECT over the tables and columns in list_sql_schema, with built-in reporting functions."
 
     TABLES = {
       "events"                     => %w[id name slug description public_message aasm_state created_at updated_at activated_at is_public],
@@ -53,33 +53,44 @@ module AdminMcp
     UNTRUSTED_COLUMNS = %w[name description memo purpose instructions content public_message title reason slug label emoji color funding_source payment_for
                            website_url political_description planning_duration referrer referral_code
                            category_lock merchant_lock banned_categories banned_merchants keyword_lock].freeze
-    SIMPLE_NODES = %w[
-      RawStmt Node String Integer Float Boolean A_ArrayExpr A_Const A_Star Alias BoolExpr BooleanTest CaseExpr CaseWhen
-      CoalesceExpr JoinExpr List NullTest RangeSubselect ResTarget RowExpr SQLValueFunction WithClause CommonTableExpr
-    ].freeze
-    JSON_TABLE_FUNCTIONS = {
+    TABLE_FUNCTIONS = {
       "json_each" => %w[key value], "json_each_text" => %w[key value],
       "jsonb_each" => %w[key value], "jsonb_each_text" => %w[key value],
       "json_array_elements" => %w[value], "json_array_elements_text" => %w[value],
       "jsonb_array_elements" => %w[value], "jsonb_array_elements_text" => %w[value],
       "json_object_keys" => %w[json_object_keys], "jsonb_object_keys" => %w[jsonb_object_keys],
       "jsonb_path_query" => %w[jsonb_path_query], "jsonb_path_query_tz" => %w[jsonb_path_query_tz],
+      "unnest" => %w[unnest], "generate_series" => %w[generate_series],
     }.freeze
     JSON_INSPECTION_FUNCTIONS = %w[
       json_typeof jsonb_typeof json_array_length jsonb_array_length jsonb_exists jsonb_exists_any jsonb_exists_all
       jsonb_path_exists jsonb_path_exists_tz jsonb_path_match jsonb_path_match_tz
     ].freeze
-    FUNCTIONS = (%w[
+    REPORTING_FUNCTIONS = (%w[
       abs array_agg avg btrim concat count date_part date_trunc extract greatest json_agg jsonb_agg
       least left lower ltrim max min now nullif replace right round rtrim string_agg substring sum upper
+      first_value last_value nth_value row_number rank dense_rank percent_rank cume_dist ntile lag lead
+      bool_and bool_or every bit_and bit_or bit_xor stddev stddev_pop stddev_samp var_pop var_samp variance
+      corr covar_pop covar_samp mode percentile_cont percentile_disc
+      concat_ws split_part length char_length character_length octet_length bit_length trim translate reverse
+      lpad rpad repeat strpos position initcap regexp_match regexp_matches regexp_replace regexp_substr
+      regexp_count regexp_instr regexp_split_to_array to_char to_number to_date to_timestamp
+      ceil ceiling floor mod trunc power sqrt exp ln log sign width_bucket pi
+      age make_date make_time make_timestamp make_timestamptz make_interval date_bin timezone
+      array_length array_lower array_upper cardinality array_append array_prepend array_cat array_position
+      array_positions array_remove array_replace array_to_string string_to_array
+      json_build_array jsonb_build_array json_build_object jsonb_build_object json_object_agg jsonb_object_agg
       json_extract_path json_extract_path_text jsonb_extract_path jsonb_extract_path_text
       jsonb_path_query_first jsonb_path_query_first_tz jsonb_path_query_array jsonb_path_query_array_tz
       json_strip_nulls jsonb_strip_nulls jsonb_pretty to_json to_jsonb
-    ] + JSON_INSPECTION_FUNCTIONS + JSON_TABLE_FUNCTIONS.keys).freeze
-    NON_CONTENT_FUNCTIONS = (%w[abs avg count date_part date_trunc extract now round sum] + JSON_INSPECTION_FUNCTIONS).freeze
-    JSON_VALUE_OPERATORS = %w[-> ->> #> #>> #- -].freeze
-    OPERATORS = (%w[= <> != < <= > >= + * / % ~~ !~~ ~~* !~~* || @> <@ ? ?| ?& @? @@] + JSON_VALUE_OPERATORS).freeze
-    SAFE_TYPES = %w[bool date float4 float8 int2 int4 int8 json jsonb jsonpath numeric text timestamp timestamptz varchar].freeze
+    ] + JSON_INSPECTION_FUNCTIONS + TABLE_FUNCTIONS.keys).freeze
+    NON_CONTENT_FUNCTIONS = (%w[
+      abs avg count date_part date_trunc extract now round sum row_number rank dense_rank percent_rank cume_dist ntile
+      bool_and bool_or every length char_length character_length octet_length bit_length strpos position
+      array_length array_lower array_upper cardinality array_position array_positions regexp_count regexp_instr
+    ] + JSON_INSPECTION_FUNCTIONS).freeze
+    PREDICATE_OPERATORS = %w[= <> != < <= > >= ~~ !~~ ~~* !~~* ~ !~ ~* !~* @> <@ ? ?| ?& @? @@ &&].freeze
+    SAFE_TYPES = %w[bool bpchar date float4 float8 int2 int4 int8 interval json jsonb jsonpath numeric text time timestamp timestamptz timetz uuid varchar].freeze
 
     module_function
 
@@ -124,7 +135,14 @@ module AdminMcp
         ctes = ctes.dup
         select.with_clause.ctes.each do |entry|
           cte = entry.common_table_expr
-          ctes[cte.ctename] = alias_columns(select_columns(cte.ctequery.select_stmt, ctes, []), cte.aliascolnames)
+          ctes[cte.ctename] = alias_columns(select_columns(cte.ctequery.select_stmt, ctes, outer_scopes), cte.aliascolnames)
+        end
+      end
+
+      if select.values_lists.any?
+        rows = select.values_lists.map { |entry| entry.list.items.to_a }
+        return rows.first.each_index.map do |index|
+          ["column#{index + 1}", rows.any? { |row| untrusted_expression?(row[index], ctes, outer_scopes) }]
         end
       end
 
@@ -145,7 +163,7 @@ module AdminMcp
         target = entry.res_target
         fields = target.val.column_ref&.fields
         if fields&.last&.a_star
-          fields.size == 1 ? scope[:columns] : scope[:relations].fetch(fields.first.string.sval)
+          fields.size == 1 ? scope[:columns] : scope[:relations].fetch(fields.first.string.sval, [])
         else
           [[target.name.presence || expression_name(target.val), untrusted_expression?(target.val, ctes, scopes)]]
         end
@@ -174,7 +192,7 @@ module AdminMcp
           function = entry.list.items.first.func_call
           name = builtin_name(function.funcname)
           untrusted = untrusted_expression?(function.args.first, ctes, scopes)
-          JSON_TABLE_FUNCTIONS.fetch(name).map { |column| [column, untrusted] }
+          TABLE_FUNCTIONS.fetch(name).map { |column| [column, untrusted] }
         end
         if table.alias && columns.size == 1 && !table.is_rowsfrom && columns.first.first != "value"
           columns.first[0] = table.alias.aliasname
@@ -236,7 +254,8 @@ module AdminMcp
         end
         true
       when PgQuery::SubLink
-        select_columns(expression.subselect.select_stmt, ctes, scopes).any?(&:last)
+        %i[EXPR_SUBLINK ARRAY_SUBLINK].include?(expression.sub_link_type) &&
+          select_columns(expression.subselect.select_stmt, ctes, scopes).any?(&:last)
       when PgQuery::FuncCall
         !NON_CONTENT_FUNCTIONS.include?(builtin_name(expression.funcname)) &&
           expression.args.any? { |argument| untrusted_expression?(argument, ctes, scopes) }
@@ -246,11 +265,11 @@ module AdminMcp
       when PgQuery::BoolExpr, PgQuery::BooleanTest, PgQuery::NullTest
         false
       when PgQuery::A_Expr
-        operator = expression.name.first&.string&.sval
-        if expression.kind == :AEXPR_NULLIF || JSON_VALUE_OPERATORS.include?(operator)
+        operator = builtin_name(expression.name)
+        if expression.kind == :AEXPR_NULLIF
           untrusted_expression?(expression.lexpr, ctes, scopes)
         else
-          expression.kind == :AEXPR_OP && operator == "||" &&
+          expression.kind == :AEXPR_OP && !PREDICATE_OPERATORS.include?(operator) &&
             [expression.lexpr, expression.rexpr].any? { |argument| untrusted_expression?(argument, ctes, scopes) }
         end
       when Google::Protobuf::RepeatedField
@@ -264,30 +283,29 @@ module AdminMcp
 
     def validate_nodes!(parsed)
       tables = Set.new
-      root = parsed.tree.stmts.first.stmt.select_stmt
-      cte_names = root.with_clause&.ctes&.map { |entry| entry.common_table_expr&.ctename } || []
-      raise ArgumentError if cte_names.any?(&:nil?) || root.with_clause&.recursive
+      ctes = {}
 
       parsed.walk! do |_parent, _field, node, location|
         next if node.is_a?(Google::Protobuf::RepeatedField)
 
         case node
         when PgQuery::SelectStmt
-          raise ArgumentError if node.into_clause || node.locking_clause.any? || node.values_lists.any?
-          raise ArgumentError if node.with_clause && location != [:stmts, 0, :stmt, :select_stmt]
+          raise ArgumentError if node.into_clause || node.locking_clause.any? || node.with_clause&.recursive
+
+          if node.with_clause
+            ctes[location] = node.with_clause.ctes.map { |entry| entry.common_table_expr.ctename }
+          end
         when PgQuery::CommonTableExpr
           raise ArgumentError unless node.ctequery.select_stmt
         when PgQuery::SubLink
-          raise ArgumentError unless node.sub_link_type == :EXPR_SUBLINK && node.subselect.select_stmt
+          raise ArgumentError unless node.subselect.select_stmt
         when PgQuery::RangeVar
           raise ArgumentError unless node.schemaname.empty? && node.catalogname.empty?
 
           alternative = METADATA_SOURCES.key(node.relname)
           raise InvalidQuery, "Use #{alternative} for permitted reporting metadata." if alternative
 
-          cte_index = location.index(:ctes)
-          visible_count = cte_index ? location.fetch(cte_index + 1) : cte_names.size
-          next if cte_names.take(visible_count).include?(node.relname)
+          next if visible_cte?(node.relname, location, ctes)
 
           raise ArgumentError unless TABLES.key?(node.relname)
 
@@ -295,29 +313,38 @@ module AdminMcp
         when PgQuery::ColumnRef
           raise ArgumentError if node.fields.any? { |field| field.string && blocked_column?(field.string.sval) }
         when PgQuery::FuncCall
-          raise ArgumentError unless FUNCTIONS.include?(builtin_name(node.funcname))
+          raise ArgumentError unless REPORTING_FUNCTIONS.include?(builtin_name(node.funcname))
         when PgQuery::RangeFunction
           raise ArgumentError if node.coldeflist.any? || node.functions.empty?
 
           node.functions.each do |entry|
             function, column_definitions = entry.list&.items&.to_a
             raise ArgumentError unless function&.func_call && column_definitions&.node.nil? &&
-                                       JSON_TABLE_FUNCTIONS.key?(builtin_name(function.func_call.funcname))
+                                       TABLE_FUNCTIONS.key?(builtin_name(function.func_call.funcname))
           end
-        when PgQuery::TypeCast
-          raise ArgumentError unless SAFE_TYPES.include?(builtin_name(node.type_name.names))
         when PgQuery::TypeName
-          raise ArgumentError if node.setof || node.pct_type
-          raise ArgumentError if node.array_bounds.any? && (builtin_name(node.names) != "text" || node.array_bounds.size != 1)
+          raise ArgumentError if node.setof || node.pct_type || !SAFE_TYPES.include?(builtin_name(node.names))
         when PgQuery::A_Expr
           validate_operator!(node.name)
         when PgQuery::SortBy
           validate_operator!(node.use_op)
+        when PgQuery::RangeTableSample
+          raise ArgumentError
         else
-          raise ArgumentError unless SIMPLE_NODES.include?(node.class.name.delete_prefix("PgQuery::"))
+          raise ArgumentError if node.class.name.end_with?("Stmt") && !node.is_a?(PgQuery::RawStmt)
         end
       end
       tables
+    end
+
+    def visible_cte?(name, location, ctes)
+      ctes.any? do |scope, names|
+        next false unless location.take(scope.size) == scope
+
+        section, field, index = location.drop(scope.size)
+        visible = section == :with_clause && field == :ctes ? names.take(index) : names
+        visible.include?(name)
+      end
     end
 
     def builtin_name(nodes)
@@ -326,7 +353,7 @@ module AdminMcp
     end
 
     def validate_operator!(nodes)
-      return if nodes.empty? || (nodes.size == 1 && OPERATORS.include?(nodes.first.string&.sval))
+      return if nodes.empty? || builtin_name(nodes)
 
       raise ArgumentError
     end
