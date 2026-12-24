@@ -605,6 +605,13 @@ The independent suite's first report at `9dd63225a` recorded 119 PASS, 34 FAIL, 
 - The 69 failing inventory rows marked “named in spec/handoff” in the supplied report did not identify a missing field. The comparator reported no comparable fixture field, a dashboard HTTP 500, no route-specific SQL assertion, or a mismatch between a subroute and generic record authorization. R1-02 separately named the actual missing organization field and was handled in 13E. Dashboard-only rows were not changed.
 - The focused live run passed R1-02, R5-01, and J1-05. PostgreSQL and the metrics resource both counted 485 organizations (the old view counted 490, including five soft-deleted organizations). Four sampled inventory rows still fail: R1-62 and R1-66 did not compare the dashboard's rendered amounts; R1-169 and R1-187 require generic private-organization detail from an outsider who can read only the published announcements. The merged suite was not rerun.
 
+### Iteration 13G — Stream revocation and staff invoice detail
+
+- A14-02: an open SSE stream now rechecks its uncached connection and OAuth token every 250 ms between resource polls, and rechecks access during a batch and before emitting another heartbeat or notification. Resource polling stays at two seconds; an invalid connection ends the Rack response body.
+- R1-269: staff user detail includes up to ten recent, readable invoices with ID, amount in cents, and dashboard status. The section follows the dashboard policy and connection event scope, exposes no sponsor details, and is hidden in non-staff detail.
+- R1-287 exercises browser sign-in options, not a user-record field. The one-time WebAuthn challenge belongs to the browser login session. R1-137, R1-237, and R1-238 are classified as dashboard-only in the supplied checklist and were not changed.
+- The focused live run recorded 4 PASS / 6 FAIL / 0 ERROR: A14-02 passed three consecutive times (EOF reads of 112, 16, and 115 ms after the disconnect response), and R1-269 passed for all three staff roles. R1-79, R1-168, R1-202, and R1-212 still failed in dashboard rendering before comparing MCP. R1-250 returned HTTP 429 with the stats endpoint disabled; R1-287 still expects a browser authentication route in MCP. The full merged suite was not rerun.
+
 ## How to Run & Test
 
 From the repository root with the usual HCB local services and dependencies running:

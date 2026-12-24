@@ -122,6 +122,8 @@ RSpec.describe "Admin MCP resource subscriptions", type: :request do
     expect(rpc("resources/subscribe", { uri: })).to include("result" => {})
     stub_const("AdminMcpController::POLL_COUNT", 2)
     allow_any_instance_of(AdminMcpController).to receive(:sleep) do
+      next if member.destroyed?
+
       member.delete
       organization.update_columns(name: "After removal")
     end

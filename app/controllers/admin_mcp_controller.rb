@@ -11,6 +11,7 @@ class AdminMcpController < ActionController::API
   SCOPE = "admin_mcp"
   POLL_INTERVAL = 2
   POLL_COUNT = 15
+  STREAM_AUTH_INTERVAL = 0.25
   LOG_FILTERS = [/\Aarguments\z/].freeze
   RESOURCE_METHODS = %w[resources/list resources/templates/list resources/read resources/subscribe resources/unsubscribe].freeze
 
@@ -86,11 +87,16 @@ class AdminMcpController < ActionController::API
     self.response_body = Enumerator.new do |stream|
       stream << "retry: 1000\n\n"
       POLL_COUNT.times do |index|
-        sleep(POLL_INTERVAL) if index.positive?
+        break if index.positive? && !wait_for_next_poll(base_url)
+
         changes = resource_updates(key, base_url)
         break unless changes
 
-        stream << ": keep-alive\n\n" if changes.empty?
+        if changes.empty?
+          break unless with_stream_context(base_url) { true }
+
+          stream << ": keep-alive\n\n"
+        end
         emitted_all = changes.all? do |uri|
           break false unless with_stream_context(base_url) { |context| AdminMcp::Resources.authorized?(uri, context:) }
 
@@ -102,8 +108,16 @@ class AdminMcpController < ActionController::API
     end
   end
 
+  def wait_for_next_poll(base_url)
+    (POLL_INTERVAL / STREAM_AUTH_INTERVAL).to_i.times do
+      sleep(STREAM_AUTH_INTERVAL)
+      return false unless with_stream_context(base_url) { true }
+    end
+    true
+  end
+
   def resource_updates(session_key, base_url)
-    with_stream_context(base_url) do |context|
+    subscriptions = with_stream_context(base_url) do |context|
       subscriptions = @connection.resource_subscriptions.unexpired.where(session_key:).to_a
       unauthorized = subscriptions.reject { |subscription| AdminMcp::Resources.authorized?(subscription.uri, context:) }
       if unauthorized.any?
@@ -111,7 +125,17 @@ class AdminMcpController < ActionController::API
         next
       end
 
-      subscriptions.filter_map { |subscription| subscription.uri if subscription.changed?(context) }
+      subscriptions
+    end
+    return unless subscriptions
+
+    subscriptions.filter_map do |subscription|
+      changed = with_stream_context(base_url) do |context|
+        AdminMcp::Resources.authorized?(subscription.uri, context:) && subscription.changed?(context)
+      end
+      return nil if changed.nil?
+
+      subscription.uri if changed
     end
   end
 

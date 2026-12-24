@@ -94,13 +94,28 @@ RSpec.describe "Admin MCP OAuth", type: :request do
     expect(response.parsed_body).to include("result" => {})
     connection = AdminMcp::Connection.find_by!(user:, oauth_application: application)
     stub_const("AdminMcpController::POLL_COUNT", 3)
-    expect_any_instance_of(AdminMcpController).to(receive(:sleep) { connection.disconnect! })
+    expect_any_instance_of(AdminMcpController).to(receive(:sleep).with(0.25).once { connection.disconnect! })
 
     get "/admin/mcp", headers: { "Accept" => "text/event-stream", "Authorization" => "Bearer #{oauth.token}" }
     expect(response).to have_http_status(:ok)
     expect(response.body).to eq("retry: 1000\n\n: keep-alive\n\n")
     expect(connection.resource_subscriptions).to be_empty
     expect(oauth.reload).to be_revoked
+  end
+
+  it "ends the stream without a heartbeat when disconnect happens during a snapshot" do
+    oauth = issue_token(scope: "admin_mcp")
+    rpc("/admin/mcp", oauth.token, "resources/subscribe", uri: "hcb://metrics/summary")
+    expect(response.parsed_body).to include("result" => {})
+    connection = AdminMcp::Connection.find_by!(user:, oauth_application: application)
+    allow_any_instance_of(AdminMcp::ResourceSubscription).to receive(:changed?) do
+      connection.disconnect!
+      false
+    end
+
+    get "/admin/mcp", headers: { "Accept" => "text/event-stream", "Authorization" => "Bearer #{oauth.token}" }
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to eq("retry: 1000\n\n")
   end
 
   it "does not accept credentials across resources" do

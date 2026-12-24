@@ -519,7 +519,8 @@ module AdminMcp
       grants = visible_records(user.card_grants.order(id: :desc), context:)
       reports = visible_records(user.reimbursement_reports.order(id: :desc), context:)
       staff_details = context.authz.allowed_to?(:admin_details?, user)
-      hidden = policy_markers(audit_history: staff_details, transfer_limit: staff_details)
+      invoice_details = context.authz.allowed_to?(:admin_details_invoices?, user)
+      hidden = policy_markers(audit_history: staff_details, transfer_limit: staff_details, invoices: invoice_details)
       hidden.merge!(association_markers(context, locked_by: user.locked_by)) if staff_details && user.locked?
       fields = {
         organizations: user.organizer_positions.includes(:event).filter_map do |position|
@@ -542,10 +543,23 @@ module AdminMcp
         fields.merge!(public_id: user.public_id, locked: user.locked?, locked_at: user.locked_at,
                       locked_by: (visible_summary(user.locked_by, context:) if user.locked?))
       end
+      fields[:invoices] = user_invoices(user, context:) if invoice_details
       if context.authz.allowed_to?(:change_admin_settings?, user)
         fields.merge!(running_balance_enabled: user.running_balance_enabled?, phone_number_verification_bypassed: user.phone_number_verification_bypassed?)
       end
       fields
+    end
+
+    def user_invoices(user, context:)
+      invoices = user.invoices.includes(:sponsor).order(created_at: :desc, id: :desc)
+      if context.connection.scoped_records.present?
+        invoices = invoices.where(sponsor_id: Sponsor.where(event_id: context.connection.scoped_records.fetch("event_ids", [])).select(:id))
+      end
+      invoices.limit(10).filter_map do |invoice|
+        if Records.readable?(invoice, context:)
+          { id: invoice.id, amount_cents: invoice.total, status_label: invoice.state_text }
+        end
+      end
     end
 
     def recent_user_activities(user, context:)

@@ -98,6 +98,29 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     result.fetch("structuredContent")
   end
 
+  it "shows a staff user's invoice section without exposing invoices outside the connection scope" do
+    target = create(:user)
+    other = create(:user)
+    event = create(:event)
+    invoice = create(:invoice, creator: target, sponsor: create(:sponsor, event:, skip_stripe_sync: true))
+    create(:invoice, creator: other, sponsor: invoice.sponsor)
+    args = { record_type: "user", id: target.id }
+
+    expected_invoice = { "id" => invoice.id, "amount_cents" => invoice.total, "status_label" => invoice.state_text }
+    expect(run_tool("get_record", **args).fetch("invoices")).to eq([expected_invoice])
+    expect(run_tool("get_record", record_type: "user", id: other.id).fetch("invoices").size).to eq(1)
+    expect(run_tool("get_record", record_type: "user", id: user.id)).to include("invoices" => [])
+    connection.update!(scoped_records: { user_ids: [target.id] })
+    expect(run_tool("get_record", **args)).to include("invoices" => [])
+    connection.update!(scoped_records: { user_ids: [target.id], event_ids: [event.id] })
+    expect(run_tool("get_record", **args).fetch("invoices").pluck("id")).to eq([invoice.id])
+
+    connection.update!(scoped_records: {}, pretend_is_not_admin: true)
+    detail = run_tool("get_record", record_type: "user", id: user.id)
+    expect(detail).not_to have_key("invoices")
+    expect(detail.dig("_hidden_fields", "invoices", "reason")).to eq("not_authorized")
+  end
+
   it "runs reporting under a limited database role and accepts supported literal fields" do
     expect(run_tool("query_sql", sql: "SELECT 1")).to include("rows" => [[1]])
     expect(run_tool("query_sql", sql: "SELECT count(*) FROM events").fetch("rows").sole.sole).to be_a(Integer)
