@@ -1648,6 +1648,50 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     expect(result).not_to have_key("structuredContent")
   end
 
+  it "hides an entire saved batch when any target falls outside the current scope or memberships" do
+    visible, private_event = create_list(:event, 2, is_public: false)
+    membership = create(:organizer_position, user:, event: private_event, role: :manager)
+    create(:organizer_position, user:, event: visible, role: :manager)
+    actions = [visible, private_event].map do |target|
+      { action_name: "update_event_name", target_type: "event", target_id: target.id, parameters: { name: "Reviewed" } }
+    end
+    batch_id = request_actions(actions).fetch("batch_id")
+    lookups = [{ batch_id: }, { idempotency_key: "review" }]
+    assert_hidden = -> do
+      lookups.each do |lookup|
+        tool("get_request_status", **lookup)
+        result = response.parsed_body.fetch("result")
+        expect(JSON.parse(result.fetch("content").sole.fetch("text"))).to eq("error" => "not_found")
+        expect(result).not_to have_key("structuredContent")
+      end
+    end
+
+    connection.update!(scoped_records: { event_ids: [visible.id] })
+    assert_hidden.call
+    connection.update!(scoped_records: {})
+    user.update!(access_level: :user)
+    expect(run_tool("get_request_status", batch_id:).fetch("items").pluck("target_id")).to eq([visible.id, private_event.id])
+    membership.destroy!
+    assert_hidden.call
+  end
+
+  it "does not disclose a private disbursement destination after staff demotion" do
+    source = create(:event, :with_positive_balance, is_public: false)
+    destination = create(:event, is_public: false)
+    create(:organizer_position, user:, event: source, role: :manager)
+    action = {
+      action_name: "create_disbursement", target_type: "event", target_id: source.id,
+      parameters: { destination_event_id: destination.id, amount_cents: 100, name: "Reviewed" },
+    }
+    batch_id = request_actions([action]).fetch("batch_id")
+    expect(run_tool("get_request_status", batch_id:).fetch("items").sole.fetch("summary")).to include(destination.name)
+    user.update!(access_level: :user)
+    tool("get_request_status", batch_id:)
+    result = response.parsed_body.fetch("result")
+    expect(JSON.parse(result.fetch("content").sole.fetch("text"))).to eq("error" => "not_found")
+    expect(result).not_to have_key("structuredContent")
+  end
+
   it "undoes a comment deletion, edit, and creation in reverse order" do
     organization = create(:event)
     add = request_actions([{ action_name: "add_internal_comment", target_type: "event", target_id: organization.id, parameters: { content: "Original" } }], key: "add").fetch("items").sole

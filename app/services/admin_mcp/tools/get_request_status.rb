@@ -23,22 +23,56 @@ module AdminMcp
 
             batch = matches.first || raise(ActiveRecord::RecordNotFound)
           end
-          if context.connection.effective_pretend_not_admin? && !visible_while_pretending?(batch, context:)
-            raise ActiveRecord::RecordNotFound
-          end
+          raise ActiveRecord::RecordNotFound unless visible?(batch, context:)
 
           ActionBatch.payload(batch, context:)
         end
       end
 
-      def self.visible_while_pretending?(batch, context:)
-        return false unless batch.sensitive_data?
+      def self.visible?(batch, context:)
+        if batch.sensitive_data?
+          return batch.items.all? do |item|
+            target = Records.find!(item.parameters.fetch("record_type"), item.target_id)
+            next false unless item.target_type == target.class.name && Records.readable?(target, context:)
 
-        batch.items.all? do |item|
-          target = Records.find!(item.parameters.fetch("record_type"), item.target_id)
-          item.target_type == target.class.name && Records.readable?(target, context:) &&
             item.parameters.fetch("fields").all? { |field| SensitiveFields.visible?(target, field, context:) }
+          end
         end
+
+        return false if context.connection.effective_pretend_not_admin?
+        return context.staff_read? if batch.server_improvement?
+
+        batch.items.all? { |item| action_item_visible?(item, context:) }
+      end
+
+      def self.action_item_visible?(item, context:)
+        references = item.parameters.fetch("step_references", {})
+        target = ActionRegistry.resolve_target(item.action_name, item.target_type, item.target_id) if item.target_id
+        return false if !target && (!context.staff_read? || context.connection.scoped_records.present?)
+
+        parameters = ActionBatch.requested_parameters(item)
+        records = ActionRegistry.related_records(item.action_name, parameters.except(*references.keys))
+        records << target if target
+        if item.result["target_id"] && item.result.values_at("target_type", "target_id") != [item.target_type, item.target_id]
+          records << item.result.fetch("target_type").constantize.find(item.result.fetch("target_id"))
+        end
+        records.all? { |record| action_record_readable?(record, context:) }
+      rescue ArgumentError, KeyError
+        false
+      end
+
+      def self.action_record_readable?(record, context:)
+        subject = ActionRegistry.scope_record(record.is_a?(Comment) ? record.commentable : record)
+        return false unless subject && context.record_in_scope?(subject)
+        return false if record.is_a?(Disbursement) && ![record.source_event, record.event].all? { |event| Records.readable?(event, context:) }
+
+        if subject == record
+          Records.readable?(record, context:)
+        else
+          context.authz.allowed_to?(:show?, record) && Records.readable?(subject, context:)
+        end
+      rescue ActionPolicy::NotFound, ActionPolicy::UnknownRule
+        context.staff_read? && context.connection.scoped_records.blank?
       end
 
     end

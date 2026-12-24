@@ -494,13 +494,26 @@ module AdminMcp
                 when Comment then [scope_record(target.commentable)]
                 else [scope_record(target)]
                 end
-      records << disbursement_for(target, parameters).event if action_name == "create_disbursement"
-      records << Event.find(parameters["parent_id"]) if action_name == "update_event_settings" && parameters["parent_id"]
-      records << Event.find(parameters.fetch("event_id")) if action_name == "assign_canonical_transaction"
-      records.concat(bulk_mapping_records(parameters)) if action_name == "bulk_map_canonical_transactions"
-      records << WiseTransfer.find(parameters.fetch("wise_transfer_id")) if action_name == "link_wise_to_canonical_transaction"
-      records << expense_destination(parameters) if action_name == "move_reimbursement_expense"
+      if action_name == "create_disbursement"
+        records << disbursement_for(target, parameters).event
+      else
+        records.concat(related_records(action_name, parameters))
+      end
       raise Authz::Forbidden if records.empty? || records.any? { |record| !record || !context.record_in_scope?(record) }
+    end
+
+    def related_records(action_name, parameters)
+      case action_name
+      when "create_disbursement"
+        id = parameters["destination_event_id"] || parameters["event_id"]
+        id ? [Event.find(id)] : []
+      when "update_event_settings" then parameters["parent_id"] ? [Event.find(parameters["parent_id"])] : []
+      when "assign_canonical_transaction" then [Event.find(parameters.fetch("event_id"))]
+      when "bulk_map_canonical_transactions" then bulk_mapping_records(parameters)
+      when "link_wise_to_canonical_transaction" then [WiseTransfer.find(parameters.fetch("wise_transfer_id"))]
+      when "move_reimbursement_expense" then [expense_destination(parameters)]
+      else []
+      end
     end
 
     def scope_record(target)

@@ -566,6 +566,12 @@ The independent suite's first report at `9dd63225a` recorded 119 PASS, 34 FAIL, 
 - W1-04 and L1-02–28: every tool catalog entry has schema and annotations; authenticated resource and transport operations produce scoped usage observations; protocol error latency is measured; malformed requests are no longer treated as accepted notifications.
 - Full `run_suite.py` against local Rails, from an unchanged out-of-tree snapshot of the shared suite: **151 PASS, 3 FAIL, 83 ERROR, 765 MANUAL**. Every targeted check passed, including L1-01–28. Remaining failures: R3-02 (the suite reports a private target still identifiable in prior status after demotion; outside this fix set), plus the known R6-03 and R7-15 mismatches. R5-02 passed in this run.
 
+### Iteration 13B — Reauthorize saved request status
+
+- R3-02: ownership alone no longer grants access to saved status. `get_request_status` checks the current effective user, dashboard policies and connection scopes for the batch's targets, including linked records used in summaries and execution results. If a target is no longer readable, the whole batch returns `not_found` rather than leaking metadata from otherwise readable steps. Sensitive requests still require the current field-level permissions.
+- Request specs cover scope narrowing, demotion with access preserved by membership, membership removal, and a private disbursement destination.
+- Full local `run_suite.py` from a fresh out-of-tree snapshot: **153 PASS, 1 FAIL, 83 ERROR, 765 MANUAL**. R3-02, R5-02 and R7-15 passed. R6-03 remained the only failure: the same owner's unscoped, authorized sibling connection can still read status under the existing cross-connection policy. The snapshot included the updated module-aware runner, but no `checks_*.py` files were available. No shared suite files were modified.
+
 ## How to Run & Test
 
 From the repository root with the usual HCB local services and dependencies running:
