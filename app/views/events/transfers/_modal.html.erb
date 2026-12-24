@@ -1,0 +1,11 @@
+<%# locals: () %>
+
+<%= modal id: "send_transfer" do %>
+  <%= turbo_frame_tag :transfer_form do %>
+    <%= modal_header "Transfer money" %>
+
+    <%= render partial: "events/unauthorized_callout", locals: { action: "transfer money" } unless allowed_to?(:create_transfer?, @event) %>
+
+    <%= render "events/transfers/form" %>
+  <% end %>
+<% end %>

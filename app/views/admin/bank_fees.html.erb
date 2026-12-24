@@ -1,8 +1,12 @@
 <% title "HCB Fees" %>
 
-<%= form_with local: true, url: bank_fees_admin_index_path, method: :get do |form| %>
-  <%= form.collection_select(:event_id, Event.reorder(Event::CUSTOM_SORT), :id, :admin_dropdown_description, { selected: @event_id, include_blank: "Select An Event" }, { width: 250, style: "max-width: 250px" } ) %>
-  <%= form.submit "Search", class: "ml1" %>
+<%= form_with local: true, class: "card overflow-visible", url: bank_fees_admin_index_path, method: :get do |form| %>
+  <div class="flex flex-col sm:flex-row items-center gap-2">
+    <%= combobox_tag :event_id, event_search_admin_index_path, placeholder: "Event", class: "!max-w-full !min-w-full sm:!min-w-72", selected: @event %>
+  </div>
+  <div class="flex items-center mt-2">
+    <%= form.submit "Search", class: "ml-auto" %>
+  </div>
 <% end %>
 
 <div class="flex items-center mb2 flex-col sm:flex-row">
@@ -22,7 +26,7 @@
       <th>HCB Code</th>
       <th>Memo</th>
       <th>Amount</th>
-      <th>Event</th>
+      <th class="text-right">Event</th>
       <th>Actions</th>
     </tr>
   </thead>
@@ -36,7 +40,7 @@
         <td><%= bank_fee.hcb_code %></td>
         <td></td>
         <td><%= bank_fee.amount %></td>
-        <td><%= bank_fee.event_id %></td>
+        <td class="text-right"><%= bank_fee.event_id %></td>
         <td>
         </td>
       </tr>

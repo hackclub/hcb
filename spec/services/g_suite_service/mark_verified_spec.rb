@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe GSuiteService::MarkVerified, type: :model do
-  let(:g_suite) { create(:g_suite, aasm_state: :verifying) }
+  let_it_be(:g_suite) { create(:g_suite, aasm_state: :verifying) }
 
   let(:service) { GSuiteService::MarkVerified.new(g_suite_id: g_suite.id) }
 
@@ -29,7 +29,7 @@ RSpec.describe GSuiteService::MarkVerified, type: :model do
     end
 
     context "when created by exists" do
-      let(:user) { create(:user) }
+      let_it_be(:user) { create(:user) }
 
       before do
         g_suite.created_by = user
@@ -41,7 +41,7 @@ RSpec.describe GSuiteService::MarkVerified, type: :model do
 
         mail = ActionMailer::Base.deliveries.last
 
-        expect(mail.to).to eql(g_suite.event.organizer_positions.where(role: :manager).includes(:user).map(&:user).map(&:email))
+        expect(mail.to).to match_array(g_suite.event.organizer_positions.where(role: :manager).includes(:user).map(&:user).map(&:email))
         expect(mail.subject).to include(g_suite.domain)
       end
     end
@@ -63,7 +63,7 @@ RSpec.describe GSuiteService::MarkVerified, type: :model do
     end
 
     context "when created by exists" do
-      let(:user) { create(:user) }
+      let_it_be(:user) { create(:user) }
 
       before do
         g_suite.created_by = user

@@ -1,20 +1,21 @@
 <% if stripe_cards.blank? %>
-  <%= blankslate "You don't have any #{status} cards yet." %>
+  <%= blankslate "You don't have any #{status} cards yet" %>
 <% else %>
   <article class="table-container">
-    <table>
+    <table class="stripe-cards-table">
       <thead>
       <tr>
         <th>Cardholder</th>
         <th>Number</th>
         <th>Type</th>
         <th>Status</th>
-        <th>Issued on</th>
+        <th class="text-right">Issued on</th>
       </tr>
       </thead>
       <tbody>
+      <% linkable = allowed_to?(:open_card_page?, @event) && !@event.demo_mode %>
       <% stripe_cards.each do |c| %>
-        <tr class="clickable">
+        <tr class="<%= "clickable" if linkable %>">
           <%# Cardholder %>
           <td>
             <%= c.user.name || c.stripe_name || c.user.full_name %>
@@ -22,8 +23,8 @@
 
           <%# Card number %>
           <td class="fs-mask">
-            <%= c.hidden_card_number_with_last_four if organizer_signed_in? %>
-            <%= c.hidden_card_number unless organizer_signed_in? %>
+            <%= c.hidden_card_number_with_last_four if allowed_to?(:view_card_number?, @event) %>
+            <%= c.hidden_card_number unless allowed_to?(:view_card_number?, @event) %>
           </td>
 
           <%# Type %>
@@ -37,26 +38,11 @@
           </td>
 
           <%# Date issued %>
-          <td>
+          <td class="text-right">
             <%= format_date c.created_at %>
-            <%= link_to "", stripe_card_path(c), class: "stretched-link", data: @show_card_popovers && { behavior: "modal_trigger", modal: "card_popover_#{c.id}" } if organizer_signed_in? && !@event.demo_mode %>
+            <%= link_to "", stripe_card_path(c), class: "stretched-link", data: stripe_card_popover_data(c) if linkable %>
           </td>
         </tr>
-
-        <% if @show_card_popovers %>
-          <% popover_title = c.initially_activated ? "Card #{c.last_four}" : "Inactive card" %>
-          <section
-            class='modal modal--scroll modal--popover modal--popover--sm bg-snow'
-            data-behavior='modal' role='dialog' id='card_popover_<%= c.id %>'
-            data-state-url='<%= url_for(c) %>'
-            data-state-title='<%= popover_title %>'>
-
-            <%= modal_header(popover_title, external_link: url_for(c)) %>
-            <%= turbo_frame_tag "stripe_card_#{c.public_id}", src: c.popover_path, loading: :lazy do %>
-              <%= render partial: "application/loading_container" %>
-            <% end %>
-          </section>
-        <% end %>
 
       <% end %>
       </tbody>

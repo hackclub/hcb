@@ -1,21 +1,9 @@
 # frozen_string_literal: true
 
-module Column
-  class AccountNumberPolicy < ApplicationPolicy
-    def create?
-      admin_or_manager?
-    end
-
-    def update?
-      user&.admin?
-    end
-
-    private
-
-    def admin_or_manager?
-      user&.admin? || OrganizerPosition.find_by(user:, event: record.event)&.manager?
-    end
-
-  end
+class Column::AccountNumberPolicy < ApplicationPolicy
+  # Auditors don't usually create, but account numbers are created on demand
+  # during page load.
+  def create? = (staff?(:read) || manager?) && record.event.plan.account_number_enabled? && !record.event.demo_mode?
+  def update? = staff?(:write)
 
 end

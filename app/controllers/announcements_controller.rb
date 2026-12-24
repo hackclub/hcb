@@ -11,7 +11,7 @@ class AnnouncementsController < ApplicationController
     @event = Event.friendly.find(params[:event_id])
     @announcement = Announcement.build(content: {}, title: "", author: current_user, event: @event)
 
-    authorize @announcement
+    authorize! @announcement
 
     @show_announcement_explanation = Announcement.where(author: current_user).where.not(published_at: nil).empty?
 
@@ -22,7 +22,7 @@ class AnnouncementsController < ApplicationController
     json_content = params[:announcement][:json_content]
     @event = Event.friendly.find(params[:announcement][:event_id])
 
-    @announcement = authorize Announcement.build(announcement_params.merge(author: current_user, event: @event, content: json_content ))
+    @announcement = authorize! Announcement.build(announcement_params.merge(author: current_user, event: @event, content: json_content ))
 
     @announcement.save!
 
@@ -30,22 +30,22 @@ class AnnouncementsController < ApplicationController
       @announcement.mark_published!
     end
 
-    flash[:success] = "Announcement successfully #{params[:announcement][:draft] == "true" ? "drafted" : "published"}!"
+    flash[:success] = "Announcement #{params[:announcement][:draft] == "true" ? "drafted" : "published"}!"
     confetti! if @announcement.published?
     redirect_to announcement_path(@announcement)
   rescue => e
     flash[:error] = "Something went wrong. #{e.message}"
     Rails.error.report(e)
-    authorize @event, :announcement_overview?
+    authorize! @event, to: :announcement_overview?
     redirect_to event_announcement_overview_path(@event)
   end
 
   def show
-    authorize @announcement
+    authorize! @announcement
   end
 
   def edit
-    authorize @announcement
+    authorize! @announcement
 
     @announcement.content = ProsemirrorService::Renderer.set_html(@announcement.content, source_event: @announcement.event)
 
@@ -53,7 +53,7 @@ class AnnouncementsController < ApplicationController
   end
 
   def update
-    authorize @announcement
+    authorize! @announcement
 
     content_hash = JSON.parse(params[:announcement][:json_content])
     @announcement.transaction do
@@ -73,13 +73,19 @@ class AnnouncementsController < ApplicationController
     end
 
     if params[:announcement][:autosave] != "true"
-      flash[:success] = "Updated announcement"
+      if params[:announcement][:draft] == "true"
+        flash[:success] = "Drafted announcement"
+      elsif params[:announcement][:draft] == "false"
+        flash[:success] = "Published announcement"
+      else
+        flash[:success] = "Updated announcement"
+      end
       redirect_to announcement_path(@announcement)
     end
   end
 
   def destroy
-    authorize @announcement
+    authorize! @announcement
 
     @announcement.destroy!
 
@@ -89,7 +95,7 @@ class AnnouncementsController < ApplicationController
   end
 
   def publish
-    authorize @announcement
+    authorize! @announcement
 
     if @announcement.mark_published!
       flash[:success] = "Published announcement"

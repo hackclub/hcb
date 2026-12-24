@@ -4,23 +4,29 @@ class ApplicationController < ActionController::Base
   # set Current.session - this should come first as
   # a large portion of the code below this depends on this
   before_action do
-    Current.session = begin
-      # Find a valid session (not expired) using the session token
-      session_token = cookies.encrypted[:session_token]
-      session_token.present? ? User::Session.not_expired.find_by(session_token:) : nil
-    end
+    Current.session = find_current_session
   end
 
-  include Pundit::Authorization
+  # Rails falls back to every registered template format when the requested
+  # extension is unknown, so `/feed.atom~` (or `/anything.html~`) renders the
+  # real page with a 200 and scanners report it as a leftover backup file.
+  # Treat an unrecognised extension as a missing page. Limited to GET/HEAD:
+  # a few non-GET routes (e.g. donation tier deletes) abuse the format slot
+  # for an ID.
+  before_action :reject_unknown_format, if: -> { request.get? || request.head? }
+
+  include Authorization
   include SessionsHelper
   include ToursHelper
   include PublicActivity::StoreController
   include SetGovernanceRequestContext
   include ThemeDetection
 
-  protect_from_forgery
+  # Policies see the signed-in User::Session as user_session (`session` is
+  # Rails's cookie session). v4 controllers have none to pass.
+  authorize :user_session, through: :current_session
 
-  before_action :attach_error_reference
+  protect_from_forgery
 
   # Ensure users are signed in. Create one-off exceptions to this on routes
   # that you want to be unauthenticated with skip_before_action.
@@ -28,12 +34,17 @@ class ApplicationController < ActionController::Base
 
   # Track papertrail edits to specific users
   before_action :set_paper_trail_whodunnit
+  # PaperTrail registers this callback before `Current.session` is set above;
+  # re-registering moves it here so `info_for_paper_trail` can read the session.
+  before_action :set_paper_trail_controller_info
 
   # Redirect users to the onboarding page if they haven't completed it yet
   before_action :redirect_to_onboarding
 
   # update the current session's last_seen_at
   before_action { Current.session&.update_session_timestamps }
+
+  before_action :attach_appsignal_tags
 
   before_action do
     # Disallow indexing and following
@@ -48,7 +59,8 @@ class ApplicationController < ActionController::Base
 
   # Enable Rack::MiniProfiler for auditors
   before_action do
-    if current_user&.auditor?
+    # Not allowed_to?, which would keep this user for the rest of a request that signs someone in.
+    if Authz.for(current_user).allowed_to?(:use_mini_profiler?, :staff)
       Rack::MiniProfiler.authorize_request
     end
   end
@@ -59,14 +71,20 @@ class ApplicationController < ActionController::Base
     end
   end
 
-  # Force usage of Pundit on actions
+  # Every action must check a policy or skip_verify_authorized!.
   after_action :verify_authorized, unless: -> { controller_path.starts_with?("doorkeeper/") || controller_path.starts_with?("audits1984/") }
 
-  rescue_from Pundit::NotAuthorizedError, with: :user_not_authorized
+  rescue_from Authz::NotAuthorized, with: :user_not_authorized
 
   rescue_from ActionView::MissingTemplate, with: :not_found
 
-  rescue_from Rack::Timeout::RequestTimeoutException do
+  rescue_from Rack::Timeout::RequestTimeoutException do |exception|
+    # Rack::Timeout raises wherever the request happens to be, which can be
+    # after a response has already been rendered or after another `respond_to`
+    # has negotiated a format. Calling `respond_to` again in that case raises
+    # `ActionController::RespondToMismatchError`, masking the actual timeout.
+    raise exception if performed? || response.media_type.present?
+
     respond_to do |format|
       format.html { render "errors/timeout" }
       format.all { render plain: "This request timed out, sorry." }
@@ -98,13 +116,24 @@ class ApplicationController < ActionController::Base
       raise
     else
       Rails.error.report(exception)
-      redirect_to root_url
+      redirect_to root_path
     end
   end
 
-  def find_current_auditor
-    current_user if auditor_signed_in?
+  def render_pdf(filename, template: "#{controller_path}/#{action_name}", fit_to_one_page: false)
+    html = render_to_string(template:, formats: :pdf, layout: false)
+    send_data CloudflareBrowserRun.pdf(html, fit_to_one_page:), filename: "#{filename}.pdf", type: :pdf, disposition: :inline
   end
+
+  # Called by the audits1984 engine (mounted at /console) to authenticate auditors.
+  def find_current_auditor
+    current_user if allowed_to?(:audit_console_sessions?, :staff)
+  end
+
+  def safe_per(default, max: 200)
+    (params[:per] || default).to_i.clamp(1, max)
+  end
+  helper_method :safe_per
 
   private
 
@@ -123,14 +152,33 @@ class ApplicationController < ActionController::Base
     end
   end
 
+  def info_for_paper_trail
+    {
+      impersonated_by_id: current_session&.impersonated_by_id,
+      user_session_id: current_session&.id
+    }
+  end
+
   def not_found
     raise ActionController::RoutingError.new("Not Found")
   end
 
-  def set_streaming_headers
+  def reject_unknown_format
+    not_found if params[:format].present? && Mime[params[:format]].nil?
+  end
+
+  # Streams `body` (a String or an Enumerator yielding chunks) to the client as
+  # a file. Unlike `send_data`, the body is not buffered, so large exports
+  # start downloading right away.
+  def stream_file(body, filename:, type:, disposition: "attachment")
+    headers["Content-Type"] = type
+    headers["Content-Disposition"] = ActionDispatch::Http::ContentDisposition.format(disposition:, filename:)
     headers["X-Accel-Buffering"] = "no"
     headers["Cache-Control"] ||= "no-cache"
     headers.delete("Content-Length")
+
+    response.status = 200
+    self.response_body = body
   end
 
   def confetti!(emojis: nil)
@@ -138,9 +186,19 @@ class ApplicationController < ActionController::Base
     flash[:confetti_emojis] = emojis.join(",") if emojis
   end
 
-  def attach_error_reference
+  def attach_appsignal_tags
+    return unless defined?(Appsignal) && Appsignal.active?
+
     error_reference = ErrorReference.from_request_id(request.uuid)
-    Appsignal.add_tags(error_reference:) if defined?(Appsignal) && Appsignal.active?
+    user_id = current_user(allow_unverified: true)&.id
+    session_id = Current.session&.id
+    ip_address = request.remote_ip
+    user_agent = request.user_agent
+    referrer = request.parameter_filter.filter_param("referrer", request.referrer)
+    unverified_user = Current.session&.unverified?
+
+    Appsignal.add_tags(error_reference:, user_id:, session_id:, ip_address:, user_agent:, referrer:, unverified_user:)
+    Appsignal.tag_request(user_id:, session_id:, ip_address:, user_agent:, referrer:, unverified_user:)
   end
 
 end

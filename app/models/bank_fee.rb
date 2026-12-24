@@ -5,7 +5,7 @@
 # Table name: bank_fees
 #
 #  id             :bigint           not null, primary key
-#  aasm_state     :string
+#  aasm_state     :string           not null
 #  amount_cents   :integer
 #  hcb_code       :string
 #  created_at     :datetime         not null
@@ -27,10 +27,15 @@ class BankFee < ApplicationRecord
 
   include AASM
   include HasBookTransfer
+  include HasHcbCode
+
+  include Hashid::Rails
+  hashid_config salt: ""
 
   include PublicIdentifiable
   set_public_id_prefix :bfe
 
+  has_one :ledger_item, class_name: "Ledger::Item", as: :linked_object
   belongs_to :event
   belongs_to :fee_revenue, optional: true
 
@@ -75,10 +80,6 @@ class BankFee < ApplicationRecord
 
   def canonical_pending_transaction
     canonical_pending_transactions.first
-  end
-
-  def canonical_transactions
-    @canonical_transactions ||= CanonicalTransaction.where(hcb_code:)
   end
 
   def canonical_pending_transactions

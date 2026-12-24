@@ -5,7 +5,7 @@
 # Table name: event_plans
 #
 #  id          :bigint           not null, primary key
-#  aasm_state  :string
+#  aasm_state  :string           not null
 #  inactive_at :datetime
 #  type        :string
 #  created_at  :datetime         not null
@@ -14,7 +14,8 @@
 #
 # Indexes
 #
-#  index_event_plans_on_event_id  (event_id)
+#  index_event_plans_on_event_id    (event_id)
+#  index_event_plans_on_updated_at  (updated_at)
 #
 # Foreign Keys
 #
@@ -22,7 +23,7 @@
 #
 class Event
   class Plan
-    class ScGoogleGrant < Standard
+    class ScGoogleGrant < SpendOnly
       def label
         "South Carolina Google Grant"
       end

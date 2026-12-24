@@ -1,10 +1,13 @@
 # frozen_string_literal: true
 
 class BankAccountsController < ApplicationController
+  include Admin::SidebarShell
+
+  admin_sidebar_shell only: :new
   before_action :set_link_vars, only: [:new, :reauthenticate]
 
   def new
-    authorize BankAccount
+    authorize! BankAccount
   end
 
   def create
@@ -27,7 +30,7 @@ class BankAccountsController < ApplicationController
     @account.plaid_account_id = account_id
     @account.name = account_name
 
-    authorize @account
+    authorize! @account
 
     if @account.save
       redirect_to @account
@@ -38,29 +41,29 @@ class BankAccountsController < ApplicationController
 
   def update
     @bank_account = BankAccount.find(params[:id])
-    authorize @bank_account
+    authorize! @bank_account
 
     if @bank_account.update(bank_account_update_params)
       redirect_back_or_to bank_accounts_admin_index_path
     else
-      render :show, status: :unprocessable_entity
+      render :show, status: :unprocessable_content
     end
   end
 
   def index
-    authorize BankAccount
+    authorize! BankAccount
     redirect_to bank_accounts_admin_index_path
   end
 
   def show
     @account = BankAccount.find(params[:id])
-    authorize @account
+    authorize! @account
     @transactions = @account.transactions.includes(:event)
   end
 
   def reauthenticate
     @account = BankAccount.find(params[:bank_account_id])
-    authorize @account
+    authorize! @account
 
     request = ::Plaid::LinkTokenCreateRequest.new(
       user: { client_user_id: "1" },

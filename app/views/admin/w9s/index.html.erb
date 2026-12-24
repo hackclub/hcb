@@ -1,7 +1,10 @@
 <% title "W9s" %>
 
-<%= form_with method: :get do |form| %>
-  <%= form.text_field :q, value: @q, placeholder: "Search", class: "w-100" %>
+<%= form_with method: :get, class: "card" do |form| %>
+  <div class="flex items-center gap-2">
+    <%= render "events/filters/search", form: %>
+    <%= form.submit "Search", class: "ml-auto" %>
+  </div>
 <% end %>
 
 <div class="flex items-center mb2 flex-col sm:flex-row">
@@ -18,16 +21,16 @@
       <th>Name</th>
       <th>URL</th>
       <th>Uploaded by</th>
-      <th>Signed at</th>
+      <th class="text-right">Signed at</th>
     </tr>
   </thead>
-  <tbody>
+  <tbody class="fs-exclude">
     <% @w9s.each do |w9| %>
       <tr>
         <td><%= link_to w9.user.name, edit_user_path(w9.user) %> (<%= w9.user.email %>)</td>
         <td><%= ugc_link_to w9.url, w9.url %></td>
         <td><%= w9.uploaded_by.name %></td>
-        <td><%= format_date w9.signed_at %></td>
+        <td class="text-right"><%= format_date w9.signed_at %></td>
       </tr>
     <% end %>
   </tbody>

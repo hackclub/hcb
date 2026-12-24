@@ -13,9 +13,9 @@ RSpec.describe DisbursementService::Hourly do
 
   describe "#run" do
     context "with no in_transit disbursements" do
-      let!(:reviewing_disbursement) { create(:disbursement) }
-      let!(:pending_disbursement) { create(:disbursement, :pending) }
-      let!(:deposited_disbursement) { create(:disbursement, :deposited) }
+      let_it_be(:reviewing_disbursement) { create(:disbursement) }
+      let_it_be(:pending_disbursement) { create(:disbursement, :pending) }
+      let_it_be(:deposited_disbursement) { create(:disbursement, :deposited) }
 
       it "does nothing" do
         described_class.new.run
@@ -27,7 +27,7 @@ RSpec.describe DisbursementService::Hourly do
     end
 
     context "with in_transit disbursement with 0 canonical transactions" do
-      let!(:disbursement) { create(:disbursement, :in_transit) }
+      let_it_be(:disbursement) { create(:disbursement, :in_transit) }
 
       it "keeps the disbursement in_transit" do
         described_class.new.run
@@ -37,10 +37,10 @@ RSpec.describe DisbursementService::Hourly do
     end
 
     context "with in_transit disbursement with 1 canonical transaction" do
-      let!(:disbursement) { create(:disbursement, :in_transit) }
+      let_it_be(:disbursement) { create(:disbursement, :in_transit) }
 
       before do
-        create_ct_with_hcb_code(hcb_code: disbursement.hcb_code, amount_cents: -disbursement.amount)
+        create_ct_with_hcb_code(hcb_code: disbursement.outgoing_hcb_code, amount_cents: -disbursement.amount)
         # Clear memoization on the disbursement
         disbursement.instance_variable_set(:@canonical_transactions, nil)
       end
@@ -53,11 +53,11 @@ RSpec.describe DisbursementService::Hourly do
     end
 
     context "with in_transit disbursement with 2 canonical transactions" do
-      let!(:disbursement) { create(:disbursement, :in_transit) }
+      let_it_be(:disbursement) { create(:disbursement, :in_transit) }
 
       before do
-        create_ct_with_hcb_code(hcb_code: disbursement.hcb_code, amount_cents: -disbursement.amount)
-        create_ct_with_hcb_code(hcb_code: disbursement.hcb_code, amount_cents: disbursement.amount)
+        create_ct_with_hcb_code(hcb_code: disbursement.outgoing_hcb_code, amount_cents: -disbursement.amount)
+        create_ct_with_hcb_code(hcb_code: disbursement.outgoing_hcb_code, amount_cents: disbursement.amount)
         # Clear memoization on the disbursement
         disbursement.instance_variable_set(:@canonical_transactions, nil)
       end
@@ -70,12 +70,12 @@ RSpec.describe DisbursementService::Hourly do
     end
 
     context "with in_transit disbursement with more than 2 canonical transactions" do
-      let!(:disbursement) { create(:disbursement, :in_transit) }
+      let_it_be(:disbursement) { create(:disbursement, :in_transit) }
 
       before do
-        create_ct_with_hcb_code(hcb_code: disbursement.hcb_code, amount_cents: -disbursement.amount)
-        create_ct_with_hcb_code(hcb_code: disbursement.hcb_code, amount_cents: disbursement.amount)
-        create_ct_with_hcb_code(hcb_code: disbursement.hcb_code, amount_cents: 100)
+        create_ct_with_hcb_code(hcb_code: disbursement.outgoing_hcb_code, amount_cents: -disbursement.amount)
+        create_ct_with_hcb_code(hcb_code: disbursement.outgoing_hcb_code, amount_cents: disbursement.amount)
+        create_ct_with_hcb_code(hcb_code: disbursement.outgoing_hcb_code, amount_cents: 100)
         # Clear memoization on the disbursement
         disbursement.instance_variable_set(:@canonical_transactions, nil)
       end
@@ -96,17 +96,17 @@ RSpec.describe DisbursementService::Hourly do
     end
 
     context "with multiple in_transit disbursements" do
-      let!(:disbursement1) { create(:disbursement, :in_transit) }
-      let!(:disbursement2) { create(:disbursement, :in_transit) }
-      let!(:disbursement3) { create(:disbursement, :in_transit) }
+      let_it_be(:disbursement1) { create(:disbursement, :in_transit) }
+      let_it_be(:disbursement2) { create(:disbursement, :in_transit) }
+      let_it_be(:disbursement3) { create(:disbursement, :in_transit) }
 
       before do
         # disbursement1: 2 CTs - should be deposited
-        create_ct_with_hcb_code(hcb_code: disbursement1.hcb_code, amount_cents: -disbursement1.amount)
-        create_ct_with_hcb_code(hcb_code: disbursement1.hcb_code, amount_cents: disbursement1.amount)
+        create_ct_with_hcb_code(hcb_code: disbursement1.outgoing_hcb_code, amount_cents: -disbursement1.amount)
+        create_ct_with_hcb_code(hcb_code: disbursement1.outgoing_hcb_code, amount_cents: disbursement1.amount)
 
         # disbursement2: 1 CT - should stay in_transit
-        create_ct_with_hcb_code(hcb_code: disbursement2.hcb_code, amount_cents: -disbursement2.amount)
+        create_ct_with_hcb_code(hcb_code: disbursement2.outgoing_hcb_code, amount_cents: -disbursement2.amount)
 
         # disbursement3: 0 CTs - should stay in_transit
       end

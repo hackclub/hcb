@@ -35,7 +35,7 @@ class CanonicalTransactionGrouped
     @amount ||=
       begin
         # If this CanonicalTransactionGrouped is a CT, get it's pending
-        # transactions and sum their their fronted amount. This allows the total
+        # transactions and sum their fronted amount. This allows the total
         # amount of an invoice/donation to show when only the payout has arrived.
 
         # Having no pt means it is a ct (the sql query below makes it mutually exclusive)
@@ -44,12 +44,12 @@ class CanonicalTransactionGrouped
           # `canonical_pending_transactions` method in this class will be empty
           # if this CanonicalTransactionGrouped represents a CanonicalTransaction
           pts = local_hcb_code.canonical_pending_transactions.select { |pt| pt.fronted? && pt.event == event && pt.subledger == subledger }
-          return Money.new(amount_cents + pts.sum(&:fronted_amount), "USD")
+          Money.new(amount_cents + pts.sum(&:fronted_amount), "USD")
+        else
+          # Otherwise, this transaction is just a PT, and the `amount_cents`
+          # should already reflect the full amount
+          Money.new(amount_cents, "USD")
         end
-
-        # Otherwise, this transaction is just a PT, and the `amount_cents`
-        # should already reflect the full amount
-        Money.new(amount_cents, "USD")
       end
   end
 
@@ -73,10 +73,6 @@ class CanonicalTransactionGrouped
 
   def canonical_transactions
     @canonical_transactions ||= CanonicalTransaction.where(id: canonical_transaction_ids).order("date desc, id desc")
-  end
-
-  def fee_reimbursed?
-    ct&.fee_reimbursement&.completed?
   end
 
   def local_hcb_code
@@ -130,7 +126,7 @@ class CanonicalTransactionGrouped
   end
 
   def disbursement
-    Rails.error.unexpected "CanonicalTransactionGrouped#disbursement accessed"
+    Rails.application.deprecators[:hcb].warn "CanonicalTransactionGrouped#disbursement accessed"
     Disbursement.find(hcb_i2)
   end
 

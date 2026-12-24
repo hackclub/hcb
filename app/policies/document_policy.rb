@@ -1,53 +1,32 @@
 # frozen_string_literal: true
 
 class DocumentPolicy < ApplicationPolicy
-  def common_index?
-    user.auditor?
-  end
+  # index?, fiscal_sponsorship_letter? and verification_letter? are asked
+  # about the org; common_index? about the class, and create? too from the
+  # upload buttons; the rest about a document.
+  def common_index? = staff?(:read)
+  def index? = staff?(:read) || reader?(record)
+  def create? = staff?(:write)
+  def show? = staff?(:read)
+  # The page's download, edit, archive and destroy buttons. The page also
+  # shows them to whoever uploaded the document.
+  alias_rule :view_actions?, to: :auditor?
+  # A common document's page, rather than its download.
+  alias_rule :open_common_document_page?, to: :admin?
+  def update? = staff?(:write)
+  def destroy? = staff?(:write)
 
-  def index?
-    # `record` in this context is an Event
-    user.auditor? || OrganizerPosition.role_at_least?(user, record, :reader)
-  end
+  # Signed-out visitors can't, even for a common document. Ask common?, not
+  # event.nil?: event is also nil when the document's org has been deleted.
+  def download? = user.present? && (staff?(:read) || record.common? || reader?)
 
-  def new?
-    user.admin?
-  end
+  def fiscal_sponsorship_letter? = letter?
+  # The letter prints the org's full account and routing numbers.
+  def verification_letter? = letter? && record.account_number.present? && allowed_to?(:account_number?, record, with: EventPolicy)
+  def toggle_archive? = staff?(:write)
 
-  def create?
-    user.admin?
-  end
+  private
 
-  def show?
-    user.auditor?
-  end
-
-  def edit?
-    user.admin?
-  end
-
-  def update?
-    user.admin?
-  end
-
-  def destroy?
-    user.admin?
-  end
-
-  def download?
-    user.auditor? || record.event.nil? || record.event.users.include?(user)
-  end
-
-  def fiscal_sponsorship_letter?
-    !(record&.unapproved? || record&.pending?) && !record.demo_mode? && (record.users.include?(user) || user.auditor?)
-  end
-
-  def verification_letter?
-    !(record&.unapproved? || record&.pending?) && !record.demo_mode? && (record.users.include?(user) || user.auditor?) && record.account_number.present?
-  end
-
-  def toggle_archive?
-    user.admin?
-  end
+  def letter? = !(record&.unapproved? || record&.pending?) && !record.demo_mode? && (reader?(record) || staff?(:read))
 
 end

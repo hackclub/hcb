@@ -4,7 +4,6 @@ class HcbCodeMailbox < ApplicationMailbox
   # mail --> Mail object, this actual email
   # inbound_email => ActionMailbox::InboundEmail record --> the active storage record
 
-  include Pundit::Authorization
   include HasAttachments
 
   before_processing :set_commands
@@ -20,7 +19,7 @@ class HcbCodeMailbox < ApplicationMailbox
 
     if @attachments&.any? && (@commands.empty? || mail.attachments.any?)
       result = ::ReceiptService::Create.new(
-        receiptable: @hcb_code,
+        receiptable: @hcb_code.ledger_item,
         uploader: @user,
         attachments: @attachments,
         upload_method: "email_hcb_code"
@@ -46,8 +45,7 @@ class HcbCodeMailbox < ApplicationMailbox
   private
 
   def set_commands
-    content = text || html && Loofah.html5_fragment(html).to_text || body
-    @commands = content&.lines&.select { |line| line.strip.start_with?("@") }&.map { |cmd|
+    @commands = plain_text&.lines&.select { |line| line.strip.start_with?("@") }&.map { |cmd|
       {
         "command"  => cmd.strip.split(" ")[0],
         "argument" => cmd.sub(cmd.strip.split(" ")[0], "").strip
@@ -61,18 +59,23 @@ class HcbCodeMailbox < ApplicationMailbox
     when "@rename"
       return unless command["argument"]
 
-      @hcb_code.canonical_transactions.each { |ct| ct.update!(custom_memo: command["argument"]) }
-      @hcb_code.canonical_pending_transactions.each { |cpt| cpt.update!(custom_memo: command["argument"]) }
+      @hcb_code.update_custom_memo!(command["argument"])
       @renamed_to = command["argument"]
     when "@tag"
       return unless command["argument"]
 
       event = @hcb_code.event
-      tag = event.tags.search_label(command["argument"]).first
+      # unscope(:order): the association sorts by hand-set position, which
+      # would otherwise outrank the search match.
+      tag = event.tags.unscope(:order).search_label(command["argument"]).first
       return unless tag
 
+      # Tags live on the ledger item; skip silently if this code has none.
+      ledger_item = @hcb_code.ledger_item
+      return unless ledger_item
+
       suppress(ActiveRecord::RecordNotUnique) do
-        @hcb_code.tags << tag
+        ledger_item.tags << tag
       end
       @tagged_with << tag.label
     end
@@ -106,16 +109,12 @@ class HcbCodeMailbox < ApplicationMailbox
   def ensure_permissions?
     return true if @hcb_code.nil?
 
-    authorize @hcb_code, :upload?, policy_class: ReceiptablePolicy
+    Authz.for(@user).authorize!(@hcb_code, to: :upload?, with: ReceiptablePolicy)
 
-  rescue Pundit::NotAuthorizedError
+  rescue Authz::NotAuthorized
     # We return with the email equivalent of 404 if you don't have permission
     bounce_with HcbCodeMailer.with(mail: inbound_email).bounce_missing_hcb
     false
-  end
-
-  def pundit_user
-    @user
   end
 
 end

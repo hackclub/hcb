@@ -7,12 +7,36 @@
     display: none;
   }
 
+  .sidebar--overlay {
+    @apply fixed top-0 left-0 w-full h-dvh;
+    background-color: rgba(0, 0, 0, 0.2);
+    z-index: 2;
+    transition: opacity 0.3s;
+
+    &.overlay--hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+  }
+
   .sidebar {
-    @apply fixed top-0 left-0 w-screen lg:w-72 lg:h-dvh flex items-center lg:items-start lg:flex-col
-      overflow-x-visible border border-x-0 lg:border-r lg:border-b-0 lg:border-l-0
-      backdrop-blur-xl z-10 lg:shadow-lg;
+    @apply fixed -left-72 w-72 h-dvh flex items-start flex-col
+      overflow-x-visible border border-x-0 border-r border-b-0 border-l-0
+      backdrop-blur-xl z-10 shadow-lg;
+
+    transition: left 0.3s;
 
     background-color: rgba(255, 255, 255, 0.8);
+
+    @media (max-width: 1024px) {
+      background-color: rgba(255, 255, 255, 0.9) !important;
+      [data-dark='true'] & {
+        background-color: rgba(37, 36, 41, 0.9) !important;
+      }
+    }
+    @media (min-width: 1024px) {
+      left: 0 !important;
+    }
     border-color: rgba(200, 200, 200, 0.3) !important;
     border-top-width: 0px;
 
@@ -26,7 +50,7 @@
     }
 
     & .command-bar-trigger {
-      @apply h-10 shadow-none w-100 justify-start px-3 hidden md:flex items-center cursor-pointer border-none;
+      @apply h-10 shadow-none w-100 justify-start px-3 flex items-center cursor-pointer border-none;
       color: inherit;
       font-size: 15px;
       transition: background 0.2s ease-in-out;
@@ -59,49 +83,170 @@
       }
     }
 
-    @media (max-width: 1023px) {
-      height: 64px;
-    }
-
     .sidebar--scroll-container {
       overflow: hidden;
       @apply flex-1 w-full p-2 px-5;
-      @media (min-width: 1023px) {
-        overflow-y: auto;
-      }
+      overflow-y: auto;
     }
-  }
-
-  .mobile-nav {
-    @apply lg:hidden fixed bottom-0 left-0 w-full p-10 z-10 flex justify-center pointer-events-none;
-
-    & .mobile-nav--trigger {
-      @apply rounded-full text-black px-5 py-3 max-w-full flex items-center pointer-events-auto gap-3 active:scale-90 transition-transform cursor-pointer;
-      width: 300px;
-      background-color: rgba(200, 200, 200, 0.4);
-      backdrop-filter: blur(15px);
-      box-shadow: var(--shadow-border-lg);
-
-      [data-dark='true'] & {
-        color: white;
-        background-color: rgba(50, 50, 50, 0.4);
-      }
-    }
-  }
-
-  .mobile-nav--modal {
-    @apply lg:invisible modal modal--scroll modal--popover p-3 bg-transparent shadow-none;
-    height: auto !important;
-    max-height: 80vh !important;
   }
 }
 
-.mobile-nav--popover {
-  @apply flex-1 mt-auto overflow-hidden rounded-xl;
+// The admin sidebar wears faint amber hazard stripes along its top that fade
+// into the normal sidebar background, marking it as staff-only.
+$admin-hazard-amber: #d97706;
+$admin-hazard-amber-dark: #f5b942;
 
-  background-color: rgba(255, 255, 255, 1) !important;
-  [data-dark='true'] & {
-    background-color: rgba(37, 36, 41, 5) !important;
+.admin-app .sidebar {
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 9rem;
+    pointer-events: none;
+    background: repeating-linear-gradient(
+      -45deg,
+      rgba($admin-hazard-amber, 0.07) 0 10px,
+      transparent 10px 20px
+    );
+    mask-image: linear-gradient(to bottom, #000, transparent);
+    -webkit-mask-image: linear-gradient(to bottom, #000, transparent);
+
+    [data-dark='true'] & {
+      background: repeating-linear-gradient(
+        -45deg,
+        rgba($admin-hazard-amber-dark, 0.12) 0 10px,
+        transparent 10px 20px
+      );
+    }
+  }
+
+  // Keep the sidebar's content painted above the stripes.
+  .sidebar--scroll-container {
+    position: relative;
+  }
+
+  // Give the page search a solid fill so the stripes don't show through it.
+  #admin_nav_search {
+    background-color: $white;
+
+    [data-dark='true'] & {
+      background-color: $darkless;
+    }
+  }
+}
+
+.admin-app__badge {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+// Admin table styles live in components/_admin_tables.scss.
+
+// Inline code (IDs, keys, HCB codes) reads as a chip, as it did under admin.scss.
+.admin-app :not(pre) > code {
+  background: $snow-dark;
+  border: 1px solid map-get($palette, smoke);
+  border-radius: var(--radius-sm, 4px);
+  padding: 0.1em 0.4em;
+  font-size: 0.875em;
+}
+
+html[data-dark='true'] .admin-app :not(pre) > code {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+// The admin layout can collapse its sidebar on desktop (admin_sidebar_controller).
+// Below 1024px the sidebar is the usual drawer, so none of this applies there.
+// Doubled up with `.admin-app` to beat `.pop`'s display on the expand button.
+.admin-app .admin-app__sidebar-edge,
+.admin-app .admin-app__expand {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .admin-app--sidebar-collapsed {
+    // `.sidebar` pins `left` at 0 on desktop, so slide it out by its own width.
+    .sidebar {
+      transform: translateX(-100%);
+      // Hidden from tabbing and assistive tech once it has slid away.
+      visibility: hidden;
+    }
+
+    &.admin-app--sidebar-peek .sidebar {
+      transform: none;
+      visibility: visible;
+    }
+
+    .admin-app__content {
+      // Clears the expand button in the top-left corner.
+      padding-left: 3rem;
+    }
+
+    .admin-app__sidebar-edge {
+      display: block;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 0.5rem;
+      height: 100dvh;
+      // Under the sidebar, which covers it once peeked.
+      z-index: 9;
+    }
+
+    .admin-app__expand {
+      display: inline-flex;
+    }
+
+    // The peeked sidebar is translucent, so the button would show through it.
+    &.admin-app--sidebar-peek .admin-app__expand {
+      visibility: hidden;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .admin-app__content {
+      transition: padding-left 0.3s;
+    }
+
+    .admin-app--sidebar-collapsed {
+      .sidebar {
+        transition:
+          transform 0.3s,
+          visibility 0s 0.3s;
+      }
+
+      &.admin-app--sidebar-peek .sidebar {
+        transition: transform 0.3s;
+      }
+    }
+  }
+
+  // Set while the controller corrects a page Turbo restored from its cache in
+  // the other state, so it doesn't animate into place.
+  .admin-app--sidebar-instant {
+    .sidebar,
+    .admin-app__content {
+      transition: none !important;
+    }
+  }
+}
+
+.admin-app .admin-app__expand:focus-visible {
+  outline: 2px solid map-get($palette, primary);
+  outline-offset: 2px;
+}
+
+.admin-app__collapse {
+  @apply p-0.5 rounded-lg border-none bg-transparent text-muted cursor-pointer;
+  transition: background 0.2s;
+
+  &:hover {
+    background: rgba(200, 200, 200, 0.2);
+  }
+
+  svg {
+    fill: currentColor;
   }
 }
 
@@ -116,6 +261,27 @@
   color: inherit;
   background-color: transparent;
   font-size: 15px;
+}
+
+.user-menu-trigger--nudge {
+  border-radius: 0.5rem;
+  outline: 2px solid rgba(map-get($palette, primary), 0.4);
+  outline-offset: 2px;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: sign-in-nudge 1.5s ease-out 3;
+  }
+}
+
+@keyframes sign-in-nudge {
+  0% {
+    outline-color: rgba(map-get($palette, primary), 0.8);
+    outline-offset: 0;
+  }
+  100% {
+    outline-color: rgba(map-get($palette, primary), 0.4);
+    outline-offset: 4px;
+  }
 }
 
 .container {
@@ -213,7 +379,7 @@ ul.mixed-grid {
   }
 
   .grid--split {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .grid__fill {

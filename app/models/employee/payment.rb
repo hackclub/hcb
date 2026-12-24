@@ -5,11 +5,10 @@
 # Table name: employee_payments
 #
 #  id             :bigint           not null, primary key
-#  aasm_state     :string
+#  aasm_state     :string           not null
 #  amount_cents   :integer          default(0), not null
 #  approved_at    :datetime
 #  description    :text
-#  payout_type    :string
 #  rejected_at    :datetime
 #  review_message :text
 #  title          :text             not null
@@ -17,12 +16,14 @@
 #  updated_at     :datetime         not null
 #  employee_id    :bigint           not null
 #  payout_id      :bigint
+#  payout_type    :string
 #  reviewed_by_id :bigint
 #
 # Indexes
 #
-#  index_employee_payments_on_employee_id     (employee_id)
-#  index_employee_payments_on_reviewed_by_id  (reviewed_by_id)
+#  index_employee_payments_on_employee_id                (employee_id)
+#  index_employee_payments_on_payout_type_and_payout_id  (payout_type,payout_id)
+#  index_employee_payments_on_reviewed_by_id             (reviewed_by_id)
 #
 # Foreign Keys
 #
@@ -45,7 +46,7 @@ class Employee
     has_one :receipt, as: :receiptable
     alias_method :invoice, :receipt
 
-    monetize :amount_cents
+    monetize :amount_cents, numericality: { greater_than: 0, on: :create }
 
     has_paper_trail
 
@@ -59,7 +60,7 @@ class Employee
       event :mark_approved do
         transitions from: :submitted, to: :approved do
           guard do
-            !event.financially_frozen?
+            !employee.event.financially_frozen?
           end
         end
         after do

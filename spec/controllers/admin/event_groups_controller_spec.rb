@@ -7,41 +7,44 @@ RSpec.describe Admin::EventGroupsController do
   render_views
 
   describe "#index" do
-    it "renders a list of groups along with their owners and events" do
-      orpheus = create(:user, :make_admin, full_name: "Orpheus Dinosaur")
-      scrapyard = create(:event_group, user: orpheus, name: "Scrapyard")
-      scrapyard.memberships.create!(event: create(:event, name: "Scrapyard Vermont"))
-      scrapyard.memberships.create!(event: create(:event, name: "Scrapyard London"))
+    [false, true].each do |sidebar|
+      it "renders a list of groups along with their owners and events #{sidebar ? "with" : "without"} the sidebar flag" do
+        orpheus = create(:user, :make_admin, full_name: "Orpheus Dinosaur")
+        Flipper.enable(Admin::SidebarLayout::FLAG, orpheus) if sidebar
+        scrapyard = create(:event_group, user: orpheus, name: "Scrapyard")
+        scrapyard.memberships.create!(event: create(:event, name: "Scrapyard Vermont"))
+        scrapyard.memberships.create!(event: create(:event, name: "Scrapyard London"))
 
-      barney = create(:user, :make_admin, full_name: "Barney Dinosaur")
-      daydream = create(:event_group, user: barney, name: "Daydream")
-      daydream.memberships.create!(event: create(:event, name: "Daydream Ottawa"))
+        barney = create(:user, :make_admin, full_name: "Barney Dinosaur")
+        daydream = create(:event_group, user: barney, name: "Daydream")
+        daydream.memberships.create!(event: create(:event, name: "Daydream Ottawa"))
 
-      sign_in(orpheus)
+        create_session(orpheus, verified: true)
 
-      get(:index)
+        get(:index)
 
-      expect(response).to have_http_status(:ok)
+        expect(response).to have_http_status(:ok)
 
-      rows =
-        response
-        .parsed_body
-        .css("table tbody tr")
-        .map { |tr| inspect_row(tr).take(3) }
+        rows =
+          response
+          .parsed_body
+          .css("table tbody tr")
+          .map { |tr| inspect_row(tr).take(3) }
 
-      expect(rows).to eq(
-        [
-          [["Name", "Daydream"], ["Owner", "Barney Dinosaur"], ["Events", "Daydream Ottawa"]],
-          [["Name", "Scrapyard"], ["Owner", "You"], ["Events", "Scrapyard London Scrapyard Vermont"]]
-        ]
-      )
+        expect(rows).to eq(
+          [
+            [["Name", "Daydream"], ["Owner", "Barney Dinosaur"], [sidebar ? "Organizations" : "Events", "Daydream Ottawa"]],
+            [["Name", "Scrapyard"], ["Owner", "You"], [sidebar ? "Organizations" : "Events", "Scrapyard London Scrapyard Vermont"]]
+          ]
+        )
+      end
     end
   end
 
   describe "#create" do
     it "creates a new group owned by the current user" do
       user = create(:user, :make_admin)
-      sign_in(user)
+      create_session(user, verified: true)
 
       post(:create, params: { event_group: { name: "Scrapyard" } })
 
@@ -55,7 +58,7 @@ RSpec.describe Admin::EventGroupsController do
 
     it "reports an error if there are validation issues" do
       user = create(:user, :make_admin)
-      sign_in(user)
+      create_session(user, verified: true)
 
       post(:create, params: { event_group: { name: "" } })
 
@@ -67,7 +70,7 @@ RSpec.describe Admin::EventGroupsController do
   describe "#destroy" do
     it "deletes the group along with its memberships" do
       user = create(:user, :make_admin)
-      sign_in(user)
+      create_session(user, verified: true)
 
       event = create(:event)
       group = user.event_groups.create!(name: "Scrapyard")
@@ -76,7 +79,7 @@ RSpec.describe Admin::EventGroupsController do
       delete(:destroy, params: { id: group.id })
 
       expect(response).to redirect_to(admin_event_groups_path)
-      expect(flash[:success]).to eq("Group successfully deleted")
+      expect(flash[:success]).to eq("Group deleted")
 
       expect(Event::Group.find_by(id: group.id)).to be_nil
     end
@@ -91,7 +94,7 @@ RSpec.describe Admin::EventGroupsController do
       event = create(:event)
       daydream.memberships.create!(event:)
 
-      sign_in(user)
+      create_session(user, verified: true)
 
       get(:event, params: { event_id: event.id })
 
@@ -115,7 +118,7 @@ RSpec.describe Admin::EventGroupsController do
   describe "#update_event" do
     it "clears out unselected groups" do
       user = create(:user, :make_admin)
-      sign_in(user)
+      create_session(user, verified: true)
 
       event = create(:event)
 
@@ -140,7 +143,7 @@ RSpec.describe Admin::EventGroupsController do
 
     it "adds selected groups and maintains existing ones" do
       user = create(:user, :make_admin)
-      sign_in(user)
+      create_session(user, verified: true)
 
       event = create(:event)
 
@@ -173,7 +176,7 @@ RSpec.describe Admin::EventGroupsController do
 
     it "adds a new group" do
       user = create(:user, :make_admin)
-      sign_in(user)
+      create_session(user, verified: true)
 
       event = create(:event)
 

@@ -55,7 +55,7 @@ class Export
         private
 
         def transactions
-          tx = event.canonical_transactions.includes(local_hcb_code: [:tags, :comments])
+          tx = event.canonical_transactions.includes(local_hcb_code: [:tags, :ledger_item])
           tx = tx.where("date >= ?", start_date) if start_date
           tx = tx.where("date <= ?", end_date) if end_date
           tx.order("date desc")
@@ -70,14 +70,16 @@ class Export
         end
 
         def row(ct)
+          amount_cents = public_only && ct.likely_account_verification_related? ? 0 : ct.amount_cents
           SafeCsv::Row.new(
             headers,
             [
               ct.date,
               ct.local_hcb_code.memo,
-              public_only && ct.likely_account_verification_related? ? 0 : ct.amount_cents,
-              ct.local_hcb_code.tags.filter { |tag| tag.event_id == event_id }.pluck(:label).join(", "),
-              public_only ? "" : ct.local_hcb_code.comments.not_admin_only.pluck(:content).join("\n\n"),
+              amount_cents,
+              format("%.2f", amount_cents / 100.0),
+              (ct.local_hcb_code.ledger_item&.tags || []).filter { |tag| tag.event_id == event_id }.pluck(:label).join(", "),
+              public_only ? "" : ct.local_hcb_code.all_comments.not_admin_only.pluck(:content).join("\n\n"),
               ct.local_hcb_code.author&.public_id || "",
               ct.local_hcb_code.author&.name || "",
               ct.category&.slug,
@@ -87,7 +89,7 @@ class Export
         end
 
         def headers
-          [:date, :memo, :amount_cents, :tags, :comments, :user_id, :user_name, :category_slug, :category_label]
+          [:date, :memo, :amount_cents, :amount, :tags, :comments, :user_id, :user_name, :category_slug, :category_label]
         end
 
       end

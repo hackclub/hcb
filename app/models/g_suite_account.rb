@@ -6,7 +6,7 @@
 #
 #  id                          :bigint           not null, primary key
 #  accepted_at                 :datetime
-#  address                     :text
+#  address                     :text             not null
 #  backup_email                :text
 #  first_name                  :string
 #  initial_password_ciphertext :text
@@ -31,11 +31,16 @@ class GSuiteAccount < ApplicationRecord
   has_paper_trail skip: [:initial_password] # ciphertext columns will still be tracked
   has_encrypted :initial_password
 
-  include Rejectable
+  attr_accessor :skip_gsuite_sync
 
-  after_update :attempt_notify_user_of_password_change
+  # After commit, since the mailer reads the password from the database: a job
+  # that ran before the commit would email the old one.
+  after_update_commit :attempt_notify_user_of_password_change
 
   paginates_per 50
+
+  # Google Workspace's limit for a primary address
+  MAX_USERNAME_LENGTH = 64
 
   belongs_to :g_suite
   has_one :event, through: :g_suite
@@ -44,9 +49,11 @@ class GSuiteAccount < ApplicationRecord
 
   validates_presence_of :address, :backup_email, :first_name, :last_name
   normalizes :backup_email, with: ->(backup_email) { backup_email.strip.downcase }
+  validates :backup_email, nondisposable: true, on: :create
 
-  validate :status_accepted_or_rejected
+  validate :within_quota, on: :create
   validates :address, uniqueness: { scope: :g_suite }
+  validates :address, g_suite_address: { max_username_length: MAX_USERNAME_LENGTH }, on: :create
 
   before_update :sync_update_to_gsuite
 
@@ -63,6 +70,10 @@ class GSuiteAccount < ApplicationRecord
 
   def suspended?
     suspended_at.present?
+  end
+
+  def accepted?
+    accepted_at.present?
   end
 
   def under_review?
@@ -103,31 +114,49 @@ class GSuiteAccount < ApplicationRecord
     self.save
   end
 
+  # Removes this account from HCB management, leaving the Google Workspace user
+  # (and its aliases) intact. Intended for when a user's account is being
+  # transferred to the unmanaged hackclub.com domain from an HCB managed domain
+  # (e.g., events.hackclub.com).
+  def unmanage!(confirm:)
+    raise ArgumentError, "confirm must match address" unless confirm == address
+
+    # Materialize once so the in-memory `skip_gsuite_sync` we set below
+    # survives — a later reload would drop the flag and re-trigger the
+    # Google Workspace alias deletion callback.
+    aliases = g_suite_aliases.reload.to_a
+
+    Rails.logger.info(
+      "[GSuiteAccount#unmanage!] unmanaging " \
+      "id=#{id} address=#{address} g_suite_id=#{g_suite_id} " \
+      "aliases=#{aliases.size}"
+    )
+
+    transaction do
+      aliases.each do |gsa|
+        gsa.skip_gsuite_sync = true
+        gsa.destroy!
+      end
+      self.skip_gsuite_sync = true
+      destroy!
+    end
+  end
+
   private
 
   def notify_user_of_password_change(first_password = false)
-    email_params = {
-      recipient: backup_email,
-      address:,
-      password: initial_password,
-      event: g_suite.event.name,
-    }
-
-    creator_email_params = {
-      recipient: creator.email,
-      first_name:,
-      last_name:,
-      event: g_suite.event.name,
-    }
+    mailer = GSuiteAccountMailer.with(g_suite_account: self)
 
     if first_password
-      GSuiteAccountMailer.notify_user_of_activation(email_params).deliver_later
+      mailer.notify_user_of_activation.deliver_later
     else
-      GSuiteAccountMailer.notify_user_of_reset(email_params).deliver_later
+      mailer.notify_user_of_reset.deliver_later
     end
   end
 
   def sync_delete_to_gsuite
+    return if skip_gsuite_sync
+
     unless Rails.env.production?
       puts "☣️ In production, we would currently be syncing the GSuite account deletion ☣️"
       return
@@ -164,6 +193,12 @@ class GSuiteAccount < ApplicationRecord
         notify_user_of_password_change
       end
     end
+  end
+
+  def within_quota
+    return if g_suite.accounts.count < g_suite.max_accounts
+
+    errors.add(:base, "You've reached your quota of #{g_suite.max_accounts} accounts and won't be able to create more accounts until you delete existing ones.")
   end
 
 end

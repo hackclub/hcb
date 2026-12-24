@@ -4,11 +4,14 @@ require "rails_helper"
 require "csv"
 
 RSpec.describe CardGrantService::BulkCreate do
-  let(:event) { create(:event, :with_positive_balance) }
-  let(:sent_by) { create(:user) }
+  let_it_be(:event) { create(:event, :with_positive_balance) }
+  let_it_be(:sent_by) { create(:user) }
+
+  before_all do
+    create(:organizer_position, :manager, event:, user: sent_by)
+  end
 
   before do
-    create(:organizer_position, :manager, event:, user: sent_by)
     create(:card_grant_setting, event:)
   end
 
@@ -77,6 +80,54 @@ RSpec.describe CardGrantService::BulkCreate do
         expect(bob_grant.banned_categories).to eq([])
       end
 
+      it "creates card grants with instructions" do
+        csv_content = <<~CSV
+          email,amount_cents,instructions
+          alice@example.com,1000,"Please only purchase a soldering iron"
+          bob@example.com,2000,
+        CSV
+
+        result = described_class.new(
+          event:,
+          csv_file: csv_file_from_content(csv_content),
+          sent_by:
+        ).run
+
+        expect(result.success?).to be true
+        expect(result.card_grants.count).to eq(2)
+
+        alice_grant = result.card_grants.find { |g| g.email == "alice@example.com" }
+        expect(alice_grant.instructions).to eq("Please only purchase a soldering iron")
+
+        bob_grant = result.card_grants.find { |g| g.email == "bob@example.com" }
+        expect(bob_grant.instructions).to be_nil
+      end
+
+      it "creates card grants with pre_authorization_required" do
+        csv_content = <<~CSV
+          email,amount_cents,pre_authorization_required
+          alice@example.com,1000,true
+          bob@example.com,2000,false
+        CSV
+
+        result = described_class.new(
+          event:,
+          csv_file: csv_file_from_content(csv_content),
+          sent_by:
+        ).run
+
+        expect(result.success?).to be true
+        expect(result.card_grants.count).to eq(2)
+
+        alice_grant = result.card_grants.find { |g| g.email == "alice@example.com" }
+        expect(alice_grant.pre_authorization_required).to be true
+        expect(alice_grant.pre_authorization).to be_present
+
+        bob_grant = result.card_grants.find { |g| g.email == "bob@example.com" }
+        expect(bob_grant.pre_authorization_required).to be false
+        expect(bob_grant.pre_authorization).to be_nil
+      end
+
       it "sends emails after successful creation" do
         csv_content = <<~CSV
           email,amount_cents
@@ -125,6 +176,30 @@ RSpec.describe CardGrantService::BulkCreate do
 
         expect(result.success?).to be false
         expect(result.errors.first).to include("not a valid email")
+      end
+
+      it "names the row of a keyword_lock that isn't a valid regular expression, and creates nothing" do
+        csv_content = <<~CSV
+          email,amount_cents,keyword_lock
+          alice@example.com,1000,HCB-.*
+          bob@example.com,1000,HCB[
+          carol@example.com,1000,#{"a" * 1_001}
+        CSV
+
+        result = nil
+        expect {
+          result = described_class.new(
+            event:,
+            csv_file: csv_file_from_content(csv_content),
+            sent_by:
+          ).run
+        }.not_to change(CardGrant, :count)
+
+        expect(result.success?).to be false
+        expect(result.errors).to eq([
+                                      "Row 3: keyword_lock must be a valid regular expression (premature end of char-class)",
+                                      "Row 4: keyword_lock is too long (maximum is 1000 characters)"
+                                    ])
       end
 
       it "returns errors for zero amount" do
@@ -256,7 +331,7 @@ RSpec.describe CardGrantService::BulkCreate do
             csv_file: csv_file_from_content(csv_content),
             sent_by:
           ).run
-        }.to raise_error(ActiveModel::RangeError)
+        }.to raise_error(ActiveRecord::RecordInvalid, /Amount cents is too big/)
 
         expect(CardGrant.count).to eq(initial_count)
       end

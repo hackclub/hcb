@@ -36,6 +36,12 @@ class User
     include AASM
     has_paper_trail
 
+    # Activities are created by hand (no `tracked`) so only the two states
+    # that matter for spotting an account takeover show up in the feed. The
+    # views read the emails from the trackable, so they're never copied into
+    # the activity's parameters.
+    include PublicActivity::Model
+
     EXPIRATION = 15.minutes
 
     scope :active, -> { where(aasm_state: :requested, created_at: EXPIRATION.ago..) }
@@ -55,6 +61,18 @@ class User
 
     normalizes :original, with: ->(original) { original.strip.downcase }
     normalizes :replacement, with: ->(replacement) { replacement.strip.downcase }
+
+    validates :replacement, nondisposable: true, on: :create
+
+    # Admin changes are confirmed in `before_save` on create, so they skip
+    # straight to the `confirmed` activity below.
+    after_create :create_requested_activity, unless: :confirmed?
+
+    # Runs after `mark_confirmed`'s `user.update!`, both when a user clicks the
+    # last of the two links and when an admin's change is confirmed on create.
+    # An `after` hook on the event would fire before an admin's request is
+    # inserted, leaving the activity without a trackable.
+    after_save :create_confirmed_activity, if: -> { saved_change_to_aasm_state?(to: "confirmed") }
 
     after_create_commit do
       user.email_updates.requested.excluding(self).each(&:mark_stale!)
@@ -100,6 +118,14 @@ class User
 
     private
 
+    def create_requested_activity
+      create_activity(key: "user_email_update.requested", owner: updated_by, recipient: user)
+    end
+
+    def create_confirmed_activity
+      create_activity(key: "user_email_update.confirmed", owner: updated_by, recipient: user)
+    end
+
     def ensure_tokens
       self.authorization_token ||= SecureRandom.base58(24)
       self.verification_token  ||= SecureRandom.base58(24)
@@ -107,7 +133,7 @@ class User
 
     def non_hcb_email
       if GSuiteAccount.where(address: replacement).any? || GSuiteAlias.where(address: replacement).any?
-        errors.add(:email, "must not be provided through a HCB account's Google Workspace")
+        errors.add(:email, "must not be provided through an HCB account's Google Workspace")
       end
     end
 

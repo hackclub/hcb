@@ -10,7 +10,7 @@ RSpec.describe FeaturesController do
     it "requires sudo mode to disable sudo mode" do
       user = create(:user)
       Flipper.enable(:sudo_mode_2015_07_21, user)
-      sign_in(user)
+      create_session(user, verified: true)
 
       travel(3.hours)
 
@@ -25,7 +25,7 @@ RSpec.describe FeaturesController do
           feature: "sudo_mode_2015_07_21",
           _sudo: {
             submit_method: "email",
-            login_code: user.login_codes.last.code,
+            login_code: last_emailed_login_code,
             login_id: user.logins.last.hashid,
           }
         }

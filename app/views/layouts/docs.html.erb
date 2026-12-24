@@ -5,6 +5,9 @@
     <%= render "layouts/head" %>
   </head>
   <body <%= yield(:body_attributes) if content_for?(:body_attributes) %> class="bg-snow embedded <%= content_for :page_class %> <%= "season-#{current_season}" if current_season %>">
+    <% if content_for?(:nav) %>
+      <a class="skip-to-main" href="#main-content" data-turbo="false">Skip to content</a>
+    <% end %>
     <%= react_component "tour/TourOverlay",
                         tour: @tour&.name,
                         id: @tour&.id,
@@ -12,14 +15,8 @@
                         options: @tour&.tourable&.try(:tourable_options) || {},
                         back_to_tour: @back_to_tour %>
 
-    <% if current_session&.impersonated? %>
-      <div class="w-100 px4 bg-white transparency-banner">
-        <p class="h5 medium center py-2 my-0">
-          <%= link_to "← Exit Impersonation", unimpersonate_user_path(current_user&.id, return_to: request.url), data: { turbo_method: :post, turbo_frame: "_top" } %> | You're currently impersonating <%= user_mention User.find(current_user&.id) %>
-        </p>
-      </div>
-    <% end %>
-    <% if @event&.is_public && !organizer_signed_in? && !@no_app_shell && !@no_transparency_header && !@use_user_nav %>
+    <%= render "application/impersonation_banner" %>
+    <% if @event&.is_public && !allowed_to?(:view_as_team?, @event) && !@no_app_shell && !@no_transparency_header && !@use_user_nav %>
       <div class="w-100 px3 bg-white transparency-banner" data-behavior="hide_iframe">
         <p class="h5 font-medium text-center text-balance py-2 my-0">
           This HCB organization has made their finances public.
@@ -39,7 +36,7 @@
           <%= render "application/flash", klass: "mb1" %>
           <%= yield(:nav) %>
         </aside>
-        <article class="container app__content <%= content_for :container_class %>" style="<%= content_for :container_style %>">
+        <article id="main-content" tabindex="-1" class="skip-target container app__content <%= content_for :container_class %>" style="<%= content_for :container_style %>">
           <%= yield(:container) %>
           <%= yield %>
           <%= render "application/footer" unless @no_app_shell || @hide_footer %>

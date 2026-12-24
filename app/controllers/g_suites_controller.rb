@@ -6,12 +6,12 @@ class GSuitesController < ApplicationController
   # GET /g_suites
   def index
     @g_suites = GSuite.all.includes(:event).where("deleted_at is null and aasm_state in (?)", ["creating", "verifying"])
-    authorize @g_suites
+    authorize! @g_suites
   end
 
   # GET /g_suites/1
   def show
-    authorize @g_suite
+    authorize! @g_suite
 
     @commentable = @g_suite
     @comments = @commentable.comments
@@ -20,12 +20,12 @@ class GSuitesController < ApplicationController
 
   # GET /g_suites/1/edit
   def edit
-    authorize @g_suite
+    authorize! @g_suite
   end
 
   # PATCH/PUT /g_suites/1
   def update
-    authorize GSuite
+    authorize! GSuite
 
     @g_suite = GSuiteService::Update.new(
       g_suite_id: @g_suite.id,
@@ -38,7 +38,7 @@ class GSuitesController < ApplicationController
       flash[:success] = "Google Workspace changes saved."
       redirect_to @g_suite
     else
-      render :edit, status: :unprocessable_entity
+      render :edit, status: :unprocessable_content
     end
   rescue => e
     redirect_to edit_event_g_suite_path(@g_suite, event_id: @g_suite.event.slug), flash: { error: e.message }
@@ -46,10 +46,10 @@ class GSuitesController < ApplicationController
 
   # DELETE /g_suites/1
   def destroy
-    authorize @g_suite
+    authorize! @g_suite
 
     @g_suite.destroy!
-    flash[:success] = "Google Workspace was successfully destroyed."
+    flash[:success] = "Google Workspace destroyed."
     redirect_to google_workspaces_admin_index_path
   rescue => e
     flash[:error] = "An error occurred: #{e.message}"

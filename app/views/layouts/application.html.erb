@@ -2,9 +2,11 @@
 <html lang="en" data-dark="<%= @is_dark %>">
   <head>
     <%= render "layouts/head" %>
-    <%= render "application/helpscout_beacon" %>
   </head>
   <body <%= yield(:body_attributes) if content_for?(:body_attributes) %> class="bg-snow embedded <%= content_for :page_class %> <%= "season-#{current_season}" if current_season %>">
+    <% if content_for?(:nav) %>
+      <a class="skip-to-main" href="#main-content" data-turbo="false">Skip to content</a>
+    <% end %>
     <div id="tooltip-container"></div>
     <%= react_component "tour/TourOverlay",
                         tour: @tour&.name,
@@ -16,7 +18,7 @@
     <%= render "layouts/seasonal" %>
 
     <% if content_for?(:nav) %>
-      <main class="app flex flex-col lg:flex-row gap-0 w-full">
+      <main class="app flex flex-col lg:flex-row gap-0 w-full" <%= tag.attributes(data: remembered_organizations_data) %>>
         <% if @event && @first_time %>
           <div class="welcome" data-controller="welcome" data-welcome-organizer-position-value="<%= @organizer_position&.id %>">
             <div class="welcome__image mb3">
@@ -24,7 +26,7 @@
               <%= image_tag "logo-production-dark.svg", width: 100, class: "logo-dark" %>
               <%= image_tag "logo-production.svg", width: 100, class: "logo" %>
             </div>
-            <h1 class="border-0 mt-0">Welcome to <%= @event.name %></h1>
+            <h1 class="border-0 mt-0 text-center">Welcome to <%= @event.name %></h1>
             <div class="mb2">
               <button class="btn" data-action="welcome#tour">Show me around</button>
             </div>
@@ -34,28 +36,41 @@
 
         <%= render "application/native_changelog" if @latest_changelog_post %>
 
-        <aside class="sidebar select-none">
-          <div class="sidebar--scroll-container">
-            <%= yield(:header) %>
-            <div class="hidden lg:block">
-              <%= render "application/flash", klass: "mt2 mb1" %>
-            </div>
-            <div class="hidden lg:block flex-1">
+        <div data-controller="sidebar">
+          <button
+            class="fixed top-4 pop left-4 z-10 lg:hidden backdrop-blur-xl"
+            data-action="click->sidebar#open"
+            aria-label="Open navigation"
+            aria-controls="sidebar"
+            aria-expanded="false"
+            data-sidebar-target="toggle">
+            <%= inline_icon "menu" %>
+          </button>
+          <div
+            data-sidebar-target="overlay"
+            class="sidebar--overlay lg:hidden overlay--hidden"
+            data-action="click->sidebar#close">
+          </div>
+          <aside class="sidebar select-none" id="sidebar" data-sidebar-target="sidebar">
+            <div class="sidebar--scroll-container">
+              <%= yield(:header) %>
+              <div class="hidden lg:block">
+                <%= render "application/flash", klass: "mt-2" unless @hide_flash %>
+              </div>
               <%= yield(:nav) %>
             </div>
-          </div>
-          <% if content_for?(:nav_footer) %>
-            <div class="mt-auto max-h-[30%] overflow-visible hidden lg:flex">
-              <%= yield(:nav_footer) %>
-            </div>
-          <% else %>
-            <div class="hidden lg:flex h-[1px] w-full bg-gray-200 dark:bg-neutral-700"></div>
-          <% end %>
-          <%= render "application/user_menu" %>
-        </aside>
+            <% if content_for?(:nav_footer) %>
+              <div class="mt-auto max-h-[30%] overflow-visible flex">
+                <%= yield(:nav_footer) %>
+              </div>
+            <% else %>
+              <div class="flex h-[1px] w-full bg-gray-200 dark:bg-neutral-700"></div>
+            <% end %>
+            <%= render "application/user_menu" %>
+          </aside>
+        </div>
 
-        <%= yield(:mobile_nav) %>
-        <article class="flex-1 pt-16 lg:pt-0 lg:pl-72 w-[100%] m-0">
+        <article id="main-content" tabindex="-1" class="skip-target flex-1 pt-16 lg:pt-0 lg:pl-72 w-[100%] m-0">
           <%= render "application/banner_container" %>
           <div class="container p-4 md:p-7 pt-4 pb-[150px] lg:pb-7 <%= content_for :container_class %> mx-auto" style="<%= content_for :container_style %>">
             <div class="lg:hidden">
@@ -66,6 +81,7 @@
             <%= render "application/footer" unless @no_app_shell || @hide_footer %>
           </div>
         </article>
+        <%= render "application/signed_out_organizer_modal" if @event&.is_public && !signed_in?(allow_unverified: true) %>
       </main>
     <% else %>
       <%= render "application/banner_container" %>
@@ -76,10 +92,11 @@
       <% end %>
       <%= yield(:header) %>
       <main class="container px-6 <%= content_for :container_class %>" style="<%= content_for :container_style %>">
-        <%= render "application/flash", klass: "mb1" unless @hide_flash %>
+        <%= render "application/flash", klass: "my-1" unless @hide_flash %>
         <%= yield %>
       </main>
     <% end %>
+    <%= render "application/shared_popover" %>
     <%= render "layouts/body_suffix" %>
   </body>
 </html>

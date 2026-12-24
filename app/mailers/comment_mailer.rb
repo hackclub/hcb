@@ -1,8 +1,15 @@
 # frozen_string_literal: true
 
 class CommentMailer < ApplicationMailer
+  include RepliesToInboundMail
+
   def notification
-    @comment = params[:comment]
+    # re-fetch (rather than trust params[:comment] directly) since the comment
+    # may have been soft-deleted (acts_as_paranoid) between this job being
+    # enqueued and running - there's nothing worth notifying about then.
+    @comment = Comment.find_by(id: params[:comment]&.id)
+    return if @comment.nil?
+
     @commentable = @comment.commentable
 
     return if @commentable.comment_recipients_for(@comment).empty?
@@ -20,14 +27,14 @@ class CommentMailer < ApplicationMailer
       reply_to: "comments+#{@comment.public_id}@hcb.hackclub.com",
       subject: @commentable.comment_mailer_subject,
       template_path: "comment_mailer/#{@commentable.class.name.underscore}",
-      from: email_address_with_name("hcb@hackclub.com", "#{@comment.user.name} via HCB")
+      from: hcb_email_with_name_of(@comment.user)
     }.merge(headers)
 
     mail(mail_settings)
   end
 
   def bounce_missing_comment
-    mail subject: @inbound_mail&.mail&.subject || "Unknown comment", to: @inbound_mail&.mail&.from&.first
+    mail subject: "Unknown comment"
   end
 
   private
@@ -36,7 +43,7 @@ class CommentMailer < ApplicationMailer
     {
       in_reply_to: thread_id(@commentable),
       message_id: message_id(@comment),
-      references: @commentable.comments.map { |c| message_id(c) }.join(" ")
+      references: @commentable.all_comments.map { |c| message_id(c) }.join(" ")
     }.compact_blank
   end
 
@@ -46,7 +53,7 @@ class CommentMailer < ApplicationMailer
   end
 
   def thread_id(commentable)
-    first_comment = commentable.comments.first
+    first_comment = commentable.all_comments.first
     message_id(first_comment)
   end
 

@@ -19,10 +19,18 @@
 #  fk_rails_...  (g_suite_account_id => g_suite_accounts.id)
 #
 class GSuiteAlias < ApplicationRecord
+  has_paper_trail
+
+  # Google Workspace's limit for an alias, which is higher than for an account
+  MAX_USERNAME_LENGTH = 100
+
+  attr_accessor :skip_gsuite_sync
+
   belongs_to :g_suite_account
   has_one :g_suite, through: :g_suite_account
 
   validates :address, uniqueness: { case_sensitive: false }, presence: true
+  validates :address, g_suite_address: { max_username_length: MAX_USERNAME_LENGTH }, on: :create
   validate :fewer_than_max_aliases, on: :create
   validate :address_unique_against_accounts
 
@@ -31,6 +39,8 @@ class GSuiteAlias < ApplicationRecord
   end
 
   before_destroy do
+    next if skip_gsuite_sync
+
     delete_alias_with_google
   end
 

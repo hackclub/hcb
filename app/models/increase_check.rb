@@ -5,7 +5,7 @@
 # Table name: increase_checks
 #
 #  id                      :bigint           not null, primary key
-#  aasm_state              :string
+#  aasm_state              :string           not null
 #  address_city            :string
 #  address_line1           :string
 #  address_line2           :string
@@ -21,6 +21,7 @@
 #  increase_status         :string
 #  memo                    :string
 #  payment_for             :string
+#  recipient_company       :string
 #  recipient_email         :string
 #  recipient_name          :string
 #  send_email_notification :boolean          default(FALSE)
@@ -29,6 +30,7 @@
 #  column_id               :string
 #  event_id                :bigint           not null
 #  increase_id             :string
+#  ledger_id               :bigint           not null
 #  payment_recipient_id    :bigint
 #  user_id                 :bigint
 #
@@ -36,13 +38,16 @@
 #
 #  index_increase_checks_on_column_id             (column_id) UNIQUE
 #  index_increase_checks_on_event_id              (event_id)
+#  index_increase_checks_on_ledger_id             (ledger_id)
 #  index_increase_checks_on_payment_recipient_id  (payment_recipient_id)
 #  index_increase_checks_on_transaction_id        ((((increase_object -> 'deposit'::text) ->> 'transaction_id'::text)))
+#  index_increase_checks_on_updated_at            (updated_at)
 #  index_increase_checks_on_user_id               (user_id)
 #
 # Foreign Keys
 #
 #  fk_rails_...  (event_id => events.id)
+#  fk_rails_...  (ledger_id => ledgers.id)
 #  fk_rails_...  (user_id => users.id)
 #
 class IncreaseCheck < ApplicationRecord
@@ -55,27 +60,93 @@ class IncreaseCheck < ApplicationRecord
   include AASM
   include Payoutable
   include Freezable
-  include Payment
+  include HasPaymentRecipient
 
   include PgSearch::Model
   pg_search_scope :search_recipient, against: [:recipient_name, :memo], using: { tsearch: { prefix: true, dictionary: "english" } }, ranked_by: "increase_checks.created_at"
 
   include PublicActivity::Model
-  tracked owner: proc{ |controller, record| controller&.current_user }, event_id: proc { |controller, record| record.event.id }, only: [:create]
+  tracked owner: proc { |controller, record| record.user || controller&.current_user }, event_id: proc { |controller, record| record.event.id }, only: [:create]
+
+  include Hashid::Rails
+  hashid_config salt: ""
 
   include PublicIdentifiable
   set_public_id_prefix :ick
 
+  VALID_DURATION = 180.days
+  US_STATES = {
+    "Alabama"          => "AL",
+    "Alaska"           => "AK",
+    "Arizona"          => "AZ",
+    "Arkansas"         => "AR",
+    "California"       => "CA",
+    "Colorado"         => "CO",
+    "Connecticut"      => "CT",
+    "Delaware"         => "DE",
+    "Washington, D.C." => "DC",
+    "Florida"          => "FL",
+    "Georgia"          => "GA",
+    "Hawaii"           => "HI",
+    "Idaho"            => "ID",
+    "Illinois"         => "IL",
+    "Indiana"          => "IN",
+    "Iowa"             => "IA",
+    "Kansas"           => "KS",
+    "Kentucky"         => "KY",
+    "Louisiana"        => "LA",
+    "Maine"            => "ME",
+    "Maryland"         => "MD",
+    "Massachusetts"    => "MA",
+    "Michigan"         => "MI",
+    "Minnesota"        => "MN",
+    "Mississippi"      => "MS",
+    "Missouri"         => "MO",
+    "Montana"          => "MT",
+    "Nebraska"         => "NE",
+    "Nevada"           => "NV",
+    "New Hampshire"    => "NH",
+    "New Jersey"       => "NJ",
+    "New Mexico"       => "NM",
+    "New York"         => "NY",
+    "North Carolina"   => "NC",
+    "North Dakota"     => "ND",
+    "Ohio"             => "OH",
+    "Oklahoma"         => "OK",
+    "Oregon"           => "OR",
+    "Pennsylvania"     => "PA",
+    "Rhode Island"     => "RI",
+    "South Carolina"   => "SC",
+    "South Dakota"     => "SD",
+    "Tennessee"        => "TN",
+    "Texas"            => "TX",
+    "Utah"             => "UT",
+    "Vermont"          => "VT",
+    "Virginia"         => "VA",
+    "Washington"       => "WA",
+    "West Virginia"    => "WV",
+    "Wisconsin"        => "WI",
+    "Wyoming"          => "WY"
+  }.freeze
+
+  has_one :ledger_item, class_name: "Ledger::Item", as: :linked_object
+  has_many :approval_attempts, as: :transfer, class_name: "Governance::Admin::Transfer::ApprovalAttempt", inverse_of: :transfer
   belongs_to :event
+  # The ledger the money leaves. That's always the event's ledger for now, but
+  # it won't be once transfers can come from other ledgers.
+  belongs_to :ledger
+  before_validation :assign_ledger, if: -> { new_record? || will_save_change_to_event_id? }
   belongs_to :user, optional: true
 
   def payment_recipient_attributes
-    %i[address_line1 address_line2 address_city address_state address_zip]
+    %i[recipient_company address_line1 address_line2 address_city address_state address_zip]
   end
 
   has_one :canonical_pending_transaction
   has_one :employee_payment, class_name: "Employee::Payment", as: :payout
   has_one :reimbursement_payout_holding, class_name: "Reimbursement::PayoutHolding", inverse_of: :increase_check, required: false
+  has_one :payment_attempt, as: :payout, class_name: "Payment::Attempt"
+  has_one :payment, through: :payment_attempt
 
   after_create do
     create_canonical_pending_transaction!(event:, amount_cents: -amount, memo: "OUTGOING CHECK", date: created_at)
@@ -83,6 +154,24 @@ class IncreaseCheck < ApplicationRecord
 
   after_update if: -> { column_status_previously_changed?(to: "stopped") } do
     canonical_pending_transaction.decline!
+
+    if reimbursement_payout_holding.present?
+      reimbursement_payout_holding.mark_failed!
+    elsif payment_attempt.present?
+      payment_attempt.mark_failed!
+    else
+      IncreaseCheckMailer.with(check: self).notify_stopped.deliver_later if self.send_email_notification
+    end
+  end
+
+  after_update if: -> { column_status_previously_changed?(to: "rejected") } do
+    canonical_pending_transaction.decline!
+    reimbursement_payout_holding.mark_failed! if reimbursement_payout_holding.present?
+  end
+
+  after_update if: -> { column_status_previously_changed?(to: "settled") } do
+    payment_attempt&.mark_successful!
+    create_activity(key: "increase_check.deposited", owner: nil)
   end
 
   aasm timestamps: true, whiny_persistence: true do
@@ -91,27 +180,32 @@ class IncreaseCheck < ApplicationRecord
     state :rejected
 
     event :mark_approved do
-      after do
+      after do |approved_by = nil|
         if self.send_email_notification
           IncreaseCheck::RemindUndepositedRecipientJob.set(wait: 30.days).perform_later(self)
           IncreaseCheck::RemindUndepositedRecipientJob.set(wait: (180 - 30).days).perform_later(self)
         end
 
         canonical_pending_transaction.update(fronted: true)
+        create_activity(key: "increase_check.approved", owner: approved_by)
       end
       transitions from: :pending, to: :approved
 
       after_commit do
-        IncreaseCheckMailer.with(check: self).notify_recipient.deliver_later unless reimbursement_payout_holding.present?
+        IncreaseCheckMailer.with(check: self).notify_recipient.deliver_later if self.send_email_notification
         employee_payment.mark_paid! if employee_payment.present?
+        payment_attempt.mark_sent! if payment_attempt.present?
       end
     end
 
     event :mark_rejected do
-      after do
+      after do |rejected_by = nil|
         canonical_pending_transaction.decline!
-        create_activity(key: "increase_check.rejected")
+        # An explicit `owner: nil` overrides the `tracked` default (the
+        # check's sender), so a rejection with no actor is logged ownerless.
+        create_activity(key: "increase_check.rejected", owner: rejected_by)
         employee_payment&.mark_rejected!(send_email: false) # Operations will manually reach out
+        payment_attempt.mark_rejected! if payment_attempt&.may_mark_rejected?
       end
       transitions from: :pending, to: :rejected
     end
@@ -120,12 +214,14 @@ class IncreaseCheck < ApplicationRecord
   validates :amount, numericality: { greater_than: 0, message: "can't be zero!" }
   validates :memo, length: { in: 1..40 }, on: :create
   validates :recipient_name, length: { in: 1..250 }
+  validates :recipient_company, length: { maximum: 40 } # Column's limit for `payee_company`
+  normalizes :recipient_company, with: ->(recipient_company) { recipient_company.strip.presence }
   validates_presence_of :memo, :payment_for, :recipient_name, :address_line1, :address_city, :address_zip
   validates_presence_of :address_state, message: "Please select a state!"
-  validates :address_state, inclusion: { in: ["AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "DC", "FL", "GA", "HI", "ID", "IL", "IN", "IA", "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH", "NJ", "NM", "NY", "NC", "ND", "OH", "OK", "OR", "PA", "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY"], message: "This isn't a valid US state!", allow_blank: true }
+  validates :address_state, inclusion: { in: US_STATES.values, message: "This isn't a valid US state!", allow_blank: true }
   validates :address_zip, format: { with: /\A\d{5}(?:[-\s]\d{4})?\z/, message: "This isn't a valid ZIP code." }
 
-  validates :recipient_email, format: { with: URI::MailTo::EMAIL_REGEXP, message: "must be a valid email address" }, allow_nil: true
+  validates_email_format_of :recipient_email, allow_nil: true, if: :recipient_email_changed?
   validates_presence_of :recipient_email, on: :create
   normalizes :recipient_email, with: ->(recipient_email) { recipient_email.strip.downcase }
 
@@ -136,7 +232,7 @@ class IncreaseCheck < ApplicationRecord
   end
 
   validate do
-    if (address_line1.length + address_line2.length) > 50
+    if (address_line1.to_s.length + address_line2.to_s.length) > 50
       errors.add(:base, "Address line one and line two's combined length can not exceed 50 characters.")
     end
   end
@@ -193,8 +289,6 @@ class IncreaseCheck < ApplicationRecord
     failed
   ].index_with(&:itself), prefix: :column_delivery
 
-  VALID_DURATION = 180.days
-
   def column?
     column_id.present?
   end
@@ -204,13 +298,11 @@ class IncreaseCheck < ApplicationRecord
   end
 
   def state
-    if column?
-      :info
-    elsif pending?
+    if pending?
       :muted
-    elsif rejected? || increase_canceled? || increase_stopped? || increase_returned? || increase_rejected?
+    elsif rejected? || increase_canceled? || increase_stopped? || increase_returned? || increase_rejected? || column_pending_stop? || column_stopped? || column_rejected?
       :error
-    elsif increase_deposited?
+    elsif increase_deposited? || column_settled?
       :success
     else
       :info
@@ -241,13 +333,8 @@ class IncreaseCheck < ApplicationRecord
 
   alias_attribute :name, :recipient_name
 
-  def hcb_code
-    "HCB-#{TransactionGroupingEngine::Calculate::HcbCode::INCREASE_CHECK_CODE}-#{id}"
-  end
-
-  def local_hcb_code
-    @local_hcb_code ||= HcbCode.find_or_create_by(hcb_code:)
-  end
+  include HasHcbCode
+  has_hcb_code TransactionGroupingEngine::Calculate::HcbCode::INCREASE_CHECK_CODE
 
   def sent?
     approved?
@@ -257,33 +344,49 @@ class IncreaseCheck < ApplicationRecord
     "#{address_line1} #{address_line2} - #{address_city}, #{address_state} #{address_zip}"
   end
 
-  def send_check!
+  def send_check!(approved_by: User.system_user)
     return unless may_mark_approved?
 
     send_column!
 
-    mark_approved!
+    mark_approved!(approved_by)
   end
 
-  def reissue!
-    return unless column_id.present? && (column_issued? || column_stopped?)
+  def can_cancel?
+    pending? || (approved? && can_stop?)
+  end
 
-    stopped_id = column_id
+  def cancel!(canceled_by = nil)
+    if pending?
+      mark_rejected!(canceled_by)
+    elsif approved?
+      stop!
+    end
+  end
 
-    ColumnService.post("/transfers/checks/#{stopped_id}/stop-payment", idempotency_key: "stop_#{stopped_id}") unless column_stopped?
+  # https://column.com/docs/api/#check-transfer/stop
+  def can_stop?
+    column_issued? || column_manual_review?
+  end
+
+  def stop!
+    raise ArgumentError, "Check must have a column id" if column_id.nil?
+    raise ArgumentError, "Check must be in issued or manual_review status" if !can_stop?
+
+    column_check = ColumnService.post("/transfers/checks/#{column_id}/stop-payment", idempotency_key: "stop_#{column_id}")
 
     update!(
-      column_id: nil,
-      column_object: nil,
-      check_number: nil,
-      column_status: nil,
-      column_delivery_status: nil,
+      column_object: column_check,
+      column_status: column_check["status"],
+      column_delivery_status: column_check["delivery_status"],
     )
-
-    send_column!("reissue_#{stopped_id}")
   end
 
   private
+
+  def assign_ledger
+    self.ledger = event&.ledger
+  end
 
   def send_column!(idempotency_key = self.id.to_s)
     account_number_id = (event.column_account_number || event.create_column_account_number)&.column_id
@@ -297,6 +400,7 @@ class IncreaseCheck < ApplicationRecord
                                       mail_check_request: {
                                         message: "Check from #{event.name}",
                                         memo:,
+                                        payee_company: recipient_company,
                                         payee_address: {
                                           line_1: address_line1,
                                           line_2: address_line2,
@@ -313,7 +417,7 @@ class IncreaseCheck < ApplicationRecord
                                           postal_code: "90069",
                                           country_code: "US",
                                         },
-                                      }
+                                      }.compact
 
     update!(
       column_id: column_check["id"],

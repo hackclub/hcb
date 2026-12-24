@@ -6,7 +6,7 @@ class OrganizerPositionInvite
 
     def create
       link = OrganizerPositionInvite::Link.find_by_hashid!(params[:link_id])
-      authorize @request = OrganizerPositionInvite::Request.build(requester: current_user, link:)
+      authorize! @request = OrganizerPositionInvite::Request.build(requester: current_user, link:)
 
       @request.save!
 
@@ -15,7 +15,7 @@ class OrganizerPositionInvite
     end
 
     def approve
-      authorize @request
+      authorize! @request
 
       link = @request.link
       role = params[:role] || :reader
@@ -27,9 +27,13 @@ class OrganizerPositionInvite
       @invite = service.model
 
       if service.run
+        # Auto-accept when the requester is already verified (existing
+        # behavior). Unverified requesters get the OPI delivered via the
+        # OPI's `after_create_commit` so they can verify + accept on their
+        # own — that's the verification gate enforced at OPI#accept.
         ActiveRecord::Base.transaction do
           @request.approve!
-          @invite.accept
+          @invite.accept if @invite.user.verified?
         end
       else
         flash[:error] = service.model.errors.full_messages.to_sentence
@@ -38,7 +42,7 @@ class OrganizerPositionInvite
     end
 
     def deny
-      authorize @request
+      authorize! @request
 
       @request.deny!
       redirect_back_or_to event_team_path(@request.link.event)
@@ -47,7 +51,7 @@ class OrganizerPositionInvite
     private
 
     def set_request
-      @request = OrganizerPositionInvite::Request.find_by_hashid(params[:id])
+      @request = OrganizerPositionInvite::Request.find_by_hashid!(params[:id])
     end
 
   end

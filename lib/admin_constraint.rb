@@ -1,21 +1,9 @@
 # frozen_string_literal: true
 
-# Used to restrict access of Sidekiq to admins. See routes.rb for more info.
-class AdminConstraint
-  include Rails.application.routes.url_helpers
-
-  def self.matches?(request)
-    cookies = ActionDispatch::Cookies::CookieJar.build(request, request.cookies)
-    session_token = cookies.encrypted[:session_token]
-
-    return false unless session_token.present?
-
-    potential_session = User::Session.find_by(session_token:)
-    if potential_session
-      return potential_session.user&.admin?
-    end
-
-    false
+# Used to restrict access of Sidekiq and other admin tools to admins. See routes.rb for more info.
+class AdminConstraint < SessionUserConstraint
+  def self.allowed?(user_session)
+    Authz.for(user_session.user, user_session:).allowed_to?(:open_admin_engines?, :staff)
   end
 
 end

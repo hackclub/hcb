@@ -1,4 +1,4 @@
-<%= render "events/nav", selected: :transfers unless @frame %>
+<%= render "events/nav", selected: :card_grants unless @frame %>
 
 <%= turbo_frame_tag "spending_#{@card_grant.public_id}" do %>
   <div class="mt4 mb4 check--form flex justify-center" style="gap: 3rem">
@@ -8,9 +8,9 @@
     </div>
   </div>
 
-  <%= render partial: "card_grants/details", locals: { card_grant: @card_grant } if organizer_signed_in? %>
+  <%= render partial: "card_grants/details", locals: { card_grant: @card_grant } if allowed_to?(:view_grant_details?, @card_grant) %>
 
   <hr>
 
-  <%= render partial: "card_grants/transactions", locals: { hcb_codes: @hcb_codes, is_public: true } %>
+  <%= render partial: "card_grants/transactions", locals: { is_public: true, ledger: @ledger, items: @items } %>
 <% end %>

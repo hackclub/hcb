@@ -1,26 +1,29 @@
 <%= turbo_frame_tag "transaction_heatmap" do %>
   <% if @past_year_transactions_count > 0 %>
-    <div class="card  p-4 flex-1 flex flex-col overflow-visible">
+    <div class="card card--breakdown p-4 flex-1 flex flex-col overflow-visible">
       <h4 class="text-muted uppercase text-sm font-bold mt-0 mb-3" style="font-size: 16px">
         <%= @past_year_transactions_count %> <%= "transaction".pluralize(@past_year_transactions_count) %> in the past
         year
       </h4>
 
       <div class="grid-container mb2">
+        <% days = @heatmap.to_a %>
         <% 7.times do |x| %>
           <% 53.times do |y| %>
-            <% entry = @heatmap.to_a[y * 7 + x][1] %>
-            <% label = DateTime.parse(@heatmap.to_a[y * 7 + x][0]).strftime("%B %d, %Y") %>
+            <% date, entry = days[y * 7 + x] %>
+            <% label = Date.iso8601(date).strftime("%B %d, %Y") %>
 
             <% if entry > 0 %>
               <div class="grid-item tooltipped tooltipped--s border-transparent"
                    aria-label="<%= "#{label}: #{render_money(entry)}" %>"
-                   style="background-color: rgba(57, 211, 83, <%= Math.log(entry) / Math.log(@maximum_positive_change) %>)">
+                   style="background-color: rgba(57, 211, 83, <%= Math.log(entry + 1) / Math.log(@maximum_positive_change + 1) %>)">
               </div>
             <% elsif entry < 0 %>
+              <%# WebKit treats the hyphen before "$" as a line break opportunity, so a tooltip that wraps strands "-" at the end of the first line. The word joiner glues the sign to the amount so the whole negative moves to the new line. %>
+              <% amount = render_money(entry).sub("-", "-\u2060") %>
               <div class="grid-item tooltipped tooltipped--s border-transparent"
-                   aria-label="<%= "#{label}: #{render_money(entry)}" %>"
-                   style="background-color: rgba(248, 81, 73, <%= Math.log(entry.abs) / Math.log(@maximum_negative_change.abs) %>)">
+                   aria-label="<%= "#{label}: #{amount}" %>"
+                   style="background-color: rgba(248, 81, 73, <%= Math.log(entry.abs + 1) / Math.log(@maximum_negative_change.abs + 1) %>)">
               </div>
             <% else %>
               <div class="grid-item tooltipped tooltipped--s bg-snow border dark:border-dark dark:bg-darkless"

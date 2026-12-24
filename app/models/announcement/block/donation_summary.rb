@@ -4,18 +4,18 @@
 #
 # Table name: announcement_blocks
 #
-#  id                  :bigint           not null, primary key
-#  parameters          :jsonb
-#  rendered_email_html :text
-#  rendered_html       :text
-#  type                :string           not null
-#  created_at          :datetime         not null
-#  updated_at          :datetime         not null
-#  announcement_id     :bigint           not null
+#  id              :bigint           not null, primary key
+#  deleted_at      :datetime
+#  parameters      :jsonb
+#  type            :string           not null
+#  created_at      :datetime         not null
+#  updated_at      :datetime         not null
+#  announcement_id :bigint           not null
 #
 # Indexes
 #
 #  index_announcement_blocks_on_announcement_id  (announcement_id)
+#  index_announcement_blocks_on_deleted_at       (deleted_at)
 #
 # Foreign Keys
 #
@@ -26,7 +26,8 @@ class Announcement
     class DonationSummary < ::Announcement::Block
       include HasEndDate
 
-      before_create :start_date_param
+      # Before HasEndDate's validation, which runs after every before_validation
+      before_validation :default_start_date
 
       delegate :empty?, to: :donations
 
@@ -48,12 +49,14 @@ class Announcement
       end
 
       def start_date_param
-        if self.parameters["start_date"].present?
-          DateTime.parse(self.parameters["start_date"])
-        else
-          self.parameters["start_date"] ||= 1.month.ago.to_date.to_s
-          1.month.ago
-        end
+        # Blocks saved before start dates were filled in can still have a blank one
+        self.parameters["start_date"].present? ? DateTime.parse(self.parameters["start_date"]) : 1.month.ago
+      end
+
+      # A blank start would be stored and read later as a moving "a month ago"
+      def default_start_date
+        self.parameters ||= {}
+        self.parameters["start_date"] = 1.month.ago.to_date.iso8601 if self.parameters["start_date"].blank?
       end
 
     end

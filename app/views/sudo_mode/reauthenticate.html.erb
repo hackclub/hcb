@@ -20,7 +20,7 @@
   <%= render(partial: "application/logo") %>
 </div>
 
-<%= render("logins/header", label: "Hack Club") do %>
+<%= render("logins/header", header_label: "Hack Club") do %>
   Confirm Access
 <% end %>
 
@@ -34,9 +34,10 @@
         webauthn_reauth_options_url_value: webauthn_auth_options_users_path(email: current_user.email),
       }
     ) do %>
+  <%# These can be a transfer form's bank details. %>
   <% forwarded_params.each do |name, values| %>
     <% values.each do |value| %>
-      <%= hidden_field_tag(name, value) %>
+      <%= hidden_field_tag(name, value, class: "fs-exclude") %>
     <% end %>
   <% end %>
 
@@ -51,6 +52,7 @@
          autofocus: true,
          autocomplete: "one-time-code",
          inputmode: "numeric",
+         class: "fs-exclude",
        )
      } %>
 

@@ -7,7 +7,14 @@ Doorkeeper.configure do
 
   # This block will be called to check whether the resource owner is authenticated or not.
   resource_owner_authenticator do
-    try(:current_user)
+    # Admins impersonating a user must not be able to grant OAuth apps (or
+    # devices) long-lived access to that user's account.
+    if try(:current_session)&.impersonated?
+      redirect_to root_path, flash: { error: "You can't authorize applications while impersonating a user." }
+      nil
+    else
+      try(:current_user)
+    end
   end
 
   access_token_class "::ApiToken"
@@ -21,7 +28,7 @@ Doorkeeper.configure do
   # every time somebody will try to access the admin web interface.
   #
   admin_authenticator do
-    unless current_user&.admin?
+    unless allowed_to?(:manage_oauth_applications?, :staff)
       redirect_to root_path
     end
   end
@@ -34,7 +41,7 @@ Doorkeeper.configure do
   # migrations).
   #
   # If this option enabled, Doorkeeper will store not only Resource Owner primary key
-  # value, but also it's type (class name). See "Polymorphic Associations" section of
+  # value, but also its type (class name). See "Polymorphic Associations" section of
   # Rails guides: https://guides.rubyonrails.org/association_basics.html#polymorphic-associations
   #
   # [NOTE] If you apply this option on already existing project don't forget to manually
@@ -158,6 +165,12 @@ Doorkeeper.configure do
   #
   # hash_application_secrets using: '::Doorkeeper::SecretStoring::BCrypt', fallback: :plain
 
+  # Store SHA256 digests of tokens, grants, device codes, and application
+  # secrets. `fallback: :plain` keeps pre-existing plaintext values working;
+  # tokens/grants are upgraded to hashes the first time they're looked up.
+  hash_token_secrets fallback: :plain
+  hash_application_secrets fallback: :plain
+
   # Issue access tokens with refresh token (disabled by default), you may also
   # pass a block which accepts `context` to customize when to give a refresh
   # token or not. Similar to +custom_access_token_expires_in+, `context` has
@@ -168,6 +181,8 @@ Doorkeeper.configure do
   # `scopes` - the requested scopes (see Doorkeeper::OAuth::Scopes)
 
   use_refresh_token
+
+  enable_application_owner confirmation: true
 
   # Provide support for an owner to be assigned to each registered application (disabled by default)
   # Optional parameter confirmation: true (default: false) if you want to enforce ownership of
@@ -182,7 +197,8 @@ Doorkeeper.configure do
   # https://doorkeeper.gitbook.io/guides/ruby-on-rails/scopes
   #
   # default_scopes  :public
-  optional_scopes :read, :write
+  # :mcp is for the MCP server (McpController) only; the v4 API refuses tokens with it.
+  optional_scopes :read, :write, :"admin:read", :"admin:write", :"admin:comments:read", :"admin:comments:write", :mcp
 
   # Allows to restrict only certain scopes for grant_type.
   # By default, all the scopes will be available for all the grant types.
@@ -300,6 +316,12 @@ Doorkeeper.configure do
   #
   grant_flows %w[authorization_code client_credentials device_code]
 
+  # The shared MCP application has no secret and only signs in through the
+  # consent screen, so it can't use the device or client credentials flows.
+  allow_grant_flow_for_client do |grant_flow, client|
+    client.uid != McpService::OauthApplication::UID || grant_flow.to_s == "authorization_code"
+  end
+
   # Allows to customize OAuth grant flows that +each+ application support.
   # You can configure a custom block (or use a class respond to `#call`) that must
   # return `true` in case Application instance supports requested OAuth grant flow
@@ -371,8 +393,19 @@ Doorkeeper.configure do
   #   puts "AFTER HOOK FIRED! #{request}, #{response}"
   # end
 
-  after_successful_strategy_response do |_request, response|
+  after_successful_strategy_response do |request, response|
     response.token&.update_column(:ip_address, Current.request_ip)
+
+    # This hook runs for every grant on the token endpoint. Only log a new
+    # authorization. A `refresh_token` grant happens every two hours and
+    # isn't one, and a `client_credentials` token has no user.
+    #
+    # The token is already issued by now, so a failure to log is reported
+    # rather than raised; otherwise the app would get a 500 instead of it.
+    case request
+    when Doorkeeper::OAuth::AuthorizationCodeRequest, Doorkeeper::DeviceAuthorizationGrant::OAuth::DeviceCodeRequest
+      Rails.error.handle { response.token&.create_authorized_activity }
+    end
   end
 
   # Hook into Authorization flow in order to implement Single Sign Out
@@ -396,6 +429,37 @@ Doorkeeper.configure do
   #   Rails.logger.info(context.auth.inspect)
   #   Rails.logger.info(context.issued_token)
   # end
+
+  # `authorize_resource_owner_for_client` above only runs for new
+  # authorizations, and Doorkeeper's refresh grant only checks that the refresh
+  # token itself isn't revoked, so a refresh token that outlived `User#lock!`
+  # could keep minting access tokens for a locked user. Refuse those outright.
+  before_successful_authorization do |controller, _context|
+    # MCP clients name the server they want a token for (RFC 8707), on token
+    # requests as well as authorization requests (checked in PreAuthorization below).
+    if controller.is_a?(Doorkeeper::TokensController) &&
+       controller.params[:client_id] == McpService::OauthApplication::UID &&
+       !McpService::OauthApplication.resource_allowed?(controller.params[:resource])
+      raise Doorkeeper::Errors::InvalidTarget, Doorkeeper::OAuth::ErrorResponse.new(name: :invalid_target)
+    end
+
+    case controller.params[:grant_type]
+    when "refresh_token"
+      refresh_token = controller.params[:refresh_token]
+      next if refresh_token.blank?
+
+      if ApiToken.by_refresh_token(refresh_token)&.user&.locked?
+        raise Doorkeeper::Errors::InvalidGrant, Doorkeeper::OAuth::ErrorResponse.new(name: :invalid_grant)
+      end
+    when "authorization_code"
+      # Every MCP client shares one public application (McpService::OauthApplication),
+      # so each code must be bound with PKCE to the client that asked for it.
+      grant = Doorkeeper::AccessGrant.by_token(controller.params[:code].to_s)
+      if grant&.scopes&.include?("mcp") && grant.code_challenge.blank?
+        raise Doorkeeper::Errors::InvalidGrant, Doorkeeper::OAuth::ErrorResponse.new(name: :invalid_grant)
+      end
+    end
+  end
 
   # Under some circumstances you might want to have applications auto-approved,
   # so that the user skips the authorization step.
@@ -463,3 +527,52 @@ Doorkeeper.configure do
   #
   # realm "Doorkeeper"
 end
+
+# RFC 8707's error for a token asked for some other server (see below).
+Doorkeeper::Errors::InvalidTarget = Class.new(Doorkeeper::Errors::BaseResponseError)
+
+# Sign-in rules for the shared MCP application (McpService::OauthApplication),
+# from the MCP authorization spec.
+Doorkeeper::OAuth::PreAuthorization.prepend(Module.new do
+  def self.prepended(base)
+    base.validate :resource, error: Doorkeeper::Errors::InvalidTarget
+  end
+
+  def initialize(server, parameters = {}, resource_owner = nil)
+    super
+    @resource = parameters[:resource]
+  end
+
+  private
+
+  def mcp_client?
+    client&.uid == McpService::OauthApplication::UID
+  end
+
+  # It takes any well-formed callback instead of a registered list, so MCP
+  # clients never need registering.
+  def validate_redirect_uri
+    return super unless mcp_client?
+
+    McpService::OauthApplication.allowed_redirect_uri?(redirect_uri)
+  end
+
+  # PKCE with S256, checked here so a client without it is turned away before
+  # the user approves rather than after. The token request checks again
+  # (before_successful_authorization), for codes issued before this check.
+  def validate_code_challenge
+    return super unless mcp_client?
+    return true if code_challenge.present? && code_challenge_method == "S256"
+
+    @invalid_request_reason = :mcp_pkce_required
+    false
+  end
+
+  # Tokens only for HCB's own MCP server, so a malicious server that points
+  # clients at HCB to sign in can't be handed a token that also works here.
+  def validate_resource
+    return true unless mcp_client?
+
+    McpService::OauthApplication.resource_allowed?(@resource)
+  end
+end)

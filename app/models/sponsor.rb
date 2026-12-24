@@ -31,6 +31,9 @@
 class Sponsor < ApplicationRecord
   has_paper_trail
 
+  include Hashid::Rails
+  hashid_config salt: ""
+
   include PublicIdentifiable
   set_public_id_prefix :spr
 
@@ -43,14 +46,22 @@ class Sponsor < ApplicationRecord
   pg_search_scope :search_name, against: [:name, :contact_email]
 
   scope :not_null_slugs, -> { where.not(slug: nil) }
+  # Sponsors made by "Invoice as personal transaction" hold the cardholder's
+  # own name, email and billing address, so the invoice form doesn't offer
+  # them to the rest of the team.
+  scope :excluding_personal_transaction_spenders, -> {
+    where.not(id: Invoice.joins(:personal_transaction).where.not(sponsor_id: nil).select(:sponsor_id))
+  }
 
   friendly_id :slug_candidates, use: :slugged
 
   belongs_to :event
   has_many :invoices
 
-  validates_presence_of :name, :contact_email, :address_line1, :address_city,
+  validates_presence_of :name, :address_line1, :address_city,
                         :address_state, :address_postal_code
+  validates :contact_email, presence: true
+  validates_email_format_of :contact_email, if: :contact_email_changed?
 
   before_create :create_stripe_customer
   before_update :update_stripe_customer
