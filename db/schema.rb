@@ -1032,6 +1032,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045601) do
     t.jsonb "metadata", null: false
     t.string "name", null: false
     t.datetime "updated_at", null: false
+    t.index "((metadata ->> 'league'::text)), ((metadata ->> 'team_number'::text))", name: "index_event_affiliations_on_league_and_team_number"
     t.index ["affiliable_type", "affiliable_id"], name: "index_event_affiliations_on_affiliable"
   end
 
