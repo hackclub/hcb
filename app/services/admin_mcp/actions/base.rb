@@ -48,6 +48,10 @@ module AdminMcp
       # of action. Anything unsure says no.
       def internal_and_reversible? = false
 
+      # Whether a step that uses an earlier one's result has to wait for a person,
+      # because what it does to that record can't be judged until it exists.
+      def judged_by_earlier_steps? = true
+
       def run!(by) = raise(NotImplementedError)
       def reversible? = false
       def undo!(_by) = raise(NotImplementedError)

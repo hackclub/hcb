@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_23_210000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_160000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -200,6 +200,33 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_210000) do
     t.index ["application_id"], name: "index_admin_mcp_connections_on_application_id"
     t.index ["user_id", "application_id"], name: "index_admin_mcp_connections_active", unique: true, where: "(disconnected_at IS NULL)"
     t.index ["user_id"], name: "index_admin_mcp_connections_on_user_id"
+  end
+
+  create_table "admin_mcp_dashboard_panels", force: :cascade do |t|
+    t.bigint "connection_id", null: false
+    t.datetime "created_at", null: false
+    t.bigint "dashboard_id", null: false
+    t.datetime "deleted_at"
+    t.text "note"
+    t.integer "position", null: false
+    t.string "shows", null: false
+    t.text "sql", null: false
+    t.string "title", null: false
+    t.datetime "updated_at", null: false
+    t.index ["connection_id"], name: "index_admin_mcp_dashboard_panels_on_connection_id"
+    t.index ["dashboard_id"], name: "index_admin_mcp_dashboard_panels_on_dashboard_id"
+  end
+
+  create_table "admin_mcp_dashboards", force: :cascade do |t|
+    t.bigint "connection_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "deleted_at"
+    t.text "description"
+    t.string "name", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["connection_id"], name: "index_admin_mcp_dashboards_on_connection_id"
+    t.index ["user_id"], name: "index_admin_mcp_dashboards_on_user_id"
   end
 
   create_table "admin_mcp_disclosures", force: :cascade do |t|
@@ -3353,6 +3380,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_210000) do
   add_foreign_key "admin_mcp_calls", "admin_mcp_connections", column: "connection_id"
   add_foreign_key "admin_mcp_connections", "oauth_applications", column: "application_id"
   add_foreign_key "admin_mcp_connections", "users"
+  add_foreign_key "admin_mcp_dashboard_panels", "admin_mcp_connections", column: "connection_id"
+  add_foreign_key "admin_mcp_dashboard_panels", "admin_mcp_dashboards", column: "dashboard_id"
+  add_foreign_key "admin_mcp_dashboards", "admin_mcp_connections", column: "connection_id"
+  add_foreign_key "admin_mcp_dashboards", "users"
   add_foreign_key "admin_mcp_disclosures", "admin_mcp_actions", column: "action_id"
   add_foreign_key "admin_mcp_disclosures", "admin_mcp_connections", column: "connection_id"
   add_foreign_key "admin_mcp_feedback", "admin_mcp_connections", column: "connection_id"

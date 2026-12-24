@@ -1,0 +1,29 @@
+<% title @dashboard.name %>
+<% page_xl %>
+
+<%= link_to "Your dashboards", admin_mcp_dashboards_path, class: "muted" %>
+<div class="flex justify-between items-center gap-3">
+  <h1 class="mt-2 mb-1 ph-mask"><%= @dashboard.name %></h1>
+  <%= button_to "Delete", admin_mcp_dashboard_path(@dashboard), method: :delete, class: "btn btn-small bg-muted", data: { turbo_confirm: "Delete this dashboard?" } %>
+</div>
+<% if @dashboard.description.present? %><p class="mt-0 mb-1 ph-mask"><%= @dashboard.description %></p><% end %>
+<p class="muted mt-0">
+  <%= @dashboard.connection.name %>, your AI agent, chose what's here and wrote the titles. HCB looks up the numbers, again every minute while this page is open. To change something, ask your agent.
+</p>
+
+<% if @panels.empty? %>
+  <p>There's nothing on this yet.</p>
+<% end %>
+
+<% wide = wide_panels(@panels) %>
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+  <% @panels.each do |panel| %>
+    <section class="card min-w-0 ph-no-capture <%= "lg:col-span-2" if wide.include?(panel) %>" aria-labelledby="<%= dom_id(panel, :title) %>">
+      <h2 class="mt-0 mb-1 text-lg" id="<%= dom_id(panel, :title) %>"><%= panel.title %></h2>
+      <% if panel.note.present? %><p class="muted text-sm mt-0 mb-2"><%= panel.note %></p><% end %>
+      <%= turbo_frame_tag dom_id(panel), src: panel_admin_mcp_dashboard_path(@dashboard, panel_id: panel.id), loading: :lazy, target: "_top", data: { controller: "live-frame" } do %>
+        <p class="muted" style="min-height: 6rem">Loading…</p>
+      <% end %>
+    </section>
+  <% end %>
+</div>

@@ -42,6 +42,9 @@ Rails.application.routes.draw do
     resources :connections, path: "agents", only: [:index, :show, :create, :update] do
       post :disconnect, on: :member
     end
+    resources :dashboards, only: [:index, :show, :destroy] do
+      get "panels/:panel_id", action: :panel, on: :member, as: :panel
+    end
   end
 
   constraints AdminConstraint do

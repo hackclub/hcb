@@ -78,7 +78,7 @@ module AdminMcp
         handler.check!
         raise Error, "#{action.kind} can't go between BEGIN and COMMIT: it reaches outside HCB, so it can't be rolled back." if action.atomic_group && !handler.atomic?
 
-        action.needs_approval = rule == "approval" || waits_on_earlier?(action) || !handler.internal_and_reversible?
+        action.needs_approval = rule == "approval" || (waits_on_earlier?(action) && handler.judged_by_earlier_steps?) || !handler.internal_and_reversible?
         action.state_at_request = handler.state
       rescue Error => e
         raise Error, submission.actions.size > 1 ? "Action #{action.position} (#{action.kind}): #{e.message} Nothing was sent." : e.message

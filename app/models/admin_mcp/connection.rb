@@ -77,6 +77,11 @@ module AdminMcp
       end
     end
 
+    # The same agent with nothing shared with it, for dashboards. Never saved.
+    def without_disclosures
+      self.class.new(user_id:, application_id:, name:, pretend_is_not_admin:, record_limits:).tap(&:readonly!)
+    end
+
     def rule_for(kind) = action_rules[kind.to_s]
 
     # Ids this agent is limited to, or nil when it isn't limited.

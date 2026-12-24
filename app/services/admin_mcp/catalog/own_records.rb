@@ -25,6 +25,7 @@ module AdminMcp
         history
         requests
         calls
+        dashboards
         all
       end
 
@@ -95,6 +96,36 @@ module AdminMcp
           t.column :ran_at, "a.ran_at"
           t.column :undone_at, "a.undone_at"
           t.column :url, Tables.url("'/admin/mcp/requests/' || a.submission_id")
+        end
+      end
+
+      def dashboards
+        table(:dashboards, "Pages of live HCB data you've made for your person. Insert one to give them something that stays up to date.", group: "Your own work") do |t|
+          t.from "public.admin_mcp_dashboards d JOIN public.admin_mcp_connections c ON c.id = d.connection_id"
+          t.where "d.deleted_at IS NULL"
+          t.rows(&mine("d"))
+          t.column :id, "d.id"
+          t.column :url, Tables.url("'/admin/mcp/dashboards/' || d.id")
+          t.user_written :name, "d.name"
+          t.user_written :description, "d.description"
+          t.column :agent, "c.name", "Which agent made it"
+          t.column :panel_count, "(SELECT count(*) FROM public.admin_mcp_dashboard_panels p WHERE p.dashboard_id = d.id AND p.deleted_at IS NULL)"
+          t.column :created_at, "d.created_at"
+        end
+
+        table(:dashboard_panels, "What's on each dashboard: one SELECT per panel, run again whenever your person looks.", group: "Your own work") do |t|
+          t.from "public.admin_mcp_dashboard_panels p JOIN public.admin_mcp_dashboards d ON d.id = p.dashboard_id AND d.deleted_at IS NULL"
+          t.where "p.deleted_at IS NULL"
+          t.rows(&mine("d"))
+          t.column :id, "p.id"
+          t.column :dashboard_id, "p.dashboard_id"
+          t.column :position, "p.position"
+          t.user_written :title, "p.title"
+          t.column :shows, "p.shows", "number, line, bar or table"
+          t.user_written :sql, "p.sql"
+          t.user_written :note, "p.note"
+          t.column :updated_at, "p.updated_at"
+          t.column :url, Tables.url("'/admin/mcp/dashboards/' || p.dashboard_id")
         end
       end
 

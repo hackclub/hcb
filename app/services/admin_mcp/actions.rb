@@ -10,6 +10,7 @@ module AdminMcp
       TagTransaction UntagTransaction RenameTransaction LabelOrganization UnlabelOrganization SetRiskLevel
       AddComment CreateTransfer ApproveTransfer RejectTransfer RejectAch RejectCheck
       CreateOrganization FreezeOrganization InviteMember FreezeCard ShareSensitive CancelRequest GiveFeedback
+      CreateDashboard ChangeDashboard DeleteDashboard AddPanel ChangePanel DeletePanel
     ].freeze
 
     # Writes nobody's agent may ask for, whatever a person would approve (A15).
