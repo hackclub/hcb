@@ -247,6 +247,19 @@ RSpec.describe Repayment, type: :model do
       expect(described_class.needs_both_orgs_to_mark?(from_sender, user)).to be(true)
     end
 
+    it "leaves out transfers from organizations that have locked the user out for not enabling two-factor authentication" do
+      other_sender.update!(parent: create(:event))
+      role(event, :member)
+      role(sender, :member)
+      role(other_sender.parent, :manager)
+      expect(described_class.repaying_ledger_items(event, User.find(user.id))).to contain_exactly(from_sender, from_other_sender)
+
+      [sender, other_sender.parent].each { |requiring_event| require_two_factor_authentication!(requiring_event, at: 8.days.ago) }
+
+      expect(offered).to be_empty
+      expect(described_class.needs_both_orgs_to_mark?(from_sender, user)).to be(true)
+    end
+
     context "when the receiver is transparent" do
       let(:event) { create(:event, is_public: true) }
 

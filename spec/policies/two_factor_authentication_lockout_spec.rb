@@ -37,6 +37,29 @@ RSpec.describe "two-factor authentication lockout", type: :policy do
     expect(CommentPolicy.new(comment, user: member).apply(:new?)).to eq(false)
   end
 
+  # Policies that look positions up themselves instead of asking for a role,
+  # and comments on ledger items, which have no organization of their own.
+  it "covers direct-position checks and ledger item comments until the member enables two-factor authentication" do
+    ledger_items = [Ledger.new(event:, primary: true), Ledger.new(card_grant: CardGrant.new(event:), primary: true)].map do |ledger|
+      Ledger::Item.new.tap { it.association(:primary_ledger).target = ledger }
+    end
+    rules = [
+      [CanonicalTransactionPolicy, create(:canonical_transaction, event:), %i[show?]],
+      [CanonicalPendingTransactionPolicy, create(:canonical_pending_transaction, event:), %i[show? update?]],
+      [PaymentPolicy, create(:payment, payee: create(:payee, event:)), %i[show?]],
+      [OrganizerPositionInvitePolicy, create(:organizer_position_invite, event:), %i[index?]],
+      *ledger_items.map { |item| [CommentPolicy, Comment.new(commentable: item, user: member), %i[new? create? show? react? update? destroy?]] }
+    ]
+    answers = -> { rules.flat_map { |policy, record, names| names.map { |name| ["#{policy}##{name}", policy.new(record, user: member).apply(name)] } } }
+
+    expect(answers.call.select(&:last)).to be_empty
+
+    member.update!(phone_number: "+18556254225")
+    member.update!(phone_number_verified: true, use_two_factor_authentication: true)
+
+    expect(answers.call.reject(&:last)).to be_empty
+  end
+
   it "gives everything back once the member enables two-factor authentication" do
     member.update!(phone_number: "+18556254225")
     member.update!(phone_number_verified: true, use_two_factor_authentication: true)

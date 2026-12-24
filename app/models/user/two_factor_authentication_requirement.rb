@@ -22,14 +22,15 @@ class User
     end
 
     # Organizations the user holds a position in but can't access until they
-    # enable two-factor authentication.
-    def events_locked_out_for_two_factor_authentication
+    # enable two-factor authentication. `among: Event` adds the ones they'd only
+    # reach through a parent organization.
+    def events_locked_out_for_two_factor_authentication(among: events)
       return Event.none if use_two_factor_authentication?
 
       overdue_ids = events_requiring_two_factor_authentication.select { |event| event.two_factor_authentication_deadline&.past? }.map(&:id)
       return Event.none if overdue_ids.empty?
 
-      events.where(id: Event.self_and_descendant_ids(overdue_ids))
+      among.where(id: Event.self_and_descendant_ids(overdue_ids))
     end
 
   end

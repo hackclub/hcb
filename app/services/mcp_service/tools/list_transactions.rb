@@ -53,6 +53,7 @@ module McpService
           else
             # Every organization the user is on, as in list_organizations
             events = context.user.events.not_hidden
+                            .where.not(id: context.user.events_locked_out_for_two_factor_authentication.select(:id))
             ledgers = Ledger.where(primary: true, event: events)
             tags = Tag.where(event: events)
           end
