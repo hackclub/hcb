@@ -4,9 +4,81 @@ const URL_PROPERTIES = [
   '$current_url',
   '$referrer',
   '$initial_current_url',
+  '$initial_referrer',
   '$session_entry_url',
   '$external_click_url',
 ]
+
+const BASE_PERSONAL_DATA_QUERY_PARAMS = [
+  'q',
+  'query',
+  'search',
+  's',
+  'email',
+  'name',
+  'full_name',
+  'first_name',
+  'last_name',
+  'phone',
+  'address',
+  'message',
+  'memo',
+  'note',
+  'notes',
+  'description',
+  'amount',
+  'recipient',
+  'donor',
+  'user',
+  'token',
+  'code',
+  'invite',
+  'secret',
+  'key',
+  'signature',
+  'return_to',
+  'redirect_uri',
+  'account_number',
+  'routing_number',
+  'iban',
+  'bic',
+  'swift',
+  'ssn',
+  'tin',
+  'ein',
+  'card',
+  'utm_term',
+]
+
+const IGNORED_AUTOCAPTURE_ATTRIBUTES = [
+  'aria-label',
+  'title',
+  'placeholder',
+  'alt',
+  'data-clipboard-text-value',
+  'value',
+]
+
+const IGNORED_AUTOCAPTURE_ATTRIBUTE_SET = new Set(
+  IGNORED_AUTOCAPTURE_ATTRIBUTES
+)
+
+const SAFE_DATA_ATTRIBUTES = new Set([
+  'data-controller',
+  'data-action',
+  'data-turbo-frame',
+  'data-turbo-method',
+  'data-testid',
+])
+
+const REPLAY_MASKED_ATTRIBUTES_IN_PH_MASK = new Set([
+  'title',
+  'aria-label',
+  'placeholder',
+  'alt',
+])
+
+const seenQueryParams = new Set(BASE_PERSONAL_DATA_QUERY_PARAMS)
 
 let initialized = false
 let identifiedUserId = null
@@ -15,11 +87,48 @@ function isIdentified() {
   return identifiedUserId !== null || Boolean(posthog._isIdentified?.())
 }
 
+function collectUrlParamKeys(rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl.includes('?')) return false
+
+  let added = false
+  try {
+    const parsed = new URL(rawUrl, window.location.origin)
+    for (const key of parsed.searchParams.keys()) {
+      if (key && !seenQueryParams.has(key)) {
+        seenQueryParams.add(key)
+        added = true
+      }
+    }
+  } catch {
+    // Ignore unparseable URLs
+  }
+  return added
+}
+
+function syncPersonalDataParams() {
+  let changed = false
+  if (typeof window !== 'undefined' && window.location?.href) {
+    changed = collectUrlParamKeys(window.location.href) || changed
+  }
+  if (typeof document !== 'undefined' && document.referrer) {
+    changed = collectUrlParamKeys(document.referrer) || changed
+  }
+  if (changed && initialized) {
+    posthog.set_config({
+      custom_personal_data_properties: Array.from(seenQueryParams),
+    })
+  }
+}
+
 export function redactUrlQueryValues(rawUrl) {
   if (typeof rawUrl !== 'string' || !rawUrl.includes('?')) return rawUrl
 
   try {
-    const parsed = new URL(rawUrl, window.location.origin)
+    const origin =
+      typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin
+        : 'https://hcb.hackclub.com'
+    const parsed = new URL(rawUrl, origin)
     if (!parsed.search) return rawUrl
 
     const redactedParams = Array.from(parsed.searchParams.keys())
@@ -36,6 +145,32 @@ export function redactUrlQueryValues(rawUrl) {
   }
 }
 
+function isSensitiveAttribute(attrName) {
+  if (IGNORED_AUTOCAPTURE_ATTRIBUTE_SET.has(attrName)) return true
+  if (attrName.startsWith('data-') && !SAFE_DATA_ATTRIBUTES.has(attrName)) {
+    return true
+  }
+  return false
+}
+
+export function sanitizeElementsChain(chain) {
+  if (typeof chain !== 'string') return chain
+
+  return chain.replace(
+    /(attr__[a-zA-Z0-9_-]+|href)="((?:\\.|[^"\\])*)"/g,
+    (match, key, value) => {
+      if (key === 'href' || key === 'attr__href' || key === 'attr__action') {
+        return `${key}="${redactUrlQueryValues(value)}"`
+      }
+      if (key.startsWith('attr__')) {
+        const attrName = key.slice('attr__'.length)
+        if (isSensitiveAttribute(attrName)) return ''
+      }
+      return match
+    }
+  )
+}
+
 function redactUrlProperties(record) {
   if (!record || typeof record !== 'object') return
 
@@ -46,8 +181,63 @@ function redactUrlProperties(record) {
   }
 }
 
+function sanitizeHeatmapData(heatmapData) {
+  if (!heatmapData || typeof heatmapData !== 'object') return heatmapData
+
+  const sanitized = {}
+  for (const [url, entries] of Object.entries(heatmapData)) {
+    const redactedUrl = redactUrlQueryValues(url)
+    if (Array.isArray(sanitized[redactedUrl]) && Array.isArray(entries)) {
+      sanitized[redactedUrl] = sanitized[redactedUrl].concat(entries)
+    } else {
+      sanitized[redactedUrl] = entries
+    }
+  }
+  return sanitized
+}
+
+function sanitizeElement(element) {
+  if (!element || typeof element !== 'object') return
+
+  for (const key of Object.keys(element)) {
+    if (key === 'href' || key === 'attr__href' || key === 'attr__action') {
+      if (typeof element[key] === 'string') {
+        element[key] = redactUrlQueryValues(element[key])
+      }
+    } else if (key.startsWith('attr__')) {
+      const attrName = key.slice('attr__'.length)
+      if (isSensitiveAttribute(attrName)) {
+        delete element[key]
+      }
+    }
+  }
+}
+
 export function sanitizeEvent(event) {
   if (!event) return event
+
+  if (event.properties) {
+    delete event.properties.title
+    delete event.properties.$title
+
+    if (typeof event.properties.$elements_chain === 'string') {
+      event.properties.$elements_chain = sanitizeElementsChain(
+        event.properties.$elements_chain
+      )
+    }
+
+    if (Array.isArray(event.properties.$elements)) {
+      for (const element of event.properties.$elements) {
+        sanitizeElement(element)
+      }
+    }
+
+    if (event.properties.$heatmap_data) {
+      event.properties.$heatmap_data = sanitizeHeatmapData(
+        event.properties.$heatmap_data
+      )
+    }
+  }
 
   redactUrlProperties(event.properties)
   redactUrlProperties(event.$set)
@@ -55,15 +245,37 @@ export function sanitizeEvent(event) {
   redactUrlProperties(event.properties?.$set)
   redactUrlProperties(event.properties?.$set_once)
 
-  if (Array.isArray(event.properties?.$elements)) {
-    for (const element of event.properties.$elements) {
-      if (typeof element?.attr__href === 'string') {
-        element.attr__href = redactUrlQueryValues(element.attr__href)
-      }
-    }
+  return event
+}
+
+export function maskReplayAttribute(name, value, element) {
+  if (typeof value !== 'string') return value
+
+  if ((name === 'href' || name === 'action') && value.includes('?')) {
+    return redactUrlQueryValues(value)
   }
 
-  return event
+  if (name === 'data-clipboard-text-value') {
+    return '***'
+  }
+
+  if (
+    REPLAY_MASKED_ATTRIBUTES_IN_PH_MASK.has(name) &&
+    element?.closest?.('.ph-mask')
+  ) {
+    return '***'
+  }
+
+  return value
+}
+
+export function maskCapturedNetworkRequest(request) {
+  if (!request || typeof request.name !== 'string') return request
+
+  return {
+    ...request,
+    name: redactUrlQueryValues(request.name),
+  }
 }
 
 function readConfig() {
@@ -77,17 +289,43 @@ function readConfig() {
   }
 }
 
+function pagePropertiesFromContext(pageContext) {
+  if (!pageContext) return {}
+
+  const props = {
+    controller: pageContext.controller,
+    action: pageContext.action,
+    route: pageContext.route,
+    viewer_role: pageContext.viewer_role,
+  }
+  if (pageContext.org_id) props.org_id = pageContext.org_id
+  return props
+}
+
+function syncPageSuperProperties(pageContext) {
+  if (!pageContext) return
+
+  posthog.register(pagePropertiesFromContext(pageContext))
+  if (!pageContext.org_id) {
+    posthog.unregister('org_id')
+  }
+}
+
 function captureAdminAction(routeContext, via, extra = {}) {
   if (!routeContext?.controller || !routeContext?.action) return
 
-  posthog.capture('admin_action', {
+  const props = {
     controller: routeContext.controller,
     action: routeContext.action,
     method: routeContext.method,
     route: routeContext.route,
+    viewer_role: routeContext.viewer_role,
     via,
     ...extra,
-  })
+  }
+  if (routeContext.org_id) props.org_id = routeContext.org_id
+
+  posthog.capture('admin_action', props)
 }
 
 function handleTurboFetchResponse(event) {
@@ -132,32 +370,31 @@ function syncPosthog() {
     return
   }
 
+  syncPersonalDataParams()
+
   if (!initialized) {
     posthog.init(config.apiKey, {
       api_host: `${window.location.origin}${config.apiHost}`,
       ui_host: config.uiHost,
+      cross_subdomain_cookie: false,
       person_profiles: 'identified_only',
       capture_pageview: false,
       capture_pageleave: true,
       disable_session_recording: false,
       mask_all_text: true,
+      mask_personal_data_properties: true,
+      custom_personal_data_properties: Array.from(seenQueryParams),
       autocapture: {
-        element_attribute_ignorelist: ['data-clipboard-text-value', 'value'],
+        element_attribute_ignorelist: IGNORED_AUTOCAPTURE_ATTRIBUTES,
       },
       before_send: sanitizeEvent,
       session_recording: {
         maskAllInputs: true,
         maskTextClass: 'ph-mask',
+        maskTextSelector: 'title',
         blockClass: 'ph-no-capture',
-        maskAttributeFn: (name, value, element) => {
-          if (
-            name === 'data-clipboard-text-value' &&
-            element?.closest?.('.ph-mask')
-          ) {
-            return '***'
-          }
-          return value
-        },
+        maskAttributeFn: maskReplayAttribute,
+        maskCapturedNetworkRequestFn: maskCapturedNetworkRequest,
       },
     })
     initialized = true
@@ -188,16 +425,20 @@ function syncPosthog() {
     identifiedUserId = config.user.id
   }
 
-  if (config.completedAction) {
+  syncPageSuperProperties(config.page)
+
+  const isStaff = Boolean(config.user?.admin || config.user?.auditor)
+  if (isStaff && config.completedAction) {
     captureAdminAction(config.completedAction, 'form')
   }
 
-  if (config.route) {
-    captureAdminAction(config.route, 'page')
+  if (isStaff && config.page) {
+    captureAdminAction(config.page, 'page')
   }
 
   posthog.capture('$pageview', {
     $current_url: redactUrlQueryValues(window.location.href),
+    ...pagePropertiesFromContext(config.page),
   })
 }
 

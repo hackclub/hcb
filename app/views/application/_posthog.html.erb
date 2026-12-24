@@ -3,7 +3,7 @@
 <% if PosthogService.enabled? &&
       !current_session&.impersonated? &&
       (current_user&.sessions_reported || @force_posthog.present?) &&
-      !(current_user&.sessions_reported == false) %>
+      current_user&.sessions_reported != false %>
   <% posthog_config = {
        apiKey: PosthogService.api_key,
        apiHost: PosthogService.proxy_path,
@@ -11,7 +11,7 @@
        user: (
          if current_user
            {
-             id: current_user.id.to_s,
+             id: current_user.public_id,
              name: current_user.full_name,
              email: current_user.email,
              admin: current_user.admin?,
@@ -19,10 +19,10 @@
            }
          end
        ),
-       route: (posthog_admin_route_context if defined?(posthog_admin_route_context)),
+       page: (posthog_route_context if defined?(posthog_route_context)),
        completedAction: (consume_posthog_admin_action if defined?(consume_posthog_admin_action)),
      } %>
-  <% posthog_config.delete(:route) if posthog_config[:route].nil? %>
+  <% posthog_config.delete(:page) if posthog_config[:page].nil? %>
   <% posthog_config.delete(:completedAction) if posthog_config[:completedAction].nil? %>
   <meta name="posthog-config" content="<%= posthog_config.to_json %>">
 <% end %>

@@ -107,6 +107,7 @@ class PosthogProxyController < ActionController::API
   def read_bounded_body
     return nil unless request.post?
 
+    request.body.rewind if request.body.respond_to?(:rewind)
     raw = request.body.read(MAX_BODY_BYTES + 1)
     return nil if raw.nil? || raw.empty?
     return :too_large if raw.bytesize > MAX_BODY_BYTES

@@ -202,24 +202,45 @@ class ApplicationController < ActionController::Base
     Appsignal.tag_request(user_id:, session_id:, ip_address:, user_agent:, referrer:, unverified_user:)
   end
 
-  def posthog_admin_tracking_active?
+  def posthog_tracking_active?
     PosthogService.enabled? &&
-      current_user&.auditor? &&
-      current_user.sessions_reported &&
-      !current_session&.impersonated?
+      !current_session&.impersonated? &&
+      (current_user&.sessions_reported || @force_posthog.present?) &&
+      current_user&.sessions_reported != false
+  end
+  helper_method :posthog_tracking_active?
+
+  def posthog_admin_tracking_active?
+    posthog_tracking_active? && current_user&.auditor?
   end
 
-  def posthog_admin_route_context
-    return unless posthog_admin_tracking_active?
+  def posthog_viewer_role
+    return "anonymous" unless current_user
+    return "admin" if current_user.admin?
+    return "auditor" if current_user.auditor?
+
+    if @event&.persisted?
+      return "manager" if Authz::Membership.role_at_least?(current_user, @event, :manager)
+      return "member" if Authz::Membership.role_at_least?(current_user, @event, :member)
+      return "reader" if Authz::Membership.role_at_least?(current_user, @event, :reader)
+    end
+
+    "user"
+  end
+
+  def posthog_route_context
+    return unless posthog_tracking_active?
 
     {
       controller: controller_path,
       action: action_name,
       method: request.request_method,
       route: request.route_uri_pattern.to_s.sub(/\(\.:format\)\z/, ""),
-    }
+      org_id: (@event.public_id if @event&.persisted?),
+      viewer_role: posthog_viewer_role,
+    }.compact
   end
-  helper_method :posthog_admin_route_context
+  helper_method :posthog_route_context
 
   def consume_posthog_admin_action
     return unless posthog_admin_tracking_active? && !turbo_frame_request?
@@ -229,7 +250,9 @@ class ApplicationController < ActionController::Base
   helper_method :consume_posthog_admin_action
 
   def set_posthog_admin_route_header
-    context = posthog_admin_route_context
+    return unless posthog_admin_tracking_active?
+
+    context = posthog_route_context
     return unless context
 
     response.set_header("X-HCB-Route", context.to_json)

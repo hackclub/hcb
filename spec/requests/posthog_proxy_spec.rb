@@ -73,6 +73,21 @@ RSpec.describe "PostHog Reverse Proxy", type: :request do
     expect(response).to have_http_status(:ok)
   end
 
+  it "preserves the raw body for application/x-www-form-urlencoded posts" do
+    form_body = "data=eyJ0b2tlbiI6InBoY190ZXN0In0%3D"
+    stub = stub_request(:post, "https://us.i.posthog.com/flags/?v=2")
+           .with(body: form_body, headers: { "Content-Type" => "application/x-www-form-urlencoded" })
+           .to_return(status: 200, body: '{"featureFlags":{}}', headers: { "Content-Type" => "application/json" })
+
+    post "#{proxy_path}/flags/?v=2",
+         params: form_body,
+         headers: { "Content-Type" => "application/x-www-form-urlencoded" }
+
+    expect(stub).to have_been_requested
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to eq('{"featureFlags":{}}')
+  end
+
   it "proxies static extension scripts to the assets host and preserves cache headers" do
     stub = stub_request(:get, "https://us-assets.i.posthog.com/static/recorder.js?v=1.467.10")
            .to_return(
