@@ -50,7 +50,7 @@ RSpec.describe "Receipts", type: :request do
 
       delete receipt_path(receipt)
       post reverse_receipt_path(receipt)
-      post link_receipts_path, params: { receipt_id: replacement.id, receiptable_type: "Reimbursement::Expense", receiptable_id: expense.id }
+      post link_receipts_path, params: { receipt_ids: [replacement.id], receiptable_type: "Reimbursement::Expense", receiptable_id: expense.id }
       post receipts_path, params: { receiptable_type: "Reimbursement::Expense", receiptable_id: expense.id, upload_method: "expense_report", file: [fixture_file_upload("receipt.png", "image/png")] }
 
       expect(expense.receipts.reload).to contain_exactly(receipt)
