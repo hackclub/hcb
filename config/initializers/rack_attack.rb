@@ -106,11 +106,7 @@ class Rack::Attack
     csp_report.call(req) && req.content_length.to_i > Rails.configuration.constants[:csp_violation_report_max_bytes]
   end
 
-  posthog_proxy_path = Rails.configuration.constants[:posthog_proxy_path]
-  posthog_proxy = lambda do |req|
-    normalized = req.path.sub(/\A\/+/, "/")
-    normalized == posthog_proxy_path || normalized.start_with?("#{posthog_proxy_path}/")
-  end
+  posthog_proxy = ->(req) { PosthogService.proxy_path?(req.path) }
 
   blocklist("oversized posthog proxy payloads") do |req|
     posthog_proxy.call(req) && req.content_length.to_i > Rails.configuration.constants[:posthog_proxy_max_bytes]
