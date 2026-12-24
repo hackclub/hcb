@@ -95,7 +95,7 @@
     <%= form_with model: application || false, url: submit_url, method: application ? :patch : :post, id: form_id, class: "flex flex-col" do |form| %>
       <%= form.hidden_field(:referral_code, value: @referral_code) if @referral_code.present? %>
       <%# Existing applications with no recorded choice continue on the adult path. %>
-      <%= render "event/applications/teen_led_field", form:, initial_teen_led: application.nil? ? "" : application.teen_led?.to_s %>
+      <%= render "event/applications/teen_led_field", form:, application:, initial_teen_led: application.nil? ? "" : application.teen_led?.to_s %>
 
       <%= form.button type: "submit", id: application ? nil : "start_application", class: "btn bg-blue mt-3 sm:mt-4 lg:mt-5 !h-11" do %>
         <%= application ? "Continue application" : "Start application" %> →

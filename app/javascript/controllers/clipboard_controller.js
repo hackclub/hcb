@@ -4,7 +4,8 @@ import swal from '../common/swal'
 export default class extends Controller {
   // `label`: the part of the button to swap for the confirm text, where
   // replacing the whole button would drop its icon.
-  static targets = ['label']
+  // A readonly source lets people copy by hand if the browser denies access.
+  static targets = ['label', 'source', 'error']
 
   static values = {
     text: String,
@@ -25,10 +26,22 @@ export default class extends Controller {
     }
   }
 
-  copy(e) {
-    navigator.clipboard.writeText(this.textValue)
-
+  async copy(e) {
     const button = e.currentTarget
+    const text = this.hasSourceTarget ? this.sourceTarget.value : this.textValue
+    if (this.hasErrorTarget) this.errorTarget.hidden = true
+
+    try {
+      await navigator.clipboard.writeText(text)
+    } catch {
+      if (this.hasSourceTarget) {
+        this.sourceTarget.focus({ preventScroll: true })
+        this.sourceTarget.select()
+      }
+      if (this.hasErrorTarget) this.errorTarget.hidden = false
+      else swal('Could not copy', 'Please copy the text manually.', 'error')
+      return
+    }
 
     if (button.hasAttribute('aria-label')) {
       const previousLabel = button.getAttribute('aria-label')
@@ -43,6 +56,7 @@ export default class extends Controller {
     if (this.hasConfirmTextValue) {
       const label = this.hasLabelTarget ? this.labelTarget : button
       const previousText = label.innerText
+      if (previousText === this.confirmTextValue) return
       label.innerText = this.confirmTextValue
 
       setTimeout(() => {

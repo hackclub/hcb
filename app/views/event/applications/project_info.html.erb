@@ -11,6 +11,7 @@
 <% end %>
 
 <div class="mb-6">
+<%= render "event/applications/agent_prompt", application: @application if @application.teen_led == false %>
 <%= form_with model: @application, url: application_path(@application), method: :patch, id: "edit_application_#{@application.id}", data: { action: "input->application-autosave#save", "application-autosave-target": "form" } do |form| %>
   <%= render "event/applications/project_info_card", form:, application: @application %>
 

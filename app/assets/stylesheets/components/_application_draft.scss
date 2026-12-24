@@ -168,6 +168,70 @@
   }
 }
 
+.application-prompt__toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: transparent;
+  padding: 0.375rem 0;
+  border: 0;
+  cursor: pointer;
+  font-size: inherit;
+  font-weight: 500;
+  color: darken($blue, 15%);
+
+  [data-dark='true'] & {
+    color: lighten($blue, 20%);
+  }
+
+  &:hover,
+  &[aria-expanded='true'] {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+}
+
+.menu__content.application-prompt {
+  container-type: inline-size;
+  width: min(27rem, 100vw - 3rem);
+  padding: 1rem;
+  box-shadow: var(--shadow-modal);
+
+  [role='alert']:not([hidden]) + p {
+    display: none;
+  }
+
+  textarea[readonly] {
+    max-width: none;
+    border: 0;
+    resize: none;
+    cursor: text;
+    padding: 0 0.75rem;
+    font-size: inherit;
+    color: var(--slate);
+
+    [data-dark='true'] & {
+      color: var(--smoke);
+    }
+  }
+
+  .btn {
+    font-size: inherit;
+    font-weight: 500;
+    width: 9rem;
+    padding: 0 0.5rem;
+  }
+
+  @container (max-width: 18.5rem) {
+    .muted {
+      display: none;
+    }
+  }
+}
+
 .apply-draft__affiliations {
   container-type: inline-size;
 

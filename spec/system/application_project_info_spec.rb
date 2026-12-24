@@ -29,6 +29,32 @@ RSpec.describe "Application project info page", type: :system do
 
     before { visit project_info_application_path(application) }
 
+    it "offers the same prompt to copy or open in an assistant without sharing application answers" do
+      execute_script("navigator.clipboard.writeText = async text => { window.copiedPrompt = text }")
+      expect(page).to have_no_css("form .application-prompt__toggle")
+      click_button "Apply with AI"
+
+      prompt = find("textarea[aria-label='Application prompt']").value
+      expect(prompt).to include(apply_llms_path, "#teen_led=false&draft=#{application.to_param}", "over 18", "150–250 words")
+      expect(prompt).not_to include(application.name)
+      expect(prompt).not_to include(application.description)
+
+      ["ChatGPT", "Claude"].each do |assistant|
+        url = URI(find("a[aria-label='Open in #{assistant}']")[:href])
+        expect(Rack::Utils.parse_query(url.query)).to eq("q" => prompt)
+      end
+
+      click_button "Copy prompt"
+      expect(page).to have_button("Copied!")
+      expect(evaluate_script("window.copiedPrompt")).to eq(prompt)
+
+      page.driver.browser.keyboard.type(:Escape)
+      expect(page).to have_no_css("[role='dialog'][aria-label='Apply with AI']")
+      expect(page).to have_css("button[aria-expanded='false']:focus", text: "Apply with AI")
+      expect(description_field.value).to eq(application.description)
+      expect(page).to have_text("48 more words required")
+    end
+
     it "counts the description's words up to the 50 it needs" do
       expect(page).to have_text("48 more words required")
       expect(description_field.evaluate_script("this.validationMessage")).to eq("Please enter at least 50 words")
@@ -62,6 +88,10 @@ RSpec.describe "Application project info page", type: :system do
     let(:application) { create(:event_application, user:, teen_led: true, description: "Our robotics team", website_url: "https://hackclub.com") }
 
     before { visit project_info_application_path(application) }
+
+    it "does not offer the AI prompt" do
+      expect(page).to have_no_button("Apply with AI")
+    end
 
     it "doesn't count the description's words" do
       expect(page).to have_no_text("more word")

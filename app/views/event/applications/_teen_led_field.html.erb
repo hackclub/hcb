@@ -1,4 +1,4 @@
-<%# locals: (form:, initial_teen_led:) %>
+<%# locals: (form:, application:, initial_teen_led:) %>
 <%# herb:slots client %>
 <%# herb:state (selected_teen_led: initial_teen_led) %>
 
@@ -13,9 +13,14 @@
 </fieldset>
 
 <div class="order-last" aria-live="polite">
-  <p class="app-begin__hint mt-3 mb-0 text-sm text-pretty" hidden="<%= selected_teen_led != "false" %>">
-    Most teams get set up in 2–5 business days. You’ll tell us about your project, team, and budget.
-  </p>
+  <div hidden="<%= selected_teen_led != "false" %>">
+    <p class="app-begin__hint mt-3 mb-0 text-sm text-pretty">
+      Most teams get set up in 2–5 business days. You’ll tell us about your project, team, and budget.
+    </p>
+    <% if application.nil? || application.teen_led == false %>
+      <%= render "event/applications/agent_prompt", application:, start_page: true %>
+    <% end %>
+  </div>
   <p class="app-begin__hint mt-3 mb-0 text-sm text-pretty" hidden="<%= selected_teen_led != "true" %>">
     Teen-led projects have no minimum budget or upfront cost. HCB charges a flat 7% fee.
   </p>

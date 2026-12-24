@@ -1015,6 +1015,10 @@ Rails.application.routes.draw do
 
   scope module: :event do
     get "apply", to: "applications#apply"
+    get "apply/llms.txt", to: "application_prefills#guide", as: :apply_llms, format: false
+    get "applications/prefill", to: "application_prefills#show", as: :prefill_applications
+    post "applications/prefill/preview", to: "application_prefills#preview", as: :preview_prefill_applications
+    post "applications/prefill/save", to: "application_prefills#create", as: :save_prefill_applications
 
     resources :applications, only: [:index, :create, :show, :new, :update] do
       collection do

@@ -7,14 +7,13 @@ const MINIMUM_WORDS = 50
 // and the admin's `_edit_project_info_card`). The herb view shows, hides and
 // requires the fields; this does the parts a state can't:
 //
-// - answering "No" to having a website empties the website field, so saving
-//   clears it rather than keeping the old one
+// - answering "No" clears the website or political activity details
 // - `committed_funding` follows whether the committed amount is above zero,
 //   which asks where the funding comes from
 // - an adult-run project's description (the `description` target) needs at
 //   least 50 words, counted into `word_count_hint`
 export default class extends Controller {
-  static targets = ['website', 'description']
+  static targets = ['website', 'description', 'politicalDescription']
 
   connect() {
     useState(this)
@@ -25,6 +24,11 @@ export default class extends Controller {
   selected_has_websiteChanged(value) {
     if (value === 'false' && this.hasWebsiteTarget)
       this.websiteTarget.value = ''
+  }
+
+  selected_has_politicalChanged(value) {
+    if (value === 'false' && this.hasPoliticalDescriptionTarget)
+      this.politicalDescriptionTarget.value = ''
   }
 
   commit({ target }) {

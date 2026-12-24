@@ -28,6 +28,8 @@ Rails.application.config.filter_parameters += [
   /\Aaddress_(line1|line2|city|state|postal_code|zip)\z/,
   # Contact details from the public AI safety inquiry form (name, message, ref).
   /\Aai_safety_inquiry\z/,
+  # Unreviewed project details and budgets in AI-assisted application links.
+  /\Aapplication_prefill\z/,
   # The signed ID in links that work without signing in, like the emailed
   # receipt upload link (/hcb/:id/attach_receipt?s=...). Anchored for the same
   # reason: a bare :s would redact every key containing an "s".

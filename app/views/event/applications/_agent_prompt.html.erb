@@ -1,0 +1,42 @@
+<%# locals: (application: nil, start_page: false) %>
+
+<% prompt = capture do %>
+Prefill my HCB fiscal sponsorship application using what you already know about my project. I’m over 18. Read and follow <%= apply_llms_url %> before you start. If you can’t access it, ask me to paste the guide.
+
+If you have enough context, send me the link right away. Skip questions you can already answer. For missing or conflicting details, suggest answers from my materials and ask one or two questions at a time. Cover the mission, website, political activity, prior HCB applications, planning, team size, annual budget and committed funds.
+
+Write a project description of 150–250 words. Return one clickable “Continue on HCB” link with all project answers prefilled for me to review. Start with <%= prefill_applications_url %>#teen_led=false<% if application %>&draft=<%= application.to_param %><% end %>. Leave personal details and submission to me.
+<% end.strip %>
+
+<div class="<%= start_page ? "flex justify-center mt-2 text-sm" : "flex justify-end mt-3" %>" data-controller="menu" data-menu-placement-value="<%= start_page ? "bottom" : "bottom-end" %>">
+  <button type="button" class="application-prompt__toggle" aria-expanded="false" aria-haspopup="dialog" data-menu-target="toggle" data-action="menu#toggle">
+    <%= inline_icon "wand-stars", size: 20 %> Apply with AI
+  </button>
+
+  <template data-menu-target="content">
+    <div class="menu__content menu__content--2 application-prompt" role="dialog" aria-label="Apply with AI" data-controller="clipboard" data-clipboard-confirm-text-value="Copied!">
+      <div class="mb-3 text-base text-pretty">
+        <p class="m-0" role="alert" data-clipboard-target="error" hidden>Couldn’t copy automatically. Copy the selected prompt manually.</p>
+        <p class="m-0">Your AI agent will use what it knows, ask about any gaps and send you a link to your prefilled application.</p>
+      </div>
+      <div class="bg-snow dark:bg-dark rounded-md shadow-border py-2.5">
+        <textarea readonly aria-label="Application prompt" rows="6" data-clipboard-target="source"><%= prompt %></textarea>
+      </div>
+      <div class="flex items-center justify-between mt-3">
+        <button type="button" class="btn bg-blue" data-behavior="autofocus" data-action="clipboard#copy">
+          <%= inline_icon "copy", size: 20 %>
+          <span aria-live="polite" data-clipboard-target="label">Copy prompt</span>
+        </button>
+        <div class="flex items-center">
+          <span class="muted mr-1">or open in</span>
+          <%# Keep application answers out of these links. A draft ID never grants access. %>
+          <% [["ChatGPT", "openai", "https://chatgpt.com/"], ["Claude", "claude", "https://claude.ai/new"]].each do |name, icon, url| %>
+            <%= link_to "#{url}?q=#{ERB::Util.url_encode(prompt)}", target: "_blank", rel: "noopener noreferrer", aria: { label: "Open in #{name}" }, title: name, class: "flex items-center justify-center size-9 rounded-md !text-inherit hover:bg-smoke dark:hover:bg-slate" do %>
+              <%= inline_icon icon, size: 20 %>
+            <% end %>
+          <% end %>
+        </div>
+      </div>
+    </div>
+  </template>
+</div>

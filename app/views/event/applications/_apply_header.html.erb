@@ -22,7 +22,7 @@
       <%= link_to "My applications", applications_path, class: "btn" %>
     <% elsif @login&.for_application? %>
       <%= link_to "← Back", new_application_path, class: "btn" %>
-    <% else %>
+    <% elsif !content_for?(:application_step) %>
       <span class="hidden lg:inline">Already started?</span>
       <%= link_to "Sign in", auth_users_path(return_to: apply_path(ref: @referral_code), require_reload: true, purpose: "application"), class: "btn" %>
     <% end %>

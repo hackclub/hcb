@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en" data-dark="<%= @is_dark %>">
+  <head>
+    <meta charset="utf-8">
+    <meta name="referrer" content="same-origin">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="turbo-visit-control" content="reload">
+    <title>Opening your application – HCB</title>
+    <%= javascript_include_tag "dark" %>
+    <%= stylesheet_link_tag "application" %>
+    <%= javascript_include_tag "application_prefill", defer: true %>
+  </head>
+  <body class="bg-snow dark:bg-dark flex items-center justify-center min-h-dvh">
+    <main class="p-4 text-center">
+      <%= form_with url: preview_prefill_applications_path, id: "application-prefill", data: { sign_in_url: @sign_in_url, resume: @resume, save_url: save_prefill_applications_path }, authenticity_token: form_authenticity_token, local: true do %>
+        <% Event::ApplicationPrefillsController::FIELDS.each do |field| %>
+          <%= hidden_field_tag "application_prefill[#{field}]", nil, disabled: true, data: { field: } %>
+        <% end %>
+      <% end %>
+      <noscript>Turn on JavaScript to open your prefilled application.</noscript>
+      <p id="opening" role="status" hidden>Opening your application…</p>
+      <div id="prefill-error" hidden>
+        <p>We couldn’t open your application. Reopen the original link from your agent in the same tab.</p>
+        <%= link_to "Go to HCB", apply_path, class: "btn bg-blue" %>
+      </div>
+    </main>
+  </body>
+</html>

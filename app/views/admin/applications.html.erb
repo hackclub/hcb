@@ -38,7 +38,12 @@
       <tr class="<%= "admin-bg-pending" if application.submitted? %> <%= "admin-bg-transit" if application.approved? %>">
         <td><%= application.id %></td>
         <td><%= application.created_at.strftime("%Y-%m-%d") %></td>
-        <td><%= application.name %></td>
+        <td>
+          <%= application.name %>
+          <% if application.ai_assisted? %>
+            <span class="badge bg-muted ml-1">AI-assisted</span>
+          <% end %>
+        </td>
         <td><%= user_mention(application.user) %></td>
         <td class="text-right"><%= application.aasm.human_state %></td>
         <td class="text-nowrap">
