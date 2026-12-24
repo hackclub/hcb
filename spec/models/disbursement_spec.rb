@@ -37,7 +37,7 @@ RSpec.describe Disbursement, type: :model do
     [outgoing, incoming]
   end
 
-  let(:disbursement) { create(:disbursement) }
+  let_it_be(:disbursement) { create(:disbursement) }
 
   it "is valid" do
     expect(disbursement).to be_valid
@@ -52,8 +52,8 @@ RSpec.describe Disbursement, type: :model do
 
     describe "#mark_approved" do
       context "from reviewing state" do
-        let(:user) { create(:user) }
-        let(:disbursement) { create(:disbursement, :with_raw_pending_transactions) }
+        let_it_be(:user) { create(:user) }
+        let_it_be(:disbursement) { create(:disbursement, :with_raw_pending_transactions) }
 
         it "transitions to pending" do
           disbursement.mark_approved!(user)
@@ -75,8 +75,8 @@ RSpec.describe Disbursement, type: :model do
       end
 
       context "from scheduled state" do
-        let(:user) { create(:user) }
-        let(:disbursement) { create(:disbursement, :scheduled, :with_raw_pending_transactions) }
+        let_it_be(:user) { create(:user) }
+        let_it_be(:disbursement) { create(:disbursement, :scheduled, :with_raw_pending_transactions) }
 
         it "transitions to pending" do
           disbursement.mark_approved!(user)
@@ -92,7 +92,7 @@ RSpec.describe Disbursement, type: :model do
     end
 
     describe "#mark_scheduled" do
-      let(:user) { create(:user) }
+      let_it_be(:user) { create(:user) }
 
       context "from reviewing state" do
         it "transitions to scheduled" do
@@ -107,7 +107,7 @@ RSpec.describe Disbursement, type: :model do
       end
 
       context "from pending state" do
-        let(:disbursement) { create(:disbursement, :pending) }
+        let_it_be(:disbursement) { create(:disbursement, :pending) }
 
         it "transitions to scheduled" do
           disbursement.mark_scheduled!(user)
@@ -118,7 +118,7 @@ RSpec.describe Disbursement, type: :model do
 
     describe "#mark_in_transit" do
       context "from pending state" do
-        let(:disbursement) { create(:disbursement, :pending) }
+        let_it_be(:disbursement) { create(:disbursement, :pending) }
 
         it "transitions to in_transit" do
           disbursement.mark_in_transit!
@@ -127,7 +127,7 @@ RSpec.describe Disbursement, type: :model do
       end
 
       context "from scheduled state" do
-        let(:disbursement) { create(:disbursement, :scheduled) }
+        let_it_be(:disbursement) { create(:disbursement, :scheduled) }
 
         it "transitions to in_transit" do
           disbursement.mark_in_transit!
@@ -138,7 +138,7 @@ RSpec.describe Disbursement, type: :model do
 
     describe "#mark_deposited" do
       context "from in_transit state" do
-        let(:disbursement) { create(:disbursement, :in_transit) }
+        let_it_be(:disbursement) { create(:disbursement, :in_transit) }
 
         it "transitions to deposited" do
           disbursement.mark_deposited!
@@ -148,10 +148,10 @@ RSpec.describe Disbursement, type: :model do
     end
 
     describe "#mark_rejected" do
-      let(:user) { create(:user) }
+      let_it_be(:user) { create(:user) }
 
       context "from reviewing state" do
-        let(:disbursement) { create(:disbursement, :with_raw_pending_transactions) }
+        let_it_be(:disbursement) { create(:disbursement, :with_raw_pending_transactions) }
 
         it "transitions to rejected" do
           disbursement.mark_rejected!(user)
@@ -181,7 +181,7 @@ RSpec.describe Disbursement, type: :model do
       end
 
       context "from pending state" do
-        let(:disbursement) { create(:disbursement, :pending, :with_raw_pending_transactions) }
+        let_it_be(:disbursement) { create(:disbursement, :pending, :with_raw_pending_transactions) }
 
         it "transitions to rejected" do
           disbursement.mark_rejected!(user)
@@ -190,7 +190,7 @@ RSpec.describe Disbursement, type: :model do
       end
 
       context "from scheduled state" do
-        let(:disbursement) { create(:disbursement, :scheduled, :with_raw_pending_transactions) }
+        let_it_be(:disbursement) { create(:disbursement, :scheduled, :with_raw_pending_transactions) }
 
         it "transitions to rejected" do
           disbursement.mark_rejected!(user)
@@ -201,7 +201,7 @@ RSpec.describe Disbursement, type: :model do
 
     describe "#mark_errored" do
       context "from pending state" do
-        let(:disbursement) { create(:disbursement, :pending, :with_raw_pending_transactions) }
+        let_it_be(:disbursement) { create(:disbursement, :pending, :with_raw_pending_transactions) }
 
         it "transitions to errored" do
           disbursement.mark_errored!
@@ -218,7 +218,7 @@ RSpec.describe Disbursement, type: :model do
       end
 
       context "from in_transit state" do
-        let(:disbursement) { create(:disbursement, :in_transit, :with_raw_pending_transactions) }
+        let_it_be(:disbursement) { create(:disbursement, :in_transit, :with_raw_pending_transactions) }
 
         it "transitions to errored" do
           disbursement.mark_errored!
@@ -256,37 +256,38 @@ RSpec.describe Disbursement, type: :model do
       expect(disbursement.errors[:amount]).to include("must be greater than 0")
     end
 
-    it "requires a repayment's allocations to equal its amount on creation and update" do
-      disbursement = build(:disbursement, event: create(:event), source_event: create(:event), transfer_type: "repayment", amount: 123_45)
-      repayment = disbursement.build_repayment
-      [100_00, 23_45].each do |amount|
-        expense = create(:canonical_transaction, event: disbursement.event, amount_cents: -amount)
-        repayment.allocations.build(repaid_ledger_item: expense.ledger_item, amount_cents: amount)
-      end
+    it "requires its repayment to match its amount on creation and update" do
+      disbursement = build(:disbursement, event: create(:event), source_event: create(:event), transfer_type: "repayment", amount: 100_00)
+      expense = create(:canonical_transaction, event: disbursement.event, amount_cents: -100_00)
+      disbursement.build_repayment(repaid_ledger_item: expense.ledger_item, amount_cents: 100_00)
 
-      [123_44, 123_46].each do |amount|
+      [99_99, 100_01].each do |amount|
         disbursement.amount = amount
         expect(disbursement).not_to be_valid
-        expect(disbursement.errors[:amount]).to include("must match the selected transaction total. Review your selection and try again.")
+        expect(disbursement.errors[:amount]).to include("must match the repayment amount. Review your selection and try again.")
       end
 
-      disbursement.amount = 123_45
+      disbursement.amount = 100_00
       disbursement.save!
-      expect(disbursement.reload.repayment.allocations.sum(:amount_cents)).to eq(123_45)
-      expect(disbursement.update(amount: 123_46)).to be(false)
-      expect(disbursement.reload.amount).to eq(123_45)
-
-      disbursement.repayment.allocations.detect { |allocation| allocation.amount_cents == 23_45 }.mark_for_destruction
-      expect(disbursement).not_to be_valid
-      disbursement.update!(amount: 100_00)
-      expect(disbursement.reload.repayment.allocations.sum(:amount_cents)).to eq(100_00)
+      expect(disbursement.update(amount: 100_01)).to be(false)
+      expect(disbursement.reload.amount).to eq(100_00)
     end
 
-    it "rejects a repayment without allocations" do
+    it "rejects a repayment transfer without a repayment" do
       disbursement = build(:disbursement, transfer_type: "repayment", amount: 123_45)
 
       expect(disbursement).not_to be_valid
-      expect(disbursement.errors[:amount]).to include("must match the selected transaction total. Review your selection and try again.")
+      expect(disbursement.errors[:amount]).to include("must match the repayment amount. Review your selection and try again.")
+    end
+
+    it "does not allow a fee on a repayment" do
+      disbursement = build(:disbursement, transfer_type: "repayment", should_charge_fee: true)
+      expect(disbursement).not_to be_valid
+      expect(disbursement.errors[:should_charge_fee]).to include("can't be charged on a repayment")
+
+      disbursement.transfer_type = "transfer"
+      disbursement.valid?
+      expect(disbursement.errors[:should_charge_fee]).to be_empty
     end
 
     describe "events_are_different" do
@@ -486,17 +487,18 @@ RSpec.describe Disbursement, type: :model do
     end
 
     describe "#all_comments" do
-      let(:user) { create(:user) }
+      let_it_be(:user) { create(:user) }
 
-      it "includes comments from the disbursement and both sides" do
+      it "includes comments from the disbursement and both sides, on their ledger item or HCB code" do
         outgoing_hcb_code = disbursement.outgoing_disbursement.local_hcb_code
         incoming_hcb_code = disbursement.incoming_disbursement.local_hcb_code
+        outgoing_hcb_code.update!(ledger_item: create(:ledger_item))
 
         disbursement_comment = create(:comment, commentable: disbursement, user:)
-        outgoing_comment = create(:comment, commentable: outgoing_hcb_code, user:)
+        outgoing_item_comment = create(:comment, commentable: outgoing_hcb_code.ledger_item, user:)
         incoming_comment = create(:comment, commentable: incoming_hcb_code, user:)
 
-        expect(disbursement.all_comments).to contain_exactly(disbursement_comment, outgoing_comment, incoming_comment)
+        expect(disbursement.all_comments).to contain_exactly(disbursement_comment, outgoing_item_comment, incoming_comment)
       end
     end
 
@@ -595,8 +597,8 @@ RSpec.describe Disbursement, type: :model do
         expect(disbursement.state).to eq(:info)
       end
 
-      it "returns :muted when reviewing" do
-        expect(disbursement.state).to eq(:muted)
+      it "returns :info when reviewing" do
+        expect(disbursement.state).to eq(:info)
       end
     end
 
@@ -967,6 +969,54 @@ RSpec.describe Disbursement, type: :model do
         expect(disbursement.state).to eq(:success)
         expect(disbursement.state_text).to eq("fulfilled")
       end
+    end
+  end
+
+  describe "ledgers" do
+    let_it_be(:event) { create(:event) }
+    let(:card_grant) do
+      add_balance_to_event(event)
+      create(:card_grant, event:)
+    end
+
+    it "writes both organizations' ledgers on a transfer between them" do
+      disbursement.reload
+
+      expect(disbursement.source_ledger).to eq(disbursement.source_event.ledger)
+      expect(disbursement.destination_ledger).to eq(disbursement.destination_event.ledger)
+    end
+
+    it "writes the card grant's ledger as the destination of a top-up" do
+      topup = create(:disbursement, source_event: event, event:, destination_subledger: card_grant.subledger).reload
+
+      expect(topup.source_ledger).to eq(event.ledger)
+      expect(topup.destination_ledger).to eq(card_grant.ledger)
+    end
+
+    it "writes the card grant's ledger as the source of a withdrawal" do
+      withdrawal = create(:disbursement, source_event: event, event:, source_subledger: card_grant.subledger).reload
+
+      expect(withdrawal.source_ledger).to eq(card_grant.ledger)
+      expect(withdrawal.destination_ledger).to eq(event.ledger)
+    end
+
+    it "is invalid for a subledger without a card grant" do
+      subledger = event.subledgers.create!
+      transfer = build(:disbursement, source_event: event, event:, destination_subledger: subledger)
+
+      expect(transfer).not_to be_valid
+      expect(transfer.errors[:destination_ledger]).to include("must exist")
+    end
+
+    it "rewrites the destination ledger when the destination event changes" do
+      source_ledger = disbursement.source_ledger
+      new_destination = create(:event)
+
+      disbursement.update!(event: new_destination)
+      disbursement.reload
+
+      expect(disbursement.destination_ledger).to eq(new_destination.ledger)
+      expect(disbursement.source_ledger).to eq(source_ledger)
     end
   end
 end

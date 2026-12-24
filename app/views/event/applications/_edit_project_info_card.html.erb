@@ -3,7 +3,7 @@
 <%# herb:state (selected_has_website: initial_has_website, selected_has_political: initial_has_political, committed_funding: initial_committed_funding) %>
 
 <div class="card card--outline" data-controller="application-project-info">
-  <h3 class="text-2xl my-0 mb-6">Project Information</h3>
+  <h3 class="text-2xl my-0 mb-6">Project information</h3>
 
   <div class="field">
     <%= form.label :name do %>
@@ -72,7 +72,7 @@
 
   <%= tag.div class: "md:flex gap-4", hidden: application.teen_led? do %>
     <div class="field flex-1">
-      <%= form.label :annual_budget do %>
+      <%= form.label :annual_budget, for: "annual_budget_field" do %>
         Annual budget <span class="text-primary">*</span>
       <% end %>
       <div class="flex items-center">
@@ -84,7 +84,7 @@
     </div>
 
     <div class="field flex-1">
-      <%= form.label :committed_amount do %>
+      <%= form.label :committed_amount, for: "committed_amount_field" do %>
         Committed amount <span class="text-primary">*</span>
       <% end %>
       <div class="flex items-center">

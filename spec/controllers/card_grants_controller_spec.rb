@@ -7,17 +7,19 @@ RSpec.describe CardGrantsController do
   render_views
 
   describe "#show" do
-    let(:event) { create(:event, :with_positive_balance, plan_type: Event::Plan::HackClubAffiliate) }
+    let_it_be(:event) { create(:event, :with_positive_balance, plan_type: Event::Plan::HackClubAffiliate) }
 
     it "renders the card, rules and transactions for the grantee" do
       card_grant = create(:card_grant, event:, merchant_lock: ["abc123"])
       card_grant.update_columns(user_id: card_grant.stripe_card.user.id)
+      card_grant.stripe_card.stripe_cardholder.update_columns(stripe_name: "Stripe Cardholder Name")
       create_session(card_grant.user.reload, verified: true)
 
       get(:show, params: { id: card_grant.hashid })
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("Billing address")
+      expect(response.body).to include("Stripe Cardholder Name")
       expect(response.body).to include("Show details")
       expect(response.body).to include("What you can spend it on")
       expect(response.body).to include("Upload a receipt for every purchase")
@@ -49,7 +51,7 @@ RSpec.describe CardGrantsController do
       expect(response.body).to include("Virtual card")
       expect(response.body).to include("Spending controls")
       expect(response.body).to include("Merchant IDs: abc123")
-      expect(response.body).to include("Name on card")
+      expect(response.body).to include("Card number")
       expect(response.body).to include(card_grant.stripe_card.hidden_card_number_with_last_four)
       expect(response.body).not_to include("Billing address")
       expect(response.body).not_to include("Show details")
@@ -127,7 +129,7 @@ RSpec.describe CardGrantsController do
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("canceled before the card was activated")
       expect(response.body).not_to include("Activate your grant card")
-      expect(response.body).not_to include("Name on card")
+      expect(response.body).not_to include("Card number")
     end
 
     it "explains an expired grant to an organizer" do
@@ -141,7 +143,8 @@ RSpec.describe CardGrantsController do
       get(:show, params: { id: card_grant.hashid })
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include("This grant expired on")
+      expect(response.body).to include("This grant expired on <time")
+      expect(response.body).not_to include("&lt;time")
       expect(response.body).to include("Expired on")
       expect(response.body).to include("Spending controls")
       expect(response.body).to include("status bg-muted")
@@ -159,7 +162,7 @@ RSpec.describe CardGrantsController do
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("converted into a reimbursement report")
       expect(response.body).to include("View reimbursement report")
-      expect(response.body).not_to include("Name on card")
+      expect(response.body).not_to include("Card number")
       expect(response.body).not_to include("This grant has been canceled")
     end
 
@@ -257,6 +260,22 @@ RSpec.describe CardGrantsController do
       expect(response.parsed_body.css("##{modal_id}").size).to eq(1)
       expect(response.parsed_body.at_css("##{modal_id}").text).to include("Find us in #grants-help")
       expect(response.parsed_body.css("[data-modal='#{modal_id}']").size).to eq(2)
+    end
+
+    it "never links the grantee to an unsafe support URL saved before it was validated" do
+      card_grant = create(:card_grant, event:)
+      card_grant.update_columns(user_id: card_grant.stripe_card.user.id)
+      create_session(card_grant.user.reload, verified: true)
+
+      [nil, "Find us in #grants-help"].each do |support_message|
+        card_grant.setting.update_columns(support_url: "javascript:alert(1)", support_message:)
+
+        get(:show, params: { id: card_grant.hashid })
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).not_to include("javascript:alert(1)")
+        expect(response.parsed_body.css("#support_card_grant_#{card_grant.id}").size).to eq(support_message ? 1 : 0)
+      end
     end
 
     it "omits the support buttons when the organization hasn't set up support" do
@@ -387,13 +406,16 @@ RSpec.describe CardGrantsController do
       allow_any_instance_of(CardGrant).to receive(:transfer_money)
     end
 
-    let(:user) { create(:user) }
-    let(:event) { create(:event, plan_type: Event::Plan::HackClubAffiliate) }
+    let_it_be(:user) { create(:user) }
+    let_it_be(:event) { create(:event, plan_type: Event::Plan::HackClubAffiliate) }
     let!(:not_activated) { create(:card_grant, event:, stripe_card: nil, purpose: "conference travel") }
     let!(:accepted) { create(:card_grant, event:, purpose: "lunch stipend") }
 
-    before do
+    before_all do
       create(:organizer_position, user:, event:)
+    end
+
+    before do
       create_session(user, verified: true)
       request.headers["Turbo-Frame"] = "card_grant_card_overview"
     end
@@ -555,6 +577,38 @@ RSpec.describe CardGrantsController do
     end
   end
 
+  describe "#update" do
+    it "explains why a merchant name lock was refused" do
+      manager = create(:user)
+      event = create(:event, :with_positive_balance, plan_type: Event::Plan::HackClubAffiliate)
+      create(:organizer_position, user: manager, event:)
+      card_grant = create(:card_grant, event:)
+      create_session(manager, verified: true)
+
+      patch(:update, params: { id: card_grant.hashid, card_grant: { keyword_lock: "HCB[" } })
+
+      expect(flash[:error]).to eq("Keyword lock must be a valid regular expression (premature end of char-class)")
+      expect(response).to redirect_to(card_grant_path(card_grant))
+      expect(card_grant.reload.keyword_lock).to be_nil
+    end
+  end
+
+  describe "#bulk_upload" do
+    it "explains which row's keyword_lock was refused" do
+      manager = create(:user)
+      event = create(:event, :with_positive_balance, plan_type: Event::Plan::HackClubAffiliate)
+      create(:organizer_position, user: manager, event:)
+      create_session(manager, verified: true)
+      csv = Rack::Test::UploadedFile.new(StringIO.new("email,amount_cents,keyword_lock\nalice@example.com,1000,HCB[\n"), "text/csv", original_filename: "grants.csv")
+
+      post(:bulk_upload, params: { event_id: event.friendly_id, csv_file: csv })
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(flash[:error]).to eq("Row 2: keyword_lock must be a valid regular expression (premature end of char-class)")
+      expect(event.card_grants).to be_empty
+    end
+  end
+
   describe "#create" do
     def card_grant_params
       {
@@ -644,7 +698,6 @@ RSpec.describe CardGrantsController do
     let(:event) { create(:event, :with_positive_balance, plan_type: Event::Plan::HackClubAffiliate) }
 
     before do
-      Flipper.enable(:new_ledger_everywhere_2026_07_13)
       organizer = create(:user)
       create(:organizer_position, user: organizer, event:)
       create_session(organizer, verified: true)
@@ -666,6 +719,12 @@ RSpec.describe CardGrantsController do
       expect(page.css("a[href^='#{event_ledger_path(event)}']")).to be_empty
     end
 
+    it "opens a tab it shows when the URL filters by the hidden type" do
+      get(:transaction_index, params: { event_id: event.friendly_id, type: "card_charge" })
+
+      expect(response.parsed_body.at_css("[data-controller='tabs']")["data-tabs-default-tab-value"]).to eq("user")
+    end
+
     it "shows the applied filters as chips that clear back to the overview", :aggregate_failures do
       get(:transaction_index, params: { event_id: event.friendly_id, minimum_amount: "30", missing_receipts: "true" })
 
@@ -679,13 +738,13 @@ RSpec.describe CardGrantsController do
   end
 
   describe "rows on the new ledger" do
-    let(:event) { create(:event, :with_positive_balance, plan_type: Event::Plan::HackClubAffiliate) }
-    let(:grantee) { create(:user) }
-    let(:card_grant) do
+    let_it_be(:event) { create(:event, :with_positive_balance, plan_type: Event::Plan::HackClubAffiliate) }
+    let_it_be(:grantee) { create(:user) }
+    let_it_be(:card_grant) do
       card = create(:stripe_card, :with_stripe_id, event:, stripe_cardholder: create(:stripe_cardholder, user: grantee))
       create(:card_grant, event:, user: grantee, stripe_card: card)
     end
-    let!(:item) do
+    let_it_be(:item) do
       # A bare factory CPT gets an "HCB-000-<id>" code, which collides with the
       # event's positive balance CT whenever the two happen to share an id and
       # merges them into one ledger item. A Stripe transaction keys the code on
@@ -695,8 +754,6 @@ RSpec.describe CardGrantsController do
       item.refresh!
       item
     end
-
-    before { Flipper.enable(:new_ledger_everywhere_2026_07_13) }
 
     def page
       Nokogiri::HTML5(response.body)
@@ -756,8 +813,8 @@ RSpec.describe CardGrantsController do
 
       link = page.at_css("tbody tr.transaction td.transaction__memo a[href='#{ledger_item_path(item)}']")
       expect(link).to be_present
-      expect(link["data-popover-src"]).to eq(item.hcb_code.popover_path)
-      expect(link["data-popover-frame-id"]).to eq(item.hcb_code.public_id)
+      expect(link["data-popover-src"]).to eq(item.popover_path)
+      expect(link["data-popover-frame-id"]).to eq(item.public_id)
     end
   end
 
@@ -784,7 +841,7 @@ RSpec.describe CardGrantsController do
         }
       )
 
-      expect(flash[:success]).to eq("Successfully topped up grant.")
+      expect(flash[:success]).to eq("Grant topped up.")
       expect(response).to redirect_to(card_grant_path(card_grant))
 
       expect(card_grant.reload.balance).to eq(Money.new(69_12, :usd))
