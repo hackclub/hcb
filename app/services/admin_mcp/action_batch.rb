@@ -20,6 +20,8 @@ module AdminMcp
 
         existing = connection.approval_batches.find_by(idempotency_key:)
         if existing
+          raise Authz::Forbidden if connection.effective_pretend_not_admin?
+
           unless existing.action? && existing.items.find_by(position: 0)&.parameters&.fetch("request_fingerprint", nil) == fingerprint
             raise IdempotencyConflict, "Idempotency key already used for another request"
           end

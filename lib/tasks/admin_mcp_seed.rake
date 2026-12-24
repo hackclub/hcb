@@ -137,7 +137,7 @@ namespace :admin_mcp do
             contractable_id: application.id, contractable_type: application.class.name, aasm_state: "pending", include_videos: false,
           }])
         end
-        contract = application.contract
+        contract = application.reload.contract
         contract.parties.find_or_create_by!(role: :signee, user: owner) if contract.pending? && contract.parties.not_hcb.none?
       end
 

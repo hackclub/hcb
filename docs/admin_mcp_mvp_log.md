@@ -538,6 +538,15 @@ The independent grader tested `c5aec1bbd` live. W1, W2, L2, L4 and Core Job 3 gr
 - Core Job 2: ACH, wire, Wise and PayPal histories match normalized recipient names across all visible organizations, including connection scope checks. Name matching is not proof of counterparty identity. Expanded disbursements batch ledger code and comment retrieval.
 - Core Job 4: ambiguous whole-document predicates on curated version changes now return a narrowing hint with the supported keys, instead of silently reporting zero matches for the grader's examples.
 
+### Iteration 12C — Independent Reads regrade
+
+The independent grader tested `c5aec1bbd` live: R1 C, R2 B, R3 C, R4 B, R5 B, R6 B, R7 B, R8 B, and UGC A.
+
+- R2/R3/R7/R8: Rails parameter logging filters MCP arguments and static admin bearer-shaped values. PayPal memo is staff-only in detail, summary and text search. Wire, Wise and PayPal recipient emails and event bank details require sensitive-data approval. Pretend mode hides batches whose target or requested fields are not readable; staff action and improvement batches are not shown in pretend mode.
+- R1/R5/R6: pending money gives the total and truncation flag for visible disbursements. Out-of-scope reimbursement reviewers and hidden check creators carry explicit markers. Announcement detail includes its rendered body. Check-deposit images follow the dashboard's original versus blurred access rules. Transfers fall back to the dashboard sender display name without exposing an unauthorized user record. Team entries include invite dates and visible inviters, and dashboard-visible teammate email can be requested through approval. Workspace domains and non-anonymous recurring donor names are searchable. Reimbursement detail includes a structured timeline with report changes, expense changes and visible comments, separate from payout details.
+- R4: curated relation qualification and composite field projections and two reporting functions are supported; wildcard notices list omitted reporting columns without listing protected columns. The 1 MiB cap already landed in 12A.
+- Remaining parity differences: card-grant reader email stays hidden because the current dashboard policy explicitly denies it. The legacy mailed check has a dashboard-visible street address (now approval-gated) but no recipient email in its model or dashboard; the Increase mailed-check variant has an email. A fresh seed reloads the application's contract after insertion.
+
 ## How to Run & Test
 
 From the repository root with the usual HCB local services and dependencies running:

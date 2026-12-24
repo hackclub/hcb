@@ -151,6 +151,18 @@ module AdminMcp
       wildcard = false
       parsed.walk! { |_parent, _field, node, _location| wildcard = true if node.is_a?(PgQuery::A_Star) }
       notices << "Wildcard selections return the curated columns listed in list_sql_schema, not every column in the underlying tables." if wildcard
+      if wildcard
+        connection_pool = ActiveRecord::Base.connection_pool
+        omitted = connection_pool.with_connection do |connection|
+          tables.sort.filter_map do |table|
+            source = METADATA_SOURCES.fetch(table, table)
+            columns = connection.schema_cache.columns("public.#{source}").map(&:name)
+            excluded = (columns - schema.fetch(table)).reject { |column| blocked_column?(column) }
+            "#{table}: #{excluded.join(', ')}" if excluded.any?
+          end
+        end
+        notices << "Omitted reporting columns (protected fields not listed): #{omitted.join('; ')}." if omitted.any?
+      end
       if tables.include?("versions")
         notices << "versions.object_changes includes only two-value changes of supported types for: #{HISTORY_FIELDS.keys.join(', ')}. Other keys and values are omitted, including when inspecting keys dynamically. Missing keys or zero matches do not establish that those changes never occurred."
       end
@@ -194,6 +206,18 @@ module AdminMcp
 
           target.val = value
           target.name = field if target.name.empty?
+        elsif curated_record_field?(argument.func_call, field)
+          reference = PgQuery::Node.new(string: PgQuery::String.new(sval: field))
+          inner_target = PgQuery::Node.new(res_target: PgQuery::ResTarget.new(val: PgQuery::Node.new(
+            column_ref: PgQuery::ColumnRef.new(fields: [reference])
+          )))
+          function = PgQuery::Node.new(range_function: PgQuery::RangeFunction.new(functions: [
+                                                                                    PgQuery::Node.new(list: PgQuery::List.new(items: [argument, PgQuery::Node.new]))
+                                                                                  ]))
+          target.val = PgQuery::Node.new(sub_link: PgQuery::SubLink.new(sub_link_type: :EXPR_SUBLINK, subselect: PgQuery::Node.new(
+            select_stmt: PgQuery::SelectStmt.new(target_list: [inner_target], from_clause: [function])
+          )))
+          target.name = field if target.name.empty?
         else
           next
         end
@@ -202,28 +226,51 @@ module AdminMcp
       changed
     end
 
+    def curated_record_field?(function, field)
+      return false unless field && function && function.args.size == 2 &&
+                          %w[json_populate_record jsonb_populate_record].include?(builtin_name(function.funcname))
+
+      cast = function.args.first.type_cast
+      return false unless cast&.arg&.a_const&.isnull && cast.type_name.typmods.empty? && cast.type_name.array_bounds.empty?
+
+      names = cast.type_name.names.map { |name| name.string&.sval }
+      return false unless names.size == 1 || (names.size == 2 && names.first == SqlBoundary::SCHEMA)
+
+      schema.fetch(names.last, []).include?(field)
+    end
+
     def normalize_composite_targets!(select)
-      return false if select.with_clause || select.from_clause.size != 1
+      return false if select.with_clause
 
-      source = select.from_clause.first.range_var
-      qualifier = source&.alias
-      return false unless qualifier && qualifier.colnames.empty? && source.schemaname.empty? && source.catalogname.empty?
-
-      columns = schema[source.relname]
-      return false unless columns
+      sources = select.from_clause.flat_map { |source| composite_sources(source) }.group_by { |source| source.alias.aliasname }
 
       changed = false
       select.target_list.each do |entry|
         target = entry.res_target
         indirection = target&.val&.a_indirection
         reference = indirection&.arg&.column_ref
-        next unless reference&.fields&.size == 1 && reference.fields.first.string&.sval == qualifier.aliasname
-        next unless indirection.indirection.size == 1 && columns.include?(indirection.indirection.first.string&.sval)
+        next unless reference&.fields&.size == 1
+
+        source = sources[reference.fields.first.string&.sval]
+        next unless source&.one? && indirection.indirection.size == 1 &&
+                    schema.fetch(source.first.relname, []).include?(indirection.indirection.first.string&.sval)
 
         target.val = PgQuery::Node.new(column_ref: PgQuery::ColumnRef.new(fields: reference.fields.to_a + indirection.indirection.to_a))
         changed = true
       end
       changed
+    end
+
+    def composite_sources(source)
+      table = source.range_var
+      join = source.join_expr
+      if table&.alias && table.alias.colnames.empty? && table.catalogname.empty? && table.schemaname.in?(["", SqlBoundary::SCHEMA])
+        [table]
+      elsif join && !join.alias
+        composite_sources(join.larg) + composite_sources(join.rarg)
+      else
+        []
+      end
     end
 
     def untrusted_content_columns(parsed, result)
@@ -293,7 +340,7 @@ module AdminMcp
       case source.node
       when :range_var
         table = source.range_var
-        columns = ctes.fetch(table.relname) do
+        columns = (table.schemaname.empty? ? ctes : {}).fetch(table.relname) do
           schema.fetch(table.relname).map do |name|
             raw_history = table.relname == "versions" && name == "object_changes"
             [name, raw_history || (!history && UNTRUSTED_COLUMNS.include?(name))]
@@ -431,12 +478,12 @@ module AdminMcp
         when PgQuery::SubLink
           raise ArgumentError unless node.subselect.select_stmt
         when PgQuery::RangeVar
-          raise ArgumentError unless node.schemaname.empty? && node.catalogname.empty?
+          raise ArgumentError unless node.schemaname.in?(["", SqlBoundary::SCHEMA]) && node.catalogname.empty?
 
           alternative = METADATA_SOURCES.key(node.relname)
           raise InvalidQuery, "Use #{alternative} for permitted reporting metadata." if alternative
 
-          next if visible_cte?(node.relname, location, ctes)
+          next if node.schemaname.empty? && visible_cte?(node.relname, location, ctes)
 
           raise ArgumentError unless TABLES.key?(node.relname)
 
@@ -445,7 +492,7 @@ module AdminMcp
           name = builtin_name(node.funcname)
           raise ArgumentError if blocked_function?(name, node.args.size)
         when PgQuery::TypeName
-          raise ArgumentError if node.setof || node.pct_type || blocked_builtin?(builtin_name(node.names))
+          raise ArgumentError if node.setof || node.pct_type || (blocked_builtin?(builtin_name(node.names)) && !curated_type?(node))
         when PgQuery::SQLValueFunction
           raise ArgumentError if BLOCKED_SQL_VALUES.include?(node.op)
         when PgQuery::ColumnRef
@@ -597,7 +644,14 @@ module AdminMcp
       name.blank? || name.match?(BLOCKED_BUILTIN_FAMILIES) || BLOCKED_BUILTINS.include?(name)
     end
 
+    def curated_type?(node)
+      names = node.names.map { |name| name.string&.sval }
+      names.size == 2 && names.first == SqlBoundary::SCHEMA && TABLES.key?(names.last)
+    end
+
     def blocked_function?(name, argument_count)
+      return false if %w[pg_typeof pg_column_size].include?(name) && argument_count == 1
+
       blocked_builtin?(name) || (name == "ts_rewrite" && argument_count != 3)
     end
 

@@ -29,7 +29,7 @@ module AdminMcp
           limit = arguments.fetch(:limit, 25).clamp(1, expand ? 20 : 100)
           serialize = expand ? :serialize_detail : :serialize_summary
           offset = [arguments.fetch(:offset, 0), 0].max
-          relation = Records.relation(type, query:, event_id:, status:)
+          relation = Records.relation(type, query:, event_id:, status:, context:)
           relation = relation.includes(:event, :source_event, :requested_by, :fulfilled_by) if expand && type == "disbursement"
           page = []
           total = 0

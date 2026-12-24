@@ -11,6 +11,7 @@ class AdminMcpController < ActionController::API
   SCOPE = "admin_mcp"
   POLL_INTERVAL = 2
   POLL_COUNT = 15
+  LOG_FILTERS = [/\Aarguments\z/].freeze
 
   before_action :authenticate!, only: :handle, unless: -> { request.head? || (request.get? && !sse_requested?) }
 
@@ -54,6 +55,11 @@ class AdminMcpController < ActionController::API
   end
 
   private
+
+  def process_action(...)
+    request.set_header("action_dispatch.parameter_filter", Array(request.get_header("action_dispatch.parameter_filter")) + LOG_FILTERS)
+    super
+  end
 
   def sse_requested?
     Rack::Utils.q_values(request.get_header("HTTP_ACCEPT").to_s).any? do |media_type, quality|

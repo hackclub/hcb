@@ -11,6 +11,16 @@ RSpec.describe "filter_parameters" do
   let(:upload_url) { "https://hcb.hackclub.com/hcb/abc/attach_receipt?s=#{CGI.escape(secret)}" }
   let(:filtered_upload_url) { "https://hcb.hackclub.com/hcb/abc/attach_receipt?s=[FILTERED]" }
 
+  it "filters static bearer-shaped values from logged request parameters" do
+    canary = "hcb_amcp_#{'f' * 64}"
+    body = { params: { arguments: { query: canary }, metadata: [canary] } }.to_json
+    env = Rack::MockRequest.env_for("/admin/mcp", method: "POST", "CONTENT_TYPE" => "application/json", input: body)
+    request = ActionDispatch::Request.new(Rails.application.env_config.merge(env))
+
+    expect(request.filtered_parameters.fetch("params")).to eq("arguments" => { "query" => "[FILTERED]" }, "metadata" => ["[FILTERED]"])
+    expect(request.request_parameters.dig("params", "arguments", "query")).to eq(canary)
+  end
+
   it "filters the signed ID in `s`, and not other params containing an s" do
     request = request_for("/hcb/abc/attach_receipt?#{{ s: secret, status: "open", sort: "date" }.to_query}")
 

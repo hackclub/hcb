@@ -23,7 +23,21 @@ module AdminMcp
 
             batch = matches.first || raise(ActiveRecord::RecordNotFound)
           end
+          if context.connection.effective_pretend_not_admin? && !visible_while_pretending?(batch, context:)
+            raise ActiveRecord::RecordNotFound
+          end
+
           ActionBatch.payload(batch, context:)
+        end
+      end
+
+      def self.visible_while_pretending?(batch, context:)
+        return false unless batch.sensitive_data?
+
+        batch.items.all? do |item|
+          target = Records.find!(item.parameters.fetch("record_type"), item.target_id)
+          item.target_type == target.class.name && Records.readable?(target, context:) &&
+            item.parameters.fetch("fields").all? { |field| SensitiveFields.visible?(target, field, context:) }
         end
       end
 

@@ -9,7 +9,7 @@ module AdminMcp
       comments tags organizers organizations event source_event destination_event transfer_history recent_transactions recent_activity
       creator requested_by fulfilled_by processor recipient sender reviewer author collected_by approval_attempts
       ledger_item pending_transfers sub_organizations history receipts paper_check display_name donor_name sponsor_name agreement_name
-      title domain depositor
+      title body domain depositor timeline
       manually_marked_as_paid_by last_frozen_by locked_by transfer_sides payout_timeline pending_reimbursements cardholder card_grant recent_activities
       counterparty_history card_grants stripe_cards
     ].freeze
@@ -77,7 +77,9 @@ module AdminMcp
       when Check then { amount_cents: record.amount, memo: record.memo, payee_name: record.lob_address&.name, send_date: record.send_date, created_at: record.created_at }
       when IncreaseCheck then { amount_cents: record.amount, memo: record.memo, payee_name: record.recipient_name, created_at: record.created_at }
       when Wire, WiseTransfer, PaypalTransfer
-        { amount_cents: record.amount_cents, memo: record.payment_for, recipient_name: record.recipient_name, currency: record.try(:currency) || "USD" }
+        fields = { amount_cents: record.amount_cents, recipient_name: record.recipient_name, currency: record.try(:currency) || "USD" }
+        fields[:memo] = record.payment_for unless record.is_a?(PaypalTransfer) && !context.staff_read?
+        fields
       when CheckDeposit then { amount_cents: record.amount_cents, created_at: record.created_at }
       when StripeCard then { last4: record.last4, created_at: record.created_at }
       when Tax::Form then { form_type: record.form_type, entity_type: record.entity_type, completed_at: record.completed_at, created_at: record.created_at }
@@ -123,8 +125,9 @@ module AdminMcp
       when Reimbursement::Report
         {
           event: event_activity(record.event, context:), creator: visible_summary(record.user, context:),
-          _hidden_fields: association_markers(context, creator: record.user),
+          _hidden_fields: association_markers(context, creator: record.user, reviewer: record.reviewer),
           reviewer: visible_summary(record.reviewer, context:), comments: comments(record, context:),
+          timeline: reimbursement_timeline(record, context:),
           tags: tags(payout_ledger_item(record.payout_holding, context:), context:), submitted_at: record.submitted_at, reimbursed_at: record.reimbursed_at,
           payout_timeline: payout_timeline(record, context:),
           expenses_approved_count: record.expenses.approved.to_sum.count, expenses_total_count: record.expenses.to_sum.count,
@@ -154,8 +157,10 @@ module AdminMcp
         }.merge(ledger_panel(record.hcb_code, item, code, context:))
       when Check, IncreaseCheck
         item, code = ledger_panel_sources(record.hcb_code, record.ledger_item, context:)
+        creator = record.try(:creator) || record.try(:user)
         transfer_history(record, item, code, context:).merge(
-          event: event_activity(record.event, context:), creator: visible_summary(record.try(:creator) || record.try(:user), context:),
+          event: event_activity(record.event, context:), creator: visible_summary(creator, context:),
+          _hidden_fields: association_markers(context, creator:),
           payment_for: record.payment_for, approved_at: record.approved_at,
           expected_delivery_date: record.try(:expected_delivery_date),
           comments: comments(item || code, context:), tags: tags(item || code, context:),
@@ -175,31 +180,41 @@ module AdminMcp
       when Wire, WiseTransfer, PaypalTransfer, CheckDeposit
         fields = transfer_detail(record, context:)
         fields[:approved_at] = record.approved_at if record.respond_to?(:approved_at)
-        recipient_details = context.staff_read? || Records.transfer_dashboard_visible?(record, context:)
+        dashboard_visible = !record.is_a?(CheckDeposit) && Records.transfer_dashboard_visible?(record, context:)
+        recipient_details = context.staff_read? || dashboard_visible
+        sender = fields[:requested_by]
+        if !sender && dashboard_visible && record.user && context.record_in_scope?(record.user)
+          sender = { name: record.user.initial_name, _untrusted_content_fields: ["name"] }
+          fields[:_hidden_fields].delete("sender")
+        end
         case record
         when Wire
           if recipient_details
-            fields.merge!(sender: fields[:requested_by], memo: record.memo, purpose: record.payment_for,
-                          recipient_email: record.recipient_email, recipient_country: record.recipient_country)
+            fields.merge!(sender:, memo: record.memo, purpose: record.payment_for, recipient_country: record.recipient_country)
           end
         when WiseTransfer
           fields[:usd_amount_cents] = record.usd_amount_cents_or_quoted
           if recipient_details
-            fields.merge!(sender: fields[:requested_by], purpose: record.payment_for,
-                          recipient_email: record.recipient_email, recipient_country: record.recipient_country)
+            fields.merge!(sender:, purpose: record.payment_for, recipient_country: record.recipient_country)
           end
         when PaypalTransfer
-          if recipient_details
-            fields.merge!(sender: fields[:requested_by], memo: record.memo, purpose: record.payment_for,
-                          recipient_email: record.recipient_email)
-          end
+          fields.merge!(sender:, purpose: record.payment_for) if recipient_details
+          fields[:memo] = record.memo if context.staff_read?
+          fields[:_hidden_fields]["memo"] = { "_hidden" => true, "reason" => "not_authorized" } unless context.staff_read?
         when CheckDeposit
           fields[:depositor] = fields[:requested_by]
           fields[:_hidden_fields].merge!(association_markers(context, depositor: record.created_by))
-          if context.authz.allowed_to?(:view_image?, record)
+          if context.authz.allowed_to?(:show?, record)
             routes = Rails.application.routes.url_helpers
+            original = context.authz.allowed_to?(:view_image?, record)
+            fields[:images_blurred] = !original
             fields[:images] = %i[front back].select { |side| record.public_send(side).attached? }.index_with do |side|
-              context.dashboard_url(routes.blurred_image_event_check_deposit_path(record.event, record, side:))
+              path = if original
+                       routes.rails_blob_path(record.public_send(side), only_path: true)
+                     else
+                       routes.blurred_image_event_check_deposit_path(record.event, record, side:)
+                     end
+              context.dashboard_url(path)
             end
           else
             fields[:_hidden_fields]["images"] = { "_hidden" => true, "reason" => "not_authorized" }
@@ -247,7 +262,9 @@ module AdminMcp
           fields.merge!(sent_at: record.sent_at, source: record.source)
         end
         fields
-      when Announcement, Document, RecurringDonation, GSuite
+      when Announcement
+        { body: record.render }
+      when Document, RecurringDonation, GSuite
         {}
       end
     end
@@ -261,6 +278,44 @@ module AdminMcp
         voided_at: record.void_v2_at, manually_marked_as_paid_at: record.manually_marked_as_paid_at,
         manually_marked_as_paid_by: visible_summary(record.manually_marked_as_paid_user, context:),
       }.merge(ledger_panel(record.hcb_code, item, code, context:)).tap { |fields| fields[:receipt_count] ||= 0 }
+    end
+
+    def reimbursement_timeline(report, context:)
+      versions = report.versions.to_a
+      first_submitted_at = versions.filter_map do |version|
+        version.created_at if version.changeset["aasm_state"]&.second == "submitted"
+      end.min
+      entries = versions.filter_map do |version|
+        state = version.changeset["aasm_state"]&.second
+        unless state
+          changed_fields = version.changeset.excluding("updated_at", "conversion_rate", "legal_entity_payout_method_id")
+                                  .select { |_, changes| changes.any?(&:present?) }.keys
+          next if changed_fields.empty?
+
+          next({ type: "report_change", event: version.event, changed_fields:, created_at: version.created_at })
+        end
+        next if state == "reimbursement_requested" && version.whodunnit == report.user_id.to_s && !report.team_review_required?
+
+        { type: "report_state", state:, created_at: version.created_at }
+      end
+      if first_submitted_at
+        report.expenses.with_deleted.includes(:versions).find_each do |expense|
+          expense.versions.each do |version|
+            next if version.event == "destroy" || version.created_at < first_submitted_at
+
+            version.association(:item).target = expense
+            next unless (version.changeset["reimbursement_report_id"]&.second || version.object&.dig("reimbursement_report_id")) == report.id
+
+            entries << {
+              type: "expense_change", event: version.event, deleted: expense.deleted?, created_at: version.created_at,
+              expense_id: (expense.id unless expense.deleted?),
+            }
+          end
+        end
+      end
+      visible = report.comments.includes(:user).select { |comment| context.authz.allowed_to?(:show?, comment) }
+      entries.concat(format_comments(visible, comment_audit_actions(visible), context:).map { |comment| comment.merge(type: "comment") })
+      entries.sort_by { |entry| entry.fetch(:created_at) }
     end
 
     def payout_timeline(report, context:)
@@ -373,9 +428,11 @@ module AdminMcp
         card_grants_count: grants.size,
       }
       organizers = if context.authz.allowed_to?(:view_as_team?, event)
-                     event.organizer_positions.includes(:user).filter_map do |position|
+                     event.organizer_positions.includes(:user, organizer_position_invite: :sender).filter_map do |position|
                        summary = visible_summary(position.user, context:)
-                       summary&.merge(organization_role: position.role)
+                       invite = position.organizer_position_invite
+                       summary&.merge(organization_role: position.role, invited_at: invite&.created_at,
+                                      invited_by: visible_summary(invite&.sender, context:))
                      end
                    else
                      []

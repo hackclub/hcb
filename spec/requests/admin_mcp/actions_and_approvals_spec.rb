@@ -1581,6 +1581,19 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     expect(connection.audit_logs.where(action_name: %w[approve_sensitive_data_access get_sensitive_data])).to be_empty
   end
 
+  it "hides staff-only sensitive batch metadata on the same connection in user-level pretend mode" do
+    unrelated_user = create(:user, birthday: Date.new(2000, 2, 1))
+    batch_id = run_tool("request_sensitive_data_access", record_type: "user", id: unrelated_user.id, fields: ["birthday"],
+                                                       reason: "Verify profile", idempotency_key: "pretend-status").fetch("batch_id")
+    expect(run_tool("get_request_status", batch_id:).fetch("items").sole).to include("target_id" => unrelated_user.id)
+
+    user.update!(pretend_is_not_admin: true)
+    tool("get_request_status", batch_id:)
+    result = response.parsed_body.fetch("result")
+    expect(JSON.parse(result.fetch("content").sole.fetch("text"))).to eq("error" => "not_found")
+    expect(result).not_to have_key("structuredContent")
+  end
+
   it "undoes a comment deletion, edit, and creation in reverse order" do
     organization = create(:event)
     add = request_actions([{ action_name: "add_internal_comment", target_type: "event", target_id: organization.id, parameters: { content: "Original" } }], key: "add").fetch("items").sole

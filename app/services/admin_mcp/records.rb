@@ -27,7 +27,7 @@ module AdminMcp
       "announcement"          => [Announcement, %i[title], :aasm_state, :announcement_path],
       "document"              => [Document, %i[name], :aasm_state, :document_path],
       "recurring_donation"    => [RecurringDonation, [], :stripe_status, nil],
-      "g_suite"               => [GSuite, [], :aasm_state, nil],
+      "g_suite"               => [GSuite, %i[domain], :aasm_state, nil],
     }.freeze
 
     module_function
@@ -144,7 +144,7 @@ module AdminMcp
       end
     end
 
-    def relation(type, query:, event_id:, status:)
+    def relation(type, query:, event_id:, status:, context:)
       model, query_fields, status_field, = definition(type)
       records = model.all
       if event_id
@@ -165,7 +165,11 @@ module AdminMcp
       end
 
       records = status_field ? records.where(status_field => status) : records.none if status.present?
-      if query.present? && query_fields.empty?
+      query_fields -= [:memo] if type == "paypal_transfer" && !context.staff_read?
+      if query.present? && type == "recurring_donation"
+        match = "%#{model.sanitize_sql_like(query)}%"
+        records = records.where(anonymous: false).where("name ILIKE ?", match)
+      elsif query.present? && query_fields.empty?
         records = records.none
       elsif query.present?
         match = "%#{model.sanitize_sql_like(query)}%"

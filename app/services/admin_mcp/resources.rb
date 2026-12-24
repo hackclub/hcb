@@ -58,6 +58,9 @@ module AdminMcp
     end
 
     def pending_money(context)
+      disbursements = Disbursement.pending.or(Disbursement.reviewing)
+      visible_disbursements = pending_summaries(disbursements, context)
+      disbursements_total_count = visible_count(disbursements, context)
       {
         ach_transfers: pending_summaries(AchTransfer.pending, context),
         wires: pending_summaries(Wire.pending, context),
@@ -65,7 +68,8 @@ module AdminMcp
         paypal_transfers: pending_summaries(PaypalTransfer.pending, context),
         increase_checks: pending_summaries(IncreaseCheck.pending, context),
         check_deposits: pending_summaries(CheckDeposit.where(increase_status: %w[pending manual_submission_required submitted]), context),
-        disbursements: pending_summaries(Disbursement.pending.or(Disbursement.reviewing), context),
+        disbursements: visible_disbursements, disbursements_total_count:,
+        disbursements_truncated: disbursements_total_count > visible_disbursements.size,
       }
     end
 

@@ -38,6 +38,60 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     end
   end
 
+  it "reports the full visible disbursement count when pending money is capped" do
+    uri = "hcb://money-movement/pending"
+    expect(resource(uri)).to include("disbursements_total_count" => 0, "disbursements_truncated" => false)
+    source = create(:event, :with_positive_balance)
+    destination = create(:event)
+    create_list(:disbursement, 21, :pending, source_event: source, event: destination)
+    expect(resource(uri)).to include("disbursements_total_count" => 21, "disbursements_truncated" => true,
+                                     "disbursements" => have_attributes(size: 20))
+    connection.update!(scoped_records: { event_ids: [create(:event).id] })
+    expect(resource(uri)).to include("disbursements_total_count" => 0, "disbursements" => [])
+  end
+
+  it "filters tool arguments in Rails request logging without changing the executed request" do
+    logged = nil
+    subscriber = ActiveSupport::Notifications.subscribe("start_processing.action_controller") { |event| logged = event.payload }
+    event = create(:event)
+    expect(run_tool("list_records", record_type: "event", query: event.name).fetch("records").pluck("id")).to eq([event.id])
+    expect(logged[:params].dig("params", "arguments")).to eq("[FILTERED]")
+  ensure
+    ActiveSupport::Notifications.unsubscribe(subscriber)
+  end
+
+  it "marks a reviewer hidden by an event scope" do
+    event = create(:event)
+    report = create(:reimbursement_report, event:)
+    expect(run_tool("get_record", record_type: "reimbursement_report", id: report.id).fetch("_hidden_fields")).not_to have_key("reviewer")
+    reviewer = create(:user)
+    report.update_columns(reviewer_id: reviewer.id)
+    expect(run_tool("get_record", record_type: "reimbursement_report", id: report.id)).to include("reviewer" => a_hash_including("id" => reviewer.id))
+    connection.update!(scoped_records: { event_ids: [event.id] })
+    detail = run_tool("get_record", record_type: "reimbursement_report", id: report.id)
+    expect(detail).to include("reviewer" => nil)
+    expect(detail.dig("_hidden_fields", "reviewer", "reason")).to eq("out_of_scope")
+  end
+
+  it "shares only requested bank details after approval" do
+    event = create(:event)
+    allow(ColumnService).to receive(:post).and_return({ "id" => "test-account", "account_number" => "1234567890",
+                                                       "routing_number" => "110000000", "bic" => "EXAMPLE1"
+})
+    event.create_column_account_number!
+    detail = run_tool("get_record", record_type: "event", id: event.id)
+    expect(detail).not_to have_key("bank_details")
+    expect(detail.dig("_hidden_fields", "bank_details", "reason")).to eq("sensitive_data_requires_approval")
+    batch_id = run_tool("request_sensitive_data_access", record_type: "event", id: event.id, fields: ["bank_details"],
+                                                        reason: "Verify payment instructions", idempotency_key: "bank-details").fetch("batch_id")
+    expect(tool("get_sensitive_data", batch_id:)).to include("isError" => true)
+    connection.approval_batches.find(batch_id).update!(status: :approved, approved_by_user: user)
+    expect(run_tool("get_sensitive_data", batch_id:)).to include(
+      "fields"                    => { "bank_details" => { "account_number" => "1234567890", "routing_number" => "110000000", "bic_code" => "EXAMPLE1" } },
+      "_untrusted_content_fields" => ["bank_details"]
+    )
+  end
+
   def run_tool(name, **arguments)
     result = tool(name, **arguments)
     expect(result.fetch("isError")).to(be(false), result.inspect)
@@ -49,6 +103,13 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     expect(run_tool("query_sql", sql: "SELECT count(*) FROM events").fetch("rows").sole.sole).to be_a(Integer)
     expect(run_tool("query_sql", sql: "SELECT ('test'::text).length, (row(1,'a')).f1")).to include("rows" => [[4, 1]])
     expect(tool("query_sql", sql: "SELECT (row(1,'a')).f3")).to include("isError" => true)
+  end
+
+  it "accepts curated composite fields and the allowlisted reporting functions" do
+    expect(run_tool("query_sql", sql: "SELECT pg_typeof(1)::text, pg_column_size(1)").fetch("rows")).to eq([["integer", 4]])
+    expect(run_tool("query_sql", sql: "SELECT (json_populate_record(NULL::admin_mcp_sql.events, '{\"name\":\"Example\"}')).name").fetch("rows")).to eq([["Example"]])
+    expect(run_tool("query_sql", sql: "SELECT (e).name FROM admin_mcp_sql.events e JOIN announcements a ON a.event_id = e.id WHERE false")).to include("rows" => [])
+    expect(run_tool("query_sql", sql: "SELECT * FROM admin_mcp_sql.events WHERE false").fetch("_projection_notice")).to include("Omitted reporting columns", "events:")
   end
 
   it "bounds both individual SQL rows and the combined result without breaking empty results" do
@@ -443,6 +504,11 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     expect(detail.fetch("event").fetch("recent_activity")).to be_an(Array)
     expect(detail.fetch("expenses").sole).to include("id" => expense.id, "memo" => "Workshop materials", "date" => expense.created_at.to_date.iso8601)
     expect(detail.fetch("_untrusted_content_fields")).to include("expenses")
+    comment = create(:comment, commentable: report, content: "Timeline entry")
+    report.versions.create!(event: "update", object_changes: { aasm_state: %w[draft submitted] })
+    timeline = run_tool("get_record", record_type: "reimbursement_report", id: report.id).fetch("timeline")
+    expect(timeline).to include(a_hash_including("type" => "report_state", "state" => "submitted"),
+                                a_hash_including("type" => "comment", "id" => comment.id))
   end
 
   it "shows pending wires and PayPal transfers plus unresolved required receipts in triage" do
@@ -455,12 +521,11 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     }
     paypal_id = PaypalTransfer.insert_all!([attributes]).rows.sole.sole
     expect(run_tool("get_record", record_type: "wire", id: wire.id)).to include(
-      "sender" => a_hash_including("id" => wire.user_id), "recipient_email" => wire.recipient_email, "recipient_country" => wire.recipient_country,
+      "sender" => a_hash_including("id" => wire.user_id), "recipient_country" => wire.recipient_country,
       "purpose" => wire.payment_for, "tags" => [], "comments" => [], "history" => a_hash_including("versions")
     )
     expect(run_tool("get_record", record_type: "paypal_transfer", id: paypal_id)).to include(
-      "memo" => "Separate memo", "purpose" => "Supplies", "recipient_email" => "vendor@example.com",
-      "_untrusted_content_fields" => include("recipient_email")
+      "memo" => "Separate memo", "purpose" => "Supplies"
     )
     other_paypal = PaypalTransfer.insert_all!([attributes.merge(recipient_name: "vendor")]).rows.sole.sole
     expect(run_tool("get_record", record_type: "paypal_transfer", id: paypal_id)).to include(
@@ -484,19 +549,37 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
       ledger_item.refresh!
     end
     expect(run_tool("get_record", record_type: "wise_transfer", id: wise_id)).to include(
-      "recipient_email" => wise.recipient_email, "recipient_country" => "GB",
-      "ledger_item" => a_hash_including("id" => wise.ledger_item.id, "url" => end_with(ledger_item_path(wise.ledger_item)))
+      "recipient_country" => "GB",
+      "ledger_item"       => a_hash_including("id" => wise.ledger_item.id, "url" => end_with(ledger_item_path(wise.ledger_item)))
     )
     expect(run_tool("get_record", record_type: "event", id: event.id).fetch("pending_transfers")).to include(
       a_hash_including("linked_object_type" => "WiseTransfer", "id" => wise.ledger_item.id),
       a_hash_including("linked_object_type" => "PaypalTransfer", "id" => paypal.ledger_item.id)
     )
+    [wire, wise, paypal].each do |transfer|
+      type = AdminMcp::Records.type_for(transfer)
+      detail = run_tool("get_record", record_type: type, id: transfer.id)
+      expect(detail).not_to have_key("recipient_email")
+      expect(detail.dig("_hidden_fields", "recipient_email", "reason")).to eq("sensitive_data_requires_approval")
+      batch_id = run_tool("request_sensitive_data_access", record_type: type, id: transfer.id, fields: ["recipient_email"],
+                                                          reason: "Verify contact", idempotency_key: type).fetch("batch_id")
+      expect(tool("get_sensitive_data", batch_id:)).to include("isError" => true)
+      connection.approval_batches.find(batch_id).update!(status: :approved, approved_by_user: user)
+      expect(run_tool("get_sensitive_data", batch_id:)).to include("fields"                    => { "recipient_email" => transfer.recipient_email },
+                                                                   "_untrusted_content_fields" => ["recipient_email"])
+    end
     position = create(:organizer_position, user:, event:, role: :reader)
     connection.update!(pretend_is_not_admin: true)
-    expect(run_tool("get_record", record_type: "wise_transfer", id: wise_id)).to include("recipient_email" => wise.recipient_email)
+    expect(run_tool("get_record", record_type: "wise_transfer", id: wise_id)).not_to have_key("recipient_email")
     expect(run_tool("list_records", record_type: "paypal_transfer", event_id: event.id).fetch("records").pluck("id")).to eq([paypal_id])
-    position.update!(role: :member)
-    expect(run_tool("get_record", record_type: "paypal_transfer", id: paypal_id)).to include("recipient_email" => paypal.recipient_email)
+    %i[reader member].each do |role|
+      position.update!(role:)
+      detail = run_tool("get_record", record_type: "paypal_transfer", id: paypal_id)
+      expect(detail).not_to include("memo", "recipient_email")
+      expect(detail.dig("_hidden_fields", "memo", "reason")).to eq("not_authorized")
+      expect(detail.dig("_hidden_fields", "recipient_email", "reason")).to eq("sensitive_data_requires_approval")
+      expect(run_tool("list_records", record_type: "paypal_transfer", event_id: event.id, query: "Separate memo").fetch("records")).to be_empty
+    end
     position.destroy!
     expect(tool("get_record", record_type: "wise_transfer", id: wise_id)).to include("isError" => true)
     connection.update!(pretend_is_not_admin: false)
@@ -835,7 +918,48 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     expect(run_tool("get_record", record_type: "g_suite", id: workspace.id)).not_to have_key("verification_key")
     expect(run_tool("list_records", record_type: "recurring_donation", event_id: event.id)).to include("records" => [])
     expect(run_tool("list_records", record_type: "announcement", event_id: event.id)).to include("records" => [])
+    announcement = Announcement.create!(event:, author: user, title: "Bulletin", content: {
+                                          type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Bulletin body" }] }],
+                                        })
+    expect(run_tool("get_record", record_type: "announcement", id: announcement.id)).to include(
+      "body" => include("Bulletin body"), "_untrusted_content_fields" => include("body")
+    )
+    expect(run_tool("list_records", record_type: "g_suite", event_id: event.id, query: workspace.domain)).to include(
+      "records" => [a_hash_including("id" => workspace.id)]
+    )
     expect(tool("get_record", record_type: "g_suite", id: create(:g_suite).id)).to include("isError" => true)
+  end
+
+  it "shares teammate contacts only through approval and includes visible invite metadata" do
+    event = create(:event)
+    teammate = create(:user)
+    invite = create(:organizer_position_invite, user: teammate, sender: user, event:)
+    create(:organizer_position, user: teammate, event:, organizer_position_invite: invite)
+    create(:organizer_position, user:, event:, role: :reader)
+    connection.update!(pretend_is_not_admin: true)
+
+    expect(run_tool("get_record", record_type: "event", id: event.id).fetch("organizers")).to include(
+      a_hash_including("id" => teammate.id, "invited_at" => invite.created_at.as_json, "invited_by" => a_hash_including("id" => user.id))
+    )
+    detail = run_tool("get_record", record_type: "user", id: teammate.id)
+    expect(detail).not_to have_key("email")
+    expect(detail.dig("_hidden_fields", "email", "reason")).to eq("sensitive_data_requires_approval")
+  end
+
+  it "uses original check deposit links only for users who can view the images" do
+    event = create(:event)
+    uploader = create(:user)
+    deposit = CheckDeposit.find(CheckDeposit.insert_all!([{ event_id: event.id, created_by_id: uploader.id, amount_cents: 425 }]).rows.sole.sole)
+    expect(run_tool("get_record", record_type: "check_deposit", id: deposit.id)).to include("images" => {})
+    deposit.front.attach(io: StringIO.new("synthetic image"), filename: "test.png", content_type: "image/png", identify: false)
+    expect(run_tool("get_record", record_type: "check_deposit", id: deposit.id)).to include(
+      "images" => a_hash_including("front" => include("/rails/active_storage/blobs/")), "images_blurred" => false
+    )
+    create(:organizer_position, user:, event:, role: :reader)
+    connection.update!(pretend_is_not_admin: true)
+    expect(run_tool("get_record", record_type: "check_deposit", id: deposit.id)).to include(
+      "images" => a_hash_including("front" => include(blurred_image_event_check_deposit_path(event, deposit, side: "front"))), "images_blurred" => true
+    )
   end
 
   it "runs aggregate SQL over curated tables and caps and filters its output" do
