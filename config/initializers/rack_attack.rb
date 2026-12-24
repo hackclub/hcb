@@ -1,6 +1,32 @@
 # frozen_string_literal: true
 
 class Rack::Attack
+  # Every rule below keys on `req.ip`, so it has to be an address the client
+  # can't choose, which ActionDispatch::RemoteIp works out
+  class Request < ::Rack::Request
+    def ip
+      (env["action_dispatch.remote_ip"] || env["REMOTE_ADDR"]).to_s
+    end
+
+    # Rails routes a//path, path/ and path.format to the same action, so rules for a
+    # specific action have to match on this instead of `path`. The slashes go through
+    # the router's own normalizer, so the two can't disagree.
+    def normalized_path
+      ActionDispatch::Journey::Router::Utils.normalize_path(path).sub(/\.[^.\/]*\z/, "")
+    end
+
+    # The params as the controller will see them. `Rack::Request#params` ignores JSON
+    # bodies, and prefers the body over the query string where Rails does the opposite.
+    def rails_params
+      ActionDispatch::Request.new(env).params
+    rescue
+      # Malformed input. Rails fails on it again before the action runs, so there's
+      # nothing to count.
+      {}
+    end
+
+  end
+
   ### Configure Cache ###
 
   # If you don't want to use Rails.cache (Rack::Attack's default), then
@@ -59,13 +85,50 @@ class Rack::Attack
   # counted by rack-attack and this throttle may be activated too
   # quickly. If so, enable the condition to exclude them from tracking.
 
+  # Must match the csp-reports throttle below exactly, so anything it doesn't
+  # cover still falls back to req/ip.
+  csp_report_path = Rails.configuration.constants[:csp_violation_report_path]
+  csp_report = lambda do |req|
+    req.post? && req.normalized_path == csp_report_path
+  end
+
+  # Requests to the MCP server (McpController) that carry a token. Assistants
+  # like Claude and ChatGPT call from their own servers, so one IP can carry
+  # every HCB user of that assistant: these are limited per token ("mcp/token")
+  # instead of on the shared per-IP budget.
+  mcp_with_token = lambda do |req|
+    req.normalized_path == "/mcp" && req.get_header("HTTP_AUTHORIZATION").present?
+  end
+
+  # Reject oversized reports here rather than in the controller: Rails buffers
+  # the whole body before any controller code runs.
+  blocklist("oversized csp reports") do |req|
+    csp_report.call(req) && req.content_length.to_i > Rails.configuration.constants[:csp_violation_report_max_bytes]
+  end
+
   # Throttle all requests by IP (60rpm)
   #
   # Key: "rack::attack:#{Time.now.to_i/:period}:req/ip:#{req.ip}"
   throttle("req/ip", limit: 1000, period: 5.minutes) do |req|
+    # Browsers, not users, decide CSP report volume; throttled separately below.
     req.ip unless req.path.start_with?("/assets") ||
                   req.path.start_with?("/admin") ||
-                  req.path.start_with?("/stats")
+                  req.path.start_with?("/stats") ||
+                  csp_report.call(req) ||
+                  mcp_with_token.call(req)
+  end
+
+  # Key: "rack::attack:#{Time.now.to_i/:period}:csp-reports/ip:#{req.ip}"
+  throttle("csp-reports/ip", limit: 60, period: 1.minute) do |req|
+    req.ip if csp_report.call(req)
+  end
+
+  # A fleet-wide ceiling as well as a per-IP one: a policy that starts reporting
+  # on every page load is a volume problem no per-IP limit would catch. Set well
+  # above plausible real volume, since a shared bucket that abuse can saturate
+  # would suppress the reports this rollout depends on.
+  throttle("csp-reports/global", limit: 3_000, period: 1.minute) do |req|
+    "global" if csp_report.call(req)
   end
 
   ### Prevent Brute-Force Login Attacks ###
@@ -86,7 +149,7 @@ class Rack::Attack
   #
   # Key: "rack::attack:#{Time.now.to_i/:period}:logins/ip:#{req.ip}"
   throttle("logins/ip", limit: 5, period: 20.seconds) do |req|
-    if LOGIN_INITIATION_PATHS.include?(req.path) && req.post?
+    if LOGIN_INITIATION_PATHS.include?(req.normalized_path) && req.post?
       req.ip
     end
   end
@@ -100,10 +163,12 @@ class Rack::Attack
   # denied, but that's not very common and shouldn't happen to you. (Knock
   # on wood!)
   throttle("logins/email", limit: 5, period: 20.seconds) do |req|
-    if LOGIN_INITIATION_PATHS.include?(req.path) && req.post?
+    if LOGIN_INITIATION_PATHS.include?(req.normalized_path) && req.post?
       # /logins uses params[:email]; /first uses params[:user][:email].
-      raw = req.params["email"] || req.params.dig("user", "email")
-      raw.to_s.downcase.gsub(/\s+/, "").presence
+      params = req.rails_params
+      params = params["user"] if req.normalized_path == "/first"
+      raw = params["email"] if params.is_a?(Hash)
+      raw.to_s.scrub.downcase.gsub(/\s+/, "").presence
     end
   end
 
@@ -112,23 +177,58 @@ class Rack::Attack
   # single Login row can become a bombing channel without rate limits. The
   # first cap is per IP (cross-victim flood); the second is per Login hashid
   # (sustained flood against one victim).
-  LOGIN_FACTOR_TRIGGER_PATH = /\A\/logins\/[^\/]+\/(?:email|sms)\z/
+  LOGIN_FACTOR_TRIGGER_PATH = /\A\/logins\/(?<hashid>[^\/]+)\/(?:email|sms)\z/
+
+  # The router decodes percent-encoded ids, so decode them here too. Otherwise each
+  # spelling of the same hashid gets its own budget.
+  def self.login_hashid(req, pattern)
+    hashid = req.normalized_path[pattern, :hashid]
+    CGI.unescapeURIComponent(hashid).scrub if hashid
+  end
 
   throttle("logins/factor-trigger/ip", limit: 5, period: 20.seconds) do |req|
-    if req.post? && LOGIN_FACTOR_TRIGGER_PATH.match?(req.path)
+    if req.post? && LOGIN_FACTOR_TRIGGER_PATH.match?(req.normalized_path)
       req.ip
     end
   end
 
   throttle("logins/factor-trigger/login", limit: 3, period: 1.minute) do |req|
-    if req.post? && (m = req.path.match(/\A\/logins\/(?<hashid>[^\/]+)\/(?:email|sms)\z/))
-      m[:hashid]
-    end
+    login_hashid(req, LOGIN_FACTOR_TRIGGER_PATH) if req.post?
+  end
+
+  # POST /logins/:id/complete is where codes get guessed. The app caps wrong
+  # email codes per Login and per user (see ProcessLoginService); these are a
+  # cheaper layer in front of that. Legitimate users post here once per factor,
+  # plus the odd typo. Passkey sign-in posts to /logins/complete, without an id.
+  LOGIN_COMPLETE_PATH = /\A\/logins(?:\/(?<hashid>[^\/]+))?\/complete\z/
+
+  throttle("logins/complete/ip", limit: 20, period: 1.minute) do |req|
+    req.ip if req.post? && LOGIN_COMPLETE_PATH.match?(req.normalized_path)
+  end
+
+  throttle("logins/complete/login", limit: 10, period: 5.minutes) do |req|
+    login_hashid(req, LOGIN_COMPLETE_PATH) if req.post?
+  end
+
+  # Only the app knows whether an attempt failed, so LoginsController#complete
+  # records failures with `Fail2Ban.filter` (LOGIN_COMPLETE_FAIL2BAN) and this
+  # rule turns away an IP once it's banned. Spraying guesses across many
+  # accounts gets past the per-user cap, but not this.
+  LOGIN_COMPLETE_FAIL2BAN = { maxretry: 30, findtime: 15.minutes, bantime: 1.hour }.freeze
+
+  def self.login_complete_fail2ban_key(ip)
+    "logins/complete/ip:#{ip}"
+  end
+
+  blocklist("fail2ban failed login completions") do |req|
+    req.post? &&
+      LOGIN_COMPLETE_PATH.match?(req.normalized_path) &&
+      Rack::Attack::Fail2Ban.banned?(login_complete_fail2ban_key(req.ip))
   end
 
   # Throttle POST requests to SMS verification by IP address
   throttle("sms_verify/ip", limit: 5, period: 8.hours) do |req|
-    if req.path == "/users/start_sms_auth_verification" && req.post?
+    if req.normalized_path == "/users/start_sms_auth_verification" && req.post?
       req.ip
     end
   end
@@ -141,9 +241,51 @@ class Rack::Attack
   # encrypted session_token cookie (stable per session) — unauthenticated
   # requests are rejected at the controller and aren't counted.
   throttle("first/request_org_invite/user", limit: 2, period: 1.day) do |req|
-    if req.path == "/first/request_org_invite" && req.post?
+    if req.normalized_path == "/first/request_org_invite" && req.post?
       req.cookies["session_token"]
     end
+  end
+
+  # Inquiry forms on the /for/* marketing pages each send email to an address the
+  # visitor typed, so cap them per IP and per recipient.
+  MARKETING_INQUIRY_PATH = /\A\/for\/[a-z0-9-]+\/inquiry\z/
+  marketing_inquiry = lambda do |req|
+    req.post? && MARKETING_INQUIRY_PATH.match?(req.normalized_path)
+  end
+
+  def self.normalized_inquiry_email(raw)
+    local, domain = raw.to_s.strip.downcase.gsub(/\s+/, "").split("@", 2)
+    return nil if local.blank? || domain.blank?
+
+    local = local.split("+", 2).first
+    local = local.delete(".") if %w[gmail.com googlemail.com].include?(domain)
+    "#{local}@#{domain}"
+  end
+
+  throttle("marketing/inquiry/ip", limit: 5, period: 10.minutes) do |req|
+    req.ip if marketing_inquiry.call(req)
+  end
+
+  throttle("marketing/inquiry/email", limit: 5, period: 1.day) do |req|
+    if marketing_inquiry.call(req)
+      inquiry = req.params["ai_safety_inquiry"]
+      normalized_inquiry_email((inquiry["email"] if inquiry.is_a?(Hash)) || req.params["email"])
+    end
+  end
+
+  ### MCP server (McpController) ###
+
+  # Per token, so each connected assistant gets its own budget, generous
+  # enough for a long run of matching receipts. Keyed on a hash so the token
+  # itself never reaches the cache.
+  throttle("mcp/token", limit: 300, period: 1.minute) do |req|
+    Digest::SHA256.hexdigest(req.get_header("HTTP_AUTHORIZATION")) if mcp_with_token.call(req)
+  end
+
+  # A backstop for made-up tokens, which each get a fresh "mcp/token" budget.
+  # High, since an assistant's servers send many users' requests from one IP.
+  throttle("mcp/ip", limit: 6_000, period: 5.minutes) do |req|
+    req.ip if mcp_with_token.call(req)
   end
 
   ### Custom Throttle Response ###
@@ -204,6 +346,31 @@ class Rack::Attack
     req.ip if req.path.match?(ledger_path)
   end
 
+  # Prevention against too many TaxBandits API calls and abuse
+  tax_form_download_path = %r{
+    \A/tax_forms/
+    (?<hashid>[^/]+)/download
+    (?:\.[^/]*)?                  # `(.:format)` reaches the same action
+    /?\z
+  }x
+
+  throttle("tax_forms/download/ip", limit: 10, period: 1.minute) do |req|
+    req.ip if req.get? && req.path.match?(tax_form_download_path)
+  end
+
+  throttle("tax_forms/download/form", limit: 5, period: 1.minute) do |req|
+    if req.get? && (m = req.path.match(tax_form_download_path))
+      m[:hashid]
+    end
+  end
+
+  # Receipt files sent to upload_receipt's URLs (McpReceiptsController). They
+  # usually come from the user's own computer (curl in the assistant's shell)
+  # rather than an assistant's shared servers, so a per-IP limit fits.
+  throttle("mcp/receipts/ip", limit: 60, period: 10.minutes) do |req|
+    req.ip if req.post? && McpReceiptUploadSizeLimit.upload_path?(req.path)
+  end
+
   # Lockout IP addresses that are hammering your donation page.
   # After 5 requests in 30 seconds, block all requests from that IP for 3 hours.
   blocklist("allow2ban donation scrapers") do |req|
@@ -218,4 +385,6 @@ class Rack::Attack
 
 end
 
-Rack::Attack.enabled = Rails.env.production? # only enable in production
+# Only enable in production, unless RACK_ATTACK_ENABLED=true is set to try the
+# rules out locally (also run `bin/rails dev:cache`, or nothing gets counted).
+Rack::Attack.enabled = Rails.env.production? || ENV["RACK_ATTACK_ENABLED"] == "true"

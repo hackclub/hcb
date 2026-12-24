@@ -1,11 +1,14 @@
 # frozen_string_literal: true
 
 class EmburseTransactionsController < ApplicationController
+  include Admin::SidebarShell
+
+  admin_sidebar_shell only: :index
   before_action :set_emburse_transaction, only: [:edit, :update]
   skip_before_action :signed_in_user
 
   def index
-    authorize EmburseTransaction
+    authorize! EmburseTransaction
     @all_et = EmburseTransaction.undeclined.order(created_at: :desc).page params[:page]
     @emburse_transactions = @all_et.where(event_id: nil) + @all_et.where.not(event_id: nil)
   end
@@ -23,14 +26,14 @@ class EmburseTransactionsController < ApplicationController
     result_params = emburse_transaction_params
     result_params[:amount] = result_params[:amount].to_f * 100.0
     if @emburse_transaction.update(result_params)
+      flash[:success] = "Emburse Transaction updated."
+
       if result_params[:amount] > 0 && @emburse_transaction.event.present?
-        # it's generally a emburse_transfer
-        flash[:success] = "Emburse Transaction updated."
+        # it's generally an emburse_transfer
         flash[:error] = "You should update the Emburse budget now."
         redirect_to event_emburse_cards_overview_path(@emburse_transaction.event.slug)
       else
-        # it's generally a emburse_card transaction
-        flash[:success] = "Emburse Transaction successfully updated."
+        # it's generally an emburse_card transaction
         redirect_to emburse_transactions_path
       end
     else
@@ -40,7 +43,7 @@ class EmburseTransactionsController < ApplicationController
 
   def show
     @emburse_transaction = EmburseTransaction.includes(:event, emburse_card: :user).find(params[:id])
-    authorize @emburse_transaction
+    authorize! @emburse_transaction
 
     @commentable = @emburse_transaction
     @comments = @commentable.comments.includes(:user)
@@ -58,7 +61,7 @@ class EmburseTransactionsController < ApplicationController
 
   def set_emburse_transaction
     @emburse_transaction = EmburseTransaction.find(params[:id])
-    authorize @emburse_transaction
+    authorize! @emburse_transaction
   end
 
 end

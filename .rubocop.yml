@@ -12,7 +12,7 @@ AllCops:
     - 'vendor/**/*'
     - 'tmp/**/*'
 
-# The "offical" rubocop style guide is indeed quite strict. So intead, we use
+# The "official" rubocop style guide is indeed quite strict. So instead, we use
 # the Relaxed Ruby Style guide. https://relaxed.ruby.style/
 
 inherit_gem:
@@ -168,6 +168,9 @@ Style/FormatStringToken:
 Style/ClassAndModuleChildren:
   Exclude:
     - 'config/**/*.rb'
+    # Policies are defined compactly (class Event::ScopedTagPolicy < ApplicationPolicy),
+    # so names in them resolve from the top level, not from inside the model.
+    - 'app/policies/**/*_policy.rb'
     - 'app/models/ahoy/{event,visit}.rb'
 
 Rails/UnknownEnv:
@@ -187,6 +190,7 @@ Rails/ApplicationController:
     - 'app/controllers/twilio_controller.rb'
     - 'app/controllers/docuseal_controller.rb'
     - 'app/controllers/column/webhooks_controller.rb'
+    - 'app/controllers/csp_violation_reports_controller.rb'
     - 'app/controllers/taxbandits_controller.rb'
 
 Rails/HasAndBelongsToMany:

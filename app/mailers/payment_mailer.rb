@@ -8,7 +8,9 @@ class PaymentMailer < ApplicationMailer
   end
 
   def missing_tax_information
-    mail to: @recipients, subject: initial_subject
+    @initial = params[:initial]
+
+    mail to: @recipients, subject: @initial ? initial_subject : "[Action Required] Submit tax information to receive your payment for \"#{@payment.purpose}\" from #{@payment.event.name}"
   end
 
   def sent
@@ -17,7 +19,7 @@ class PaymentMailer < ApplicationMailer
 
   def acceptance_reminder
     @tax_incomplete = !@payment.legal_entity&.payable?
-    @payout_incomplete = @payment.legal_entity&.default_payout_method.blank?
+    @payout_incomplete = !@payment.legal_entity&.default_payout_method_ready?
     mail to: @recipients, subject: "[Action Required] Finish setup to receive your payment for \"#{@payment.purpose}\" from #{@payment.event.name}"
   end
 
@@ -30,7 +32,7 @@ class PaymentMailer < ApplicationMailer
   def set_payment
     @payment = params[:payment]
 
-    if @payment.legal_entity.present?
+    if @payment.legal_entity.present? && !@payment.legal_entity.managed?
       @recipients = @payment.legal_entity.users.map(&:email_address_with_name)
     else
       @recipients = [@payment.payee.email]

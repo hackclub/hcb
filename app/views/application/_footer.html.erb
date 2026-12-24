@@ -6,7 +6,7 @@
     HCB Visa® Commercial cards are powered by Stripe and issued by Celtic Bank.
   </p>
 
-  <% if !Rails.env.production? || auditor_signed_in? %>
+  <% if !Rails.env.production? || allowed_to?(:view_page_load_stats?, :staff) %>
     <% @sql_cached_count = ActiveRecord::RuntimeRegistry.stats.cached_queries_count %>
     <% @sql_count = ActiveRecord::RuntimeRegistry.stats.queries_count - @sql_cached_count %>
     <p class="text-center text-xs">
@@ -28,6 +28,8 @@
       <%= link_to_if !Build.commit_dirty?, build_info, "#{Rails.configuration.constants.github_url}/commit/#{Build.commit_hash}", target: "_blank" %>
       •
     <% end %>
+    <%= link_to "Help", "https://help.hcb.hackclub.com", target: "_blank", rel: "noopener" %>
+    •
     <%= link_to "Security", security_path %>
     •
     <%= link_to "API docs", docs_api_index_path %>

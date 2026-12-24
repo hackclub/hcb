@@ -55,7 +55,7 @@ RSpec.describe GSuite, type: :model do
   end
 
   describe "#aasm_state" do
-    let(:g_suite) { create(:g_suite) }
+    let_it_be(:g_suite) { create(:g_suite) }
 
     it "defaults to configuring" do
       expect(g_suite).to be_creating

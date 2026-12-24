@@ -10,7 +10,7 @@ require "rails_helper"
 RSpec.describe Event::Affiliation, type: :model do
   # The /first flow calls these via `current_user(allow_unverified: true)`,
   # so the predicates must work for users who haven't verified their email.
-  let(:user) { create(:user, verified: false) }
+  let_it_be(:user) { create(:user, verified: false) }
 
   def give_user_first_affiliation(user, league:, team_number:)
     user.affiliations.create!(name: "first", league:, team_number:)
@@ -88,7 +88,7 @@ RSpec.describe Event::Affiliation, type: :model do
   end
 
   describe ".eligible_to_request_invite?" do
-    let(:event) { create(:event) }
+    let_it_be(:event) { create(:event) }
 
     before do
       give_user_first_affiliation(user, league: "frc", team_number: "1234")

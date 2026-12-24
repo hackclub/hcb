@@ -10,11 +10,11 @@ module Api
       before_action :require_trusted_oauth_app!, only: [:create, :payment_intent]
 
       def index
-        authorize @event, :show_in_v4?
+        authorize! @event, to: :show_in_v4?
 
-        donations = @event.donations.not_pending.order(created_at: :desc)
+        donations = @event.donations.not_pending.includes(:recurring_donation).order(created_at: :desc)
 
-        donations = donations.filter_by_visible_state(params[:status], context: @event) if params[:status].present?
+        donations = donations.filter_by_visible_state(params[:status]) if params[:status].present?
 
         @donations = paginate_cursor(donations.to_a, &:public_id)
 
@@ -24,7 +24,7 @@ module Api
       end
 
       def show
-        authorize @donation
+        authorize! @donation
       end
 
       def create
@@ -46,7 +46,7 @@ module Api
                                    fee_covered: !!params[:fee_covered] && @event.config.cover_donation_fees
                                  })
 
-        authorize @donation
+        authorize! @donation
 
         @donation.save!
 
@@ -54,7 +54,7 @@ module Api
       end
 
       def payment_intent
-        authorize @donation
+        authorize! @donation
 
         render json: { payment_intent_id: @donation.stripe_payment_intent_id, client_secret: @donation.stripe_client_secret }
       end

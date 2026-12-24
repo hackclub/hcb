@@ -2,15 +2,41 @@
 
 class WiresController < ApplicationController
   include SetEvent
+  include ResolvesPaymentRecipient
   include Admin::TransferApprovable
+  include Admin::ReviewRedirect
+  include Admin::PaymentApprovable
+
+  skip_before_action :signed_in_user, only: :track
 
   before_action :set_event, only: %i[new create]
-  before_action :set_wire, only: %i[reject send_wire edit update]
+  before_action :set_wire, only: %i[show track reject send_wire edit update]
+
+  def show
+    authorize! @wire
+
+    redirect_to @wire.local_hcb_code
+  end
+
+  # Shared with the recipient, who usually has no HCB account, through a signed link.
+  def track
+    begin
+      authorize! @wire
+    rescue Authz::NotAuthorized
+      raise unless Wire.find_signed(params[:s], purpose: :tracking) == @wire
+    end
+
+    reference = @wire.uetr.presence || @wire.column_id
+    @tracking = Wire::UETR::Tracking.new(Wire::UETR.lookup(reference)) if reference.present?
+  rescue Faraday::Error => e
+    Rails.error.report(e)
+    @tracking_unavailable = true
+  end
 
   def new
     @wire = @event.wires.build
 
-    authorize @wire
+    authorize! @wire
 
     render layout: "transfer"
   end
@@ -18,9 +44,12 @@ class WiresController < ApplicationController
   def create
     @wire = @event.wires.build(wire_params.except(:file).merge(user: current_user))
 
-    authorize @wire
+    authorize! @wire
 
-    if @wire.amount_cents > SudoModeHandler::THRESHOLD_CENTS
+    # The threshold is in USD. If we can't get an exchange rate, require sudo mode.
+    above_sudo_threshold = Rails.error.handle(fallback: -> { true }) { @wire.usd_amount_cents > SudoModeHandler::THRESHOLD_CENTS }
+
+    if above_sudo_threshold
       return unless enforce_sudo_mode # rubocop:disable Style/SoleNestedConditional
     end
 
@@ -30,22 +59,22 @@ class WiresController < ApplicationController
           uploader: current_user,
           attachments: wire_params[:file],
           upload_method: :transfer_create_page,
-          receiptable: @wire.local_hcb_code
+          receiptable: @wire.reload_ledger_item # the association was cached as nil while the transfer's pending transaction was being created
         ).run!
       end
       redirect_to url_for(@wire.local_hcb_code), flash: { success: "Your wire has been sent!" }
     else
-      render "new", status: :unprocessable_content
+      render "new", layout: "transfer", status: :unprocessable_content
     end
   end
 
   def edit
-    authorize @wire
+    authorize! @wire
     @event = @wire.event
   end
 
   def update
-    authorize @wire
+    authorize! @wire
     @event = @wire.event
     if @wire.update(wire_params)
       redirect_to wire_process_admin_path(@wire), flash: { success: "Edited the wire." }
@@ -56,9 +85,11 @@ class WiresController < ApplicationController
 
 
   def send_wire
-    authorize @wire
+    authorize! @wire
 
     ensure_admin_may_approve!(@wire, amount_cents: @wire.usd_amount_cents)
+    ensure_legal_entity_payable!(@wire, classification: params[:classification])
+
     @wire.send_wire!
 
     if params[:charge_fee] == "1"
@@ -66,15 +97,16 @@ class WiresController < ApplicationController
         name: "Low-value wire transfer fee",
         destination_event_id: EventMappingEngine::EventIds::HACK_CLUB_BANK,
         source_event_id: @wire.event.id,
-        amount: 25,
+        amount: Wire::SMALL_WIRE_FEE_AMOUNT_CENTS / 100.0,
         requested_by_id: current_user.id,
-        fronted: @wire.event.plan.front_disbursements_enabled?
+        fronted: @wire.event.plan.front_disbursements_enabled?,
+        transfer_type: "transfer"
       ).run
 
-      disbursement.local_hcb_code.comments.create(content: "Associated with #{hcb_code_url(@wire.local_hcb_code)}", user: current_user)
+      disbursement.comments.create!(content: "This #{helpers.render_money(Wire::SMALL_WIRE_FEE_AMOUNT_CENTS)} fee covers the cost of sending a wire under $500: #{ledger_item_url(@wire.ledger_item)}", user: current_user)
     end
 
-    redirect_to wire_process_admin_path(@wire), flash: { success: "Thanks for approving that wire." }
+    redirect_after_review wire_process_admin_path(@wire), flash: { success: "Thanks for approving that wire." }
 
   rescue Faraday::Error => e
     redirect_to wire_process_admin_path(@wire), flash: { error: "Something went wrong: #{ColumnService.error_to_admin_message(e)}" }
@@ -83,11 +115,15 @@ class WiresController < ApplicationController
   end
 
   def reject
-    authorize @wire
+    authorize! @wire
+
+    unless @wire.may_mark_rejected?
+      return redirect_back_or_to wire_process_admin_path(@wire), flash: { error: "This wire can't be rejected because it's already #{@wire.aasm_state}." }
+    end
 
     @wire.mark_rejected!
 
-    @wire.local_hcb_code.comments.create(content: params[:comment], user: current_user, action: :rejected_transfer) if params[:comment]
+    @wire.ledger_item.comments.create(content: params[:comment], user: current_user, action: :rejected_transfer) if params[:comment]
 
     redirect_back_or_to wire_process_admin_path(@wire), flash: { success: "Wire has been canceled." }
   end
@@ -95,7 +131,7 @@ class WiresController < ApplicationController
   private
 
   def wire_params
-    params.require(:wire).permit(
+    permitted = params.require(:wire).permit(
       [:memo,
        :amount,
        :payment_for,
@@ -114,6 +150,7 @@ class WiresController < ApplicationController
        :send_email_notification,
        { file: [] }] + Wire.recipient_information_accessors
     )
+    @wire_params ||= scope_payment_recipient!(permitted)
   end
 
   def set_wire
