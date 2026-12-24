@@ -2690,6 +2690,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045601) do
     t.string "stripe_status"
     t.datetime "updated_at", null: false
     t.index ["event_id"], name: "index_stripe_card_personalization_designs_on_event_id"
+    t.index ["stripe_id"], name: "index_stripe_card_personalization_designs_on_stripe_id"
   end
 
   create_table "stripe_cardholders", force: :cascade do |t|
