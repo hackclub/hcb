@@ -11,7 +11,7 @@ module AdminMcp
       ledger_item pending_transfers sub_organizations history receipts paper_check display_name donor_name sponsor_name agreement_name
       title body domain depositor timeline
       manually_marked_as_paid_by last_frozen_by locked_by transfer_sides payout_timeline pending_reimbursements cardholder card_grant recent_activities
-      counterparty_history card_grants stripe_cards
+      counterparty_history card_grants stripe_cards payments_received payout_methods reimbursement_report_links
     ].freeze
     STAFF_FIELDS = {
       "paypal_transfer"   => %i[memo],
@@ -129,7 +129,12 @@ module AdminMcp
     def detail_fields(record, context:, expansion: nil)
       case record
       when Event then event_detail(record, context:)
-      when User then context.authz.allowed_to?(:show?, record) ? user_detail(record, context:) : {}
+      when User
+        if context.authz.allowed_to?(:show?, record)
+          user_detail(record, context:)
+        else
+          { _hidden_fields: policy_markers(created_at: false, audit_history: false, transfer_limit: false) }
+        end
       when Disbursement then disbursement_detail(record, context:, expansion:)
       when AchTransfer
         item, code = ledger_panel_sources(record.hcb_code, record.ledger_item, context:)
@@ -207,12 +212,13 @@ module AdminMcp
           }
         )
       when Ledger::Item
-        {
+        fields = {
           author: visible_summary(record.author, context:), comments: comments(record, context:),
           _hidden_fields: association_markers(context, author: record.author),
           tags: tags(record, context:), receipts: record.receipts.filter_map { |receipt| visible_summary(receipt, context:) },
           receipt_required: record.receipt_required?, receipt_count: record.receipt_count,
         }
+        fields.merge!(card_charge_chart_fields(record, context:, hidden: fields.fetch(:_hidden_fields)))
       when Wire, WiseTransfer, PaypalTransfer, CheckDeposit
         fields = transfer_detail(record, context:)
         fields[:approved_at] = record.approved_at if record.respond_to?(:approved_at)
@@ -264,6 +270,11 @@ module AdminMcp
         fields[:card_grant_id] = record.card_grant&.id
         fields[:cardholder] = visible_summary(record.user, context:)
         fields[:card_grant] = visible_summary(record.card_grant, context:)
+        if context.authz.allowed_to?(:edit?, record)
+          fields[:name] = record.name
+        else
+          fields[:_hidden_fields].merge!(policy_markers(name: false))
+        end
         if context.staff_read?
           month = record.stripe_exp_month
           year = record.stripe_exp_year
@@ -455,6 +466,22 @@ module AdminMcp
       }
     end
 
+    def card_charge_chart_fields(item, context:, hidden:)
+      charge = item.linked_object
+      return {} unless charge.is_a?(CardCharge)
+
+      card = charge.stripe_card
+      unless item.author_id == context.effective_user.id || (card && context.authz.allowed_to?(:view_merchant_details?, card))
+        hidden.merge!(policy_markers(merchant_name: false, category: false))
+        return {}
+      end
+
+      {
+        merchant_name: (YellowPages::Merchant.lookup(network_id: charge.merchant_network_id).name if charge.merchant_network_id.present?) || charge.stripe_merchant_name,
+        category: BreakdownEngine::Categorizer.new(charge.merchant_category).run,
+      }
+    end
+
     def event_detail(event, context:)
       transactions = event.canonical_transactions.reorder(date: :desc, id: :desc)
       activity = visible_records(transactions, context:)
@@ -492,12 +519,24 @@ module AdminMcp
                {}
              end
       staff_details = context.authz.allowed_to?(:view_admin_tools?, :staff)
+      financials_visible = context.authz.allowed_to?(:view_income_and_expenses?, event)
+      available_balance_visible = context.authz.allowed_to?(:async_balance?, event)
+      contractor_reviews_visible = context.authz.allowed_to?(:review?, event, with: Payroll::PositionPolicy)
+      if financials_visible
+        financial_counts.merge!(total_revenue_cents: event.ledger.revenue_cents, total_expenses_cents: event.ledger.expenses_cents)
+      end
+      financial_counts[:total_raised_cents] = event.total_raised.to_i if staff_details
+      financial_counts[:available_balance_cents] = event.balance_available_v2_cents if available_balance_visible
+      financial_counts[:contractors_pending_review_count] = event.payroll_invoices.submitted.count if contractor_reviews_visible
       financial_counts.merge(
         _hidden_fields: policy_markers(event_groups: context.authz.allowed_to?(:view_as_team?, event),
                                        affiliations: context.authz.allowed_to?(:view_as_team?, event),
                                        balance_history_summary: context.authz.allowed_to?(:balance_by_date?, event),
                                        change_history: context.authz.allowed_to?(:audit_log?, event),
-                                       service_level: staff_details, fee_waiver_applied: staff_details),
+                                       service_level: staff_details, fee_waiver_applied: staff_details,
+                                       total_raised_cents: staff_details, available_balance_cents: available_balance_visible,
+                                       total_revenue_cents: financials_visible, total_expenses_cents: financials_visible,
+                                       contractors_pending_review_count: contractor_reviews_visible),
         card_grants: grants.first(10).map { |grant| serialize_summary(grant, context:) },
         stripe_cards: event.stripe_cards.order(created_at: :desc, id: :desc).each.lazy.filter_map { |card| visible_summary(card, context:) }.first(10),
         event_groups: (Event::Group.joins(:memberships).where(event_group_memberships: { event_id: event.id }).order(:id).map { |group| { id: group.id, name: group.name } } if context.authz.allowed_to?(:view_as_team?, event)),
@@ -517,7 +556,7 @@ module AdminMcp
 
     def user_detail(user, context:)
       grants = visible_records(user.card_grants.order(id: :desc), context:)
-      reports = visible_records(user.reimbursement_reports.order(id: :desc), context:)
+      reports = visible_records(user.reimbursement_reports.order(created_at: :desc, id: :desc), context:)
       staff_details = context.authz.allowed_to?(:admin_details?, user)
       invoice_details = context.authz.allowed_to?(:admin_details_invoices?, user)
       hidden = policy_markers(audit_history: staff_details, transfer_limit: staff_details, invoices: invoice_details)
@@ -533,7 +572,8 @@ module AdminMcp
         created_at: user.created_at, last_activity_at: user.last_seen_at,
         recent_activities: recent_user_activities(user, context:),
         card_grants_count: grants.size, reimbursement_reports_count: reports.size,
-        card_grant_links: record_links(grants, context:), reimbursement_report_links: record_links(reports, context:),
+        card_grant_links: record_links(grants, context:),
+        reimbursement_report_links: record_links(reports, context:) { |report| { name: report.name } },
         card_locking: { locked: user.cards_locked?, suppressed_until: user.card_locking_suppressed_until },
         _hidden_fields: hidden,
         audit_history: (version_history(user) if staff_details),
@@ -544,8 +584,44 @@ module AdminMcp
                       locked_by: (visible_summary(user.locked_by, context:) if user.locked?))
       end
       fields[:invoices] = user_invoices(user, context:) if invoice_details
+      fields.merge!(user_dashboard_sections(user, context:))
+      fields.merge!(user_settings_fields(user, context:))
       if context.authz.allowed_to?(:change_admin_settings?, user)
         fields.merge!(running_balance_enabled: user.running_balance_enabled?, phone_number_verification_bypassed: user.phone_number_verification_bypassed?)
+      end
+      fields
+    end
+
+    def user_dashboard_sections(user, context:)
+      fields = {}
+      if context.authz.allowed_to?(:admin_details_emburse_cards?, user)
+        cards = user.emburse_cards.order(created_at: :desc, id: :desc)
+        fields[:emburse_cards] = cards.each.lazy.select { |card| context.allowed_to_read?(card) }.first(10).map do |card|
+          { id: card.id, last4: card.last_four }
+        end
+      end
+      if context.authz.allowed_to?(:admin_details_payments?, user)
+        payments = user.payments_received.includes(:event).order(created_at: :desc, id: :desc)
+        fields[:payments_received] = payments.each.lazy.select { |payment| context.allowed_to_read?(payment) }.first(10).map do |payment|
+          { id: payment.id, purpose: payment.purpose, amount_cents: payment.amount_cents, status_label: payment.state_text }
+        end
+      end
+      fields
+    end
+
+    def user_settings_fields(user, context:)
+      fields = {}
+      if context.authz.allowed_to?(:edit_featurepreviews?, user)
+        fields[:feature_previews] = { sudo_mode_2015_07_21: Flipper.enabled?(:sudo_mode_2015_07_21) || Flipper.enabled?(:sudo_mode_2015_07_21, user) }
+      end
+      fields[:discord_linked] = user.has_discord_account? if context.authz.allowed_to?(:edit_integrations?, user)
+      fields[:comment_notifications] = user.comment_notifications if context.authz.allowed_to?(:edit_notifications?, user)
+      fields[:session_validity_preference] = user.session_validity_preference if context.authz.allowed_to?(:edit_security?, user)
+      if context.authz.allowed_to?(:edit_payout?, user)
+        methods = user.personal_legal_entity&.payout_methods&.unarchived
+        fields[:payout_methods] = methods&.includes(:details)&.order(:id)&.limit(10).to_a.map do |method|
+          { id: method.id, name: method.display_name }
+        end
       end
       fields
     end
@@ -721,7 +797,10 @@ module AdminMcp
     end
 
     def record_links(records, context:)
-      records.first(10).map { |record| { id: record.id, url: context.dashboard_url(Records.dashboard_path(record, context:)) } }
+      records.first(10).map do |record|
+        link = { id: record.id, url: context.dashboard_url(Records.dashboard_path(record, context:)) }
+        block_given? ? link.merge(yield(record)) : link
+      end
     end
 
     def balance_history(event, context:)

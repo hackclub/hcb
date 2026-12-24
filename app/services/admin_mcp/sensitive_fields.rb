@@ -26,6 +26,7 @@ module AdminMcp
         "sponsor_contact_email"   => :view_sponsor_details?, "sponsor_address" => :view_sponsor_details?,
         "payment_card_expiration" => :view_sponsor_details?, "manual_payment_evidence" => :view_sponsor_details?,
       },
+      "stripe_card"       => { "shipping_address" => :view_cardholder_address?, "tracking_number" => :view_cardholder_address? },
       "tax_form"          => { "tax_document" => :download? },
     }.freeze
 

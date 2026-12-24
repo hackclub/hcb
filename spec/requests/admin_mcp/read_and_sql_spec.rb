@@ -98,6 +98,75 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     result.fetch("structuredContent")
   end
 
+  it "reports dashboard event totals and hides staff-only fundraising and review data from readers" do
+    event = create(:event, :with_positive_balance, is_public: true)
+    args = { record_type: "event", id: event.id }
+    expect(run_tool("get_record", **args)).to include(
+      "total_raised_cents" => event.total_raised.to_i, "available_balance_cents" => event.balance_available_v2_cents,
+      "total_revenue_cents" => event.ledger.revenue_cents, "total_expenses_cents" => event.ledger.expenses_cents
+    )
+    connection.update!(pretend_is_not_admin: true)
+    detail = run_tool("get_record", **args)
+    expect(detail).to include("available_balance_cents" => event.balance_available_v2_cents)
+    expect(detail).not_to have_key("total_raised_cents")
+    expect(detail.dig("_hidden_fields", "total_raised_cents", "reason")).to eq("not_authorized")
+    expect(detail.dig("_hidden_fields", "contractors_pending_review_count", "reason")).to eq("not_authorized")
+  end
+
+  it "counts submitted contractor invoices only for a reviewer" do
+    event = create(:event, plan: Event::Plan::Internal.new)
+    position = create(:payroll_position, payee: create(:payee, event:))
+    Payroll::Invoice.insert_all!([{ payroll_position_id: position.id, name: "Pending review", amount_cents: 500, aasm_state: "submitted" }])
+    expect(run_tool("get_record", record_type: "event", id: event.id)).to include("contractors_pending_review_count" => 1)
+  end
+
+  it "shows card charge chart fields and hides shipping details" do
+    event = create(:event)
+    card = create(:stripe_card, event:, name: "Test card", stripe_shipping_address_line1: "10 Example Road")
+    charge = create(:card_charge, raw_pending_stripe_transaction: nil, stripe_card: card, merchant_network_id: "test_merchant", merchant_category: "eating_places_restaurants")
+    allow(YellowPages::Merchant).to receive(:lookup).with(network_id: "test_merchant").and_return(double(name: "Example Merchant"))
+    item = create(:ledger_item, linked_object: charge)
+    Ledger::Mapping.create!(ledger: event.ledger, ledger_item: item, on_primary_ledger: true)
+    expect(run_tool("get_record", record_type: "ledger_item", id: item.id)).to include("merchant_name" => "Example Merchant", "category" => "Food")
+    args = { record_type: "stripe_card", id: card.id }
+    detail = run_tool("get_record", **args)
+    expect(detail).to include("name" => "Test card")
+    expect(detail).not_to have_key("shipping_address")
+    expect(detail.dig("_hidden_fields", "shipping_address", "reason")).to eq("available_in_dashboard_only")
+
+    create(:organizer_position, event:, user:)
+    connection.update!(pretend_is_not_admin: true)
+    expect(run_tool("get_record", **args).dig("_hidden_fields", "shipping_address", "reason")).to eq("not_authorized")
+  end
+
+  it "returns dashboard user sections with only authorized, in-scope projections" do
+    target = create(:user)
+    event = create(:event)
+    create(:organizer_position, user: target, event:)
+    create(:organizer_position, user:, event:)
+    payout_method = create(:legal_entity_payout_method, legal_entity: target.personal_legal_entity, name: "Test payout")
+    payee = create(:payee, legal_entity: target.personal_legal_entity, event:)
+    payment = create(:payment, payee:)
+    report = create(:reimbursement_report, user: target, event:)
+    card = EmburseCard.create!(user: target, event:, full_name: target.name, last_four: "1234", expiration_month: 12,
+                               expiration_year: 2030, emburse_id: "01234567-89ab-cdef-0123-456789abcdef", address: "Example Road")
+    args = { record_type: "user", id: target.id }
+    expect(run_tool("get_record", **args)).to include(
+      "emburse_cards" => [{ "id" => card.id, "last4" => "1234" }],
+      "payments_received" => [{ "id" => payment.id, "purpose" => payment.purpose, "amount_cents" => payment.amount_cents, "status_label" => payment.state_text }],
+      "reimbursement_report_links" => [a_hash_including("id" => report.id, "name" => report.name)],
+      "feature_previews" => { "sudo_mode_2015_07_21" => false }, "discord_linked" => false,
+      "comment_notifications" => target.comment_notifications, "session_validity_preference" => target.session_validity_preference,
+      "payout_methods" => [{ "id" => payout_method.id, "name" => "Test payout" }]
+    )
+    connection.update!(scoped_records: { user_ids: [target.id] })
+    expect(run_tool("get_record", **args)).to include("emburse_cards" => [], "payments_received" => [], "reimbursement_report_links" => [])
+    connection.update!(scoped_records: {}, pretend_is_not_admin: true)
+    detail = run_tool("get_record", **args)
+    expect(detail.keys & %w[created_at audit_history transfer_limit emburse_cards payments_received payout_methods]).to be_empty
+    expect(detail.fetch("_hidden_fields")).to include(*%w[created_at audit_history transfer_limit])
+  end
+
   it "shows a staff user's invoice section without exposing invoices outside the connection scope" do
     target = create(:user)
     other = create(:user)

@@ -612,6 +612,13 @@ The independent suite's first report at `9dd63225a` recorded 119 PASS, 34 FAIL, 
 - R1-287 exercises browser sign-in options, not a user-record field. The one-time WebAuthn challenge belongs to the browser login session. R1-137, R1-237, and R1-238 are classified as dashboard-only in the supplied checklist and were not changed.
 - The focused live run recorded 4 PASS / 6 FAIL / 0 ERROR: A14-02 passed three consecutive times (EOF reads of 112, 16, and 115 ms after the disconnect response), and R1-269 passed for all three staff roles. R1-79, R1-168, R1-202, and R1-212 still failed in dashboard rendering before comparing MCP. R1-250 returned HTTP 429 with the stats endpoint disabled; R1-287 still expects a browser authentication route in MCP. The full merged suite was not rerun.
 
+### Iteration 13H — Dashboard read parity and live OAuth disconnect
+
+- Existing record details now include dashboard event balances and totals, contractor review counts, card charge merchant and category, and the editable Stripe card name. Shipping addresses and tracking numbers are explicitly dashboard-only for authorized users and hidden from other users.
+- User detail includes the scoped Emburse card and received payment rows, names on readable reimbursement report links, and policy-gated account preferences and payout method labels. Teammate-only profiles explicitly mark the private creation date, audit history, and transfer limit as hidden.
+- The unchanged targeted A14-02 runner reproduced the failure on the older local server. Its browser POST took 25.4673 seconds; the stream kept polling until the disconnect committed, and both requests finished in the same second. A14-02 stops after eight lines even if all eight were buffered before disconnect, so this failure does not prove a late EOF. A14-02 passed both targeted runs on the documented acceptance Rack server without changing the SSE controller.
+- The combined targeted run was 20 PASS / 1 FAIL / 0 ERROR. R1-207 returned HTTP 500 before comparing MCP detail: the dashboard team partial calls `created_at` on a missing organizer invitation. R1-133 is labeled dashboard-only and was not changed.
+
 ## How to Run & Test
 
 From the repository root with the usual HCB local services and dependencies running:
