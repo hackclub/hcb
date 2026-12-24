@@ -1,38 +1,4 @@
-@font-face {
-  font-family: 'Phantom Sans';
-  src: url('/hcb-home/PhantomSans0.8-Regular.ttf') format('truetype');
-  font-weight: 400;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Phantom Sans';
-  src: url('/hcb-home/PhantomSans0.8-Medium.ttf') format('truetype');
-  font-weight: 500;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Phantom Sans';
-  src: url('/hcb-home/PhantomSans0.8-Semibold.ttf') format('truetype');
-  font-weight: 600;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Phantom Sans';
-  src: url('/hcb-home/PhantomSans0.8-Bold.ttf') format('truetype');
-  font-weight: 700;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Zarathustra';
-  src: url('/hcb-home/zarathustra-kerned.ttf') format('truetype');
-  font-weight: 400;
-  font-display: swap;
-}
-
+/* Use the same system UI stack as the HCB product. */
 /* Honor the visitor's preference before the theme script runs. */
 html[data-theme='system'] {
   color-scheme: light dark;
@@ -48,8 +14,9 @@ html[data-theme='dark'] {
 
 body.marketing {
   --hcb-nav-height: 56px;
-  --font-phantom: 'Phantom Sans', sans-serif;
-  --display-face: 'Zarathustra', var(--font-phantom);
+  --font-product:
+    system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    'Fira Sans', Oxygen, Ubuntu, 'Helvetica Neue', sans-serif;
   --foreground: light-dark(#17171d, #fff6eb);
   --background: light-dark(#fff, #17171d);
   --surface: light-dark(#f9fafc, #1f1f27);
@@ -72,16 +39,16 @@ body.marketing {
   /* Keep white lettering legible over the warm corners of the site gradient. */
   --hcb-sky: linear-gradient(#27064224, #27064270), var(--fiscal-gradient);
   --hcb-band: linear-gradient(#27064258, #27064294), var(--fiscal-gradient);
-  font-family: var(--font-phantom);
+  font-family: var(--font-product);
   display: block;
   background: var(--hcb-paper);
   color: var(--hcb-ink);
   overflow-x: clip;
 }
 
-/* Shared display face and actions for fiscal sponsorship and its guides. */
+/* Shared typography and actions for fiscal sponsorship and its guides. */
 .ais-hero h1 {
-  font-family: var(--display-face);
+  font-family: var(--font-product);
   font-weight: 400;
   line-height: 1.1;
   letter-spacing: normal;
@@ -99,7 +66,7 @@ body.marketing {
   border-radius: 9999px;
   background: linear-gradient(180deg, #4fc3ff, #2f8df6);
   color: #10182d !important;
-  font: 800 17px/1 var(--font-phantom);
+  font: 800 17px/1 var(--font-product);
   box-shadow: 0 8px 18px rgba(37, 99, 235, 0.24);
   white-space: nowrap;
   transition: filter 0.2s;

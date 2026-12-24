@@ -8,7 +8,7 @@
 }
 #hcb-home .hcb-title,
 #hcb-home .hcb-heading h1 {
-  font: 400 clamp(32px, 4vw, 48px)/1.1 var(--display-face);
+  font: 400 clamp(32px, 4vw, 48px)/1.1 var(--font-product);
   letter-spacing: normal;
   text-wrap: balance;
 }
@@ -173,7 +173,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font: 600 17px/1.25 var(--font-phantom);
+  font: 600 17px/1.25 var(--font-product);
   padding: 11px 24px;
   min-height: 46px;
   border-radius: 9999px;
