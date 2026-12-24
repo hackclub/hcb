@@ -5,9 +5,24 @@ require "rails_helper"
 RSpec.describe Tax::FormsController do
   include SessionSupport
 
-  describe "create" do
-    def authorized_legal_entity
+  describe "download" do
+    it "is unavailable, without contacting TaxBandits" do
       user = create(:user)
+      create_session(user, verified: true)
+      form = create(:tax_form, :completed, legal_entity: user.personal_legal_entity)
+      expect(TaxbanditsService).not_to receive(:get_submission)
+
+      get :download, params: { id: form.hashid }
+
+      expect(response).to redirect_to(legal_entity_path(form.legal_entity))
+      expect(flash[:error]).to include("temporarily unavailable")
+    end
+  end
+
+  describe "create" do
+    def authorized_legal_entity(sudo_mode: false)
+      user = create(:user)
+      Flipper.enable(:sudo_mode_2015_07_21, user) if sudo_mode
       create_session(user, verified: true)
       user.personal_legal_entity
     end
@@ -34,6 +49,30 @@ RSpec.describe Tax::FormsController do
       }.to change { legal_entity.tax_forms.count }.by(1)
 
       expect(response).to redirect_to(tax_form_path(legal_entity.tax_forms.last))
+    end
+
+    it "requires sudo mode to start a tax form" do
+      legal_entity = authorized_legal_entity(sudo_mode: true)
+      payee = create(:payee, legal_entity:)
+      create(:payroll_position, payee:, aasm_state: "onboarding")
+
+      travel(3.hours)
+
+      expect {
+        post :create, params: { legal_entity_id: legal_entity.hashid }
+      }.not_to(change { legal_entity.tax_forms.count })
+
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    it "doesn't ask for sudo mode when no tax form would be started" do
+      legal_entity = authorized_legal_entity(sudo_mode: true)
+
+      travel(3.hours)
+
+      post :create, params: { legal_entity_id: legal_entity.hashid }
+
+      expect(response).to redirect_to(legal_entity_path(legal_entity))
     end
 
     it "starts a tax form for a contractor mid-onboarding, even with no qualifying payment" do

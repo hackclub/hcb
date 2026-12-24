@@ -32,7 +32,7 @@ RSpec.describe DisbursementsController do
         )
       end.to change(Disbursement, :count).by(1)
 
-      expect(flash[:success]).to eq("Transfer successfully requested.")
+      expect(flash[:success]).to eq("Transfer requested.")
       expect(response).to redirect_to(event_transfers_path(source_event))
 
       disbursement = Disbursement.last
@@ -167,7 +167,7 @@ RSpec.describe DisbursementsController do
         )
       end.to change(Disbursement, :count).by(1)
 
-      expect(flash[:success]).to eq("Transfer successfully requested.")
+      expect(flash[:success]).to eq("Transfer requested.")
       expect(response).to redirect_to(disbursements_admin_index_path)
 
       disbursement = Disbursement.last

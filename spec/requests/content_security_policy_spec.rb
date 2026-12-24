@@ -68,7 +68,7 @@ RSpec.describe "Content Security Policy", type: :request do
 
     expect(sources_for("script-src")).to include(
       "https://js.stripe.com", "https://cdn.plaid.com", "https://challenges.cloudflare.com",
-      "https://edge.fullstory.com", "https://beacon-v2.helpscout.net"
+      "https://edge.fullstory.com"
     )
     expect(sources_for("connect-src")).to include(
       "https://api.stripe.com", "https://*.fullstory.com", "https://docuseal.co"
