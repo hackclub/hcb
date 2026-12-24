@@ -118,8 +118,16 @@
       <% end %>
 
       <% if allowed_to?(:approve?, @invoice) && @invoice.submitted? %>
+        <%# Outside the approve form, which it joins through the form attribute, so Reject doesn't need a category %>
+        <div class="mt-4">
+          <%= label_tag :payroll_invoice_transaction_category_slug, "Category" %>
+          <span class="muted block mb-1">The payment's transaction gets this category.</span>
+          <%= select_tag "payroll_invoice[transaction_category_slug]",
+                         options_for_select(TransactionCategory::Definition.payment_selectable.values.map { |definition| [definition.label, definition.slug] }),
+                         include_blank: "Choose a category", required: true, form: "approve_payroll_invoice", class: "!max-w-full w-full" %>
+        </div>
         <div class="flex gap-2 mt-4">
-          <%= button_to "Approve", approve_payroll_invoice_path(@invoice), class: "btn bg-success w-full", form_class: "flex-1", data: { turbo_confirm: "Approve and pay #{render_money @invoice.amount_cents} to #{@position.payee.display_name}?" } %>
+          <%= button_to "Approve", approve_payroll_invoice_path(@invoice), class: "btn bg-success w-full", form_class: "flex-1", form: { id: "approve_payroll_invoice" }, data: { turbo_confirm: "Approve and pay #{render_money @invoice.amount_cents} to #{@position.payee.display_name}?" } %>
           <%= button_to "Reject", reject_payroll_invoice_path(@invoice), class: "btn bg-muted w-full", form_class: "flex-1", data: { turbo_confirm: "Reject this invoice?" } %>
         </div>
       <% end %>

@@ -24,6 +24,7 @@ RSpec.describe Payroll::InvoicesController do
         amount: "50.00",
         start_date: position.start_date.iso8601,
         end_date: (position.start_date + 6.days).iso8601,
+        transaction_category_slug: "professional-fees-contractors",
         file: [fixture_file_upload("receipt.png", "image/png")]
       }.merge(overrides)
     }
@@ -48,7 +49,18 @@ RSpec.describe Payroll::InvoicesController do
         expect(invoice).to be_approved
         expect(invoice.reviewed_by).to eq(organizer)
         expect(invoice.payment.amount_cents).to eq(50_00)
+        expect(invoice.payment.transaction_category_slug).to eq("professional-fees-contractors")
         expect(invoice.payment.receipts.count).to eq(1)
+      end
+
+      it "requires a category the payment can have" do
+        stub_balance(100_00)
+
+        ["", "internal-transfer"].each do |transaction_category_slug|
+          expect { post :create, params: invoice_params(transaction_category_slug:) }.not_to change(Payroll::Invoice, :count)
+          expect(response).to have_http_status(:unprocessable_content)
+          expect(flash.now[:error]).to eq("Choose a category for this payment.")
+        end
       end
 
       it "creates nothing when the balance won't cover it" do
@@ -176,7 +188,7 @@ RSpec.describe Payroll::InvoicesController do
 
       it "shows who approved it and its payment" do
         stub_balance(100_000_00)
-        invoice.approve(reviewed_by: organizer)
+        invoice.approve(reviewed_by: organizer, transaction_category_slug: "professional-fees-contractors")
 
         get :show, params: { id: invoice.hashid }
 
@@ -292,8 +304,8 @@ RSpec.describe Payroll::InvoicesController do
   describe "POST #approve" do
     let(:invoice) { position.invoices.create!(name: "Engineering hours", amount_cents: 50_00, currency: position.currency, start_date: position.start_date, end_date: position.start_date) }
 
-    def approve!
-      post :approve, params: { id: invoice.hashid }
+    def approve!(transaction_category_slug: "professional-fees-contractors")
+      post :approve, params: { id: invoice.hashid, payroll_invoice: { transaction_category_slug: } }
     end
 
     context "as an organizer" do
@@ -301,6 +313,26 @@ RSpec.describe Payroll::InvoicesController do
 
       it "doesn't look invoices up by numeric id" do
         expect { post :approve, params: { id: invoice.id } }.to raise_error(ActiveRecord::RecordNotFound)
+      end
+
+      it "pays the invoice with the category the organizer picked" do
+        stub_balance(100_00)
+
+        approve!(transaction_category_slug: "software-subscriptions")
+
+        expect(invoice.reload).to be_approved
+        expect(invoice.payment.transaction_category_slug).to eq("software-subscriptions")
+      end
+
+      it "leaves the invoice reviewable without a category the payment can have" do
+        stub_balance(100_00)
+
+        ["", "internal-transfer"].each do |transaction_category_slug|
+          expect { approve!(transaction_category_slug:) }.not_to change(Payment, :count)
+          expect(invoice.reload).to be_submitted
+          expect(flash[:error]).to eq("Choose a category for this payment.")
+          expect(response).to redirect_to(payroll_invoice_path(invoice))
+        end
       end
 
       it "pays an invoice only once when approved twice" do
@@ -398,7 +430,7 @@ RSpec.describe Payroll::InvoicesController do
 
       it "can't cancel an invoice that was already approved" do
         stub_balance(100_00)
-        invoice.approve(reviewed_by: organizer)
+        invoice.approve(reviewed_by: organizer, transaction_category_slug: "professional-fees-contractors")
 
         post :cancel, params: { id: invoice.hashid }
 
@@ -428,7 +460,7 @@ RSpec.describe Payroll::InvoicesController do
         stub_balance(100_00)
         invoice.cancel
 
-        expect { post :approve, params: { id: invoice.hashid } }.not_to change(Payment, :count)
+        expect { post :approve, params: { id: invoice.hashid, payroll_invoice: { transaction_category_slug: "professional-fees-contractors" } } }.not_to change(Payment, :count)
         expect(flash[:error]).to eq("This invoice was canceled by the contractor.")
 
         post :reject, params: { id: invoice.hashid }

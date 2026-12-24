@@ -26,6 +26,7 @@
 #  scheduled_arrival_date    :datetime
 #  scheduled_on              :date
 #  send_email_notification   :boolean          default(FALSE)
+#  transaction_category_slug :string
 #  created_at                :datetime         not null
 #  updated_at                :datetime         not null
 #  column_id                 :text
@@ -141,6 +142,8 @@ class AchTransfer < ApplicationRecord
   validates :payment_for, length: { maximum: PAYMENT_FOR_MAX_LENGTH }, if: :payment_for_changed?
   validates :company_entry_description, length: { maximum: 10 }, allow_blank: true
   validates :company_name, length: { maximum: 16 }, allow_blank: true
+  normalizes :transaction_category_slug, with: ->(slug) { slug.presence }
+  validates :transaction_category_slug, inclusion: { in: TransactionCategory::Definition.payment_selectable.keys }, allow_nil: true
   # validates :invoiced_at, presence: true, on: :create
   validates(
     :invoiced_at,
@@ -244,12 +247,16 @@ class AchTransfer < ApplicationRecord
 
   after_create unless: -> { scheduled_on.present? } do
     create_raw_pending_outgoing_ach_transaction!(amount_cents: -amount, date_posted: scheduled_on || created_at)
-    raw_pending_outgoing_ach_transaction.create_canonical_pending_transaction!(
+    cpt = raw_pending_outgoing_ach_transaction.create_canonical_pending_transaction!(
       event:,
       amount_cents: -amount,
       memo: raw_pending_outgoing_ach_transaction.memo,
       date: raw_pending_outgoing_ach_transaction.date_posted,
     )
+
+    if transaction_category_slug
+      TransactionCategoryService.new(model: cpt).set!(slug: transaction_category_slug, assignment_strategy: "manual")
+    end
   end
 
   # A scheduled transfer has no pending transaction until the day it's sent

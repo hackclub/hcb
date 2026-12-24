@@ -334,4 +334,44 @@ RSpec.describe WiseTransfer do
       expect(transfer.errors[:ledger]).to include("must exist")
     end
   end
+
+  describe "transaction category" do
+    let(:event) { create(:event, :with_positive_balance) }
+
+    def create_transfer(**attrs)
+      WiseTransfer.create!(
+        event:,
+        user: create(:user),
+        amount_cents: 100_00,
+        currency: "GBP",
+        recipient_country: "GB",
+        recipient_name: "Recipient",
+        recipient_email: "recipient@example.com",
+        payment_for: "Speaker fee",
+        recipient_birthday: "01/15/1990",
+        # Set so the after_create hook skips generate_quote!, which would
+        # otherwise reach for a live exchange rate.
+        quoted_usd_amount_cents: 130_00,
+        usd_amount_cents: 130_00,
+        **attrs
+      )
+    end
+
+    it "gives its pending transaction the chosen category" do
+      transfer = create_transfer(transaction_category_slug: "venue")
+
+      expect(transfer.canonical_pending_transaction.category_mapping).to have_attributes(assignment_strategy: "manual", category: have_attributes(slug: "venue"))
+    end
+
+    it "leaves its pending transaction uncategorized when none was chosen" do
+      transfer = create_transfer(transaction_category_slug: "")
+
+      expect(transfer.transaction_category_slug).to be_nil
+      expect(transfer.canonical_pending_transaction.category_mapping).to be_nil
+    end
+
+    it "only takes a category an organizer can pick" do
+      expect { create_transfer(transaction_category_slug: "internal-transfer") }.to raise_error(ActiveRecord::RecordInvalid, /Transaction category slug/)
+    end
+  end
 end

@@ -4,35 +4,36 @@
 #
 # Table name: increase_checks
 #
-#  id                      :bigint           not null, primary key
-#  aasm_state              :string           not null
-#  address_city            :string
-#  address_line1           :string
-#  address_line2           :string
-#  address_state           :string
-#  address_zip             :string
-#  amount                  :integer
-#  approved_at             :datetime
-#  check_number            :string
-#  column_delivery_status  :string
-#  column_object           :jsonb
-#  column_status           :string
-#  increase_object         :jsonb
-#  increase_status         :string
-#  memo                    :string
-#  payment_for             :string
-#  recipient_company       :string
-#  recipient_email         :string
-#  recipient_name          :string
-#  send_email_notification :boolean          default(FALSE)
-#  created_at              :datetime         not null
-#  updated_at              :datetime         not null
-#  column_id               :string
-#  event_id                :bigint           not null
-#  increase_id             :string
-#  ledger_id               :bigint           not null
-#  payment_recipient_id    :bigint
-#  user_id                 :bigint
+#  id                        :bigint           not null, primary key
+#  aasm_state                :string           not null
+#  address_city              :string
+#  address_line1             :string
+#  address_line2             :string
+#  address_state             :string
+#  address_zip               :string
+#  amount                    :integer
+#  approved_at               :datetime
+#  check_number              :string
+#  column_delivery_status    :string
+#  column_object             :jsonb
+#  column_status             :string
+#  increase_object           :jsonb
+#  increase_status           :string
+#  memo                      :string
+#  payment_for               :string
+#  recipient_company         :string
+#  recipient_email           :string
+#  recipient_name            :string
+#  send_email_notification   :boolean          default(FALSE)
+#  transaction_category_slug :string
+#  created_at                :datetime         not null
+#  updated_at                :datetime         not null
+#  column_id                 :string
+#  event_id                  :bigint           not null
+#  increase_id               :string
+#  ledger_id                 :bigint           not null
+#  payment_recipient_id      :bigint
+#  user_id                   :bigint
 #
 # Indexes
 #
@@ -149,7 +150,11 @@ class IncreaseCheck < ApplicationRecord
   has_one :payment, through: :payment_attempt
 
   after_create do
-    create_canonical_pending_transaction!(event:, amount_cents: -amount, memo: "OUTGOING CHECK", date: created_at)
+    cpt = create_canonical_pending_transaction!(event:, amount_cents: -amount, memo: "OUTGOING CHECK", date: created_at)
+
+    if transaction_category_slug
+      TransactionCategoryService.new(model: cpt).set!(slug: transaction_category_slug, assignment_strategy: "manual")
+    end
   end
 
   after_update if: -> { column_status_previously_changed?(to: "stopped") } do
@@ -216,6 +221,8 @@ class IncreaseCheck < ApplicationRecord
   validates :recipient_name, length: { in: 1..250 }
   validates :recipient_company, length: { maximum: 40 } # Column's limit for `payee_company`
   normalizes :recipient_company, with: ->(recipient_company) { recipient_company.strip.presence }
+  normalizes :transaction_category_slug, with: ->(slug) { slug.presence }
+  validates :transaction_category_slug, inclusion: { in: TransactionCategory::Definition.payment_selectable.keys }, allow_nil: true
   validates_presence_of :memo, :payment_for, :recipient_name, :address_line1, :address_city, :address_zip
   validates_presence_of :address_state, message: "Please select a state!"
   validates :address_state, inclusion: { in: US_STATES.values, message: "This isn't a valid US state!", allow_blank: true }

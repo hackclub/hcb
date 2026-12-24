@@ -137,4 +137,32 @@ RSpec.describe Wire, type: :model do
       expect(batch.values).to include(105_00, 77_00, 600_00)
     end
   end
+
+  describe "transaction category" do
+    let(:event) { create(:event, :with_positive_balance) }
+
+    def create_transfer(**attrs)
+      # A wire looks up its bank's country from the BIC on Column.
+      stub_request(:get, /api\.column\.com\/institutions\//)
+        .to_return(status: 200, body: '{"country_code": "DE"}', headers: { "Content-Type" => "application/json" })
+      create(:wire, event:, **attrs)
+    end
+
+    it "gives its pending transaction the chosen category" do
+      transfer = create_transfer(transaction_category_slug: "venue")
+
+      expect(transfer.canonical_pending_transaction.category_mapping).to have_attributes(assignment_strategy: "manual", category: have_attributes(slug: "venue"))
+    end
+
+    it "leaves its pending transaction uncategorized when none was chosen" do
+      transfer = create_transfer(transaction_category_slug: "")
+
+      expect(transfer.transaction_category_slug).to be_nil
+      expect(transfer.canonical_pending_transaction.category_mapping).to be_nil
+    end
+
+    it "only takes a category an organizer can pick" do
+      expect { create_transfer(transaction_category_slug: "internal-transfer") }.to raise_error(ActiveRecord::RecordInvalid, /Transaction category slug/)
+    end
+  end
 end

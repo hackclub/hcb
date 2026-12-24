@@ -62,7 +62,7 @@ class LegalEntity
       end
 
       # See LegalEntity::PayoutMethod for the shared `create_transfer` contract.
-      def create_transfer(event, amount:, payment_for:, recipient_name:, recipient_email:, user:, currency: "USD", bank_name: nil, **)
+      def create_transfer(event, amount:, payment_for:, recipient_name:, recipient_email:, user:, currency: "USD", bank_name: nil, transaction_category_slug: nil, **)
         usd_amount_cents = MoneyService.convert_to_usd_wise(amount, currency)
         local_amount_cents = MoneyService.convert_from_usd_wise(usd_amount_cents, self.currency)
 
@@ -81,7 +81,8 @@ class LegalEntity
           recipient_name:,
           recipient_email:,
           user:,
-          bank_name:
+          bank_name:,
+          transaction_category_slug:
         )
       end
 

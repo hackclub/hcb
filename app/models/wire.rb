@@ -26,6 +26,7 @@
 #  recipient_name            :string           not null
 #  return_reason             :text
 #  send_email_notification   :boolean          default(FALSE)
+#  transaction_category_slug :string
 #  uetr                      :string
 #  created_at                :datetime         not null
 #  updated_at                :datetime         not null
@@ -105,17 +106,23 @@ class Wire < ApplicationRecord
   tracked owner: proc { |controller, record| record.user || controller&.current_user }, event_id: proc { |controller, record| record.event.id }, only: [:create]
 
   after_create do
-    create_canonical_pending_transaction!(
+    cpt = create_canonical_pending_transaction!(
       event:,
       amount_cents: -1 * usd_amount_cents,
       memo: "Wire to #{recipient_name}".strip,
       date: created_at
     )
+
+    if transaction_category_slug
+      TransactionCategoryService.new(model: cpt).set!(slug: transaction_category_slug, assignment_strategy: "manual")
+    end
   end
 
   validates_presence_of :memo, :payment_for, :recipient_name, :recipient_email
   validates_email_format_of :recipient_email, if: :recipient_email_changed?
   normalizes :recipient_email, with: ->(recipient_email) { recipient_email.strip.downcase }
+  normalizes :transaction_category_slug, with: ->(slug) { slug.presence }
+  validates :transaction_category_slug, inclusion: { in: TransactionCategory::Definition.payment_selectable.keys }, allow_nil: true
 
   validate on: :create do
     if !user.admin? && usd_amount_cents < Event.find(event.id).minimum_wire_amount_cents

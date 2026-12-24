@@ -166,7 +166,8 @@ describe AchTransfersController do
         amount_money: "100",
         payment_for: "Snacks",
         send_email_notification: false,
-        invoiced_at: "2025-01-01"
+        invoiced_at: "2025-01-01",
+        transaction_category_slug: "food-fun"
       }
     end
 
@@ -199,6 +200,8 @@ describe AchTransfersController do
       expect(ach_transfer.payment_for).to eq("Snacks")
       expect(ach_transfer.send_email_notification).to eq(false)
       expect(ach_transfer.invoiced_at).to eq(Date.new(2025, 1, 1))
+      expect(ach_transfer.transaction_category_slug).to eq("food-fun")
+      expect(ach_transfer.canonical_pending_transaction.category.slug).to eq("food-fun")
     end
 
     it "re-renders the form when payment_for is too long" do

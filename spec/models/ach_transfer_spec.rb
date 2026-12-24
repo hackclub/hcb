@@ -281,6 +281,14 @@ RSpec.describe AchTransfer, type: :model do
       expect(item.primary_ledger).to eq(event.ledger)
     end
 
+    it "gives the pending transaction the chosen category once it's sent" do
+      scheduled_transfer.update!(transaction_category_slug: "venue")
+
+      cpt = import_pending_transaction(scheduled_transfer)
+
+      expect(cpt.category_mapping).to have_attributes(assignment_strategy: "manual", category: have_attributes(slug: "venue"))
+    end
+
     it "reuse the intended item when the pending transaction is imported after sending" do
       item = scheduled_transfer.ledger_item
 
@@ -340,6 +348,29 @@ RSpec.describe AchTransfer, type: :model do
 
       expect(transfer).not_to be_valid
       expect(transfer.errors[:ledger]).to include("must exist")
+    end
+  end
+
+  describe "transaction category" do
+    def create_transfer(**attrs)
+      create(:ach_transfer, event:, **attrs)
+    end
+
+    it "gives its pending transaction the chosen category" do
+      transfer = create_transfer(transaction_category_slug: "venue")
+
+      expect(transfer.canonical_pending_transaction.category_mapping).to have_attributes(assignment_strategy: "manual", category: have_attributes(slug: "venue"))
+    end
+
+    it "leaves its pending transaction uncategorized when none was chosen" do
+      transfer = create_transfer(transaction_category_slug: "")
+
+      expect(transfer.transaction_category_slug).to be_nil
+      expect(transfer.canonical_pending_transaction.category_mapping).to be_nil
+    end
+
+    it "only takes a category an organizer can pick" do
+      expect { create_transfer(transaction_category_slug: "internal-transfer") }.to raise_error(ActiveRecord::RecordInvalid, /Transaction category slug/)
     end
   end
 end

@@ -33,6 +33,7 @@ class WiseTransferPolicy < ApplicationPolicy
              :address_state,
              :wise_id,
              :wise_recipient_id,
+             :transaction_category_slug,
              { file: [] }] + WiseTransfer.recipient_information_accessors
     attrs << :usd_amount if staff?(:write)
 

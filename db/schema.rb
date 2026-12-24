@@ -49,6 +49,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045601) do
     t.datetime "scheduled_arrival_date", precision: nil
     t.date "scheduled_on"
     t.boolean "send_email_notification", default: false
+    t.string "transaction_category_slug"
     t.datetime "updated_at", precision: nil, null: false
     t.index ["account_number_bidx"], name: "index_ach_transfers_on_account_number_bidx"
     t.index ["column_id"], name: "index_ach_transfers_on_column_id", unique: true
@@ -1545,6 +1546,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045601) do
     t.string "recipient_email"
     t.string "recipient_name"
     t.boolean "send_email_notification", default: false
+    t.string "transaction_category_slug"
     t.datetime "updated_at", null: false
     t.bigint "user_id"
     t.index "(((increase_object -> 'deposit'::text) ->> 'transaction_id'::text))", name: "index_increase_checks_on_transaction_id"
@@ -2148,6 +2150,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045601) do
     t.boolean "requires_tax_form", default: true, null: false
     t.datetime "sent_at"
     t.datetime "successful_at"
+    t.string "transaction_category_slug"
     t.datetime "under_review_at"
     t.datetime "updated_at", null: false
     t.index ["creator_id"], name: "index_payments_on_creator_id"
@@ -3187,6 +3190,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045601) do
     t.string "recipient_name", null: false
     t.text "return_reason"
     t.boolean "send_email_notification", default: false
+    t.string "transaction_category_slug"
     t.string "uetr"
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
@@ -3221,6 +3225,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045601) do
     t.text "recipient_phone_number"
     t.text "return_reason"
     t.datetime "sent_at"
+    t.string "transaction_category_slug"
     t.datetime "updated_at", null: false
     t.integer "usd_amount_cents"
     t.bigint "user_id", null: false

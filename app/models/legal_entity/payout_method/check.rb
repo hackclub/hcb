@@ -73,7 +73,7 @@ class LegalEntity
       end
 
       # See LegalEntity::PayoutMethod for the shared `create_transfer` contract.
-      def create_transfer(event, amount:, payment_for:, recipient_name:, recipient_email:, user:, memo:, send_email_notification: false, **)
+      def create_transfer(event, amount:, payment_for:, recipient_name:, recipient_email:, user:, memo:, send_email_notification: false, transaction_category_slug: nil, **)
         event.increase_checks.build(
           address_line1:,
           address_line2:,
@@ -87,6 +87,7 @@ class LegalEntity
           recipient_email:,
           user:,
           send_email_notification:,
+          transaction_category_slug:,
         )
       end
 

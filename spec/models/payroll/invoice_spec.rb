@@ -60,18 +60,26 @@ RSpec.describe Payroll::Invoice, type: :model do
       expect {
         ActiveRecord::Base.transaction do
           invoice.save!
-          invoice.approve(reviewed_by: approver)
+          invoice.approve(reviewed_by: approver, transaction_category_slug: "professional-fees-contractors")
         end
       }.to have_enqueued_mail(Payroll::InvoiceMailer, :submitted).exactly(0).times
     end
   end
 
   describe "#approve" do
+    it "pays the invoice with the category the approver picked" do
+      stub_balance(100_00)
+      invoice = build_invoice.tap(&:save!)
+
+      expect(invoice.approve(reviewed_by: approver, transaction_category_slug: "software-subscriptions")).to eq(true)
+      expect(invoice.payment.transaction_category_slug).to eq("software-subscriptions")
+    end
+
     it "refuses to pay an invoice the event can't cover, leaving it reviewable" do
       stub_balance(999)
       invoice = build_invoice.tap(&:save!)
 
-      expect(invoice.approve(reviewed_by: approver)).to eq(false)
+      expect(invoice.approve(reviewed_by: approver, transaction_category_slug: "professional-fees-contractors")).to eq(false)
       expect(invoice.reload).to be_submitted
       expect(invoice.payment).to be_nil
     end
@@ -81,8 +89,8 @@ RSpec.describe Payroll::Invoice, type: :model do
       invoice = build_invoice.tap(&:save!)
       stale_copy = Payroll::Invoice.find(invoice.id)
 
-      expect(invoice.approve(reviewed_by: approver)).to eq(true)
-      expect { expect(stale_copy.approve(reviewed_by: approver)).to eq(false) }.not_to change(Payment, :count)
+      expect(invoice.approve(reviewed_by: approver, transaction_category_slug: "professional-fees-contractors")).to eq(true)
+      expect { expect(stale_copy.approve(reviewed_by: approver, transaction_category_slug: "professional-fees-contractors")).to eq(false) }.not_to change(Payment, :count)
     end
 
     # Invoices from before dates existed, or whose contract was later shortened, must stay reviewable.
@@ -93,8 +101,8 @@ RSpec.describe Payroll::Invoice, type: :model do
       shortened = build_invoice(end_date: position.end_date).tap(&:save!)
       position.update_columns(end_date: position.start_date + 1.day)
 
-      expect(legacy.approve(reviewed_by: approver)).to eq(true)
-      expect(Payroll::Invoice.find(shortened.id).approve(reviewed_by: approver)).to eq(true)
+      expect(legacy.approve(reviewed_by: approver, transaction_category_slug: "professional-fees-contractors")).to eq(true)
+      expect(Payroll::Invoice.find(shortened.id).approve(reviewed_by: approver, transaction_category_slug: "professional-fees-contractors")).to eq(true)
     end
   end
 
@@ -111,7 +119,7 @@ RSpec.describe Payroll::Invoice, type: :model do
       stub_balance(100_00)
       invoice = build_invoice.tap(&:save!)
       stale_copy = Payroll::Invoice.find(invoice.id)
-      invoice.approve(reviewed_by: approver)
+      invoice.approve(reviewed_by: approver, transaction_category_slug: "professional-fees-contractors")
 
       expect(stale_copy.cancel).to eq(false)
       expect(invoice.reload).to be_approved
@@ -123,7 +131,7 @@ RSpec.describe Payroll::Invoice, type: :model do
       stale_copy = Payroll::Invoice.find(invoice.id)
       invoice.cancel
 
-      expect { expect(stale_copy.approve(reviewed_by: approver)).to eq(false) }.not_to change(Payment, :count)
+      expect { expect(stale_copy.approve(reviewed_by: approver, transaction_category_slug: "professional-fees-contractors")).to eq(false) }.not_to change(Payment, :count)
       expect(Payroll::Invoice.find(invoice.id).reject(reviewed_by: approver)).to eq(false)
       expect(invoice.reload).to be_canceled
       expect(invoice.reviewed_by).to be_nil
