@@ -1195,8 +1195,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045530) do
     t.text "donation_thank_you_message"
     t.boolean "donation_tiers_enabled", default: false, null: false
     t.string "emburse_department_id"
-    t.boolean "fee_waiver_applied", default: false, null: false
-    t.boolean "fee_waiver_eligible", default: false, null: false
     t.boolean "financially_frozen", default: false, null: false
     t.datetime "hidden_at", precision: nil
     t.boolean "holiday_features", default: true, null: false
