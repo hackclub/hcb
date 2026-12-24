@@ -505,6 +505,7 @@ export function sanitizeReplayAssetUrl(rawUrl) {
   if (typeof rawUrl !== 'string' || !rawUrl) return rawUrl
 
   const trimmed = rawUrl.trim()
+  if (trimmed.includes('\\')) return '[redacted]'
   if (/^#[a-zA-Z0-9_-]+$/.test(trimmed)) return trimmed
   if (/^(mailto|tel|data|javascript|blob):/i.test(trimmed)) return '[redacted]'
 
@@ -700,23 +701,71 @@ export function sanitizeEvent(event) {
 function sanitizeStyleAttribute(value) {
   if (!/url\s*\(/i.test(value)) return value
 
-  const sanitized = value.replace(
-    /url\(\s*(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|([^)'"]+))\s*\)/gi,
-    (_, doubleQuoted, singleQuoted, unquoted) => {
-      const rawUrl = doubleQuoted ?? singleQuoted ?? unquoted ?? ''
-      return `url("${sanitizeReplayAssetUrl(rawUrl)}")`
+  let out = ''
+  let i = 0
+  const len = value.length
+  const urlStart = /url\s*\(/gi
+
+  while (i < len) {
+    urlStart.lastIndex = i
+    const match = urlStart.exec(value)
+    if (!match) {
+      out += value.slice(i)
+      break
     }
-  )
 
-  // Fail closed: if any unparseable url( remains, drop the style attribute.
-  const remainder = sanitized.replace(/url\("([^"]*)"\)/gi, (_, url) =>
-    url === '[redacted]' || sanitizeReplayAssetUrl(url) === url
-      ? ''
-      : 'UNSAFE_URL('
-  )
-  if (/url\s*\(/i.test(remainder)) return ''
+    out += value.slice(i, match.index)
+    let j = match.index + match[0].length
+    while (j < len && /\s/.test(value[j])) j += 1
 
-  return sanitized
+    let rawUrl = ''
+    if (j < len && (value[j] === '"' || value[j] === "'")) {
+      const quote = value[j]
+      j += 1
+      const start = j
+      let closed = false
+      while (j < len) {
+        if (value[j] === '\\' && j + 1 < len) {
+          j += 2
+          continue
+        }
+        if (value[j] === quote) {
+          rawUrl = value.slice(start, j)
+          j += 1
+          closed = true
+          break
+        }
+        j += 1
+      }
+      if (!closed) return ''
+      while (j < len && /\s/.test(value[j])) j += 1
+      if (j >= len || value[j] !== ')') return ''
+      j += 1
+    } else {
+      const start = j
+      let closed = false
+      while (j < len) {
+        if (value[j] === '\\' && j + 1 < len) {
+          j += 2
+          continue
+        }
+        if (value[j] === '(') return ''
+        if (value[j] === ')') {
+          rawUrl = value.slice(start, j).trim()
+          j += 1
+          closed = true
+          break
+        }
+        j += 1
+      }
+      if (!closed) return ''
+    }
+
+    out += `url("${sanitizeReplayAssetUrl(rawUrl)}")`
+    i = j
+  }
+
+  return out
 }
 
 export function maskReplayAttribute(name, value, element) {
@@ -1007,14 +1056,14 @@ function handleTurboFetchResponse(event) {
   const fetchResponse = event.detail?.fetchResponse
   if (!fetchResponse) return
 
+  const isPrefetchResponse =
+    fetchResponse.response?.headers?.get('X-HCB-Prefetch') === '1'
+
   // Ignore only the speculative hover prefetch fired on the <a> element.
   // When the user clicks and Turbo reuses the cached response for a visit
   // (<html>) or frame (<turbo-frame>), event.target is no longer <a> and
   // X-HCB-PostHog-State is enforced before render.
-  if (
-    event.target?.tagName === 'A' &&
-    fetchResponse.response?.headers?.get('X-HCB-Prefetch') === '1'
-  ) {
+  if (event.target?.tagName === 'A' && isPrefetchResponse) {
     return
   }
 
@@ -1024,14 +1073,22 @@ function handleTurboFetchResponse(event) {
     'X-HCB-PostHog-State'
   )
   if (serverState) {
+    const sharedState = readBroadcastStateToken()
+    const stalePrefetch =
+      isPrefetchResponse &&
+      (revokedUntilFreshResponse ||
+        sharedState === 'off' ||
+        (sharedState && serverState !== sharedState))
+
     if (
+      stalePrefetch ||
       serverState === 'off' ||
       (activeStateToken !== null && serverState !== activeStateToken)
     ) {
       teardownPosthog({
         clearCache: true,
         markRevoked: true,
-        broadcastState: serverState,
+        broadcastState: stalePrefetch ? null : serverState,
         // Promoted frame visits (data-turbo-action="advance") keep the existing
         // document.head; remove stale config so the subsequent turbo:load cannot
         // re-enable recording from the previous page's meta tag.
@@ -1039,7 +1096,7 @@ function handleTurboFetchResponse(event) {
       })
       return
     }
-    if (event.target?.tagName !== 'TURBO-FRAME') {
+    if (!isPrefetchResponse && event.target?.tagName !== 'TURBO-FRAME') {
       revokedUntilFreshResponse = false
     }
   }
