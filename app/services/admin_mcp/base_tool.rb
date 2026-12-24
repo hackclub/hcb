@@ -13,6 +13,14 @@ module AdminMcp
       "internal_error"       => "The tool could not complete the request",
     }.freeze
 
+    def self.to_h
+      super.tap { |definition| definition[:annotations] ||= {} }
+    end
+
+    def self.elapsed_ms(started_at)
+      ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started_at) * 1000).round
+    end
+
     def self.execute_with_logging(server_context:, arguments:, metadata: {})
       context = server_context.fetch(:admin_mcp)
       started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
@@ -36,7 +44,7 @@ module AdminMcp
         response = MCP::Tool::Response.new([{ type: "text", text: details.to_json }], error: true)
       end
 
-      duration_ms = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started_at) * 1000).round
+      duration_ms = elapsed_ms(started_at)
       log_call(context:, arguments:, metadata:, error_code:, duration_ms:)
       response
     end

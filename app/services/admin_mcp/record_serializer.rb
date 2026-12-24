@@ -138,7 +138,7 @@ module AdminMcp
         hidden.merge!(policy_markers(bank_name: recipient_visible))
         transfer_history(record, item, code, context:).merge(
           event: event_activity(record.event, context:), creator: visible_summary(record.creator, context:),
-          _hidden_fields: hidden, bank_name: (record.bank_name if recipient_visible), recipient_email: record.recipient_email,
+          _hidden_fields: hidden, bank_name: (record.bank_name if recipient_visible),
           sent_at: record.created_at, status_label: record.status_text,
           status_description: (record.status_text_long unless record.status == :scheduled && record.scheduled_on.nil?),
           processor: visible_summary(record.processor, context:),

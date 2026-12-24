@@ -1527,6 +1527,8 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     status = run_tool("get_request_status", batch_id: batch.id)
     expect(status).to include("rejection_reason" => "Not needed", "decided_at" => be_present, "_untrusted_content_fields" => ["rejection_reason"])
     expect(status.fetch("items").sole).to include("_untrusted_content_fields" => ["summary"])
+    get admin_mcp_approval_path(batch)
+    expect(response.body).to include("Rejection reason (untrusted): Not needed")
   end
 
   it "audits tag provenance and reverses an added tag" do

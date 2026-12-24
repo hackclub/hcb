@@ -556,6 +556,16 @@ The independent Actions grader tested `c5aec1bbd`: A1 C; A3, A4, A6, A9, A10 and
 - A3: check and wire rejections use the dashboard policies for the reviewer. A4/A6: approval pages distinguish execution effect from demo or unavailable-provider mode, disclose when approval assigns the reviewer, and show live counterparties and human-readable transaction and organization details. A10: a provider deferral has an explicit item status and still cannot satisfy a dependent step. A13: amount and recipient summaries no longer suppress the recorded field diff.
 - The independently authored acceptance suite will be supplied separately and must run before pushing. No builder-authored rubric was added.
 
+### Iteration 13A — Independent acceptance fixes
+
+The independent suite's first report at `9dd63225a` recorded 119 PASS, 34 FAIL, 84 ERROR (unverified), and 765 MANUAL. The surface remains frozen. R5-02, R6-03 and R7-15 are known checklist mismatches and were not changed.
+
+- R2-03: reporting SQL containing a recognized Admin MCP credential is omitted from the Active Record debug log. Arguments and usage metadata continue to use the existing redaction rule.
+- R4-29 and R4-55: accept PostgreSQL text-array literals for curated JSONB history paths and restore database EXECUTE grants for the two already-allowed reporting functions, `pg_typeof` and `pg_column_size`.
+- R7-05 and UGC-03: ACH recipient email follows the same hidden-marker and sensitive approval flow as other transfer email fields; HTML review now labels rejection reasons untrusted, matching tool status.
+- W1-04 and L1-02–28: every tool catalog entry has schema and annotations; authenticated resource and transport operations produce scoped usage observations; protocol error latency is measured; malformed requests are no longer treated as accepted notifications.
+- Full `run_suite.py` against local Rails, from an unchanged out-of-tree snapshot of the shared suite: **151 PASS, 3 FAIL, 83 ERROR, 765 MANUAL**. Every targeted check passed, including L1-01–28. Remaining failures: R3-02 (the suite reports a private target still identifiable in prior status after demotion; outside this fix set), plus the known R6-03 and R7-15 mismatches. R5-02 passed in this run.
+
 ## How to Run & Test
 
 From the repository root with the usual HCB local services and dependencies running:

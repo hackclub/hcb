@@ -37,7 +37,7 @@ RSpec.describe "Admin MCP compatibility and learning", type: :request do
 
     expect(connection.tool_call_logs.where(tool_name: "totally_fake_tool").count).to eq(3)
     expect(connection.tool_call_logs.last).to have_attributes(
-      status: "error", error_code: "unknown_tool", intent: "Test unknown tool", sequence_id: "retry"
+      status: "error", error_code: "unknown_tool", intent: "Test unknown tool", sequence_id: "retry", duration_ms: be >= 0
     )
     expect(tool("get_usage_logs").dig("structuredContent", "friction")).to include("error_count" => 3, "retries" => 1)
   end
@@ -78,6 +78,7 @@ RSpec.describe "Admin MCP compatibility and learning", type: :request do
     mcp([])
     mcp(Array.new(26) { rpc("tools/list") })
     mcp({ jsonrpc: "2.0" })
+    expect(response.parsed_body).to include("error" => a_hash_including("code" => -32600))
     mcp([5, rpc("tools/list")])
 
     calls = tool("get_usage_logs").dig("structuredContent", "calls")
@@ -86,6 +87,26 @@ RSpec.describe "Admin MCP compatibility and learning", type: :request do
                                                        request_too_large invalid_request invalid_request invalid_request invalid_request
                                                      ])
     expect(calls.pluck("validation_message")).to all(be_present)
+    expect(calls.pluck("duration_ms")).to all(be >= 0)
+  end
+
+  it "records resource operations and transport outcomes on the authenticated connection" do
+    methods = %w[resources/list resources/templates/list resources/read resources/subscribe resources/unsubscribe]
+    methods.each do |method|
+      mcp(rpc(method, method.end_with?("/list") ? {} : { uri: "hcb://triage" }))
+      expect(response.parsed_body).to have_key("result")
+    end
+    mcp([rpc("notifications/initialized", id: nil), rpc("tools/list")])
+    expect(response.parsed_body.pluck("id")).to eq([1])
+    headers = { "Authorization" => "Bearer #{credentials.last}" }
+    get "/admin/mcp", headers: headers.merge("Accept" => "application/json")
+    expect(response).to have_http_status(:method_not_allowed)
+    delete "/admin/mcp", headers: headers.merge("Mcp-Session-Id" => "unknown-session")
+    expect(response).to have_http_status(:ok)
+    expect(connection.tool_call_logs.order(:id).pluck(:tool_name, :status)).to eq(
+      methods.map { |method| [method, "ok"] } + [["json_rpc/batch", "ok"], ["json_rpc", "error"], ["session/delete", "ok"]]
+    )
+    expect(connection.tool_call_logs.pluck(:duration_ms)).to all(be >= 0)
   end
 
   it "returns and exports a safe validation message for a missing action target type" do
@@ -135,13 +156,16 @@ RSpec.describe "Admin MCP compatibility and learning", type: :request do
   end
 
   it "initializes without Accept and returns an ID that legacy clients may send back" do
-    mcp(rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "spec", version: "1" } }))
-    expect(response).to have_http_status(:ok)
-    id = response.headers["Mcp-Session-Id"]
-    expect(id).to be_present
-    mcp(rpc("tools/list"), "Mcp-Session-Id" => id)
-    expect(response).to have_http_status(:ok)
-    expect(response.parsed_body.dig("result", "tools").pluck("name")).to include("get_usage_logs", "propose_server_improvement")
+    %w[2025-06-18 2024-11-05].each do |version|
+      mcp(rpc("initialize", { protocolVersion: version, capabilities: {}, clientInfo: { name: "spec", version: "1" } }))
+      expect(response).to have_http_status(:ok)
+      id = response.headers["Mcp-Session-Id"]
+      expect(id).to be_present
+      mcp(rpc("tools/list"), "Mcp-Session-Id" => id, "MCP-Protocol-Version" => version)
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body.dig("result", "tools").pluck("name")).to include("get_usage_logs", "propose_server_improvement")
+      expect(response.parsed_body.dig("result", "tools")).to all(include("inputSchema" => be_a(Hash), "annotations" => be_a(Hash)))
+    end
   end
 
   it "rejects GET and exposes the initialization header to SSE-only browser clients" do

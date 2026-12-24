@@ -6,7 +6,7 @@ module AdminMcp
     TIN_STATUS_FIELDS = %w[tin_type tin_verified].freeze
     TIN_FIELDS = %w[tax_id tin].freeze
     RULES = {
-      "ach_transfer"      => { "account_number" => :view_account_routing_numbers?, "routing_number" => :view_account_routing_numbers? },
+      "ach_transfer"      => { "account_number" => :view_account_routing_numbers?, "routing_number" => :view_account_routing_numbers?, "recipient_email" => :view_recipient_details? },
       "event"             => { "address" => :edit?, "street_address" => :edit?, "account_number" => :account_number?, "bank_details" => :account_number? },
       "user"              => { "birthday" => :edit?, "phone_number" => :edit?, "email" => :edit?, "billing_address" => :edit_address? },
       "card_grant"        => { "recipient_email" => :view_email?, "billing_address" => :edit_address? },

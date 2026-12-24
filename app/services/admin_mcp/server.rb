@@ -41,7 +41,7 @@ module AdminMcp
       Tools::ProposeServerImprovement,
     ].freeze
 
-    def self.build(connection:, base_url: nil, session_key: "")
+    def self.build(connection:, base_url: nil, session_key: "", started_at: Process.clock_gettime(Process::CLOCK_MONOTONIC))
       context = Context.new(connection:, base_url:)
       MCP::Server.new(
         name: "hcb-admin",
@@ -57,7 +57,7 @@ module AdminMcp
               log_validation_failure(data, context:, start:)
             end
           end,
-          exception_reporter: ->(error, details) { log_unknown_tool(error, details[:request], context:) }
+          exception_reporter: ->(error, details) { log_unknown_tool(error, details[:request], context:, started_at:) }
         ),
         resources: Resources::STATIC.dup,
         resource_templates: Resources::TEMPLATES.dup,
@@ -74,7 +74,7 @@ module AdminMcp
       end
     end
 
-    def self.log_unknown_tool(error, request, context:)
+    def self.log_unknown_tool(error, request, context:, started_at:)
       return unless error.is_a?(MCP::Server::RequestHandlerError) && error.error_type == :invalid_params
 
       request = JSON.parse(request, symbolize_names: true) if request.is_a?(String)
@@ -89,7 +89,7 @@ module AdminMcp
       arguments = parameters[:arguments]
       BaseTool.log_call_for(
         context:, tool_name: Redactor.redact_arguments(name), arguments: arguments.is_a?(Hash) ? arguments : {},
-        duration_ms: nil, error_code: "unknown_tool"
+        duration_ms: BaseTool.elapsed_ms(started_at), error_code: "unknown_tool"
       )
     rescue JSON::ParserError
       nil
@@ -101,7 +101,7 @@ module AdminMcp
       tool = TOOLS.find { |entry| entry.name_value == data[:tool_name] }
       return unless tool
 
-      duration_ms = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - start) * 1000).round
+      duration_ms = BaseTool.elapsed_ms(start)
       arguments = data[:tool_arguments] || {}
       message = case data[:error]
                 when :missing_required_arguments

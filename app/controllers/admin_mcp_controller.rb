@@ -12,8 +12,9 @@ class AdminMcpController < ActionController::API
   POLL_INTERVAL = 2
   POLL_COUNT = 15
   LOG_FILTERS = [/\Aarguments\z/].freeze
+  RESOURCE_METHODS = %w[resources/list resources/templates/list resources/read resources/subscribe resources/unsubscribe].freeze
 
-  before_action :authenticate!, only: :handle, unless: -> { request.head? || (request.get? && !sse_requested?) }
+  before_action :authenticate!, only: :handle
 
   def protected_resource
     render json: {
@@ -29,10 +30,11 @@ class AdminMcpController < ActionController::API
 
     if request.get? || request.head?
       response.headers["Allow"] = "POST, DELETE"
+      log_rpc_failure("method_not_allowed", "GET must accept text/event-stream", summary: request.request_method) if @connection
       return head :method_not_allowed
     end
 
-    server = AdminMcp::Server.build(connection: @connection, base_url: request.base_url, session_key:)
+    server = AdminMcp::Server.build(connection: @connection, base_url: request.base_url, session_key:, started_at: @started_at)
     transport = Transport.new(
       server,
       stateless: true,
@@ -51,12 +53,14 @@ class AdminMcpController < ActionController::API
 
     reply = transport.handle_request(request)
     @connection.resource_subscriptions.where(session_key:).delete_all if request.delete? && reply.first == 200
+    log_protocol_call("session/delete", error_code: ("invalid_request" if reply.first >= 400)) if request.delete?
     write_transport_response(reply)
   end
 
   private
 
   def process_action(...)
+    @started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     request.set_header("action_dispatch.parameter_filter", Array(request.get_header("action_dispatch.parameter_filter")) + LOG_FILTERS)
     super
   end
@@ -149,12 +153,19 @@ class AdminMcpController < ActionController::API
       add_session_header(entry, [status, headers, body])
       JSON.parse(body.join) if status != 202
     end
+    log_protocol_call("json_rpc/batch") unless replies.any? { |reply| reply.key?("error") }
     replies.empty? ? head(:accepted) : write_transport_response([200, { "content-type" => "application/json" }, [replies.to_json]])
   end
 
   def dispatch_rpc(transport, raw, message)
     reply = transport.handle_request(rack_request(raw))
     status, headers, body = reply
+    if status == 202 && (!message.is_a?(Hash) || !message["method"].is_a?(String) || message["method"].blank?)
+      id = message["id"] if message.is_a?(Hash) && (message["id"].is_a?(String) || message["id"].is_a?(Numeric))
+      invalid_request = { jsonrpc: "2.0", id:, error: { code: -32_600, message: "JSON-RPC method must be a nonblank string" } }
+      reply = [200, { "content-type" => "application/json" }, [invalid_request.to_json]]
+      status, headers, body = reply
+    end
     payload = JSON.parse(body.join) if headers["content-type"]&.start_with?("application/json")
     error = payload["error"] if payload.is_a?(Hash)
     descriptor = rpc_failure(status, error, message)
@@ -165,6 +176,8 @@ class AdminMcpController < ActionController::API
                   message.nil? ? Digest::SHA256.hexdigest(raw) : message
                 end
       log_rpc_failure(*descriptor, summary:)
+    elsif message.is_a?(Hash) && RESOURCE_METHODS.include?(message["method"]) && status == 200 && payload.is_a?(Hash) && payload.key?("result")
+      log_protocol_call(message["method"])
     end
     reply
   end
@@ -191,11 +204,7 @@ class AdminMcpController < ActionController::API
         ["invalid_argument", "Invalid or unavailable resource for #{method}"]
       end
     else
-      if status == 202 && (!message.is_a?(Hash) || !message["method"].is_a?(String) || message["method"].blank?)
-        ["invalid_request", "JSON-RPC method must be a nonblank string"]
-      elsif status >= 400
-        ["invalid_request", "MCP transport rejected the request"]
-      end
+      ["invalid_request", "MCP transport rejected the request"] if status >= 400
     end
   end
 
@@ -204,9 +213,12 @@ class AdminMcpController < ActionController::API
       "error_code" => code, "message" => description, "request" => summary,
       "headers" => request.env.slice("HTTP_MCP_PROTOCOL_VERSION", "HTTP_ACCEPT", "CONTENT_TYPE"),
     }
-    AdminMcp::BaseTool.log_call_for(context: AdminMcp::Context.new(connection: @connection), tool_name: "json_rpc",
-                                    arguments: {}, duration_ms: nil, error_code: code,
-                                    metadata: { validation_message: description, protocol_fingerprint: true }, operation:)
+    log_protocol_call("json_rpc", error_code: code, metadata: { validation_message: description, protocol_fingerprint: true }, operation:)
+  end
+
+  def log_protocol_call(tool_name, error_code: nil, metadata: {}, operation: nil)
+    AdminMcp::BaseTool.log_call_for(context: AdminMcp::Context.new(connection: @connection), tool_name:,
+                                    arguments: {}, duration_ms: AdminMcp::BaseTool.elapsed_ms(@started_at), error_code:, metadata:, operation:)
   end
 
   def parse_message(raw)
@@ -252,6 +264,8 @@ class AdminMcpController < ActionController::API
     end
 
     unless @connection
+      return if request.head? || (request.get? && !sse_requested?)
+
       response.headers["WWW-Authenticate"] = %(Bearer resource_metadata="#{admin_mcp_protected_resource_metadata_url}", scope="#{SCOPE}")
       return render json: { error: "invalid_token" }, status: :unauthorized
     end

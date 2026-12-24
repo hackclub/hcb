@@ -276,8 +276,15 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     detail = run_tool("get_record", record_type: "ach_transfer", id: transfer.id)
     expect(detail).to include("url" => "http://www.example.com#{ach_transfer_path(transfer)}", "approval_attempts" => [])
     expect(detail.fetch("creator")).to include("id" => user.id)
-    expect(detail).to include("bank_name" => transfer.bank_name, "recipient_email" => transfer.recipient_email, "sent_at" => transfer.created_at.as_json)
-    expect(detail.fetch("_untrusted_content_fields")).to include("bank_name", "recipient_email")
+    expect(detail).to include("bank_name" => transfer.bank_name, "sent_at" => transfer.created_at.as_json)
+    expect(detail.fetch("_untrusted_content_fields")).to include("bank_name")
+    expect(detail).not_to have_key("recipient_email")
+    expect(detail.dig("_hidden_fields", "recipient_email")).to include("_hidden" => true, "reason" => "sensitive_data_requires_approval")
+    batch_id = run_tool("request_sensitive_data_access", record_type: "ach_transfer", id: transfer.id, fields: ["recipient_email"],
+                                                        reason: "Verify contact", idempotency_key: "ach-email").fetch("batch_id")
+    expect(tool("get_sensitive_data", batch_id:)).to include("isError" => true)
+    connection.approval_batches.find(batch_id).update!(status: :approved, approved_by_user: user)
+    expect(run_tool("get_sensitive_data", batch_id:)).to include("fields" => { "recipient_email" => transfer.recipient_email })
     expect(detail.dig("event", "recent_activity").sole).to include("date" => be_present)
     expect(detail.fetch("comments").pluck("id")).to eq([comment.id])
     expect(detail.fetch("_hidden_fields").fetch("account_number")).to include("_hidden" => true, "reason" => "sensitive_data_requires_approval")
@@ -1151,6 +1158,33 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     SQL
     expect(data).to include("columns" => %w[new_state same_state field], "rows" => [],
                             "_untrusted_content_columns" => %w[new_state same_state field])
+  end
+
+  it "accepts literal PostgreSQL array paths into curated history" do
+    data = run_tool("query_sql", sql: <<~SQL)
+      SELECT object_changes #>> '{status,1}' AS new_state,
+             jsonb_extract_path_text(object_changes, 'status', '0') AS old_state
+      FROM versions WHERE id = 0
+    SQL
+    expect(data).to include("columns" => %w[new_state old_state], "rows" => [], "_untrusted_content_columns" => %w[new_state old_state])
+  end
+
+  it "allows reporting functions that inspect a value's type and size" do
+    expect(run_tool("query_sql", sql: "SELECT pg_typeof(1)::text AS type, pg_column_size(1) AS bytes")).to include(
+      "columns" => %w[type bytes], "rows" => [["integer", 4]]
+    )
+  end
+
+  it "does not emit credentials from reporting SQL to the database logger" do
+    canary = "hcb_amcp_#{'f' * 64}"
+    output = StringIO.new
+    logger = ActiveSupport::Logger.new(output)
+    allow(ActiveRecord::Base).to receive(:logger).and_return(logger)
+    expect(run_tool("query_sql", sql: "SELECT 42")).to include("rows" => [[42]])
+    expect(output.string).to include("SELECT 42")
+    expect(run_tool("query_sql", sql: "SELECT 1 WHERE 'Bearer #{canary}' IS NOT NULL", intent: canary, sequence_id: canary)).to include("rows" => [[1]])
+    expect(output.string).not_to include(canary)
+    expect(connection.tool_call_logs.last.as_json.to_json).not_to include(canary)
   end
 
   it "reads JSON scalar and table function results and keeps ordinality and predicates unlabeled" do

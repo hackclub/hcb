@@ -590,7 +590,7 @@ module AdminMcp
     def history_operator_keys(operator, argument)
       case operator
       when *HISTORY_KEY_OPERATORS then [sql_string(argument)]
-      when *HISTORY_PATH_OPERATORS then history_array_keys(argument)&.first(1)
+      when *HISTORY_PATH_OPERATORS then history_path_keys(argument)
       when *HISTORY_KEYS_OPERATORS then history_array_keys(argument)
       when "@>" then history_containment_keys(argument)
       when "@?", "@@" then history_jsonpath_keys(argument)
@@ -599,6 +599,15 @@ module AdminMcp
 
     def history_array_keys(argument)
       without_cast(argument)&.a_array_expr&.elements&.map { |entry| sql_string(entry) }
+    end
+
+    def history_path_keys(argument)
+      path = history_array_keys(argument)
+      unless path
+        literal = sql_string(argument)
+        path = PG::TextDecoder::Array.new.decode(literal) if literal&.start_with?("{")
+      end
+      path&.first(1)
     end
 
     def history_containment_keys(argument)
@@ -676,14 +685,21 @@ module AdminMcp
         if connection.transaction_open?
           separate = pool.new_connection
           begin
-            return execute_in_transaction(separate, sql, row_limit:)
+            return execute_reporting_query(separate, sql, row_limit:)
           ensure
             separate.disconnect!
           end
         end
 
-        execute_in_transaction(connection, sql, row_limit:)
+        execute_reporting_query(connection, sql, row_limit:)
       end
+    end
+
+    def execute_reporting_query(connection, sql, row_limit:)
+      logger = ActiveRecord::Base.logger
+      return execute_in_transaction(connection, sql, row_limit:) unless logger && Redactor.redact_arguments(sql) != sql
+
+      logger.silence { execute_in_transaction(connection, sql, row_limit:) }
     end
 
     def view_definitions(connection)
