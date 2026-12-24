@@ -590,6 +590,19 @@ RSpec.describe Maintenance::ImportPaymentRecipientPayeesTask, type: :model do
 
   describe "linking to the recipient's own legal entity" do
     let!(:user) { create(:user, email: "orpheus@hackclub.com", full_name: "Orpheus Dinosaur") }
+    # The Tax1099 backfill's form: what a link shares, and so what puts an
+    # unlinked entity in the admin queue.
+    let!(:backfilled_form) { create(:tax_form, :completed, legal_entity: user.personal_legal_entity) }
+
+    it "leaves an unlinked entity out of the admin queue when the recipient has no completed tax form" do
+      backfilled_form.destroy!
+      paid_ach(name: "Acme LLC")
+
+      run_task
+
+      expect(legal_entity.tax_legal_entity).to be_nil
+      expect(LegalEntity.needs_tax_link).to be_empty
+    end
 
     it "links to the recipient's only legal entity when the names match, even before a tax form" do
       paid_ach(name: "orpheus  dinosaur.")
@@ -761,7 +774,7 @@ RSpec.describe Maintenance::ImportPaymentRecipientPayeesTask, type: :model do
   end
 
   describe "a recipient with no HCB account" do
-    it "creates their account and leaves the managed entity for an admin, since there's no name to confirm" do
+    it "creates their account and leaves the managed entity unlinked, and out of the admin queue, since there's no name to confirm" do
       paid_ach
 
       expect { run_task }.to change(User, :count).by(1)
@@ -769,7 +782,7 @@ RSpec.describe Maintenance::ImportPaymentRecipientPayeesTask, type: :model do
       user = User.find_by!(email: "orpheus@hackclub.com")
       expect(user.personal_legal_entity).to be_present
       expect(legal_entity.tax_legal_entity).to be_nil
-      expect(LegalEntity.needs_tax_link).to contain_exactly(legal_entity)
+      expect(LegalEntity.needs_tax_link).to be_empty
     end
 
     it "keeps the payee when the account can't be created" do
