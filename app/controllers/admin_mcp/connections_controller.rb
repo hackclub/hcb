@@ -4,6 +4,8 @@ module AdminMcp
   # Someone's agents: what each may do (R6), what it did (A13), and stopping it
   # (A14). Nothing here can be reached with an agent's token.
   class ConnectionsController < ApplicationController
+    helper AdminMcpConnectionsHelper
+
     before_action :refuse_impersonation, except: [:index, :show]
     before_action :set_connection, only: [:show, :update, :disconnect]
 

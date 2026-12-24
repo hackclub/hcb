@@ -91,6 +91,30 @@ RSpec.describe "Agent pages", type: :request do
     expect(response.body).to include("Transfer $100.55 from Lakeside Robotics to Northgate Makers")
   end
 
+  it "offers a way in for each app, with this server already filled in" do
+    sign_in(admin)
+    get "/admin/mcp/agents"
+
+    page = Capybara.string(response.body)
+    address = "http://www.example.com/admin/mcp"
+
+    claude = Rack::Utils.parse_query(URI(page.find_link("Add to Claude")[:href]).query)
+    expect(claude).to eq("modal" => "add-custom-connector", "connectorName" => "HCB Admin", "connectorUrl" => address)
+
+    cursor = URI(page.find_link("Add to Cursor")[:href])
+    expect("#{cursor.scheme}://#{cursor.host}#{cursor.path}").to eq("cursor://anysphere.cursor-deeplink/mcp/install")
+    cursor = Rack::Utils.parse_query(cursor.query)
+    expect(cursor["name"]).to eq("hcb-admin")
+    expect(JSON.parse(Base64.strict_decode64(cursor["config"]))).to eq("url" => address)
+
+    vscode = page.find_link("Add to VS Code")[:href]
+    expect(vscode).to start_with("vscode:mcp/install?")
+    expect(JSON.parse(URI.decode_www_form_component(vscode.split("?", 2).last))).to eq("name" => "hcb-admin", "type" => "http", "url" => address)
+
+    expect(page.find("input[aria-label='Claude Code command']")[:value]).to eq("claude mcp add -s user --transport http hcb-admin #{address} && claude mcp login hcb-admin")
+    expect(page.find("input[aria-label='Server address']")[:value]).to eq(address)
+  end
+
   describe "an agent's settings" do
     it "can be changed only by its own person, and only to be stricter" do
       sign_in(colleague)
