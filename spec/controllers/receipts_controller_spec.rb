@@ -540,7 +540,7 @@ RSpec.describe ReceiptsController do
     end
 
     def expect_only_flash_and_form
-      expect(streams.pluck("target")).to eq(["flash-container", "#{ledger_item.id}_receipt_upload_form"])
+      expect(streams.pluck("target")).to eq(["flash-container", "flash-container-mobile", "#{ledger_item.id}_receipt_upload_form"])
       expect(response.body).not_to include("existing-secret.png")
       expect(response.body).not_to include("Existing")
       expect(response.body).not_to include("/rails/active_storage/blobs")
@@ -611,7 +611,7 @@ RSpec.describe ReceiptsController do
 
       expect { upload(s: other.signed_id(purpose: :receipt_upload)) }.not_to change(Receipt, :count)
 
-      expect(streams.pluck("target")).to eq(["flash-container"])
+      expect(streams.pluck("target")).to eq(["flash-container", "flash-container-mobile"])
     end
 
     it "still updates the receipt list for a member of the organization" do
