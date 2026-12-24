@@ -1,0 +1,50 @@
+<%# locals: (form:, user:, disabled: false) %>
+<%# Shows the name that'll be on someone's cards, right under the fields that
+    decide it. Needs to be inside a `card-name` controller along with those fields. %>
+<% possessive = user == current_user ? "Your" : "Their" %>
+
+<% if user.card_name_finalized? %>
+  <p class="h5 muted mt-0 mb-4">
+    <%= possessive %> name appears as <strong class="ph-mask"><%= user.name_on_cards %></strong> on cards.
+    This was set when <%= possessive.downcase %> first card was issued and can't be changed.
+  </p>
+<% else %>
+  <% name = user.name_on_cards %>
+  <% problem = User::CardName.problem(name) %>
+  <% editing = user.card_name_changed? %>
+
+  <div class="mb-4">
+    <p class="h5 muted m-0" aria-live="polite">
+      <span data-card-name-target="preview"<% if problem %> hidden<% end %>>
+        <%= possessive %> name will appear as <strong class="ph-mask" data-card-name-target="name"><%= name %></strong> on cards.
+      </span>
+      <span data-card-name-target="problem" class="<%= "primary" unless problem == :blank %>"<% unless problem %> hidden<% end %>><%= User::CardName::PROBLEMS[problem] %></span>
+      <% unless disabled %>
+        <button type="button"
+                class="bg-transparent border-0 p-0 info underline cursor-pointer"
+                style="font: inherit"
+                aria-label="Edit name on cards"
+                aria-controls="card_name_editor"
+                aria-expanded="<%= editing %>"
+                data-card-name-target="edit"
+                data-action="card-name#edit">Edit</button>
+      <% end %>
+    </p>
+
+    <div id="card_name_editor" class="field mt-3 mb-0" data-card-name-target="editor"<% unless editing %> hidden<% end %>>
+      <%= form.label :card_name, "Name on cards" %>
+      <%= form.text_field :card_name,
+                          value: user.card_name,
+                          placeholder: user.automatic_card_name,
+                          maxlength: User::CardName::MAX_LENGTH,
+                          autocomplete: "off",
+                          disabled:,
+                          aria: { describedby: "card_name_hint" },
+                          data: { "card-name-target": "cardName" } %>
+      <p id="card_name_hint" class="h5 muted mt-1 mb-0">
+        You can change this until <%= possessive.downcase %> first card is issued. After that, it's final.
+        Leave it blank to use <%= possessive.downcase %> name from above.
+      </p>
+    </div>
+  </div>
+<% end %>

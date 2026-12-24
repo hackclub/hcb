@@ -39,6 +39,8 @@
       </span>
     <% end %>
 
+    <%= render "users/card_name_notice", user: card_grant.user %>
+
     <div class="grant-pledge__footer">
       <p class="m-0 muted">Your virtual card is ready to use as soon as you activate it.</p>
       <%= form.submit "Start spending", class: "btn bg-success" %>

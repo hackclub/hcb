@@ -65,13 +65,25 @@ module StripeCardholderService
       @current_user.phone_number_for_stripe
     end
 
+    # Stripe never lets this be changed, so refuse a name it can't print rather
+    # than fixing it up into something the user hasn't seen.
     def name
       @name ||= begin
-        name = @current_user.safe_name
-        # safe_name falls back to the legal name when the preferred name is too
-        # long for Stripe, so label whichever one was actually used.
-        field = @current_user.preferred_name.present? && name != @current_user.full_name ? "preferred name" : "legal name"
+        name = @current_user.name_on_cards
+        field = if @current_user.card_name.present?
+                  "card name"
+                elsif @current_user.preferred_name.present?
+                  "preferred name"
+                else
+                  "legal name"
+                end
         StripeCardholder.ensure_latin_name!(name, field:)
+
+        problem = User::CardName.problem(name)
+        if problem
+          raise Errors::StripeInvalidNameError, "Your #{field} can't be used on cards. #{User::CardName::PROBLEMS.fetch(problem)} Please update it in your settings."
+        end
+
         name
       end
     end

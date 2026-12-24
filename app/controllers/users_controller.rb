@@ -621,6 +621,7 @@ class UsersController < ApplicationController
       # account
       :full_name,
       :preferred_name,
+      :card_name,
       :phone_number,
       :birthday,
       :profile_picture,

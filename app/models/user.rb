@@ -8,6 +8,7 @@
 #  access_level                       :integer          default(0), not null
 #  birthday_ciphertext                :text
 #  card_locking_suppressed_until      :datetime
+#  card_name                          :string
 #  cards_locked                       :boolean          default(FALSE), not null
 #  charge_notifications               :integer          default(0), not null
 #  comment_notifications              :integer          default(0), not null
@@ -259,6 +260,11 @@ class User < ApplicationRecord
     message: "must only contain characters in the latin alphabet.", allow_blank: true,
   }, if: :preferred_name_changed?
 
+  # What to print on cards instead of the name `CardName` works out. Blank for
+  # most people.
+  normalizes :card_name, with: ->(name) { CardName.normalize(name).presence }
+  validate :card_name_is_printable, :card_name_is_not_finalized, if: :will_save_change_to_card_name?
+
   validates(:session_validity_preference, presence: true, inclusion: { in: SessionsHelper::SESSION_DURATION_OPTIONS.values })
 
   validate :profile_picture_format
@@ -364,12 +370,20 @@ class User < ApplicationRecord
                       end
   end
 
-  def safe_name
-    # stripe requires names to be 24 chars or less, and must include a last name
-    return name unless name.length > 24
-    return full_name unless full_name.length > 24
+  # The name on this user's cards: what Stripe already has once they've been
+  # issued one, or what it'll be given when they are.
+  def name_on_cards
+    stripe_cardholder&.stripe_name.presence || card_name.presence || automatic_card_name
+  end
 
-    initial_name
+  def automatic_card_name
+    CardName.automatic(preferred_name:, full_name:)
+  end
+
+  # Stripe never lets a cardholder's name be changed, and the cardholder is
+  # created along with their first card.
+  def card_name_finalized?
+    stripe_cardholder&.persisted? || false
   end
 
   def name
@@ -777,6 +791,17 @@ class User < ApplicationRecord
   end
 
   private
+
+  def card_name_is_printable
+    return if card_name.nil?
+
+    problem = CardName.problem(card_name)
+    errors.add(:base, CardName::PROBLEMS.fetch(problem)) if problem
+  end
+
+  def card_name_is_not_finalized
+    errors.add(:base, "The name on your cards can't be changed after your first card is issued.") if card_name_finalized?
+  end
 
   def create_legal_entity
     legal_entities.create!(entity_type: :person, name: full_name)

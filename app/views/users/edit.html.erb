@@ -32,18 +32,21 @@
         <p class="muted">Let's get your profile set up in less than two minutes.</p>
         <%= form_with(model: @user, local: true, data: { turbo_frame: "_top" }) do |form| %>
           <%= form_errors @user, "profile", "We couldn't update your" %>
-          <div class="md:flex gap-2">
-            <div class="field flex-1">
-              <%= form.label :full_name %>
-              <%= form.text_field :full_name, required: true, placeholder: "Fiona Hackworth III", style: "max-width:100%", pattern: '^\S+.+' %>
-              <% @user.errors.full_messages_for(:full_name).each do |message| %>
-                <div class="primary"><%= message %></div>
-              <% end %>
+          <div data-controller="card-name" data-action="input->card-name#update" data-card-name-problems-value="<%= User::CardName::PROBLEMS.to_json %>">
+            <div class="md:flex gap-2">
+              <div class="field flex-1">
+                <%= form.label :full_name %>
+                <%= form.text_field :full_name, required: true, placeholder: "Fiona Hackworth III", style: "max-width:100%", pattern: '^\S+.+', data: { "card-name-target": "fullName" } %>
+                <% @user.errors.full_messages_for(:full_name).each do |message| %>
+                  <div class="primary"><%= message %></div>
+                <% end %>
+              </div>
+              <div class="field flex-1">
+                <%= form.label :preferred_name, "Preferred name (optional)" %>
+                <%= form.text_field :preferred_name, style: "max-width:100%", placeholder: @user.full_name.presence || "FiFi Hacks", maxlength: 30, data: { "card-name-target": "preferredName" } %>
+              </div>
             </div>
-            <div class="field flex-1">
-              <%= form.label :preferred_name, "Preferred name (optional)" %>
-              <%= form.text_field :preferred_name, style: "max-width:100%", placeholder: @user.full_name.presence || "FiFi Hacks", maxlength: 30 %>
-            </div>
+            <%= render "users/card_name_field", form:, user: @user %>
           </div>
 
           <div class="md:flex items-center gap-2">
@@ -135,17 +138,20 @@
           </div>
         <% end %>
 
-        <div class="field">
-          <%= form.label :full_name %>
-          <%= form.text_field :full_name, required: true, placeholder: "Fiona Hackworth III", pattern: '^\S+.+', disabled: %>
-          <% @user.errors.full_messages_for(:full_name).each do |message| %>
-            <div class="primary"><%= message %></div>
-          <% end %>
-        </div>
-        <div class="field">
-          <%= form.label :preferred_name %>
-          <p class="h5 muted mt0 mb1">If you go by a different name.</p>
-          <%= form.text_field :preferred_name, placeholder: @user.full_name.presence || "FiFi Hacks", maxlength: 30, disabled: %>
+        <div data-controller="card-name" data-action="input->card-name#update" data-card-name-problems-value="<%= User::CardName::PROBLEMS.to_json %>">
+          <div class="field">
+            <%= form.label :full_name %>
+            <%= form.text_field :full_name, required: true, placeholder: "Fiona Hackworth III", pattern: '^\S+.+', disabled:, data: { "card-name-target": "fullName" } %>
+            <% @user.errors.full_messages_for(:full_name).each do |message| %>
+              <div class="primary"><%= message %></div>
+            <% end %>
+          </div>
+          <div class="field">
+            <%= form.label :preferred_name %>
+            <p class="h5 muted mt0 mb1">If you go by a different name.</p>
+            <%= form.text_field :preferred_name, placeholder: @user.full_name.presence || "FiFi Hacks", maxlength: 30, disabled:, data: { "card-name-target": "preferredName" } %>
+          </div>
+          <%= render "users/card_name_field", form:, user: @user, disabled: %>
         </div>
 
         <div class="field">

@@ -1,0 +1,37 @@
+[
+  { "why": "legal name only", "full_name": "Fiona Hackworth", "preferred_name": null, "name": "Fiona Hackworth", "problem": null },
+  { "why": "preferred name wins", "full_name": "Fiona Hackworth", "preferred_name": "Fi Hacks", "name": "Fi Hacks", "problem": null },
+  { "why": "blank preferred name is ignored", "full_name": "Fiona Hackworth", "preferred_name": "   ", "name": "Fiona Hackworth", "problem": null },
+  { "why": "one-word preferred name", "full_name": "Fiona Hackworth", "preferred_name": "Fi", "name": "Fi", "problem": null },
+  { "why": "no name yet", "full_name": null, "preferred_name": null, "name": "", "problem": "blank" },
+  { "why": "only spaces", "full_name": " \t ", "preferred_name": "", "name": "", "problem": "blank" },
+
+  { "why": "extra spaces collapse", "full_name": "  Fiona \t  Hackworth ", "preferred_name": null, "name": "Fiona Hackworth", "problem": null },
+  { "why": "non-breaking and ideographic spaces collapse", "full_name": "Fiona\u00a0\u3000Hackworth\u2009", "preferred_name": null, "name": "Fiona Hackworth", "problem": null },
+  { "why": "curly apostrophe becomes straight", "full_name": "Conan O\u2019Brien", "preferred_name": null, "name": "Conan O'Brien", "problem": null },
+  { "why": "accents are kept", "full_name": "Zoë Łukasiewicz-Nuñez", "preferred_name": null, "name": "Zoë Łukasiewicz-Nuñez", "problem": null },
+  { "why": "decomposed accents are composed", "full_name": "Zoe\u0308 Nun\u0303ez", "preferred_name": null, "name": "Zoë Nuñez", "problem": null },
+  { "why": "title and suffix stay when they fit", "full_name": "Dr. Fiona Hackworth III", "preferred_name": null, "name": "Dr. Fiona Hackworth III", "problem": null },
+
+  { "why": "exactly 24 characters", "full_name": "Fiona Hackworth-Oakfield", "preferred_name": null, "name": "Fiona Hackworth-Oakfield", "problem": null },
+  { "why": "24 characters once composed", "full_name": "Zoe\u0308ey Hackworth-Oakfield", "preferred_name": null, "name": "Zoëey Hackworth-Oakfield", "problem": null },
+  { "why": "25 characters", "full_name": "Fionna Hackworth-Oakfield", "preferred_name": null, "name": "Fionna H", "problem": null },
+  { "why": "titles are dropped first", "full_name": "Prof. Fiona Marie Hackworth", "preferred_name": null, "name": "Fiona Marie Hackworth", "problem": null },
+  { "why": "suffixes are dropped first", "full_name": "Fiona Marie Hackworth, Jr.", "preferred_name": null, "name": "Fiona Marie Hackworth", "problem": null },
+  { "why": "then middle names", "full_name": "Fiona Marie Elizabeth Hackworth", "preferred_name": null, "name": "Fiona Hackworth", "problem": null },
+  { "why": "then the last name", "full_name": "Alexandria Montgomery-Smith", "preferred_name": null, "name": "Alexandria M", "problem": null },
+  { "why": "suffix isn't mistaken for the last name", "full_name": "Alexandria Montgomery-Smith III", "preferred_name": null, "name": "Alexandria M", "problem": null },
+  { "why": "last name first", "full_name": "Montgomery-Smith, Alexandria", "preferred_name": null, "name": "Alexandria M", "problem": null },
+  { "why": "initial skips punctuation", "full_name": "Alexandria 'Montgomery-Smithson'", "preferred_name": null, "name": "Alexandria M", "problem": null },
+  { "why": "very long first name", "full_name": "Thisisareallyreallylongfirstname Last", "preferred_name": null, "name": "Thisisareallyreallylon L", "problem": null },
+  { "why": "one very long word", "full_name": null, "preferred_name": "Thisisareallyreallylongname", "name": "Thisisareallyreallylongn", "problem": null },
+  { "why": "long preferred name is shortened, not swapped for the legal name", "full_name": "Dead Name", "preferred_name": "Alexandria Montgomery-Smith", "name": "Alexandria M", "problem": null },
+  { "why": "length counts characters, not UTF-16 units", "full_name": "𠮷𠮷𠮷𠮷𠮷𠮷𠮷 𠮷𠮷𠮷𠮷𠮷𠮷", "preferred_name": null, "name": "𠮷𠮷𠮷𠮷𠮷𠮷𠮷 𠮷𠮷𠮷𠮷𠮷𠮷", "problem": "non_latin" },
+
+  { "why": "numbers can't be printed", "full_name": "Fiona Hackworth", "preferred_name": "Demon Slayer 69", "name": "Demon Slayer 69", "problem": "characters" },
+  { "why": "emoji can't be printed", "full_name": "Fiona Hackworth", "preferred_name": "Fiona 🦕", "name": "Fiona 🦕", "problem": "characters" },
+  { "why": "invisible characters can't be printed", "full_name": "Fiona\u200b Hackworth", "preferred_name": null, "name": "Fiona\u200b Hackworth", "problem": "characters" },
+  { "why": "punctuation alone isn't a name", "full_name": null, "preferred_name": "...", "name": "...", "problem": "characters" },
+  { "why": "Chinese", "full_name": "Fiona Hackworth", "preferred_name": "小明", "name": "小明", "problem": "non_latin" },
+  { "why": "Cyrillic lookalikes", "full_name": "Fiоna Hackworth", "preferred_name": null, "name": "Fiоna Hackworth", "problem": "non_latin" }
+]

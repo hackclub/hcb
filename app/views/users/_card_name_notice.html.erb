@@ -1,0 +1,17 @@
+<%# locals: (user:) %>
+<%# Shown before issuing a card, so the name on it is never a surprise. %>
+<% name = user.name_on_cards %>
+<% settings_path = user == current_user ? my_settings_path : edit_user_path(user) %>
+
+<p class="h5 muted mt-0 mb-3">
+  <% if user.card_name_finalized? %>
+    The name on this card will be <strong class="ph-mask"><%= name %></strong>.
+  <% elsif (problem = User::CardName.problem(name)) %>
+    <span class="primary"><%= User::CardName::PROBLEMS.fetch(problem) %></span>
+    <%= link_to "Choose the name on your cards", settings_path, class: "info", data: { turbo_frame: "_top" } %> before continuing.
+  <% else %>
+    The name on this card will be <strong class="ph-mask"><%= name %></strong>.
+    It can't be changed after your first card is issued, so
+    <%= link_to "edit it now", settings_path, class: "info", data: { turbo_frame: "_top" } %> if it's not right.
+  <% end %>
+</p>

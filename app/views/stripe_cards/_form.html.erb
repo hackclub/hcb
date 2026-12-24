@@ -33,6 +33,7 @@
     </div>
   </fieldset>
   <p class="h5 muted mt0">Plastic cards can only be shipped within the US.</p>
+  <%= render "users/card_name_notice", user: current_user %>
 
   <% if current_user.birthday.nil? %>
     <section class="grid grid--split">

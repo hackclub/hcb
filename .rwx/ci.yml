@@ -277,7 +277,7 @@ tasks:
       filesystem: false
 
   - key: rspec
-    use: [setup.docker-images, db-schema, assets, setup.chrome, setup.image-libraries, captain, abq]
+    use: [setup.docker-images, db-schema, assets, setup.node, setup.chrome, setup.image-libraries, captain, abq]
     docker: true
     runner:
       cpus: 16
@@ -285,6 +285,8 @@ tasks:
       tmpfs: true
     filter:
       - *rails-app
+      # Run by spec/models/user/card_name_spec.rb
+      - app/javascript/common/card_name.js
       - spec
       - storage
       - .rspec
