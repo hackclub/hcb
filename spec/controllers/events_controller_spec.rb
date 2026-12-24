@@ -869,6 +869,66 @@ RSpec.describe EventsController do
       expect(response.parsed_body["errors"]).to be_present
       expect(event.reload).to have_attributes(donation_header_image_focal_x: 50.0, donation_header_image_zoom: 1.0)
     end
+
+    it "autosaves organization details without redirecting or flashing" do
+      patch(:update, params: { id: event.slug, autosave: "true", event: { website: "https://example.com", is_public: "1" } })
+
+      expect(response).to have_http_status(:no_content)
+      expect(event.reload).to have_attributes(website: "https://example.com", is_public: true)
+      expect(flash[:success]).to be_nil
+    end
+
+    it "explains why an autosave was refused" do
+      patch(:update, params: { id: event.slug, autosave: "true", event: { website: "not a url" } })
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body["errors"]).to eq(["Website is invalid"])
+      expect(event.reload.website).not_to eq("not a url")
+    end
+
+    it "autosaves card grant and reimbursement settings" do
+      setting = CardGrantSetting.find_or_create_by!(event:)
+
+      patch(:update, params: { id: event.slug, autosave: "true", event: { card_grant_setting_attributes: { id: setting.id, invite_message: "It's pizza time!" } } })
+      expect(response).to have_http_status(:no_content)
+      expect(setting.reload.invite_message).to eq("It's pizza time!")
+
+      patch(:update, params: { id: event.slug, autosave: "true", event: { public_reimbursement_page_message: "Volunteers welcome" } })
+      expect(response).to have_http_status(:no_content)
+      expect(event.reload.public_reimbursement_page_message).to eq("Volunteers welcome")
+    end
+
+    it "keeps one draft announcement for a mission statement typed across autosaves, and prompts for it on the next page" do
+      patch(:update, params: { id: event.slug, autosave: "true", event: { description: "We teach" } })
+      patch(:update, params: { id: event.slug, autosave: "true", event: { description: "We teach kids to code" } })
+      patch(:update, params: { id: event.slug, autosave: "true", event: { website: "https://example.com" } })
+
+      expect(response).to have_http_status(:no_content)
+      drafts = event.announcements.template_draft.where(template_type: "Announcement::Templates::NewMissionStatement")
+      expect(drafts.count).to eq(1)
+      expect(drafts.first.content.to_json).to include("We teach kids to code")
+      expect(flash[:success]).to include(link: edit_announcement_path(drafts.first), link_text: "Create an announcement for your new mission!")
+      expect(event.reload.description).to eq("We teach kids to code")
+    end
+
+    it "prompts for a mission statement announcement on an explicit update" do
+      patch(:update, params: { id: event.slug, event: { description: "A new mission" } })
+
+      expect(response).to redirect_to(edit_event_path(event.slug))
+      draft = event.announcements.template_draft.sole
+      expect(flash[:success]).to include(link: edit_announcement_path(draft), link_text: "Create an announcement for your new mission!")
+    end
+
+    it "autosaves the details form except the organization URL" do
+      get(:edit, params: { id: event.slug, tab: "details" })
+
+      page = Nokogiri::HTML5(response.body)
+      form = page.at_css("form[data-controller='autosave']")
+      expect(form).to be_present
+      expect(form.at_css("input[name='event[slug]'][data-autosave-manual]")).to be_present
+      expect(form.at_css("input[name='event[website]'][data-autosave-manual]")).to be_nil
+      expect(form.css("[data-autosave-target='status']").map(&:text).uniq).to eq(["Changes save automatically"])
+    end
   end
 
   describe "#update" do
