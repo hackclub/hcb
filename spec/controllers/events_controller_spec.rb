@@ -2676,6 +2676,16 @@ RSpec.describe EventsController do
       expect(response.headers["Cache-Control"]).to eq("max-age=300, private")
     end
 
+    it "links to the card grants overview when that page asks for the list" do
+      event.plan.update!(type: Event::Plan::HackClubAffiliate.name)
+      create_session(organizer, verified: true)
+
+      get(:users_filter, params: { event_id: event.slug, card_grants: true, missing_receipts: true })
+
+      links = Nokogiri::HTML5(response.body).css("turbo-frame#users_filter a")
+      expect(links.map { |link| link["href"] }).to eq([event_card_grant_transaction_overview_path(event, missing_receipts: true, page: 1, user: organizer.friendly_id)])
+    end
+
     it "is not available signed out" do
       event.update!(is_public: true)
 
