@@ -173,7 +173,7 @@ class Contract < ApplicationRecord
   end
 
   def event_name
-    event&.name || prefills["name"]
+    event&.name.presence || prefills&.fetch("name", nil).presence || contractable.try(:name).presence || "your project"
   end
 
   def agreement_name

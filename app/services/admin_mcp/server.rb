@@ -102,7 +102,14 @@ module AdminMcp
       return unless tool
 
       duration_ms = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - start) * 1000).round
-      tool.log_call(context:, arguments: data[:tool_arguments] || {}, duration_ms:, error_code: "invalid_argument")
+      arguments = data[:tool_arguments] || {}
+      message = case data[:error]
+                when :missing_required_arguments
+                  "Missing required arguments: #{tool.input_schema.missing_required_arguments(arguments).join(', ')}"
+                when :invalid_params then "Invalid arguments: expected an object"
+                else "Invalid arguments: input did not match the tool schema"
+                end
+      tool.log_call(context:, arguments:, duration_ms:, error_code: "invalid_argument", metadata: { validation_message: message })
     end
 
   end

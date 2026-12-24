@@ -125,18 +125,33 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
 
     invoice = approve_dashboard_action("create_invoice", source, sponsor_id:, amount_cents: 1200, item_description: "Workshop supplies", due_date: Date.tomorrow.iso8601)
     expect(Invoice.find(invoice.fetch("id"))).to have_attributes(item_amount: 1200, status: "open")
+    expect(connection.audit_logs.find(invoice.fetch("audit_log_id")).after_state).to include("audit_amount_cents" => 1200, "audit_recipient" => "Demo Sponsor")
     other_sponsor_id = Sponsor.insert_all!([{ event_id: source.id, name: "Regular Sponsor", contact_email: "regular@example.com", slug: "regular-sponsor" }]).rows.sole.sole
     expect(AdminMcp::DemoProvider.for_action?("create_invoice", source, parameters: { "sponsor_id" => other_sponsor_id })).to be(false)
     verification = approve_dashboard_action("bulk_verify_workspaces", nil) do |review|
       expect(review.css("ul[aria-label='Eligible workspaces'] li").map(&:text)).to eq(["##{workspace.id} #{workspace.domain}"])
+      expect(review.css("ul[aria-label='Eligible workspaces'] a").sole["href"]).to eq(google_workspace_process_admin_path(workspace.id))
     end
     expect(connection.audit_logs.find(verification.fetch("audit_log_id")).after_state).to include("verified_workspace_ids" => [workspace.id])
     expect(workspace.reload).to be_verified
     expect(other_workspace.reload).to be_verifying
     approve_dashboard_action("cancel_recurring_donation", subscription) do |review|
-      expect(review.css("a").map { |link| link["href"] }).to include(recurring_donation_path(subscription.url_hash))
+      expect(review.css("a").map { |link| link["href"] }).to include(recurring_donations_admin_index_path(recurring_donation_id: subscription.id))
+      expect(review.text).to include(Money.from_cents(subscription.amount, "USD").format(with_currency: true))
     end
     expect(subscription.reload).to be_canceled
+  end
+
+  it "refuses to verify a workspace whose domain changed after the request" do
+    workspace = GSuite.create!(event: demo_source, domain: "admin-mcp-demo-verify.example.org", aasm_state: "verifying")
+    request = request_actions([{ action_name: "bulk_verify_workspaces" }])
+    batch = connection.approval_batches.find(request.fetch("batch_id"))
+    expect(batch.items.sole.parameters.fetch("reviewed_facts")).to include("workspace_domains" => [workspace.domain])
+    workspace.update_column(:domain, "admin-mcp-demo.example.org")
+    sign_in(user)
+    post approve_admin_mcp_approval_path(batch)
+    expect(batch.items.sole.reload).to have_attributes(status: "failed", error_message: include("reviewed details changed"))
+    expect(workspace.reload).to be_verifying
   end
 
   def demo_source
@@ -169,6 +184,7 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     CanonicalTransaction.insert_all!([{ hcb_code: invoice.hcb_code, memo: "Workshop settlement", date: Date.current, amount_cents: 5000 }])
     expect(approve_dashboard_action("refund_invoice", invoice, amount_cents: 2000)).to include("provider_mode" => "demo_adapter")
     expect(invoice.reload).to be_refunded_v2
+    expect(connection.audit_logs.find_by!(action_name: "refund_invoice").after_state).to include("audit_amount_cents" => 2000, "audit_recipient" => "Admin MCP Demo Sponsor")
   end
 
   it "activates a seeded signed application without DocuSeal, Airtable, or an activation email" do
@@ -260,6 +276,8 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
         )
       end
     end.to have_enqueued_mail(Contract::PartyMailer, :notify)
+    expect(Contract::PartyMailer.with(party:).notify.message.subject).to include(application.name)
+    expect(connection.audit_logs.find_by!(action_name: "resend_contract").after_state).to include("delivery_status" => "queued")
     approve_dashboard_action("void_contract", contract)
     expect(contract.reload).to be_voided
 
@@ -416,6 +434,7 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
       expect(review.text).to include("Current amount: #{payment.amount.format(with_currency: true)}", "Payee: #{payment.payee.display_name}")
     end
     expect(payment.reload).to be_canceled
+    expect(connection.audit_logs.find_by!(action_name: "cancel_payment").after_state).to include("audit_amount_cents" => payment.amount_cents, "audit_recipient" => payment.payee.display_name)
     approve_dashboard_action("assign_canonical_transaction", transaction, event_id: event.id)
     expect(transaction.reload.canonical_event_mapping.event).to eq(event)
     expect(transaction.ledger_item.primary_ledger).to eq(event.ledger)
@@ -469,6 +488,7 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     result = approve_dashboard_action("create_card_grant", source, email: owner.email, purpose: "Admin MCP Demo new grant", amount_cents: 1500)
     grant = CardGrant.find(result.fetch("id"))
     expect(grant.amount_cents).to eq(1500)
+    expect(connection.audit_logs.find(result.fetch("audit_log_id")).after_state).to include("audit_amount_cents" => 1500, "audit_recipient" => owner.name)
     approve_dashboard_action("top_up_card_grant", grant, amount_cents: 500)
     expect(grant.reload.amount_cents).to eq(2000)
     approve_dashboard_action("withdraw_card_grant", grant, amount_cents: 500)
@@ -504,6 +524,9 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     check = IncreaseCheck.find(approve_dashboard_action("create_check", source, amount_cents: 1000, memo: "Admin MCP Demo outbound check",
                                                         payment_for: "Workshop supplies", payment_recipient_id: recipient.hashid).fetch("id"))
     expect(check).to be_pending
+    expect(connection.audit_logs.find_by!(action_name: "create_check").after_state).to include("audit_amount_cents" => 1000, "audit_recipient" => recipient.name)
+    get admin_mcp_settings_path
+    expect(response.body).to include("$10.00 USD · #{recipient.name}")
     expect(approve_dashboard_action("approve_check", check)).to include("provider_mode" => "demo_adapter")
     expect(check.reload).to be_column_issued
     expect(approve_dashboard_action("stop_check_payment", check)).to include("provider_mode" => "demo_adapter")
@@ -829,7 +852,7 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     get admin_mcp_approval_path(result.fetch("batch_id"))
     expect(response).to have_http_status(:ok)
     page = Nokogiri::HTML(response.body).at_css("#action-0")
-    expect(page.at_css("a[href$='#{contracts_admin_index_path}']").text).to eq("Contract")
+    expect(page.at_css("a[href$='#{contracts_admin_index_path(contract_id: id)}']").text).to eq("Contract ##{id}")
     expect(page.text).to include("Pending")
     post approve_admin_mcp_approval_path(result.fetch("batch_id"))
     expect(contract.comments.reload.sole).to have_attributes(content: "Staff contract note", admin_only: true)
@@ -1022,6 +1045,9 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
       expect(changed_record.reload.public_send(predicate)).to be(false)
       post approve_admin_mcp_approval_path(batch.fetch("batch_id"))
       item = connection.approval_batches.find(batch.fetch("batch_id")).items.sole
+      if action_name.in?(%w[send_wire submit_check_deposit])
+        expect(item.parameters.fetch("reviewed_facts")).to include("provider_mode" => "demo_adapter")
+      end
       expect(item.status).to eq("succeeded"), "#{action_name}: #{item.error_message}"
       expect(item.result).to include("outcome" => "executed", "provider_mode" => "demo_adapter", "provider_sync" => "skipped_placeholder_credentials")
       expect(connection.audit_logs.find_by!(approval_item: item).after_state).to include("provider_mode" => "demo_adapter")
@@ -1173,6 +1199,20 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     post approve_admin_mcp_approval_path(result.fetch("batch_id"))
     item = connection.approval_batches.find(result.fetch("batch_id")).items.sole
     expect(item.result).to include("outcome" => "deferred_external_provider")
+    expect(wire.reload).to be_pending
+  end
+
+  it "refuses to send when the reviewed Column provider mode changed" do
+    stub_request(:get, "https://api.column.com/institutions/DEUTDEDB").to_return_json(status: 200, body: { country_code: "DE" })
+    wire = create(:wire, :pending, event:)
+    result = request_actions([{ action_name: "send_wire", target_type: "wire", target_id: wire.id }])
+    batch = connection.approval_batches.find(result.fetch("batch_id"))
+    expect(batch.items.sole.parameters.fetch("reviewed_facts")).to include("provider_mode" => "unavailable")
+    allow(AdminMcp::ActionRegistry).to receive(:column_provider_mode).and_return("live")
+    expect_any_instance_of(Wire).not_to receive(:send_wire!)
+    sign_in(user)
+    post approve_admin_mcp_approval_path(batch)
+    expect(batch.items.sole.reload).to have_attributes(status: "failed", error_message: include("reviewed details changed"))
     expect(wire.reload).to be_pending
   end
 

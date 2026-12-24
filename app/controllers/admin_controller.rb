@@ -1089,6 +1089,7 @@ class AdminController < Admin::BaseController
     @event = Event.find_by(id: params[:event_id]) if params[:event_id].present?
 
     relation = RecurringDonation.includes(:event).where.not(stripe_status: [:incomplete, :incomplete_expired])
+    relation = relation.where(id: params[:recurring_donation_id]) if params[:recurring_donation_id].present?
 
     relation = relation.active if @active
     relation = relation.canceled if @canceled

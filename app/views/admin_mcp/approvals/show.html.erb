@@ -48,6 +48,9 @@
           <p>Current details have changed: <strong><%= current_summary %></strong></p>
         <% end %>
         <p>Status: <%= item.status.humanize %></p>
+        <% if (provider_mode = item.parameters.fetch("reviewed_facts", {})["provider_mode"]) %>
+          <p><strong>Requested provider mode:</strong> <%= provider_mode.humanize %></p>
+        <% end %>
         <% if entry[:demo] %>
           <p><strong>Local demo adapter:</strong> This approval updates local demo state without contacting an external provider.</p>
           <% if item.action_name == "retry_reimbursement_payout" %>
@@ -96,7 +99,7 @@
         <% if entry[:workspaces].present? %>
           <ul aria-label="Eligible workspaces">
             <% entry[:workspaces].each do |id, domain| %>
-              <li>#<%= id %> <%= domain %></li>
+              <li><%= link_to "##{id} #{domain}", google_workspace_process_admin_path(id) %></li>
             <% end %>
           </ul>
         <% end %>

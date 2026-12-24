@@ -9,7 +9,7 @@ module AdminMcp
       comments tags organizers organizations event source_event destination_event transfer_history recent_transactions recent_activity
       creator requested_by fulfilled_by processor recipient sender reviewer author collected_by approval_attempts
       ledger_item pending_transfers history receipts paper_check display_name donor_name sponsor_name agreement_name
-      manually_marked_as_paid_by last_frozen_by locked_by transfer_sides payout_timeline pending_reimbursements
+      manually_marked_as_paid_by last_frozen_by locked_by transfer_sides payout_timeline pending_reimbursements cardholder card_grant recent_activities
     ].freeze
     DisbursementExpansion = Struct.new(:histories, :event_summaries, :recent_transactions, keyword_init: true)
 
@@ -165,6 +165,8 @@ module AdminMcp
         if record.is_a?(StripeCard)
           fields[:user_id] = record.stripe_cardholder.user_id
           fields[:card_grant_id] = record.card_grant&.id
+          fields[:cardholder] = visible_summary(record.user, context:)
+          fields[:card_grant] = visible_summary(record.card_grant, context:)
         end
         fields
       when Invoice, Event::Application, Receipt, Contract, Tax::Form
@@ -332,6 +334,7 @@ module AdminMcp
         end,
         event_applications: user.applications.filter_map { |application| visible_summary(application, context:) },
         created_at: user.created_at, last_activity_at: user.last_seen_at,
+        recent_activities: recent_user_activities(user, context:),
         card_grants_count: grants.size, reimbursement_reports_count: reports.size,
         card_grant_links: record_links(grants, context:), reimbursement_report_links: record_links(reports, context:),
         card_locking: { locked: user.cards_locked?, suppressed_until: user.card_locking_suppressed_until },
@@ -346,6 +349,18 @@ module AdminMcp
         fields.merge!(running_balance_enabled: user.running_balance_enabled?, phone_number_verification_bypassed: user.phone_number_verification_bypassed?)
       end
       fields
+    end
+
+    def recent_user_activities(user, context:)
+      PublicActivity::Activity.where(owner: user).where(trackable_type: Records::TYPES.values.map { |model,| model.base_class.name }.uniq)
+                              .order(created_at: :desc, id: :desc).limit(50).includes(:trackable).filter_map do |activity|
+        record = activity.trackable
+        next unless record && Records::TYPES.values.any? { |model,| record.is_a?(model) } && Records.readable?(record, context:)
+
+        { action: activity.key, created_at: activity.created_at, record_type: Records.type_for(record), id: record.id,
+          url: context.dashboard_url(Records.dashboard_path(record, context:))
+}
+      end.first(10)
     end
 
     def card_grant_detail(record, context:)

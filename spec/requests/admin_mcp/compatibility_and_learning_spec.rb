@@ -56,6 +56,26 @@ RSpec.describe "Admin MCP compatibility and learning", type: :request do
     expect(response.headers["WWW-Authenticate"]).to include(%(resource_metadata="#{admin_mcp_protected_resource_metadata_url}"), 'scope="admin_mcp"')
   end
 
+  it "logs authenticated protocol failures without persisting the rejected payload" do
+    mcp(rpc("tools/call"))
+    mcp(rpc("tools/call", { name: { secret: "Never persist this" } }))
+    mcp(rpc("unsupported/method"))
+    post "/admin/mcp", params: "{", headers: { "Content-Type" => "application/json", "Authorization" => "Bearer #{credentials.last}" }
+    expect(response.parsed_body.dig("error", "code")).to eq(-32700)
+    expect(connection.tool_call_logs.order(:id).pluck(:error_code)).to eq(%w[invalid_argument invalid_argument method_not_found parse_error])
+    expect(connection.tool_call_logs.pluck(:metadata).map { |entry| entry.fetch("validation_message") }).to include("Tool name must be a nonblank string", "Method not found", "Malformed JSON")
+    expect(connection.tool_call_logs.as_json.to_json).not_to include("Never persist this")
+  end
+
+  it "does not confuse distinct malformed inputs with identical redacted arguments" do
+    %w[first second second].each { |secret| tool("get_record", password: secret) }
+    calls = connection.tool_call_logs.order(:id).to_a
+    expect(calls.map(&:arguments_redacted).uniq).to eq([{ "password" => "[REDACTED]" }])
+    expect(calls.map { |call| call.metadata["arguments_fingerprint"] }.uniq.size).to eq(2)
+    expect(calls.last.metadata.fetch("validation_message")).to eq("Missing required arguments: record_type, id")
+    expect(AdminMcp::FrictionAnalyzer.analyze(calls)).to include(retries: 1, abandoned_attempts: 2)
+  end
+
   it "initializes without Accept and returns an ID that legacy clients may send back" do
     mcp(rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "spec", version: "1" } }))
     expect(response).to have_http_status(:ok)

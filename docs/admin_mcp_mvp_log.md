@@ -428,6 +428,17 @@ OAuth connections, tax ID requests, user-ID scopes and auditor dashboard pages w
 - Expanded disbursements reuse organization summaries and fetch pair history and recent transactions in batches. Per-record ledger panels and comment queries remain.
 - Added approval actions for contact claims, fee-waiver eligibility, manual bank entries, contract reissue, virtual standalone issuance, and first activation of an eligible physical standalone card. Card issuance requires an existing cardholder, activation is owner-only, and replacement cards still use the dashboard. Provider-backed paths require configured credentials. This is not full dashboard parity.
 
+### Iteration 10B — Independent reports and follow-up
+
+The Actions and Jobs graders tested `f1e888ee1`, before 10A. The Reads report was not yet available.
+
+| Report | Grades | Findings |
+|---|---|---|
+| Actions | A1, A4, A6, A13: B; other 13: A | 112 of 113 actions produced the intended effect. The grader counted 44 absent and 23 partial staff handlers. Contract resend queued mail that failed to render. Remaining review and audit gaps included recurring amounts, provider-mode and Workspace-domain drift, target links, and missing financial or delivery facts. |
+| Jobs and logs | W1, W2, L3, L4: A; L1, L2 and all four core jobs: B | Known-tool failures, different-ID retry handling, wires/PayPal/receipts triage, and card IDs were verified. Gaps included unlogged protocol errors, redaction collisions, triage ordering and omissions, expanded SQL fanout, missing card links and user activity, and dynamic queries over projected version fields. |
+
+10B makes contract mail rendering tolerate missing prefills and records resends as queued, not confirmed delivered. It captures financial audit facts, snapshots Column provider mode and Workspace domains, and adds review links. Triage gives elevated/high approvals and operational blockers priority. Card details link to the visible cardholder and grant, and user detail includes recent dashboard-readable activity. Protocol failures log safe validation messages; retry matching uses a keyed fingerprint without storing raw arguments. Full dashboard handler coverage, wire/PayPal context depth, and dynamic reporting projection remain open.
+
 ## How to Run & Test
 
 From the repository root with the usual HCB local services and dependencies running:

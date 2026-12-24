@@ -146,7 +146,12 @@ module AdminMcp
       when StripeCard::PersonalizationDesign
         { record_type: "card_design", url: stripe_cards_personalization_design_path(target), status: target.stripe_status }
       when RecurringDonation
-        { record_type: "recurring_donation", url: recurring_donation_path(target.url_hash), status: target.stripe_status } if target.url_hash.present?
+        url = if context.staff_read?
+                recurring_donations_admin_index_path(recurring_donation_id: target.id)
+              elsif target.url_hash.present?
+                recurring_donation_path(target.url_hash)
+              end
+        { record_type: "recurring_donation", id: target.id, url:, status: target.stripe_status, amount_cents: target.amount, currency: "USD" }
       when Event::Group
         { record_type: "event_group", id: target.id, url: admin_event_groups_path, name: target.name }
       when Referral::Program
@@ -174,7 +179,7 @@ module AdminMcp
         if Records::TYPES.values.any? { |model, *| target.is_a?(model) }
           detail = RecordSerializer.serialize_detail(target, context:)
           detail[:amount_cents] ||= detail[:item_amount_cents] if action_name.in?(%w[archive_invoice unarchive_invoice])
-          if action_name.in?(%w[resend_contract reissue_contract])
+          if action_name.in?(%w[resend_contract reissue_contract void_contract add_contract_comment])
             detail[:url] = contracts_admin_index_path(contract_id: target.id)
             detail[:name] = "Contract ##{target.id}"
           end

@@ -37,6 +37,8 @@ module AdminMcp
 
     def self.log_call_for(context:, tool_name:, arguments:, duration_ms:, error_code:, metadata: {})
       redacted = Redactor.redact_arguments(arguments).with_indifferent_access
+      operation = ActionBatch.canonical_request(arguments.deep_stringify_keys.except("intent", "sequence_id"))
+      fingerprint = OpenSSL::HMAC.hexdigest("SHA256", Rails.application.key_generator.generate_key("admin-mcp-argument-fingerprint"), operation.to_json)
       ToolCallLog.create!(
         connection: context.connection,
         user: context.user,
@@ -47,7 +49,7 @@ module AdminMcp
         status: error_code ? :error : :ok,
         error_code:,
         duration_ms:,
-        metadata: Redactor.redact_arguments(metadata)
+        metadata: Redactor.redact_arguments(metadata).merge(arguments_fingerprint: fingerprint)
       )
 
     end

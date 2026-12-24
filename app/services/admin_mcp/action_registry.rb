@@ -479,7 +479,9 @@ module AdminMcp
         column_id = parameters.fetch("column_id")
         raise ArgumentError, "Invalid Column check ID" unless column_id.is_a?(String) && column_id.match?(/\A[a-z]+_[A-Za-z0-9]+\z/)
 
-        { "amount_cents" => target.amount_cents, "source" => target.event.name, "record" => column_id, "record_version" => target.updated_at.iso8601(6) }
+        { "amount_cents" => target.amount_cents, "source" => target.event.name, "record" => column_id, "record_version" => target.updated_at.iso8601(6),
+          "provider_mode" => column_provider_mode(target)
+}
       when "reject_check_deposit"
         reason = parameters.fetch("reason")
         raise ArgumentError, "Unknown check rejection reason" unless CheckDeposit.rejection_reasons.key?(reason)
@@ -499,7 +501,9 @@ module AdminMcp
       when "freeze_card_grant", "unfreeze_card_grant"
         { "recipient" => target.user&.name || target.event.name, "recipient_id" => target.user_id, "source" => target.event.name, "card_id" => target.stripe_card_id }
       when "send_wire", "reject_wire"
-        { "amount_cents" => target.usd_amount_cents, "recipient" => target.recipient_name, "source" => target.event.name, "record_version" => target.updated_at.iso8601(6) }
+        { "amount_cents" => target.usd_amount_cents, "recipient" => target.recipient_name, "source" => target.event.name, "record_version" => target.updated_at.iso8601(6) }.tap do |details|
+          details["provider_mode"] = column_provider_mode(target) if action_name == "send_wire"
+        end
       when "invite_user"
         { "recipient" => parameters.fetch("email"), "record" => "#{target.name} (#{parameters.fetch('role', 'member')})" }
       when "remove_user_from_organization"
@@ -553,17 +557,20 @@ module AdminMcp
         authorize!(action_name, target, parameters, user: acting_user, user_session:)
         target.fee&.lock! if action_name.in?(%w[waive_fee reinstate_fee])
         check_recipient(target, parameters).lock! if action_name == "create_check"
-        if approved_by && approval_item && facts(action_name, target, parameters) != (reviewed_facts || approval_item.parameters.fetch("reviewed_facts"))
+        reviewed_facts ||= approval_item&.parameters&.fetch("reviewed_facts")
+        if approved_by && approval_item && facts(action_name, target, parameters) != reviewed_facts
           raise ArgumentError, "The reviewed details changed; submit a new request"
         end
 
         before = action_name == "create_disbursement" || DASHBOARD_CREATIONS.include?(action_name) ? {} : state(action_name, target, parameters)
         result, outcome, provider_details = if action_name == "bulk_verify_workspaces"
-                                              verify_workspaces!(reviewed_facts || approval_item.parameters.fetch("reviewed_facts"))
+                                              verify_workspaces!(reviewed_facts)
                                             else
-                                              perform!(action_name, target, parameters, acting_user, connection.user, user_session:)
+                                              perform!(action_name, target, parameters, acting_user, connection.user, user_session:,
+                                                                                                                      provider_mode: reviewed_facts&.fetch("provider_mode", nil))
                                             end
         after = state(action_name, result, parameters)
+        after.merge!(financial_audit_details(action_name, result, parameters)) unless outcome
         after["outcome"] = outcome if outcome
         after.merge!(provider_details) if provider_details
         log = AuditLog.create!(
@@ -709,7 +716,7 @@ module AdminMcp
       log.after_state.except("comment_id").merge(log.metadata.slice("updated_at_after_undo").transform_keys { "updated_at" })
     end
 
-    def perform!(action_name, target, parameters, actor, requester, user_session: nil)
+    def perform!(action_name, target, parameters, actor, requester, user_session: nil, provider_mode: nil)
       case action_name
       when *DASHBOARD_CREATIONS, *DASHBOARD_RULES.keys
         return perform_dashboard!(action_name, target, parameters, actor, user_session:)
@@ -817,14 +824,14 @@ module AdminMcp
           raise ArgumentError, "The payment recipient is not payable"
         end
 
-        column_key = Credentials.fetch(:COLUMN, ColumnService::ENVIRONMENT, :API_KEY)
-        if DemoProvider.eligible?(target, column_key)
+        mode = provider_mode || column_provider_mode(target)
+        if mode == "demo_adapter"
           GovernanceService::Admin::Transfer::Approval.new(transfer: target, amount_cents: target.usd_amount_cents, user: actor).ensure_may_approve!
           target.mark_approved
           target.save!(validate: false)
           return [target, nil, DemoProvider::SYNC]
         end
-        return [target, "deferred_external_provider"] unless provider_available?(column_key)
+        return [target, "deferred_external_provider"] unless mode == "live"
 
         GovernanceService::Admin::Transfer::Approval.new(transfer: target, amount_cents: target.usd_amount_cents, user: actor).ensure_may_approve!
         target.send_wire!
@@ -919,12 +926,12 @@ module AdminMcp
         column_id = parameters.fetch("column_id")
         raise ArgumentError, "Invalid Column check ID" unless column_id.is_a?(String) && column_id.match?(/\A[a-z]+_[A-Za-z0-9]+\z/)
 
-        column_key = Credentials.fetch(:COLUMN, ColumnService::ENVIRONMENT, :API_KEY)
-        if DemoProvider.eligible?(target, column_key)
+        mode = provider_mode || column_provider_mode(target)
+        if mode == "demo_adapter"
           target.update!(column_id:, status: :submitted)
           return [target, nil, DemoProvider::SYNC]
         end
-        return [target, "deferred_external_provider"] unless provider_available?(column_key)
+        return [target, "deferred_external_provider"] unless mode == "live"
 
         ColumnService.get("/transfers/checks/#{column_id}")
         target.update!(column_id:, status: :submitted)
@@ -961,6 +968,24 @@ module AdminMcp
 
     def provider_available?(key)
       (Rails.env.production? || Rails.env.development?) && key.present? && !key.match?(/fake|placeholder|\.\.\./i)
+    end
+
+    def column_provider_mode(target)
+      key = Credentials.fetch(:COLUMN, ColumnService::ENVIRONMENT, :API_KEY)
+      return "demo_adapter" if DemoProvider.eligible?(target, key)
+
+      provider_available?(key) ? "live" : "unavailable"
+    end
+
+    def financial_audit_details(action_name, result, parameters)
+      amount, recipient, currency = case action_name
+                                    when "create_check" then [result.amount, result.recipient_name]
+                                    when "create_card_grant" then [result.amount_cents, result.user&.name || result.email]
+                                    when "create_invoice" then [result.total || result.item_amount, result.sponsor.name]
+                                    when "refund_invoice" then [parameters.fetch("amount_cents"), result.sponsor.name]
+                                    when "cancel_payment" then [result.amount_cents, result.payee.display_name, result.currency]
+                                    end
+      amount ? { "audit_amount_cents" => amount, "audit_recipient" => recipient, "audit_currency" => currency || "USD" } : {}
     end
 
     def dashboard_record(action_name, event, parameters, actor)
@@ -1009,8 +1034,10 @@ module AdminMcp
       end
 
       if action_name == "bulk_verify_workspaces"
-        ids = eligible_workspaces_for_verification.map(&:first)
-        return { "record" => "Eligible workspaces awaiting verification", "workspace_count" => ids.size, "workspace_ids" => ids }
+        workspaces = eligible_workspaces_for_verification
+        return { "record" => "Eligible workspaces awaiting verification", "workspace_count" => workspaces.size,
+                 "workspace_ids" => workspaces.map(&:first), "workspace_domains" => workspaces.map(&:last)
+}
       end
 
       if action_name.in?(%w[create_event_group create_referral_program])
@@ -1215,7 +1242,7 @@ module AdminMcp
       when "update_card_controls"
         { "card_status" => target.stripe_status, "cash_withdrawal_enabled" => target.cash_withdrawal_enabled? }
       when "cancel_recurring_donation"
-        { "status" => target.stripe_status, "cancelled_at" => target.canceled_at&.iso8601 }
+        { "status" => target.stripe_status, "cancelled_at" => target.canceled_at&.iso8601, "amount_cents" => target.amount }
       when "activate_event_application"
         { "status" => target.aasm_state, "contract_status" => target.contract&.aasm_state, "organization_id" => target.event&.id }
       when "freeze_organization" then { "financially_frozen" => target.financially_frozen? }
@@ -1390,6 +1417,7 @@ module AdminMcp
           raise ActiveRecord::RecordInvalid, target unless target.cancel
         else
           target.deliver
+          return [target, nil, { "delivery_status" => "queued" }]
         end
       when "cancel_ach_transfer", "reject_wise_transfer", "reject_paypal_transfer", "cancel_disbursement"
         target.mark_rejected!
@@ -1420,7 +1448,9 @@ module AdminMcp
 
         target.cancel!
       when "update_card_controls" then target.update!(cash_withdrawal_enabled: parameters.fetch("cash_withdrawal_enabled"))
-      when "resend_contract" then target.parties.find(parameters.fetch("party_id")).notify
+      when "resend_contract"
+        target.parties.find(parameters.fetch("party_id")).notify
+        return [target, nil, { "delivery_status" => "queued" }]
       when "revoke_workspace"
         raise ArgumentError, "Workspace already has a revocation" if target.revocation
 

@@ -125,24 +125,51 @@ class AdminMcpController < ActionController::API
 
     message = parse_message(raw)
     unless message.is_a?(Array)
-      reply = transport.handle_request(rack_request(raw))
+      reply = dispatch_rpc(transport, raw, message)
       add_session_header(message, reply)
       return write_transport_response(reply)
     end
 
     if MCP::Configuration.modern_protocol_version?(request.get_header("HTTP_MCP_PROTOCOL_VERSION"))
-      return write_transport_response(transport.handle_request(rack_request(raw)))
+      return write_transport_response(dispatch_rpc(transport, raw, message))
     end
     return rpc_error("Batch must contain between 1 and #{MAX_BATCH_ITEMS} messages", status: 400) unless message.size.between?(1, MAX_BATCH_ITEMS)
 
     replies = message.filter_map do |entry|
-      status, headers, body = transport.handle_request(rack_request(entry.to_json))
+      status, headers, body = dispatch_rpc(transport, entry.to_json, entry)
       return write_transport_response([status, headers, body]) if [406, 415].include?(status)
 
       add_session_header(entry, [status, headers, body])
       JSON.parse(body.join) if status != 202
     end
     replies.empty? ? head(:accepted) : write_transport_response([200, { "content-type" => "application/json" }, [replies.to_json]])
+  end
+
+  def dispatch_rpc(transport, raw, message)
+    reply = transport.handle_request(rack_request(raw))
+    return reply unless reply[1]["content-type"]&.start_with?("application/json")
+
+    payload = JSON.parse(reply[2].join)
+    error = payload["error"] if payload.is_a?(Hash)
+    descriptor = rpc_failure(error, message) if error.is_a?(Hash)
+    if descriptor
+      code, description = descriptor
+      AdminMcp::BaseTool.log_call_for(context: AdminMcp::Context.new(connection: @connection), tool_name: "json_rpc",
+                                      arguments: {}, duration_ms: nil, error_code: code, metadata: { validation_message: description })
+    end
+    reply
+  end
+
+  def rpc_failure(error, message)
+    case error["code"]
+    when -32_700 then ["parse_error", "Malformed JSON"]
+    when -32_601 then ["method_not_found", "Method not found"]
+    when -32_602, -32_600
+      return unless message.is_a?(Hash) && message["method"] == "tools/call"
+
+      name = message["params"]["name"] if message["params"].is_a?(Hash)
+      ["invalid_argument", "Tool name must be a nonblank string"] unless name.is_a?(String) && name.present?
+    end
   end
 
   def parse_message(raw)

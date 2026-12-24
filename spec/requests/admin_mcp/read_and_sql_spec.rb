@@ -301,6 +301,7 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     create(:organizer_position, event:, user: person, role: :reader)
     application = create(:event_application, user: person)
     card = create(:stripe_card, :with_stripe_id, event:, stripe_cardholder: create(:stripe_cardholder, user: person))
+    PublicActivity::Activity.create!(owner: person, trackable: card, key: "stripe_card.create")
     group = Event::Group.create!(user:, name: "Robotics cohort")
     group.memberships.create!(event:)
 
@@ -308,6 +309,7 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     expect(profile.fetch("organizations")).to include(a_hash_including("id" => event.id, "role" => "reader"))
     expect(profile.fetch("event_applications").sole).to include("id" => application.id)
     expect(profile.fetch("stripe_cards").sole).to include("id" => card.id, "last4" => "9876")
+    expect(profile.fetch("recent_activities")).to include(a_hash_including("action" => "stripe_card.create", "url" => end_with(stripe_card_path(card))))
     expect(run_tool("list_records", record_type: "stripe_card", event_id: event.id).fetch("records").sole).to include("id" => card.id)
     expect(run_tool("get_record", record_type: "stripe_card", id: card.id)).to include("status" => "active")
     expect(run_tool("get_record", record_type: "event", id: event.id).fetch("event_groups")).to eq([{ "id" => group.id, "name" => group.name }])
@@ -437,6 +439,24 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     )
   end
 
+  it "prioritizes elevated approvals and operational blockers over routine triage" do
+    organization = create(:event)
+    connection.approval_batches.create!(requested_by_user: user, idempotency_key: "routine", agent_reason: "Routine", risk_level: :routine)
+    elevated = connection.approval_batches.create!(requested_by_user: user, idempotency_key: "elevated", agent_reason: "Elevated", risk_level: :elevated)
+    deposit = CheckDeposit.insert_all!([{ event_id: organization.id, created_by_id: user.id, increase_status: "manual_submission_required", amount_cents: 400 }]).rows.sole.sole
+    attributes = { event_id: organization.id, ledger_id: organization.ledger.id, user_id: user.id, recipient_country: 0,
+                   recipient_name: "Vendor", recipient_email: "vendor@example.com", currency: "USD", amount_cents: 2000, payment_for: "Supplies"
+}
+    wise = WiseTransfer.insert_all!([attributes.merge(aasm_state: "approved")]).rows.sole.sole
+    WiseTransfer.insert_all!([attributes.merge(aasm_state: "sent", sent_at: Time.current)])
+
+    queue = run_tool("triage_queue", limit: 3)
+    expect(queue.fetch("category_counts")).to include("check_deposit" => 1, "wise_transfer" => 1)
+    expect(queue.fetch("records").map { |entry| entry.values_at("record_type", "id") }).to eq(
+      [["approval_batch", elevated.id], ["check_deposit", deposit], ["wise_transfer", wise]]
+    )
+  end
+
   it "includes application website, political, planning, affiliation, and referral answers" do
     application = create(:event_application, website_url: "https://example.org", political_description: "Hosts civic debates",
                          previously_applied: false, planning_duration: "Six months", referrer: "Another team", referral_code: "clubs")
@@ -514,7 +534,9 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     stripe_card = create(:stripe_card, :with_stripe_id, event:, stripe_cardholder: cardholder)
     grant = create(:card_grant, event:, user: cardholder.user, email: cardholder.user.email, sent_by: user, stripe_card:)
     expect(run_tool("get_record", record_type: "stripe_card", id: stripe_card.id)).to include(
-      "user_id" => cardholder.user_id, "card_grant_id" => grant.id
+      "user_id" => cardholder.user_id, "card_grant_id" => grant.id,
+      "cardholder" => a_hash_including("url" => end_with(user_path(cardholder.user))),
+      "card_grant" => a_hash_including("url" => end_with(card_grant_path(grant)))
     )
     detail = run_tool("get_record", record_type: "card_grant", id: grant.id)
     expect(detail).to include("created_at" => be_present, "stripe_card" => a_hash_including("last4" => "9876", "exp_month" => 2, "exp_year" => 2030, "expiry" => "02/2030"))

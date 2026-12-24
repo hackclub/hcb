@@ -17,7 +17,9 @@ module AdminMcp
         approvals = context.connection.approval_batches.pending
         category_counts = { approval_batch: approvals.count }
         candidates = {
-          approval_batch: approvals.order(Arel.sql("CASE risk_level WHEN 'high' THEN 0 WHEN 'elevated' THEN 1 ELSE 2 END"), :created_at, :id).limit(limit).to_a,
+          high_approval: approvals.high.order(:created_at, :id).limit(limit).to_a,
+          elevated_approval: approvals.elevated.order(:created_at, :id).limit(limit).to_a,
+          approval_batch: approvals.routine.order(:created_at, :id).limit(limit).to_a,
         }
         relations = {
           ach_transfer: AchTransfer.pending,
@@ -28,6 +30,8 @@ module AdminMcp
           increase_check: IncreaseCheck.pending,
           wire: Wire.pending,
           paypal_transfer: PaypalTransfer.pending,
+          check_deposit: CheckDeposit.manual_submission_required,
+          wise_transfer: WiseTransfer.approved.where(sent_at: nil),
           missing_receipt: Ledger::Item.missing_receipt,
         }
         relations.each do |category, relation|
@@ -40,17 +44,20 @@ module AdminMcp
           end
         end
 
-        queue = limit.times.flat_map do |index|
-          candidates.values.filter_map do |rows|
-            rows[index]
-          end
-        end.first(limit).map { |record| queue_entry(record, context:) }
+        urgent = candidates.delete(:high_approval) + candidates.delete(:elevated_approval)
+        actionable = candidates.extract!(:disbursement, :check_deposit, :wise_transfer)
+        queue = (urgent + interleave(actionable, limit) + interleave(candidates, limit))
+                .first(limit).map { |record| queue_entry(record, context:) }
         total = category_counts.values.sum
         truncated = total > queue.size
         {
           records: queue, returned_count: queue.size, total_count: total, truncated:, category_counts:,
           how_to_get_rest: ("Increase triage_queue limit up to 100. For larger queues, page through list_records by record_type and pending status; use HCB Admin MCP settings for approval requests." if truncated),
         }
+      end
+
+      def self.interleave(candidates, limit)
+        limit.times.flat_map { |index| candidates.values.filter_map { |rows| rows[index] } }
       end
 
       def self.queue_entry(record, context:)
