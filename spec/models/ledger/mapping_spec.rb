@@ -36,8 +36,8 @@ RSpec.describe Ledger::Mapping, type: :model do
   end
 
   describe "on_primary_ledger matches ledger.primary" do
-    let(:user) { create(:user) }
-    let(:ledger_item) { create(:ledger_item) }
+    let_it_be(:user) { create(:user) }
+    let_it_be(:ledger_item) { create(:ledger_item) }
 
     context "when on_primary_ledger is true" do
       it "is valid if ledger.primary is true" do
@@ -97,8 +97,8 @@ RSpec.describe Ledger::Mapping, type: :model do
   end
 
   describe "ledger_item uniqueness per ledger" do
-    let(:user) { create(:user) }
-    let!(:primary_ledger) do
+    let_it_be(:user) { create(:user) }
+    let_it_be(:primary_ledger) do
       create(:event).ledger
     end
     let!(:non_primary_ledger) do
@@ -106,7 +106,7 @@ RSpec.describe Ledger::Mapping, type: :model do
       l.save(validate: false)
       l
     end
-    let!(:ledger_item) { create(:ledger_item) }
+    let_it_be(:ledger_item) { create(:ledger_item) }
 
     context "when on_primary_ledger is true" do
       it "allows first mapping of a ledger_item on primary ledger" do
@@ -186,8 +186,8 @@ RSpec.describe Ledger::Mapping, type: :model do
   end
 
   describe "database constraint" do
-    let(:user) { create(:user) }
-    let!(:primary_ledger) do
+    let_it_be(:user) { create(:user) }
+    let_it_be(:primary_ledger) do
       create(:event).ledger
     end
     let!(:non_primary_ledger) do
@@ -195,7 +195,7 @@ RSpec.describe Ledger::Mapping, type: :model do
       l.save(validate: false)
       l
     end
-    let!(:ledger_item) { create(:ledger_item) }
+    let_it_be(:ledger_item) { create(:ledger_item) }
 
     it "enforces uniqueness at database level for primary ledger mappings" do
       # Create first mapping
@@ -265,9 +265,9 @@ RSpec.describe Ledger::Mapping, type: :model do
   end
 
   describe ".map_primary!" do
-    let(:user) { create(:user) }
-    let(:ledger_item) { create(:ledger_item) }
-    let(:primary_ledger) { create(:event).ledger }
+    let_it_be(:user) { create(:user) }
+    let_it_be(:ledger_item) { create(:ledger_item) }
+    let_it_be(:primary_ledger) { create(:event).ledger }
 
     it "creates a primary mapping when none exists" do
       mapping = nil
@@ -322,6 +322,22 @@ RSpec.describe Ledger::Mapping, type: :model do
       expect(non_primary.ledger).to eq(non_primary_ledger)
     end
 
+    it "removes the primary mapping when a person maps onto no ledger" do
+      Ledger::Mapping.map_primary!(ledger: primary_ledger, ledger_item:, mapped_by: user)
+
+      expect {
+        Ledger::Mapping.map_primary!(ledger: nil, ledger_item:, mapped_by: user)
+      }.to change { Ledger::Mapping.count }.by(-1)
+
+      expect(ledger_item.reload.primary_mapping).to be_nil
+    end
+
+    it "does nothing when a person maps an unmapped item onto no ledger" do
+      expect {
+        expect(Ledger::Mapping.map_primary!(ledger: nil, ledger_item:, mapped_by: user)).to be_nil
+      }.not_to(change { Ledger::Mapping.count })
+    end
+
     it "refuses to map onto a non-primary ledger" do
       expect {
         Ledger::Mapping.map_primary!(ledger: create(:ledger), ledger_item:, mapped_by: user)
@@ -355,9 +371,9 @@ RSpec.describe Ledger::Mapping, type: :model do
   end
 
   describe ".map_non_primary!" do
-    let(:user) { create(:user) }
-    let(:ledger_item) { create(:ledger_item) }
-    let(:non_primary_ledger) { create(:ledger) }
+    let_it_be(:user) { create(:user) }
+    let_it_be(:ledger_item) { create(:ledger_item) }
+    let_it_be(:non_primary_ledger) { create(:ledger) }
 
     it "creates a non-primary mapping" do
       mapping = nil
@@ -419,7 +435,7 @@ RSpec.describe Ledger::Mapping, type: :model do
   end
 
   describe "mapped_by scopes" do
-    let(:user) { create(:user) }
+    let_it_be(:user) { create(:user) }
 
     it "separates human and system mappings" do
       human = Ledger::Mapping.map_primary!(ledger: create(:event).ledger, ledger_item: create(:ledger_item), mapped_by: user)

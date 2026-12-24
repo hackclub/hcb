@@ -14,3 +14,24 @@
     opacity: 1;
   }
 }
+
+// The arrow on a tile in the admin homepage's Pinned card. It shows at rest,
+// so the tile reads as a link, and nudges forward on hover or focus.
+.admin-pinned-tile__arrow {
+  color: var(--muted);
+  opacity: 0.6;
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease;
+
+  .admin-pinned-tile:hover &,
+  .admin-pinned-tile:focus-visible & {
+    opacity: 1;
+    transform: translateX(2px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+    transform: none !important;
+  }
+}

@@ -1,34 +1,50 @@
-<%# locals: (item:) %>
+<%# locals: (item:, unrepaid_cents_by_item:) %>
 
+<%# Mirrors ledger/_item's row, with a checkbox in front and nothing that links away from the picker. %>
 <% date = item.datetime.strftime("%b %e, %Y") %>
-<% amount = item.amount.abs.format %>
+<% unrepaid_cents = unrepaid_cents_by_item.fetch(item.id) %>
+<% partially_repaid = unrepaid_cents < -item.amount_cents %>
 
-<tr class="<%= class_names("transaction", "transaction--#{item.sign}", "cursor-pointer hover:bg-blue/5", muted: item.pending?) %>" data-action="click->transaction-selection#toggleRow">
-  <td>
+<%# A picked row deepens its ledger shading and drops the pending dimming, so it stands out from the rest. %>
+<tr class="<%= class_names("transaction", "transaction--#{item.sign}", "cursor-pointer select-none has-[:checked]:!bg-red/30 dark:has-[:checked]:!bg-red/40 has-[:checked]:!text-black dark:has-[:checked]:!text-white", muted: item.pending?) %>"
+    data-action="click->transaction-selection#toggleRow">
+  <td class="w-0 !pr-0">
     <input type="checkbox"
-           aria-label="Repay <%= item.memo %>, <%= amount %> on <%= date %>"
+           class="block w-4 h-4 m-0 cursor-pointer"
+           aria-label="Repay <%= item.memo %>, <%= render_money(unrepaid_cents) %> on <%= date %>"
            data-transaction-selection-target="checkbox"
            data-action="change->transaction-selection#toggle"
            data-transaction-selection-id-param="<%= item.hashid %>"
-           data-transaction-selection-memo-param="<%= item.memo %>"
-           data-transaction-selection-date-param="<%= date %>"
-           data-transaction-selection-amount-param="<%= format("%.2f", -item.amount_cents / 100.0) %>">
+           data-transaction-selection-transaction="<%= repaid_transaction_data(item, unrepaid_cents).to_json %>">
   </td>
   <td class="transaction__icon">
     <div class="tooltipped tooltipped--e" aria-label="<%= item.humanized_type %>">
       <%= render "ledger/items/icon", ledger_item: item %>
     </div>
   </td>
-  <td><%= date %></td>
-  <td class="transaction__memo transaction__memo--fluid min-w-[12rem]">
-    <div>
-      <div class="flex items-center gap-[1ch] min-w-0">
-        <%= render "ledger/items/status", ledger_item: item %>
-        <div class="flex-auto min-w-0 overflow-hidden text-ellipsis" title="<%= item.memo %>">
-          <%= render "ledger/items/memo/memo_text", item: %>
+  <td class="hidden ledger-wide:table-cell nowrap"><%= time_tag(item.datetime, date) %></td>
+  <td class="transaction__memo transaction__memo--fluid">
+    <div class="flex-wrap ledger-wide:flex-nowrap">
+      <div class="contents ledger-wide:block flex-auto min-w-0">
+        <div class="flex items-center gap-[1ch] w-full min-w-0">
+          <%= render "ledger/items/status", ledger_item: item, class_name: "hidden ledger-wide:inline-flex" %>
+          <div class="min-w-0 overflow-hidden text-ellipsis" title="<%= item.memo %>">
+            <%= render "ledger/items/memo/memo_text", item: %>
+          </div>
         </div>
+
+        <%= render layout: "ledger/items/mobile_subtitle", locals: { datetime: item.datetime } do %>
+          <%= render "ledger/items/status", ledger_item: item %>
+        <% end %>
       </div>
     </div>
   </td>
-  <td class="nowrap text-right"><%= item.amount.format %></td>
+  <td class="nowrap text-right">
+    <span class="flex items-center justify-end tabular-nums"><%= item.amount.format %></span>
+    <% if partially_repaid %>
+      <%# Shortened on a phone, where this would otherwise take the column's width from the memo. %>
+      <span class="hidden ledger-wide:block muted text-sm font-normal"><%= render_money(unrepaid_cents) %> left to repay</span>
+      <span class="block ledger-wide:hidden muted text-sm font-normal"><%= render_money(unrepaid_cents) %> left</span>
+    <% end %>
+  </td>
 </tr>

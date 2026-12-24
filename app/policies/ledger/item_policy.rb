@@ -1,77 +1,60 @@
 # frozen_string_literal: true
 
-class Ledger
-  class ItemPolicy < ApplicationPolicy
-    def show?
-      if record.primary_ledger
-        LedgerPolicy.new(user, record.primary_ledger).show? || cardholder?
-      else
-        # Item is unampped, only admins can see it
-        user&.admin?
-      end
-    end
+class Ledger::ItemPolicy < ApplicationPolicy
+  def show?
+    # An item on no ledger is for admins only.
+    return staff?(:write) unless record.primary_ledger
 
-    alias_method :hcb?, :show?
+    allowed_to?(:show?, record.primary_ledger) || cardholder?
+  end
+  alias_rule :hcb?, to: :show?
 
-    def pin?
-      admin_or_member?
-    end
+  # A card grant's ledger has no org of its own, so its deposits are for the
+  # grant's org.
+  def view_verification_deposits? = staff?(:read) || reader?(owning_event)
+  alias_rule :view_admin_only_comments?, to: :auditor?
 
-    def unpin?
-      admin_or_member?
-    end
+  def pin? = member?
+  alias_rule :unpin?, :rename?, :invoice_as_personal_transaction?, :dispute?, to: :pin?
 
-    def rename?
-      admin_or_member?
-    end
+  # The remove button on an item's tags. Admins get it on an item with no
+  # org too.
+  def remove_tag? = staff?(:write) || toggle_tag?
 
-    def invoice_as_personal_transaction?
-      admin_or_member?
-    end
+  # Members link money in on their own ledger. For a transfer from another
+  # organization, they must also be a member of the sender (enforced in
+  # Repayment.repaying_ledger_items).
+  def mark_repayment? = member?
 
-    def dispute?
-      admin_or_member?
-    end
+  # A ledger item has one primary ledger (an org's or a card grant's), so a
+  # tag applies within that one org. Asked as a rule, there's no tag; callers
+  # that have one call toggle_tag?(tag) on the policy.
+  def toggle_tag?(tag = nil)
+    return false if owning_event.nil?
+    return false unless member?(owning_event)
 
-    # Members link money in on their own ledger. A manager of another
-    # organization can link a transfer it sent, from here or from their own
-    # side. Repayment.match_candidates decides which transactions each sees.
-    def mark_repayment?
-      admin_or_member? || (user.present? && user.manageable_events.exists? && DisbursementPolicy.new(user, Disbursement.new(destination_event: record.primary_ledger&.event)).repay?)
-    end
+    tag.nil? || owning_event == tag.event
+  end
 
-    def toggle_tag?(tag = nil)
-      # A ledger item belongs to a single primary ledger (owned by an event or a
-      # card grant), so a tag can only be applied within that one event.
-      return false if event.nil?
-      return false unless user&.admin? || OrganizerPosition.role_at_least?(user, event, :member)
+  private
 
-      tag.nil? || event == tag.event
-    end
+  def membership_event = record.primary_ledger&.event
 
-    private
+  # Admins hold every role, even on a card grant's ledger, which has no org.
+  def member?(...) = staff?(:write) || super
 
-    # A cardholder needn't hold a position in the card's event (a grantee, or
-    # someone whose card outlived their membership), but the charges on their
-    # own card are theirs to see, as HcbCodePolicy#show? already lets the
-    # cardholder in: they're the one who has to upload the receipt. The rest of
-    # the ledger (a grant's topups and withdrawals, say) stays the event's.
-    #
-    # `user` is nil for signed out requests, and a charge whose cardholder
-    # can't be resolved has a nil owner, so without the first clause the two
-    # compare equal and an anonymous request is treated as the cardholder.
-    def cardholder?
-      user.present? && record.linked_object_type == "CardCharge" && record.linked_object&.stripe_cardholder&.user == user
-    end
+  # The org whose ledger the item is on, a card grant's org for its ledger.
+  def owning_event = record.primary_ledger&.event || record.primary_ledger&.card_grant&.event
 
-    def event
-      @event ||= record.primary_ledger&.event || record.primary_ledger&.card_grant&.event
-    end
-
-    def admin_or_member?
-      user&.admin? || OrganizerPosition.role_at_least?(user, record.primary_ledger&.event, :member)
-    end
-
+  # A cardholder needn't hold a position in the card's org (a grantee, or
+  # someone whose card outlived their membership), but the charges on their
+  # own card are theirs to see, as HcbCodePolicy#show? lets them: they upload
+  # the receipt. The rest of the ledger stays the org's.
+  #
+  # The first clause keeps a signed-out request from matching a charge whose
+  # cardholder can't be resolved.
+  def cardholder?
+    user.present? && record.linked_object_type == "CardCharge" && record.linked_object&.stripe_cardholder&.user == user
   end
 
 end

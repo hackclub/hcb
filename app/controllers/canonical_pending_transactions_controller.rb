@@ -5,7 +5,7 @@ class CanonicalPendingTransactionsController < ApplicationController
 
   def show
     @canonical_pending_transaction = CanonicalPendingTransaction.find(params[:id])
-    authorize @canonical_pending_transaction
+    authorize! @canonical_pending_transaction
 
     @event = @canonical_pending_transaction.event
 
@@ -16,7 +16,7 @@ class CanonicalPendingTransactionsController < ApplicationController
   def update
     @canonical_pending_transaction = CanonicalPendingTransaction.find(params[:id])
 
-    authorize @canonical_pending_transaction
+    authorize! @canonical_pending_transaction
 
     @canonical_pending_transaction.update!(canonical_pending_transaction_params)
 
@@ -30,13 +30,13 @@ class CanonicalPendingTransactionsController < ApplicationController
   def set_category
     @canonical_pending_transaction = CanonicalPendingTransaction.find(params[:id])
 
-    authorize @canonical_pending_transaction
+    authorize! @canonical_pending_transaction
 
     slug = params.dig(:canonical_pending_transaction, :category_slug)
 
     Repayment::Chain.set_category!(@canonical_pending_transaction, slug:)
 
-    message = "Transaction category was successfully updated."
+    message = "Transaction category updated."
 
     respond_to do |format|
       format.turbo_stream do
@@ -55,11 +55,7 @@ class CanonicalPendingTransactionsController < ApplicationController
   private
 
   def canonical_pending_transaction_params
-    if admin_signed_in?
-      params.fetch(:canonical_pending_transaction, {}).permit(:fronted, :fee_waived)
-    else
-      params.fetch(:canonical_pending_transaction, {}).permit
-    end
+    params.fetch(:canonical_pending_transaction, {}).permit(policy_for(record: @canonical_pending_transaction).permitted_attributes)
   end
 
 end

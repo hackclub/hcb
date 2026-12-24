@@ -58,6 +58,7 @@ class WiseTransfer < ApplicationRecord
   include Freezable
 
   include HasWiseRecipient
+  include AssignsCurrencyFirst
 
   include Hashid::Rails
   hashid_config salt: ""
@@ -115,6 +116,10 @@ class WiseTransfer < ApplicationRecord
   end
 
   validates_presence_of :payment_for, :recipient_name, :recipient_email
+  # Wise needs the recipient's date of birth. Only checked on create, since transfers sent before it was
+  # required are saved again as they're processed.
+  validates_presence_of :recipient_birthday, on: :create
+  validate :recipient_birthday_is_valid_date, on: :create, if: -> { recipient_birthday.present? }
   validates_email_format_of :recipient_email, if: :recipient_email_changed?
   normalizes :recipient_email, with: ->(recipient_email) { recipient_email.strip.downcase }
 

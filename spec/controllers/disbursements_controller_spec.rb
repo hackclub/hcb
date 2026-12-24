@@ -32,7 +32,7 @@ RSpec.describe DisbursementsController do
         )
       end.to change(Disbursement, :count).by(1)
 
-      expect(flash[:success]).to eq("Transfer successfully requested.")
+      expect(flash[:success]).to eq("Transfer requested.")
       expect(response).to redirect_to(event_transfers_path(source_event))
 
       disbursement = Disbursement.last
@@ -167,7 +167,7 @@ RSpec.describe DisbursementsController do
         )
       end.to change(Disbursement, :count).by(1)
 
-      expect(flash[:success]).to eq("Transfer successfully requested.")
+      expect(flash[:success]).to eq("Transfer requested.")
       expect(response).to redirect_to(disbursements_admin_index_path)
 
       disbursement = Disbursement.last
@@ -182,9 +182,9 @@ RSpec.describe DisbursementsController do
 
   # Organizers pick a payment's category, but plain transfers stay categorized for them (#15894).
   describe "#create with a category from an organizer" do
-    let(:sender) { create(:user) }
-    let(:source_event) { create(:event, :with_positive_balance, organizers: [sender]) }
-    let(:destination_event) { create(:event, organizers: [sender]) }
+    let_it_be(:sender) { create(:user) }
+    let_it_be(:source_event) { create(:event, :with_positive_balance, organizers: [sender]) }
+    let_it_be(:destination_event) { create(:event, organizers: [sender]) }
 
     before { create_session(sender, verified: true) }
 
@@ -307,7 +307,7 @@ RSpec.describe DisbursementsController do
       disbursement = DisbursementService::Create.new(
         name: "Repayment", amount: "100.00", requested_by_id: requestor.id,
         source_event_id: source_event.id, destination_event_id: expense.event.id,
-        transfer_type: "repayment", repaid_ledger_item_ids: [expense.ledger_item.id]
+        transfer_type: "repayment", repaid_ledger_item_id: expense.ledger_item.id
       ).run
       create_session(create(:user, :make_admin), verified: true)
 
@@ -346,6 +346,27 @@ RSpec.describe DisbursementsController do
 
       expect(response).to redirect_to(root_path)
       expect(flash[:error]).to eq("You are not authorized to perform this action.")
+    end
+
+    {
+      "shows auditors the admin options grayed out" => [{ access_level: :auditor }, true],
+      "lets admins set the admin options"           => [{ access_level: :admin }, false],
+    }.each do |description, (attributes, disabled)|
+      it description do
+        create_session(create(:user, **attributes), verified: true)
+
+        get(:new)
+
+        page = Nokogiri::HTML(response.body)
+        fields = [
+          'input[type="checkbox"][name="disbursement[should_charge_fee]"]',
+          'select[name="disbursement[source_transaction_category_slug]"]',
+          'select[name="disbursement[destination_transaction_category_slug]"]',
+          'select[name="disbursement[scheduled_on(1i)]"]'
+        ].map { |selector| page.at_css(selector) }
+        expect(fields).to all(be_present)
+        expect(fields.map { |field| field.key?("disabled") }).to all(eq(disabled))
+      end
     end
   end
 
@@ -531,11 +552,130 @@ RSpec.describe DisbursementsController do
     end
   end
 
+  describe "#mark_fulfilled" do
+    let(:admin) { create(:user, :make_admin) }
+
+    before { create_session(admin, verified: true) }
+
+    it "marks a pending transfer as in transit" do
+      disbursement = create(:disbursement, :pending)
+
+      post :mark_fulfilled, params: { disbursement_id: disbursement.id }
+
+      expect(flash[:success]).to eq("Disbursement marked as fulfilled")
+      expect(response).to redirect_to(disbursements_admin_index_path)
+      expect(disbursement.reload).to be_in_transit
+    end
+
+    it "explains why a transfer that's no longer pending can't be" do
+      disbursement = create(:disbursement, :rejected)
+
+      post :mark_fulfilled, params: { disbursement_id: disbursement.id }
+
+      expect(flash[:error]).to eq("This transfer can't be marked as fulfilled: it is rejected.")
+      expect(response).to redirect_to(disbursement_path(disbursement))
+      expect(disbursement.reload).to be_rejected
+    end
+  end
+
+  describe "one of a repayment split's transfers" do
+    let(:event) { create(:event) }
+    let(:sender) { create(:event) }
+    let(:member) { create(:user) }
+    let(:admin) { create(:user, :make_admin) }
+    let(:transfer) { create(:disbursement, :deposited, source_event: sender, event:, amount: 150_00) }
+    let!(:split) do
+      create(:organizer_position, user: member, event:, role: :member)
+      create(:organizer_position, user: member, event: sender, role: :member)
+      income = create(:canonical_transaction, event:, amount_cents: 150_00).ledger_item
+      income.update_columns(linked_object_type: "Disbursement::Incoming", linked_object_id: transfer.id)
+      expense = create(:canonical_transaction, event:, amount_cents: -100_00).ledger_item
+      RepaymentService::Split.new(ledger_item: income.reload, amounts_by_hashid: { expense.reload.hashid => "100.00" }, created_by: member).run
+    end
+
+    def states = split.disbursements.reload.map(&:aasm_state)
+
+    before { create_session(admin, verified: true) }
+
+    it "cancels them all together" do
+      post :cancel, params: { disbursement_id: split.repayments.sole.id }
+
+      expect(response).to redirect_to(hcb_code_path(split.repayments.sole.local_hcb_code))
+      expect(flash[:error]).to be_nil
+      expect(states).to all(eq("rejected"))
+      expect(split.reload).to be_canceled
+    end
+
+    it "explains why it can't be canceled once another has been sent" do
+      split.reversal.mark_in_transit!
+
+      post :cancel, params: { disbursement_id: split.repayments.sole.id }
+
+      expect(response).to redirect_to(hcb_code_path(split.repayments.sole.local_hcb_code))
+      expect(flash[:error]).to eq("These transfers are rejected together, and some of them have already been sent.")
+      expect(states).to contain_exactly("in_transit", "pending", "pending")
+      expect(split.reload).not_to be_canceled
+    end
+
+    it "can be marked as fulfilled while pending" do
+      post :mark_fulfilled, params: { disbursement_id: split.remainder.id }
+
+      expect(flash[:success]).to eq("Disbursement marked as fulfilled")
+      expect(response).to redirect_to(disbursements_admin_index_path(pending: 1))
+      expect(states).to contain_exactly("in_transit", "pending", "pending")
+    end
+
+    it "isn't marked as fulfilled from a page loaded before the split was rejected" do
+      stale = Disbursement.find(split.remainder.id)
+      allow(Disbursement).to receive(:find).and_call_original
+      allow(Disbursement).to receive(:find).with(stale.id.to_s).and_return(stale)
+      Disbursement.find(split.reversal.id).mark_rejected!(admin)
+      expect(stale).to be_pending
+
+      post :mark_fulfilled, params: { disbursement_id: stale.id }
+
+      expect(flash[:success]).to be_nil
+      expect(flash[:error]).to eq("This transfer can't be marked as fulfilled: it is rejected.")
+      expect(response).to redirect_to(disbursement_path(stale))
+      expect(states).to all(eq("rejected"))
+    end
+
+    it "takes the split's lock and then the transfer's before marking it as fulfilled" do
+      locked = []
+      callback = ->(*, payload) { locked << payload[:sql] if payload[:sql].include?("FOR UPDATE") }
+
+      ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
+        post :mark_fulfilled, params: { disbursement_id: split.remainder.id }
+      end
+
+      expect(locked.first).to include(%("repayment_splits"))
+      expect(locked.second).to include(%("disbursements"))
+    end
+
+    it "rejects them all together" do
+      post :reject, params: { disbursement_id: split.remainder.id }
+
+      expect(flash[:success]).to eq("Disbursement rejected")
+      expect(states).to all(eq("rejected"))
+      expect(split.disbursements.reload.map(&:fulfilled_by)).to all(eq(admin))
+    end
+
+    it "explains why it can't be rejected once another has been sent" do
+      split.reversal.mark_in_transit!
+
+      post :reject, params: { disbursement_id: split.remainder.id }
+
+      expect(response).to redirect_to(disbursement_path(split.remainder))
+      expect(flash[:error]).to eq("These transfers are rejected together, and some of them have already been sent.")
+      expect(states).to contain_exactly("in_transit", "pending", "pending")
+    end
+  end
+
   describe "repayments" do
-    let(:sender) { create(:user) }
-    let(:source_event) { create(:event, :with_positive_balance) }
-    let(:destination_event) { create(:event, is_public: false) }
-    let!(:expense) { create(:canonical_transaction, event: destination_event, amount_cents: -100_00, memo: "Pizza", category_slug: "food-fun") }
+    let_it_be(:sender) { create(:user) }
+    let_it_be(:source_event) { create(:event, :with_positive_balance) }
+    let_it_be(:destination_event) { create(:event, is_public: false) }
+    let_it_be(:expense) { create(:canonical_transaction, event: destination_event, amount_cents: -100_00, memo: "Pizza", category_slug: "food-fun") }
 
     before do
       create(:organizer_position, user: sender, event: source_event)
@@ -557,19 +697,97 @@ RSpec.describe DisbursementsController do
 
       disbursement = Disbursement.last
       expect(disbursement).to be_transfer_type_repayment
-      expect(disbursement.repaid_ledger_items).to eq([expense.ledger_item])
+      expect(disbursement.repaid_ledger_item).to eq(expense.ledger_item)
       expect(disbursement.source_transaction_category.slug).to eq("food-fun")
     end
 
+    it "repays what's left of a partly repaid transaction, and lists it with that amount" do
+      income = create(:canonical_transaction, event: destination_event, amount_cents: 60_00)
+      Repayment.create!(repaying_ledger_item: income.ledger_item, repaid_ledger_item: expense.ledger_item, amount_cents: 60_00, created_by: sender)
+
+      get(:repayable_transactions, params: { destination_event_id: destination_event.public_id })
+
+      listed = Nokogiri::HTML(response.body).css("[data-transaction-selection-transaction]").map { |row| JSON.parse(row["data-transaction-selection-transaction"]) }
+      expect(listed.map { |transaction| transaction.values_at("amount", "max", "total") }).to eq([["40.00", "40.00", "100.00"]])
+      expect(response.body).to include("$40.00 left to repay")
+
+      snacks = create(:canonical_transaction, event: destination_event, amount_cents: -10_00, memo: "Snacks")
+      post(:create, params: {
+             disbursement: {
+               name: "Repaying 2 expenses",
+               source_event_id: source_event.public_id,
+               event_id: destination_event.public_id,
+               amount: "50.00",
+               transfer_type: "repayment",
+               repaid_ledger_item_ids: [expense.ledger_item.hashid, snacks.ledger_item.hashid]
+             }
+           })
+
+      expect(Disbursement.last(2).map { |d| [d.repaid_ledger_item, d.amount] }).to contain_exactly([expense.ledger_item, 40_00], [snacks.ledger_item, 10_00])
+      expect(expense.ledger_item.unrepaid_cents).to eq(0)
+    end
+
+    describe "of part of what's left" do
+      def repay(amounts, amount:)
+        post(:create, params: {
+               disbursement: {
+                 name: "Repaying 2 expenses",
+                 source_event_id: source_event.public_id,
+                 event_id: destination_event.public_id,
+                 amount:,
+                 transfer_type: "repayment",
+                 repaid_ledger_item_ids: amounts.keys.map { |t| t.ledger_item.hashid },
+                 repaid_amounts: amounts.to_h { |t, value| [t.ledger_item.hashid, value] }
+               }
+             })
+      end
+
+      let!(:snacks) { create(:canonical_transaction, event: destination_event, amount_cents: -10_00, memo: "Snacks") }
+
+      it "repays each transaction for the amount chosen for it" do
+        expect { repay({ expense => "40.00", snacks => "10.00" }, amount: "50.00") }.to change(Disbursement, :count).by(2)
+
+        expect(Disbursement.last(2).map { |d| [d.repaid_ledger_item, d.amount] }).to contain_exactly([expense.ledger_item, 40_00], [snacks.ledger_item, 10_00])
+        expect(expense.ledger_item.unrepaid_cents).to eq(60_00)
+      end
+
+      it "repays a single transaction for the amount chosen for it" do
+        repay({ expense => "25.00" }, amount: "25.00")
+
+        expect(Disbursement.last.repayment.amount_cents).to eq(25_00)
+      end
+
+      it "rejects more than what's left to repay, keeping the chosen amounts" do
+        expect { repay({ expense => "100.01", snacks => "10.00" }, amount: "110.01") }.not_to change(Disbursement, :count)
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(flash[:error]).to eq("Repay between $0.01 and the $100.00 left to repay on PIZZA.")
+        expect(Nokogiri::HTML(response.body).at_css("input[name='disbursement[repaid_amounts][#{expense.ledger_item.hashid}]']")["value"]).to eq("100.01")
+      end
+
+      it "rejects nothing to repay" do
+        expect { repay({ expense => "0", snacks => "10.00" }, amount: "10.00") }.not_to change(Disbursement, :count)
+
+        expect(flash[:error]).to include("Repay between $0.01")
+      end
+
+      it "rejects a non-numeric amount" do
+        expect { repay({ expense => "abc", snacks => "10.00" }, amount: "10.00") }.not_to change(Disbursement, :count)
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(flash[:error]).to include("Repay between $0.01")
+      end
+    end
+
     describe "of several transactions" do
-      let!(:snacks) { create(:canonical_transaction, event: destination_event, amount_cents: -10_00, memo: "Snacks", category_slug: "food-fun") }
-      let!(:venue) { create(:canonical_transaction, event: destination_event, amount_cents: -23_45, memo: "Hall", category_slug: "venue") }
-      let!(:uncategorized) { create(:canonical_transaction, event: destination_event, amount_cents: -5_00, memo: "Misc") }
+      let_it_be(:snacks) { create(:canonical_transaction, event: destination_event, amount_cents: -10_00, memo: "Snacks", category_slug: "food-fun") }
+      let_it_be(:venue) { create(:canonical_transaction, event: destination_event, amount_cents: -23_45, memo: "Hall", category_slug: "venue") }
+      let_it_be(:uncategorized) { create(:canonical_transaction, event: destination_event, amount_cents: -5_00, memo: "Misc") }
 
       def repay(amount: "138.45", **options)
         post(:create, params: {
                disbursement: {
-                 name: "Repaying 4 transactions",
+                 name: "Repaying 4 expenses",
                  source_event_id: source_event.public_id,
                  event_id: destination_event.public_id,
                  amount:,
@@ -584,10 +802,10 @@ RSpec.describe DisbursementsController do
         expect { repay }.to change(Disbursement, :count).by(4)
 
         expect(response).to redirect_to(event_transfers_path(source_event))
-        expect(flash[:success]).to eq("4 transfers requested, one for each transaction.")
-        expect(Disbursement.last(4).map { |d| [d.source_transaction_category&.slug, d.amount, d.name, d.repaid_ledger_items.map(&:id)] }).to contain_exactly(
+        expect(flash[:success]).to eq("4 transfers requested, one for each expense.")
+        expect(Disbursement.last(4).map { |d| [d.source_transaction_category&.slug, d.amount, d.name, d.repaid_ledger_item.id] }).to contain_exactly(
           *[[expense, "food-fun", 100_00], [snacks, "food-fun", 10_00], [venue, "venue", 23_45], [uncategorized, nil, 5_00]].map do |transaction, slug, cents|
-            [slug, cents, "Repaying #{transaction.ledger_item.memo}", [transaction.ledger_item.id]]
+            [slug, cents, "Repaying #{transaction.ledger_item.memo}", transaction.ledger_item.id]
           end
         )
       end
@@ -603,7 +821,7 @@ RSpec.describe DisbursementsController do
       it "creates none of them when the amount doesn't match the total" do
         expect { repay(amount: "100.00") }.not_to change(Disbursement, :count)
 
-        expect(flash[:error]).to include("must match the selected transaction total")
+        expect(flash[:error]).to include("must match the selected expense total")
       end
 
       context "when the sender can afford some but not all of them" do
@@ -617,6 +835,26 @@ RSpec.describe DisbursementsController do
           expect(expense.reload.category.slug).to eq("food-fun")
         end
       end
+    end
+
+    it "rejects more expenses than one request may repay" do
+      hashids = Array.new(DisbursementsController::MAX_REPAID_EXPENSES_PER_REQUEST) { |i| "unknown#{i}" }.push(expense.ledger_item.hashid)
+
+      expect do
+        post(:create, params: {
+               disbursement: {
+                 name: "Paying back expenses",
+                 source_event_id: source_event.public_id,
+                 event_id: destination_event.public_id,
+                 amount: "100.00",
+                 transfer_type: "repayment",
+                 repaid_ledger_item_ids: hashids
+               }
+             })
+      end.not_to change(Disbursement, :count)
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(flash[:error]).to eq("You can repay up to 25 expenses at a time.")
     end
 
     it "rejects an invalid selection without dropping it or revealing another organization's expense" do
@@ -645,6 +883,10 @@ RSpec.describe DisbursementsController do
       Nokogiri::HTML(response.body).css("[data-transaction-selection-id-param]").map { |row| row["data-transaction-selection-id-param"] }
     end
 
+    def listed_amounts
+      Nokogiri::HTML(response.body).css("[data-transaction-selection-transaction]").map { |row| JSON.parse(row["data-transaction-selection-transaction"])["amount"] }
+    end
+
     it "lists the destination's unrepaid expenses" do
       create(:canonical_transaction, event: destination_event, amount_cents: 50_00) # income
       create(:canonical_transaction, event: create(:event), amount_cents: -50_00) # another org
@@ -654,7 +896,7 @@ RSpec.describe DisbursementsController do
       expect(response).to have_http_status(:ok)
       expect(response.body).to include(%(<turbo-frame id="repayable_transactions">))
       expect(listed_hashids).to eq([expense.ledger_item.hashid])
-      expect(response.body).to include(%(data-transaction-selection-amount-param="100.00"))
+      expect(listed_amounts).to eq(["100.00"])
     end
 
     it "leaves out transactions that have already been repaid" do
@@ -672,7 +914,7 @@ RSpec.describe DisbursementsController do
       get(:repayable_transactions, params: { destination_event_id: destination_event.public_id })
 
       expect(listed_hashids).to be_empty
-      expect(response.body).to include("No transactions to repay")
+      expect(response.body).to include("Nothing left to repay")
     end
 
     it "searches by memo" do
@@ -764,8 +1006,8 @@ RSpec.describe DisbursementsController do
         expect(page.at_css("#disbursement_transfer_type_repayment")["checked"]).to eq("checked")
         expect(page.at_css("input[name='disbursement[repaid_ledger_item_ids][]']")["value"]).to eq(expense.ledger_item.hashid)
         expect(page.at_css("#disbursement_repayment_amount")["value"]).to eq("100.00")
-        expect(page.at_css("#disbursement_repayment_name")["value"]).to eq("Repaying 1 transaction")
-        expect(page.at_css("[data-transfer-type-target='repaidCount']").text).to eq("1 transaction")
+        expect(page.at_css("#disbursement_repayment_name")["value"]).to eq("Repaying PIZZA")
+        expect(page.at_css("[data-transfer-type-target='repaidAmount']").text).to eq("$100.00")
       end
 
       it "keeps a name that was passed in" do

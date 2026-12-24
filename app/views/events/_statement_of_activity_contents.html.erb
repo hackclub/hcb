@@ -53,10 +53,15 @@
     </div>
   <% end %>
 
+  <% if statement_of_activity.event && params[:all_time].blank? %>
+    <%= link_to "All time", { all_time: 1, **params.permit(:include_descendants) }, class: "btn btn-small bg-muted" %>
+  <% end %>
+
   <%= link_to(
         {
           format: :xlsx,
-          **params.permit(:include_descendants, :start, :end)
+          **params.permit(:include_descendants, :end),
+          start: statement_of_activity.start_date.iso8601
         },
         class: "btn btn-small"
       ) do %>
@@ -108,7 +113,7 @@
       <table class="table-fixed w-full !min-w-0">
         <thead>
           <tr>
-            <th class="w-[40%]">Transaction Memo</th>
+            <th class="w-[40%]">Transaction memo</th>
             <th>Amount</th>
             <% if show_organization_column %>
               <th>Organization</th>
@@ -143,7 +148,7 @@
           <table class="!min-w-0">
             <thead>
               <tr>
-                <th class="w-[40%]">Transaction Memo</th>
+                <th class="w-[40%]">Transaction memo</th>
                 <th>Amount</th>
                 <% if show_organization_column %>
                   <th>Organization</th>

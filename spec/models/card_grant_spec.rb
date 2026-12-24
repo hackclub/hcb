@@ -127,6 +127,31 @@ RSpec.describe CardGrant, type: :model do
     end
   end
 
+  describe "#restricts_merchants?" do
+    let(:card_grant) { build(:card_grant, event: create(:event, :with_positive_balance)) }
+    let(:setting) { card_grant.setting }
+
+    before { create(:card_grant_setting, event: card_grant.event) }
+
+    it "is false with no approved merchants, categories or names, even if some are blocked" do
+      card_grant.banned_merchants = ["blocked"]
+      setting.banned_categories = ["bakeries"]
+
+      expect(card_grant.restricts_merchants?).to be(false)
+    end
+
+    it "is true with any approval rule of its own or the organization's" do
+      { merchant_lock: ["approved"], category_lock: ["bakeries"], keyword_lock: "\\AHCB" }.each do |attribute, value|
+        [card_grant, setting].each do |record|
+          previous = record[attribute]
+          record[attribute] = value
+          expect(card_grant.restricts_merchants?).to be(true), "expected #{record.class}##{attribute} to count"
+          record[attribute] = previous
+        end
+      end
+    end
+  end
+
   describe "expiration_at validation" do
     before do
       allow_any_instance_of(CardGrant).to receive(:transfer_money)

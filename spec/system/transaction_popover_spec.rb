@@ -3,8 +3,12 @@
 require "rails_helper"
 
 RSpec.describe "Transaction popovers", type: :system do
-  let(:user) { create(:user, phone_number: "+18556254225") }
-  let(:event) { create(:event, :with_positive_balance) }
+  let_it_be(:user) { create(:user, phone_number: "+18556254225") }
+  let_it_be(:event) { create(:event, :with_positive_balance) }
+  let_it_be(:organizer_position) do
+    create(:organizer_position_invite, :accepted, event:, user:)
+    event.organizer_positions.find_by!(user:).tap { |position| position.update!(first_time: false) }
+  end
   let(:hcb_code) { event.canonical_transactions.sole.local_hcb_code }
   let(:popover) { "#shared_popover" }
 
@@ -21,9 +25,6 @@ RSpec.describe "Transaction popovers", type: :system do
   end
 
   before do
-    create(:organizer_position_invite, :accepted, event:, user:)
-    event.organizer_positions.find_by!(user:).update!(first_time: false)
-
     sign_in(user)
     visit event_transactions_path(event)
   end
@@ -127,7 +128,7 @@ RSpec.describe "Transaction popovers", type: :system do
   end
 
   it "opens a comment's edit history from its edited link" do
-    comment = hcb_code.comments.create!(user:, content: "Was for snacks", has_untracked_edit: true)
+    comment = hcb_code.ledger_item.comments.create!(user:, content: "Was for snacks", has_untracked_edit: true)
     open_popover
 
     within(popover) { click_on "edited" }

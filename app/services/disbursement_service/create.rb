@@ -9,6 +9,9 @@ module DisbursementService
     # issues.
     class UserError < ArgumentError; end
 
+    # The pending transactions #run created for the transfer's two sides.
+    attr_reader :canonical_pending_transactions
+
     def initialize(
       source_event_id:,
       destination_event_id:,
@@ -27,7 +30,8 @@ module DisbursementService
       payment_category_slug: nil,
       category_assignment_strategy: "manual",
       transfer_type: nil,
-      repaid_ledger_item_ids: []
+      repaid_ledger_item_id: nil,
+      repayment_split: nil
     )
       @source_event_id = source_event_id
       @source_event = Event.find(@source_event_id)
@@ -48,7 +52,8 @@ module DisbursementService
       @payment_category_slug = payment_category_slug
       @category_assignment_strategy = category_assignment_strategy
       @transfer_type = transfer_type
-      @repaid_ledger_items = Ledger::Item.find(repaid_ledger_item_ids.uniq).sort_by(&:id)
+      @repaid_ledger_item = Ledger::Item.find(repaid_ledger_item_id) if repaid_ledger_item_id
+      @repayment_split = repayment_split
     end
 
     def run
@@ -57,31 +62,26 @@ module DisbursementService
 
       validate_transfer_type!
 
-      @source_event.with_lock do
-        if @source_subledger_id.present?
-          raise UserError, "You don't have enough money to make this disbursement." unless Subledger.find(@source_subledger_id).card_grant.balance_cents >= amount_cents || requested_by_admin?
-        else
-          raise UserError, "You don't have enough money to make this disbursement." unless ample_balance?(amount_cents, @source_event) || requested_by_admin?
-        end
+      # Saving the transfer (or, before this, a card grant) makes Postgres take a
+      # FOR KEY SHARE lock on the organizations it references. A plain FOR UPDATE
+      # conflicts with that, so opposite transfers would deadlock. This mode
+      # doesn't, and still makes transfers from one organization take turns.
+      @source_event.with_lock("FOR NO KEY UPDATE") do
+        ensure_ample_balance!
 
         ActiveRecord::Base.transaction do
           # Two transfers repaying the same transaction at once would both
-          # pass the "already repaid" check without this.
-          @repaid_ledger_items.each(&:lock!)
+          # fit in what's left to repay without this.
+          @repaid_ledger_item&.lock!
 
           disbursement = Disbursement.new(attrs)
-          if @repaid_ledger_items.any?
-            repayment = disbursement.build_repayment
-            @repaid_ledger_items.each do |item|
-              repayment.allocations.build(repaid_ledger_item: item, amount_cents: -item.amount_cents)
-            end
-          end
+          disbursement.build_repayment(repaid_ledger_item: @repaid_ledger_item, amount_cents:) if @repaid_ledger_item
           disbursement.save!
-          # An admin's override replaces the repaid expenses' category across
-          # their chains, so they stay on one category with the transfer.
+          # An admin's override replaces the repaid expense's category across
+          # its chain, so it stays on one category with the transfer.
           if disbursement.repayment && repayment_category_override.present?
-            disbursement.repayment.allocations.each { |allocation| allocation.snapshot_categories!(applied_slug: repayment_category_override) }
-            @repaid_ledger_items.each { |item| Repayment::Chain.new(item).set_category!(slug: repayment_category_override) }
+            disbursement.repayment.snapshot_categories!(applied_slug: repayment_category_override)
+            Repayment::Chain.new(@repaid_ledger_item).set_category!(slug: repayment_category_override)
           end
 
           # 1. Create the raw pending transactions
@@ -105,6 +105,7 @@ module DisbursementService
             # 4. Front if required
             i_cpt.update(fronted: @fronted)
           end
+          @canonical_pending_transactions = [o_cpt, i_cpt].compact
 
           if requested_by_admin_with_approval_permission?(disbursement) || disbursement.source_event == disbursement.destination_event # Auto-fulfill disbursements between subledgers in the same event
             disbursement.approve_by_admin(requested_by)
@@ -116,6 +117,18 @@ module DisbursementService
     end
 
     private
+
+    def ensure_ample_balance!
+      # A split's transfers together move no money (see Repayment::Split).
+      return if @repayment_split
+
+      ample = if @source_subledger_id.present?
+                Subledger.find(@source_subledger_id).card_grant.balance_cents >= amount_cents
+              else
+                ample_balance?(amount_cents, @source_event)
+              end
+      raise UserError, "You don't have enough money to make this disbursement." unless ample || requested_by_admin?
+    end
 
     def attrs
       {
@@ -129,6 +142,7 @@ module DisbursementService
         requested_by:,
         should_charge_fee: @should_charge_fee,
         transfer_type: @transfer_type,
+        repayment_split: @repayment_split,
         source_transaction_category:,
         destination_transaction_category:
       }
@@ -165,8 +179,8 @@ module DisbursementService
     def validate_transfer_type!
       raise UserError, "Choose what kind of transfer this is." unless Disbursement.transfer_types.key?(@transfer_type)
 
-      raise UserError, "Choose the transactions you're repaying." if @transfer_type == "repayment" && @repaid_ledger_items.empty?
-      raise UserError, "Only repayments can repay transactions." if @transfer_type != "repayment" && @repaid_ledger_items.any?
+      raise UserError, "Choose the transaction you're repaying." if @transfer_type == "repayment" && @repaid_ledger_item.nil?
+      raise UserError, "Only repayments can repay transactions." if @transfer_type != "repayment" && @repaid_ledger_item
 
       if @transfer_type == "repayment"
         overrides = [@source_transaction_category_slug, @destination_transaction_category_slug].compact_blank
@@ -208,14 +222,12 @@ module DisbursementService
       end
     end
 
-    # Both sides of a repayment take the repaid transactions' category, or none
-    # if they have none or differ (a transfer has one category), unless an
-    # admin overrode it.
+    # Both sides of a repayment take the repaid transaction's category, or
+    # none if it has none, unless an admin overrode it.
     def repayment_category_slug
       return repayment_category_override if repayment_category_override.present?
 
-      slugs = @repaid_ledger_items.map { |item| Repayment::Allocation.new(repaid_ledger_item: item).repaid_category&.slug }.uniq
-      slugs.first if slugs.size == 1
+      Repayment.new(repaid_ledger_item: @repaid_ledger_item).repaid_category&.slug
     end
 
     def repayment_category_override

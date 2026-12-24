@@ -3,7 +3,7 @@
 <% page_sm %>
 
 <%= content_for(:header) do %>
-  <% can_edit_header = policy(@event).update? %>
+  <% can_edit_header = allowed_to?(:update?, @event) %>
   <% focal_x = @event.donation_header_image_focal_x.round(2) %>
   <% focal_y = @event.donation_header_image_focal_y.round(2) %>
   <% zoom = @event.donation_header_image_zoom.round(3) %>
@@ -27,7 +27,7 @@
             type="file"
             name="event[donation_header_image]"
             class="display-none"
-            accept="image/png,image/jpeg"
+            accept="image/png,image/jpeg,image/webp,image/gif"
             data-header-image-crop-target="fileInput"
             data-action="change->header-image-crop#chooseFile">
           <span
