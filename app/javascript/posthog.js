@@ -427,6 +427,21 @@ export function sanitizePath(rawPath) {
     }
   }
 
+  if (first === 'contracts' && segments.length >= 3 && segments[2]) {
+    if (segments[2].toLowerCase() === 'parties') {
+      if (
+        segments.length >= 4 &&
+        segments[3] &&
+        !isRouteTemplateParam(segments[3])
+      ) {
+        segments[3] = '[redacted]'
+      }
+    } else if (!isRouteTemplateParam(segments[2])) {
+      segments[2] = '[redacted]'
+    }
+    return segments.join('/')
+  }
+
   if (
     TOKEN_PATH_PREFIXES.has(first) &&
     segments.length >= 3 &&
@@ -685,9 +700,23 @@ export function sanitizeEvent(event) {
 function sanitizeStyleAttribute(value) {
   if (!/url\s*\(/i.test(value)) return value
 
-  return value.replace(/url\(\s*(['"]?)([^)'"]+)\1\s*\)/gi, (_, quote, url) => {
-    return `url(${quote}${sanitizeReplayAssetUrl(url)}${quote})`
-  })
+  const sanitized = value.replace(
+    /url\(\s*(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|([^)'"]+))\s*\)/gi,
+    (_, doubleQuoted, singleQuoted, unquoted) => {
+      const rawUrl = doubleQuoted ?? singleQuoted ?? unquoted ?? ''
+      return `url("${sanitizeReplayAssetUrl(rawUrl)}")`
+    }
+  )
+
+  // Fail closed: if any unparseable url( remains, drop the style attribute.
+  const remainder = sanitized.replace(/url\("([^"]*)"\)/gi, (_, url) =>
+    url === '[redacted]' || sanitizeReplayAssetUrl(url) === url
+      ? ''
+      : 'UNSAFE_URL('
+  )
+  if (/url\s*\(/i.test(remainder)) return ''
+
+  return sanitized
 }
 
 export function maskReplayAttribute(name, value, element) {
@@ -966,7 +995,10 @@ function handleStorageEvent(event) {
   ) {
     teardownPosthog({
       clearCache: true,
-      markRevoked: nextState === 'off',
+      markRevoked: true,
+      // Remove stale meta[name="posthog-config"] immediately so a later
+      // promoted frame visit cannot re-identify under the previous account.
+      stripMeta: true,
     })
   }
 }
@@ -975,9 +1007,16 @@ function handleTurboFetchResponse(event) {
   const fetchResponse = event.detail?.fetchResponse
   if (!fetchResponse) return
 
-  // Ignore hover prefetches so hovering an untracked link does not stop
-  // tracking on the current page before the user navigates.
-  if (fetchResponse.response?.headers?.get('X-HCB-Prefetch') === '1') return
+  // Ignore only the speculative hover prefetch fired on the <a> element.
+  // When the user clicks and Turbo reuses the cached response for a visit
+  // (<html>) or frame (<turbo-frame>), event.target is no longer <a> and
+  // X-HCB-PostHog-State is enforced before render.
+  if (
+    event.target?.tagName === 'A' &&
+    fetchResponse.response?.headers?.get('X-HCB-Prefetch') === '1'
+  ) {
+    return
+  }
 
   // Enforce server-authoritative consent/identity transitions before Turbo
   // renders an incoming Turbo Frame, Turbo Stream, or Turbo Drive response.
@@ -991,7 +1030,7 @@ function handleTurboFetchResponse(event) {
     ) {
       teardownPosthog({
         clearCache: true,
-        markRevoked: serverState === 'off',
+        markRevoked: true,
         broadcastState: serverState,
         // Promoted frame visits (data-turbo-action="advance") keep the existing
         // document.head; remove stale config so the subsequent turbo:load cannot
@@ -1000,7 +1039,9 @@ function handleTurboFetchResponse(event) {
       })
       return
     }
-    revokedUntilFreshResponse = false
+    if (event.target?.tagName !== 'TURBO-FRAME') {
+      revokedUntilFreshResponse = false
+    }
   }
 
   if (!initialized || posthog.has_opted_out_capturing()) return
