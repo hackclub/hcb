@@ -1,4 +1,4 @@
-<%= form_with(model: sponsor, local: true) do |form| %>
+<%= form_with(model: sponsor, local: true, data: { controller: "address-autocomplete", address_autocomplete_country_value: "US" }) do |form| %>
   <%= form_errors sponsor %>
 
   <% admin_tool do %>
@@ -26,7 +26,7 @@
   <%= form.label :address_line1, "Street address" %>
   <div class="flex gap-2">
     <div class="field flex-1">
-      <%= form.text_field :address_line1, placeholder: "1 Letterman Drive", required: true %>
+      <%= form.text_field :address_line1, placeholder: "1 Letterman Drive", required: true, data: { address_autocomplete_target: "line1" } %>
     </div>
     <div class="field flex-1">
       <%= form.text_field :address_line2, placeholder: "Suite 500", "aria-label": "Street address line 2" %>
@@ -36,18 +36,18 @@
   <div class="flex gap-2">
     <div class="field flex-1">
       <%= form.label :address_city, "City" %>
-      <%= form.text_field :address_city, placeholder: "San Francisco", required: true %>
+      <%= form.text_field :address_city, placeholder: "San Francisco", required: true, data: { address_autocomplete_target: "city" } %>
     </div>
     <div class="field flex-1">
       <%= form.label :address_state, "State" %>
-      <%= form.text_field :address_state, placeholder: "CA", required: true %>
+      <%= form.text_field :address_state, placeholder: "CA", required: true, data: { address_autocomplete_target: "state" } %>
     </div>
   </div>
 
   <div class="flex gap-2">
     <div class="field flex-1">
       <%= form.label :address_postal_code, "Zip code" %>
-      <%= form.text_field :address_postal_code, placeholder: "94129", required: true %>
+      <%= form.text_field :address_postal_code, placeholder: "94129", required: true, data: { address_autocomplete_target: "postalCode" } %>
     </div>
     <div class="field flex-1">
       <%= form.label :address_country, "Country" %>
