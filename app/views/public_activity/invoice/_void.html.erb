@@ -1,9 +1,17 @@
 <%# locals: (activity:, p:, current_user: nil, **) %>
 
 <% current_user ||= p[:current_user] %>
+<% invoice = activity.trackable %>
+<% personal_transaction = invoice.personal_transaction %>
 
 <%= render layout: "/public_activity/common", locals: { activity:, current_user: } do %>
-  voided a <%= render_money activity.trackable.amount_due %>
-  invoice to <%= activity.trackable.sponsor.name %>
-  from <%= link_to activity.trackable.event.name, activity.trackable.event %>
+  <% if personal_transaction %>
+    voided the <%= render_money invoice.amount_due %> repayment invoice to <%= invoice.sponsor.name %>
+    for the personal charge <%= render "public_activity/invoice/personal_charge", personal_transaction: %>
+    on <%= link_to invoice.event.name, invoice.event %>
+  <% else %>
+    voided a <%= render_money invoice.amount_due %>
+    invoice to <%= invoice.sponsor.name %>
+    from <%= link_to invoice.event.name, invoice.event %>
+  <% end %>
 <% end %>
