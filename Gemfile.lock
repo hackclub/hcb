@@ -650,6 +650,8 @@ GEM
       cairo-gobject (= 4.3.6)
       gio2 (= 4.3.6)
       rake
+    posthog-ruby (3.51.3)
+      concurrent-ruby (~> 1)
     pp (0.6.4)
       prettyprint
     premailer (1.23.0)
@@ -1074,6 +1076,7 @@ DEPENDENCIES
   phonelib
   plaid (~> 44.0)
   poppler
+  posthog-ruby (~> 3.38)
   premailer-rails
   prism (~> 2.1)
   prosemirror_to_html

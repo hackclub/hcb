@@ -46,6 +46,7 @@ gem "coolhand", "~> 0.14.0" # monitors LLM calls and collects feedback on them
 gem "ruby_llm", "~> 2.2.3" # the LLM client Squishling uses
 
 gem "mcp", "~> 1.13" # serves HCB's MCP server (app/services/mcp_service)
+gem "posthog-ruby", "~> 3.38", require: false # server-side PostHog analytics (including MCP analytics)
 
 gem "stripe", "11.7.0"
 gem "plaid", "~> 44.0"
