@@ -1613,6 +1613,33 @@ RSpec.describe Reimbursement::ReportsController do
       end
     end
 
+    context "when the report is a draft with a maximum amount" do
+      def disclaimer_shown_for?(details:, currency:, maximum_amount_cents: 500_00)
+        user = create(:user)
+        payout_method = create(:legal_entity_payout_method, legal_entity: user.personal_legal_entity, details: create(details))
+        report = create(:reimbursement_report, user:, event: create(:event), currency:, maximum_amount_cents:, legal_entity_payout_method: payout_method)
+        create(:reimbursement_expense, report:)
+        create_session(user, verified: true)
+
+        get(:show, params: { id: report.id })
+
+        expect(response).to have_http_status(:ok)
+        Nokogiri::HTML5(response.body).text.squish.include?("This report is capped at $500.00 USD, including Wise fees.")
+      end
+
+      it "warns that a Wise payment may be lowered to fit under the cap" do
+        expect(disclaimer_shown_for?(details: :wise_transfer_payout_method_details, currency: "GBP")).to eq(true)
+      end
+
+      it "doesn't warn when there's no cap" do
+        expect(disclaimer_shown_for?(details: :wise_transfer_payout_method_details, currency: "GBP", maximum_amount_cents: nil)).to eq(false)
+      end
+
+      it "doesn't warn for payout methods other than Wise" do
+        expect(disclaimer_shown_for?(details: :ach_transfer_payout_method_details, currency: "USD")).to eq(false)
+      end
+    end
+
     context "when expenses were edited after the report was submitted", versioning: true do
       it "shows the expense edits in the timeline, but not edits made while drafting" do
         admin = create(:user, :make_admin, full_name: "Ops Person")
