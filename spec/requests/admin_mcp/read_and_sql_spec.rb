@@ -992,6 +992,16 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     expect(detail.dig("_hidden_fields", "fee_waiver_applied", "reason")).to eq("not_authorized")
   end
 
+  it "returns staff organization detail when the fee waiver attribute is unavailable" do
+    event = create(:event)
+    event_without_fee_waiver = Event.select(Event.column_names - ["fee_waiver_applied"]).find(event.id)
+    allow(AdminMcp::Records).to receive(:find!).with("event", event.id).and_return(event_without_fee_waiver)
+
+    expect(run_tool("get_record", record_type: "event", id: event.id)).to include(
+      "id" => event.id, "name" => event.name, "fee_waiver_applied" => nil
+    )
+  end
+
   it "shows the team and its ledger items to a reader but not to outsiders" do
     event = create(:event, is_public: false, description: "Teach electronics")
     public_child = create(:event, parent: event, is_public: true)

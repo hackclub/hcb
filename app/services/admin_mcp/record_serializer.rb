@@ -525,7 +525,10 @@ module AdminMcp
       if financials_visible
         financial_counts.merge!(total_revenue_cents: event.ledger.revenue_cents, total_expenses_cents: event.ledger.expenses_cents)
       end
-      financial_counts[:total_raised_cents] = event.total_raised.to_i if staff_details
+      if staff_details
+        financial_counts[:total_raised_cents] = event.total_raised.to_i
+        financial_counts[:fee_waiver_applied] = (event.fee_waiver_applied if event.has_attribute?(:fee_waiver_applied))
+      end
       financial_counts[:available_balance_cents] = event.balance_available_v2_cents if available_balance_visible
       financial_counts[:contractors_pending_review_count] = event.payroll_invoices.submitted.count if contractor_reviews_visible
       financial_counts.merge(
@@ -551,7 +554,7 @@ module AdminMcp
         transactions_past_year_count: BreakdownEngine::Heatmap.new(event).run.fetch(:transactions_count),
         pending_reimbursements: pending_reimbursements.first(10).map { |record| serialize_summary(record, context:) },
         service_level: (event.service_level if staff_details)
-      ).merge(flow, staff_details ? { fee_waiver_applied: event.fee_waiver_applied } : {})
+      ).merge(flow)
     end
 
     def user_detail(user, context:)

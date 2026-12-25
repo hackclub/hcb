@@ -624,6 +624,11 @@ The independent suite's first report at `9dd63225a` recorded 119 PASS, 34 FAIL, 
 - R1-174: staff organization change history includes the before and after names for name updates and marks the history as untrusted content. Other audit fields and the existing visibility rules are unchanged.
 - The targeted live run finished 1 PASS / 0 FAIL / 0 ERROR. Dashboard, PostgreSQL, and MCP comparisons passed for admin, auditor, and superadmin.
 
+### J3-02 — Staff organization detail on a mismatched schema
+
+- Staff organization detail now returns an unknown (`null`) fee-waiver status when the Event model does not expose the attribute. It still returns the stored boolean when available and hides the field from non-staff.
+- The manual-check environment raised `NoMethodError` on the missing attribute. The branch includes the migration and schema definition, and the local database had both the migration recorded and the physical column. The reason the other environment did not expose it was not established.
+
 ### Acceptance scope and known dashboard-only gaps
 
 Ian’s decision: R1 and A1 acceptance is limited to workflows named in the spec and handoff. Dashboard-only pages are known gaps, not implementation work. The MVP surface remains frozen.
