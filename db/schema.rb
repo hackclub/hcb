@@ -1723,6 +1723,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_031500) do
     t.bigint "event_id"
     t.bigint "legal_entity_id"
     t.boolean "primary", null: false
+    t.bigint "tag_list_id"
     t.datetime "updated_at", null: false
     t.index ["card_grant_id"], name: "index_ledgers_on_card_grant_id"
     t.index ["card_grant_id"], name: "index_ledgers_unique_card_grant", unique: true, where: "(card_grant_id IS NOT NULL)"
@@ -1731,6 +1732,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_031500) do
     t.index ["id", "primary"], name: "index_ledgers_on_id_and_primary", unique: true
     t.index ["legal_entity_id"], name: "index_ledgers_on_legal_entity_id"
     t.index ["legal_entity_id"], name: "index_ledgers_unique_legal_entity", unique: true, where: "(legal_entity_id IS NOT NULL)"
+    t.index ["tag_list_id"], name: "index_ledgers_on_tag_list_id"
     t.check_constraint "\"primary\" IS TRUE AND num_nonnulls(event_id, card_grant_id, legal_entity_id) = 1 OR \"primary\" IS FALSE AND num_nonnulls(event_id, card_grant_id, legal_entity_id) = 0", name: "ledgers_owner_rules_v2"
   end
 
@@ -2796,15 +2798,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_031500) do
     t.index ["receipt_id"], name: "index_suggested_pairings_on_receipt_id"
   end
 
+  create_table "tag_lists", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+  end
+
   create_table "tags", force: :cascade do |t|
     t.text "color"
     t.datetime "created_at", null: false
     t.string "emoji", null: false
-    t.bigint "event_id", null: false
+    t.bigint "event_id"
     t.text "label"
     t.integer "sort_index"
+    t.bigint "tag_list_id", null: false
     t.datetime "updated_at", null: false
     t.index ["event_id"], name: "index_tags_on_event_id"
+    t.index ["tag_list_id"], name: "index_tags_on_tag_list_id"
   end
 
   create_table "tasks", force: :cascade do |t|
@@ -3371,6 +3380,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_031500) do
   add_foreign_key "ledgers", "card_grants"
   add_foreign_key "ledgers", "events"
   add_foreign_key "ledgers", "legal_entities"
+  add_foreign_key "ledgers", "tag_lists"
   add_foreign_key "legal_entities", "legal_entities", column: "replaced_by_id"
   add_foreign_key "legal_entities", "legal_entities", column: "tax_legal_entity_id"
   add_foreign_key "lob_addresses", "events"
@@ -3448,6 +3458,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_031500) do
   add_foreign_key "stripe_cards", "users", column: "last_frozen_by_id"
   add_foreign_key "subledgers", "events"
   add_foreign_key "suggested_pairings", "ledger_items", on_delete: :cascade
+  add_foreign_key "tags", "tag_lists"
   add_foreign_key "transaction_category_mappings", "transaction_categories"
   add_foreign_key "transactions", "ach_transfers"
   add_foreign_key "transactions", "bank_accounts"

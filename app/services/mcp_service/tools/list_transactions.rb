@@ -54,7 +54,7 @@ module McpService
             # Every organization the user is on, as in list_organizations
             events = context.user.events.not_hidden
             ledgers = Ledger.where(primary: true, event: events)
-            tags = Tag.where(event: events)
+            tags = Tag.where(tag_list_id: ledgers.select(:tag_list_id))
           end
 
           conditions = [SetLedgerFilters::VISIBLE]

@@ -26,14 +26,14 @@ class Ledger::ItemPolicy < ApplicationPolicy
   # Repayment.repaying_ledger_items).
   def mark_repayment? = member?
 
-  # A ledger item has one primary ledger (an org's or a card grant's), so a
-  # tag applies within that one org. Asked as a rule, there's no tag; callers
-  # that have one call toggle_tag?(tag) on the policy.
+  # A ledger item has one primary ledger (an org's or a card grant's), so
+  # only a tag from that ledger's list can be applied. Asked as a rule,
+  # there's no tag; callers that have one call toggle_tag?(tag) on the policy.
   def toggle_tag?(tag = nil)
     return false if owning_event.nil?
     return false unless member?(owning_event)
 
-    tag.nil? || owning_event == tag.event
+    tag.nil? || record.primary_ledger.tag_list_id == tag.tag_list_id
   end
 
   private

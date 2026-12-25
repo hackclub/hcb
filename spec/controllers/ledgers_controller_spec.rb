@@ -97,7 +97,7 @@ RSpec.describe LedgersController, type: :controller do
       before do
         create(:ledger_mapping, :on_primary, ledger:, ledger_item: item)
         item.update_columns(ct_count: 1)
-        event.tags.create!(label: "Snacks", emoji: "🍕", color: "muted")
+        event.tag_list.tags.create!(label: "Snacks", emoji: "🍕", color: "muted")
       end
 
       it "loads the menu lazily, with the Create tag link on the org's own page" do

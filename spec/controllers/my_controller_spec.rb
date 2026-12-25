@@ -547,7 +547,7 @@ RSpec.describe MyController do
           before { create(:organizer_position, user:, event:, role: :member) }
 
           it "offers the org's tags without a Create tag link or its divider" do
-            event.tags.create!(label: "Snacks", emoji: "🍕", color: "muted")
+            event.tag_list.tags.create!(label: "Snacks", emoji: "🍕", color: "muted")
             charge = create_inbox_charge(receipt_due_at: nil)
 
             get :inbox

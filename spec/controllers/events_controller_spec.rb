@@ -582,7 +582,7 @@ RSpec.describe EventsController do
       member = create(:user)
       event = create(:event)
       create(:organizer_position, user: member, event:, role: :member)
-      event.tags.create!(label: "Snacks", color: "muted", emoji: "🍕")
+      event.tag_list.tags.create!(label: "Snacks", color: "muted", emoji: "🍕")
       create_session(member, verified: true)
 
       get(:edit, params: { id: event.slug, tab: "tags" })
@@ -767,7 +767,7 @@ RSpec.describe EventsController do
       it "doesn't repeat one on the tags tab" do
         event = create(:event)
         # The tag list's heading only renders once there's a tag.
-        event.tags.create!(label: "Snacks", color: "muted", emoji: "🍕")
+        event.tag_list.tags.create!(label: "Snacks", color: "muted", emoji: "🍕")
         sign_in_organizer_of(event)
 
         expect(repeated_heading_ids(event, "tags")).to be_empty

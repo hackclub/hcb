@@ -5,7 +5,7 @@
     (no ledger item, or no permission) aren't selectable at all. %>
 <% can_tag = ledger_item.present? && (local_assigns[:selectable] || local_assigns[:show_tags]) && allowed_to?(:toggle_tag?, ledger_item) %>
 <% selectable = local_assigns[:selectable] && can_tag %>
-<% tagged_with = (ledger_item&.tags || []).filter { |tag| !@event || tag.event == @event } %>
+<% tagged_with = (ledger_item&.tags || []).filter { |tag| !@event || tag.tag_list_id == @event.ledger.tag_list_id } %>
 <% subscription = local_assigns[:subscription] %>
 
 <% special_appearance = Rails.cache.fetch("ct_#{ct.hcb_code}/special_appearance", expires_in: 12.hours) do
