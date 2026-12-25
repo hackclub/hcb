@@ -278,4 +278,25 @@ RSpec.describe "Passkey sign-in", type: :system do
     expect(page).to have_css("#security-keys button[disabled]:not([data-modal])")
     expect(page).to have_no_css("#webauthn_register", visible: :all)
   end
+
+  it "says to delete and re-add a key that's already set up but isn't offered at sign-in" do
+    user = create(:user, phone_number: "+18556254225")
+    sign_in(user)
+    visit security_user_path(user)
+    execute_script(<<~JS)
+      navigator.credentials.create = () => Promise.reject(new DOMException("Excluded", "InvalidStateError"));
+    JS
+
+    find("#security-keys button[data-modal='webauthn_register']").click
+    within("#webauthn_register") do
+      fill_in "name", with: "YubiKey"
+      click_button "Next"
+
+      expect(page).to have_css(".flash.error", text: /already set up on your account\..*delete it.*add it again/)
+      expect(page).to have_button("Next", disabled: false)
+    end
+
+    # The browser's refusal is logged too, which would otherwise fail the spec
+    wait_until { @console_errors.reject! { |error| error.start_with?("InvalidStateError") } }
+  end
 end

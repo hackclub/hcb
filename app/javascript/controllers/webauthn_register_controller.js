@@ -69,7 +69,7 @@ export default class extends Controller {
       if (e instanceof DOMException && e.name != 'AbortError') {
         this.errorTarget.innerText =
           e.name == 'InvalidStateError'
-            ? 'This passkey or security key is already set up on your account.'
+            ? "This passkey or security key is already set up on your account. If it isn't offered when you sign in, delete it from your list, then add it again."
             : 'Something went wrong.'
         this.errorTarget.classList.remove('display-none')
         console.error(e)
