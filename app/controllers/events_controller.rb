@@ -1251,7 +1251,15 @@ class EventsController < ApplicationController
     )
 
     respond_to do |format|
-      format.html
+      format.html do
+        # Each category's transactions load in their own frame once it's opened.
+        if params[:category].present?
+          render(
+            partial: "events/statement_of_activity_transactions",
+            locals: { statement_of_activity: @statement_of_activity, category_param: params[:category], page: params[:page] }
+          )
+        end
+      end
       format.xlsx do
         send_data(
           @statement_of_activity.xlsx,

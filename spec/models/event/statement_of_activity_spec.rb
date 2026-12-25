@@ -165,6 +165,53 @@ RSpec.describe Event::StatementOfActivity do
     end
   end
 
+  describe "#categories" do
+    it "summarizes each category, with uncategorized transactions last" do
+      event = create(:event)
+
+      [-500, -250].each do |amount_cents|
+        rent = create(:canonical_transaction, amount_cents:, category_slug: "rent")
+        create(:canonical_event_mapping, event:, canonical_transaction: rent)
+      end
+      unknown = create(:canonical_transaction, amount_cents: -9_000)
+      create(:canonical_event_mapping, event:, canonical_transaction: unknown)
+
+      categories = described_class.new(event, start_date_param: "1970-01-01").categories
+
+      expect(categories.map { |c| [c.slug, c.label, c.total_cents, c.transaction_count] }).to eq(
+        [
+          ["rent", "Rent", -750, 2],
+          [nil, "Uncategorized", -9_000, 1],
+        ]
+      )
+    end
+  end
+
+  describe "#transactions_page" do
+    it "pages through a category's transactions, newest first" do
+      stub_const("#{described_class}::TRANSACTIONS_PER_PAGE", 2)
+      event = create(:event)
+
+      rent = 1.upto(3).map do |day|
+        transaction = create(:canonical_transaction, date: Date.new(2025, 1, day), category_slug: "rent")
+        create(:canonical_event_mapping, event:, canonical_transaction: transaction)
+        transaction
+      end
+      unknown = create(:canonical_transaction)
+      create(:canonical_event_mapping, event:, canonical_transaction: unknown)
+
+      instance = described_class.new(event, start_date_param: "1970-01-01")
+
+      first_page = instance.transactions_page("rent")
+      expect(first_page.to_a).to eq([rent[2], rent[1]])
+      expect(first_page.total_count).to eq(3)
+      expect(first_page.total_pages).to eq(2)
+      expect(instance.transactions_page("rent", page: 2).to_a).to eq([rent[0]])
+      expect(instance.transactions_page("uncategorized").to_a).to eq([unknown])
+      expect(instance.transactions_page("no-such-category").to_a).to eq([])
+    end
+  end
+
   describe "#category_totals, #net_asset_change, #total_revenue, #total_expense" do
     def add_transaction(event, amount_cents, category_slug: nil)
       transaction = create(:canonical_transaction, amount_cents:, category_slug:)
@@ -418,6 +465,20 @@ RSpec.describe Event::StatementOfActivity do
       expect(cells.values_at("C4", "C5")).to match_array(urls)
       expect(urls).to all(match(/\Ahttps?:\/\/[^\/]+\/hcb\/\w+\z/))
       expect(cell_links(data)).to eq("C4" => cells["C4"])
+    end
+
+    it "exports a transaction that has no HCB code, without a link", :aggregate_failures do
+      event = create(:event)
+      coded = create(:canonical_transaction, memo: "JANUARY RENT", category_slug: "rent")
+      create(:canonical_event_mapping, event:, canonical_transaction: coded)
+      uncoded = create(:canonical_transaction, memo: "ORPHANED CHARGE", category_slug: "rent")
+      create(:canonical_event_mapping, event:, canonical_transaction: uncoded)
+      HcbCode.where(hcb_code: uncoded.hcb_code).delete_all
+
+      data = described_class.new(event, start_date_param: "1970-01-01").xlsx
+
+      expect(cell_values(data).values).to include("JANUARY RENT", "ORPHANED CHARGE")
+      expect(cell_links(data).values).to eq([Rails.application.routes.url_helpers.hcb_code_url(coded.local_hcb_code)])
     end
 
     it "stores organization names in a group's statement as text", :aggregate_failures do
