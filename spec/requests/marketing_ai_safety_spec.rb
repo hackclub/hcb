@@ -107,6 +107,17 @@ RSpec.describe "AI safety landing page", type: :request do
       end
     end
 
+    # The question row is a flex container, so text beside the no-wrap "501(c)(3)" would be spaced apart from it.
+    it "keeps each FAQ question together in one element" do
+      [ai_safety_path, ai_safety_grantmakers_path].each do |path|
+        get path
+
+        questions = page.css("#questions summary")
+        expect(questions.map(&:text)).to include(a_string_including("501(c)(3)"))
+        expect(questions.map { |question| question.children.size }).to all(eq(1))
+      end
+    end
+
     it "puts named contacts in the hero, shows a consistent example ledger, and never mentions PayPal" do
       get ai_safety_path
 

@@ -38,6 +38,24 @@ RSpec.describe "Static pages", type: :request do
       end
     end
 
+    # Browsers CORS-check fonts and CSS masks, and the asset host sends no CORS headers,
+    # so the sheets that load them must come from the page's own origin.
+    it "loads its own stylesheets from the page's origin when there is an asset host" do
+      asset_host = ActionController::Base.asset_host
+      ActionController::Base.asset_host = "https://assets.example.com"
+
+      get root_path
+
+      hrefs = css_select("link[rel=stylesheet]").map { |link| link["href"] }
+      expect(hrefs).to include(start_with("https://assets.example.com/assets/application"))
+      expect(hrefs.grep(/marketing|home/)).to contain_exactly(
+        start_with("#{request.base_url}/assets/marketing"),
+        start_with("#{request.base_url}/assets/home")
+      )
+    ensure
+      ActionController::Base.asset_host = asset_host
+    end
+
     it "shows year-one costs and remaining funds before the calculator connects" do
       get root_path
 

@@ -364,6 +364,15 @@ RSpec.describe "Funders landing page", type: :request do
       expect(response.body).to include("How is HCB different from a donor-advised fund?")
       expect(response.body).to include(funders_faq_path)
     end
+
+    # The question row is a flex container, so text beside the no-wrap "501(c)(3)" would be spaced apart from it.
+    it "keeps each question together in one element" do
+      get funders_path
+
+      questions = Nokogiri::HTML(response.body).css("#questions summary")
+      expect(questions.map(&:text)).to include(a_string_including("501(c)(3)"))
+      expect(questions.map { |question| question.children.size }).to all(eq(1))
+    end
   end
 
   # The dedicated funder FAQ subpage: fully server-rendered, grouped Q&A with FAQPage structured

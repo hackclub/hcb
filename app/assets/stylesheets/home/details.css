@@ -688,7 +688,6 @@
     position: absolute;
     z-index: -1;
     inset: 0;
-    mask: url('/hcb-home/desk.svg') center / cover no-repeat;
     background: radial-gradient(ellipse, transparent 35%, #d5e7ff70);
   }
   .hcb-closing .hcb-title {

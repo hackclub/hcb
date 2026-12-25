@@ -54,6 +54,12 @@ body.marketing {
   overflow-x: clip;
 }
 
+/* Masks are CORS-checked and the asset host sends no CORS headers, so this one stays in a sheet served from the page origin. */
+.ais-hero::before,
+.ais-stage::before {
+  mask: url('/brand/ai-safety-engraving.svg') center / 100% 100% no-repeat;
+}
+
 /* Shared typography and actions for fiscal sponsorship and its guides. */
 .ais-hero h1 {
   font-family: var(--display-face);

@@ -193,7 +193,7 @@
             <h3 class="ais-faq-group__title"><%= topic %></h3>
             <% entries.each do |faq| %>
               <details class="ais-faq" id="<%= faq[:id] %>">
-                <summary><%= nowrap_501c3(faq[:q]) %></summary>
+                <summary><span><%= nowrap_501c3(faq[:q]) %></span></summary>
                 <p class="mk-faq__a"><%= nowrap_501c3(faq[:a]) %></p>
               </details>
             <% end %>

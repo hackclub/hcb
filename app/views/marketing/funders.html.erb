@@ -145,7 +145,7 @@
           <h2>Common questions</h2>
           <% funder_faqs(stats: @stats).flat_map { |group| group[:faqs] }.select { |faq| faq[:teaser] }.each do |faq| %>
             <details class="ais-faq" id="<%= faq[:q].parameterize %>">
-              <summary><%= nowrap_501c3(faq[:q]) %></summary>
+              <summary><span><%= nowrap_501c3(faq[:q]) %></span></summary>
               <p><%= nowrap_501c3(faq[:a]) %></p>
             </details>
           <% end %>
