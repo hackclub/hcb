@@ -16,15 +16,38 @@ module UsersHelper
   def users_nav(selected: nil)
     has_events = current_user&.events&.exists?
 
+    new_homepage = current_user&.new_homepage?
+
     items = [
       {
         name: "Home",
         path: root_path,
         icon: "home",
-        tooltip: has_events ? "See all your organizations" : "See your dashboard",
+        tooltip: has_events && !new_homepage ? "See all your organizations" : "See your dashboard",
         selected: selected == :home
       }
     ]
+
+    # The new homepage only lists a few organizations and grants; these pages list them all.
+    if new_homepage && has_events
+      items << {
+        name: "Organizations",
+        path: my_organizations_path,
+        icon: "bank-account",
+        tooltip: "See all your organizations",
+        selected: selected == :organizations
+      }
+    end
+
+    if new_homepage && current_user.card_grants.exists?
+      items << {
+        name: "Grants",
+        path: my_grants_path,
+        icon: "bag",
+        tooltip: "See all your grants",
+        selected: selected == :grants
+      }
+    end
 
     if current_user(allow_unverified: true)&.show_first_dashboard? && !current_user(allow_unverified: true)&.redirect_to_first_dashboard?
       items << {

@@ -17,6 +17,8 @@ class StaticPagesController < ApplicationController
 
     return redirect_to auth_users_path(require_reload: true, signup: params[:signup]) unless signed_in?
 
+    return render_home if current_user.new_homepage?
+
     @service = StaticPageService::Index.new(current_user:)
 
     # Load once and split in Ruby; the view previously re-queried (and
@@ -24,17 +26,7 @@ class StaticPagesController < ApplicationController
     @events = @service.events.to_a
     @visible_events, @hidden_events = @events.partition { |event| event.hidden_at.nil? }
 
-    featured_event_ids = %w[org_MpJurQ org_Y0zun7 org_Y1ZuDz org_DyuReR org_Jounxy org_0zuXDP org_1Zu4Jr org_5Gu7Lo org_E1uGdn org_G3uq7b]
-
-    if current_user.is_teenager? # Only rendered for teenagers (see _explore partial)
-      @featured_events = Event.where_public_id(featured_event_ids)
-                              .where(is_public: true, is_indexable: true)
-                              .preload(:event_tags, *StaticPageService::Index::EVENT_CARD_PRELOADS)
-                              .to_a
-                              .sample(3)
-    else
-      @featured_events = []
-    end
+    @featured_events = featured_events
 
     @active_card_counts = @service.active_card_counts(@events)
 
@@ -245,6 +237,40 @@ class StaticPagesController < ApplicationController
     }
   rescue StripeService::InvalidRequestError
     head :not_found
+  end
+
+  private
+
+  # The new homepage: an overview of the user's own spending, with their to-dos,
+  # grants and a few organizations. Organizations and grants past what fits
+  # here have their own pages (/my/organizations, /my/grants).
+  def render_home
+    @home = StaticPageService::Home.new(current_user:)
+    index_service = StaticPageService::Index.new(current_user:)
+
+    @visible_events = index_service.events.not_hidden.limit(StaticPageService::Home::ORGANIZATIONS_LIMIT + 1).to_a
+    @events_count = current_user.events.count
+    @active_card_counts = index_service.active_card_counts(@visible_events)
+
+    @invites = index_service.invites
+    @invite_requests = index_service.invite_requests
+    @applications = index_service.applications
+    @featured_events = featured_events
+
+    render :home
+  end
+
+  # A few public organizations, for the teenagers' Explore section (static_pages/index/_explore).
+  def featured_events
+    return [] unless current_user.is_teenager?
+
+    featured_event_ids = %w[org_MpJurQ org_Y0zun7 org_Y1ZuDz org_DyuReR org_Jounxy org_0zuXDP org_1Zu4Jr org_5Gu7Lo org_E1uGdn org_G3uq7b]
+
+    Event.where_public_id(featured_event_ids)
+         .where(is_public: true, is_indexable: true)
+         .preload(:event_tags, *StaticPageService::Index::EVENT_CARD_PRELOADS)
+         .to_a
+         .sample(3)
   end
 
 end

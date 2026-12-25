@@ -1,0 +1,13 @@
+<%# locals: (href:, badge:, title:, subtitle: nil, cta: nil, target: nil) %>
+
+<%= link_to href, class: "homepage-transaction clickable items-center gap-3", style: "min-height:56px", target: do %>
+  <%= status_badge badge %>
+  <div class="min-w-0 flex-1">
+    <strong class="block truncate"><%= title %></strong>
+    <% if subtitle %><span class="muted text-sm block truncate"><%= subtitle %></span><% end %>
+  </div>
+  <span class="shrink-0 flex items-center gap-1 muted text-sm">
+    <%= cta %>
+    <%= inline_icon "view-forward", size: 20 %>
+  </span>
+<% end %>

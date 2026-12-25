@@ -1,0 +1,108 @@
+<%# locals: () %>
+<%# Everything waiting on the user, in one list. Applications keep their own cards, which show their progress. %>
+
+<% contracts = current_user.contracts.sent.select { |contract| contract.party(:signee).present? } %>
+<% payments = current_user.pending_payments_received.to_a %>
+<% contractor_positions = current_user.onboarding_contractor_positions.to_a %>
+<% missing_receipts = @home.missing_receipts_count %>
+<% receipts_urgency = @home.receipts_urgency if missing_receipts > 0 %>
+<% expiring_grants = @home.expiring_grants %>
+
+<% if @applications.any? %>
+  <section>
+    <div class="flex items-center justify-between mb-2">
+      <h2 class="user-home-section m-0">Applications</h2>
+      <%= link_to applications_path, class: "flex items-center shrink-0 no-underline" do %>
+        View all applications
+        <%= inline_icon "view-forward" %>
+      <% end %>
+    </div>
+    <div class="grid grid--wide">
+      <% @applications.each do |application| %>
+        <%= render partial: "event/applications/application_card", locals: { application: } %>
+      <% end %>
+    </div>
+  </section>
+<% end %>
+
+<% if contracts.any? || expiring_grants.any? || @home.grant_invitations.any? || payments.any? || contractor_positions.any? || @invites.any? || @invite_requests.any? || missing_receipts > 0 %>
+  <section>
+    <h2 class="user-home-section mt-0 mb-2">To do</h2>
+    <div class="card p-0 py-1 flex flex-col">
+      <%# Locked or soon-to-lock cards come first: nothing else on the page matters as much. %>
+      <%= render "static_pages/home/receipts_todo", count: missing_receipts, urgency: receipts_urgency if receipts_urgency %>
+
+      <% expiring_grants.each do |grant| %>
+        <% days_left = (grant.expiration_at - Date.current).to_i %>
+        <%= render "static_pages/home/todo_row", href: card_grant_path(grant),
+                                                 badge: "warning",
+                                                 title: "#{render_money grant.balance_cents} left on #{grant.purpose.presence || "your grant"} from #{grant.event&.name || "an organization"}",
+                                                 subtitle: days_left.zero? ? "Expires today. Unspent money goes back to the organization." : "Expires in #{pluralize days_left, "day"}. Unspent money goes back to the organization.",
+                                                 cta: "View" %>
+      <% end %>
+
+      <% @home.grant_invitations.each do |grant| %>
+        <%= render "static_pages/home/todo_row", href: card_grant_path(grant),
+                                                 badge: "success",
+                                                 title: "#{render_money grant.amount} grant from #{grant.event&.name || "an organization"}#{" for #{grant.purpose}" if grant.purpose.present?}",
+                                                 subtitle: grant.expiration_at.future? ? "Spend by #{format_date grant.expiration_at}" : "Expired #{time_ago_in_words(grant.expiration_at)} ago",
+                                                 cta: "Activate" %>
+      <% end %>
+
+      <% payments.each do |payment| %>
+        <%= render "static_pages/home/todo_row", href: payment.pending_legal_entity? ? choose_legal_entity_payee_path(payment.payee) : payment_path(payment),
+                                                 badge: "info",
+                                                 title: "#{payment.amount.format(with_currency: true)} from #{payment.event.name}",
+                                                 subtitle: "For “#{payment.purpose}”",
+                                                 cta: "Get paid" %>
+      <% end %>
+
+      <% contractor_positions.each do |position| %>
+        <% next_step = position.next_onboarding_step %>
+        <%= render "static_pages/home/todo_row", href: onboarding_payroll_position_path(position),
+                                                 badge: "warning",
+                                                 title: "Finish onboarding: #{position.title} at #{position.event.name}",
+                                                 subtitle: ("Next: #{next_step[:label]}" if next_step) %>
+      <% end %>
+
+      <% contracts.each do |contract| %>
+        <%= render "static_pages/home/todo_row", href: contract_party_path(contract.party(:signee)),
+                                                 badge: "info",
+                                                 title: "Sign the fiscal sponsorship agreement for #{contract.event_name}",
+                                                 subtitle: "Sent #{time_ago_in_words contract.created_at} ago to #{current_user.email}",
+                                                 cta: "Sign",
+                                                 target: "_blank" %>
+      <% end %>
+
+      <% @invites.each do |invite| %>
+        <%= render "static_pages/home/todo_row", href: invite,
+                                                 badge: "info",
+                                                 title: "Join #{invite.event&.name}",
+                                                 subtitle: "You've been invited to this organization",
+                                                 cta: "Review" %>
+      <% end %>
+
+      <% @invite_requests.each do |invite_request| %>
+        <div class="homepage-transaction items-center gap-3 cursor-[unset]" style="min-height:56px">
+          <%= status_badge "pending" %>
+          <div class="min-w-0 flex-1">
+            <strong class="block truncate">Requested to join <%= invite_request.link.event.name %></strong>
+            <span class="muted text-sm block truncate">Waiting for a manager to approve</span>
+          </div>
+          <%= pop_icon_to "view-close-small",
+            deny_request_path(invite_request),
+            class: "error tooltipped tooltipped--w h-8 w-8",
+            data: {
+              turbo_method: :post,
+              turbo_confirm: "Are you sure you want to cancel this join request?",
+              turbo_confirm_danger: true,
+            },
+            'aria-label': "Cancel",
+            disabled: !allowed_to?(:deny?, invite_request) %>
+        </div>
+      <% end %>
+
+      <%= render "static_pages/home/receipts_todo", count: missing_receipts, urgency: receipts_urgency if missing_receipts > 0 && receipts_urgency.nil? %>
+    </div>
+  </section>
+<% end %>
