@@ -10,12 +10,12 @@
   </div>
 <% else %>
   <% form_opts = { model: user, data: { turbo_frame: "_top" }, html: { class: form_class, id: form_id } } %>
-  <% form_opts.merge!(url: payout_method_path(editing), method: :patch) if editing %>
+  <% form_opts.merge!(url: payout_method_path(editing), method: :patch, namespace: "payout_method_#{editing.id}") if editing %>
   <% form_opts.merge!(url: payout_methods_path, method: :post) if creating %>
   <%= form_with(**form_opts) do |form| %>
-    <%= hidden_field_tag :user_id, user.id %>
+    <%= hidden_field_tag :user_id, user.id, id: nil %>
     <% if creating && legal_entity %>
-      <%= hidden_field_tag :legal_entity_id, legal_entity.id %>
+      <%= hidden_field_tag :legal_entity_id, legal_entity.id, id: nil %>
     <% end %>
     <%= render "users/payout_form/fields", form:, user:, legal_entity:, payout_method:, editing:, embedded: false, title:, attempted:, make_default: %>
   <% end %>
