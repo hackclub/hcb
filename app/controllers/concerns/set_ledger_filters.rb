@@ -85,7 +85,19 @@ module SetLedgerFilters
       reject_disabled_filters
       return if performed?
 
-      if params[:tag]
+      @ledger = @event.ledger
+      @ledgers = if @use_card_grant_ledgers
+                   Ledger.where(card_grant: @event.card_grants)
+                 else
+                   [@ledger]
+                 end
+
+      if @ledger_filters_disabled
+        @users = User.none
+        return
+      end
+
+      if params[:tag].present?
         @tag = Tag.find_by(event_id: @event.id, label: params[:tag])
       end
 
@@ -97,18 +109,11 @@ module SetLedgerFilters
       @missing_receipts = params[:missing_receipts].present?
       @merchant = params[:merchant].presence
       @direction = params[:direction].presence
-      @category = TransactionCategory.find_by(slug: params[:category])
-
-      @ledger = @event.ledger
-      @ledgers = if @use_card_grant_ledgers
-                   Ledger.where(card_grant: @event.card_grants)
-                 else
-                   [@ledger]
-                 end
+      @category = TransactionCategory.find_by(slug: params[:category]) if params[:category].present?
 
       @users = @event.ledger_users(ledgers: @ledgers).with_attached_profile_picture
 
-      @user = @users.friendly.find(params[:user], allow_nil: true) if params[:user]
+      @user = @users.friendly.find(params[:user], allow_nil: true) if params[:user].present?
 
       @merchant_name = @event.merchant_name(@merchant) || "Merchant #{@merchant}" if @merchant
     end
