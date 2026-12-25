@@ -1,7 +1,8 @@
 <%# locals: (render_snow: true) %>
 <%# LET THERE BE SNOW %>
 <% if winter? && render_snow %>
-  <%= react_component "holiday/Snow", {}, { style: "height:100%;position:fixed;top:0;left:0;width:100%;pointer-events:none;z-index:99999" } %>
+  <%# Keep the ph-no-capture wrapper 0x0 so PostHog Session Replay drops the full-screen canvas without drawing a viewport-sized placeholder. %>
+  <%= react_component "holiday/Snow", {}, { class: "ph-no-capture", style: "position:fixed;top:0;left:0;width:0;height:0;pointer-events:none;z-index:99999" } %>
 <% end %>
 
 <%# ghosts and ghouls %>
