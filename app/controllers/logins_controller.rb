@@ -310,7 +310,7 @@ class LoginsController < ApplicationController
   end
 
   def login_params
-    params.fetch(:login, {}).permit(:return_to, :purpose, :referral_link_id)
+    params.permit(login: [:return_to, :purpose, :referral_link_id])[:login] || {}
   end
 
   def parse_passkey_credential

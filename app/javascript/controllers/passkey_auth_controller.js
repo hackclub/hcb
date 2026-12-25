@@ -38,6 +38,10 @@ export default class extends Controller {
     this.cancelledForEmail = false
     this.refreshAutofillAt = Infinity
 
+    // Going back restores the page as it was left, which may be mid-prompt
+    this.setBusy(false)
+    this.errorTarget.classList.add('display-none')
+
     if (!window.PublicKeyCredential) {
       this.optionTargets.forEach(option => option.remove())
       return
@@ -98,7 +102,7 @@ export default class extends Controller {
     if (document.hidden || Date.now() < this.refreshAutofillAt) return
 
     if (this.activeMediation == 'conditional') this.authenticate('conditional')
-    // The last refresh failed (offline, say), so there's nothing to replace
+    // The last request failed (offline, say), so there's nothing to replace
     else this.startAutofill()
   }
 
@@ -137,6 +141,11 @@ export default class extends Controller {
       })
       if (abortController.signal.aborted) return
 
+      // They've used their passkey, so autofill's refresh must not abort this
+      clearTimeout(this.refreshTimer)
+      this.refreshAutofillAt = Infinity
+      this.activeMediation = mediation = 'submitting'
+
       this.setBusy(true)
       const fingerprintData = await fingerprint()
       if (abortController.signal.aborted) return
@@ -154,7 +163,11 @@ export default class extends Controller {
       if (abortController.signal.aborted) return
 
       this.setBusy(false)
-      if (mediation == 'conditional') return
+      if (mediation == 'conditional') {
+        // Try again when the tab is next looked at
+        this.refreshAutofillAt = 0
+        return
+      }
 
       // NotAllowedError covers a dismissed prompt, a timeout and a device
       // with no passkey for HCB; browsers don't say which.

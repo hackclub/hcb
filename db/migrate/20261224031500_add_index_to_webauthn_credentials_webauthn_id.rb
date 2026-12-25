@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
 # Passkey sign-in looks a key up with `WebauthnCredential.find_by(webauthn_id:)`
-# before it knows whose it is. Unique, as the model's validation requires.
+# before it knows whose it is. The model only validates uniqueness from this
+# release on, so this fails if older rows share a key ID. Check before deploying:
+#   SELECT webauthn_id, count(*) FROM webauthn_credentials GROUP BY 1 HAVING count(*) > 1
 class AddIndexToWebauthnCredentialsWebauthnId < ActiveRecord::Migration[8.1]
   disable_ddl_transaction!
 

@@ -11,7 +11,7 @@
   <section class="mb4">
     <h2 class="mt0 mb1">Two-factor authentication</h2>
     <p class="h5 muted mt0 mb3">
-      After an email code or passkey, use a different method below.
+      Use two different methods when you sign in.
     </p>
 
     <%= turbo_frame_tag :sms_auth_card do %>
@@ -24,7 +24,7 @@
               <span style="font-weight: 700">Require two-factor authentication</span>
               <p class="h5 muted m0">
                 <% if second_factor_available %>
-                  With this on, your second factor must be different from your first.
+                  When this is on, you'll be asked for a second method after your first.
                 <% else %>
                   Set up at least one method below before you can turn this on.
                 <% end %>

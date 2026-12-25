@@ -23,15 +23,15 @@ RSpec.describe "Passkey sign-in", type: :system do
           });
           if (opts.mediation === "optional") {
             window.__rejectOptional = () => reject(new DOMException("Cancelled", "NotAllowedError"));
-            const bytes = new Uint8Array([1, 2, 3]).buffer;
-            window.__resolveOptional = () => resolve({
-              type: "public-key",
-              id: "AQID",
-              rawId: bytes,
-              response: { clientDataJSON: bytes, authenticatorData: bytes, signature: bytes, userHandle: bytes },
-              getClientExtensionResults: () => ({}),
-            });
           }
+          const bytes = new Uint8Array([1, 2, 3]).buffer;
+          window.__usePasskey = () => resolve({
+            type: "public-key",
+            id: "AQID",
+            rawId: bytes,
+            response: { clientDataJSON: bytes, authenticatorData: bytes, signature: bytes, userHandle: bytes },
+            getClientExtensionResults: () => ({}),
+          });
         });
       };
     JS
@@ -73,6 +73,21 @@ RSpec.describe "Passkey sign-in", type: :system do
   # Announced by screen readers when it appears
   let(:passkey_message) { "[data-passkey-auth-target='error'][role='alert']" }
 
+  def rate_limit_passkey_sign_in
+    allow_any_instance_of(LoginsController).to receive(:passkey) do |controller|
+      controller.render plain: "Retry later\n", status: :too_many_requests
+    end
+  end
+
+  # Timers don't run while a laptop sleeps, so the clock is what counts
+  def look_at_the_tab_again_after_eleven_minutes
+    execute_script(<<~JS)
+      const wokenAt = Date.now() + 11 * 60 * 1000;
+      Date.now = () => wokenAt;
+      document.dispatchEvent(new Event("visibilitychange"));
+    JS
+  end
+
   def start_explicit_passkey_request
     visit auth_users_path
     click_button "Sign in with a passkey"
@@ -99,15 +114,13 @@ RSpec.describe "Passkey sign-in", type: :system do
   # Turbo renders nothing for a response that isn't HTML, such as a rate
   # limit's plain text, which used to leave every button disabled until a reload.
   it "gives the form back when the sign-in request is rate limited" do
-    allow_any_instance_of(LoginsController).to receive(:passkey) do |controller|
-      controller.render plain: "Retry later\n", status: :too_many_requests
-    end
+    rate_limit_passkey_sign_in
 
     script_id = install_webauthn_stub
     begin
       start_explicit_passkey_request
 
-      execute_script("window.__resolveOptional()")
+      execute_script("window.__usePasskey()")
 
       expect(page).to have_css(passkey_message, text: "Too many passkey attempts")
       expect(page).to have_button("Sign in with a passkey", disabled: false)
@@ -131,12 +144,7 @@ RSpec.describe "Passkey sign-in", type: :system do
       sleep 0.2
       expect(evaluate_script("window.__passkeyCalls.length")).to eq(1)
 
-      # Timers don't run while a laptop sleeps, so the clock is what counts
-      execute_script(<<~JS)
-        const wokenAt = Date.now() + 11 * 60 * 1000;
-        Date.now = () => wokenAt;
-        document.dispatchEvent(new Event("visibilitychange"));
-      JS
+      look_at_the_tab_again_after_eleven_minutes
 
       wait_until do
         evaluate_script("window.__passkeyCalls") == [
@@ -144,6 +152,78 @@ RSpec.describe "Passkey sign-in", type: :system do
           { "mediation" => "conditional", "aborted" => false },
         ]
       end
+    ensure
+      page.driver.browser.page.command("Page.removeScriptToEvaluateOnNewDocument", identifier: script_id)
+    end
+  end
+
+  it "doesn't let a refresh abort a sign-in whose passkey was already used" do
+    rate_limit_passkey_sign_in
+
+    script_id = install_webauthn_stub
+    begin
+      visit auth_users_path
+      wait_until { evaluate_script("window.__passkeyCalls.length") == 1 }
+
+      # Fingerprinting waits for the browser to be idle; hold it there
+      execute_script("window.requestIdleCallback = callback => { window.__finishFingerprint = callback }")
+      execute_script("window.__usePasskey()")
+      wait_until { evaluate_script("!!window.__finishFingerprint") }
+
+      look_at_the_tab_again_after_eleven_minutes
+      execute_script("window.__finishFingerprint()")
+
+      # The request went through: this is its response
+      expect(page).to have_css(passkey_message, text: "Too many passkey attempts")
+      expect(page).to have_button("Continue", disabled: false)
+    ensure
+      page.driver.browser.page.command("Page.removeScriptToEvaluateOnNewDocument", identifier: script_id)
+    end
+  end
+
+  it "brings autofill back when its first challenge couldn't be loaded" do
+    script_id = install_webauthn_stub
+    begin
+      visit auth_users_path
+      wait_until { evaluate_script("window.__passkeyCalls.length") == 1 }
+
+      # Restart the controller offline, as a page that loaded without a connection
+      execute_script(<<~JS)
+        const form = document.querySelector("form[data-controller='passkey-auth']");
+        const online = window.fetch;
+        window.__failed = 0;
+        window.fetch = () => { window.__failed++; return Promise.reject(new TypeError("Failed to fetch")) };
+        window.__goOnline = () => { window.fetch = online };
+        const parent = form.parentNode;
+        const next = form.nextSibling;
+        form.remove();
+        setTimeout(() => parent.insertBefore(form, next), 50);
+      JS
+      wait_until { evaluate_script("window.__failed").positive? }
+
+      execute_script('window.__goOnline(); setTimeout(() => document.dispatchEvent(new Event("visibilitychange")), 50)')
+
+      wait_until { evaluate_script("window.__passkeyCalls.length") == 2 }
+    ensure
+      page.driver.browser.page.command("Page.removeScriptToEvaluateOnNewDocument", identifier: script_id)
+    end
+  end
+
+  # Turbo restores the page as it was left, disabled buttons included.
+  it "gives the form back when someone leaves mid-prompt and goes back" do
+    script_id = install_webauthn_stub
+    begin
+      start_explicit_passkey_request
+      expect(page).to have_button("Continue", disabled: true)
+
+      click_link "Sign up"
+      expect(page).to have_no_link("Sign up")
+      page.go_back
+
+      expect(page).to have_link("Sign up")
+      expect(page).to have_button("Sign in with a passkey", disabled: false)
+      expect(page).to have_button("Continue", disabled: false)
+      expect(page).to have_no_css(passkey_message)
     ensure
       page.driver.browser.page.command("Page.removeScriptToEvaluateOnNewDocument", identifier: script_id)
     end

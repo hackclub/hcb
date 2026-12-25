@@ -60,7 +60,7 @@ export default class extends Controller {
       if (this.hasLoginCodeTarget) {
         this.loginCodeTarget.classList.remove('display-none')
       }
-      this.continueButtonTarget.value = 'Waiting for security key...'
+      this.continueButtonTarget.value = 'Waiting...'
 
       const credential = await get({
         publicKey: options,

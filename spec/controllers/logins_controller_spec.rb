@@ -256,7 +256,7 @@ RSpec.describe LoginsController do
         post(:complete, params: { id: second_login.hashid, method: "webauthn", credential: })
 
         expect(response).to redirect_to(auth_users_path)
-        expect(flash[:error]).to eq("Failed to verify security key")
+        expect(flash[:error]).to eq("Failed to verify passkey or security key")
         expect(second_login.reload).not_to be_complete
       end
     end
@@ -911,6 +911,12 @@ RSpec.describe LoginsController do
       expect(user.logins).to be_empty
     end
 
+    it "turns away a request whose login params aren't a form" do
+      post(:passkey, params: { credential: "not json", login: "nope" })
+
+      expect(response).to redirect_to(auth_users_path)
+    end
+
     it "doesn't count a response to a challenge HCB didn't issue towards the per-IP ban" do
       user = passkey_user
       credential = get_passkey_credential(user:, challenge: WebAuthn::Credential.options_for_get.challenge, user_verified: true)
@@ -958,7 +964,7 @@ RSpec.describe LoginsController do
 
       post_passkey(credential)
 
-      expect(flash[:error]).to eq("Failed to verify security key")
+      expect(flash[:error]).to eq("Failed to verify passkey or security key")
       expect(user.logins).to be_empty
     end
   end

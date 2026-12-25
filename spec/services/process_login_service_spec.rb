@@ -23,7 +23,7 @@ RSpec.describe ProcessLoginService do
       )
 
       expect(ok).to be(false)
-      expect(service.errors.messages).to eq({ base: ["Invalid security key"] })
+      expect(service.errors.messages).to eq({ base: ["Invalid passkey or security key"] })
     end
 
     it "errors if we can't find a matching credential in the db" do
@@ -42,7 +42,7 @@ RSpec.describe ProcessLoginService do
       )
 
       expect(ok).to be(false)
-      expect(service.errors.messages).to eq({ base: ["Invalid security key"] })
+      expect(service.errors.messages).to eq({ base: ["Invalid passkey or security key"] })
       expect(login.reload.authenticated_with_webauthn).to be_nil
     end
 
@@ -72,7 +72,7 @@ RSpec.describe ProcessLoginService do
       )
 
       expect(ok).to be(false)
-      expect(service.errors.messages).to eq({ base: ["Failed to verify security key"] })
+      expect(service.errors.messages).to eq({ base: ["Failed to verify passkey or security key"] })
       expect(login.reload.authenticated_with_webauthn).to be_nil
     end
 
@@ -137,6 +137,20 @@ RSpec.describe ProcessLoginService do
       expect(login.reload.authenticated_with_webauthn).to be_nil
     end
 
+    # The gem raises RuntimeError for a wrong type, and for a misconfigured origin
+    it "reports a verification error that isn't an ordinary failed check" do
+      setup_context => { service:, login:, user: }
+      create_webauthn_credential(user:)
+      webauthn_challenge = generate_webauthn_challenge(user:)
+      credential = get_webauthn_credential(challenge: webauthn_challenge)
+
+      expect(Rails.error).to receive(:report).with(an_instance_of(RuntimeError)).once
+
+      expect(service.process_webauthn(raw_credential: JSON.dump(credential.merge("type" => "nope")), challenge: webauthn_challenge)).to be(false)
+      expect(service.process_webauthn(raw_credential: JSON.dump(credential), challenge: generate_webauthn_challenge(user:))).to be(false)
+      expect(login.reload.authenticated_with_webauthn).to be_nil
+    end
+
     it "errors instead of raising when the session has no challenge" do
       setup_context => { service:, login:, user: }
       create_webauthn_credential(user:)
@@ -145,7 +159,7 @@ RSpec.describe ProcessLoginService do
       ok = service.process_webauthn(raw_credential: JSON.dump(credential), challenge: nil)
 
       expect(ok).to be(false)
-      expect(service.errors.messages).to eq({ base: ["Failed to verify security key"] })
+      expect(service.errors.messages).to eq({ base: ["Failed to verify passkey or security key"] })
       expect(login.reload.authenticated_with_webauthn).to be_nil
     end
 
@@ -163,7 +177,7 @@ RSpec.describe ProcessLoginService do
       )
 
       expect(ok).to be(false)
-      expect(service.errors.messages).to eq({ base: ["Invalid security key"] })
+      expect(service.errors.messages).to eq({ base: ["Invalid passkey or security key"] })
       expect(login.reload.authenticated_with_webauthn).to be_nil
     end
   end

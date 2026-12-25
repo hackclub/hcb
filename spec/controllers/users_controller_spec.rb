@@ -327,6 +327,21 @@ RSpec.describe UsersController do
     end
   end
 
+  describe "#edit_security while impersonating" do
+    render_views
+
+    it "disables security key registration" do
+      user = create(:user)
+      create_session(user, verified: true).update!(impersonated_by: create(:user, :make_admin))
+
+      get(:edit_security, params: { id: user.id })
+
+      page = Nokogiri::HTML5(response.body)
+      expect(page.at_css("#security-keys button")["disabled"]).not_to be_nil
+      expect(page.at_css("#webauthn_register")).to be_nil
+    end
+  end
+
   describe "#edit_integrations" do
     render_views
 

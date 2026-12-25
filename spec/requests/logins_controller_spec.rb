@@ -98,6 +98,31 @@ RSpec.describe "LoginsController", type: :request do
       expect(attribution.reload.user).to eq(user)
     end
 
+    # A returning user skips the method picker for the second factor they used last
+    it "takes a 2fa user through their usual second factor, and not a second passkey" do
+      user.update!(use_two_factor_authentication: true)
+      create(:login, user:, authenticated_with_webauthn: true, authenticated_with_email: true)
+
+      get "/logins/passkey_options"
+      credential = get_passkey_credential(user:, challenge: response.parsed_body.fetch("challenge"), user_verified: true, sign_count: 0)
+      post "/logins/passkey", params: { credential: JSON.dump(credential) }
+
+      login = user.logins.last
+      expect(response).to redirect_to(email_login_path(login))
+      expect(response).to have_http_status(:temporary_redirect)
+
+      # A second passkey assertion adds nothing
+      get "/users/webauthn/auth_options", params: { email: user.email }
+      again = get_passkey_credential(user:, challenge: response.parsed_body.fetch("challenge"), user_verified: true, sign_count: 0)
+      post "/logins/#{login.hashid}/complete", params: { method: "webauthn", credential: JSON.dump(again) }
+      expect(login.reload).not_to be_complete
+
+      perform_enqueued_jobs { post email_login_path(login) }
+      login_code = ActionMailer::Base.deliveries.last.subject.delete_prefix("HCB Login Code: ")
+      post "/logins/#{login.hashid}/complete", params: { method: "email", login_code: }
+      expect(login.reload).to be_complete
+    end
+
     it "rejects replaying the original challenge cookie even for a synced passkey with sign_count 0" do
       original_cache = Rails.cache
       Rails.cache = ActiveSupport::Cache::MemoryStore.new

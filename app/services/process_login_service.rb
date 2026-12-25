@@ -31,7 +31,7 @@ class ProcessLoginService
     webauthn_credential = begin
       WebAuthn::Credential.from_get(JSON.parse(raw_credential))
     rescue # the gem raises NoMethodError and TypeError, not WebAuthn::Error, on a malformed credential
-      errors.add(:base, "Invalid security key")
+      errors.add(:base, "Invalid passkey or security key")
       return false
     end
 
@@ -39,12 +39,12 @@ class ProcessLoginService
     stored_credential = user.webauthn_credentials.find_by(webauthn_id: webauthn_credential.id) if webauthn_credential.id.is_a?(String)
 
     unless stored_credential
-      errors.add(:base, "Invalid security key")
+      errors.add(:base, "Invalid passkey or security key")
       return false
     end
 
     if webauthn_credential.user_handle.present? && webauthn_credential.user_handle != user.webauthn_id
-      errors.add(:base, "Invalid security key")
+      errors.add(:base, "Invalid passkey or security key")
       return false
     end
 
@@ -54,8 +54,10 @@ class ProcessLoginService
         public_key: stored_credential.public_key,
         sign_count: stored_credential.sign_count
       )
-    rescue # WebAuthn::Error, and RuntimeError and others from the gem on a malformed credential
-      errors.add(:base, "Failed to verify security key")
+    rescue => e # the gem raises more than WebAuthn::Error on a malformed credential
+      # Reported because a misconfigured origin or an unreadable stored key looks the same
+      Rails.error.report(e) unless e.is_a?(WebAuthn::Error)
+      errors.add(:base, "Failed to verify passkey or security key")
       return false
     end
 
