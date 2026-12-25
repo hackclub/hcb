@@ -95,25 +95,107 @@ RSpec.describe ProcessLoginService do
       expect(webauthn_credential.reload.sign_count).to eq(initial_sign_count + 1)
     end
 
-    # A password manager can say it verified its user just for being unlocked.
-    it "counts a passkey as one factor even when it verified the user" do
+    describe "with 2fa on" do
+      let(:user) { create(:user) }
+
+      def add_key(trusted: false)
+        create_webauthn_credential(user:, trusted:).tap { user.update!(use_two_factor_authentication: true) }
+      end
+
+      def use_key(login, user_verified:)
+        challenge = generate_webauthn_challenge(user:)
+        credential = get_passkey_credential(user:, challenge:, user_verified:)
+        expect(described_class.new(login:).process_webauthn(raw_credential: JSON.dump(credential), challenge:)).to be(true)
+        login.reload
+      end
+
+      it "completes the login with a trusted key that verified the user" do
+        add_key(trusted: true)
+
+        login = use_key(create(:login, user:), user_verified: true)
+
+        expect(login).to be_complete
+        expect(login.authentication_factors).to eq({ "webauthn" => true })
+        expect(user.preferred_login_methods).to eq([:webauthn])
+      end
+
+      it "needs another factor when a trusted key didn't verify the user" do
+        add_key(trusted: true)
+
+        expect(use_key(create(:login, user:), user_verified: false)).not_to be_complete
+      end
+
+      it "needs another factor for an untrusted key, however often it's used" do
+        key = add_key
+        login = create(:login, user:)
+
+        2.times { expect(use_key(login, user_verified: true)).not_to be_complete }
+        expect(use_key(create(:login, user:), user_verified: true)).not_to be_complete
+        expect(key.reload).not_to be_trusted_as_both_factors
+      end
+
+      it "trusts a key once it's used before another factor" do
+        key = add_key
+        login = use_key(create(:login, user:), user_verified: true)
+        login.update!(authenticated_with_email: true)
+
+        expect(login.reload).to be_complete
+        expect(key.reload).to be_trusted_as_both_factors
+        expect(use_key(create(:login, user:), user_verified: true)).to be_complete
+      end
+
+      it "trusts a key once it's used after another factor" do
+        key = add_key
+        login = create(:login, user:)
+        login.update!(authenticated_with_email: true)
+
+        expect(use_key(login, user_verified: true)).to be_complete
+        expect(key.reload).to be_trusted_as_both_factors
+      end
+
+      it "completes the login when a trusted key follows another factor" do
+        add_key(trusted: true)
+        login = create(:login, user:)
+        login.update!(authenticated_with_email: true)
+
+        expect(use_key(login, user_verified: true)).to be_complete
+      end
+
+      it "doesn't trust a key that didn't verify the user" do
+        key = add_key
+        login = use_key(create(:login, user:), user_verified: false)
+        login.update!(authenticated_with_email: true)
+
+        expect(login.reload).to be_complete
+        expect(key.reload).not_to be_trusted_as_both_factors
+      end
+
+      it "doesn't trust a key for a reauthentication" do
+        key = add_key
+        login = use_key(create(:login, user:, is_reauthentication: true), user_verified: true)
+
+        expect(login).to be_complete
+        expect(key.reload).not_to be_trusted_as_both_factors
+      end
+
+      it "still reauthenticates with a trusted key" do
+        add_key(trusted: true)
+
+        expect(use_key(create(:login, user:, is_reauthentication: true), user_verified: true)).to be_complete
+      end
+    end
+
+    it "doesn't trust a key used by itself with 2fa off" do
       user = create(:user)
-      create_webauthn_credential(user:)
-      user.update!(use_two_factor_authentication: true)
+      key = create_webauthn_credential(user:)
       login = create(:login, user:)
-      service = described_class.new(login:)
+      challenge = generate_webauthn_challenge(user:)
+      credential = get_passkey_credential(user:, challenge:, user_verified: true)
 
-      webauthn_challenge = generate_webauthn_challenge(user:)
-      credential = get_passkey_credential(user:, challenge: webauthn_challenge, user_verified: true)
+      described_class.new(login:).process_webauthn(raw_credential: JSON.dump(credential), challenge:)
 
-      ok = service.process_webauthn(
-        raw_credential: JSON.dump(credential),
-        challenge: webauthn_challenge
-      )
-
-      expect(ok).to be(true)
-      expect(login.reload.authentication_factors).to eq({ "webauthn" => true })
-      expect(login).not_to be_complete
+      expect(login.reload).to be_complete
+      expect(key.reload).not_to be_trusted_as_both_factors
     end
 
     it "errors instead of raising on a credential that isn't one" do

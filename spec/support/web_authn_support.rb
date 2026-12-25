@@ -17,8 +17,9 @@ module WebAuthnSupport
   # and stores it in the database.
   #
   # @param user [User]
+  # @param trusted [Boolean] whether the key can satisfy 2FA by itself
   # @return [WebauthnCredential]
-  def create_webauthn_credential(user:)
+  def create_webauthn_credential(user:, trusted: false)
     if user.webauthn_id.blank?
       user.update!(webauthn_id: WebAuthn.generate_user_id)
     end
@@ -50,6 +51,7 @@ module WebAuthnSupport
       sign_count: credential.sign_count,
       name: "Test Credential",
       authenticator_type: "platform",
+      trusted_as_both_factors_at: (Time.current if trusted),
     )
   end
 

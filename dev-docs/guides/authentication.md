@@ -41,6 +41,8 @@ WebAuthn credentials are done slightly differently to login codes and TOTPs. Ins
 
 If WebAuthn is available and the security key works in the browser, we make a request to `complete_login_path` or `complete_logins_path`. The reason for `complete_logins_path` is that if this is the form where you input your email, a [`Login`](https://github.com/hackclub/hcb/blob/main/app/models/login.rb) record won’t have been created.
 
+With 2FA on, a key can count as both factors: having it is one, and it verifying its user (a fingerprint, face or PIN) is the other. A key has to earn this by being used once, verified, on a login that also used a different method, which sets `WebauthnCredential#trusted_as_both_factors_at`. Adding a key only takes a signed-in session, so counting new keys straight away would let a stolen session get past 2FA for good. Some password managers report that they verified the user just for being unlocked, and we accept that.
+
 We use GitHub’s [`@github/webauthn-json`](https://github.com/github/webauthn-json) package and most of this logic is contained in [`webauthn_auth_controller.js`](https://github.com/hackclub/hcb/blob/main/app/javascript/controllers/webauthn_auth_controller.js).
 
 ## Fingerprinting

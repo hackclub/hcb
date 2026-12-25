@@ -4,15 +4,16 @@
 #
 # Table name: webauthn_credentials
 #
-#  id                 :bigint           not null, primary key
-#  authenticator_type :integer
-#  name               :string
-#  public_key         :string
-#  sign_count         :integer
-#  created_at         :datetime         not null
-#  updated_at         :datetime         not null
-#  user_id            :bigint           not null
-#  webauthn_id        :string
+#  id                         :bigint           not null, primary key
+#  authenticator_type         :integer
+#  name                       :string
+#  public_key                 :string
+#  sign_count                 :integer
+#  trusted_as_both_factors_at :datetime
+#  created_at                 :datetime         not null
+#  updated_at                 :datetime         not null
+#  user_id                    :bigint           not null
+#  webauthn_id                :string
 #
 # Indexes
 #
@@ -33,6 +34,14 @@ class WebauthnCredential < ApplicationRecord
   validates :webauthn_id, uniqueness: true, on: :create
   validates :public_key, presence: true
   validates :sign_count, presence: true
+
+  # Whether this key can satisfy 2FA by itself when it verifies its user. Never
+  # true of a key that was only just added: adding one takes no more than a
+  # signed-in session, which mustn't be enough to get past 2FA from then on.
+  # See Login#trust_user_verified_credential for how a key earns this.
+  def trusted_as_both_factors?
+    trusted_as_both_factors_at.present?
+  end
 
   include PublicActivity::Model
   tracked owner: proc{ |controller, record| record.user }, recipient: proc { |controller, record| record.user }, only: [:create, :destroy]

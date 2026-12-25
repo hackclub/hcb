@@ -45,6 +45,11 @@ class Login < ApplicationRecord
 
   store_accessor :state, :return_to, :purpose
 
+  # The passkey or security key used on this login, if it said it verified its
+  # user (fingerprint, face or PIN). Kept out of `authentication_factors`, whose
+  # keys are all sign-in methods.
+  store_accessor :state, :user_verified_credential_id
+
   EXPIRATION = 15.minutes
 
   scope :active, -> { where(created_at: EXPIRATION.ago..) }
@@ -86,8 +91,12 @@ class Login < ApplicationRecord
     event :mark_complete do
       transitions from: :incomplete, to: :complete do
         guard do
-          authentication_factors_count == required_authentication_factors_count
+          authentication_factors_count >= required_authentication_factors_count
         end
+      end
+
+      after do
+        trust_user_verified_credential
       end
     end
   end
@@ -107,9 +116,8 @@ class Login < ApplicationRecord
   end
 
   def authentication_factors_count
-    return 0 if authentication_factors.nil?
-
-    authentication_factors.values.count(true)
+    # Having the key is one factor, and being verified by it is another
+    methods_used_count + (user_verified_credential&.trusted_as_both_factors? ? 1 : 0)
   end
 
   def ensure_browser_token
@@ -154,6 +162,27 @@ class Login < ApplicationRecord
   end
 
   private
+
+  def methods_used_count
+    authentication_factors&.values&.count(true) || 0
+  end
+
+  def user_verified_credential
+    return if user_verified_credential_id.nil?
+
+    user.webauthn_credentials.find_by(id: user_verified_credential_id)
+  end
+
+  # Using a key alongside a different method shows that the person it verifies
+  # is the account's owner, so from the next login it's enough by itself.
+  def trust_user_verified_credential
+    return unless authenticated_with_webauthn && methods_used_count >= 2
+
+    credential = user_verified_credential
+    return if credential.nil? || credential.trusted_as_both_factors?
+
+    credential.update!(trusted_as_both_factors_at: Time.current)
+  end
 
   # The number of authentication factors required to consider this login
   # complete (based on the user's 2FA setting and whether this is a
