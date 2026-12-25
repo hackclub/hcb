@@ -1,7 +1,7 @@
 <% title "Enter TOTP code" %>
 <% content_for(:page_class) { "bg-snow" } %>
 
-<div class="flex flex-col flex-1 justify-center <%= @login.for_application? ? "card apply-login mx-auto" : "max-w-md" %>">
+<div class="login-step <%= "login-step--enter" unless flash[:error].present? %> flex flex-col flex-1 justify-center <%= @login.for_application? ? "card apply-login mx-auto" : "max-w-md" %>">
   <div class="flex flex-col justify-between items-start">
     <%= render "logins/header" do %>
       One-time code
@@ -16,7 +16,7 @@
       For additional security, e<% else %>E<% end %>nter the code from your authenticator app:
   </p>
 
-  <%= form_tag complete_login_path(@login) do %>
+  <%= form_tag complete_login_path(@login), data: { controller: "fingerprint login-code", action: "submit->fingerprint#submit" } do %>
     <%= text_field_tag(
           :code,
           "",
@@ -24,7 +24,8 @@
           autocomplete: "one-time-code",
           class: "text-left mb2 !max-w-full w-max",
           required: true,
-          autofocus: true
+          autofocus: true,
+          data: { "login-code-target": "input", action: "input->login-code#input" }
         ) %>
     <%= invisible_captcha :remember_me %>
 
@@ -35,8 +36,8 @@
       <% if @login.available_factors.excluding(:totp).any? %>
         <%= link_to "Sign in another way", choose_login_preference_login_path(@login, return_to: @login.return_to), class: "block mt0 no-underline" %>
       <% end %>
-      <button type="submit" class="gap-2 btn" data-1p-ignore>
-        Continue
+      <button type="submit" class="gap-2 btn" data-1p-ignore data-login-code-target="submit">
+        <span>Continue</span>
       </button>
     </div>
   <% end %>

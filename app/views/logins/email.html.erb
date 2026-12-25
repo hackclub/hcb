@@ -1,7 +1,7 @@
 <% title "Enter login code" %>
 <% content_for(:page_class) { "bg-snow" } %>
 
-<div class="flex flex-col flex-1 justify-center w-full <%= @login.for_application? ? "card apply-login mx-auto" : "max-w-md" %>">
+<div class="login-step <%= "login-step--enter" unless flash[:error].present? %> flex flex-col flex-1 justify-center w-full <%= @login.for_application? ? "card apply-login mx-auto" : "max-w-md" %>">
   <%= render "logins/header" do %>
     Email code
   <% end %>
@@ -18,7 +18,7 @@
     <%= mail_to(@email, { target: "_blank" }) %>
   </p>
 
-  <%= form_tag complete_login_path(@login), id: "login" do %>
+  <%= form_tag complete_login_path(@login), id: "login", data: { controller: "fingerprint login-code", action: "submit->fingerprint#submit" } do %>
     <div class="relative">
       <%= text_field_tag(
             :login_code,
@@ -29,7 +29,7 @@
             required: true,
             autofocus: true,
             inputmode: "numeric",
-            data: { "op-ignore": true }
+            data: { "op-ignore": true, "login-code-target": "input", action: "input->login-code#input" }
           ) %>
       <%= render partial: "logins/resend_code", locals: { seconds: 30 } %>
     </div>
@@ -43,16 +43,14 @@
         <%= link_to "Sign in another way", choose_login_preference_login_path(@login), class: "block mt-0 underline" %>
       <% end %>
 
-      <button type="submit" class="gap-2 btn ml-auto <%= "bg-blue flex-1 justify-center" if @login.for_application? %>">
-        Continue
+      <button type="submit" class="gap-2 btn ml-auto <%= "bg-blue flex-1 justify-center" if @login.for_application? %>" data-login-code-target="submit">
+        <span>Continue</span>
       </button>
     </div>
   <% end %>
 
   <%= render partial: "logins/resend_code_form", locals: { path: email_login_path(@login) } %>
 
-  <%= javascript_include_tag "https://cdn.jsdelivr.net/npm/ua-parser-js/dist/ua-parser.min.js" %>
-  <%= javascript_include_tag "fingerprint.js" %>
   <%= render partial: "logins/environment_banner" %>
 </div>
 

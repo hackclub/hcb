@@ -2,7 +2,7 @@
 <% title_text = @login.for_application? ? "Verify your email" : @signup ? "Sign up for HCB" : "Sign in to HCB" %>
 <% title title_text %>
 
-<div class="flex flex-col flex-1 justify-center w-full <%= @login.for_application? ? "card apply-login mx-auto" : "max-w-md" %>">
+<div class="login-step flex flex-col flex-1 justify-center w-full <%= @login.for_application? ? "card apply-login mx-auto" : "max-w-md" %>">
   <div class="my-auto">
     <% if @login.for_application? %>
       <h1 class="border-0 m-0 p-0 text-3xl">Sign in to HCB</h1>
@@ -39,7 +39,7 @@
         <% end %>
 
         <button data-webauthn-auth-target="continueButton" type="submit" class="mt-4 gap-2 btn <%= "bg-blue w-full justify-center" if @login.for_application? %>">
-          Continue
+          <span>Continue</span>
         </button>
       </div>
 
@@ -52,7 +52,7 @@
           </div>
           <button type="button" class="btn w-full gap-2" data-action="passkey-auth#signIn">
             <%= inline_icon "fingerprint", size: 24 %>
-            Sign in with a passkey
+            <span>Sign in with a passkey</span>
           </button>
         </div>
       <% end %>

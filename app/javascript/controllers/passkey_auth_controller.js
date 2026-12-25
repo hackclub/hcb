@@ -233,8 +233,10 @@ export default class extends Controller {
   }
 
   setBusy(busy) {
-    this.element
-      .querySelectorAll('input[type=submit], button')
-      .forEach(x => (x.disabled = busy))
+    this.element.querySelectorAll('input[type=submit], button').forEach(x => {
+      x.disabled = busy
+      // The button that was pressed shows a spinner
+      x.toggleAttribute('data-loading', busy && x === this.trigger)
+    })
   }
 }

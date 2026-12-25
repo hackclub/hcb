@@ -60,7 +60,6 @@ export default class extends Controller {
       if (this.hasLoginCodeTarget) {
         this.loginCodeTarget.classList.remove('display-none')
       }
-      this.continueButtonTarget.value = 'Waiting...'
 
       const credential = await get({
         publicKey: options,
@@ -88,7 +87,6 @@ export default class extends Controller {
       } else {
         // Show an error
         this.enableForm()
-        this.continueButtonTarget.value = 'Continue'
 
         this.errorTarget.classList.remove('display-none')
 
@@ -102,12 +100,14 @@ export default class extends Controller {
     this.authFormTarget
       .querySelectorAll('input[type=submit], button')
       .forEach(x => (x.disabled = true))
+    this.continueButtonTarget.toggleAttribute('data-loading', true)
   }
 
   enableForm() {
     this.authFormTarget
       .querySelectorAll('input[type=submit], button')
       .forEach(x => (x.disabled = false))
+    this.continueButtonTarget.toggleAttribute('data-loading', false)
   }
 
   storeLoginEmail(email) {

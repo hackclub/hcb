@@ -15,6 +15,73 @@
   }
 }
 
+.login-step {
+  @media (prefers-reduced-motion: no-preference) {
+    &--enter {
+      animation: login-step-enter 200ms ease-out backwards;
+    }
+  }
+
+  form[aria-busy='true'] button[type='submit']:disabled,
+  button[data-loading] {
+    position: relative;
+
+    > * {
+      animation: login-step-loading-fade 1ms linear 120ms forwards;
+    }
+
+    &::after {
+      content: '';
+      width: 16px;
+      height: 16px;
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      border: 2px solid currentColor;
+      border-top-color: transparent;
+      border-radius: 50%;
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      animation:
+        login-step-spinner-appear 1ms linear 120ms forwards,
+        login-step-spinner-rotate 800ms linear 120ms infinite;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    form[aria-busy='true'] button[type='submit']:disabled::after,
+    button[data-loading]::after {
+      animation: login-step-spinner-appear 1ms linear 120ms forwards;
+    }
+  }
+}
+
+@keyframes login-step-loading-fade {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes login-step-spinner-appear {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes login-step-spinner-rotate {
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+@keyframes login-step-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
 .loader.hidden {
   animation: fadeOut 5s;
   animation-fill-mode: forwards;
