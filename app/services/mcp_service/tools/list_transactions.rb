@@ -26,7 +26,7 @@ module McpService
         Values for type, author, tag, category and merchant come from a transaction's type, author, tags, category and merchant,
         and all but type from list_filter_values. tag, category and merchant only support $eq, so put several values in an $or.
         Operators: $eq, $ne, $gt, $gte, $lt, $lte, $in, $nin, $not, $and, $or, $nor, and
-        $search (full-text, memo only). Dates are ISO 8601.
+        $search (memo only, every word of two or more characters must match a substring in any order, ignoring case). Dates are ISO 8601.
         Example: {"$and": [{"memo": {"$search": "pizza"}}, {"amount_cents": {"$lt": -10000}}, {"datetime": {"$gte": "2026-01-01"}}]}.
         Missing receipts: {"receipt_required": true, "receipt_count": 0, "marked_no_or_lost_receipt_at": null}.
         Page through results with `offset`.

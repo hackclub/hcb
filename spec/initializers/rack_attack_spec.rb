@@ -293,6 +293,7 @@ RSpec.describe Rack::Attack, type: :request do
         "/an-organization/transactions",
         "/an-organization/transactions_list",
         "/an-organization/ledger",
+        "/an-organization/card_grants/transaction_overview",
         "/some-other-org/transactions_list",
         # The format suffix reaches the same action at the same cost.
         "/an-organization/transactions_list.json",
