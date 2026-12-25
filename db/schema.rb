@@ -3094,6 +3094,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_031500) do
     t.string "full_name"
     t.boolean "joined_as_teenager"
     t.datetime "locked_at", precision: nil
+    t.bigint "missing_receipts_ledger_id"
     t.boolean "monthly_donation_summary", default: true
     t.boolean "monthly_follower_summary", default: true
     t.bigint "payout_method_id"
@@ -3117,6 +3118,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_031500) do
     t.string "webauthn_id"
     t.index ["discord_id"], name: "index_users_on_discord_id", unique: true
     t.index ["email"], name: "index_users_on_email", unique: true
+    t.index ["missing_receipts_ledger_id"], name: "index_users_on_missing_receipts_ledger_id", unique: true
     t.index ["phone_number"], name: "index_users_on_phone_number"
     t.index ["slug"], name: "index_users_on_slug", unique: true
     t.index ["updated_at"], name: "index_users_on_updated_at"
@@ -3464,6 +3466,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_031500) do
   add_foreign_key "user_seen_at_histories", "users"
   add_foreign_key "user_sessions", "users"
   add_foreign_key "user_sessions", "users", column: "impersonated_by_id"
+  add_foreign_key "users", "ledgers", column: "missing_receipts_ledger_id"
   add_foreign_key "w9s", "users", column: "uploaded_by_id"
   add_foreign_key "webauthn_credentials", "users"
   add_foreign_key "wires", "events"
