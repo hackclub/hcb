@@ -32,7 +32,7 @@
       <th class="w-32 text-right">Completed</th>
     </tr>
   </thead>
-  <tbody class="fs-exclude">
+  <tbody class="ph-no-capture">
     <% @tax_forms.each do |form| %>
       <tr>
         <td><%= form.created_at.strftime("%Y-%m-%d") %></td>

@@ -629,6 +629,12 @@ The independent suite's first report at `9dd63225a` recorded 119 PASS, 34 FAIL, 
 - Staff organization detail now returns an unknown (`null`) fee-waiver status when the Event model does not expose the attribute. It still returns the stored boolean when available and hides the field from non-staff.
 - The manual-check environment raised `NoMethodError` on the missing attribute. The branch includes the migration and schema definition, and the local database had both the migration recorded and the physical column. The reason the other environment did not expose it was not established.
 
+### Main integration — Teen fee waiver retired
+
+- Main removed the expired teen fee-waiver perk in #16739, dropped both Event columns in #16740, and lifted the temporary model ignore in #16741. There is no replacement flag or eligibility toggle. Existing pricing plans remain separate from this retired perk.
+- Organization detail no longer exposes the retired `fee_waiver_applied` field. The action catalog no longer advertises `toggle_fee_waiver_eligibility`. A migration removes only saved overrides for that action so existing connections can still be edited or disconnected.
+- R1-02 still expects the removed field or a visibility marker. A1-482 still calls `Event#fee_waiver_eligible?` in `RegistryScenario#event_fixture` (`actions_oracle.rb:240`) before issuing any MCP action request. These checks need to be updated for main; the shared suite was not changed.
+
 ### Acceptance scope and known dashboard-only gaps
 
 Ian’s decision: R1 and A1 acceptance is limited to workflows named in the spec and handoff. Dashboard-only pages are known gaps, not implementation work. The MVP surface remains frozen.

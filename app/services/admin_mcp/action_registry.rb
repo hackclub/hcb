@@ -80,7 +80,6 @@ module AdminMcp
       "delete_sponsor"                     => ["Sponsor", :destroy?],
       "refund_invoice"                     => ["Invoice", :refund?, %w[amount_cents]],
       "claim_point_of_contact"             => ["Event", :claim_point_of_contact?],
-      "toggle_fee_waiver_eligibility"      => ["Event", :toggle_fee_waiver_eligible?],
       "create_raw_transaction"             => [nil, :open_admin_pages?, %w[unique_bank_identifier date memo amount_cents]],
       "reissue_contract"                   => ["Contract", :reissue?, %w[reissue_messages]],
       "issue_standalone_card"              => ["Event", :create_stripe_card?],
@@ -1605,7 +1604,6 @@ module AdminMcp
         { "status" => target.aasm_state, "source_category" => target.source_transaction_category&.slug, "destination_category" => target.destination_transaction_category&.slug }
       when "set_running_balance" then { "running_balance_enabled" => target.running_balance_enabled? }
       when "claim_point_of_contact" then { "point_of_contact_id" => target.point_of_contact_id }
-      when "toggle_fee_waiver_eligibility" then { "fee_waiver_eligible" => target.fee_waiver_eligible? }
       when "set_ach_speed" then { "status" => target.aasm_state, "same_day" => target.same_day? }
       when "reverse_ach_transfer" then { "status" => target.aasm_state, "amount_cents" => target.amount, "reversed" => target.reversed? }
       when "set_workspace_immunity"
@@ -1822,7 +1820,6 @@ module AdminMcp
       when "fulfill_disbursement" then target.mark_in_transit!
       when "cancel_payment" then target.mark_canceled!(actor)
       when "claim_point_of_contact" then target.update!(point_of_contact: actor)
-      when "toggle_fee_waiver_eligibility" then target.update!(fee_waiver_eligible: !target.fee_waiver_eligible?)
       when "set_running_balance" then target.update!(running_balance_enabled: parameters.fetch("running_balance_enabled"))
       when "set_workspace_immunity" then target.update!(immune_to_revocation: parameters.fetch("immune_to_revocation"))
       when "assign_organizer_removal" then target.update!(assignee: actor)

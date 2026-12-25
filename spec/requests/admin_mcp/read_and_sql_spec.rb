@@ -914,8 +914,8 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     post approve_admin_mcp_approval_path(batch)
     expect(batch.reload).to be_approved
     expect(run_tool("get_sensitive_data", batch_id: batch.id).fetch("fields")).to eq("tin" => "Not on file", "tax_id" => "Not on file")
-    allow(TaxbanditsService).to receive(:get_list_entry).and_return({ "TIN" => "***-**-1234" })
-    form.update_columns(source: :taxbandits, external_service: :taxbandits)
+    allow(TaxbanditsService).to receive(:get_list_entry).with(form.public_id).and_return({ "TIN" => "***-**-1234" })
+    form.update_columns(source: :taxbandits, external_service: :taxbandits, external_id: form.public_id)
     expect(run_tool("get_sensitive_data", batch_id: batch.id).fetch("fields")).to eq("tin" => "XXXX1234", "tax_id" => "XXXX1234")
     expect(connection.audit_logs.where(action_name: "get_sensitive_data").pluck(:after_state)).to all(eq({}))
   end
@@ -978,28 +978,18 @@ RSpec.describe "Admin MCP read and SQL tools", type: :request do
     expect(tool("get_sensitive_data", batch_id:)).to include("isError" => true)
   end
 
-  it "shows the fee waiver flag only in staff organization detail" do
-    event = create(:event, fee_waiver_applied: false)
-    expect(run_tool("get_record", record_type: "event", id: event.id)).to include("fee_waiver_applied" => false)
-    event.update!(fee_waiver_applied: true)
-    expect(run_tool("get_record", record_type: "event", id: event.id)).to include("fee_waiver_applied" => true)
+  it "returns organization detail without the retired teen fee waiver field" do
+    event = create(:event)
+    detail = run_tool("get_record", record_type: "event", id: event.id)
+    expect(detail).to include("id" => event.id, "name" => event.name, "service_level" => event.service_level)
+    expect(detail).not_to have_key("fee_waiver_applied")
+    expect(detail.fetch("_hidden_fields")).not_to have_key("fee_waiver_applied")
     expect(run_tool("list_records", record_type: "event").fetch("records").sole).not_to have_key("fee_waiver_applied")
 
     create(:organizer_position, user:, event:, role: :manager)
     connection.update!(pretend_is_not_admin: true)
     detail = run_tool("get_record", record_type: "event", id: event.id)
     expect(detail).not_to have_key("fee_waiver_applied")
-    expect(detail.dig("_hidden_fields", "fee_waiver_applied", "reason")).to eq("not_authorized")
-  end
-
-  it "returns staff organization detail when the fee waiver attribute is unavailable" do
-    event = create(:event)
-    event_without_fee_waiver = Event.select(Event.column_names - ["fee_waiver_applied"]).find(event.id)
-    allow(AdminMcp::Records).to receive(:find!).with("event", event.id).and_return(event_without_fee_waiver)
-
-    expect(run_tool("get_record", record_type: "event", id: event.id)).to include(
-      "id" => event.id, "name" => event.name, "fee_waiver_applied" => nil
-    )
   end
 
   it "shows the team and its ledger items to a reader but not to outsiders" do

@@ -1830,18 +1830,13 @@ RSpec.describe "Admin MCP actions and approvals", type: :request do
     end
   end
 
-  it "reviews the dashboard organization settings before changing the contact or fee waiver eligibility" do
-    event.update!(point_of_contact: create(:user, :make_admin), fee_waiver_eligible: false)
+  it "reviews the dashboard organization settings before changing the contact" do
+    event.update!(point_of_contact: create(:user, :make_admin))
     sign_in(user)
     approve_dashboard_action("claim_point_of_contact", event) do |review|
       expect(review.text).to include("Point of contact")
     end
     expect(event.reload.point_of_contact).to eq(user)
-
-    approve_dashboard_action("toggle_fee_waiver_eligibility", event) do |review|
-      expect(review.text).to include("Fee waiver eligible", "false")
-    end
-    expect(event.reload).to be_fee_waiver_eligible
   end
 
   it "requires high-risk confirmation for a valid manual bank transaction" do

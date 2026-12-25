@@ -26,7 +26,7 @@
 
   <div class="flex flex-col gap-3 items-center max-w-3xl mx-auto text-center mt-4 md:mt-10">
     <h1 class="border-0 p-0 text-3xl md:text-4xl m-0 text-balance">Your application has been reviewed</h1>
-    <p>A status update on your application has been emailed to <%= @application.user.email %>.</p>
+    <p>A status update on your application has been emailed to <span class="ph-no-capture"><%= @application.user.email %></span>.</p>
   </div>
 
   <% content_for :footer do %>

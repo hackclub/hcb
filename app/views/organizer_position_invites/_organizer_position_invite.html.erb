@@ -1,7 +1,7 @@
 <div id="<%= dom_id(organizer_position_invite) %>" class="card pt1 pb1">
   <div class="flex g2 justify-between items-center">
     <% if allowed_to?(:view_email?, organizer_position_invite) %>
-      <p class="h4 m0">
+      <p class="h4 m0 ph-no-capture">
         <strong>
           <%= copy_to_clipboard(organizer_position_invite.user.email, tooltip_direction: "e") do %>
             <%= organizer_position_invite.user.email %>
@@ -107,6 +107,6 @@
       with a <%= render_money organizer_position_invite.initial_control_allowance_amount_cents %> allowance
     <% end %>
     <%= "and contract signee" if organizer_position_invite.signee? && organizer_position_invite.event.organizer_positions.where(is_signee: nil).none? %>
-    by <%= organizer_position_invite.sender.name %>
+    by <span class="ph-mask"><%= organizer_position_invite.sender.name %></span>
   </div>
 </div>
