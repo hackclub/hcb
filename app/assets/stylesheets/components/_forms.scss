@@ -618,7 +618,8 @@ legend {
 
 .btn--form-option,
 .field--options label,
-form:not(.no-error-styling) .field--options .field_with_errors > label {
+form:not(.no-error-styling) .field--options .field_with_errors > label,
+.login-step .field--options button {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -645,6 +646,22 @@ form:not(.no-error-styling) .field--options .field_with_errors > label {
     height: 24px;
   }
 }
+
+.login-step .field--options button {
+  width: 100%;
+  border: 0;
+  box-shadow: none;
+  font-family: inherit;
+  font-size: inherit;
+  cursor: pointer;
+
+  &:focus-visible {
+    box-shadow:
+      0 0 0 1px var(--bg-color),
+      0 0 0 3px map-get($palette, info);
+  }
+}
+
 .field--options input:disabled + label,
 .field_with_errors:has(> input:disabled) + .field_with_errors:has(> label) {
   opacity: 0.5;

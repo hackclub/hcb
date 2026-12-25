@@ -1,5 +1,3 @@
-<%# herb:slots client %>
-<%# herb:state (selected_login_preference: "") %>
 <% title "Choose login method" %>
 <% content_for(:page_class) %>
 
@@ -20,35 +18,31 @@
 
     <div class="field field--options max-w-full w-full mt-1 <%= "trio" if @login.available_factors.excluding(:backup_code).length == 3 %>">
       <% if @login.webauthn_available? %>
-        <%= form.radio_button :login_preference, "webauthn", required: true, data: { "webauthn-auth-target" => "loginPreferenceWebauthnInput", herb_set: "selected_login_preference=$value" } %>
-        <%= form.label :login_preference, value: "webauthn", class: "cursor-pointer" do %>
+        <button type="submit" name="login_preference" value="webauthn" data-webauthn-auth-target="continueButton">
           <%= inline_icon "fingerprint", size: 28, style: "padding: 3px" %>
           <strong>Passkey or security key</strong>
-        <% end %>
+        </button>
       <% end %>
 
       <% if @login.totp_available? %>
-        <%= form.radio_button :login_preference, "totp", required: true, data: { "webauthn-auth-target" => "loginPreferenceWebauthnInput", herb_set: "selected_login_preference=$value" } %>
-        <%= form.label :login_preference, value: "totp", class: "cursor-pointer" do %>
+        <button type="submit" name="login_preference" value="totp">
           <%= inline_icon "clock", size: 28 %>
           <strong>TOTP</strong>
-        <% end %>
+        </button>
       <% end %>
 
       <% if @login.email_available? %>
-        <%= form.radio_button :login_preference, "email", required: true, data: { "webauthn-auth-target" => "loginPreferenceWebauthnInput", herb_set: "selected_login_preference=$value" } %>
-        <%= form.label :login_preference, value: "email", class: "cursor-pointer" do %>
+        <button type="submit" name="login_preference" value="email">
           <%= inline_icon "email", size: 28 %>
           <strong>Email code</strong>
-        <% end %>
+        </button>
       <% end %>
 
       <% if @login.sms_available? %>
-        <%= form.radio_button :login_preference, "sms", required: true, data: { "webauthn-auth-target" => "loginPreferenceWebauthnInput", herb_set: "selected_login_preference=$value" } %>
-        <%= form.label :login_preference, value: "sms", class: "cursor-pointer" do %>
+        <button type="submit" name="login_preference" value="sms">
           <%= inline_icon "message", size: 28 %>
           <strong>SMS code</strong>
-        <% end %>
+        </button>
       <% end %>
     </div>
 
@@ -56,9 +50,6 @@
 
     <div class="flex flex-row justify-between items-center my-4">
       <%= link_to "Cancel", logout_users_path, data: { turbo_method: :delete }, class: "no-underline block" %>
-      <button type="submit" class="btn btn-submit" data-webauthn-auth-target="continueButton" disabled="<%= selected_login_preference.empty? %>">
-        <span>Continue</span>
-      </button>
     </div>
 
     <% if @login.backup_code_available? %>

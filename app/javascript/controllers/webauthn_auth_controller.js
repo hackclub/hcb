@@ -40,12 +40,9 @@ export default class extends Controller {
   async submit(event) {
     if (this.submitting) return
 
-    if (
-      this.hasLoginPreferenceWebauthnInputTarget &&
-      !this.loginPreferenceWebauthnInputTarget.checked
-    ) {
+    // Another sign-in method's button: let the form submit normally
+    if (event?.submitter && event.submitter !== this.continueButtonTarget)
       return
-    }
 
     event?.preventDefault?.()
     event?.stopImmediatePropagation?.()
@@ -82,8 +79,10 @@ export default class extends Controller {
         // Submit the form normally
         this.storeLoginEmail(loginEmail)
 
+        // A disabled button's value isn't sent
+        this.enableForm()
         this.submitting = true
-        event?.target?.requestSubmit?.()
+        event?.target?.requestSubmit?.(event.submitter)
       } else {
         // Show an error
         this.enableForm()

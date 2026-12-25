@@ -16,6 +16,10 @@
 }
 
 .login-step {
+  form[aria-busy='true'] button[type='submit'] {
+    pointer-events: none;
+  }
+
   @media (prefers-reduced-motion: no-preference) {
     &--enter {
       animation: login-step-enter 200ms ease-out backwards;

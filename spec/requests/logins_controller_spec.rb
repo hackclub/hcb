@@ -209,12 +209,12 @@ RSpec.describe "LoginsController", type: :request do
       options = -> { Nokogiri::HTML(response.body).at_css(".field--options") }
 
       get "/logins/#{login.hashid}"
-      expect(options.call.css("label").length).to eq(2)
+      expect(options.call.css("button").length).to eq(2)
       expect(options.call[:class].split).not_to include("trio")
 
       user.webauthn_credentials.create!(webauthn_id: "AQID", name: "Key", public_key: "x", sign_count: 0, authenticator_type: :platform)
       get "/logins/#{login.hashid}"
-      expect(options.call.css("label").length).to eq(3)
+      expect(options.call.css("button").length).to eq(3)
       expect(options.call[:class].split).to include("trio")
     end
   end
