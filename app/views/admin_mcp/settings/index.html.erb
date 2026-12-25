@@ -1,0 +1,192 @@
+<% content_for :title, "Agent connection settings" %>
+
+<h1>Agent connection settings</h1>
+
+<% if @raw_token %>
+  <section class="card mb3" aria-labelledby="token-title">
+    <h2 id="token-title">Your new connection token</h2>
+    <p>Copy the token for <strong><%= @new_connection.name %></strong> now. HCB will not display it again.</p>
+    <p><code><%= @raw_token %></code></p>
+  </section>
+<% end %>
+
+<section aria-labelledby="connections-title">
+  <h2 id="connections-title">Connections</h2>
+  <p>Action permissions can block an action or require approval, but cannot relax HCB rules. An empty record scope allows any record you can normally access.</p>
+  <% if @connections.empty? %>
+    <p>No agent connections yet.</p>
+  <% end %>
+  <% @connections.each do |connection| %>
+    <article class="card mb3">
+      <h3><%= connection.name %></h3>
+      <% if connection.revoked_at? %>
+        <p>Disconnected</p>
+      <% else %>
+        <%= form_with url: admin_mcp_connection_path(connection), scope: :connection, method: :patch, namespace: "connection_#{connection.id}" do |form| %>
+          <%= render "admin_mcp/settings/connection_fields", form:, connection: %>
+          <%= form.submit "Save settings", class: "btn" %>
+        <% end %>
+        <%= button_to "Disconnect", admin_mcp_disconnect_connection_path(connection), class: "btn bg-error mt2" %>
+      <% end %>
+    </article>
+  <% end %>
+
+  <h3>Create a connection</h3>
+  <%= form_with url: admin_mcp_connections_path, scope: :connection, namespace: "new_connection" do |form| %>
+    <%= render "admin_mcp/settings/connection_fields", form:, connection: nil %>
+    <%= form.submit "Create connection", class: "btn bg-primary" %>
+  <% end %>
+</section>
+
+<section aria-labelledby="audit-title">
+  <h2 id="audit-title">Audit history</h2>
+  <% if @audit_logs.empty? %>
+    <p>No actions recorded yet.</p>
+  <% else %>
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Action and time</th>
+          <th scope="col">What changed</th>
+          <th scope="col">Agent</th>
+          <th scope="col">On behalf of</th>
+          <th scope="col">Approval required</th>
+          <th scope="col">Approved by</th>
+          <th scope="col">Undo</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @audit_logs.each do |log| %>
+          <tr>
+            <td>
+              <%= log.action_name.humanize %>
+              <time datetime="<%= log.created_at.iso8601 %>"><%= time_ago_in_words(log.created_at) %> ago</time>
+            </td>
+            <td>
+              <%= log.target_type %> #<%= log.target_id %>
+              <% fields = (log.before_state.keys | log.after_state.keys).reject { |field| field.start_with?("audit_") || log.before_state[field] == log.after_state[field] } %>
+              <% if log.action_name == "create_disbursement" && log.after_state["destination_event_id"] %>
+                <p>Created disbursement: <%= Money.from_cents(log.after_state.fetch("amount_cents"), "USD").format(with_currency: true) %> to <%= log.after_state.fetch("destination_event_name") %> (<%= log.after_state.fetch("status") %>)</p>
+              <% elsif log.action_name == "invite_user" %>
+                <p>Invited <%= log.after_state["email"] || log.approval_item&.parameters&.fetch("email", nil) %> as <%= log.after_state["role"] || log.approval_item&.parameters&.fetch("role", nil) %></p>
+              <% elsif log.action_name == "update_internal_comment" %>
+                <p>Edited comment: <%= truncate(log.before_state["content"].to_s) %> → <%= truncate(log.after_state["content"].to_s) %></p>
+              <% elsif log.action_name.in?(%w[add_internal_comment delete_internal_comment]) %>
+                <p><%= log.action_name == "add_internal_comment" ? "Added comment" : "Deleted comment" %>: <%= truncate(log.after_state["content"].to_s) %></p>
+              <% elsif log.after_state["delivery_status"] == "queued" %>
+                <p>Email queued; delivery not confirmed.<%= " Recipient: #{log.after_state['audit_recipient']}" if log.after_state["audit_recipient"].present? %></p>
+                <% if log.after_state["audit_amount_cents"] %>
+                  <p>Amount: <%= Money.from_cents(log.after_state.fetch("audit_amount_cents"), log.after_state.fetch("audit_currency", "USD")).format(with_currency: true) %></p>
+                <% end %>
+              <% elsif log.after_state["audit_amount_cents"] %>
+                <p><%= Money.from_cents(log.after_state.fetch("audit_amount_cents"), log.after_state.fetch("audit_currency", "USD")).format(with_currency: true) %> · <%= log.after_state["audit_recipient"] %></p>
+                <p>Status: <%= log.after_state["outcome"]&.humanize || log.after_state["status"] %></p>
+              <% end %>
+              <% if fields.empty? && !log.after_state["audit_amount_cents"] %>
+                <p>No recorded change</p>
+              <% elsif fields.any? %>
+                <ul>
+                  <% fields.each do |field| %>
+                    <li><%= field.humanize %>: <%= log.before_state[field].nil? ? "—" : log.before_state[field].to_s %> → <%= log.after_state[field].nil? ? "—" : log.after_state[field].to_s %></li>
+                  <% end %>
+                </ul>
+              <% end %>
+            </td>
+            <td><%= log.connection.name %></td>
+            <td><%= log.user.name %></td>
+            <td><%= log.needed_approval? ? "Yes" : "No" %></td>
+            <td><%= log.approved_by_user&.name || "—" %></td>
+            <td>
+              <% if log.undone_at? %>
+                Undone
+              <% elsif log.reversible? %>
+                <%= button_to "Undo", admin_mcp_undo_audit_log_path(log), class: "btn" %>
+              <% end %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+    <%= paginate @audit_logs, param_name: :audit_page %>
+  <% end %>
+</section>
+
+<section class="card mb3" aria-labelledby="friction-title">
+  <h2 id="friction-title">Usage Friction Summary</h2>
+  <p>Last 30 days, up to the most recent <%= AdminMcp::FrictionAnalyzer::MAX_CALLS %> calls you own.</p>
+  <dl>
+    <dt>Error rate</dt>
+    <dd><%= @friction.fetch(:error_rate_pct) %>% (<%= @friction.fetch(:error_count) %> of <%= @friction.fetch(:total_calls) %> calls)</dd>
+    <dt>Top error codes</dt>
+    <dd><%= @friction.fetch(:top_error_codes).map { |code, count| "#{code} (#{count})" }.join(", ").presence || "None" %></dd>
+    <dt>Retries within 60 seconds</dt>
+    <dd><%= @friction.fetch(:retries) %></dd>
+    <dt>Abandoned attempts</dt>
+    <dd><%= @friction.fetch(:abandoned_attempts) %></dd>
+    <dt>Long chains (10 or more calls)</dt>
+    <dd><%= @friction.fetch(:long_chains).map { |chain| "#{chain.fetch(:sequence_id)} (#{chain.fetch(:call_count)})" }.join(", ").presence || "None" %></dd>
+  </dl>
+</section>
+
+<section aria-labelledby="gaps-title">
+  <h2 id="gaps-title">Capability gaps</h2>
+  <% if @capability_gaps.empty? %>
+    <p>No capability gaps have been reported.</p>
+  <% else %>
+    <ul>
+      <% @capability_gaps.each do |call| %>
+        <li>
+          <dl>
+            <dt>Goal (untrusted)</dt>
+            <dd><%= call.metadata["goal"] %></dd>
+            <dt>Capability gap (untrusted)</dt>
+            <dd><%= call.metadata["missing_capability"] %></dd>
+            <dt>Workaround attempted (untrusted)</dt>
+            <dd><%= call.metadata["workaround_attempted"].presence || "None reported" %></dd>
+          </dl>
+        </li>
+      <% end %>
+    </ul>
+    <%= paginate @capability_gaps, param_name: :gaps_page %>
+  <% end %>
+</section>
+
+<% if @pending_proposals %>
+  <section aria-labelledby="proposals-title">
+    <h2 id="proposals-title">Pending server improvement proposals</h2>
+    <% if @pending_proposals.empty? %>
+      <p>No pending proposals.</p>
+    <% else %>
+      <ul>
+        <% @pending_proposals.each do |proposal| %>
+          <li><%= link_to proposal.items.sole.parameters.fetch("title"), admin_mcp_approval_path(proposal) %> (untrusted title)</li>
+        <% end %>
+      </ul>
+      <%= paginate @pending_proposals, param_name: :proposals_page %>
+    <% end %>
+  </section>
+<% end %>
+
+<section aria-labelledby="calls-title">
+  <h2 id="calls-title">Recent tool calls</h2>
+  <% if @tool_calls.empty? %>
+    <p>No tool calls recorded yet.</p>
+  <% end %>
+  <ul>
+    <% @tool_calls.each do |call| %>
+      <li>
+        <%= call.tool_name %> · <%= call.connection.name %> · <%= call.status %> ·
+        <time datetime="<%= call.created_at.iso8601 %>"><%= time_ago_in_words(call.created_at) %> ago</time>
+        <% if call.error? %>
+          <p><%= call.error_code %><%= ": #{call.metadata["validation_message"]}" if call.metadata["validation_message"].present? %></p>
+        <% end %>
+        <% if call.intent.present? %>
+          <p>Agent intent (untrusted): <%= call.intent %></p>
+        <% end %>
+        <% if call.sequence_id.present? %>
+          <p>Sequence ID (untrusted): <%= call.sequence_id %></p>
+        <% end %>
+      </li>
+    <% end %>
+  </ul>
+</section>

@@ -126,7 +126,7 @@ class Contract
     # so we can manually sync the party with this method!
     def sync_with_docuseal
       self.with_lock do
-        if pending? && docuseal_submission&.[]("status") == "completed"
+        if pending? && contract.sent_with_docuseal? && contract.external_id.present? && docuseal_submission&.[]("status") == "completed"
           mark_signed!
         end
       end

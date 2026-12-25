@@ -63,10 +63,12 @@ class Sponsor < ApplicationRecord
   validates :contact_email, presence: true
   validates_email_format_of :contact_email, if: :contact_email_changed?
 
-  before_create :create_stripe_customer
-  before_update :update_stripe_customer
+  attr_accessor :skip_stripe_sync
+
+  before_create :create_stripe_customer, unless: :skip_stripe_sync
+  before_update :update_stripe_customer, unless: :skip_stripe_sync
   before_destroy :destroy_invoices
-  before_destroy :destroy_stripe_customer
+  before_destroy :destroy_stripe_customer, unless: :skip_stripe_sync
 
   normalizes :contact_email, with: ->(contact_email) { contact_email.strip.downcase }
 

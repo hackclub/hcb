@@ -1,0 +1,217 @@
+<% content_for :title, "Review agent request" %>
+
+<h1>Review agent request #<%= @batch.id %></h1>
+<p>
+  Requested by <strong><%= @batch.connection.name %></strong>
+  <time datetime="<%= @batch.created_at.iso8601 %>"><%= time_ago_in_words(@batch.created_at) %> ago</time>.
+  Status: <strong><%= @batch.status.humanize %></strong>.
+</p>
+
+<aside class="card mb3 border-<%= @risk_color %>" aria-labelledby="risk-title">
+  <h2 id="risk-title" class="<%= @risk_color %>"><%= @risk_level.capitalize %> risk</h2>
+  <% if @risk_reasons.present? %>
+    <ul>
+      <% @risk_reasons.each do |reason| %>
+        <li><%= reason %></li>
+      <% end %>
+    </ul>
+  <% end %>
+</aside>
+
+<section class="card mb3" aria-labelledby="claim-title">
+  <h2 id="claim-title">Agent's claim (untrusted)</h2>
+  <p><%= @batch.agent_reason %></p>
+</section>
+
+<% if @batch.server_improvement? %>
+  <section class="card mb3" aria-labelledby="proposal-title">
+    <% proposal = @items.sole.fetch(:requested) %>
+    <h2 id="proposal-title">Proposed server improvement (untrusted)</h2>
+    <p><strong><%= proposal.fetch("title") %></strong></p>
+    <p><%= proposal.fetch("proposed_change") %></p>
+    <p>Evidence log IDs: <%= proposal.fetch("evidence_log_ids").join(", ") %></p>
+    <p>Approving records the human review only. It does not change code, configuration, or deploy anything.</p>
+  </section>
+<% end %>
+
+<section aria-labelledby="live-title">
+  <h2 id="live-title">HCB live record state</h2>
+  <% unless @can_reject %>
+    <p>Some actions are no longer available to you. They will not execute without authorization.</p>
+  <% end %>
+  <ol>
+    <% @items.each do |entry| %>
+      <% item, live, requested, current_summary, organizations = entry.values_at(:item, :live, :requested, :current_summary, :organizations) %>
+      <li id="action-<%= item.position %>" value="<%= item.position + 1 %>" class="card mb3">
+        <h3><%= item.summary %></h3>
+        <% if current_summary && current_summary != item.summary %>
+          <p>Current details have changed: <strong><%= current_summary %></strong></p>
+        <% end %>
+        <p>Status: <%= item.reported_status.humanize %></p>
+        <% if (provider_mode = item.parameters.fetch("reviewed_facts", {})["provider_mode"]) %>
+          <p><strong>Requested provider mode:</strong> <%= provider_mode.humanize %></p>
+        <% end %>
+        <% if entry[:demo] %>
+          <p><strong>Local demo adapter:</strong> This approval updates local demo state without contacting an external provider.</p>
+          <% if item.action_name == "retry_reimbursement_payout" %>
+            <p>The local demo payout remains <code>retry_queued</code>; the nightly worker does not auto-settle this fixture.</p>
+          <% end %>
+        <% elsif entry[:provider_mode] == "unavailable" %>
+          <p><strong>Provider unavailable:</strong> Approval records a deferral. It will not perform this operation in this environment.</p>
+        <% end %>
+        <% if entry[:funding_step] %>
+          <p><strong>Execution effect:</strong> Creates and unfreezes the new organization so step <%= entry[:funding_step] %> can fund it</p>
+        <% elsif item.action_name == "create_organization" && requested["unfreeze"] %>
+          <p><strong>Execution effect:</strong> Creates and unfreezes the new organization</p>
+        <% elsif item.action_name == "create_organization" %>
+          <p><strong>Execution effect:</strong> Creates a private, financially frozen organization.</p>
+        <% elsif (effect = AdminMcp::ActionRegistry.execution_effect(item.action_name)) %>
+          <p><strong>Execution effect:</strong> <%= effect %></p>
+        <% end %>
+        <% if item.pending? && item.action_name.in?(%w[issue_standalone_card claim_point_of_contact assign_organizer_removal]) %>
+          <p><strong>Recipient or assignee:</strong> The signed-in person who approves this request, not the requester.</p>
+        <% end %>
+        <% references = item.parameters.fetch("step_references", {}).values.map(&:first) %>
+        <% AdminMcp::ActionBatch.prerequisites(item).each do |position| %>
+          <% if references.include?(position) %>
+            <p>Uses the organization created by <%= link_to "action #{position + 1}", "#action-#{position}" %>.</p>
+          <% else %>
+            <p>Requires <%= link_to "action #{position + 1}", "#action-#{position}" %> to succeed.</p>
+          <% end %>
+        <% end %>
+        <% if item.error_message %>
+          <p><%= item.error_message %></p>
+        <% end %>
+        <% if item.result["provider_mode"] == "demo_adapter" %>
+          <p>Demo simulation only. No external provider was contacted.</p>
+        <% elsif item.result["outcome"] == "deferred_external_provider" %>
+          <p>Recorded in this environment; no external provider operation was performed.</p>
+        <% end %>
+        <% if item.result["outcome"] == "executed" %>
+          <p>Executed · Audit record #<%= item.result["audit_log_id"] %></p>
+        <% elsif item.result["outcome"] == "queued" %>
+          <p>Queued · Audit record #<%= item.result["audit_log_id"] %></p>
+        <% end %>
+        <% if entry[:action_state].present? %>
+          <section aria-label="Current action state">
+            <dl>
+              <% entry[:action_state].each do |field, value| %>
+                <dt><%= field == "amount_cents" && item.action_name == "update_transfer_limit" ? "Current transfer limit" : field.humanize %></dt>
+                <% currency = (live&.fetch(:currency, nil) unless field.include?("usd_")) || "USD" %>
+                <dd><%= field.end_with?("_cents") && !value.nil? ? Money.from_cents(value, currency).format(with_currency: true) : (value.nil? ? "Not set" : value.to_s) %></dd>
+              <% end %>
+            </dl>
+          </section>
+        <% end %>
+        <% if entry[:workspaces].present? %>
+          <ul aria-label="Eligible workspaces">
+            <% entry[:workspaces].each do |id, domain| %>
+              <li><%= link_to "##{id} #{domain}", google_workspace_process_admin_path(id) %></li>
+            <% end %>
+          </ul>
+        <% end %>
+        <% if item.action_name == "update_event_public_message" %>
+          <dl>
+            <dt>Current public message (untrusted)</dt>
+            <dd><%= live&.fetch(:public_message, nil).presence || "No public message" %></dd>
+            <dt>Proposed public message (untrusted)</dt>
+            <dd><%= requested["public_message"].presence || "No public message" %></dd>
+          </dl>
+        <% end %>
+        <% if requested.present? && !@batch.server_improvement? %>
+          <details>
+            <summary>Requested parameters (untrusted)</summary>
+            <dl>
+              <% requested.each do |field, value| %>
+                <dt><%= entry[:demo] && field == "confirmed_manually_sent" ? "Simulate manual PayPal confirmation" : field.humanize %></dt>
+                <dd><%= Array(value).join(", ") %></dd>
+              <% end %>
+            </dl>
+          </details>
+        <% end %>
+        <% organizations.each do |label, organization| %>
+          <h4><%= label %>: <%= link_to organization.fetch(:name), organization.fetch(:url) %></h4>
+          <% if organization[:status] %>
+            <p>Status: <%= organization[:status].to_s.humanize %></p>
+          <% end %>
+          <% if organization[:balance_cents] %>
+            <p>Balance: <%= Money.from_cents(organization[:balance_cents], "USD").format(with_currency: true) %></p>
+          <% end %>
+          <% if organization[:mission].present? %>
+            <p>Mission (untrusted): <%= organization[:mission] %></p>
+          <% end %>
+        <% end %>
+        <% if live %>
+          <% unless organizations.any? { |_label, org| live[:record_type] == "event" && org[:id] == live[:id] } %>
+            <p>
+              <%= link_to(live[:name] || live[:record_type].humanize, live.fetch(:url)) %>
+              <% if live[:status] %>
+                · <%= live[:status].to_s.humanize %>
+              <% end %>
+            </p>
+            <% if live[:balance_cents] %>
+              <p>Current balance: <%= Money.from_cents(live[:balance_cents], "USD").format(with_currency: true) %></p>
+            <% end %>
+          <% end %>
+          <% if live[:amount_cents] %>
+            <p>Current amount: <%= Money.from_cents(live[:amount_cents], live[:currency] || "USD").format(with_currency: true) %></p>
+          <% end %>
+          <% if item.action_name == "cancel_payment" && live[:payee_name].present? %>
+            <p>Payee: <%= live[:payee_name] %></p>
+          <% elsif item.action_name.in?(%w[archive_invoice unarchive_invoice]) && live[:sponsor_name].present? %>
+            <p>Sponsor: <%= live[:sponsor_name] %></p>
+          <% end %>
+          <% if live[:comments].present? %>
+            <h4>Recent comments</h4>
+            <ul>
+              <% live[:comments].each do |comment| %>
+                <li>
+                  <%= comment[:content] %>
+                  <% if comment[:added_by_mcp] %>
+                    <strong>Added by MCP</strong>
+                  <% elsif comment[:edited_by_mcp] %>
+                    <strong>Edited by MCP</strong>
+                  <% end %>
+                </li>
+              <% end %>
+            </ul>
+          <% end %>
+          <% if live[:tags].present? %>
+            <h4>Tags</h4>
+            <ul>
+              <% live[:tags].each do |tag| %>
+                <li>
+                  <%= tag[:label] %>
+                  <% if tag[:added_by_mcp] %>
+                    <strong>Added by MCP</strong>
+                  <% end %>
+                </li>
+              <% end %>
+            </ul>
+          <% end %>
+        <% end %>
+      </li>
+    <% end %>
+  </ol>
+</section>
+
+<% if @batch.pending? %>
+  <%= form_with url: approve_admin_mcp_approval_path(@batch) do |form| %>
+    <% if @risk_level == "high" %>
+      <p>
+        <%= form.check_box :high_risk_confirmation, required: true, include_hidden: false %>
+        <%= form.label :high_risk_confirmation, "I reviewed the high-risk effects of this request" %>
+      </p>
+    <% end %>
+    <%= form.submit(@batch.server_improvement? ? "Approve proposal" : "Approve", class: "btn bg-#{@risk_color}", name: nil) %>
+  <% end %>
+  <% if @can_reject %>
+    <%= form_with url: reject_admin_mcp_approval_path(@batch), class: "mt2" do |form| %>
+      <%= form.label :rejection_reason, "Reason for rejection (optional)" %>
+      <%= form.text_field :rejection_reason %>
+      <%= form.submit "Reject", class: "btn bg-error" %>
+    <% end %>
+  <% end %>
+<% elsif @batch.rejection_reason.present? %>
+    <p>Rejection reason (untrusted): <%= @batch.rejection_reason %></p>
+<% end %>

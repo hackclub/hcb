@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_23_045601) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_010800) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -138,6 +138,114 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045601) do
     t.datetime "created_at", null: false
     t.date "start"
     t.datetime "updated_at", null: false
+  end
+
+  create_table "admin_mcp_approval_batches", force: :cascade do |t|
+    t.text "agent_reason", null: false
+    t.bigint "approved_by_user_id"
+    t.bigint "connection_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "decided_at"
+    t.string "idempotency_key", null: false
+    t.string "kind", default: "action", null: false
+    t.text "rejection_reason"
+    t.bigint "requested_by_user_id", null: false
+    t.string "risk_level", default: "routine", null: false
+    t.jsonb "risk_reasons", default: [], null: false
+    t.string "status", default: "pending", null: false
+    t.datetime "updated_at", null: false
+    t.index ["approved_by_user_id"], name: "index_admin_mcp_approval_batches_on_approved_by_user_id"
+    t.index ["connection_id", "idempotency_key"], name: "idx_on_connection_id_idempotency_key_32914d90e5", unique: true
+    t.index ["connection_id"], name: "index_admin_mcp_approval_batches_on_connection_id"
+    t.index ["requested_by_user_id"], name: "index_admin_mcp_approval_batches_on_requested_by_user_id"
+  end
+
+  create_table "admin_mcp_approval_items", force: :cascade do |t|
+    t.string "action_name", null: false
+    t.bigint "batch_id", null: false
+    t.datetime "created_at", null: false
+    t.integer "depends_on_position"
+    t.text "error_message"
+    t.datetime "executed_at"
+    t.jsonb "parameters", default: {}, null: false
+    t.integer "position", default: 0, null: false
+    t.jsonb "result", default: {}, null: false
+    t.string "risk_level", default: "routine", null: false
+    t.jsonb "risk_reasons", default: [], null: false
+    t.string "status", default: "pending", null: false
+    t.string "summary", null: false
+    t.bigint "target_id"
+    t.string "target_type"
+    t.datetime "updated_at", null: false
+    t.index ["batch_id"], name: "index_admin_mcp_approval_items_on_batch_id"
+  end
+
+  create_table "admin_mcp_audit_logs", force: :cascade do |t|
+    t.string "action_name", null: false
+    t.jsonb "after_state", default: {}, null: false
+    t.text "agent_reason"
+    t.bigint "approval_item_id"
+    t.bigint "approved_by_user_id"
+    t.jsonb "before_state", default: {}, null: false
+    t.bigint "connection_id", null: false
+    t.datetime "created_at", null: false
+    t.jsonb "metadata", default: {}, null: false
+    t.boolean "needed_approval", default: false, null: false
+    t.boolean "reversible", default: false, null: false
+    t.bigint "target_id"
+    t.string "target_type"
+    t.datetime "undone_at"
+    t.bigint "undone_by_user_id"
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["approval_item_id"], name: "index_admin_mcp_audit_logs_on_approval_item_id"
+    t.index ["approved_by_user_id"], name: "index_admin_mcp_audit_logs_on_approved_by_user_id"
+    t.index ["connection_id"], name: "index_admin_mcp_audit_logs_on_connection_id"
+    t.index ["undone_by_user_id"], name: "index_admin_mcp_audit_logs_on_undone_by_user_id"
+    t.index ["user_id"], name: "index_admin_mcp_audit_logs_on_user_id"
+  end
+
+  create_table "admin_mcp_connections", force: :cascade do |t|
+    t.jsonb "action_permissions", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "last_used_at"
+    t.string "name", null: false
+    t.bigint "oauth_application_id"
+    t.boolean "pretend_is_not_admin", default: false, null: false
+    t.datetime "revoked_at"
+    t.jsonb "scoped_records", default: {}, null: false
+    t.string "token_digest"
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["token_digest"], name: "index_admin_mcp_connections_on_token_digest", unique: true
+    t.index ["user_id", "oauth_application_id"], name: "idx_on_user_id_oauth_application_id_8b2c8ea192", unique: true, where: "(oauth_application_id IS NOT NULL)"
+    t.index ["user_id"], name: "index_admin_mcp_connections_on_user_id"
+  end
+
+  create_table "admin_mcp_resource_subscriptions", force: :cascade do |t|
+    t.bigint "connection_id", null: false
+    t.datetime "expires_at", null: false
+    t.string "fingerprint", null: false
+    t.string "session_key", null: false
+    t.string "uri", null: false
+    t.index ["connection_id", "session_key", "uri"], name: "idx_on_connection_id_session_key_uri_d277100a94", unique: true
+  end
+
+  create_table "admin_mcp_tool_call_logs", force: :cascade do |t|
+    t.jsonb "arguments_redacted", default: {}, null: false
+    t.bigint "connection_id", null: false
+    t.datetime "created_at", null: false
+    t.integer "duration_ms"
+    t.string "error_code"
+    t.text "intent"
+    t.jsonb "metadata", default: {}, null: false
+    t.string "sequence_id"
+    t.string "status", default: "ok", null: false
+    t.string "tool_name", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["connection_id"], name: "index_admin_mcp_tool_call_logs_on_connection_id"
+    t.index ["user_id"], name: "index_admin_mcp_tool_call_logs_on_user_id"
   end
 
   create_table "ahoy_events", force: :cascade do |t|
@@ -3240,6 +3348,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045601) do
   add_foreign_key "admin_ledger_audit_tasks", "hcb_codes"
   add_foreign_key "admin_ledger_audit_tasks", "ledger_items"
   add_foreign_key "admin_ledger_audit_tasks", "users", column: "reviewer_id"
+  add_foreign_key "admin_mcp_approval_batches", "admin_mcp_connections", column: "connection_id"
+  add_foreign_key "admin_mcp_approval_batches", "users", column: "approved_by_user_id"
+  add_foreign_key "admin_mcp_approval_batches", "users", column: "requested_by_user_id"
+  add_foreign_key "admin_mcp_approval_items", "admin_mcp_approval_batches", column: "batch_id"
+  add_foreign_key "admin_mcp_audit_logs", "admin_mcp_approval_items", column: "approval_item_id"
+  add_foreign_key "admin_mcp_audit_logs", "admin_mcp_connections", column: "connection_id"
+  add_foreign_key "admin_mcp_audit_logs", "users"
+  add_foreign_key "admin_mcp_audit_logs", "users", column: "approved_by_user_id"
+  add_foreign_key "admin_mcp_audit_logs", "users", column: "undone_by_user_id"
+  add_foreign_key "admin_mcp_connections", "users"
+  add_foreign_key "admin_mcp_resource_subscriptions", "admin_mcp_connections", column: "connection_id"
+  add_foreign_key "admin_mcp_tool_call_logs", "admin_mcp_connections", column: "connection_id"
+  add_foreign_key "admin_mcp_tool_call_logs", "users"
   add_foreign_key "announcement_blocks", "announcements"
   add_foreign_key "announcements", "events"
   add_foreign_key "announcements", "users", column: "author_id"

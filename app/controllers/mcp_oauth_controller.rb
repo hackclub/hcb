@@ -24,7 +24,7 @@ class McpOauthController < ActionController::API
       token_endpoint: oauth_token_url,
       revocation_endpoint: oauth_revoke_url,
       registration_endpoint: mcp_oauth_register_url,
-      scopes_supported: [McpController::SCOPE],
+      scopes_supported: McpService::OauthApplication::SCOPES,
       response_types_supported: ["code"],
       grant_types_supported: ["authorization_code", "refresh_token"],
       code_challenge_methods_supported: ["S256"],
@@ -45,6 +45,7 @@ class McpOauthController < ActionController::API
     end
 
     application = McpService::OauthApplication.find_or_create!
+    scope = params[:scope] == AdminMcpController::SCOPE ? AdminMcpController::SCOPE : McpController::SCOPE
 
     render status: :created, json: {
       client_id: application.uid,
@@ -54,7 +55,7 @@ class McpOauthController < ActionController::API
       grant_types: ["authorization_code", "refresh_token"],
       response_types: ["code"],
       token_endpoint_auth_method: "none",
-      scope: McpController::SCOPE
+      scope:
     }
   end
 

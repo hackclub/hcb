@@ -47,6 +47,8 @@ Doorkeeper::DeviceAuthorizationGrant::OAuth::DeviceAuthorizationRequest.class_ev
   end
 
   def validate_scopes
+    return false if scopes.include?(AdminMcpController::SCOPE)
+
     return true if scopes.blank? && client.application.scopes.blank?
 
     Doorkeeper::OAuth::Helpers::ScopeChecker.valid?(

@@ -389,10 +389,10 @@ class Event
       update!(last_viewed_at: Time.current, last_page_viewed:)
     end
 
-    def activate_event!(risk_level:, tags: [], point_of_contact: nil)
+    def activate_event!(risk_level:, tags: [], point_of_contact: nil, sync_external: true)
       raise "Application must be approved before activation" unless approved?
 
-      contract.party(:hcb).sync_with_docuseal
+      contract.party(:hcb).sync_with_docuseal if sync_external
       contract.reload
       raise "Contract must be signed before activation" unless contract.signed?
 
@@ -409,7 +409,7 @@ class Event
           event_tags: tags.filter { |tag| EventTag::Tags::ALL.include?(tag) }.map { |tag| EventTag.find_or_create_by!(name: tag) },
           risk_level:
         )
-        contract.create_document!
+        contract.create_document! if sync_external
 
         service = OrganizerPositionInviteService::Create.new(event:, sender: poc_user, user_email: user.email, is_signee: true, role: :manager, initial: true)
         invite = service.model
@@ -424,11 +424,11 @@ class Event
         end
       end
 
-      set_airtable_status("Onboarded")
-
-      schedule_airtable_sync
-
-      Event::ApplicationMailer.with(application: self).activated.deliver_later
+      if sync_external
+        set_airtable_status("Onboarded")
+        schedule_airtable_sync
+        Event::ApplicationMailer.with(application: self).activated.deliver_later
+      end
 
       self
     end

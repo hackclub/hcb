@@ -1,0 +1,36 @@
+<%# locals: (form:, connection:) %>
+
+<p>
+  <%= form.label :name, "Connection name" %>
+  <%= form.text_field :name, value: connection&.name, required: true %>
+</p>
+<p>
+  <%= form.check_box :pretend_is_not_admin, checked: connection&.pretend_is_not_admin? %>
+  <%= form.label :pretend_is_not_admin, "Pretend not to be an admin" %>
+</p>
+<details>
+  <summary>Action permissions</summary>
+  <%= form.fields_for :permissions do |permissions| %>
+    <% AdminMcp::ActionRegistry.action_names.sort.each do |name| %>
+      <p>
+        <%= permissions.label name, name.humanize %>
+        <%= permissions.select name,
+                               [["HCB default", ""], ["Allow if permitted", "allow"], ["Require approval", "require_approval"], ["Block", "block"]],
+                               selected: connection&.action_permissions&.fetch(name, "") %>
+      </p>
+    <% end %>
+  <% end %>
+</details>
+<fieldset>
+  <legend>Record scopes</legend>
+  <p>Enter comma-separated numeric IDs. Leave a field blank to omit that scope, or enter <code>none</code> to specify an empty list.</p>
+  <%= form.fields_for :scopes do |scopes| %>
+    <% AdminMcp::Connection::SCOPE_KEYS.each do |key| %>
+      <% ids = connection&.scoped_records&.fetch(key, nil) %>
+      <p>
+        <%= scopes.label key, key.humanize %>
+        <%= scopes.text_field key, value: ids == [] ? "none" : ids&.join(", ") %>
+      </p>
+    <% end %>
+  <% end %>
+</fieldset>

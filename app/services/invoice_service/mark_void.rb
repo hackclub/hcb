@@ -17,7 +17,11 @@ module InvoiceService
         invoice.voided_by = @user
 
         invoice.mark_void!(@log_void)
-        invoice.close_stripe_invoice
+        if invoice.stripe_invoice_id.present?
+          invoice.close_stripe_invoice
+        else
+          invoice.status = :void
+        end
 
         invoice.save!
       end

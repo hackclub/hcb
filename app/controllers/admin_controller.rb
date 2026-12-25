@@ -1089,6 +1089,7 @@ class AdminController < Admin::BaseController
     @event = Event.find_by(id: params[:event_id]) if params[:event_id].present?
 
     relation = RecurringDonation.includes(:event).where.not(stripe_status: [:incomplete, :incomplete_expired])
+    relation = relation.where(id: params[:recurring_donation_id]) if params[:recurring_donation_id].present?
 
     relation = relation.active if @active
     relation = relation.canceled if @canceled
@@ -1810,6 +1811,7 @@ class AdminController < Admin::BaseController
     @service = params[:service].presence
 
     @contracts = Contract.all.includes(:document, :contractable, parties: :user)
+    @contracts = @contracts.where(id: params[:contract_id]) if params[:contract_id].present?
     @contracts = @contracts.where(type: @type) if @type
     @contracts = @contracts.where(aasm_state: @status) if @status
     @contracts = @contracts.where(external_service: @service) if @service
