@@ -6,6 +6,7 @@ class Ledger
       memo
       amount_cents
       datetime
+      pending_at
       receipt_required
       receipt_count
       linked_object_type
@@ -16,6 +17,7 @@ class Ledger
 
     DATETIME_COLUMNS = %w[
       datetime
+      pending_at
       marked_no_or_lost_receipt_at
     ].freeze
 

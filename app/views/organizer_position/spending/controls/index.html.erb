@@ -111,7 +111,9 @@
   <% if @active_control&.allowances.blank? %>
     <%= blankslate "No allowances yet" %>
   <% else %>
-    <%= render "organizer_position/spending/controls/spending_items", items: sorted_spending_items(@active_control) %>
+    <% spending_items = paginated_spending_items(@active_control, page: params[:page]) %>
+    <%= render "organizer_position/spending/controls/spending_items", items: spending_items %>
+    <%= paginate spending_items %>
   <% end %>
 <% end %>
 

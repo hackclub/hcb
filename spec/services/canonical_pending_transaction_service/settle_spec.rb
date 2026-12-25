@@ -51,6 +51,44 @@ RSpec.describe CanonicalPendingTransactionService::Settle do
     end
   end
 
+  context "when the cardholder has a spending control" do
+    let(:event) { create(:event) }
+    let(:user) { create(:user) }
+    let!(:control) { create(:organizer_position, event:, user:, role: :member).spending_controls.create! }
+    let(:stripe_card) { create(:stripe_card, :with_stripe_id, event:, stripe_cardholder: create(:stripe_cardholder, user:)) }
+    let(:canonical_pending_transaction) do
+      create(:canonical_pending_transaction, amount_cents: -10_00, raw_pending_stripe_transaction: create(:raw_pending_stripe_transaction, stripe_card:))
+    end
+    let(:canonical_transaction) { create(:canonical_transaction, amount_cents: -12_50, transaction_source: create(:raw_stripe_transaction, stripe_card:)) }
+
+    it "checks the balance with the amount captured beyond the hold" do
+      expect(canonical_pending_transaction.ledger_item_id).to be_present
+      expect(SpendingControlService).to receive(:check_low_balance)
+        .with(control, ledger_item_id: canonical_pending_transaction.ledger_item_id, balance_change_cents: -2_50)
+
+      service.run!
+    end
+
+    it "checks the balance with the whole amount of a later capture, whose hold is already gone" do
+      create(:canonical_pending_settled_mapping, canonical_pending_transaction:,
+                                                 canonical_transaction: create(:canonical_transaction, amount_cents: -10_00, transaction_source: create(:raw_stripe_transaction, stripe_card:)))
+      expect(SpendingControlService).to receive(:check_low_balance)
+        .with(control, ledger_item_id: canonical_pending_transaction.ledger_item_id, balance_change_cents: -12_50)
+
+      service.run!
+    end
+
+    context "when the settled transaction is a refund" do
+      let(:canonical_transaction) { create(:canonical_transaction, amount_cents: 12_50, transaction_source: create(:raw_stripe_transaction, :refund, stripe_card:)) }
+
+      it "does not check the balance" do
+        expect(SpendingControlService).not_to receive(:check_low_balance)
+
+        service.run!
+      end
+    end
+  end
+
   context "when the canonical pending transaction has a transaction category" do
     let(:canonical_pending_transaction) do
       cpt = create(:canonical_pending_transaction, category_slug: "rent")
