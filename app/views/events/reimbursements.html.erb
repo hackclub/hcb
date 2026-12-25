@@ -49,6 +49,7 @@
         <thead>
         <tr>
           <th>Status</th>
+          <th>Waiting on</th>
           <th>Report</th>
           <th>From</th>
           <th class="text-right">Amount</th>
@@ -59,12 +60,14 @@
           <% @reports.each do |report| %>
             <tr class="clickable">
               <td>
-                <% if report.status_description %>
-                  <span class="ml0 badge bg-<%= report.status_color %> tooltipped tooltipped--e tooltipped--xl" aria-label="<%= report.status_description %>">
-                    <%= report.status_text %>
-                  </span>
+                <span class="ml0 badge bg-<%= report.status_color %>"><%= report.status_text %></span>
+              </td>
+              <td class="max-w-[12rem] truncate">
+                <% if report.waiting_on %>
+                  <% waiting_on = report.waiting_on_name(viewer: current_user, within_organization: true).upcase_first %>
+                  <span title="<%= waiting_on %>"><%= waiting_on %></span>
                 <% else %>
-                  <span class="ml0 badge bg-<%= report.status_color %>"><%= report.status_text %></span>
+                  <span class="muted">&mdash;</span>
                 <% end %>
               </td>
               <td style="max-width: 500px; overflow: hidden; text-overflow: ellipsis;">

@@ -590,4 +590,83 @@ RSpec.describe Reimbursement::Report, type: :model do
       expect(described_class.amount_cents_by_id(reports)).to eq(reports.to_h { [_1.id, _1.amount_cents] })
     end
   end
+
+  describe "#waiting_on_steps" do
+    let(:event) { create(:event) }
+
+    it "includes the organization when it has to review the report" do
+      report = create(:reimbursement_report, event:, user: create(:user))
+
+      expect(report.waiting_on_steps).to eq([:submitter, :organization, :hcb])
+    end
+
+    it "skips the organization when a manager's own report needs no team review" do
+      manager = create(:organizer_position, event:, role: :manager).user
+      report = create(:reimbursement_report, event:, user: manager)
+
+      expect(report.team_review_required?).to be(false)
+      expect(report.waiting_on_steps).to eq([:submitter, :hcb])
+    end
+
+    it "keeps the organization while a report is with it, whatever the rules now say" do
+      manager = create(:organizer_position, event:, role: :manager).user
+      report = create(:reimbursement_report, event:, user: manager)
+      report.update_columns(aasm_state: "submitted")
+
+      expect(report.waiting_on_steps).to eq([:submitter, :organization, :hcb])
+    end
+  end
+
+  describe "#waiting_on" do
+    let(:event) { create(:event, name: "Hack The Seas") }
+    let(:user) { create(:user, full_name: "Avery Chen") }
+
+    def report_in(state)
+      create(:reimbursement_report, user:, event:).tap { _1.update_columns(aasm_state: state) }
+    end
+
+    it "is the person who filed a draft" do
+      report = report_in("draft")
+
+      expect(report.waiting_on).to eq(:submitter)
+      expect(report.waiting_on_text).to eq("Waiting on Avery")
+      expect(report.waiting_on_text(viewer: user)).to eq("Waiting on you")
+      expect(report.waiting_on_text(viewer: create(:user))).to eq("Waiting on Avery")
+    end
+
+    it "is the organization once the report is submitted" do
+      report = report_in("submitted")
+
+      expect(report.waiting_on).to eq(:organization)
+      expect(report.waiting_on_text(viewer: user)).to eq("Waiting on Hack The Seas")
+      expect(report.waiting_on_text(viewer: user, within_organization: true)).to eq("Waiting on your team")
+    end
+
+    it "is the assigned reviewer, when there is one" do
+      reviewer = create(:user, full_name: "Morgan Lee")
+      report = report_in("submitted")
+      report.update_columns(reviewer_id: reviewer.id)
+      report.reload
+
+      expect(report.waiting_on_text(viewer: user)).to eq("Waiting on Morgan")
+      expect(report.waiting_on_text(viewer: user, within_organization: true)).to eq("Waiting on Morgan")
+      expect(report.waiting_on_text(viewer: reviewer)).to eq("Waiting on you")
+    end
+
+    it "is HCB operations once reimbursement is requested" do
+      report = report_in("reimbursement_requested")
+
+      expect(report.waiting_on).to eq(:hcb)
+      expect(report.waiting_on_text(viewer: user)).to eq("Waiting on HCB")
+    end
+
+    it "is nobody once the report is closed" do
+      %w[reimbursement_approved reimbursed rejected reversed].each do |state|
+        report = report_in(state)
+
+        expect(report.waiting_on).to be_nil
+        expect(report.waiting_on_text(viewer: user)).to be_nil
+      end
+    end
+  end
 end
