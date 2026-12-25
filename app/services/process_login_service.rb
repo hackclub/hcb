@@ -63,8 +63,9 @@ class ProcessLoginService
 
     ActiveRecord::Base.transaction do
       stored_credential.update!(sign_count: webauthn_credential.sign_count)
-      # One factor, whether or not the key verified its user (fingerprint, face
-      # or PIN): a password manager can report that just for being unlocked.
+      # Some password managers report this just for being unlocked. We accept
+      # that: unlocking one is itself a check on who's using it.
+      login.user_verified_credential_id = stored_credential.id if webauthn_credential.response.authenticator_data.user_verified?
       login.update!(authenticated_with_webauthn: true)
     end
 
