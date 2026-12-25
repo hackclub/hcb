@@ -191,11 +191,21 @@ RSpec.describe Rack::Attack, type: :request do
       end
     end
 
-    it "throttles GET /logins/passkey_options and its path variants" do
+    # Rails answers HEAD by running the GET action, so it stores a challenge too.
+    it "throttles GET and HEAD /logins/passkey_options and its path variants" do
       ["/logins/passkey_options", "/logins/passkey_options/", "/logins/passkey_options.json", "/logins//passkey_options"].each do |variant|
         expect(discriminator("logins/passkey_options/ip", variant, method: "GET")).to eq("203.0.113.7"), variant
+        expect(discriminator("logins/passkey_options/ip", variant, method: "HEAD")).to eq("203.0.113.7"), variant
       end
       expect(discriminator("logins/passkey_options/ip", "/logins/passkey_options", method: "POST")).to be_nil
+    end
+
+    # Every visit to the sign-in page asks for a challenge, and a classroom
+    # shares one IP and opens the page together.
+    it "lets a classroom open the sign-in page together" do
+      40.times { get "/logins/passkey_options", headers: { "REMOTE_ADDR" => "203.0.113.7" } }
+
+      expect(response).to have_http_status(:ok)
     end
 
     it "ignores GETs of the login pages" do

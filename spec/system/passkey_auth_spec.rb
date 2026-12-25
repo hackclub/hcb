@@ -23,6 +23,14 @@ RSpec.describe "Passkey sign-in", type: :system do
           });
           if (opts.mediation === "optional") {
             window.__rejectOptional = () => reject(new DOMException("Cancelled", "NotAllowedError"));
+            const bytes = new Uint8Array([1, 2, 3]).buffer;
+            window.__resolveOptional = () => resolve({
+              type: "public-key",
+              id: "AQID",
+              rawId: bytes,
+              response: { clientDataJSON: bytes, authenticatorData: bytes, signature: bytes, userHandle: bytes },
+              getClientExtensionResults: () => ({}),
+            });
           }
         });
       };
@@ -57,6 +65,85 @@ RSpec.describe "Passkey sign-in", type: :system do
       execute_script("window.__rejectOptional()")
       expect(page).to have_button("Sign in with a passkey", disabled: false)
       wait_until { evaluate_script("window.__passkeyCalls.map(c => c.mediation)") == %w[optional conditional] }
+    ensure
+      page.driver.browser.page.command("Page.removeScriptToEvaluateOnNewDocument", identifier: script_id)
+    end
+  end
+
+  # Announced by screen readers when it appears
+  let(:passkey_message) { "[data-passkey-auth-target='error'][role='alert']" }
+
+  def start_explicit_passkey_request
+    visit auth_users_path
+    click_button "Sign in with a passkey"
+    wait_until { evaluate_script("window.__passkeyCalls.some(c => c.mediation == 'optional')") }
+  end
+
+  # Browsers report a dismissed prompt, a timeout and a device with no passkey
+  # the same way, and used to leave the page looking like nothing had happened.
+  it "says so when the passkey prompt ends without a passkey, and hands focus back to the button" do
+    script_id = install_webauthn_stub
+    begin
+      start_explicit_passkey_request
+      expect(page).to have_no_css(passkey_message)
+
+      execute_script("window.__rejectOptional()")
+
+      expect(page).to have_css(passkey_message, text: "No passkey was used")
+      expect(evaluate_script("document.activeElement.textContent.trim()")).to eq("Sign in with a passkey")
+    ensure
+      page.driver.browser.page.command("Page.removeScriptToEvaluateOnNewDocument", identifier: script_id)
+    end
+  end
+
+  # Turbo renders nothing for a response that isn't HTML, such as a rate
+  # limit's plain text, which used to leave every button disabled until a reload.
+  it "gives the form back when the sign-in request is rate limited" do
+    allow_any_instance_of(LoginsController).to receive(:passkey) do |controller|
+      controller.render plain: "Retry later\n", status: :too_many_requests
+    end
+
+    script_id = install_webauthn_stub
+    begin
+      start_explicit_passkey_request
+
+      execute_script("window.__resolveOptional()")
+
+      expect(page).to have_css(passkey_message, text: "Too many passkey attempts")
+      expect(page).to have_button("Sign in with a passkey", disabled: false)
+      expect(page).to have_button("Continue", disabled: false)
+      # Autofill is waiting again, on a new challenge
+      wait_until { evaluate_script("window.__passkeyCalls.map(c => c.mediation)") == %w[conditional optional conditional] }
+    ensure
+      page.driver.browser.page.command("Page.removeScriptToEvaluateOnNewDocument", identifier: script_id)
+    end
+  end
+
+  # A challenge lasts 15 minutes. Autofill waits on one for as long as the page
+  # is open, so without this a tab left open ends in "your sign-in expired".
+  it "swaps in a fresh challenge when a tab is looked at again after its challenge has gone stale" do
+    script_id = install_webauthn_stub
+    begin
+      visit auth_users_path
+      wait_until { evaluate_script("window.__passkeyCalls.length") == 1 }
+
+      execute_script('document.dispatchEvent(new Event("visibilitychange"))')
+      sleep 0.2
+      expect(evaluate_script("window.__passkeyCalls.length")).to eq(1)
+
+      # Timers don't run while a laptop sleeps, so the clock is what counts
+      execute_script(<<~JS)
+        const wokenAt = Date.now() + 11 * 60 * 1000;
+        Date.now = () => wokenAt;
+        document.dispatchEvent(new Event("visibilitychange"));
+      JS
+
+      wait_until do
+        evaluate_script("window.__passkeyCalls") == [
+          { "mediation" => "conditional", "aborted" => true },
+          { "mediation" => "conditional", "aborted" => false },
+        ]
+      end
     ensure
       page.driver.browser.page.command("Page.removeScriptToEvaluateOnNewDocument", identifier: script_id)
     end

@@ -23,7 +23,7 @@
         <%= form.radio_button :login_preference, "webauthn", required: true, data: { "webauthn-auth-target" => "loginPreferenceWebauthnInput", herb_set: "selected_login_preference=$value" } %>
         <%= form.label :login_preference, value: "webauthn", class: "cursor-pointer" do %>
           <%= inline_icon "fingerprint", size: 28, style: "padding: 3px" %>
-          <strong>Security key</strong>
+          <strong>Passkey or security key</strong>
         <% end %>
       <% end %>
 

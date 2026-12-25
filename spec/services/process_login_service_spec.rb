@@ -92,11 +92,11 @@ RSpec.describe ProcessLoginService do
       expect(ok).to be(true)
       expect(service.errors.messages).to be_empty
       expect(login.reload.authenticated_with_webauthn).to eq(true)
-      expect(login.authenticated_with_user_verification).to be_nil
       expect(webauthn_credential.reload.sign_count).to eq(initial_sign_count + 1)
     end
 
-    it "completes a 2fa login when the authenticator verified the user" do
+    # A password manager can say it verified its user just for being unlocked.
+    it "counts a passkey as one factor even when it verified the user" do
       user = create(:user)
       create_webauthn_credential(user:)
       user.update!(use_two_factor_authentication: true)
@@ -112,10 +112,41 @@ RSpec.describe ProcessLoginService do
       )
 
       expect(ok).to be(true)
-      login.reload
-      expect(login.authenticated_with_webauthn).to eq(true)
-      expect(login.authenticated_with_user_verification).to eq(true)
-      expect(login).to be_complete
+      expect(login.reload.authentication_factors).to eq({ "webauthn" => true })
+      expect(login).not_to be_complete
+    end
+
+    it "errors instead of raising on a credential that isn't one" do
+      setup_context => { service:, login:, user: }
+      create_webauthn_credential(user:)
+      webauthn_challenge = generate_webauthn_challenge(user:)
+      credential = get_webauthn_credential(challenge: webauthn_challenge)
+
+      malformed = [
+        nil,
+        "[]",
+        "{}",
+        JSON.dump(credential.merge("id" => { "$ne" => "" })),
+        JSON.dump(credential.merge("response" => "")),
+        JSON.dump(credential.merge("response" => credential["response"].merge("authenticatorData" => []))),
+      ]
+
+      malformed.each do |raw_credential|
+        expect(service.process_webauthn(raw_credential:, challenge: webauthn_challenge)).to be(false), raw_credential.inspect
+      end
+      expect(login.reload.authenticated_with_webauthn).to be_nil
+    end
+
+    it "errors instead of raising when the session has no challenge" do
+      setup_context => { service:, login:, user: }
+      create_webauthn_credential(user:)
+      credential = get_webauthn_credential(challenge: generate_webauthn_challenge(user:))
+
+      ok = service.process_webauthn(raw_credential: JSON.dump(credential), challenge: nil)
+
+      expect(ok).to be(false)
+      expect(service.errors.messages).to eq({ base: ["Failed to verify security key"] })
+      expect(login.reload.authenticated_with_webauthn).to be_nil
     end
 
     it "errors if the credential's user handle belongs to someone else" do

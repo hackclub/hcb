@@ -156,10 +156,12 @@ class Rack::Attack
     end
   end
 
-  # Throttle GET /logins/passkey_options by IP address since each call writes
-  # a single-use challenge key to Redis.
-  throttle("logins/passkey_options/ip", limit: 30, period: 1.minute) do |req|
-    req.ip if req.get? && req.normalized_path == "/logins/passkey_options"
+  # Throttle /logins/passkey_options by IP address since each call writes a
+  # single-use challenge key to Redis. HEAD runs the action too. Every visit to
+  # the sign-in page asks for a challenge, and a classroom shares one IP and
+  # arrives all at once, so the limit is counted over five minutes, not one.
+  throttle("logins/passkey_options/ip", limit: 300, period: 5.minutes) do |req|
+    req.ip if (req.get? || req.head?) && req.normalized_path == "/logins/passkey_options"
   end
 
   # Throttle POST requests to login-initiation paths by email param

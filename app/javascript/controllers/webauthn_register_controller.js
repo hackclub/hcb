@@ -24,7 +24,7 @@ export default class extends Controller {
         'Device name <span class="muted">(optional)</span>'
     } else {
       this.nameInputTarget.required = true
-      this.nameInputTarget.placeholder = 'e.g. Yubikey'
+      this.nameInputTarget.placeholder = 'e.g. YubiKey'
       this.nameLabelTarget.innerText = 'Name'
     }
   }
@@ -69,7 +69,7 @@ export default class extends Controller {
       if (e instanceof DOMException && e.name != 'AbortError') {
         this.errorTarget.innerText =
           e.name == 'InvalidStateError'
-            ? 'This key is already set up on your account.'
+            ? 'This passkey or security key is already set up on your account.'
             : 'Something went wrong.'
         this.errorTarget.classList.remove('display-none')
         console.error(e)

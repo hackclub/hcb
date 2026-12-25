@@ -28,16 +28,15 @@ class ProcessLoginService
   # @return [Boolean]
   #   Whether the operation succeeded. If `false` check `errors` for details.
   def process_webauthn(raw_credential:, challenge:)
-    parsed_credential = begin
-      JSON.parse(raw_credential)
-    rescue JSON::ParserError
+    webauthn_credential = begin
+      WebAuthn::Credential.from_get(JSON.parse(raw_credential))
+    rescue # the gem raises NoMethodError and TypeError, not WebAuthn::Error, on a malformed credential
       errors.add(:base, "Invalid security key")
       return false
     end
 
-    webauthn_credential = WebAuthn::Credential.from_get(parsed_credential)
-
-    stored_credential = user.webauthn_credentials.find_by(webauthn_id: webauthn_credential.id)
+    # A hash or array here would change the query's meaning
+    stored_credential = user.webauthn_credentials.find_by(webauthn_id: webauthn_credential.id) if webauthn_credential.id.is_a?(String)
 
     unless stored_credential
       errors.add(:base, "Invalid security key")
@@ -55,14 +54,15 @@ class ProcessLoginService
         public_key: stored_credential.public_key,
         sign_count: stored_credential.sign_count
       )
-    rescue WebAuthn::Error
+    rescue # WebAuthn::Error, and RuntimeError and others from the gem on a malformed credential
       errors.add(:base, "Failed to verify security key")
       return false
     end
 
     ActiveRecord::Base.transaction do
       stored_credential.update!(sign_count: webauthn_credential.sign_count)
-      login.authenticated_with_user_verification = true if webauthn_credential.response.authenticator_data.user_verified?
+      # One factor, whether or not the key verified its user (fingerprint, face
+      # or PIN): a password manager can report that just for being unlocked.
       login.update!(authenticated_with_webauthn: true)
     end
 

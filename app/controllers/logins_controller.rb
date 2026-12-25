@@ -58,7 +58,12 @@ class LoginsController < ApplicationController
   def passkey_options
     options = WebAuthn::Credential.options_for_get(user_verification: "preferred")
 
-    Rails.cache.write(passkey_challenge_cache_key(options.challenge), true, expires_in: Login::EXPIRATION)
+    # #passkey only accepts a challenge it can find here. If the cache is down,
+    # say so now instead of after someone has used their passkey.
+    unless Rails.cache.write(passkey_challenge_cache_key(options.challenge), true, expires_in: Login::EXPIRATION)
+      return head :service_unavailable
+    end
+
     challenges = passkey_challenges.last(PASSKEY_CHALLENGE_LIMIT - 1) << [options.challenge, Time.now.to_i]
     cookies.encrypted[:passkey_challenges] = { value: challenges, expires: Login::EXPIRATION, httponly: true }
 
@@ -68,10 +73,13 @@ class LoginsController < ApplicationController
   def passkey
     flash.clear
 
+    # Until a request answers a challenge we issued, it isn't an attempt on
+    # anyone's account: a stale tab, or something that never loaded our page.
+    # Counting those towards the per-IP ban would let them lock out a whole
+    # shared network.
     credential, challenge = parse_passkey_credential
     if credential.nil?
-      record_failed_completion
-      return redirect_to(auth_users_path(return_to: login_params[:return_to]), flash: { error: "We couldn't sign you in with that passkey. Please try again." })
+      return redirect_to(passkey_retry_path, flash: { error: "We couldn't sign you in with that passkey. Please try again." })
     end
 
     challenges = passkey_challenges
@@ -81,15 +89,14 @@ class LoginsController < ApplicationController
     end
 
     unless issued_in_cookie && consume_passkey_challenge?(challenge)
-      record_failed_completion
-      return redirect_to(auth_users_path(return_to: login_params[:return_to]), flash: { error: "Your passkey sign-in expired. Please try again." })
+      return redirect_to(passkey_retry_path, flash: { error: "Your passkey sign-in expired. Please try again." })
     end
 
-    stored_credential = WebauthnCredential.includes(:user).find_by(webauthn_id: credential.id) if credential.id.present? && credential.user_handle.present?
+    stored_credential = WebauthnCredential.includes(:user).find_by(webauthn_id: credential.id) if credential.user_handle.present?
     user = stored_credential&.user
     if user.nil? || user.webauthn_id != credential.user_handle
       record_failed_completion
-      return redirect_to(auth_users_path(return_to: login_params[:return_to]), flash: { error: "That passkey isn't linked to an HCB account. Try signing in with your email instead." })
+      return redirect_to(passkey_retry_path, flash: { error: "That passkey isn't linked to an HCB account. Try signing in with your email instead." })
     end
 
     @referral_link = Referral::Link.find_by(slug: login_params[:referral_link_id]) if login_params[:referral_link_id].present?
@@ -100,7 +107,7 @@ class LoginsController < ApplicationController
 
     unless service.process_webauthn(raw_credential: params[:credential], challenge:)
       record_failed_completion
-      return redirect_to(auth_users_path(return_to: @login.return_to), flash: { error: service.errors.full_messages.to_sentence })
+      return redirect_to(passkey_retry_path, flash: { error: service.errors.full_messages.to_sentence })
     end
 
     transfer_referral_attributions(@user)
@@ -307,13 +314,19 @@ class LoginsController < ApplicationController
   end
 
   def parse_passkey_credential
-    raw = JSON.parse(params[:credential].to_s)
-    return unless raw.is_a?(Hash) && raw["response"].is_a?(Hash)
+    credential = WebAuthn::Credential.from_get(JSON.parse(params[:credential].to_s))
+    # #passkey looks the key up by this; a hash or array would change the query's meaning
+    return unless credential.id.is_a?(String)
 
-    credential = WebAuthn::Credential.from_get(raw)
     [credential, WebAuthn.standard_encoder.encode(credential.response.client_data.challenge)]
-  rescue JSON::ParserError, WebAuthn::Error, ArgumentError
+  rescue # the gem raises NoMethodError and TypeError, not WebAuthn::Error, on a malformed credential
     nil
+  end
+
+  # Back to the sign-in page the passkey was used on: the same destination,
+  # purpose (the application form's sign-in looks different) and referral.
+  def passkey_retry_path
+    auth_users_path({ return_to: login_params[:return_to], purpose: login_params[:purpose], referral: login_params[:referral_link_id] }.compact_blank)
   end
 
   def passkey_challenges

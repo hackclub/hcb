@@ -80,7 +80,6 @@ RSpec.describe "LoginsController", type: :request do
     let(:user) do
       create(:user, phone_number: "+18556254225").tap do |u|
         create_webauthn_credential(user: u)
-        u.update!(use_two_factor_authentication: true)
       end
     end
 
@@ -140,25 +139,36 @@ RSpec.describe "LoginsController", type: :request do
       Rails.cache = original_cache
     end
 
-    it "allows only one of two concurrent requests to consume the same challenge" do
+    it "signs in only one of two concurrent requests answering the same challenge" do
       original_cache = Rails.cache
       Rails.cache = ActiveSupport::Cache::MemoryStore.new
 
       get "/logins/passkey_options"
       challenge = response.parsed_body.fetch("challenge")
-      cache_key = "passkey_challenge:#{Digest::SHA256.hexdigest(challenge)}"
+      challenge_cookie = cookies["passkey_challenges"]
+      credential = JSON.dump(get_passkey_credential(user:, challenge:, user_verified: true, sign_count: 0))
 
-      # Two threads racing to atomically delete the server-side challenge entry
-      queue = Queue.new
-      results = Array.new(2) do
-        Thread.new do
-          queue.pop
-          Rails.cache.delete(cache_key) == true
-        end
+      # Hold each request where it consumes the challenge until the other has
+      # got there too, so neither has finished when the other checks.
+      both_arrived = Concurrent::CyclicBarrier.new(2)
+      raced = Concurrent::AtomicBoolean.new(true)
+      allow(Rails.cache).to receive(:delete).and_wrap_original do |delete, key, *rest|
+        raced.make_false if key.start_with?("passkey_challenge:") && !both_arrived.wait(10)
+        delete.call(key, *rest)
       end
-      2.times { queue << :go }
 
-      expect(results.map(&:value).count(true)).to eq(1)
+      locations = Array.new(2) {
+        Thread.new do
+          browser = open_session
+          browser.cookies["passkey_challenges"] = challenge_cookie
+          browser.post "/logins/passkey", params: { credential: }
+          browser.response.location
+        end
+      }.map(&:value)
+
+      expect(raced).to be_true
+      expect(locations).to contain_exactly(root_url, auth_users_url)
+      expect(user.logins.count).to eq(1)
     ensure
       Rails.cache = original_cache
     end

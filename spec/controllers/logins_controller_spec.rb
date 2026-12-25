@@ -52,16 +52,6 @@ RSpec.describe LoginsController do
       expect(response).to redirect_to(email_login_path(login))
     end
 
-    it "offers the security key to a user whose last sign-in was a verified passkey" do
-      user = create(:user, email: "test@example.com")
-      create_webauthn_credential(user:)
-      create(:login, user:, authenticated_with_webauthn: true, authenticated_with_user_verification: true)
-
-      post(:create, params: { email: user.email, login: { purpose: "" } })
-
-      expect(response).to redirect_to(security_key_login_path(Login.last))
-    end
-
     it "blocks creating more than 10 logins per user in the window" do
       original_cache = Rails.cache
       Rails.cache = ActiveSupport::Cache::MemoryStore.new
@@ -665,13 +655,25 @@ RSpec.describe LoginsController do
       expect(options["allowCredentials"]).to eq([])
       expect(options["userVerification"]).to eq("preferred")
     end
+
+    # #passkey only accepts a challenge it can find in the cache, so without
+    # this the prompt would succeed and the sign-in would always "expire".
+    it "says so when the challenge can't be stored" do
+      allow(Rails.cache).to receive(:write).and_call_original
+      allow(Rails.cache).to receive(:write).with(a_string_starting_with("passkey_challenge:"), any_args).and_return(false)
+
+      get(:passkey_options)
+
+      expect(response).to have_http_status(:service_unavailable)
+      expect(cookies.encrypted[:passkey_challenges]).to be_nil
+    end
   end
 
   describe "#passkey" do
-    def passkey_user
+    def passkey_user(two_factor: false)
       user = create(:user, phone_number: "+18556254225")
       create_webauthn_credential(user:)
-      user.update!(use_two_factor_authentication: true)
+      user.update!(use_two_factor_authentication: true) if two_factor
       user
     end
 
@@ -689,7 +691,14 @@ RSpec.describe LoginsController do
       expect(Rack::Attack::Fail2Ban).to receive(:filter).with(key, Rack::Attack::LOGIN_COMPLETE_FAIL2BAN).once
     end
 
-    it "signs a 2fa user in without an email when the passkey verified them" do
+    # Until a request answers a challenge HCB issued, it isn't an attempt on
+    # anyone's account, and counting it would let a stale tab or a stranger's
+    # script lock out everyone on a shared network.
+    def expect_not_counted_towards_ban
+      expect(Rack::Attack::Fail2Ban).not_to receive(:filter)
+    end
+
+    it "signs a user in with a passkey alone" do
       user = passkey_user
       event = create(:event, is_public: true)
       challenge = request_passkey_challenge
@@ -728,18 +737,35 @@ RSpec.describe LoginsController do
       expect(user.logins.sole).to be_complete
     end
 
-    it "asks a 2fa user for another factor when the passkey didn't verify them" do
-      user = passkey_user
+    # A passkey is one factor however it was unlocked: a password manager can
+    # say it verified its user just for being unlocked.
+    [true, false].each do |user_verified|
+      it "asks a 2fa user for another factor when the passkey #{user_verified ? "verified" : "didn't verify"} them" do
+        user = passkey_user(two_factor: true)
+        challenge = request_passkey_challenge
+        credential = get_passkey_credential(user:, challenge:, user_verified:)
+
+        post_passkey(credential)
+
+        login = user.logins.sole
+        expect(response).to redirect_to(choose_login_preference_login_path(login))
+        expect(login).not_to be_complete
+        expect(login.authentication_factors).to eq({ "webauthn" => true })
+        expect(login.user_session).to be_nil
+        expect { current_session! }.to raise_error(ActiveRecord::RecordNotFound)
+      end
+    end
+
+    # The second step only continues a login in the browser that began it.
+    it "ties the login to this browser so a 2fa user can go on to their second step" do
+      user = passkey_user(two_factor: true)
       challenge = request_passkey_challenge
-      credential = get_passkey_credential(user:, challenge:, user_verified: false)
+      credential = get_passkey_credential(user:, challenge:, user_verified: true)
 
       post_passkey(credential)
 
       login = user.logins.sole
-      expect(response).to redirect_to(choose_login_preference_login_path(login))
-      expect(login).not_to be_complete
-      expect(login.authenticated_with_webauthn).to eq(true)
-      expect(login.user_session).to be_nil
+      expect(cookies.signed["browser_token_#{login.hashid}"]).to eq(login.browser_token)
     end
 
     it "rejects a passkey HCB doesn't know about" do
@@ -774,7 +800,7 @@ RSpec.describe LoginsController do
       credential = get_passkey_credential(user:, challenge:, user_verified: true)
 
       travel(Login::EXPIRATION + 1.minute) do
-        expect_counted_towards_ban
+        expect_not_counted_towards_ban
         post_passkey(credential)
       end
 
@@ -860,23 +886,52 @@ RSpec.describe LoginsController do
       expect(user.logins.sole).to be_complete
     end
 
-    it "counts an unreadable passkey response towards the per-IP ban" do
-      expect_counted_towards_ban
+    it "turns away a passkey response it can't read, without counting it towards the per-IP ban" do
+      user = passkey_user
+      credential = get_passkey_credential(user:, challenge: request_passkey_challenge, user_verified: true)
 
-      post(:passkey, params: { credential: "not json" })
+      unreadable = [
+        nil,
+        "not json",
+        "[]",
+        "{}",
+        JSON.dump(credential.merge("id" => { "$ne" => "" })),
+        JSON.dump(credential.merge("response" => "")),
+        JSON.dump(credential.merge("response" => credential["response"].merge("clientDataJSON" => "e30"))),
+      ]
 
-      expect(flash[:error]).to eq("We couldn't sign you in with that passkey. Please try again.")
+      expect_not_counted_towards_ban
+
+      unreadable.each do |raw_credential|
+        post(:passkey, params: { credential: raw_credential })
+
+        expect(response).to redirect_to(auth_users_path), raw_credential.inspect
+        expect(flash[:error]).to eq("We couldn't sign you in with that passkey. Please try again.")
+      end
+      expect(user.logins).to be_empty
     end
 
-    it "counts a response to a challenge HCB didn't issue towards the per-IP ban" do
+    it "doesn't count a response to a challenge HCB didn't issue towards the per-IP ban" do
       user = passkey_user
       credential = get_passkey_credential(user:, challenge: WebAuthn::Credential.options_for_get.challenge, user_verified: true)
 
-      expect_counted_towards_ban
+      expect_not_counted_towards_ban
 
       post_passkey(credential)
 
       expect(flash[:error]).to eq("Your passkey sign-in expired. Please try again.")
+      expect(user.logins).to be_empty
+    end
+
+    # The application form's sign-in looks different, and a referral is only
+    # credited from the page it arrived on.
+    it "sends a failed attempt back to the sign-in page it came from" do
+      creator = create(:user, verified: true)
+      referral_link = Referral::Program.create!(name: "Passkey referral program", creator:).links.create!(name: "Primary", creator:)
+
+      post(:passkey, params: { credential: "not json", login: { return_to: "/applications/new", purpose: "application", referral_link_id: referral_link.slug } })
+
+      expect(response).to redirect_to(auth_users_path(return_to: "/applications/new", purpose: "application", referral: referral_link.slug))
     end
 
     it "counts a passkey HCB doesn't know about towards the per-IP ban" do

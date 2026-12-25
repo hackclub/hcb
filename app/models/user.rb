@@ -687,9 +687,9 @@ class User < ApplicationRecord
   end
 
   def preferred_login_methods
-    factors = logins.complete.last&.authentication_factors || {}
+    factors = logins.complete.last&.authentication_factors&.filter_map { |key, value| key.to_sym if value }
 
-    Login::AUTHENTICATION_FACTORS.select { |factor| factors[factor.to_s] }
+    factors&.sort_by { |factor| Login::AUTHENTICATION_FACTORS.index(factor) } || []
   end
 
   def only_draft_application?
