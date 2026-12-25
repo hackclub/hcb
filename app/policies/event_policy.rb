@@ -65,6 +65,8 @@ class EventPolicy < ApplicationPolicy
   # the org or a parent org, not admins.
   def reset_donation_goal? = Authz::Membership.role_at_least?(user, record, :manager)
 
+  def freeze? = staff?(:write)
+
   def validate_slug? = admin_or_member?
 
   # The admin tab in the org's settings.
