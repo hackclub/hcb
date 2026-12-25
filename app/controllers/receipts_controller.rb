@@ -148,7 +148,7 @@ class ReceiptsController < ApplicationController
 
     if link_only
       flash.now[:success] = "#{"Receipt".pluralize(params[file_param].length)} added!"
-      streams.append(turbo_stream.replace("flash-container", partial: "application/flash"))
+      streams.concat(helpers.flash_turbo_streams)
       streams.append(link_upload_form_stream)
     elsif replace_upload_form?
       # The new receipt shows up as its own card, so the form just resets
@@ -170,7 +170,7 @@ class ReceiptsController < ApplicationController
 
     if @receiptable
       flash.now[:error] = flash_message
-      streams.append(turbo_stream.replace("flash-container", partial: "application/flash"))
+      streams.concat(helpers.flash_turbo_streams)
       # Re-render the form too, or it stays stuck on "Uploading...". Only for
       # someone allowed to upload: both say things about the receiptable (its
       # receipts, whether one is missing) that a refused request shouldn't learn.
