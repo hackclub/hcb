@@ -1662,6 +1662,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_031500) do
   create_table "ledger_items", force: :cascade do |t|
     t.integer "amount_cents", null: false
     t.bigint "author_id"
+    t.string "category"
+    t.string "category_assignment_strategy", default: "automatic", null: false
     t.integer "comment_count", default: 0, null: false
     t.integer "cpt_count", default: 0, null: false
     t.datetime "created_at", null: false
