@@ -1,23 +1,28 @@
 <%# locals: (version:, expense:, whodunnit: User.find_by(id: version.whodunnit)) %>
 
-<% changes = version.changeset.slice("memo", "amount_cents", "category", "transaction_category_slug", "description", "type").select { |field, change| change.first != change.second && change.any? { |value| value.present? && value != 0 } } %>
+<% removed = version.event == "destroy" %>
+<% changes = version.changeset.slice("memo", "amount_cents", "category", "transaction_category_slug", *(["description", "type"] unless removed)).select { |field, change| change.first != change.second && change.any? { |value| value.present? && value != 0 } } %>
 <% if changes.any? %>
   <% expense_number = version.changeset["expense_number"]&.second || version.object&.dig("expense_number") %>
   <li class="conversation_item mt2" style="margin-bottom: 24px;">
     <div class="flex flex-row items-center" style="gap: 16px">
       <div class="pop bg-smoke-important no_hover relative z-[2]">
-        <%= inline_icon "post", width: 30 %>
+        <%= inline_icon removed ? "delete" : "post", width: 30 %>
       </div>
       <div style="display: flex; align-items: center; gap: 4px">
         <span class="muted">
           <%= user_mention whodunnit, hide_avatar: true, default_name: "HCB", default_image: "https://cdn.hackclub.com/019c256a-a425-7ddc-aa02-9fe82bd89c6b/image.png" %>
         </span>
         <span class="align-middle">
-          <%= version.event == "create" ? "added" : "edited" %> expense
-          <% if expense.deleted? %>
-            #<%= expense_number %> (deleted)
+          <% if removed %>
+            removed expense #<%= expense_number %>
           <% else %>
-            <%= link_to "##{expense_number}", "##{expense_number}" %>
+            <%= version.event == "create" ? "added" : "edited" %> expense
+            <% if expense.deleted? %>
+              #<%= expense_number %> (deleted)
+            <% else %>
+              <%= link_to "##{expense_number}", "##{expense_number}" %>
+            <% end %>
           <% end %>
         </span>
         <span class="tooltipped tooltipped--n align-middle timestamp" aria-label="<%= version.created_at.strftime("%b %e, %Y") %>">
@@ -32,8 +37,12 @@
         <% before, after = [before, after].map { |code| code && (Reimbursement::Expense::LEGACY_CATEGORY_LABELS[code] || code) } if field == "category" %>
         <li>
           <strong class="muted"><%= field == "transaction_category_slug" ? "Category" : render_audit_log_field(field) %>:</strong>
-          <%= render_audit_log_value(field, before, color: "primary") %> →
-          <%= render_audit_log_value(field, after, color: "success") %>
+          <% if removed %>
+            <%= render_audit_log_value(field, before, color: "primary") %>
+          <% else %>
+            <%= render_audit_log_value(field, before, color: "primary") %> →
+            <%= render_audit_log_value(field, after, color: "success") %>
+          <% end %>
         </li>
       <% end %>
     </ul>
