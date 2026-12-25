@@ -358,6 +358,7 @@ class ReceiptsController < ApplicationController
     end
 
     if current_user
+      bin_count = Receipt.in_receipt_bin.where(user: current_user).count
       streams.append(
         turbo_stream.replace(
           "suggested_pairings",
@@ -369,10 +370,11 @@ class ReceiptsController < ApplicationController
         turbo_stream.replace(
           "receipts_blankslate",
           partial: "receipts/blankslate", locals: {
-            count: Receipt.in_receipt_bin.where(user: current_user).count
+            count: bin_count
           }
         )
       )
+      streams.append(turbo_stream.toggle_receipt_bin_pickers(visible: bin_count.positive?))
     end
 
     if @hcb_code
