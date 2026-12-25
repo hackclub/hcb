@@ -1,0 +1,44 @@
+// Keep the shared focus ring and text selection in the directory's primary color.
+.marketing:has(.directory) {
+  --focus-ring-color: var(--primary);
+
+  ::selection {
+    background: var(--primary);
+  }
+}
+
+// Leave the search full width until all five controls fit on one row.
+.directory__filters {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  @media (max-width: 374px) {
+    grid-template-columns: 1fr;
+  }
+
+  @media (min-width: 640px) {
+    grid-template-columns: repeat(3, 1fr) auto;
+  }
+
+  @media (min-width: 1024px) {
+    grid-template-columns: 1fr repeat(3, 10rem) auto;
+  }
+}
+
+// On phones, leave a peek at the next featured card and snap to it on swipe.
+@media (max-width: 639px) {
+  .directory__featured {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 90%;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+
+    &:has(article:only-of-type) {
+      grid-auto-columns: 100%;
+    }
+
+    article {
+      scroll-snap-align: start;
+    }
+  }
+}

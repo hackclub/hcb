@@ -1,0 +1,86 @@
+<% content_for :title, "Organization Directory" %>
+<% description = "Discover the organizations and projects using HCB for fiscal sponsorship." %>
+<% content_for :head do %>
+  <link rel="canonical" href="<%= directory_url %>">
+  <meta name="description" content="<%= description %>">
+  <meta property="og:title" content="Organization Directory – HCB">
+  <meta property="og:description" content="<%= description %>">
+  <meta property="og:url" content="<%= directory_url %>">
+  <meta property="og:image" content="<%= request.base_url %>/brand/hcb-icon-icon-original.png">
+<% end %>
+
+<div class="directory ais-wrap pb-12">
+  <header class="my-6 md:my-8">
+    <h1 class="text-3xl md:text-4xl lg:text-5xl text-inherit font-medium">Organization directory</h1>
+    <p class="mt-2 text-lg">
+      Meet <strong class="dark:!text-snow"><%= pluralize(number_with_delimiter(@org_count), "organization") %></strong>
+      <% if @country_count.positive? %>
+        across <strong class="dark:!text-snow"><%= pluralize(@country_count, "country") %></strong>
+      <% end %>
+      using HCB for fiscal sponsorship.
+    </p>
+  </header>
+
+  <% if @featured.any? %>
+    <section class="directory__featured grid grid--wide mb-6" aria-labelledby="featured-heading">
+      <h2 id="featured-heading" class="sr-only">Featured organizations</h2>
+      <%= render partial: "directory/organization", collection: @featured, as: :org, locals: { featured: true } %>
+    </section>
+  <% end %>
+
+  <%= form_with url: directory_path, method: :get, html: { role: "search" }, class: "card filter-form" do |form| %>
+    <div class="filter-form__grid directory__filters">
+      <div class="input input-group col-span-full lg:col-auto">
+        <%= inline_icon "search" %>
+        <%= form.search_field :q, value: @query, maxlength: 100, placeholder: "Search by name or description",
+                             aria: { label: "Search by name or description" }, class: "bg-transparent" %>
+      </div>
+      <% { category: [DirectoryController::CATEGORIES, @category], region: [DirectoryController::REGIONS, @region] }.each do |key, (choices, selected)| %>
+        <%= form.select key, choices.map { |value, choice| [choice[:label], value] },
+                        { include_blank: "All #{key.to_s.pluralize}", selected: selected }, aria: { label: key.to_s.capitalize } %>
+      <% end %>
+      <%= form.select :sort, DirectoryController::SORTS.invert, { selected: @sort }, aria: { label: "Sort by" } %>
+      <button type="submit" class="btn bg-primary">Search</button>
+    </div>
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+      <label class="field--checkbox pointer">
+        <%= form.check_box :donations, checked: @donating, include_hidden: false, class: "!accent-primary" %>
+        Accepting donations
+      </label>
+      <label class="field--checkbox pointer">
+        <%= form.check_box :transparent, checked: @transparent, include_hidden: false, class: "!accent-primary" %>
+        Open finances
+      </label>
+      <% if @filtered %>
+        <%= link_to "Clear filters", directory_path, class: "btn btn-small ml-auto" %>
+      <% end %>
+    </div>
+  <% end %>
+
+  <% if @organizations.any? %>
+    <% if @results.any? %>
+      <h2 class="my-5 text-xl font-medium">
+        <% if @filtered %>
+          <%= pluralize(number_with_delimiter(@organizations.total_count), "organization") %> found
+        <% elsif @featured.any? %>
+          More organizations
+        <% else %>
+          All organizations
+        <% end %>
+      </h2>
+      <div class="grid grid--wide">
+        <%= render partial: "directory/organization", collection: @results, as: :org %>
+      </div>
+    <% end %>
+    <% if @organizations.total_pages > 1 %>
+      <p class="center mt-6 muted text-sm tabular-nums">Page <%= @organizations.current_page %> of <%= @organizations.total_pages %></p>
+      <%= paginate @organizations, params: { seed: @seed }, per_page_menu: false, button_color: "bg-primary" %>
+    <% end %>
+  <% else %>
+    <div class="center">
+      <%= blankslate "No organizations found" %>
+      <p class="my-4">Try a shorter search or remove a filter to see more organizations.</p>
+      <%= link_to "Show all organizations", directory_path, class: "btn bg-primary" %>
+    </div>
+  <% end %>
+</div>
