@@ -1,7 +1,7 @@
 <% title "Enter login code" %>
 <% content_for(:page_class) { "bg-snow" } %>
 
-<div class="login-step <%= "login-step--enter" unless flash[:error].present? %> flex flex-col flex-1 justify-center w-full <%= @login.for_application? ? "card apply-login mx-auto" : "max-w-md" %>">
+<div class="login-step login-panel <%= "login-step--enter" unless flash[:error].present? %> flex flex-col flex-1 justify-center w-full <%= @login.for_application? ? "card apply-login mx-auto" : "max-w-md" %>">
   <%= render "logins/header" do %>
     SMS code
   <% end %>

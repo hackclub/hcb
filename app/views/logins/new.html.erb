@@ -2,7 +2,7 @@
 <% title_text = @login.for_application? ? "Verify your email" : @signup ? "Sign up for HCB" : "Sign in to HCB" %>
 <% title title_text %>
 
-<div class="login-step flex flex-col flex-1 justify-center w-full <%= @login.for_application? ? "card apply-login mx-auto" : "max-w-md" %>">
+<div class="login-step login-panel flex flex-col flex-1 justify-center w-full <%= @login.for_application? ? "card apply-login mx-auto" : "max-w-md" %>">
   <div class="my-auto">
     <% if @login.for_application? %>
       <h1 class="border-0 m-0 p-0 text-3xl">Sign in to HCB</h1>

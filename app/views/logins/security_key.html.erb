@@ -1,7 +1,7 @@
 <% title "Choose login method" %>
 <% content_for(:page_class) %>
 
-<div class="login-step <%= "login-step--enter" unless flash[:error].present? %> flex flex-col flex-1 justify-center <%= @login.for_application? ? "card apply-login mx-auto" : "max-w-md" %> w-full">
+<div class="login-step login-panel <%= "login-step--enter" unless flash[:error].present? %> flex flex-col flex-1 justify-center <%= @login.for_application? ? "card apply-login mx-auto" : "max-w-md" %> w-full">
   <%= render "logins/header" do %>
     Passkey or security key
   <% end %>
