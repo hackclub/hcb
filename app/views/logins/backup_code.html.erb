@@ -1,7 +1,7 @@
 <% title "Enter backup code" %>
 <% content_for(:page_class) { "bg-snow" } %>
 
-<div class="flex flex-col flex-1 justify-center <%= @login.for_application? ? "card apply-login mx-auto" : "max-w-md" %> w-full">
+<div class="login-step <%= "login-step--enter" unless flash[:error].present? %> flex flex-col flex-1 justify-center <%= @login.for_application? ? "card apply-login mx-auto" : "max-w-md" %> w-full">
   <%= render "logins/header" do %>
     Backup code
   <% end %>
@@ -13,7 +13,7 @@
     Please enter one of the backup codes you generated previously.
   </p>
 
-  <%= form_tag complete_login_path(@login) do %>
+  <%= form_tag complete_login_path(@login), data: { controller: "fingerprint", action: "submit->fingerprint#submit" } do %>
     <%= text_field :backup_code, "", placeholder: "Enter your backup code", name: "backup_code", class: "!max-w-full w-max", required: true, autofocus: true %>
     <%= invisible_captcha :remember_me %>
     <%= hidden_field_tag :method, :backup_code %>
@@ -25,7 +25,7 @@
       <% end %>
 
       <button data-webauthn-auth-target="continueButton" type="submit" class="gap-2 btn">
-        Continue
+        <span>Continue</span>
       </button>
     </div>
   <% end %>

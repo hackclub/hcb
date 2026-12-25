@@ -1,7 +1,7 @@
 <% title "Choose login method" %>
 <% content_for(:page_class) %>
 
-<div class="flex flex-col flex-1 justify-center <%= @login.for_application? ? "card apply-login mx-auto" : "max-w-md" %> w-full">
+<div class="login-step <%= "login-step--enter" unless flash[:error].present? %> flex flex-col flex-1 justify-center <%= @login.for_application? ? "card apply-login mx-auto" : "max-w-md" %> w-full">
   <%= render "logins/header" do %>
     Passkey or security key
   <% end %>
@@ -29,7 +29,9 @@
       <% if @login.available_factors.excluding(:webauthn).any? %>
         <%= link_to "Sign in another way", choose_login_preference_login_path(@login, return_to: @login.return_to), class: "block mt-0 no-underline" %>
       <% end %>
-      <%= form.submit "Continue", data: { "webauthn-auth-target" => "continueButton" } %>
+      <button type="submit" class="btn btn-submit" data-webauthn-auth-target="continueButton">
+        <span>Continue</span>
+      </button>
     </div>
   <% end %>
 

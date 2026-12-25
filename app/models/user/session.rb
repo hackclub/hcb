@@ -65,18 +65,15 @@ class User
     after_save :create_login_activity, if: -> { user_id_before_last_save.nil? && user(allow_unverified: true).present? }
 
     after_create_commit do
-      next if impersonated?
-      next unless user.present?
-      next unless user.user_sessions.size > 1
-      next unless fingerprint.present?
-      next unless user.user_sessions.excluding(self).where(fingerprint:).none?
-
-      User::SessionMailer.new_login(user_session: self).deliver_later
+      if ip.present?
+        User::Session::GeocodeJob.perform_later(self, notify_new_login: new_device?)
+      elsif new_device?
+        User::SessionMailer.new_login(user_session: self).deliver_later
+      end
     end
 
     extend Geocoder::Model::ActiveRecord
     geocoded_by :ip
-    after_validation :geocode, if: ->(session){ session.ip.present? and session.ip_changed? }
 
     validate :user_is_unlocked, on: :create
 
@@ -160,6 +157,15 @@ class User
     end
 
     private
+
+    def new_device?
+      return false if impersonated?
+      return false unless user.present?
+      return false unless fingerprint.present?
+
+      other_sessions = user.user_sessions.excluding(self)
+      other_sessions.exists? && other_sessions.where(fingerprint:).none?
+    end
 
     def verified_matches_user_verified
       # Bypass the `User::Session#user` override (which returns nil for

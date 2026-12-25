@@ -198,4 +198,24 @@ RSpec.describe "LoginsController", type: :request do
       Rails.cache = original_cache
     end
   end
+
+  describe "GET /logins/:id" do
+    # Backup codes are a link under the boxes, so they don't take up a column
+    it "gives each sign-in method a column, without counting backup codes" do
+      user = create(:user)
+      user.create_totp!
+      user.backup_codes.create!(code: "backup-code").mark_active!
+      login = create(:login, user:)
+      options = -> { Nokogiri::HTML(response.body).at_css(".field--options") }
+
+      get "/logins/#{login.hashid}"
+      expect(options.call.css("label").length).to eq(2)
+      expect(options.call[:class].split).not_to include("trio")
+
+      user.webauthn_credentials.create!(webauthn_id: "AQID", name: "Key", public_key: "x", sign_count: 0, authenticator_type: :platform)
+      get "/logins/#{login.hashid}"
+      expect(options.call.css("label").length).to eq(3)
+      expect(options.call[:class].split).to include("trio")
+    end
+  end
 end
