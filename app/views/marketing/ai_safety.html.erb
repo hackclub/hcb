@@ -10,7 +10,6 @@
 
 <% title = grantmaker ? "Funding AI safety research through a 501(c)(3)" : "Fiscal sponsorship for AI safety teams" %>
 <% content_for :title, title %>
-<%= render "marketing/guide_header", audience: grantmaker ? "AI safety grantmakers" : "AI safety teams" %>
 
 <% content_for :head do %>
   <% description = if grantmaker
@@ -39,7 +38,6 @@
   <meta name="twitter:description" content="<%= description %>">
   <meta name="twitter:image" content="<%= share_image %>">
 
-  <link rel="preload" as="font" type="font/woff2" href="/fonts/inter/latin.woff2" crossorigin>
   <link rel="preconnect" href="https://cdn.hackclub.com">
 
   <%# Static helper data only, never params or flash. The FAQPage matches the visible Q&A below. %>
@@ -75,27 +73,27 @@
   </script>
 <% end %>
 
-<div class="mk-ais"<% if grantmaker %> data-controller="diligence-modal" data-diligence-modal-open-value="<%= flash[:ai_safety_modal_error].present? %>"<% end %>>
+<div class="mk-ais">
   <header class="ais-hero">
     <div class="ais-wrap ais-grid">
       <div class="mk-ais__head">
         <% if grantmaker %>
-          <h1>Fund AI safety research through a 501(c)(3).</h1>
+          <h1 class="text-3xl md:text-4xl lg:text-5xl">Fund AI safety research through a <span class="whitespace-nowrap">501(c)(3)</span>.</h1>
           <p>The Hack Foundation reviews each project, signs the grant agreement, and gives you a live view of spending.</p>
-          <a class="ais-button plausible-event-name=AIS+Diligence+CTA" href="<%= packet_path %>" data-action="click->diligence-modal#open" data-diligence-modal-target="trigger">Request due-diligence packet</a>
-          <p class="ais-crosslink">Receiving a grant? <a href="<%= team_path %>">For research teams <span aria-hidden="true">→</span></a></p>
+          <a class="ais-button btn plausible-event-name=AIS+Diligence+CTA" href="<%= packet_path %>" data-modal="diligence-modal" aria-haspopup="dialog">Request due-diligence packet</a>
+          <p class="ais-crosslink">Receiving a grant? <a href="<%= team_path %>">For research teams</a></p>
         <% else %>
-          <h1 class="ais-research-title">Accept research grants without forming a nonprofit.</h1>
+          <h1 class="text-3xl md:text-4xl lg:text-5xl">Accept research grants without forming a nonprofit.</h1>
           <p>HCB helps AI safety researchers and teams accept funding, run payroll, and pay for compute.
             <span class="mk-ais__qualifier">For committed grants or grants in final diligence.</span>
           </p>
-          <a href="#talk-to-us" class="ais-button plausible-event-name=AIS+Hero+CTA">Discuss your grant</a>
-          <p class="ais-crosslink" id="grantmakers">Funding AI safety research? <a class="plausible-event-name=AIS+Grantmakers+CTA" href="<%= grantmaker_path %>">For grantmakers <span aria-hidden="true">→</span></a></p>
+          <a href="#talk-to-us" class="ais-button btn plausible-event-name=AIS+Hero+CTA">Discuss your grant</a>
+          <p class="ais-crosslink" id="grantmakers">Funding AI safety research? <a class="plausible-event-name=AIS+Grantmakers+CTA" href="<%= grantmaker_path %>">Check out HCB for grantmakers</a></p>
         <% end %>
         <p class="mk-ais__reply">
-          <span aria-hidden="true">
+          <span class="avatar-row avatar-row--no-transform" aria-hidden="true">
             <% funder_team.each do |member| %>
-              <img src="<%= member[:avatar] %>" alt="" width="32" height="32" decoding="async">
+              <img class="rounded-full object-cover" src="<%= member[:avatar] %>" alt="" width="32" height="32" decoding="async">
             <% end %>
           </span>
           <span><a href="mailto:aisafety@hackclub.com" class="plausible-event-name=AIS+Hero+Email">aisafety@hackclub.com</a><br>Melanie, Paul, or Gary will reply within one business day.</span>
@@ -106,7 +104,7 @@
           <% if grantmaker %>
             <div class="ais-packet">
               <h2>Due-diligence packet</h2>
-              <p>The Hack Foundation · <span class="whitespace-nowrap">EIN 81-2908499</span></p>
+              <p>The Hack Foundation <span class="ml-2 whitespace-nowrap">EIN 81-2908499</span></p>
               <ul>
                 <% diligence_docs.each do |document| %>
                   <li>
@@ -116,7 +114,7 @@
                         <span><%= document %></span>
                       </a>
                     <% else %>
-                      <a href="<%= packet_path %>" data-action="click->diligence-modal#open" data-diligence-modal-target="trigger" aria-label="Request due-diligence packet (includes <%= document %>)">
+                      <a href="<%= packet_path %>" data-modal="diligence-modal" aria-haspopup="dialog" aria-label="Request due-diligence packet (includes <%= document %>)">
                         <%= inline_icon "docs", size: 24 %>
                         <span><%= document %></span>
                       </a>
@@ -182,7 +180,7 @@
 
       <section id="foundation">
         <h2>The foundation</h2>
-        <p>HCB is a program of The Hack Foundation, also known as Hack Club, a 501(c)(3) public charity. HCB has sponsored organizations since <%= @stats[:founded] %>, including AI safety research, policy, and event teams since 2023. US donors can deduct eligible gifts.</p>
+        <p>HCB is a program of The Hack Foundation, also known as Hack Club, a <span class="whitespace-nowrap">501(c)(3)</span> public charity. HCB has sponsored organizations since <%= @stats[:founded] %>, including AI safety research, policy, and event teams since 2023. US donors can deduct eligible gifts.</p>
         <%= render "marketing/foundation_links", stats: @stats %>
         <p>Want to talk to a peer before deciding? Ask us to introduce you to a funded AI safety team lead on HCB.</p>
         <%= render "marketing/guide_funders", logos: other_funders, caption: "Other funders of teams on HCB" %>
@@ -195,8 +193,8 @@
             <h3 class="ais-faq-group__title"><%= topic %></h3>
             <% entries.each do |faq| %>
               <details class="ais-faq" id="<%= faq[:id] %>">
-                <summary><%= faq[:q] %></summary>
-                <p class="mk-faq__a"><%= faq[:a] %></p>
+                <summary><span><%= nowrap_501c3(faq[:q]) %></span></summary>
+                <p class="mk-faq__a"><%= nowrap_501c3(faq[:a]) %></p>
               </details>
             <% end %>
           </div>

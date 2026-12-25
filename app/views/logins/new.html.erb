@@ -21,7 +21,7 @@
 
       <%= form.hidden_field :return_to %>
       <%= form.hidden_field :purpose %>
-      <%= form.hidden_field :referral_link_id %>
+      <%= form.hidden_field :referral_link_id, value: @login.referral_link&.slug %>
 
       <% if @login.for_application? %>
         <%= label_tag :email, "Email address", class: "font-semibold block mb-1" %>
@@ -32,9 +32,9 @@
       <div class="flex justify-between items-center gap-4">
         <% unless @login.for_application? %>
           <% if @signup %>
-            <%= link_to "Sign in", auth_users_path(return_to: @login.return_to), class: "mt-3" %>
+            <%= link_to "Sign in", auth_users_path(return_to: @login.return_to, referral: @login.referral_link&.slug), class: "mt-3" %>
           <% else %>
-            <%= link_to "Sign up", auth_users_path(signup: true, return_to: @login.return_to), class: "mt-3" %>
+            <%= link_to "Sign up", auth_users_path(signup: true, return_to: @login.return_to, referral: @login.referral_link&.slug), class: "mt-3" %>
           <% end %>
         <% end %>
 

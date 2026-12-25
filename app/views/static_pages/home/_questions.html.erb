@@ -1,0 +1,140 @@
+<%# locals: () %>
+
+<section class="hcb-questions" id="questions">
+  <div class="hcb-wrap hcb-enquiries">
+    <div>
+      <h2 class="hcb-title">Questions?</h2>
+      <p class="hcb-prose hcb-contacts">
+        Talk to our team on weekdays.
+        <br>
+        <a href="mailto:hcb@hackclub.com">hcb@hackclub.com</a>
+        <br>
+        <a href="tel:+18442372290">+1 (844) 237-2290</a>
+      </p>
+      <a class="btn hcb-secondary gap-2" href="<%= ai_safety_path %>">
+        HCB for AI safety teams
+        <svg class="hcb-arrow" viewBox="0 0 16 16" aria-hidden="true"><use href="#hcb-rt" /></svg>
+      </a>
+    </div>
+    <div class="hcb-faq">
+      <details>
+        <summary>What is HCB?</summary>
+        <div class="hcb-acc-body">
+          <p>
+            HCB is Hack Club’s fiscal sponsorship platform. Charitable projects led by adults, students, or teens
+            use it to accept grants and donations, issue team cards, pay people, and keep their books without
+            starting their own <span class="whitespace-nowrap">501(c)(3)</span>.
+          </p>
+        </div>
+      </details>
+      <details id="who-can-apply">
+        <summary>Who can apply?</summary>
+        <div class="hcb-acc-body">
+          <p>
+            Your charitable project only needs to meet
+            <strong>one</strong>
+            of these criteria.
+          </p>
+          <ul>
+            <li>
+              Your annual budget is
+              <strong>$50,000 or more</strong>.
+            </li>
+            <li>
+              A
+              <strong>partner funder</strong>
+              introduced you to HCB.
+            </li>
+            <li>
+              Teens or college students lead your project, or it serves young people. You can apply
+              <strong>at any budget</strong>.
+            </li>
+          </ul>
+          <p><a href="<%= new_application_path %>">See the application</a></p>
+        </div>
+      </details>
+      <details>
+        <summary>Does HCB work with adult-led organizations?</summary>
+        <div class="hcb-acc-body">
+          <p>
+            Yes. HCB isn’t only for teens. Adult-led projects can apply with an annual budget of <strong>$50,000
+            or more</strong>, or with an introduction from a partner funder. If your project serves young people,
+            you can apply at any budget.
+          </p>
+        </div>
+      </details>
+      <details>
+        <summary>Does HCB sponsor AI safety projects?</summary>
+        <div class="hcb-acc-body">
+          <p>
+            Yes. HCB has sponsored AI safety research, policy, and event teams since 2023, including teams funded
+            by Coefficient Giving, SFF, Longview, and BlueDot. Use your grant to run payroll, buy compute, and pay
+            contractors worldwide. Apply once a grant is committed or in final diligence.
+            <a href="<%= ai_safety_path %>">Read the guide for AI safety teams</a> or
+            <a href="<%= ai_safety_grantmakers_path %>">the guide for grantmakers</a>.
+          </p>
+        </div>
+      </details>
+      <details>
+        <summary>Do we need our own nonprofit?</summary>
+        <div class="hcb-acc-body">
+          <p>
+            No. Your project becomes part of The Hack Foundation, a <span class="whitespace-nowrap">501(c)(3)</span> nonprofit. This arrangement is
+            called Model A fiscal sponsorship. You lead the project, and we handle bookkeeping and report its
+            finances on our annual Form 990.
+          </p>
+        </div>
+      </details>
+      <details>
+        <summary>Does HCB give out grants?</summary>
+        <div class="hcb-acc-body">
+          <p>
+            No. You find the funders and apply for grants. As your fiscal sponsor, The Hack Foundation signs
+            grant agreements and receives the funds on your project’s behalf.
+          </p>
+        </div>
+      </details>
+      <details>
+        <summary>What if our funder is ready to pay?</summary>
+        <div class="hcb-acc-body">
+          <p>
+            Email
+            <a href="mailto:hcb@hackclub.com">hcb@hackclub.com</a>
+            with the funder’s name, grant amount, and payment timeline. If you have a draft agreement, include
+            it so we can review the terms and coordinate payment with your funder.
+          </p>
+        </div>
+      </details>
+      <details>
+        <summary>Can our funder review your finances?</summary>
+        <div class="hcb-acc-body">
+          <p>
+            Yes. Share The Hack Foundation’s
+            <a href="https://the.hackfoundation.org/">five consecutive clean audits and Form 990s</a>, or send your grantmaker our
+            <a href="<%= funders_path %>">guide for funders</a>.
+          </p>
+        </div>
+      </details>
+      <details>
+        <summary>Who decides how we spend the money?</summary>
+        <div class="hcb-acc-body">
+          <p>
+            You set the budget and decide what your project needs. The Hack Foundation checks that expenses
+            support your charitable mission and follow the terms of each grant.
+          </p>
+        </div>
+      </details>
+      <details>
+        <summary>Can we make our spending public?</summary>
+        <div class="hcb-acc-body">
+          <p>
+            Yes. Turn on Transparency Mode to publish a live ledger donors and funders can inspect anytime.
+            See
+            <a href="https://hcb.hackclub.com/reboot">Reboot’s public ledger</a>, or build custom tools with the
+            <a href="<%= docs_api_index_path %>">HCB API</a>.
+          </p>
+        </div>
+      </details>
+    </div>
+  </div>
+</section>

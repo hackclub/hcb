@@ -26,7 +26,7 @@
     <table class="mk-table">
       <thead>
         <tr>
-          <th scope="col"><span class="mk-vh">Capability</span></th>
+          <th scope="col"><span class="sr-only">Capability</span></th>
           <th scope="col" class="mk-table__hcb">HCB</th>
           <th scope="col">Private foundation</th>
           <th scope="col">Donor-advised fund</th>
@@ -40,7 +40,7 @@
                       aria-controls="cmp-detail-<%= i %>"
                       data-funders-compare-target="toggle"
                       data-action="funders-compare#toggle">
-                <span class="mk-table__toggle-label"><%= row[:label] %></span>
+                <span class="mk-table__toggle-label"><%= nowrap_501c3(row[:label]) %></span>
                 <span class="mk-table__chevron" aria-hidden="true"></span>
               </button>
             </th>
@@ -58,9 +58,9 @@
                 <% [["hcb", "HCB"], ["pf", "Foundation"], ["daf", "DAF"]].each do |vehicle, name| %>
                   <div class="mk-compare-detail__vehicle" data-vehicle="<%= vehicle %>">
                     <p class="mk-compare-detail__vehicle-name"><%= name %></p>
-                    <p class="mk-compare-detail__text"><%= row[:detail][vehicle.to_sym] %></p>
+                    <p class="mk-compare-detail__text"><%= nowrap_501c3(row[:detail][vehicle.to_sym]) %></p>
                     <% Array(row[:sources]).select { |source| source[:for] == vehicle }.each do |source| %>
-                      <a class="mk-meta__link" href="<%= source[:url] %>" target="_blank" rel="noopener"><%= source[:text] %><span class="mk-vh"> (opens in a new tab)</span></a>
+                      <a class="mk-meta__link" href="<%= source[:url] %>" target="_blank" rel="noopener"><%= source[:text] %><span class="sr-only"> (opens in a new tab)</span></a>
                     <% end %>
                   </div>
                 <% end %>
@@ -78,7 +78,7 @@
     <table class="mk-table">
       <thead>
         <tr>
-          <th scope="col"><span class="mk-vh">Capability</span></th>
+          <th scope="col"><span class="sr-only">Capability</span></th>
           <th scope="col" class="mk-table__hcb">HCB</th>
           <th scope="col">Private foundation</th>
           <th scope="col">Donor-advised fund</th>
@@ -116,7 +116,7 @@
           <td data-label="Donor-advised fund">Low</td>
         </tr>
         <tr>
-          <th scope="row">Tax-deductible · 501(c)(3)</th>
+          <th scope="row">Tax-deductible <span class="whitespace-nowrap">501(c)(3)</span></th>
           <td class="mk-table__hcb" data-label="HCB"><strong>Yes</strong></td>
           <td data-label="Private foundation">Yes</td>
           <td data-label="Donor-advised fund">Yes</td>

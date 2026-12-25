@@ -1,14 +1,37 @@
+<% home = local_assigns.fetch(:home, false) %>
 <!DOCTYPE html>
-<%# Marketing pages opt out of the app theme. The guides handle system colors in its own CSS. %>
-<html lang="en" data-dark="false">
+<html lang="en" data-dark="<%= @is_dark %>" data-theme="<%= cookies[:theme].presence_in(%w[light dark]) || "system" %>" data-scroll-behavior="smooth">
   <head>
-    <%= render "layouts/head", force_light: true %>
+    <%= render "layouts/head", title_suffix: home ? "HCB – Fiscal sponsorship by Hack Club" : "HCB" %>
+    <%# Fonts and CSS masks are CORS-checked and the asset host sends no CORS headers.
+        Keep these URLs out of Sprockets (which rewrites url(...) to the asset host)
+        and serve the sheets that read them from the page origin so relative URLs in
+        custom properties resolve to the page origin too. %>
+    <%= stylesheet_link_tag "marketing", host: request.base_url, "data-turbo-track": "reload" %>
+    <%= stylesheet_link_tag "home", host: request.base_url, "data-turbo-track": "reload" if home %>
+    <style>
+      @font-face {
+        font-family: 'Zarathustra';
+        src: url('/hcb-home/zarathustra-kerned.ttf') format('truetype');
+        font-weight: 400;
+        font-display: swap;
+      }
+      :root {
+        --engraving: url('/brand/ai-safety-engraving.svg');
+        --hero-grid: url('/hcb-home/hero-grid.svg');
+      }
+    </style>
   </head>
-  <body class="marketing">
-    <%= render "marketing/nav" %>
-    <main class="marketing__main">
+  <body class="marketing" data-turbo="false">
+    <a class="skip-to-main" href="#main">Skip to main content</a>
+    <%= render "marketing/icons" if home %>
+    <%= render "static_pages/home/welcome_back" if home && returning_visitor? %>
+    <%= render "marketing/nav", home: %>
+    <%= render "application/flash" if home %>
+    <main id="main" tabindex="-1">
       <%= yield %>
     </main>
-    <%= render "marketing/footer" %>
+    <%= render "application/footer", help_message: false, marketing: true %>
+    <div id="tooltip-container"></div>
   </body>
 </html>

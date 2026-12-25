@@ -81,6 +81,7 @@
     "build": "webpack --config webpack.config.js",
     "lint": "eslint app/javascript/",
     "lint:herb": "herb-lint",
+    "test": "node --test \"spec/javascript/**/*.test.mjs\"",
     "format:check": "prettier --check app/javascript/ app/assets/stylesheets/",
     "format": "prettier --write app/javascript/ app/assets/stylesheets/",
     "build:css": "postcss app/assets/stylesheets/{application,admin,mailer}.scss --base app/assets/stylesheets --dir app/assets/builds --ext css"

@@ -62,6 +62,8 @@ class EventsController < ApplicationController
     begin
       authorize! @event
     rescue Authz::NotAuthorized
+      return redirect_to auth_users_path(return_to: request.original_url, require_reload: true) unless signed_in?
+
       return redirect_to root_path, flash: { error: "We couldn’t find that organization!" }
     end
 
@@ -186,6 +188,8 @@ class EventsController < ApplicationController
     begin
       authorize! @event
     rescue Authz::NotAuthorized
+      return redirect_to auth_users_path(return_to: request.original_url, require_reload: true) unless signed_in?
+
       return redirect_to root_path, flash: { error: "We couldn’t find that organization!" }
     end
 
@@ -199,6 +203,8 @@ class EventsController < ApplicationController
     begin
       authorize! @event
     rescue Authz::NotAuthorized
+      return redirect_to auth_users_path(return_to: request.original_url, require_reload: true) unless signed_in?
+
       return redirect_to root_path, flash: { error: "We couldn’t find that organization!" }
     end
 

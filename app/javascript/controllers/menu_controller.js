@@ -4,6 +4,7 @@ import {
   computePosition,
   flip,
   offset,
+  shift,
   size,
 } from '@floating-ui/dom'
 import gsap from 'gsap'
@@ -39,6 +40,12 @@ export default class extends Controller {
     } else {
       this.open()
     }
+  }
+
+  closeUnlessFocused(event) {
+    const focused =
+      event.type === 'focusout' ? event.relatedTarget : document.activeElement
+    if (!this.element.contains(focused)) this.close(event)
   }
 
   open() {
@@ -168,6 +175,7 @@ export default class extends Controller {
       middleware: [
         offset(this.placementValue.includes('top') ? 0 : 10),
         flip({ padding: 4 }),
+        this.placementValue === 'top' && shift({ padding: 8 }),
         size({
           padding: 5,
           apply({ availableHeight, availableWidth, elements }) {

@@ -4,8 +4,7 @@
 #
 # These pages are intentionally outside the authenticated app shell: they skip the
 # global sign-in requirement and policy checks, render with the lightweight
-# "marketing" layout, and are safe to index. The page bodies are fully static. The
-# only dynamic behavior is the inquiry forms, which email the team.
+# "marketing" layout, and are safe to index.
 class MarketingController < ApplicationController
   skip_before_action :signed_in_user
   skip_before_action :redirect_to_onboarding
