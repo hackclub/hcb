@@ -624,6 +624,106 @@ The independent suite's first report at `9dd63225a` recorded 119 PASS, 34 FAIL, 
 - R1-174: staff organization change history includes the before and after names for name updates and marks the history as untrusted content. Other audit fields and the existing visibility rules are unchanged.
 - The targeted live run finished 1 PASS / 0 FAIL / 0 ERROR. Dashboard, PostgreSQL, and MCP comparisons passed for admin, auditor, and superadmin.
 
+### Acceptance scope and known dashboard-only gaps
+
+Ian’s decision: R1 and A1 acceptance is limited to workflows named in the spec and handoff. Dashboard-only pages are known gaps, not implementation work. The MVP surface remains frozen.
+
+The final whole-suite run on `138f67b6d` reported **946 PASS / 89 FAIL / 0 ERROR / 10 N/A / 12 MANUAL**. All 89 failures were in the dashboard-only R1 inventory. The spec/handoff-named R1 route inventory reported **115 PASS / 0 FAIL / 0 ERROR / 4 N/A / 3 MANUAL**, and the full A1 group reported **492 PASS / 0 FAIL / 0 ERROR**.
+
+The table lists every dashboard-only R1 row marked FAIL in that run. A row may represent a partial MCP projection or an unverified dashboard comparison, not just a route with no MCP mapping.
+
+| Check | Dashboard route(s) | Handler or view |
+|---|---|---|
+| R1-41 | `GET /admin/account_numbers` | `admin#account_numbers` |
+| R1-44 | `GET /admin/active_teenagers_leaderboard` | `admin#active_teenagers_leaderboard` |
+| R1-46 | `GET /audit` | `admin#audit` |
+| R1-48 | `GET /admin/bank_accounts` | `admin#bank_accounts` |
+| R1-49 | `GET /admin/bank_fees` | `admin#bank_fees` |
+| R1-53 | `GET /admin/disbursement_new` | `admin#disbursement_new` |
+| R1-57 | `GET /admin/email` | `admin#email` |
+| R1-58 | `GET /admin/email_html` | `admin#email_html` |
+| R1-59 | `GET /admin/emails` | `admin#emails` |
+| R1-60 | `GET /admin/employee_payments` | `admin#employee_payments` |
+| R1-61 | `GET /admin/employees` | `admin#employees` |
+| R1-63 | `GET /admin/event_new` | `admin#event_new` |
+| R1-64 | `GET /admin/event_new_from_airtable` | `admin#event_new_from_airtable` |
+| R1-69 | `GET /admin/fee_revenues` | `admin#fee_revenues` |
+| R1-76 | `GET /admin/home`; `GET /admin` | `admin#index` |
+| R1-82 | `GET /admin/merchant_memo_check` | `admin#merchant_memo_check` |
+| R1-83 | `GET /my_ip` | `admin#my_ip` |
+| R1-84 | `GET /admin/nav` | `admin#nav` |
+| R1-85 | `GET /negative_events` | `admin#negative_events` |
+| R1-86 | `GET /admin/new_teenagers_leaderboard` | `admin#new_teenagers_leaderboard` |
+| R1-90 | `GET /admin/pinned_cards` | `admin#pinned_cards` |
+| R1-91 | `GET /admin/raw_intrafi_transactions` | `admin#raw_intrafi_transactions` |
+| R1-92 | `GET /admin/raw_transaction_new` | `admin#raw_transaction_new` |
+| R1-98 | `GET /admin/sponsors` | `admin#sponsors` |
+| R1-99 | `GET /admin/stripe_card_personalization_design_new` | `admin#stripe_card_personalization_design_new` |
+| R1-100 | `GET /admin/stripe_card_personalization_designs` | `admin#stripe_card_personalization_designs` |
+| R1-102 | `GET /admin_task_size` | `admin#task_size` |
+| R1-104 | `GET /admin/unknown_merchants` | `admin#unknown_merchants` |
+| R1-114 | `GET /admin/column_statements/:column_statement_id/bank_account_summary_report` | `admin/column_statements#bank_account_summary_report` |
+| R1-115 | `GET /admin/column_statements` | `admin/column_statements#index` |
+| R1-116 | `GET /admin/event_groups/events/:event_id` | `admin/event_groups#event` |
+| R1-117 | `GET /admin/event_groups` | `admin/event_groups#index` |
+| R1-118 | `GET /admin/event_groups/:id/statement_of_activity` | `admin/event_groups#statement_of_activity` |
+| R1-119 | `GET /admin/ledger_audits` | `admin/ledger_audits#index` |
+| R1-120 | `GET /admin/ledger_audits/:id` | `admin/ledger_audits#show` |
+| R1-121 | `GET /admin/ledger_audits/tasks` | `admin/ledger_audits/tasks#index` |
+| R1-122 | `GET /admin/ledger_audits/tasks/:id` | `admin/ledger_audits/tasks#show` |
+| R1-123 | `GET /admin/legal_entities` | `admin/legal_entities#index` |
+| R1-124 | `GET /admin/payments` | `admin/payments#index` |
+| R1-125 | `GET /admin/payroll_positions` | `admin/payroll_positions#index` |
+| R1-126 | `GET /admin/tax1099_imports/legal_entities` | `admin/tax1099_imports#legal_entities` |
+| R1-127 | `GET /admin/tax1099_imports/new` | `admin/tax1099_imports#new` |
+| R1-129 | `GET /admin/w9s` | `admin/w9s#index` |
+| R1-130 | `GET /admin/w9s/new` | `admin/w9s#new` |
+| R1-131 | `GET /admin/mcp/approvals/:id` | `admin_mcp/approvals#show` |
+| R1-132 | `GET /admin/mcp/settings` | `admin_mcp/settings#index` |
+| R1-133 | `GET /announcements/:id/edit` | `announcements#edit` |
+| R1-137 | `GET /announcements/blocks/:id` | `announcements/blocks#show` |
+| R1-138 | `GET /bank_accounts` | `bank_accounts#index` |
+| R1-139 | `GET /bank_accounts/new` | `bank_accounts#new` |
+| R1-140 | `GET /bank_accounts/:id` | `bank_accounts#show` |
+| R1-141 | `GET /canonical_pending_transactions/:id` | `canonical_pending_transactions#show` |
+| R1-150 | `GET /comments/:id/edit` | `comments#edit` |
+| R1-151 | `GET /users/:user_id/comments/new`; `GET /organizer_position_deletion_requests/:organizer_position_deletion_request_id/comments/new`; `GET /disbursements/:disbursement_id/comments/new`; `GET /hcb/:hcb_code_id/comments/new`; `GET /reimbursements/reports/:reimbursement_report_id/comments/new`; `GET /transactions/:ledger_item_id/comments/new`; `GET /payments/:payment_id/comments/new`; `GET /payroll_invoices/:payroll_invoice_id/comments/new`; `GET /grants/:card_grant_id/comments/new`; `GET /:event_id/comments/new` | `comments#new` |
+| R1-162 | `GET /employees/:id` | `employees#show` |
+| R1-221 | `GET /hcb/:id/edit` | `hcb_codes#edit` |
+| R1-222 | `GET /hcb/:id` | `hcb_codes#show` |
+| R1-228 | `GET /legal_entities/:id` | `legal_entities#show` |
+| R1-229 | `GET /organizer_position_deletion_requests` | `organizer_position_deletion_requests#index` |
+| R1-230 | `GET /organizer_positions/:organizer_id/organizer_position_deletion_requests/new`; `GET /:event_id/team/:organizer_position_id/removal-requests/new` | `organizer_position_deletion_requests#new` |
+| R1-231 | `GET /organizer_position_deletion_requests/:id` | `organizer_position_deletion_requests#show` |
+| R1-232 | `GET /:event_id/invites/new` | `organizer_position_invites#new` |
+| R1-233 | `GET /invites/:id` | `organizer_position_invites#show` |
+| R1-234 | `GET /:event_id/payees` | `payees#index` |
+| R1-235 | `GET /:event_id/payments/new` | `payments#new` |
+| R1-236 | `GET /payments/:id` | `payments#show` |
+| R1-237 | `GET /recurring/:id/edit` | `recurring_donations#edit` |
+| R1-238 | `GET /recurring/:id` | `recurring_donations#show` |
+| R1-239 | `GET /referrals/:id`; `GET /from/*slug/:id` | `referral/links#show` |
+| R1-242 | `GET /search` | `search#index` |
+| R1-243 | `GET /contacts/:id/edit` | `sponsors#edit` |
+| R1-244 | `GET /:event_id/contacts` | `sponsors#event_index` |
+| R1-245 | `GET /contacts` | `sponsors#index` |
+| R1-246 | `GET /contacts/new` | `sponsors#new` |
+| R1-247 | `GET /contacts/:id` | `sponsors#show` |
+| R1-257 | `GET /tax_forms/:id/download` | `tax/forms#download` |
+| R1-259 | `GET /deprecated/transactions/:id/edit` | `transactions#edit` |
+| R1-260 | `GET /deprecated/transactions` | `transactions#index` |
+| R1-261 | `GET /deprecated/transactions/:id` | `transactions#show` |
+| R1-293 | `GET /admin/home`; `GET /admin/nav` | `app/views/layouts/admin.html.erb` |
+| R1-294 | `GET /admin/home`; `GET /admin/nav` | `app/views/layouts/admin.html+sidebar.erb` |
+| R1-295 | `GET /admin/home`; `GET /admin/nav` | `app/views/admin/_nav.html.erb` |
+| R1-296 | `GET /admin/home`; `GET /admin/nav` | `app/views/admin/_nav.html+sidebar.erb` |
+| R1-297 | `GET /sidekiq` | `Sidekiq::Web` |
+| R1-298 | `GET /maintenance_tasks` | `MaintenanceTasks::Engine` |
+| R1-299 | `GET /flipper` | `Flipper::UI` |
+| R1-300 | `GET /pghero` | `PgHero::Engine` |
+| R1-301 | `GET /console` | `Audits1984::Engine` |
+| R1-303 | `GET /schema` | `SchemaEndpoint` |
+
 ## How to Run & Test
 
 From the repository root with the usual HCB local services and dependencies running:
