@@ -7,6 +7,10 @@ module BreakdownEngine
   }.freeze
   MIN_ITEMS_PER_YEAR = 10
 
+  def self.card_category_label(merchant_category)
+    TransactionCategory::Definition::BY_STRIPE_MERCHANT_CATEGORY[merchant_category]&.label || "Uncategorized"
+  end
+
   def self.date_range(timeframe)
     if TIMEFRAMES.key?(timeframe)
       [TIMEFRAMES[timeframe].ago, Time.current]
