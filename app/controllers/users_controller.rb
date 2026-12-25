@@ -413,7 +413,7 @@ class UsersController < ApplicationController
 
     hours = params.fetch(:hours, 24).to_i.clamp(1, 720)
     @user.update!(card_locking_suppressed_until: hours.hours.from_now)
-    User::UpdateCardLockingJob.perform_later(user: @user)
+    User::UpdateCardLockingJob.perform_later(user: @user, actor: current_user)
 
     redirect_back_or_to admin_user_path(@user), flash: { success: "Card locking suppressed for #{hours}h." }
   end
@@ -424,7 +424,7 @@ class UsersController < ApplicationController
     authorize! @user
 
     @user.update!(card_locking_suppressed_until: nil)
-    User::UpdateCardLockingJob.perform_later(user: @user)
+    User::UpdateCardLockingJob.perform_later(user: @user, actor: current_user)
 
     redirect_back_or_to admin_user_path(@user), flash: { success: "Card locking suppression cleared." }
   end

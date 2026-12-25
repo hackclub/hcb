@@ -58,6 +58,34 @@ RSpec.describe "Card locking, end to end", type: :model do
     end
   end
 
+  it "logs one lock however often it's swept, and one unlock once the last overdue receipt is in" do
+    activities = ->(key) { PublicActivity::Activity.where(recipient: user, key:) }
+    first = second = nil
+
+    PublicActivity.with_tracking do
+      travel_to Time.zone.parse("2026-10-10 09:00:00") do
+        first = create_settled_card_charge(user:, settled_at: Time.zone.parse("2026-10-01 09:00:00"))
+        second = create_settled_card_charge(user:, settled_at: Time.zone.parse("2026-10-01 09:00:00"))
+        [first, second].each { |charge| charge.update!(receipt_due_at: Time.zone.parse("2026-10-08 09:00:00")) }
+
+        User::UpdateCardLocking::RecurringJob.perform_now
+        User::UpdateCardLocking::RecurringJob.perform_now
+        expect(user.reload.cards_locked?).to be(true)
+        expect(activities.call("user.cards_locked").sole.parameters).to eq(overdue_count: 2)
+
+        perform_enqueued_jobs(only: User::UpdateCardLockingJob) { attach_receipt(first, uploaded_by: user) }
+        expect(user.reload.cards_locked?).to be(true)
+        expect(activities.call("user.cards_unlocked")).to be_empty
+
+        perform_enqueued_jobs(only: User::UpdateCardLockingJob) { attach_receipt(second, uploaded_by: user) }
+        expect(user.reload.cards_locked?).to be(false)
+        expect(activities.call("user.cards_unlocked").sole.parameters[:reason]).to eq("receipts")
+      end
+    end
+
+    expect(PublicActivity::Activity.where(key: ["user.cards_locked", "user.cards_unlocked"]).pluck(:event_id)).to all(be_nil)
+  end
+
   # Deadlines are materialized onto ledger items from scratch (nothing is copied
   # from HCB codes), so the first sweep after the move sees charges with no
   # deadline at all. It must not read that as "nothing overdue" and release
