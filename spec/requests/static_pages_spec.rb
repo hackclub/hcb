@@ -38,9 +38,10 @@ RSpec.describe "Static pages", type: :request do
       end
     end
 
-    # Browsers CORS-check fonts and CSS masks, and the asset host sends no CORS headers,
-    # so the sheets that load them must come from the page's own origin.
-    it "loads its own stylesheets from the page's origin when there is an asset host" do
+    # Browsers CORS-check fonts and CSS masks, and the asset host sends no CORS headers.
+    # Sprockets rewrites url(...) in compiled CSS to the asset host, so the font and mask
+    # URLs stay inline in the layout and the sheets that read them load from the page origin.
+    it "keeps CORS-checked font and mask URLs on the page's origin when there is an asset host" do
       asset_host = ActionController::Base.asset_host
       ActionController::Base.asset_host = "https://assets.example.com"
 
@@ -48,10 +49,27 @@ RSpec.describe "Static pages", type: :request do
 
       hrefs = css_select("link[rel=stylesheet]").map { |link| link["href"] }
       expect(hrefs).to include(start_with("https://assets.example.com/assets/application"))
-      expect(hrefs.grep(/marketing|home/)).to contain_exactly(
+      origin_hrefs = hrefs.grep(/marketing|home/)
+      expect(origin_hrefs).to contain_exactly(
         start_with("#{request.base_url}/assets/marketing"),
         start_with("#{request.base_url}/assets/home")
       )
+
+      inline_css = css_select("head style").map(&:text).join("\n")
+      expect(inline_css).to include(
+        "url('/hcb-home/zarathustra-kerned.ttf')",
+        "--engraving: url('/brand/ai-safety-engraving.svg')",
+        "--hero-grid: url('/hcb-home/hero-grid.svg')"
+      )
+      expect(inline_css).not_to include("assets.example.com")
+
+      compiled_css = origin_hrefs.map do |href|
+        get URI.parse(href).path
+        expect(response).to have_http_status(:ok)
+        response.body
+      end.join("\n")
+      expect(compiled_css).not_to include("zarathustra-kerned.ttf", "ai-safety-engraving.svg", "hero-grid.svg")
+      expect(compiled_css).to include("var(--engraving)", "var(--hero-grid)")
     ensure
       ActionController::Base.asset_host = asset_host
     end

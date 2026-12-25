@@ -33,7 +33,7 @@
     mask:
       linear-gradient(90deg, transparent, #000 8% 92%, transparent),
       linear-gradient(transparent 18%, #000 47% 70%, transparent 76%),
-      url('/hcb-home/hero-grid.svg') center/contain no-repeat;
+      var(--hero-grid) center/contain no-repeat;
     mask-composite: intersect;
     /* Keep the illustration outside the centered copy and action links. */
     background:
@@ -55,7 +55,7 @@
       mask:
         linear-gradient(90deg, transparent, #000 8% 92%, transparent),
         linear-gradient(transparent 12%, #000 45% 64%, transparent 76%),
-        url('/hcb-home/hero-grid.svg') center/contain no-repeat;
+        var(--hero-grid) center/contain no-repeat;
       mask-composite: intersect;
       background: linear-gradient(transparent 26%, currentColor 54%);
       color: #fff2f5c0;
