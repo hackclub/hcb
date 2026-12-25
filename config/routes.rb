@@ -256,6 +256,8 @@ Rails.application.routes.draw do
       get "login_preference", to: "logins#choose_login_preference", as: :choose_login_preference
       post "complete" # for webauthn
       post "reauthenticate"
+      get "passkey_options"
+      post "passkey"
     end
     member do
       get "/", to: "logins#choose_login_preference", as: :choose_login_preference
