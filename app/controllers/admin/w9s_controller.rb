@@ -5,7 +5,12 @@ module Admin
     def index
       @page = params[:page] || 1
       @per = safe_per(20)
-      @w9s = W9.all.order(signed_at: :desc).page(@page).per(@per)
+      @q = params[:q].presence
+
+      relation = W9.all
+      relation = relation.where(entity: User.search_name(@q)) if @q
+
+      @w9s = relation.order(signed_at: :desc).page(@page).per(@per)
     end
 
     def new

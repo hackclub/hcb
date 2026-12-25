@@ -55,6 +55,10 @@ class Employee < ApplicationRecord
   belongs_to :entity, polymorphic: true
   has_many :payments
 
+  # Only what an organization's contractors page shows, as its readers can search too.
+  scope :search, ->(query) { where(entity: User.where("full_name ILIKE :query OR preferred_name ILIKE :query OR email ILIKE :query", query: "%#{User.sanitize_sql_like(query)}%")) }
+  scope :admin_search, ->(query) { search(query).or(where(event: Event.search_name(query))) }
+
   after_create_commit do
     EmployeeMailer.with(employee: self).invitation.deliver_later
   end

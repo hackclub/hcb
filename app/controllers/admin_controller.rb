@@ -1752,7 +1752,12 @@ class AdminController < Admin::BaseController
   def employees
     @page = params[:page] || 1
     @per = safe_per(20)
-    @employees = Employee.all.includes(:event, :entity).page(@page).per(@per).order(
+    @q = params[:q].presence
+
+    relation = Employee.includes(:event, :entity)
+    relation = relation.admin_search(@q) if @q
+
+    @employees = relation.page(@page).per(@per).order(
       Arel.sql("aasm_state = 'onboarding' DESC"),
       "employees.created_at desc"
     )
@@ -1761,7 +1766,12 @@ class AdminController < Admin::BaseController
   def employee_payments
     @page = params[:page] || 1
     @per = safe_per(20)
-    @payments = Employee::Payment.all.page(@page).per(@per)
+    @q = params[:q].presence
+
+    relation = Employee::Payment.all
+    relation = relation.search(@q) if @q
+
+    @payments = relation.page(@page).per(@per)
   end
 
   def my_ip
