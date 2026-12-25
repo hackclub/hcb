@@ -1,6 +1,5 @@
-// Comment forms mostly open in popovers, which load after the page does. The
-// expander's events don't bubble, so listen for them as they're captured: that
-// covers forms added later (popovers, lazy frames, morphs).
+// The expander's events don't bubble, so listen as they're captured, which also
+// covers comment forms added after the page loads.
 document.addEventListener('text-expander-change', function(event) {
   const {key, provide, text} = event.detail
   if (key !== '@') return

@@ -1,0 +1,7 @@
+<%# locals: (transfer:, path:) %>
+<%# Opens a transfer's transaction from its process screen. %>
+<% popover = admin_popover_data_for(transfer) %>
+<%= link_to path, class: "btn btn-small bg-muted flex-shrink-0", target: ("_blank" if popover.empty?), data: popover do %>
+  <%= inline_icon "payment-transfer" %>
+  Transaction (<%= pluralize(transfer.local_hcb_code.all_comments.count, "comment") %>)
+<% end %>

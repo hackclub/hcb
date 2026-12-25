@@ -23,4 +23,17 @@ RSpec.describe "Admin filter bar date range", type: :system do
     expect(page).to have_current_path(/start_date=2026-11-01/)
     expect(page).to have_current_path(/end_date=2026-11-30/)
   end
+
+  it "keeps the other filters when the menu's own Filter button is used" do
+    visit "/admin/ach?q=venue&pending=1"
+    click_on "Date"
+
+    find("input[name=start_date]", visible: true).fill_in(with: "2026-11-01")
+    find("input[name=end_date]", visible: true).fill_in(with: "2026-11-30")
+    click_on "Filter", exact: true
+
+    expect(page).to have_current_path(/start_date=2026-11-01/)
+    expect(page).to have_current_path(/q=venue/)
+    expect(page).to have_current_path(/pending=1/)
+  end
 end

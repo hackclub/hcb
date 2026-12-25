@@ -2,11 +2,8 @@
 
 require "rails_helper"
 
-# Admin pages served outside the admin namespace (the "Old tools" in the
-# admin sidebar, a user's admin settings and details), plus a few
-# AdminController pages, render in the admin shell.
-#
-# See app/controllers/concerns/admin/shell.rb.
+# Admin pages served outside the admin namespace, plus a few AdminController
+# pages, render in the admin shell. See app/controllers/concerns/admin/shell.rb.
 RSpec.shared_context "admin old pages" do
   include SessionSupport
   render_views

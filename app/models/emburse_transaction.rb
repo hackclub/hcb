@@ -59,7 +59,6 @@ class EmburseTransaction < ApplicationRecord
   paginates_per 100
 
   scope :undeclined, -> { where.not(state: "declined") }
-  scope :under_review, -> { where(event_id: nil).undeclined }
   scope :awaiting_receipt, -> { missing_receipt.completed.where.not(amount: 0) }
 
   belongs_to :event, optional: true

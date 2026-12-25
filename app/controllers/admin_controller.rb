@@ -2,7 +2,6 @@
 
 class AdminController < Admin::BaseController
   include Admin::PaymentApprovable
-  include Admin::TransferApprovable
   include Admin::ReviewRedirect
   include ComboboxSearchable
 
@@ -21,8 +20,7 @@ class AdminController < Admin::BaseController
     @raised_total = @raised_series.sum { |point| point[:value] }
     @spent_total = @spent_series.sum { |point| point[:value] }
 
-    # All-time volume, as the old admin tools page showed. Cached since it sums
-    # the whole table.
+    # All-time volume, cached since it sums the whole table.
     @transaction_volume = Rails.cache.fetch("admin/index/transaction_volume", expires_in: 1.hour) do
       CanonicalTransaction.included_in_stats.sum("abs(amount_cents)")
     end
@@ -900,7 +898,7 @@ class AdminController < Admin::BaseController
 
     @paypal_transfers = @paypal_transfers.search_recipient(@q) if @q
 
-    @paypal_transfers.where(event_id: @event_id) if @event_id
+    @paypal_transfers = @paypal_transfers.where(event_id: @event.id) if @event
 
     @paypal_transfers = @paypal_transfers.includes(:event, ledger_item: [:hcb_code, :primary_ledger]).page(@page).per(@per).order(
       Arel.sql("aasm_state = 'pending' DESC"),
@@ -1785,9 +1783,9 @@ class AdminController < Admin::BaseController
   end
 
   def new_teenagers_leaderboard
-    @link_creators = User.where(id: Referral::Link.select(:creator_id).map(&:creator_id).uniq).includes(:referral_links)
+    link_creators = User.where(id: Referral::Link.select(:creator_id).map(&:creator_id).uniq).includes(:referral_links)
 
-    @leaderboard = @link_creators.map { |user| [user, user.new_teenagers_from_referrals_count] }.sort_by { |_, count| -count }
+    @leaderboard = link_creators.map { |user| [user, user.new_teenagers_from_referrals_count] }.sort_by { |_, count| -count }
   end
 
   def contracts
@@ -1822,11 +1820,8 @@ class AdminController < Admin::BaseController
     true
   end
 
-  # A transaction is mapped from a popover over the ledger (or whichever list
-  # opened it), so go back to that list, ready for the next one, instead of
-  # leaving it for the full process page. The toast links to that page, since
-  # the list (unmapped by default) drops the row. When mapping from the process
-  # page itself, stay on it.
+  # Goes back to the list the mapping popover was opened from, with a toast
+  # linking to the transaction, or stays on the process page if mapped there.
   def redirect_after_mapping(canonical_transaction, error: nil)
     flash[:error] = error if error
 
@@ -1922,7 +1917,7 @@ class AdminController < Admin::BaseController
     relation = relation.hidden if @hidden == "hidden"
     relation = relation.not_hidden if @hidden == "not_hidden"
     relation = relation.active if @active == "active"
-    relation = relation.inactive if @hidden == "inactive"
+    relation = relation.inactive if @active == "inactive"
     relation = relation.funded if @funded == "funded"
     relation = relation.not_funded if @funded == "not_funded"
     relation = relation.organized_by_hack_clubbers if @organized_by == "hack_clubbers"
@@ -2015,39 +2010,32 @@ class AdminController < Admin::BaseController
   end
 
   def pending_task(task_name)
-    @pending_tasks ||= {}
-    @pending_tasks[task_name] ||= begin
-      case task_name
-      when :pending_hackathons_airtable
-        hackathons_task_size
-      when :pending_bank_applications_airtable
-        airtable_task_size :bank_applications
-      when :pending_stickers_airtable
-        airtable_task_size :stickers
-      when :pending_onepassword_airtable
-        airtable_task_size :onepassword
-      when :pending_domains_airtable
-        airtable_task_size :domains
-      when :pending_pvsa_airtable
-        airtable_task_size :pvsa
-      when :pending_theeventhelper_airtable
-        airtable_task_size :theeventhelper
-      when :pending_disputed_transactions_airtable
-        airtable_task_size :disputed_transactions
-      when :pending_feedback_airtable
-        airtable_task_size :feedback
-      when :pending_google_workspace_waitlist_airtable
-        airtable_task_size :google_workspace_waitlist
-      when :pending_you_ship_we_ship_airtable
-        airtable_task_size :you_ship_we_ship
-      when :pending_identity_vault_verifications
-        pending_identity_vault_verifications_task_size
-      else
-        # failed to get task size
-      end
+    case task_name
+    when :pending_hackathons_airtable
+      hackathons_task_size
+    when :pending_bank_applications_airtable
+      airtable_task_size :bank_applications
+    when :pending_stickers_airtable
+      airtable_task_size :stickers
+    when :pending_onepassword_airtable
+      airtable_task_size :onepassword
+    when :pending_domains_airtable
+      airtable_task_size :domains
+    when :pending_pvsa_airtable
+      airtable_task_size :pvsa
+    when :pending_theeventhelper_airtable
+      airtable_task_size :theeventhelper
+    when :pending_disputed_transactions_airtable
+      airtable_task_size :disputed_transactions
+    when :pending_feedback_airtable
+      airtable_task_size :feedback
+    when :pending_google_workspace_waitlist_airtable
+      airtable_task_size :google_workspace_waitlist
+    when :pending_you_ship_we_ship_airtable
+      airtable_task_size :you_ship_we_ship
+    when :pending_identity_vault_verifications
+      pending_identity_vault_verifications_task_size
     end
-
-    @pending_tasks[task_name]
   end
 
   # Bank identifiers we've actually seen transactions for, for the raw

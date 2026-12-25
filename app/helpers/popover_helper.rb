@@ -267,8 +267,7 @@ module PopoverHelper
     )
   end
 
-  # Admin pages are only reachable by admins, so popovers are always available
-  # there — no feature flag needed.
+  # Auditors can open admin pages, but not records in popovers from them.
   def admin_popovers_enabled?
     allowed_to?(:open_admin_popovers?, :staff)
   end

@@ -300,6 +300,16 @@ RSpec.describe WiresController do
       expect(wire.canonical_pending_transaction).to be_declined
     end
 
+    it "closes the popover the wire was rejected from" do
+      wire = create(:wire, :pending, event:)
+      create_session(create(:user, :make_admin), verified: true)
+      request.env["HTTP_REFERER"] = "http://test.host/admin/wires?page=2&popover=%2Fadmin%2F#{wire.id}%2Fwire_process"
+
+      post(:reject, params: { id: wire.id })
+
+      expect(response).to redirect_to("/admin/wires?page=2")
+    end
+
     it "tells an admin when a wire can no longer be rejected" do
       wire = create(:wire, :deposited, event:)
       create_session(create(:user, :make_admin), verified: true)

@@ -2,9 +2,8 @@
 
 require "rails_helper"
 
-# The organization document form (documents/_form) has no drop zone, but shares
-# new_document_controller.js with the admin form for common documents: picking a
-# file names the document after it, unless the document already has a name.
+# Picking a file names the document after it, unless it already has a name
+# (new_document_controller.js, shared with the admin form for common documents).
 RSpec.describe "Organization document form", type: :system do
   let(:admin) { create(:user, :make_admin) }
   let(:event) { create(:event) }
@@ -17,6 +16,15 @@ RSpec.describe "Organization document form", type: :system do
     attach_file "File", file_fixture("receipt.png")
 
     expect(page).to have_field("Name", with: "Receipt")
+  end
+
+  it "keeps a name typed before picking the file" do
+    visit new_document_path(event_id: event.slug)
+
+    fill_in "Name", with: "Bylaws"
+    attach_file "File", file_fixture("receipt.png")
+
+    expect(page).to have_field("Name", with: "Bylaws")
   end
 
   it "keeps an existing document's name when a new file is picked" do

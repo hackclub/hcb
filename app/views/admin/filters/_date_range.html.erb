@@ -15,10 +15,5 @@
       data-date-range-picker-name-start-value="start_date"
       data-date-range-picker-name-end-value="end_date"
       data-date-range-picker-form-anchor-value="<%= anchor_id %>"></div>
-    <%# Outside a filter form, the picker's own "Filter" button builds a URL from
-        these. Disabled, so they never submit alongside a surrounding form. %>
-    <% params.except("start_date", "end_date", "controller", "action", "format", "page").each do |k, v| %>
-      <%= hidden_field_tag k, v, disabled: true, id: nil %>
-    <% end %>
   </div>
 </div>

@@ -1,8 +1,5 @@
-<%#
-The email in a lazy frame holding a sandboxed iframe (see email.html.erb for why).
-Inside the admin emails popover only the frame is used; opened directly, the
-page gets a title and the message's details around it.
-%>
+<%# The iframe sits in a lazy frame, as browser extensions make many requests per iframe on the emails list.
+    It loads email_html rather than inlining it, as ERB struggles with the emails' HTML. %>
 <% title @message.subject.presence || "(no subject)" %>
 <% content_for :head_title, "Email ##{@message.id}" %>
 

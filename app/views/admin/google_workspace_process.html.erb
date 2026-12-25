@@ -29,9 +29,7 @@
 
     <div class="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start">
       <div class="flex flex-col gap-4 min-w-0">
-        <section class="card flex flex-col gap-3.5 overflow-visible">
-          <h3 class="eyebrow m-0">Google Workspace</h3>
-
+        <%= render layout: "admin/review_card", locals: { title: "Google Workspace" } do %>
           <div class="details m0">
             <%= render "admin/review_fact", label: "Organization", value: link_to(g_suite.event.name, g_suite.event) %>
             <%= render "admin/review_fact", label: "Created at", value: format_datetime(g_suite.created_at) %>
@@ -43,11 +41,9 @@
             <%= render "admin/review_fact", label: "Max accounts", value: g_suite.max_accounts %>
             <%= render "admin/review_fact", label: "DNS check", value: ugc_link_to(g_suite.domain, g_suite.dns_check_url, target: :_blank) %>
           </div>
-        </section>
+        <% end %>
 
-        <section class="card flex flex-col gap-3.5 overflow-visible">
-          <h3 class="eyebrow m-0">DKIM key</h3>
-
+        <%= render layout: "admin/review_card", locals: { title: "DKIM key" } do %>
           <p class="m0 text-sm muted"><a href="https://support.google.com/a/answer/174124?hl=en" target="_blank">What is DKIM?</a></p>
           <ol class="m0 pl-5 text-sm leading-relaxed">
             <li>Visit the <a href="https://admin.google.com/ac/apps/gmail/authenticateemail" target="_blank">DKIM authentication page</a> on Google Admin.</li>
@@ -62,13 +58,11 @@
             <%= dkim_key_form.text_field :dkim_key, value: g_suite.dkim_key, class: "flex-1 !max-w-full min-w-0", aria: { label: "DKIM key" } %>
             <%= dkim_key_form.submit "Update DKIM key", class: "btn m0" %>
           <% end %>
-        </section>
+        <% end %>
       </div>
 
       <div class="flex flex-col gap-4 min-w-0">
-        <section class="card flex flex-col gap-3.5 overflow-visible">
-          <h3 class="eyebrow m-0">Next step</h3>
-
+        <%= render layout: "admin/review_card", locals: { title: "Next step" } do %>
           <% if g_suite.creating? %>
             <span class="block text-sm muted leading-snug">
               Is this a valid, reasonable domain name? Check out the URL to see if it seems like they own the domain.
@@ -109,31 +103,25 @@
               If the user is having issues with email delivery or would like to set up DKIM, use the DKIM key instructions.
             </span>
           <% end %>
-        </section>
+        <% end %>
 
-        <section class="card flex flex-col gap-3.5 overflow-visible">
-          <h3 class="eyebrow m-0">Max accounts</h3>
-
+        <%= render layout: "admin/review_card", locals: { title: "Max accounts" } do %>
           <%= form_with(model: false, local: true, url: google_workspace_update_admin_path(g_suite), method: :post, data: { turbo_frame: "_top" }, class: "flex items-center gap-2 m0") do |max_accounts_form| %>
             <%= max_accounts_form.number_field :max_accounts, value: g_suite.max_accounts, min: 1, step: 1, class: "flex-1 min-w-0", aria: { label: "Max allowed accounts" } %>
             <%= max_accounts_form.submit "Update", class: "btn m0" %>
           <% end %>
-        </section>
+        <% end %>
 
-        <section class="card flex flex-col gap-3.5 overflow-visible">
-          <h3 class="eyebrow m-0">Revocation immunity</h3>
-
+        <%= render layout: "admin/review_card", locals: { title: "Revocation immunity" } do %>
           <span class="block text-sm muted leading-snug">
             This Google Workspace is<%= g_suite.immune_to_revocation? ? nil : " not" %> immune to revocation.<%= !g_suite.immune_to_revocation? && revocation.present? ? " Turning this on will immediately cancel the current revocation for this Google Workspace." : nil %>
           </span>
           <%= form_with(model: false, local: true, url: google_workspace_toggle_revocation_immunity_admin_path(g_suite), method: :post, data: { turbo_frame: "_top" }, class: "m0") do |form| %>
             <%= form.submit (g_suite.immune_to_revocation? ? "Remove immunity" : "Make immune"), class: "btn bg-muted w-full m0" %>
           <% end %>
-        </section>
+        <% end %>
 
-        <section class="card flex flex-col gap-3.5 overflow-visible">
-          <h3 class="eyebrow m-0">Revocation</h3>
-
+        <%= render layout: "admin/review_card", locals: { title: "Revocation" } do %>
           <% if revocation.present? && revocation.revoked? %>
             <span class="block text-sm muted leading-snug">
               This Google Workspace has been revoked and is ready for deletion. The users have already been notified.
@@ -167,7 +155,7 @@
               <%= form.submit "Begin revocation", data: { turbo_confirm: "Are you sure?" }, class: "btn btn--destroy w-full m0" %>
             <% end %>
           <% end %>
-        </section>
+        <% end %>
       </div>
     </div>
   </div>

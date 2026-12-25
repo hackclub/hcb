@@ -12,9 +12,8 @@ module Admin
 
     private
 
-    # Screens that open in a popover (process screens, ledger audits, event
-    # groups) render as a bare turbo frame there, and as a full page when
-    # visited directly, which is where the popover's pop-out link goes.
+    # A bare turbo frame inside a popover, and a full page when visited directly
+    # (the popover's pop-out link).
     def render_popover_screen
       render(layout: !turbo_frame_request?)
     end

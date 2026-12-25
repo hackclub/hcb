@@ -14,9 +14,7 @@
   </div>
 
   <div class="flex flex-col gap-4 min-w-0">
-    <section class="card flex flex-col gap-3.5 overflow-visible">
-      <h3 class="eyebrow m-0">Check</h3>
-
+    <%= render layout: "admin/review_card", locals: { title: "Check" } do %>
       <div class="details m0">
         <%= render "admin/review_fact", label: "Organization", value: link_to(@check_deposit.event.name, @check_deposit.event) %>
         <%= render "admin/review_fact", label: "Submitted by", value: user_mention(@check_deposit.created_by) %>
@@ -33,11 +31,9 @@
           Download back
         <% end %>
       </div>
-    </section>
+    <% end %>
 
-    <section class="card flex flex-col gap-3.5 overflow-visible">
-      <h3 class="eyebrow m-0">Deposit it in Column</h3>
-
+    <%= render layout: "admin/review_card", locals: { title: "Deposit it in Column" } do %>
       <ol class="flex flex-col gap-3 m-0 pl-5">
         <li>
           Sign into Column.
@@ -63,13 +59,11 @@
           <%= image_tag "admin-check-deposit-id.png", class: "block mt-2 max-w-full rounded-lg border", width: 500 %>
         </li>
       </ol>
-    </section>
+    <% end %>
   </div>
 
   <div class="flex flex-col gap-4 min-w-0">
-    <section class="card flex flex-col gap-3.5 overflow-visible">
-      <h3 class="eyebrow m-0">Process</h3>
-
+    <%= render layout: "admin/review_card", locals: { title: "Process" } do %>
       <%= form_with url: submit_admin_check_deposit_path, class: "flex flex-col gap-3.5 overflow-visible" do |form| %>
         <div class="field">
           <%= form.label :column_id, "Column check ID" %>
@@ -80,11 +74,9 @@
           <%= button_tag "Process", name: nil, class: "btn bg-success" %>
         </div>
       <% end %>
-    </section>
+    <% end %>
 
-    <section class="card flex flex-col gap-3.5 overflow-visible">
-      <h3 class="eyebrow m-0">Reject</h3>
-
+    <%= render layout: "admin/review_card", locals: { title: "Reject" } do %>
       <%= form_with url: reject_admin_check_deposit_path, class: "flex flex-col gap-3.5 overflow-visible" do |form| %>
         <div class="field">
           <%= form.label :reason, "Reason" %>
@@ -96,6 +88,6 @@
                 data: { turbo_confirm: "Reject this check deposit?", turbo_confirm_danger: true } %>
         </div>
       <% end %>
-    </section>
+    <% end %>
   </div>
 </div>

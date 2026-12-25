@@ -23,9 +23,7 @@
 
     <div class="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] lg:items-start">
       <div class="flex flex-col gap-4 min-w-0">
-        <section class="card flex flex-col gap-3.5 overflow-visible">
-          <h3 class="eyebrow m-0">Request</h3>
-
+        <%= render layout: "admin/review_card", locals: { title: "Request" } do %>
           <div class="details m0">
             <%= render "admin/review_fact", label: "Organization", value: link_to(opdr.event.name, event_path(opdr.event)) %>
             <%= render "admin/review_fact", label: "Organizer", value: user_mention(position.user) %>
@@ -36,18 +34,15 @@
             <%= render "admin/review_fact", label: "Submitted", value: format_datetime(opdr.created_at) %>
             <%= render "admin/review_fact", label: "Assignee", value: opdr.assignee.present? ? user_mention(opdr.assignee) : tag.span("None", class: "muted") %>
           </div>
-        </section>
+        <% end %>
 
-        <section class="card flex flex-col gap-3.5 overflow-visible">
-          <h3 class="eyebrow m-0">Reason</h3>
+        <%= render layout: "admin/review_card", locals: { title: "Reason" } do %>
           <p class="m0 whitespace-pre-line"><%= opdr.reason.presence || tag.span("No reason given", class: "muted") %></p>
-        </section>
+        <% end %>
       </div>
 
       <div class="flex flex-col gap-4 min-w-0">
-        <section class="card flex flex-col gap-3.5 overflow-visible">
-          <h3 class="eyebrow m-0">Checks</h3>
-
+        <%= render layout: "admin/review_card", locals: { title: "Checks" } do %>
           <ul class="list-reset m0 flex flex-col gap-2 text-sm">
             <li class="flex items-center gap-2">
               <%= admin_status_badge(missing_receipts_count.positive? ? pluralize(missing_receipts_count, "missing receipt") : "No missing receipts", missing_receipts_count.positive? ? "warning" : "success") %>
@@ -69,11 +64,9 @@
               <%= pluralize(opdr.event.signees.size - 1, "signee") %> will remain.
             </p>
           <% end %>
-        </section>
+        <% end %>
 
-        <section class="card flex flex-col gap-3.5 overflow-visible">
-          <h3 class="eyebrow m-0">Next step</h3>
-
+        <%= render layout: "admin/review_card", locals: { title: "Next step" } do %>
           <% if opdr.status == :organizer_deleted %>
             <p class="m0 text-sm muted">Organizer deleted by <%= user_mention opdr.closed_by %>.</p>
           <% elsif opdr.status == :closed %>
@@ -119,7 +112,7 @@
           <% if opdr.assignee.present? %>
             <%= button_to "Unassign", organizer_position_deletion_request_unassign_path(opdr), class: "btn w-full m0", form_class: "m0" %>
           <% end %>
-        </section>
+        <% end %>
       </div>
     </div>
 

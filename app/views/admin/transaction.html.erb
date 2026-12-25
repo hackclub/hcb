@@ -28,9 +28,7 @@
       <% end %>
     </div>
 
-    <section class="card flex flex-col gap-3.5 overflow-visible">
-      <h3 class="eyebrow m-0">Canonical transaction</h3>
-
+    <%= render layout: "admin/review_card", locals: { title: "Canonical transaction" } do %>
       <div class="details m0">
         <%= render "admin/review_fact", label: "ID", value: link_to(ct.id, canonical_transaction_path(ct)) %>
         <%= render "admin/review_fact", label: "Date", value: ct.date %>
@@ -43,12 +41,10 @@
         <%= render "admin/review_fact", label: "Mapped by", value: ct.canonical_event_mapping.try(:user).try(:email) %>
         <%= render "admin/review_fact", label: "Category", value: render(partial: "hcb_codes/transaction_category_form", locals: { model: ct, admin_context: true }) %>
       </div>
-    </section>
+    <% end %>
 
     <% if @suggested_wise_mapping %>
-      <section class="card flex flex-col gap-3.5 overflow-visible border-success">
-        <h3 class="eyebrow m-0">Suggested Wise mapping</h3>
-
+      <%= render layout: "admin/review_card", locals: { title: "Suggested Wise mapping", klass: "border-success" } do %>
         <p class="flex flex-row items-center gap-2 m0">
           <%= badge_for(@suggested_wise_mapping.state_text, class: "ml-0 bg-#{@suggested_wise_mapping.status_color}") %>
           <%= @suggested_wise_mapping.admin_dropdown_description %>
@@ -61,13 +57,11 @@
           <%= button_tag "Map to Wise transfer ##{@suggested_wise_mapping.id}", name: nil, data: { disable_with: false, "turbo-confirm": "Are you sure you want to map this transaction to Wise transfer ##{@suggested_wise_mapping.id}?" }, class: "btn bg-success m0" %>
           <%= link_to "View Wise transfer ##{@suggested_wise_mapping.id}", wise_transfer_process_admin_path(@suggested_wise_mapping), target: "_blank" %>
         <% end %>
-      </section>
+      <% end %>
     <% end %>
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      <section class="card flex flex-col gap-3.5 overflow-visible <%= "shade-yellow" unless mapped %>">
-        <h3 class="eyebrow m-0">Map to an organization</h3>
-
+      <%= render layout: "admin/review_card", locals: { title: "Map to an organization", klass: ("shade-yellow" unless mapped) } do %>
         <%= form_with model: false, local: true, url: set_event_path(ct), method: :post, data: { turbo_frame: "_top" }, class: "flex flex-wrap items-center gap-2 m0" do |form| %>
           <%# `id` is set because the "Map to NoEvent" form below also has an `event_id` field. %>
           <%= combobox_tag :event_id, event_search_admin_index_path, id: "set_event_id", placeholder: "Select event", class: "flex-1 !max-w-full !min-w-72", selected: ct.event %>
@@ -78,22 +72,18 @@
           <%= form.hidden_field :event_id, value: EventMappingEngine::EventIds::NOEVENT %>
           <%= form.submit "Map to NoEvent", data: { turbo_confirm: ct.local_hcb_code.unknown? ? "Hey there– you sure you want to map this transaction to NoEvent?" : "Woaaahaa! 😯 This seems like a transaction that SHOULD NOT be manually mapped! Are you sure you want to do this? 👀" }, class: "btn btn-small btn--destroy m0" %>
         <% end %>
-      </section>
+      <% end %>
 
-      <section class="card flex flex-col gap-3.5 overflow-visible">
-        <h3 class="eyebrow m-0">Map to a Wise transfer</h3>
-
+      <%= render layout: "admin/review_card", locals: { title: "Map to a Wise transfer" } do %>
         <%= form_with model: false, local: true, url: set_wise_transfer_path(ct), method: :post, data: { turbo_frame: "_top" }, class: "flex flex-wrap items-center gap-2 m0" do |form| %>
           <%= form.collection_select(:wise_transfer_id, @sent_wise_transfers + [ct.wise_transfer].compact, :id, :admin_dropdown_description, { include_blank: true, selected: ct.wise_transfer&.id }, { class: "flex-1 !max-w-full min-w-0" }) %>
           <%= form.submit "Set", data: { "turbo-confirm": @mapping_confirm_msg }, class: "btn m0" %>
         <% end %>
-      </section>
+      <% end %>
     </div>
 
     <% if mapped %>
-      <section class="card flex flex-col gap-3.5 overflow-visible">
-        <h3 class="eyebrow m-0">Receipts</h3>
-
+      <%= render layout: "admin/review_card", locals: { title: "Receipts" } do %>
         <%# One grid, as on the transaction page: the receipt cards, then the upload form as a tile %>
         <div class="receipts-gallery">
           <%= render "receipts/list_v2", receipts: @hcb_code.receipts %>
@@ -107,12 +97,10 @@
                 } %>
           <% end %>
         </div>
-      </section>
+      <% end %>
     <% end %>
 
-    <section class="card flex flex-col gap-3.5 overflow-visible">
-      <h3 class="eyebrow m-0">Comments</h3>
-
+    <%= render layout: "admin/review_card", locals: { title: "Comments" } do %>
       <% if @hcb_code.all_comments.none? %>
         <p class="m0 muted">No comments.</p>
       <% end %>
@@ -135,7 +123,7 @@
           <% end %>
         </div>
       <% end %>
-    </section>
+    <% end %>
 
     <% if @potential_donation_payouts.present? %>
       <section class="flex flex-col gap-2">
@@ -236,9 +224,7 @@
       </section>
     <% end %>
 
-    <section class="card flex flex-col gap-3.5 overflow-visible">
-      <h3 class="eyebrow m-0">Journey</h3>
-
+    <%= render layout: "admin/review_card", locals: { title: "Journey" } do %>
       <div class="overflow-x-auto">
         <p class="m0 font-bold">CanonicalTransaction</p>
         <%= sanitize(ap(ct), attributes: %w(style)) %>
@@ -246,11 +232,9 @@
         <p class="m0 font-bold"><%= ct.transaction_source_type %></p>
         <%= sanitize(ap(ct.transaction_source), attributes: %w(style)) %>
       </div>
-    </section>
+    <% end %>
 
-    <section class="card flex flex-col gap-3.5 overflow-visible">
-      <h3 class="eyebrow m-0">System events</h3>
-
+    <%= render layout: "admin/review_card", locals: { title: "System events" } do %>
       <% if @ahoy_events.none? %>
         <p class="m0 muted">No system events.</p>
       <% end %>
@@ -261,6 +245,6 @@
           <%= sanitize(ap(ae.properties), attributes: %w(style)) %>
         <% end %>
       </div>
-    </section>
+    <% end %>
   </div>
 <% end %>

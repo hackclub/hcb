@@ -1,14 +1,8 @@
 # frozen_string_literal: true
 
 module Admin
-  # Admin pages served by controllers outside the admin namespace (OPDRs,
-  # common documents, the "Old tools" in the admin sidebar, a user's admin
-  # settings). The listed actions render in the admin shell.
-  #
-  # Only for someone signed in as an auditor: an admin pretending not to be
-  # one keeps the regular layout, which is where they turn pretending off.
-  #
-  # Turbo frame requests keep their frame layout.
+  # Renders actions outside the admin namespace in the admin layout. Admins
+  # pretending not to be one keep the regular layout, to turn pretending off.
   module Shell
     extend ActiveSupport::Concern
 
@@ -19,9 +13,8 @@ module Admin
     class_methods do
       def admin_shell(only:)
         self.admin_shell_actions = Array(only).map(&:to_s).freeze
-        # A method, not a proc: a layout proc replaces turbo-rails' own
-        # (`"turbo_rails/frame" if turbo_frame_request?`), so frame requests
-        # would get the whole application layout.
+        # A method, not a proc, which would replace turbo-rails' own layout proc
+        # and give frame requests the whole application layout.
         layout :admin_shell_layout
       end
     end

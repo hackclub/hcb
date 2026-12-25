@@ -16,6 +16,12 @@ module AdminReviewHelper
     tag.span(label, class: "badge #{color} ml-0")
   end
 
+  # An organization and its available balance.
+  def admin_review_organization(event)
+    balance = tag.span("balance #{render_money event.balance_available_v2_cents}", class: "muted")
+    safe_join([link_to(event.name, event, target: "_top"), balance], " · ")
+  end
+
   # A wire or Wise transfer recipient's postal address on one line.
   def admin_recipient_address(transfer)
     [

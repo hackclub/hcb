@@ -21,21 +21,17 @@
     </div>
 
     <div class="flex flex-col gap-4 min-w-0">
-      <section class="card flex flex-col gap-3.5 overflow-visible">
-        <h3 class="eyebrow m-0">Document</h3>
-
+      <%= render layout: "admin/review_card", locals: { title: "Document" } do %>
         <%= render "documents/admin_facts", document: @document %>
-      </section>
+      <% end %>
 
       <% if @downloads.any? %>
         <%= turbo_frame_tag :downloads do %>
-          <section class="card flex flex-col gap-3.5 overflow-visible">
-            <h3 class="eyebrow m-0">Download history</h3>
-
+          <%= render layout: "admin/review_card", locals: { title: "Download history" } do %>
             <%= render "documents/download_list", downloads: @downloads %>
 
             <%= paginate @downloads %>
-          </section>
+          <% end %>
         <% end %>
       <% end %>
     </div>

@@ -65,9 +65,6 @@
       <% end %>
     </tbody>
   </table>
-  <% if @canonical_transactions.empty? %>
-    <%= blankslate "No transactions match your search parameters" %>
-  <% end %>
   </div>
 
   <%= render "admin/table_footer", collection: @canonical_transactions, entry_name: "transactions" %>

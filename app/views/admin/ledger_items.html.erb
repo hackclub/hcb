@@ -51,10 +51,6 @@
     <% end %>
   </tbody>
 </table>
-
-<% if @ledger_items.empty? %>
-  <%= blankslate "No ledger items" %>
-<% end %>
 </div>
 
 <%= render "admin/table_footer", collection: @ledger_items, entry_name: "ledger items" %>

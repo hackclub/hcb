@@ -1,6 +1,5 @@
-<%# The frame each table on a user's admin details loads into (named after its
-    action): its heading, then the rows the block renders with a pager, or
-    `empty` when there are none. %>
+<%# The frame each table on a user's admin details loads into, named after its action.
+    The block renders the table's contents. %>
 <%# locals: (title:, collection:, entry_name:, empty: "No #{entry_name}") %>
 <%= turbo_frame_tag action_name do %>
   <section class="admin-detail-section flex flex-col gap-2">

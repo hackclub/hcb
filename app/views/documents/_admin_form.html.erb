@@ -1,12 +1,9 @@
 <%# locals: (document:) %>
-<%# The admin form for common documents: only shared documents reach it (`@document.common?` in DocumentsController).
-    Also served into the modal on the common documents list (admin/_form_modal_link), so it posts to
-    the whole page rather than the frame. %>
+<%# The form for common documents. Also served into a modal (admin/_form_modal_link), so it posts to the
+    whole page rather than the frame. %>
 <%= turbo_frame_tag "document_form" do %>
 <%= form_with(model: document, local: true, class: "fields flex flex-col gap-4", data: { controller: "new-document", turbo_frame: "_top" }) do |form| %>
   <%= form_errors document %>
-
-  <%= form.hidden_field :event_id, value: document.event_id || params[:event_id] %>
 
   <section class="card flex flex-col gap-3.5 overflow-visible">
     <div>
@@ -61,10 +58,7 @@
 
   <div class="flex flex-wrap items-center gap-3">
     <%= form.submit document.new_record? ? "Create document" : "Save document", class: "btn bg-success" %>
-    <%# In the modal, Cancel just closes it. %>
-    <% cancel_path = document.new_record? ? common_documents_path : document_path(document) %>
-    <% cancel_data = turbo_frame_request? ? { modal_close: true } : { turbo_frame: "_top" } %>
-    <%= link_to "Cancel", cancel_path, class: "font-medium text-muted no-underline hover:text-blue focus:text-blue", data: cancel_data %>
+    <%= render "admin/form_cancel", path: document.new_record? ? common_documents_path : document_path(document) %>
   </div>
 <% end %>
 <% end %>

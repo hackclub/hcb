@@ -58,6 +58,16 @@ RSpec.describe AdminController, type: :controller do
       expect(form.at_css("input[type=checkbox][name=approved]")["checked"]).to be_present
     end
 
+    it "narrows to inactive organizations" do
+      active = create(:event, :with_positive_balance, name: "Busy Bees")
+      inactive = create(:event, name: "Sleepy Sloths")
+
+      get :events, params: { active: "inactive" }
+
+      expect(page.at_css("table a[href='#{event_path(inactive)}']")).to be_present
+      expect(page.at_css("table a[href='#{event_path(active)}']")).to be_nil
+    end
+
     it "on the balances report's date range" do
       get :balances, params: { start_date: "2025-01-01", end_date: "2025-06-30" }
 

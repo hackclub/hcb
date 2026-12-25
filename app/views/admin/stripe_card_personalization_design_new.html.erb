@@ -9,9 +9,7 @@
     leaves the frame. %>
 <%= turbo_frame_tag "stripe_card_personalization_design_new" do %>
   <%= form_with(model: false, local: true, url: stripe_card_personalization_design_create_admin_index_path, class: "fields flex flex-col gap-4", data: { turbo: "false" }) do |form| %>
-    <section class="card flex flex-col gap-3.5 overflow-visible">
-      <h3 class="eyebrow m-0">Card design</h3>
-
+    <%= render layout: "admin/review_card", locals: { title: "Card design" } do %>
       <div class="field">
         <%= form.label :name %>
         <%= form.text_field :name, placeholder: "HCB Sapphire Platinum X Preferred 0% Cashback Rewards Card", value: params[:name], required: true, autofocus: !turbo_frame_request? %>
@@ -33,7 +31,7 @@
           <%= form.file_field :logo, accept: "image/png", required: true, data: { action: "image-upload-preview#set" } %>
         </div>
       </div>
-    </section>
+    <% end %>
 
     <div class="flex flex-wrap items-center gap-3">
       <%= button_tag "Create design", name: nil, class: "btn bg-success" %>

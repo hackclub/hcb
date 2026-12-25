@@ -4,18 +4,13 @@
 <% hcb_code = check.local_hcb_code %>
 <%= render layout: "admin/review_screen", locals: { record: check, back: ["checks", increase_checks_admin_index_path] } do %>
   <%= render layout: "admin/review_header", locals: { amount: render_money(check.amount), state_badge: admin_process_state_badge(check), event: check.event, show_frozen: true } do %>
-    <% transaction_popover = admin_popover_data_for(check) %>
-    <%= link_to ledger_item_path(check.ledger_item), class: "btn btn-small bg-muted flex-shrink-0", target: ("_blank" if transaction_popover.empty?), data: transaction_popover do %>
-      <%= inline_icon "payment-transfer" %>
-      Transaction (<%= pluralize(hcb_code.all_comments.count, "comment") %>)
-    <% end %>
+    <%= render "admin/review_transaction_link", transfer: check, path: ledger_item_path(check.ledger_item) %>
   <% end %>
 
   <div class="flex flex-col gap-4 min-w-0">
     <%= render layout: "admin/review_card", locals: { title: "Check" } do %>
       <div class="details m0">
-        <% organization = safe_join([link_to(check.event.name, check.event, target: "_top"), tag.span("balance #{render_money check.event.balance_available_v2_cents}", class: "muted")], " · ") %>
-        <%= render "admin/review_fact", label: "Organization", value: organization %>
+        <%= render "admin/review_fact", label: "Organization", value: admin_review_organization(check.event) %>
         <%= render "admin/review_fact", label: "Payee", value: check.recipient_name, copy: check.recipient_name, ph_no_capture: true %>
         <% if check.recipient_company.present? %>
           <%= render "admin/review_fact", label: "Company", value: check.recipient_company, copy: check.recipient_company, ph_no_capture: true %>

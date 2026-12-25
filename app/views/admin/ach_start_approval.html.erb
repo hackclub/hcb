@@ -10,18 +10,13 @@
         Column <span class="font-mono opacity-75"><%= transfer.column_id %></span>
       </a>
     <% end %>
-    <% transaction_popover = admin_popover_data_for(transfer) %>
-    <%= link_to ledger_item_path(transfer.ledger_item), class: "btn btn-small bg-muted flex-shrink-0", target: ("_blank" if transaction_popover.empty?), data: transaction_popover do %>
-      <%= inline_icon "payment-transfer" %>
-      Transaction (<%= pluralize(hcb_code.all_comments.count, "comment") %>)
-    <% end %>
+    <%= render "admin/review_transaction_link", transfer: transfer, path: ledger_item_path(transfer.ledger_item) %>
   <% end %>
 
   <div class="flex flex-col gap-4 min-w-0">
     <%= render layout: "admin/review_card", locals: { title: "Transfer" } do %>
       <div class="details m0">
-        <% organization = safe_join([link_to(transfer.event.name, transfer.event, target: "_top"), tag.span("balance #{render_money transfer.event.balance_available_v2_cents}", class: "muted")], " · ") %>
-        <%= render "admin/review_fact", label: "Organization", value: organization %>
+        <%= render "admin/review_fact", label: "Organization", value: admin_review_organization(transfer.event) %>
 
         <% if transfer.creator %>
           <%= render "admin/review_fact", label: "Submitted by", value: user_mention(transfer.creator) %>
@@ -90,8 +85,8 @@
         <%= render "admin/review_category", hcb_code: %>
 
         <%# One form for both buttons so the classification is submitted either way;
-            the realtime button overrides the action with `formaction`. %>
-        <%= form_with(model: false, local: true, url: ach_approve_admin_path(transfer), method: :post, class: "flex flex-col gap-3.5 overflow-visible", data: { turbo_frame: "_top" }) do |form| %>
+            the realtime button overrides the action, which needs the session's token. %>
+        <%= form_with(model: false, local: true, url: ach_approve_admin_path(transfer), method: :post, authenticity_token: form_authenticity_token, class: "flex flex-col gap-3.5 overflow-visible", data: { turbo_frame: "_top" }) do |form| %>
           <% if transfer.payment.present? %>
             <%= render partial: "payments/classification_input", locals: { form:, classification: transfer.payment.classification } %>
           <% end %>

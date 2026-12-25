@@ -72,36 +72,34 @@ module AdminHelper
     }
   }.freeze
 
-  def link_to_airtable_task(task_name)
+  def airtable_task_url(task_name)
     AIRTABLE_TASKS.dig(task_name, :destination)
   end
 
   # Admin tools that aren't in the admin sidebar's nav. Each section shows as a
   # collapsed section at the bottom of the sidebar.
-  # Badges are procs so a page showing only some of them (the pinned cards)
-  # runs only those cards' counts.
   def admin_extra_tool_sections
     [
       {
         title: "Airtable and external tools", pinned_label: "Airtable", icon: "external", cards: [
-          { name: "Applications (Airtable)", path: link_to_airtable_task(:bank_applications), async_badge: :pending_bank_applications_airtable },
-          { name: "Disputes", path: link_to_airtable_task(:disputed_transactions), async_badge: :pending_disputed_transactions_airtable },
-          { name: "Feedback", path: link_to_airtable_task(:feedback), async_badge: :pending_feedback_airtable },
+          { name: "Applications (Airtable)", path: airtable_task_url(:bank_applications), async_badge: :pending_bank_applications_airtable },
+          { name: "Disputes", path: airtable_task_url(:disputed_transactions), async_badge: :pending_disputed_transactions_airtable },
+          { name: "Feedback", path: airtable_task_url(:feedback), async_badge: :pending_feedback_airtable },
           { name: "Identity verifications", path: "https://identity.hackclub.com/backend/verifications/pending", async_badge: :pending_identity_vault_verifications },
-          { name: "Warehouse SKUs", path: link_to_airtable_task(:marketing_shipment_request) },
-          { name: "Stickers", path: link_to_airtable_task(:stickers), async_badge: :pending_stickers_airtable },
+          { name: "Warehouse SKUs", path: airtable_task_url(:marketing_shipment_request) },
+          { name: "Stickers", path: airtable_task_url(:stickers), async_badge: :pending_stickers_airtable },
           { name: "Hackathons", path: "https://dash.hackathons.hackclub.com/sign_in", async_badge: :pending_hackathons_airtable },
-          { name: "1Password", path: link_to_airtable_task(:onepassword), async_badge: :pending_onepassword_airtable },
-          { name: "Domains", path: link_to_airtable_task(:domains), async_badge: :pending_domains_airtable },
-          { name: "The Event Helper", path: link_to_airtable_task(:theeventhelper), async_badge: :pending_theeventhelper_airtable },
-          { name: "Google Workspace waitlist", path: link_to_airtable_task(:google_workspace_waitlist), async_badge: :pending_google_workspace_waitlist_airtable },
+          { name: "1Password", path: airtable_task_url(:onepassword), async_badge: :pending_onepassword_airtable },
+          { name: "Domains", path: airtable_task_url(:domains), async_badge: :pending_domains_airtable },
+          { name: "The Event Helper", path: airtable_task_url(:theeventhelper), async_badge: :pending_theeventhelper_airtable },
+          { name: "Google Workspace waitlist", path: airtable_task_url(:google_workspace_waitlist), async_badge: :pending_google_workspace_waitlist_airtable },
           { name: "Knowledgebase", path: "https://hack.af/hcb-knowledgebase" },
         ]
       },
       {
         title: "Old tools", icon: "history", cards: [
-          { name: "YSWS verification", path: link_to_airtable_task(:you_ship_we_ship), async_badge: :pending_you_ship_we_ship_airtable },
-          { name: "PVSA", path: link_to_airtable_task(:pvsa), async_badge: :pending_pvsa_airtable },
+          { name: "YSWS verification", path: airtable_task_url(:you_ship_we_ship), async_badge: :pending_you_ship_we_ship_airtable },
+          { name: "PVSA", path: airtable_task_url(:pvsa), async_badge: :pending_pvsa_airtable },
           { name: "Negative organizations", path: negative_events_path },
           { name: "Google Workspace accounts", path: g_suite_accounts_path },
           { name: "Bookkeeping", path: bookkeeping_path },
@@ -119,9 +117,10 @@ module AdminHelper
     end
   end
 
-  # Everything that can be pinned to the admin homepage, by pin id: the
-  # sidebar's links, then the tools that aren't in the sidebar.
-  def admin_pinnable_cards(nav = Admin::Nav.new(page_title: nil))
+  # Everything that can be pinned to the admin homepage, by pin id. Badges are
+  # procs so that only the pinned cards' counts run.
+  def admin_pinnable_cards
+    nav = Admin::Nav.new(page_title: nil)
     # Pinned tiles name the sidebar section a link sits in, so links from
     # different places stay distinguishable.
     section_names = nav.sections.flat_map { |section| section.items.map { |item| [item, section.name] } }.to_h
@@ -164,7 +163,7 @@ module AdminHelper
   # The badge on a pinned tile (admin/index/_pinned_tile): the card's count,
   # badged like the sidebar's, or its async badge.
   def admin_pinned_tile_badge(card)
-    count = card[:badge].respond_to?(:call) ? card[:badge].call : card[:badge]
+    count = card[:badge]&.call
     if !count.nil?
       badge_for count, class: "h-fit shrink-0 #{card[:subtle_badge] || count == 0 ? "bg-muted" : "bg-success"}"
     elsif card[:async_badge].present?
@@ -174,12 +173,10 @@ module AdminHelper
     end
   end
 
-  # The pin toggle on admin sidebar links and admin tool cards. It sits inside
-  # the link, so its click (or Enter/Space, as it's focusable) is prevented from
-  # following it. The server renders its state in aria-pressed, which the
-  # admin-pins controller keeps up to date; .admin-pin styles both states.
+  # The pin toggle on admin sidebar links and pinned tiles. It sits inside the
+  # link, so its click (or Enter/Space) is prevented from following it.
   def admin_pin_icon(id, **options)
-    inline_icon("pin", size: 24, **options.except(:class),
+    inline_icon("pin", size: 20, **options.except(:class),
                        class: class_names("admin-pin", options[:class]),
                        tabindex: 0,
                        role: "button",
@@ -193,6 +190,6 @@ module AdminHelper
 
   # The pin toggle on an admin sidebar link, shown on the link's hover or focus.
   def admin_sidebar_pin_icon(id)
-    admin_pin_icon(id, size: 20, class: "shrink-0 transition-opacity opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100")
+    admin_pin_icon(id, class: "shrink-0 transition-opacity opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100")
   end
 end

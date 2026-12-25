@@ -20,7 +20,7 @@ export default class extends Controller {
   // when something else already has focus.
   connect() {
     if (!this.autofocusValue) return
-    if (!window.matchMedia('(min-width: 1024px)').matches) return
+    if (!isDesktop()) return
     if (this.element.closest('.admin-app--sidebar-collapsed')) return
     if (document.querySelector('[autofocus]')) return
     if (document.querySelector('dialog[open]')) return

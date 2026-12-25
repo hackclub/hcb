@@ -2,10 +2,8 @@
 
 require "rails_helper"
 
-# Smaller admin screens: each titles the page once, through the layout, and
-# keeps posting to the same endpoints.
-#
-# See spec/support/admin_form_contract_helpers.rb.
+# Smaller admin screens: each titles the page once, through the layout, and keeps
+# posting to the same endpoints. See spec/support/admin_form_contract_helpers.rb.
 RSpec.describe AdminController, type: :controller do
   include SessionSupport
   include AdminFormContractHelpers
@@ -142,7 +140,7 @@ RSpec.describe DocumentsController, type: :controller do
     expect(response).to have_http_status(:ok)
     expect(page.at_css("main.admin-app")).to be_present
     expect(page.at_css("[data-controller~='new-document'] input[type=file][name='document[file]']")).to be_present
-    expect(form_fields("post", documents_path)).to include("document[file]", "document[name]", "document[category]", "document[event_id]")
+    expect(form_fields("post", documents_path)).to include("document[file]", "document[name]", "document[category]")
   end
 
   it "serves the drop zone form into the common documents modal's frame" do

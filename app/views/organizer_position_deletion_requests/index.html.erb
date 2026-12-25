@@ -27,10 +27,6 @@
     <% end %>
   </tbody>
 </table>
-
-<% if @opdrs.empty? %>
-  <%= blankslate "No deletion requests" %>
-<% end %>
 </div>
 
 <%= render "admin/table_footer", collection: @opdrs, entry_name: "deletion requests" %>

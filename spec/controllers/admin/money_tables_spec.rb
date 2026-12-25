@@ -47,16 +47,6 @@ RSpec.describe AdminController, type: :controller do
       expect(fields).not_to include("controller", "action")
     end
 
-    it "keeps the picker's carried-over params out of the filter form's own submission" do
-      get :ach, params: { q: "venue", pending: "1" }
-
-      carried = page.css("[data-controller=menu]:has([data-controller=date-range-picker]) input[type=hidden]")
-      expect(carried.map { |i| i["name"] }).to include("q", "pending")
-      # Disabled, so they don't submit alongside (and clobber) the real fields.
-      expect(carried).to all(satisfy { |i| i["disabled"].present? })
-      expect(carried.map { |i| i["name"] }).not_to include("page", "controller", "action", "start_date", "end_date")
-    end
-
     it "the date-range picker still filters the CSV-able pages by date" do
       %i[ach checks disbursements wires wise_transfers].each do |action|
         get action

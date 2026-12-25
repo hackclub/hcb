@@ -117,6 +117,13 @@ RSpec.describe "Documents", type: :request do
       context "as an auditor" do
         let(:user) { create(:user, :make_auditor) }
 
+        it "still shows the document's page" do
+          get document_path(document)
+
+          expect(response).to have_http_status(:ok)
+          expect(response.body).to include(document.name)
+        end
+
         it "still allows the download" do
           expect { get document_download_path(document) }.to change { document.downloads.count }.by(1)
           expect(response.location).to include("/rails/active_storage/")

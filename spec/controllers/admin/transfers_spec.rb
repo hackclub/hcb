@@ -134,6 +134,16 @@ RSpec.describe AdminController, type: :controller do
       expect(page.at_css("input[name='wise_transfer[wise_id]']")["disabled"]).to be_present
     end
 
+    it "PayPal transfers: only the chosen organization's" do
+      transfer = build_paypal_transfer
+      other = build_paypal_transfer(event: create(:event))
+
+      get :paypal_transfers, params: { event_id: event.id }
+
+      expect(response.body).to include(paypal_transfer_process_admin_path(transfer))
+      expect(response.body).not_to include(paypal_transfer_process_admin_path(other))
+    end
+
     it "PayPal transfer (pending): approve, reject, mark failed" do
       transfer = build_paypal_transfer
 

@@ -53,7 +53,7 @@ RSpec.describe AdminController, type: :controller do
       expect(controller.instance_variable_get(:@raised_series).last).to eq(date: Date.current.iso8601, value: 15_00)
     end
 
-    it "shows all-time transaction volume, as the old admin tools page did" do
+    it "shows all-time transaction volume" do
       ct = create(:canonical_transaction, amount_cents: -7_00, date: 1.year.ago)
       create(:canonical_event_mapping, canonical_transaction: ct, event: create(:event))
 

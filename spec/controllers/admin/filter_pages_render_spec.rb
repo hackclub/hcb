@@ -66,6 +66,14 @@ RSpec.describe AdminController, type: :controller do
   end
 
   describe "#hcb_codes" do
+    it "leaves the organization blank for an unmapped transaction" do
+      create(:canonical_transaction)
+
+      get :hcb_codes
+
+      expect(Nokogiri::HTML(response.body).at_css("tbody a[href='#{hcb_codes_admin_index_path}']")).to be_nil
+    end
+
     it "titles each row's popover with its memo, without summing the code's transactions" do
       hcb_code = create(:canonical_transaction, memo: "Pizza for the hackathon").local_hcb_code
       expect_any_instance_of(HcbCode).not_to receive(:pretty_title)

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Admin
-  # Admins review transfers in a popover, so approving one goes back to
+  # Admins review transfers in a popover, so approving or rejecting one goes back to
   # wherever the admin came from, with the popover closed.
   module ReviewRedirect
     extend ActiveSupport::Concern

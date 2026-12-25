@@ -7,8 +7,7 @@
 <%# Also served into the modal on the raw transactions list; see admin/_form_modal_link. %>
 <%= turbo_frame_tag "raw_transaction_new" do %>
   <%= form_with(model: false, local: true, url: raw_transaction_create_admin_index_path, class: "fields flex flex-col gap-4", data: { turbo_frame: "_top" }) do |form| %>
-    <section class="card flex flex-col gap-3.5 overflow-visible">
-      <h3 class="eyebrow m-0">Transaction</h3>
+    <%= render layout: "admin/review_card", locals: { title: "Transaction" } do %>
       <span class="block text-sm muted leading-snug -mt-2">
         Creates a raw transaction by hand, as though it had come in on a bank statement. It still needs
         to be hashed and mapped to an organization from the ledger.
@@ -43,7 +42,7 @@
         <%= form.label :memo %>
         <%= form.text_field :memo, placeholder: "As it would appear on the statement", value: params[:memo], required: true %>
       </div>
-    </section>
+    <% end %>
 
     <div class="flex flex-wrap items-center gap-3">
       <%= button_tag "Add raw transaction", name: nil, class: "btn bg-success" %>
