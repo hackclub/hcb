@@ -29,7 +29,6 @@ RSpec.describe "Comment attachments", type: :system do
     expect(page).to have_css(".comment__image img") { |img| img.evaluate_script("this.complete && this.naturalWidth > 0") }
     expect(image.evaluate_script("this.clientHeight")).to be <= 320
     expect(page).to have_no_link("📎 attachment")
-    page.save_screenshot(ENV["SHOT"]) if ENV["SHOT"]
   end
 
   it "keeps the link for other files" do
