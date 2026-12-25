@@ -76,6 +76,7 @@
     flex: none;
   }
   .hcb-quick {
+    gap: 16px;
     display: flex;
     align-items: center;
     font-weight: 400;
@@ -716,6 +717,7 @@
 
   .hcb-guide {
     color: var(--hcb-link);
+    background: #08163a4d;
     background: light-dark(#08163a4d, #0a162e85);
     box-shadow: inset 0 0 0 1px #ffffff3d;
     display: flex;

@@ -150,6 +150,7 @@
   .hcb-wing {
     position: absolute;
     z-index: 0;
+    color: #ffffff9a;
     color: light-dark(#ffffff9a, #ffffff30);
     width: 100%;
     inset: 0;
@@ -368,9 +369,13 @@
     margin-block: 6%;
     align-self: stretch;
     background: #1a191e;
+    color: #1f2d3d;
     color: light-dark(#1f2d3d, #e0e6ed);
+    --gift-muted: #52647a;
     --gift-muted: light-dark(#52647a, #a3b1c5);
+    --gift-paper: white;
     --gift-paper: light-dark(white, #252429);
+    --gift-line: #00000017;
     --gift-line: light-dark(#00000017, #ffffff1a);
     font:
       400 clamp(13px, 2.45cqw, 15px)/1.32 system-ui,
@@ -411,12 +416,17 @@
   }
   /* The conversation is a non-interactive illustration inside the tour player. */
   .hcb-chat {
+    --chat-line: #e5e5e5;
     --chat-line: light-dark(#e5e5e5, #424242);
+    --chat-muted: #656565;
     --chat-muted: light-dark(#656565, #b4b4b4);
+    --chat-paper: #fff;
     --chat-paper: light-dark(#fff, #212121);
+    --chat-bubble: #f3f3f3;
     --chat-bubble: light-dark(#f3f3f3, #303030);
     position: relative;
     background: var(--chat-paper);
+    color: #171717;
     color: light-dark(#171717, #f3f3f3);
     font:
       400 clamp(12px, 2.55cqw, 15px)/1.45 system-ui,
@@ -472,6 +482,7 @@
     border: 1px solid var(--chat-line);
     border-radius: 1.75em;
     padding: 0.75em;
+    background: #fff;
     background: light-dark(#fff, #303030);
     box-shadow:
       0 2px 10px #0000000d,
@@ -518,6 +529,7 @@
     width: 1.2em;
     text-align: center;
     line-height: 1.2;
+    background: #222;
     background: light-dark(#222, #eee);
     color: var(--chat-paper);
   }
@@ -546,6 +558,7 @@
     height: 1.35em;
   }
   .hcb-chat-tools .hcb-chat-round {
+    background: #111;
     background: light-dark(#111, #fff);
     color: var(--chat-paper);
     border-radius: 50%;
@@ -667,8 +680,10 @@
   }
   .gift-input {
     position: relative;
+    border: 1px solid #dce1e8;
     border: 1px solid light-dark(#dce1e8, #454753);
     border-radius: 6px;
+    background: white;
     background: light-dark(white, #17171d);
     padding: 0.32em 0.5em;
     min-height: 2.25em;
@@ -729,6 +744,7 @@
     padding: 1.5em 1.65em;
     font-size: clamp(12px, 2.48cqw, 15px);
     line-height: 1.25;
+    color: black;
     color: light-dark(black, #f9fafc);
   }
   .gift-mail > img:first-child {
@@ -742,6 +758,7 @@
     margin: 2em -1.25em 0;
     padding: 1.25em;
     background: url('/hcb-home/story/pattern.png') center/cover;
+    color: #606a79;
     color: light-dark(#606a79, #c2c7cf);
     font-size: 0.8em;
     line-height: 1.5;
@@ -769,6 +786,7 @@
       'Helvetica Neue',
       Arial,
       sans-serif;
+    background: #f2f2f2;
     background: light-dark(#f2f2f2, #17171d);
     border: 0.46em solid #111216;
     border-radius: 3.25em;
@@ -909,6 +927,7 @@
     height: 3.125em;
     gap: 0.75em;
     padding: 0 0.75em;
+    background: #fdebee;
     background: light-dark(#fdebee, #492730);
   }
   .gift-row svg {
@@ -922,6 +941,7 @@
   }
   .gift-table .gift-income,
   .gift-income {
+    background: #e7faf4;
     background: light-dark(#e7faf4, #284b45);
   }
   .gift-spend {
@@ -1036,6 +1056,7 @@
      em here so they follow the viewport of the demo, not the outer page. */
   .gift-web {
     width: min(92%, 32em);
+    background: #f9fafc;
     background: light-dark(#f9fafc, #17171d);
     border-radius: 0.65em;
     padding: 1.3em;
@@ -1115,6 +1136,7 @@
     text-align: center;
     border-radius: 0.375em;
     background: #5bc0de20;
+    color: #2377bd;
     color: light-dark(#2377bd, white);
   }
   .gift-order .field--options strong {
@@ -1450,6 +1472,7 @@
     border-radius: 2em;
     width: 3.75em;
     height: 2.125em;
+    background: #e8e8e9;
     background: light-dark(#e8e8e9, #3f4245);
     flex: none;
   }
@@ -1522,6 +1545,7 @@
     min-height: 2.8em;
     gap: 0.4em;
     padding: 0.4em 0.75em;
+    background: #fdebee;
     background: light-dark(#fdebee, #492730);
     border-bottom: 1px solid var(--gift-line);
   }

@@ -1,5 +1,4 @@
 <% home = local_assigns.fetch(:home, false) %>
-<% turbo_page_requires_reload %>
 <!DOCTYPE html>
 <html lang="en" data-dark="<%= @is_dark %>" data-theme="<%= cookies[:theme].presence_in(%w[light dark]) || "system" %>" data-scroll-behavior="smooth">
   <head>

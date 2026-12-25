@@ -60,7 +60,7 @@
               <% case plan %>
               <% when :hcb %>
                 <span>HCB</span>
-                <small><%= render "static_pages/home/fee_tip", fee: :hcb %> · $0 setup</small>
+                <small><%= render "static_pages/home/fee_tip", fee: :hcb %> <span>$0 setup</span></small>
               <% when :sponsor %>
                 <span>Another fiscal sponsor</span>
                 <small><%= render "static_pages/home/fee_tip", fee: :sponsor %> est.</small>

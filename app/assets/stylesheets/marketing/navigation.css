@@ -86,6 +86,7 @@
   inset: auto 0 -5px;
   height: 2px;
   border-radius: 2px;
+  background: #d82e42;
   background: light-dark(#d82e42, #ff8192);
   opacity: 0;
   transform: scaleX(0.6);

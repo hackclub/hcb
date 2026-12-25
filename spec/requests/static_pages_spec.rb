@@ -99,8 +99,21 @@ RSpec.describe "Static pages", type: :request do
       assert_select "#tip-comparison-sponsor a[href]", count: 2
     end
 
-    it "links to sign-in to visitors with a leftover session cookie" do
-      cookies[:session_token] = "expired"
+    it "does not call a first-time visitor returning after a referral click" do
+      creator = create(:user, verified: true)
+      program = Referral::Program.create!(name: "Referral test program", creator:)
+      link = program.links.create!(name: "Primary", creator:)
+      get "/referrals/#{link.slug}"
+
+      expect(User::Session.order(:id).last).to be_unverified
+
+      get root_path
+
+      assert_select "section.hcb-welcome", count: 0
+    end
+
+    it "links to sign-in for a visitor who previously signed in" do
+      cookies[:hcb_signed_in_before] = "1"
       get root_path
 
       assert_select "section.hcb-welcome[aria-label='Welcome back']" do
@@ -169,8 +182,17 @@ RSpec.describe "Static pages", type: :request do
       assert_select ".hcb-welcome", count: 0
       assert_select "[data-menu-placement-value=bottom-start]:has([name=header-logo]) .menu__content a[href=?]", home_path, text: "HCB home page"
 
-      delete logout_users_path
+      get auth_users_path(return_to: home_path)
+      assert_select "a", text: "Sign out" do |links|
+        expect(links.first["href"]).to eq(logout_users_path(switch_account: true, return_to: home_path))
+      end
+
+      delete logout_users_path(switch_account: true, return_to: home_path)
+      expect(response).to redirect_to(auth_users_path(return_to: home_path, require_reload: true))
       follow_redirect!
+      assert_select "h1", text: "Sign in to HCB"
+
+      get root_path
       expect(cookies["session_token"]).to be_blank
       assert_select ".hcb-welcome a[href=?]", auth_users_path, text: "Sign in to HCB"
     end

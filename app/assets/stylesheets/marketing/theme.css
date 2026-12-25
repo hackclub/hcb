@@ -18,12 +18,19 @@ body.marketing {
     system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
     'Fira Sans', Oxygen, Ubuntu, 'Helvetica Neue', sans-serif;
   --display-face: 'Zarathustra', var(--font-product);
+  --foreground: #17171d;
   --foreground: light-dark(#17171d, #fff6eb);
+  --background: #fff;
   --background: light-dark(#fff, #17171d);
+  --surface: #f9fafc;
   --surface: light-dark(#f9fafc, #1f1f27);
+  --surface-hover: #f1f2f5;
   --surface-hover: light-dark(#f1f2f5, #2a2a33);
+  --muted: #17171db3;
   --muted: light-dark(#17171db3, #fff6ebb3);
+  --red-text: #be1e3a;
   --red-text: light-dark(#be1e3a, #ff5c72);
+  --border: #00000014;
   --border: light-dark(#00000014, #ffffff14);
   --hcb-paper: var(--surface);
   --hcb-white: var(--background);
@@ -45,6 +52,41 @@ body.marketing {
   background: var(--hcb-paper);
   color: var(--hcb-ink);
   overflow-x: clip;
+}
+
+/* Keep the marketing shell readable in browsers that predate light-dark(). */
+@supports not (color: light-dark(black, white)) {
+  body.marketing {
+    --foreground: #17171d;
+    --background: #fff;
+    --surface: #f9fafc;
+    --surface-hover: #f1f2f5;
+    --muted: #17171db3;
+    --red-text: #be1e3a;
+    --border: #00000014;
+    --hcb-text: #2c2c33;
+    --hcb-line: #292930;
+  }
+
+  html[data-dark='true'] body.marketing {
+    --foreground: #fff6eb;
+    --background: #17171d;
+    --surface: #1f1f27;
+    --surface-hover: #2a2a33;
+    --muted: #fff6ebb3;
+    --red-text: #ff5c72;
+    --border: #ffffff14;
+    --hcb-text: #fff6eb;
+    --hcb-line: #ffffff29;
+  }
+
+  .hcb-subnav {
+    background: #fff;
+  }
+
+  html[data-dark='true'] .hcb-subnav {
+    background: #17171d;
+  }
 }
 
 /* --engraving comes from the inline style in layouts/marketing.html.erb so Sprockets does not rewrite it to the asset host. */
@@ -95,8 +137,11 @@ body.marketing {
 }
 
 body.marketing > main .btn.bg-primary {
+  --button-fill: #17171d;
   --button-fill: light-dark(#17171d, #fff6eb);
+  --button-tint: white;
   --button-tint: light-dark(white, black);
+  color: #fff !important;
   color: light-dark(#fff, #17171d) !important;
   background-color: var(--button-fill);
 
@@ -147,6 +192,7 @@ body.marketing > main .btn.bg-primary {
 }
 
 .marketing > :where(main, .hcb-subnav) :focus-visible {
+  outline: 3px solid #174fa8;
   outline: 3px solid light-dark(#174fa8, #aacaff);
   outline-offset: 3px;
 }
@@ -175,6 +221,11 @@ body.marketing > main .btn.bg-primary {
 .marketing > footer p,
 .marketing > footer p .whitespace-nowrap {
   color: var(--hcb-muted);
+}
+
+.marketing-form__input::placeholder {
+  color: var(--hcb-text);
+  opacity: 0.72;
 }
 
 html {

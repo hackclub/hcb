@@ -299,7 +299,9 @@
     padding: 16px 14px;
   }
   .hcb-costs [data-plan='hcb'] {
+    background: #f3f8ff;
     background: light-dark(#f3f8ff, #202d45);
+    color: #133b81;
     color: light-dark(#133b81, #e0ebff);
     border-radius: var(--radius-lg);
   }
@@ -335,6 +337,7 @@
     font-weight: 700;
   }
   .hcb-tip-content {
+    z-index: 1000;
     text-align: left;
     white-space: normal;
     font-weight: 400;
@@ -422,7 +425,9 @@
   .hcb-compare table {
     --label-width: 35%;
     --plan-width: 19%;
+    --plan-edge: #326ada;
     --plan-edge: light-dark(#326ada, #80afff);
+    --plan-surface: #f3f8ff;
     --plan-surface: light-dark(#f3f8ff, #202d45);
     --plan-divider: color-mix(
       in srgb,
@@ -520,6 +525,7 @@
     content: none;
   }
   .hcb-compare tr > :nth-child(2) {
+    color: #133b81;
     color: light-dark(#133b81, #e0ebff);
     font-weight: 800;
   }
@@ -554,6 +560,7 @@
   .hcb-compare .hcb-check {
     width: 23px;
     margin: auto;
+    color: var(--success-dark);
     color: light-dark(var(--success-dark), var(--success));
   }
   .hcb-compare .hcb-range {

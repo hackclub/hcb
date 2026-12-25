@@ -76,7 +76,7 @@ module SessionsHelper
   end
 
   def returning_visitor?
-    !signed_in? && (cookies[:hcb_signed_in_before] == "1" || cookies[:session_token].present?)
+    !signed_in? && (cookies[:hcb_signed_in_before] == "1" || current_session&.user_id.present?)
   end
 
   def ensure_created_session
