@@ -78,5 +78,12 @@ RSpec.describe "Application project info page", type: :system do
       select "Yes", from: "event_application_has_website"
       expect(page).to have_css("#website_url_field[required]")
     end
+
+    it "labels the website and political activity inputs" do
+      expect(page).to have_field("Website URL", with: "https://hackclub.com")
+
+      select "Yes", from: "event_application_has_political"
+      expect(page).to have_field("Please describe the political activity")
+    end
   end
 end
