@@ -278,11 +278,11 @@ class Disbursement < ApplicationRecord
   end
 
   def canonical_transactions
-    @canonical_transactions ||= CanonicalTransaction.where(hcb_code: [outgoing_hcb_code, incoming_hcb_code])
+    @canonical_transactions ||= CanonicalTransaction.where(ledger_item_id: ledger_item_ids)
   end
 
   def canonical_pending_transactions
-    @canonical_pending_transactions ||= ::CanonicalPendingTransaction.where(hcb_code: [outgoing_hcb_code, incoming_hcb_code])
+    @canonical_pending_transactions ||= CanonicalPendingTransaction.where(ledger_item_id: ledger_item_ids)
   end
 
   def transactions_helper
@@ -310,6 +310,10 @@ class Disbursement < ApplicationRecord
   end
 
   private
+
+  def ledger_item_ids
+    Ledger::Item.where(linked_object_type: ["Disbursement::Outgoing", "Disbursement::Incoming"], linked_object_id: id).select(:id)
+  end
 
   def repayment_matches_amount
     unless repayment && repayment.amount_cents == amount
