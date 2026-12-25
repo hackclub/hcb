@@ -379,6 +379,8 @@ Rails.application.routes.draw do
   end
 
   namespace :admin do
+    get "page_engineers", to: "engineering_pages#new", as: :page_engineers
+    post "page_engineers", to: "engineering_pages#create"
     namespace :ledger_audits do
       resources :tasks, only: [:index, :show, :create] do
         post :reviewed
