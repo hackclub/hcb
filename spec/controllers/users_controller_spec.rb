@@ -304,6 +304,41 @@ RSpec.describe UsersController do
       expect(response.body).to include("Sign in with your fingerprint, face, or a hardware security key.")
       expect(response.body).to include(user_generate_backup_codes_path(user))
       expect(response.body).not_to include(user_disable_backup_codes_path(user))
+      page = Nokogiri::HTML5(response.body)
+      button = page.at_css("#security-keys button")
+      expect(button["disabled"]).to be_nil
+      expect(button["data-modal"]).to eq("webauthn_register")
+      expect(page.at_css("#webauthn_register")).to be_present
+    end
+
+    it "disables security key registration when an admin views another user's security page" do
+      target_user = create(:user)
+      admin = create(:user, :make_admin)
+      create_session(admin, verified: true)
+
+      get(:edit_security, params: { id: target_user.id })
+
+      expect(response).to have_http_status(:ok)
+      page = Nokogiri::HTML5(response.body)
+      button = page.at_css("#security-keys button")
+      expect(button["disabled"]).not_to be_nil
+      expect(button["data-modal"]).to be_nil
+      expect(page.at_css("#webauthn_register")).to be_nil
+    end
+  end
+
+  describe "#edit_security while impersonating" do
+    render_views
+
+    it "disables security key registration" do
+      user = create(:user)
+      create_session(user, verified: true).update!(impersonated_by: create(:user, :make_admin))
+
+      get(:edit_security, params: { id: user.id })
+
+      page = Nokogiri::HTML5(response.body)
+      expect(page.at_css("#security-keys button")["disabled"]).not_to be_nil
+      expect(page.at_css("#webauthn_register")).to be_nil
     end
   end
 
