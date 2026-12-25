@@ -18,9 +18,9 @@ const RENAMED_IDS = {
   'card-ledger-audits': 'card-audits',
 }
 
-// Admin sidebar links and the admin homepage's tool cards can be pinned, and
-// the pinned ones show at the top of the admin homepage. Pins live in
-// localStorage as a list of ids, in the order they were pinned.
+// Admin sidebar links can be pinned, and the pinned ones show as tiles at the
+// top of the admin homepage. Pins live in localStorage as a list of ids, in the
+// order they were pinned.
 //
 // One instance runs in the sidebar and one on the homepage. Each pin icon
 // carries its id, and every instance re-renders when any of them changes the

@@ -1,30 +1,24 @@
-<%= turbo_frame_tag :admin_details_lob_checks do %>
-  <h3 class="mb2 mt1">Lob checks</h3>
-  <% if @lob_checks.present? %>
-    <div class="overflow-x-auto">
-      <table>
-        <tr>
-          <th>Payment for</th>
-          <th>Memo</th>
-          <th>Amount</th>
-          <th>Status</th>
-          <th class="text-right">Approved at</th>
-          <th><%# view link %></th>
-        </tr>
-        <% @lob_checks.each do |check| %>
-          <tr>
-            <td style="max-width: 250px; overflow: hidden; text-overflow: ellipsis;"><%= check.payment_for %></td>
-            <td><%= check.memo %></td>
-            <td><%= render_money check.amount %></td>
-            <td><%= check.aasm_state %></td>
-            <td class="text-right"><%= check.approved_at %></td>
-            <td><%= admin_view_link((check.ledger_item ? ledger_item_path(check.ledger_item) : hcb_code_path(check.hcb_code)), data: { turbo_frame: "_top" }) %></td>
-          </tr>
-        <% end %>
-      </table>
-    </div>
-    <%= paginate @lob_checks %>
-  <% else %>
-    <%= blankslate "No lob checks" %>
-  <% end %>
+<%= render layout: "users/admin_details_frame", locals: { title: "Lob checks", collection: @lob_checks, entry_name: "lob checks" } do %>
+  <thead>
+    <tr>
+      <th>Payment for</th>
+      <th>Memo</th>
+      <th class="text-right">Amount</th>
+      <th>Status</th>
+      <th>Approved at</th>
+      <th><span class="sr-only">Actions</span></th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @lob_checks.each do |check| %>
+      <tr>
+        <td class="wrap max-w-64"><%= check.payment_for %></td>
+        <td class="wrap"><%= check.memo %></td>
+        <td class="text-right"><%= render_money check.amount %></td>
+        <td><%= admin_status_badge(check.aasm_state) %></td>
+        <td><%= check.approved_at ? format_datetime(check.approved_at) : "—" %></td>
+        <td><%= admin_view_icon((check.ledger_item ? ledger_item_path(check.ledger_item) : hcb_code_path(check.hcb_code)), data: { turbo_frame: "_top" }) %></td>
+      </tr>
+    <% end %>
+  </tbody>
 <% end %>

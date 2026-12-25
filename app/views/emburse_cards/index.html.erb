@@ -1,27 +1,26 @@
 <% title "Emburse cards" %>
 
-<h1>
-  Emburse cards
-</h1>
-
-<%= paginate @emburse_cards %>
-
-<table>
+<div class="table-container">
+<div class="table-scroll">
+<table class="table--sticky-actions">
   <thead>
     <tr>
       <th>User</th>
-      <th class="text-right">Project</th>
-      <th><%# show link %></th>
+      <th>Organization</th>
+      <th>Actions</th>
     </tr>
   </thead>
-
   <tbody>
     <% @emburse_cards.each do |card| %>
       <tr>
         <td><%= user_mention card.user %></td>
-        <td class="text-right"><%= card.event.name %></td>
+        <td><%= card.event.name %></td>
         <td><%= link_to "Show", card %></td>
       </tr>
     <% end %>
   </tbody>
 </table>
+</div>
+
+<%= render "admin/table_footer", collection: @emburse_cards, entry_name: "emburse cards" %>
+</div>

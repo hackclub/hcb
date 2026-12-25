@@ -130,7 +130,7 @@ class WiseTransfersController < ApplicationController
 
     @wise_transfer.ledger_item.comments.create(content: params[:comment], user: current_user, action: :rejected_transfer) if params[:comment]
 
-    redirect_back_or_to wise_transfer_process_admin_path(@wise_transfer), flash: { success: "Wire has been canceled." }
+    redirect_after_review wise_transfer_process_admin_path(@wise_transfer), flash: { success: "Wire has been canceled." }
   end
 
   def mark_failed
@@ -138,7 +138,7 @@ class WiseTransfersController < ApplicationController
 
     @wise_transfer.mark_failed!(params[:reason])
 
-    redirect_back_or_to wise_transfer_process_admin_path(@wise_transfer), flash: { success: "Marked as failed." }
+    redirect_after_review wise_transfer_process_admin_path(@wise_transfer), flash: { success: "Marked as failed." }
   end
 
   def generate_quote

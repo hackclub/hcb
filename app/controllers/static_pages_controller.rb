@@ -56,20 +56,6 @@ class StaticPagesController < ApplicationController
     @hcb_expansion = Rails.cache.read("hcb_acronym_expansions")&.sample || "Hack Club Buckaroos"
   end
 
-  def admin_tools
-    unless allowed_to?(:view_home_admin_tools?, :staff)
-      redirect_to(root_path, flash: { error: "You are not authorized to visit this page." })
-      return
-    end
-
-    # With the admin redesign, these tools live on the admin homepage.
-    return redirect_to(home_admin_index_path) if Admin::SidebarLayout.enabled_for?(current_user)
-
-    @transaction_volume = Rails.cache.fetch("admin/index/transaction_volume", expires_in: 1.hour) do
-      CanonicalTransaction.included_in_stats.sum("abs(amount_cents)")
-    end
-  end
-
   def mobile
     if request.user_agent&.match("iPhone")
       redirect_to "https://apps.apple.com/us/app/hcb-by-hack-club/id6465424810", allow_other_host: true

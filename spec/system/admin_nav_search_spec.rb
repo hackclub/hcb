@@ -7,7 +7,6 @@ RSpec.describe "Searching the admin sidebar", type: :system do
   let(:search) { find("input[data-admin-nav-search-target=input]") }
 
   before do
-    Flipper.enable(Admin::SidebarLayout::FLAG, user)
     sign_in(user)
   end
 

@@ -2,9 +2,9 @@
 
 class GSuiteAccountsController < ApplicationController
   include SetEvent
-  include Admin::SidebarShell
+  include Admin::Shell
 
-  admin_sidebar_shell only: :index
+  admin_shell only: :index
 
   before_action :set_g_suite_account, only: [:edit, :update, :reset_password, :toggle_suspension, :unmanage]
   before_action :set_event_g_suite, only: [:bulk_upload_form, :bulk_upload, :bulk_upload_template]

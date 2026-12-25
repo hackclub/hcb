@@ -1,4 +1,4 @@
-// A ledger audit task (admin/ledger_audits/tasks/show.html+sidebar.erb), on
+// A ledger audit task (admin/ledger_audits/tasks/show.html.erb), on
 // its own page or in an audit's popover. Scoped to `.ledger-audit-task` so
 // none of it reaches the page behind the popover.
 .ledger-audit-task {
@@ -25,12 +25,6 @@
     gap: 16px;
   }
 
-  .event_wrapper .attribute {
-    display: flex;
-    flex-direction: row;
-    justify-content: space-between;
-  }
-
   .action_row {
     display: flex;
     flex-direction: row;
@@ -41,9 +35,7 @@
 
   .hcb_code > div:not(.event_wrapper) > .admin-tools,
   hr,
-  a.pop,
-  .dispute,
-  .hcb_code_actions {
+  a.pop {
     display: none;
   }
 

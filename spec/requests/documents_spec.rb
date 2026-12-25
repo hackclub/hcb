@@ -18,35 +18,51 @@ RSpec.describe "Documents", type: :request do
       allow_any_instance_of(SessionsHelper).to receive(:find_current_session).and_return(session)
     end
 
-    context "with the sidebar flag" do
-      before { Flipper.enable(Admin::SidebarLayout::FLAG, admin) }
-
-      it "renders just the frame, without the admin shell, inside a Turbo Frame" do
-        get document_path(document, frame: true), headers: { "Turbo-Frame" => dom_id(document) }
-
-        expect(response).to have_http_status(:ok)
-        expect(response.body).not_to include("<html")
-        expect(page.at_css("main.admin-app")).to be_nil
-        expect(page.at_css("turbo-frame##{dom_id(document)}")).to be_present
-        expect(page.at_css("a[href='#{edit_document_path(document)}']")).to be_present
-        expect(response.body).to include("Download history")
-      end
-
-      it "renders the full page in the admin shell outside a Turbo Frame" do
-        get document_path(document, frame: true)
-
-        expect(response).to have_http_status(:ok)
-        expect(page.at_css("main.admin-app")).to be_present
-        expect(page.at_css("turbo-frame##{dom_id(document)}")).to be_nil
-      end
-    end
-
-    it "ignores the frame without the sidebar flag" do
+    it "renders just the frame, without the admin shell, inside a Turbo Frame" do
       get document_path(document, frame: true), headers: { "Turbo-Frame" => dom_id(document) }
 
       expect(response).to have_http_status(:ok)
-      expect(page.at_css("turbo-frame##{dom_id(document)}")).to be_nil
+      expect(response.body).not_to include("<html")
       expect(page.at_css("main.admin-app")).to be_nil
+      expect(page.at_css("turbo-frame##{dom_id(document)}")).to be_present
+      expect(page.at_css("a[href='#{edit_document_path(document)}']")).to be_present
+      expect(response.body).to include("Download history")
+    end
+
+    it "renders the full page in the admin shell outside a Turbo Frame" do
+      get document_path(document, frame: true)
+
+      expect(response).to have_http_status(:ok)
+      expect(page.at_css("main.admin-app")).to be_present
+      expect(page.at_css("turbo-frame##{dom_id(document)}")).to be_nil
+    end
+  end
+
+  describe "POST /documents without a file" do
+    let(:admin) { create(:user, :make_admin) }
+    let(:page) { Nokogiri::HTML(response.body) }
+
+    before do
+      session = create(:user_session, user: admin, verified: true, expiration_at: 1.hour.from_now)
+      allow_any_instance_of(SessionsHelper).to receive(:find_current_session).and_return(session)
+    end
+
+    it "shows an organization's form again, under its nav" do
+      event = create(:event)
+
+      post documents_path, params: { document: { event_id: event.id, name: "Bylaws" } }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(page.at_css("form[action='#{documents_path}']")).to be_present
+      expect(response.body).to include(event.name)
+    end
+
+    it "shows a shared document's form again in the admin shell" do
+      post documents_path, params: { document: { name: "Bylaws" } }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(page.at_css("main.admin-app")).to be_present
+      expect(page.at_css("form[action='#{documents_path}']")).to be_present
     end
   end
 
@@ -100,6 +116,13 @@ RSpec.describe "Documents", type: :request do
 
       context "as an auditor" do
         let(:user) { create(:user, :make_auditor) }
+
+        it "still shows the document's page" do
+          get document_path(document)
+
+          expect(response).to have_http_status(:ok)
+          expect(response.body).to include(document.name)
+        end
 
         it "still allows the download" do
           expect { get document_download_path(document) }.to change { document.downloads.count }.by(1)

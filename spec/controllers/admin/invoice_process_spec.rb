@@ -5,11 +5,7 @@ require "rails_helper"
 RSpec.describe AdminController, type: :controller do
   include SessionSupport
 
-  before do
-    admin = create(:user, :make_admin)
-    Flipper.enable(Admin::SidebarLayout::FLAG, admin)
-    create_session(admin, verified: true)
-  end
+  before { create_session(create(:user, :make_admin), verified: true) }
 
   # Creating an Invoice for real talks to Stripe, so stub the lookup.
   def stub_invoice(status: "open", **attrs)
@@ -47,7 +43,7 @@ RSpec.describe AdminController, type: :controller do
       expect(response.body).not_to include("HCB Admin")
     end
 
-    it "links the invoice page and shows the sender's email, like the old screen" do
+    it "links the invoice page and shows the sender's email" do
       invoice = stub_invoice
 
       get :invoice_process, params: { id: 7 }

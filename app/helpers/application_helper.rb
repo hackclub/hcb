@@ -5,6 +5,7 @@ module ApplicationHelper
   include LocalTimeHelper
 
   include ActivitiesHelper
+  include AdminHelper
   include AdminReviewHelper
   include AdminTablesHelper
   include AuditLogHelper

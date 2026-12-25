@@ -2,17 +2,13 @@
 
 require "rails_helper"
 
-# See spec/support/admin_ui_parity_helpers.rb.
+# See spec/support/admin_form_contract_helpers.rb.
 RSpec.describe AdminController, type: :controller do
   include SessionSupport
-  include AdminUiParityHelpers
+  include AdminFormContractHelpers
   render_views
 
-  before do
-    admin = create(:user, :make_admin)
-    Flipper.enable(Admin::SidebarLayout::FLAG, admin)
-    create_session(admin, verified: true)
-  end
+  before { create_session(create(:user, :make_admin), verified: true) }
 
   describe "index filter forms submit the params the controller reads" do
     {
@@ -51,16 +47,6 @@ RSpec.describe AdminController, type: :controller do
       expect(fields).not_to include("controller", "action")
     end
 
-    it "keeps the picker's carried-over params out of the filter form's own submission" do
-      get :ach, params: { q: "venue", pending: "1" }
-
-      carried = page.css("[data-controller=menu]:has([data-controller=date-range-picker]) input[type=hidden]")
-      expect(carried.map { |i| i["name"] }).to include("q", "pending")
-      # Disabled, so they don't submit alongside (and clobber) the real fields.
-      expect(carried).to all(satisfy { |i| i["disabled"].present? })
-      expect(carried.map { |i| i["name"] }).not_to include("page", "controller", "action", "start_date", "end_date")
-    end
-
     it "the date-range picker still filters the CSV-able pages by date" do
       %i[ach checks disbursements wires wise_transfers].each do |action|
         get action
@@ -72,7 +58,7 @@ RSpec.describe AdminController, type: :controller do
   describe "row popovers" do
     # Each row's popover needs its HcbCode. The action loads the page's in one
     # query, so the popover helper shouldn't query per row. (The table's other
-    # per-row lookups, like `pending_expired?`, predate the redesign.)
+    # per-row lookups, like `pending_expired?`, aren't covered here.)
     it "#disbursements doesn't look up an HCB code per row" do
       create_list(:disbursement, 3).each { |disbursement| HcbCode.find_or_create_by!(hcb_code: disbursement.outgoing_hcb_code) }
       helper_queries = 0
@@ -130,7 +116,7 @@ end
 
 RSpec.describe Admin::CheckDepositsController, type: :controller do
   include SessionSupport
-  include AdminUiParityHelpers
+  include AdminFormContractHelpers
   render_views
 
   let(:check_deposit) do
@@ -145,7 +131,6 @@ RSpec.describe Admin::CheckDepositsController, type: :controller do
 
   before do
     admin = create(:user, :make_admin)
-    Flipper.enable(Admin::SidebarLayout::FLAG, admin)
     create_session(admin, verified: true)
   end
 

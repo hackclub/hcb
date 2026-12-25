@@ -1,18 +1,11 @@
 <% title "Payments" %>
 
-<%= form_with method: :get, class: "card" do |form| %>
-  <div class="flex items-center gap-2">
-    <%= render "events/filters/search", form: %>
-    <%= form.submit "Search", class: "ml-auto" %>
+<%= form_with method: :get, class: "card filter-form" do |form| %>
+  <div class="filter-form__search">
+    <%= render "events/filters/search", form:, klass: nil %>
+    <%= render "admin/filters/actions", form: %>
   </div>
 <% end %>
 
-<div class="flex items-center mb2 flex-col sm:flex-row">
-  <div class="flex-grow">
-    <%= page_entries_info @payments, entry_name: "employee payments" %>
-  </div>
-</div>
-
-<%= render "employees/payments", payments: @payments, show_stats: false %>
-
-<%= paginate @payments %>
+<%= render "employees/payments", payments: @payments, show_stats: false,
+                                  footer: render("admin/table_footer", collection: @payments, entry_name: "employee payments") %>

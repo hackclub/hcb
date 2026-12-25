@@ -2,10 +2,10 @@
 
 class UsersController < ApplicationController
   include TurnstileProtection
-  include Admin::SidebarShell
+  include Admin::Shell
 
   # A user's admin settings and the admin details frames on it.
-  admin_sidebar_shell only: [
+  admin_shell only: [
     :edit_admin, :admin_details, :admin_details_ach_transfers, :admin_details_check_deposits,
     :admin_details_disbursements, :admin_details_emails, :admin_details_emburse_cards, :admin_details_increase_checks,
     :admin_details_invoices, :admin_details_lob_checks, :admin_details_missing_receipts, :admin_details_payments,
@@ -293,13 +293,16 @@ class UsersController < ApplicationController
 
   def edit_admin
     authorize! @user
+    # An admin pretending not to be one isn't an auditor, so this renders
+    # outside the admin shell; they only get the toggle to stop pretending.
+    return render :edit_admin_pretending unless allowed_to?(:view_admin_sidebar?, :staff)
 
     @limit = Governance::Admin::Transfer::Limit.find_by(user_id: @user.id)
-    # The redesign shows permissions beside the settings, rather than in the details frame.
-    @permissions_overview = User::PermissionsOverview.new(user: @user) if admin_sidebar_shell?
+    # Permissions show beside the settings, rather than in the details frame.
+    @permissions_overview = User::PermissionsOverview.new(user: @user)
 
     # Admin tables open this in a popover, which only needs its frame.
-    render layout: false if admin_sidebar_shell? && turbo_frame_request?
+    render layout: false if turbo_frame_request?
   end
 
   def audit_log
@@ -309,7 +312,6 @@ class UsersController < ApplicationController
   def admin_details
     authorize! @user
 
-    @permissions_overview = User::PermissionsOverview.new(user: @user)
     @applications = @user.applications.not_archived
   end
 

@@ -20,8 +20,7 @@
       <%= render "documents/admin_facts", document: %>
     </section>
 
-    <section class="card flex flex-col gap-3.5 overflow-visible">
-      <h3 class="eyebrow m-0">Download history</h3>
+    <%= render layout: "admin/review_card", locals: { title: "Download history" } do %>
       <% if @downloads.any? %>
         <%= render "documents/download_list", downloads: @downloads %>
         <% if @downloads.total_pages > 1 %>
@@ -30,6 +29,6 @@
       <% else %>
         <p class="m0 text-sm muted">Nobody has downloaded it yet.</p>
       <% end %>
-    </section>
+    <% end %>
   </div>
 <% end %>

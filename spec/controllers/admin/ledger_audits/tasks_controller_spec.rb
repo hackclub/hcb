@@ -17,35 +17,29 @@ RSpec.describe Admin::LedgerAudits::TasksController, type: :controller do
   context "with a task that has no audit" do
     let!(:task) { Admin::LedgerAudit::Task.create!(hcb_code:, status: "flagged", reviewer: admin) }
 
-    [false, true].each do |flag|
-      context(flag ? "with the sidebar flag" : "without the sidebar flag") do
-        before { Flipper.enable(Admin::SidebarLayout::FLAG, admin) if flag }
+    [false, true].each do |framed|
+      context(framed ? "in a Turbo Frame" : "as a page") do
+        before { request.headers["Turbo-Frame"] = "admin_ledger_audit_task_#{task.id}" if framed }
 
-        [false, true].each do |framed|
-          context(framed ? "in a Turbo Frame" : "as a page") do
-            before { request.headers["Turbo-Frame"] = "admin_ledger_audit_task_#{task.id}" if framed }
+        it "shows it" do
+          get :show, params: { id: task.id }
 
-            it "shows it" do
-              get :show, params: { id: task.id }
+          expect(response).to have_http_status(:ok)
+          expect(page.at_css("turbo-frame#admin_ledger_audit_task_#{task.id}")).to be_present
+        end
 
-              expect(response).to have_http_status(:ok)
-              expect(page.at_css("turbo-frame#admin_ledger_audit_task_#{task.id}")).to be_present if flag
-            end
+        it "goes back to the flagged list once reviewed" do
+          post :reviewed, params: { task_id: task.id }
 
-            it "goes back to the flagged list once reviewed" do
-              post :reviewed, params: { task_id: task.id }
+          expect(response).to redirect_to(admin_ledger_audits_tasks_path)
+          expect(task.reload.status).to eq("reviewed")
+        end
 
-              expect(response).to redirect_to(admin_ledger_audits_tasks_path)
-              expect(task.reload.status).to eq("reviewed")
-            end
+        it "goes back to the flagged list once flagged" do
+          post :flagged, params: { task_id: task.id }
 
-            it "goes back to the flagged list once flagged" do
-              post :flagged, params: { task_id: task.id }
-
-              expect(response).to redirect_to(admin_ledger_audits_tasks_path)
-              expect(task.reload.status).to eq("flagged")
-            end
-          end
+          expect(response).to redirect_to(admin_ledger_audits_tasks_path)
+          expect(task.reload.status).to eq("flagged")
         end
       end
     end

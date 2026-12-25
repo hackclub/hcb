@@ -33,6 +33,9 @@ class Employee
   class Payment < ApplicationRecord
     include AASM
 
+    include PgSearch::Model
+    pg_search_scope :search_title, against: :title, using: { tsearch: { prefix: true, dictionary: "english" } }
+
     include PublicActivity::Model
     tracked owner: proc{ |controller, record| controller&.current_user }, event_id: proc { |controller, record| record.employee.event.id }, only: [:create]
 
@@ -45,6 +48,8 @@ class Employee
 
     has_one :receipt, as: :receiptable
     alias_method :invoice, :receipt
+
+    scope :search, ->(query) { where(id: search_title(query).select(:id)).or(where(employee: Employee.admin_search(query))) }
 
     monetize :amount_cents, numericality: { greater_than: 0, on: :create }
 

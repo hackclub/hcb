@@ -1,0 +1,8 @@
+<%# locals: (title:, path:) %>
+<div class="flex items-center gap-2 p-4 pb-2">
+  <h3 class="m-0 flex-1"><%= title %></h3>
+  <%= link_to path, class: "flex items-center shrink-0 no-underline muted" do %>
+    See all
+    <%= inline_icon "view-forward" %>
+  <% end %>
+</div>

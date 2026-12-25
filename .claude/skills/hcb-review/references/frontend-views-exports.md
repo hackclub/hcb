@@ -28,7 +28,7 @@ Owning guides: `dev-docs/code_style.md`, `dev-docs/guides/herb_views.md`, `dev-d
 ## CSS, Tailwind & Dark Mode
 - **Global stylesheet blast radius:** `application.scss` and component partials style bare HTML elements (`*`, `a`, `h1`–`h4`, `label`, `select`, `input`, `fieldset`) with no visual regression testing in CI. Treat changes to bare-element rules as high blast-radius (`P1` only when they break a named core flow).
 - **Tailwind constraints:** `preflight: false`; `container`, `border`, and `bg-black` are blocklisted; content globs scan `*.html.erb` views, helpers, `.js` files and plain `.css` stylesheets only (read `tailwind.config.*` for the exact list), so classes that appear only inside `.scss`, `.turbo_stream.erb`, `.pdf.erb`, `.text.erb`, or dynamic string interpolation are **purged**.
-- **Dark mode & separate bundles:** `app/assets/stylesheets/_dark.scss` (`html[data-dark='true']`) and Tailwind (`[data-dark="true"]`) override light colors; new colors need dark counterparts. `admin.scss` and `mailer.scss` are separate bundles; PDFs render with `layout: false` (no app CSS).
+- **Dark mode & separate bundles:** `app/assets/stylesheets/_dark.scss` (`html[data-dark='true']`) and Tailwind (`[data-dark="true"]`) override light colors; new colors need dark counterparts. `mailer.scss` is a separate bundle; PDFs render with `layout: false` (no app CSS).
 
 ## XSS, CSP & Client Storage
 - **CSP is not an XSS backstop (`config/initializers/secure_headers.rb`):** Review output escaping as if no CSP existed. Reject any new inline event handler (`on*=`) or un-nonced `<script>`.

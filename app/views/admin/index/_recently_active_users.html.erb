@@ -1,13 +1,7 @@
 <%# locals: (users:) %>
 <%# `users` are [user, last seen at] pairs, most recent first. %>
 <div class="card p-0 flex flex-col sm:col-span-2 lg:col-span-1">
-  <div class="flex items-center gap-2 p-4 pb-2">
-    <h3 class="m-0 flex-1">Recently active</h3>
-    <%= link_to users_admin_index_path, class: "flex items-center shrink-0 no-underline muted" do %>
-      See all
-      <%= inline_icon "view-forward" %>
-    <% end %>
-  </div>
+  <%= render "admin/index/card_header", title: "Recently active", path: users_admin_index_path %>
 
   <% if users.any? %>
     <ul class="list-reset my-0 px-2 pb-2">
