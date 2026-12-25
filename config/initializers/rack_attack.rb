@@ -157,8 +157,10 @@ class Rack::Attack
 
   # Paths that initiate a Login flow. /logins is the canonical entry point;
   # /first creates a Login on the existing-user branch of the FIRST signup
-  # form. Both should share the same per-IP and per-email throttles.
-  LOGIN_INITIATION_PATHS = ["/logins", "/first"].freeze
+  # form; /logins/passkey creates a verified Login from a passkey. All share
+  # the per-IP throttle. A passkey sign-in sends no email, so the per-email
+  # throttle skips it; its failures count towards the fail2ban below instead.
+  LOGIN_INITIATION_PATHS = ["/logins", "/logins/passkey", "/first"].freeze
 
   # Throttle POST requests to login-initiation paths by IP address
   #
@@ -167,6 +169,14 @@ class Rack::Attack
     if LOGIN_INITIATION_PATHS.include?(req.normalized_path) && req.post?
       req.ip
     end
+  end
+
+  # Throttle /logins/passkey_options by IP address since each call writes a
+  # single-use challenge key to Redis. HEAD runs the action too. Every visit to
+  # the sign-in page asks for a challenge, and a classroom shares one IP and
+  # arrives all at once, so the limit is counted over five minutes, not one.
+  throttle("logins/passkey_options/ip", limit: 300, period: 5.minutes) do |req|
+    req.ip if (req.get? || req.head?) && req.normalized_path == "/logins/passkey_options"
   end
 
   # Throttle POST requests to login-initiation paths by email param
@@ -226,9 +236,9 @@ class Rack::Attack
   end
 
   # Only the app knows whether an attempt failed, so LoginsController#complete
-  # records failures with `Fail2Ban.filter` (LOGIN_COMPLETE_FAIL2BAN) and this
-  # rule turns away an IP once it's banned. Spraying guesses across many
-  # accounts gets past the per-user cap, but not this.
+  # and #passkey record failures with `Fail2Ban.filter` (LOGIN_COMPLETE_FAIL2BAN)
+  # and this rule turns an IP away from both once it's banned. Spraying guesses
+  # across many accounts gets past the per-user cap, but not this.
   LOGIN_COMPLETE_FAIL2BAN = { maxretry: 30, findtime: 15.minutes, bantime: 1.hour }.freeze
 
   def self.login_complete_fail2ban_key(ip)
@@ -237,7 +247,7 @@ class Rack::Attack
 
   blocklist("fail2ban failed login completions") do |req|
     req.post? &&
-      LOGIN_COMPLETE_PATH.match?(req.normalized_path) &&
+      (LOGIN_COMPLETE_PATH.match?(req.normalized_path) || req.normalized_path == "/logins/passkey") &&
       Rack::Attack::Fail2Ban.banned?(login_complete_fail2ban_key(req.ip))
   end
 

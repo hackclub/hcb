@@ -5,6 +5,7 @@ import csrf, { csrfParam } from './csrf'
  *
  * @param {string} url
  * @param {Object} params
+ * @returns {HTMLFormElement} the form, to listen for how the request ends
  */
 export default function submitForm(url, params) {
   const form = document.createElement('form')
@@ -28,4 +29,6 @@ export default function submitForm(url, params) {
   document.body.appendChild(form)
 
   form.requestSubmit()
+
+  return form
 }

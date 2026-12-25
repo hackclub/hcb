@@ -1,6 +1,7 @@
 <% title "Account settings" %>
 <% page_md %>
 <% disabled = !allowed_to?(:update?, @user) %>
+<% can_register_webauthn = allowed_to?(:register_webauthn?, @user) %>
 
 <%= render "users/nav", selected: :settings_security %>
 
@@ -10,7 +11,7 @@
   <section class="mb4">
     <h2 class="mt0 mb1">Two-factor authentication</h2>
     <p class="h5 muted mt0 mb3">
-      Add a second step after your email login code.
+      Use two different methods when you sign in.
     </p>
 
     <%= turbo_frame_tag :sms_auth_card do %>
@@ -23,7 +24,7 @@
               <span style="font-weight: 700">Require two-factor authentication</span>
               <p class="h5 muted m0">
                 <% if second_factor_available %>
-                  When this is on, you'll be asked for one of the methods below after your email login code.
+                  When this is on, you'll be asked for a second method after your first.
                 <% else %>
                   Set up at least one method below before you can turn this on.
                 <% end %>
@@ -73,11 +74,11 @@
             </div>
             <div class="flex items-center gap-x-2">
               <%= inline_icon @user.webauthn_credentials.any? ? "checkmark" : "view-close", size: 20, class: @user.webauthn_credentials.any? ? "success" : "muted" %>
-              <span class="bold">Security keys</span>
+              <span class="bold">Passkeys and security keys</span>
               <span class="muted ml-auto text-right">
                 <% if @user.webauthn_credentials.any? %>
                   <%= pluralize @user.webauthn_credentials.count, "key" %> registered
-                <% elsif disabled %>
+                <% elsif !can_register_webauthn %>
                   Not set up
                 <% else %>
                   <%= link_to "Set up", "#security-keys", class: "info", data: { turbo: false } %>
@@ -115,11 +116,11 @@
     <% end %>
 
     <div class="card border mb3" id="security-keys">
-      <%= render layout: "users/security_card_header", locals: { title: "Security keys", icon: "fingerprint", count: @user.webauthn_credentials.count } do %>
-        <button class="btn px2 h4 <%= "disabled" if disabled %>" data-modal="webauthn_register">
+      <%= render layout: "users/security_card_header", locals: { title: "Passkeys and security keys", icon: "fingerprint", count: @user.webauthn_credentials.count } do %>
+        <%= tag.button type: "button", class: "btn px2 h4", disabled: !can_register_webauthn, data: (can_register_webauthn ? { modal: "webauthn_register" } : {}) do %>
           <%= inline_icon "plus", size: home_action_size %>
           <%= @user.webauthn_credentials.any? ? "Add key" : "Set up" %>
-        </button>
+        <% end %>
       <% end %>
       <% if @user.webauthn_credentials.any? %>
         <div class="divide-y divide-gray-200 dark:divide-neutral-700">
@@ -131,7 +132,7 @@
         </p>
       <% end %>
     </div>
-    <%= render "webauthn_credentials/modal" %>
+    <%= render "webauthn_credentials/modal" if can_register_webauthn %>
 
     <div class="card border mb3" id="backup-codes">
       <%= render layout: "users/security_card_header", locals: { title: "Backup codes", icon: "list" } do %>
