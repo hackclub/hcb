@@ -42,6 +42,11 @@ class GSuite < ApplicationRecord
   include AASM
   include Commentable
 
+  # Logged by hand from the steps worth showing; the default `tracked`
+  # callbacks would log every save.
+  include PublicActivity::Model
+  tracked only: []
+
   belongs_to :event
   belongs_to :created_by, class_name: "User", optional: true
   has_many :accounts, class_name: "GSuiteAccount", dependent: :destroy
@@ -68,6 +73,8 @@ class GSuite < ApplicationRecord
 
     event :mark_verification_error do
       after do
+        record_activity("verification_error", owner: nil, previously_verified: aasm.from_state == :verified)
+
         if aasm.from_state == :verified
           GSuiteMailer.with(g_suite_id: self.id).notify_of_error_after_verified.deliver_later
         else
@@ -79,6 +86,8 @@ class GSuite < ApplicationRecord
 
     event :mark_verified do
       after do
+        record_activity("verified", owner: nil)
+
         if revocation.present?
           revocation.destroy!
         end
@@ -138,6 +147,16 @@ class GSuite < ApplicationRecord
 
   def previously_verified?
     versions.where_object_changes_to(aasm_state: "verified").any?
+  end
+
+  # Logs to the organization's feed. Account changes hang off the domain too,
+  # since accounts are hard-deleted. `domain` goes in every row so it still
+  # renders after the domain is deleted.
+  def record_activity(action, owner:, **parameters)
+    # Never fail the caller over the feed.
+    Rails.error.handle do
+      create_activity(key: "g_suite.#{action}", owner:, event_id:, parameters: { domain:, **parameters })
+    end
   end
 
   def accounts_inactive?

@@ -689,11 +689,12 @@ class EventsController < ApplicationController
   def g_suite_create
     authorize! @event
 
-    GSuiteService::Create.new(
+    g_suite = GSuiteService::Create.new(
       current_user:,
       event_id: @event.id,
       domain: params[:domain]
     ).run
+    g_suite.record_activity("create", owner: current_user)
 
     redirect_to event_g_suite_overview_path(event_id: @event.slug)
   rescue => e

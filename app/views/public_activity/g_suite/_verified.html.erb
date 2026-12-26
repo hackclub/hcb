@@ -1,0 +1,7 @@
+<%# locals: (activity:, p:, current_user: nil, **) %>
+
+<% current_user ||= p[:current_user] %>
+
+<%= render layout: "public_activity/g_suite/wrapper", locals: { activity:, current_user:, icon: "checkmark", color: "success", hide_owner: true } do %>
+  <%= activity.parameters[:domain] %> is verified and ready to use with Google Workspace
+<% end %>

@@ -59,6 +59,39 @@ RSpec.describe GSuiteAccountsController do
     end
   end
 
+  describe "activity feed" do
+    around { |example| PublicActivity.with_tracking { example.run } }
+
+    let(:g_suite) { create(:g_suite, domain: "example.org", aasm_state: "verified") }
+    let(:g_suite_account) { create(:g_suite_account, g_suite:, address: "jane@example.org") }
+    let(:manager) { g_suite.event.users.first }
+
+    before { create_session(manager, verified: true) }
+
+    def activity(key) = PublicActivity::Activity.where(trackable: g_suite, key: "g_suite.#{key}").sole
+
+    it "logs a deleted account on the domain, since the account is gone" do
+      delete(:destroy, params: { id: g_suite_account.id })
+
+      expect(GSuiteAccount.exists?(g_suite_account.id)).to be false
+      expect(activity(:account_deleted)).to have_attributes(owner: manager, event_id: g_suite.event_id, parameters: { domain: "example.org", address: "jane@example.org" })
+    end
+
+    it "logs suspending and then unsuspending an account" do
+      put(:toggle_suspension, params: { g_suite_account_id: g_suite_account.id })
+      put(:toggle_suspension, params: { g_suite_account_id: g_suite_account.id })
+
+      expect(activity(:account_suspended)).to have_attributes(owner: manager, parameters: { domain: "example.org", address: "jane@example.org" })
+      expect(activity(:account_unsuspended)).to have_attributes(owner: manager, parameters: { domain: "example.org", address: "jane@example.org" })
+    end
+
+    it "doesn't log password resets" do
+      put(:reset_password, params: { g_suite_account_id: g_suite_account.id })
+
+      expect(PublicActivity::Activity.where(trackable: g_suite)).to be_empty
+    end
+  end
+
   describe "#bulk_upload" do
     render_views
 

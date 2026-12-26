@@ -2684,4 +2684,21 @@ RSpec.describe EventsController do
       expect(response).to have_http_status(:not_found)
     end
   end
+
+  describe "#g_suite_create" do
+    around { |example| PublicActivity.with_tracking { example.run } }
+
+    it "logs the domain setup, owned by the person who set it up" do
+      event = create(:event_with_organizer_positions)
+      manager = event.users.first
+      create_session(manager, verified: true)
+
+      post(:g_suite_create, params: { event_id: event.slug, domain: "example.org" })
+
+      g_suite = event.g_suites.sole
+      expect(PublicActivity::Activity.where(key: "g_suite.create").sole).to have_attributes(
+        trackable: g_suite, owner: manager, event_id: event.id, parameters: { domain: "example.org" }
+      )
+    end
+  end
 end

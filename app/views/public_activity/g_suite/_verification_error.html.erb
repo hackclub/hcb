@@ -1,0 +1,7 @@
+<%# locals: (activity:, p:, current_user: nil, **) %>
+
+<% current_user ||= p[:current_user] %>
+
+<%= render layout: "public_activity/g_suite/wrapper", locals: { activity:, current_user:, icon: "important", color: "warning", hide_owner: true } do %>
+  <%= activity.parameters[:domain] %> <%= activity.parameters[:previously_verified] ? "stopped passing" : "failed" %> DNS verification for Google Workspace
+<% end %>
