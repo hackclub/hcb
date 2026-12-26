@@ -186,6 +186,27 @@ class Receipt < ApplicationRecord
     Rails.application.routes.url_helpers.rails_blob_url(file)
   end
 
+  # Logs a change to a transaction's receipts in its org's activity feed.
+  # Receipts are hard-deleted, so the row hangs off the ledger item rather than
+  # the receipt. Pass the ledger item read before the change, since the receipt
+  # may be gone or detached by now. Receipts anywhere else (the bin, expenses,
+  # payroll invoices, payments) aren't logged: the bin is private to its owner,
+  # and the others have their own activity.
+  def record_ledger_activity(key, owner:, ledger_item:)
+    return unless ledger_item.is_a?(Ledger::Item)
+
+    Rails.error.handle do
+      event = ledger_item.primary_ledger&.event || ledger_item.primary_ledger&.card_grant&.event
+      PublicActivity::Activity.create!(
+        trackable: ledger_item,
+        key: "receipt.#{key}",
+        owner:,
+        event_id: event&.id,
+        parameters: { uploaded_by_id: user_id, lost_receipt_statement: (true if lost_receipt_statement?) }.compact
+      )
+    end
+  end
+
   # Whether an AI-suggested pairing put it on its transaction. Uses the
   # pairings when they're already loaded, so a list of receipts needn't query for each.
   def matched_with_ai?

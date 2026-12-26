@@ -503,6 +503,72 @@ RSpec.describe ReceiptsController do
     end
   end
 
+  describe "activity for removing a receipt from a transaction" do
+    let(:user) { create(:user, :make_admin) }
+    let(:uploader) { create(:user) }
+    let(:event) { create(:event) }
+    let(:ledger_item) { create(:canonical_pending_transaction, event:, memo: "Figma subscription").local_hcb_code.reload.ledger_item }
+
+    before { create_session(user, verified: true) }
+
+    def receipt_activities = PublicActivity::Activity.where("key LIKE 'receipt.%'")
+
+    it "#destroy logs one receipt.destroy on the ledger item, owned by the deleter" do
+      receipt = create_bin_receipt(user: uploader)
+      receipt.update!(receiptable: ledger_item)
+
+      delete :destroy, params: { id: receipt.id }, format: :turbo_stream
+
+      expect(Receipt.exists?(receipt.id)).to be(false)
+      expect(receipt_activities.sole).to have_attributes(
+        key: "receipt.destroy", trackable: ledger_item, owner: user, recipient: nil, event_id: event.id
+      )
+      expect(receipt_activities.sole.parameters).to eq(uploaded_by_id: uploader.id)
+    end
+
+    it "#destroy logs nothing for a receipt in the bin" do
+      receipt = create_bin_receipt(user:)
+
+      expect { delete :destroy, params: { id: receipt.id }, format: :turbo_stream }.not_to change(receipt_activities, :count)
+    end
+
+    it "#destroy logs nothing for a receipt on an expense" do
+      receipt = create_bin_receipt(user:)
+      receipt.update!(receiptable: create(:reimbursement_expense))
+
+      expect { delete :destroy, params: { id: receipt.id }, format: :turbo_stream }.not_to change(receipt_activities, :count)
+      expect(Receipt.exists?(receipt.id)).to be(false)
+    end
+
+    it "#reverse logs one receipt.unlinked when the receipt was linked by hand" do
+      receipt = create_bin_receipt(user:)
+      receipt.update!(receiptable: ledger_item)
+
+      post :reverse, params: { id: receipt.id }, format: :turbo_stream
+
+      expect(receipt.reload.receiptable).to be_nil
+      expect(receipt_activities.sole).to have_attributes(key: "receipt.unlinked", trackable: ledger_item, owner: user, event_id: event.id)
+    end
+
+    it "#reverse logs one receipt.unlinked when the receipt came from a suggestion" do
+      receipt = create_bin_receipt(user:)
+      pairing = SuggestedPairing.create!(receipt:, ledger_item:, distance: 1)
+      pairing.mark_accepted!
+
+      post :reverse, params: { id: receipt.id }, format: :turbo_stream
+
+      expect(pairing.reload).to be_reversed
+      expect(receipt.reload.receiptable).to be_nil
+      expect(receipt_activities.sole).to have_attributes(key: "receipt.unlinked", trackable: ledger_item, owner: user)
+    end
+
+    it "#reverse logs nothing for a receipt already in the bin" do
+      receipt = create_bin_receipt(user:)
+
+      expect { post :reverse, params: { id: receipt.id }, format: :turbo_stream }.not_to change(receipt_activities, :count)
+    end
+  end
+
   describe "#create with a signed upload link" do
     render_views
 
