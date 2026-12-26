@@ -40,8 +40,14 @@ module Payroll
     include HasPeriod
     include PgSearch::Model
     include Hashid::Rails
+    include PublicActivity::Model
 
     has_paper_trail
+
+    # Only create is tracked automatically. The other transitions are logged by
+    # hand (see record_activity): most come from contract webhooks, jobs and
+    # payee callbacks, where there's no controller to take an owner from.
+    tracked owner: proc { |controller, record| controller&.current_user }, event_id: proc { |controller, record| record.event.id }, only: [:create]
 
     belongs_to :payee
     belongs_to :manager, optional: true, class_name: "User"
@@ -130,12 +136,17 @@ module Payroll
 
       event :mark_rejected do
         transitions from: [:under_review, :onboarding], to: :rejected
+
+        after do
+          record_activity(:rejected)
+        end
       end
 
       event :mark_onboarded do
         transitions from: :onboarding, to: :onboarded, guard: :onboarding_complete?
         after do
           Payroll::PositionMailer.with(position: self).onboarded.deliver_later
+          record_activity(:onboarded)
         end
       end
 
@@ -144,18 +155,22 @@ module Payroll
 
         after do
           Payroll::PositionMailer.with(position: self).ended.deliver_later
+          record_activity(:expired)
         end
       end
 
       event :mark_terminated do
         transitions from: [:draft, :under_review, :onboarding, :onboarded], to: :terminated
 
-        after do
+        after do |terminated_by = nil|
           contract.mark_voided! if contract&.may_mark_voided?
 
           # If it's still under review or draft, we haven't sent any emails to the contractor yet,
           # so we won't tell them that they've been "terminated"
           Payroll::PositionMailer.with(position: self).terminated.deliver_later unless [:under_review, :draft].include?(aasm.from_state)
+
+          # `from` lets the feed call ending a draft or under-review position a discard.
+          record_activity(:terminated, owner: terminated_by, parameters: { from: aasm.from_state.to_s })
         end
       end
     end
@@ -401,6 +416,16 @@ module Payroll
 
     def contract_signed_by?(role)
       contract&.party(role)&.signed?
+    end
+
+    # Every org member sees these (and the org's Discord gets a copy), so the
+    # partials show only the payee's name and the title, never the rate or email.
+    # Reported rather than raised, so a logging failure never blocks a
+    # termination or the expiry job.
+    def record_activity(action, owner: nil, parameters: {})
+      Rails.error.handle(context: { payroll_position_id: id }) do
+        create_activity(key: "payroll_position.#{action}", owner:, event_id: event.id, parameters:)
+      end
     end
 
     private

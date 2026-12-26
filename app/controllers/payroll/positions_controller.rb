@@ -147,7 +147,7 @@ module Payroll
     def terminate
       authorize! @position
 
-      @position.mark_terminated!
+      @position.mark_terminated!(current_user)
 
       flash[:success] = "Contractor position terminated"
 

@@ -1,0 +1,16 @@
+<%# locals: (activity:, p:, current_user: nil, **) %>
+
+<% current_user ||= p[:current_user] %>
+<%# Every org member and the org's Discord see this, so show the name and title only: no rate or email. %>
+<% position = activity.trackable %>
+<%# Ending a position before HCB signs is a discard: the contractor was never contacted. %>
+<% discarded = activity.parameters[:from].to_s.in?(%w[draft under_review]) %>
+
+<%= render layout: "/public_activity/common", locals: { activity:, current_user:, url: payroll_position_path(position) } do %>
+  <% if discarded %>
+    discarded the draft contract for <span class="muted"><%= position.payee.display_name %></span>
+  <% else %>
+    terminated <span class="muted"><%= position.payee.display_name %></span>'s contract as <i><%= position.title %></i>
+  <% end %>
+  on <%= link_to position.event.name, position.event %>
+<% end %>
