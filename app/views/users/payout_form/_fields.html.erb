@@ -55,7 +55,7 @@
 
     <div class="grid grid--split">
       <div class="field flex-auto">
-        <%= form.label :postal_code %>
+        <%= form.label :address_postal_code, "Postal code" %>
         <%= form.text_field :address_postal_code, placeholder: StripeCardholder::DEFAULT_BILLING_ADDRESS[:postal_code], required: %>
       </div>
 
