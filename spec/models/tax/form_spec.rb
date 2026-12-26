@@ -292,6 +292,18 @@ RSpec.describe Tax::Form, type: :model do
     end
   end
 
+  describe "PayeeRef uniqueness" do
+    before { create(:tax_form, :sent, legal_entity:, external_id: "tfm_abCdEf") }
+
+    it "doesn't let two live forms hold PayeeRefs that differ only by case" do
+      expect { create(:tax_form, :sent, legal_entity:, external_id: "tfm_ABcDeF") }.to raise_error(ActiveRecord::RecordNotUnique)
+    end
+
+    it "ignores discarded forms" do
+      expect { create(:tax_form, :sent, legal_entity:, external_id: "tfm_ABcDeF", aasm_state: :discarded) }.not_to raise_error
+    end
+  end
+
   describe "#taxbandits_payee_ref" do
     it "is the PayeeRef the form holds" do
       form = create(:tax_form, :completed, legal_entity:, external_id: "PAYEE-42")
