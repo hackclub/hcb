@@ -4,7 +4,7 @@ module ConfigurationIntegrity
   module Taxbandits
     # Watches a dummy W-9 at TaxBandits, filed with a known fake TIN, so we hear
     # about it if the TIN ever shows up unmasked on the PDFs we serve. Set
-    # TAXBANDITS_DUMMY_FORM_ID to that form's PayeeRef (its Tax::Form public ID)
+    # TAXBANDITS_DUMMY_FORM_ID to that form's PayeeRef (its Tax::Form external_id)
     # and TAXBANDITS_DUMMY_TIN to the TIN it was filed with; without both this
     # does nothing.
     class MaskedTinCheckJob < ApplicationJob

@@ -37,6 +37,16 @@ RSpec.describe "POST /taxbandits/webhook", type: :request do
     expect(synced).to eq([form])
   end
 
+  it "syncs a form sent under a numeric PayeeRef" do
+    form = create(:tax_form, legal_entity:).tap(&:send!)
+    synced = []
+    allow_any_instance_of(Tax::Form).to receive(:sync_with_taxbandits) { |f| synced << f }
+
+    post_webhook(payee_ref: form.generate_taxbandits_payee_ref)
+
+    expect(synced).to eq([form])
+  end
+
   it "still finds a form that holds its SubmissionId" do
     submission_id = SecureRandom.uuid
     form = create(:tax_form, :sent, legal_entity:, external_id: submission_id)

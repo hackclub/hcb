@@ -191,18 +191,31 @@ module Tax
     TAXBANDITS_SUBMISSION_ID_FORMAT = /\A\h{8}-\h{4}-\h{4}-\h{4}-\h{12}\z/
 
     # The PayeeRef TaxBandits knows this form's certificate by, which is what
-    # every TaxBandits lookup (and the webhook) keys on. Stored in external_id;
-    # for a form HCB sent, it's the form's public_id (or, for forms sent before
-    # #14242, its legal entity's). nil until the form is linked to a certificate.
+    # every TaxBandits lookup (and the webhook) keys on. Stored in external_id.
+    # New certificates are created under #generate_taxbandits_payee_ref; older ones are
+    # under the form's public_id (or, before #14242, its legal entity's). nil until
+    # the form is linked to a certificate.
     def taxbandits_payee_ref
       return nil unless sent_with_taxbandits?
 
       # TODO: remove once Maintenance::BackfillTaxFormTaxbanditsPayeeRefsTask has
       # run. Until then, a form HCB sent may still hold its SubmissionId, and HCB
-      # sends certificates under the form's public_id.
+      # sent those forms' certificates under the form's public_id.
       return public_id if external_id.to_s.match?(TAXBANDITS_SUBMISSION_ID_FORMAT)
 
       external_id
+    end
+
+    # The PayeeRef to create this form's certificate under. TaxBandits ignores
+    # case in PayeeRefs, so public_id can't be used: two that differ only by case
+    # would share a certificate. Padded because some TaxBandits endpoints require
+    # a PayeeRef of at least 4 characters.
+    #
+    # Only for creating a certificate. To look one up, use #taxbandits_payee_ref.
+    def generate_taxbandits_payee_ref
+      raise ArgumentError, "can't create a PayeeRef for an unsaved tax form" if id.nil?
+
+      id.to_s.rjust(8, "0")
     end
 
     def sync_with_taxbandits
@@ -357,11 +370,12 @@ module Tax
     end
 
     def send_using_taxbandits!
-      response = TaxbanditsService.create_whcertificate(id: public_id, name: legal_entity.name)
+      payee_ref = generate_taxbandits_payee_ref
+      response = TaxbanditsService.create_whcertificate(id: payee_ref, name: legal_entity.name)
 
-      # The certificate is created under PayeeRef public_id, so that's what
-      # TaxBandits (and its webhooks) will know it by.
-      update!(external_service: :taxbandits, signing_url: response["Url"], external_id: public_id)
+      # TaxBandits (and its webhooks) will know the certificate by the PayeeRef
+      # it was created under.
+      update!(external_service: :taxbandits, signing_url: response["Url"], external_id: payee_ref)
       sync_with_taxbandits
     end
 
