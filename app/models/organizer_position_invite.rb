@@ -148,6 +148,10 @@ class OrganizerPositionInvite < ApplicationRecord
 
       self.save!
 
+      # Self-invites accept themselves as soon as they're created, so the
+      # invite is the only row worth showing
+      create_activity(key: "organizer_position_invite.accepted", owner: user, recipient: user, event_id:) unless user == sender
+
       if initial_control_allowance_amount_cents.present?
         # Create control
         organizer_position.spending_controls.create!
@@ -184,14 +188,17 @@ class OrganizerPositionInvite < ApplicationRecord
 
     contract&.mark_voided! if contract&.may_mark_voided?
 
-    self.save
+    return false unless self.save
+
+    create_activity(key: "organizer_position_invite.rejected", owner: user, recipient: user, event_id:)
+    true
   end
 
   def rejected?
     rejected_at.present?
   end
 
-  def cancel
+  def cancel(cancelled_by:)
     if accepted?
       self.errors.add(:user, "has already accepted this invite!")
       return false
@@ -206,7 +213,10 @@ class OrganizerPositionInvite < ApplicationRecord
 
     contract&.mark_voided! if contract&.may_mark_voided?
 
-    self.save
+    return false unless self.save
+
+    create_activity(key: "organizer_position_invite.cancelled", owner: cancelled_by, recipient: user, event_id:)
+    true
   end
 
   def cancelled?

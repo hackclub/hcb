@@ -1,0 +1,12 @@
+<%# locals: (activity:, p:, current_user: nil, **) %>
+
+<% current_user ||= p[:current_user] %>
+
+<%= render layout: "/public_activity/common", locals: { activity:, current_user: } do %>
+  <% if activity.owner_id == activity.recipient_id %>
+    left
+  <% else %>
+    removed <span class="muted"><%= activity.recipient&.name %></span> from
+  <% end %>
+  <%= activity.event&.name %>
+<% end %>

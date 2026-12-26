@@ -6,12 +6,12 @@ class OrganizerPositionsController < ApplicationController
   def destroy
     @organizer_position = OrganizerPosition.find(params[:id])
     authorize! @organizer_position
-    @organizer_position.destroy
+    @organizer_position.remove!(removed_by: current_user)
 
     # also remove all organizer invites from the organizer that are still pending
     invites = @organizer_position.event.organizer_position_invites.pending.where(sender: @organizer_position.user)
     invites.each do |ivt|
-      ivt.cancel
+      ivt.cancel(cancelled_by: current_user)
     end
     # also cancel all stripe cards from the organizer
     cards = @organizer_position.user.stripe_cards.where(event: @organizer_position.event)
