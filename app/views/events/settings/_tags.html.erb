@@ -5,7 +5,7 @@
 <%= turbo_frame_tag :tags_settings do %>
   <h3 class="mb1" id="new_tag_heading">Create a new tag</h3>
   <div class="card mb3">
-    <%= form_with(url: event_tags_path(event)) do |form| %>
+    <%= form_with(url: event_tags_path(event), namespace: "new_tag") do |form| %>
       <div class="flex gap-3">
         <% placeholder = [
              { emoji: "🧃", label: "Food & drinks" },
@@ -76,7 +76,7 @@
               data: { modal: "edit_tag_#{tag.hashid}" },
               disabled: %>
             <%= modal "Edit tag", id: "edit_tag_#{tag.hashid}", class: "max-w-md" do %>
-              <%= form_with url: event_tag_path(event, tag), method: :patch, id: "edit_tag_form" do |form| %>
+              <%= form_with url: event_tag_path(event, tag), method: :patch, namespace: "edit_tag_#{tag.hashid}" do |form| %>
                 <div class="flex flex-col gap-3 mb-2">
                   <div class="flex gap-3">
                     <div data-controller="emoji-picker" class="relative" data-emoji-picker-target="container">
