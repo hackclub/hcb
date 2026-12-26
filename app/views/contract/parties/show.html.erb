@@ -35,7 +35,7 @@
             <% else %>
               <%= form_with url: admin_activate_application_path(@contract.contractable), method: :post do |form| %>
                 <div class="field">
-                  <%= form.label "Tags" %>
+                  <%= form.label :tags %>
                   <%= form.select :tags, options_for_select(EventTag::Tags::ALL, selected: @contract.contractable.default_tags), multiple: true, size: EventTag::Tags::ALL.size %>
                 </div>
 
