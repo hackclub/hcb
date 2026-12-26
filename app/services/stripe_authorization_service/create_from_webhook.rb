@@ -33,7 +33,7 @@ module StripeAuthorizationService
         user = cpt&.stripe_card&.user
 
         if remote_stripe_transaction.approved
-          CanonicalPendingTransactionMailer.with(canonical_pending_transaction_id: cpt.id).notify_approved.deliver_later
+          CardChargeMailer.with(canonical_pending_transaction: cpt).approved.deliver_later
           if user.sms_charge_notifications_enabled?
             CanonicalPendingTransaction::SendTwilioReceiptMessageJob.perform_later(cpt_id: cpt.id, user_id: user.id)
           end
@@ -54,7 +54,7 @@ module StripeAuthorizationService
           end
         else
           unless cpt&.stripe_card&.frozen? || cpt&.stripe_card&.inactive?
-            CanonicalPendingTransactionMailer.with(canonical_pending_transaction_id: cpt.id).notify_declined.deliver_later
+            CardChargeMailer.with(canonical_pending_transaction: cpt).declined.deliver_later
             CanonicalPendingTransaction::SendTwilioDeclinedMessageJob.perform_later(cpt_id: cpt.id, user_id: user.id)
           end
         end

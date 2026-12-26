@@ -1,0 +1,7 @@
+<%= link_to @cpt.memo, ledger_item_url(@ledger_item) %> has settled at <%= render_money @amount_cents %>; this was a charge on your card ending in <%= @cpt.stripe_card.last4 %> that previously was <%= render_money @cpt.amount_cents %>.
+
+<% if @ledger_item.missing_receipt? %>
+  <%= render partial: "card_charge_mailer/attach_receipt", locals: { hcb_code: @cpt.local_hcb_code, ledger_item: @ledger_item, upload_url: @upload_url } %>
+<% elsif @ledger_item.receipt_count.positive? %>
+  <%= render partial: "card_charge_mailer/receipt_uploaded", locals: { hcb_code: @cpt.local_hcb_code, ledger_item: @ledger_item } %>
+<% end %>
