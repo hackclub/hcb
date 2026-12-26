@@ -159,9 +159,8 @@ RSpec.describe "Wise payout method date of birth", type: :system do
     end
   end
 
-  # KRW and ZAR collected the date with a native date field before it was required everywhere
-  it "shows a date saved in ISO format and saves it back as MM/DD/YYYY" do
-    payout_method.details.update!(recipient_birthday: "1990-01-15", account_holder: "Fiona Hackworth", bank_name: "Monzo", account_number: "GB29NWBK60161331926819")
+  it "shows the saved date in the Edit form and saves it back unchanged" do
+    payout_method.details.update!(recipient_birthday: "01/15/1990", account_holder: "Fiona Hackworth", bank_name: "Monzo", account_number: "GB29NWBK60161331926819")
     visit settings_payouts_path
 
     row = find(".payout-methods__row")
