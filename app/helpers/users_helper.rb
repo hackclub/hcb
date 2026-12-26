@@ -197,8 +197,8 @@ module UsersHelper
     end
   end
 
-  def user_mention(user, default_name: "No User", click_to_mention: false, comment_mention: false, default_image: nil, **options)
-    name = content_tag :span, (user&.initial_name || default_name), class: "mention__name"
+  def user_mention(user, default_name: "No user", click_to_mention: false, comment_mention: false, default_image: nil, **options)
+    name = content_tag :span, (user&.initial_name || default_name), class: "mention__name ph-mask"
     viewer = defined?(current_user) ? current_user : nil
     avi = avatar_for(user, click_to_mention:, default_image:, **(options[:avatar] || {}))
 
@@ -329,7 +329,7 @@ module UsersHelper
               else
                 object.user
               end
-    mention = user_mention(creator, default_name: "Anonymous User", **options)
+    mention = user_mention(creator, default_name: "Anonymous user", **options)
     content_tag :div, class: "comment__name" do
       mention + relative_timestamp(object.created_at, prefix: options[:prefix], class: "h5 muted")
     end

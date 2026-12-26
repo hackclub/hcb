@@ -27,10 +27,10 @@
           <%= render "admin/review_fact", label: "Submitted by", value: user_mention(transfer.creator) %>
         <% end %>
 
-        <%= render "admin/review_fact", label: "Payee", value: transfer.recipient_name, copy: transfer.recipient_name %>
+        <%= render "admin/review_fact", label: "Payee", value: transfer.recipient_name, copy: transfer.recipient_name, ph_no_capture: true %>
 
         <% if transfer.recipient_tel.present? %>
-          <%= render "admin/review_fact", label: "Payee phone", value: transfer.recipient_tel, copy: transfer.recipient_tel %>
+          <%= render "admin/review_fact", label: "Payee phone", value: transfer.recipient_tel, copy: transfer.recipient_tel, ph_no_capture: true %>
         <% end %>
 
         <%= render "admin/review_fact", label: "Payment for", value: transfer.payment_for %>
@@ -43,11 +43,11 @@
           <%= render "admin/review_fact", label: "Invoice date", value: format_date(transfer.invoiced_at) %>
         <% end %>
 
-        <%= render "admin/review_fact", label: "Bank", value: transfer.bank_name %>
+        <%= render "admin/review_fact", label: "Bank", value: transfer.bank_name, ph_no_capture: true %>
         <%= render "admin/review_fact", label: "Amount", value: render_money(transfer.amount), copy: render_money_amount(transfer.amount) %>
         <% if allowed_to?(:view_account_routing_numbers?, transfer) %>
-          <%= render "admin/review_fact", label: "Account number", value: transfer.account_number, copy: transfer.account_number, fs_exclude: true %>
-          <%= render "admin/review_fact", label: "Routing number", value: transfer.routing_number, copy: transfer.routing_number, fs_exclude: true %>
+          <%= render "admin/review_fact", label: "Account number", value: transfer.account_number, copy: transfer.account_number, ph_no_capture: true %>
+          <%= render "admin/review_fact", label: "Routing number", value: transfer.routing_number, copy: transfer.routing_number, ph_no_capture: true %>
         <% end %>
 
         <%# safe_join, not interpolation: format_datetime returns a <time> tag. %>
@@ -61,12 +61,16 @@
         <%= render "admin/review_fact", label: "Speed", value: safe_join(speed, " · ") %>
 
         <% if transfer.employee_payment.present? %>
-          <%= render "admin/review_fact", label: "Employee", value: transfer.employee_payment.employee.user.full_name %>
+          <%= render "admin/review_fact", label: "Employee", value: transfer.employee_payment.employee.user.full_name, ph_no_capture: true %>
           <%= render "admin/review_fact", label: "Employee org", value: transfer.employee_payment.employee.event.name %>
         <% end %>
 
         <% if transfer.processor %>
           <%= render "admin/review_fact", label: "Processed by", value: user_mention(transfer.processor) %>
+        <% end %>
+
+        <% if (invoice_approver = admin_invoice_approver(transfer)) %>
+          <%= render "admin/review_fact", label: "Invoice approved by", value: user_mention(invoice_approver) %>
         <% end %>
       </div>
     <% end %>

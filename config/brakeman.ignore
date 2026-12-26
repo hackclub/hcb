@@ -190,7 +190,7 @@
       "cwe_id": [
         601
       ],
-      "note": "only admins can set this"
+      "note": "only admins (including auditors) can set this"
     },
     {
       "warning_type": "Cross-Site Scripting",
@@ -553,13 +553,13 @@
     {
       "warning_type": "Cross-Site Scripting",
       "warning_code": 4,
-      "fingerprint": "d481458455ae77c564012369a37ac50d170afa950b5198b725be27503c08a432",
+      "fingerprint": "4780c0d8eb43c14d63ca8c03dca694d87e96769c2ce3edde5d570c1aff96abdd",
       "check_name": "LinkToHref",
       "message": "Potentially unsafe model attribute in `link_to` href",
       "file": "app/views/g_suites/show.html.erb",
       "line": 40,
       "link": "https://brakemanscanner.org/docs/warning_types/link_to_href",
-      "code": "link_to(\"Verify \\u29C9\", GSuite.find(params[:id]).verification_url, :target => :blank, :class => \"btn bg-success mr2\")",
+      "code": "link_to(\"Verify \\u29C9\", GSuite.find(params[:id]).verification_url, :target => :blank, :class => \"btn bg-success\")",
       "render_path": [
         {
           "type": "controller",

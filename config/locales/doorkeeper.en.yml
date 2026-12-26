@@ -25,12 +25,14 @@ en:
     applications:
       confirmations:
         destroy: 'Are you sure?'
+        regenerate_secret: "Regenerate the secret? The current secret will stop working immediately, and anything using it will need the new one."
       buttons:
         edit: 'Edit'
         destroy: 'Destroy'
         submit: 'Submit'
         cancel: 'Cancel'
         authorize: 'Authorize'
+        regenerate_secret: 'Regenerate secret'
       form:
         error: 'Whoops! Check your form for possible errors'
       help:
@@ -56,7 +58,7 @@ en:
         title: 'Application: %{name}'
         application_id: 'UID'
         secret: 'Secret'
-        secret_hashed: "Hidden. For security, the secret was only shown once, right after the application was created."
+        secret_hashed: "Hidden. For security, the secret is only shown once, right after it's created or regenerated."
         secret_shown_once: "Copy this secret now. It won't be shown again."
         scopes: 'Scopes'
         confidential: 'Confidential'
@@ -142,6 +144,9 @@ en:
           notice: 'Application deleted.'
         update:
           notice: 'Application updated.'
+        regenerate_secret:
+          notice: 'Secret regenerated.'
+          not_confidential: "Non-confidential applications don't use a secret."
       authorized_applications:
         destroy:
           notice: 'Application revoked.'

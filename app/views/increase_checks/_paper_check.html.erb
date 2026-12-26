@@ -1,4 +1,4 @@
-<div class="rounded-lg bg-[#E2ECF5] bg-check-pattern dark:bg-[#193046] dark:bg-none shadow-lg relative flex flex-col justify-end p-6 xs-hide w-full mt3 mb3 outline-1 outline-muted outline-dotted -outline-offset-8 <%= local_assigns[:class] %>" data-behavior="hover_tilt">
+<div class="rounded-lg bg-[#E2ECF5] bg-check-pattern dark:bg-[#193046] dark:bg-none shadow-lg relative flex flex-col justify-end p-6 xs-hide w-full mt3 mb3 outline-1 outline-muted outline-dotted -outline-offset-8 ph-no-capture <%= local_assigns[:class] %>" data-behavior="hover_tilt">
   <div class="font-check text-right"><%= check_number || "----" %></div>
 
   <div class="flex w-full justify-end items-end mb-2 gap-3">
@@ -45,7 +45,7 @@
 
     <%= image_tag "zach_signature.png", height: 64, draggable: false, class: "dark:invert row-span-2 place-self-end pointer-events-none select-none" %>
 
-    <p class="my-0 font-check">
+    <p class="my-0 font-check ph-no-capture">
         &#9286;
         <%= check_number&.rjust(10, "0") || ("0" * 10) %>
         &#9286;

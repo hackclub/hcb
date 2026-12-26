@@ -12,3 +12,7 @@ shared:
   csp_violation_report_path: /csp-violation-report
   # Browsers cap report bodies well below this; anything larger is not a browser.
   csp_violation_report_max_bytes: 16384
+  # First-party reverse proxy for PostHog analytics & session recording.
+  posthog_proxy_path: /ingest
+  # Session recording full snapshots on large ledger pages can approach a few MB.
+  posthog_proxy_max_bytes: 5242880

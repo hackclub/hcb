@@ -30,7 +30,7 @@
       <%= render "admin/review_fact", label: "Sponsor", value: invoice.sponsor.name %>
       <%= render "admin/review_fact", label: "Due", value: format_date(invoice.due_date) %>
       <%= render "admin/review_fact", label: "Sent", value: format_datetime(invoice.created_at) %>
-      <%= render "admin/review_fact", label: "Sent by", value: safe_join([user_mention(invoice.creator), mail_to(invoice.creator.email)], " ") %>
+      <%= render "admin/review_fact", label: "Sent by", value: safe_join([user_mention(invoice.creator), mail_to(invoice.creator.email)], " "), ph_no_capture: true %>
 
       <% if invoice.amount_paid.present? && invoice.amount_paid != invoice.item_amount %>
         <%= render "admin/review_fact", label: "Amount paid", value: render_money(invoice.amount_paid) %>

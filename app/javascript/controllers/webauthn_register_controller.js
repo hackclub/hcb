@@ -24,7 +24,7 @@ export default class extends Controller {
         'Device name <span class="muted">(optional)</span>'
     } else {
       this.nameInputTarget.required = true
-      this.nameInputTarget.placeholder = 'e.g. Yubikey'
+      this.nameInputTarget.placeholder = 'e.g. YubiKey'
       this.nameLabelTarget.innerText = 'Name'
     }
   }
@@ -67,6 +67,10 @@ export default class extends Controller {
       this.element.submit()
     } catch (e) {
       if (e instanceof DOMException && e.name != 'AbortError') {
+        this.errorTarget.innerText =
+          e.name == 'InvalidStateError'
+            ? "This passkey or security key is already set up on your account. If it isn't offered when you sign in, delete it from your list, then add it again."
+            : 'Something went wrong.'
         this.errorTarget.classList.remove('display-none')
         console.error(e)
       }

@@ -150,7 +150,7 @@ class PayeesController < ApplicationController
 
     @payee.assign_legal_entity!(le)
 
-    flash[:success] = "Legal entity successfully assigned"
+    flash[:success] = "Legal entity assigned"
 
     redirect_to legal_entity_path(le)
   end
