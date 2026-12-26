@@ -63,16 +63,16 @@
       <div class="details m0">
         <% payee = transfer.recipient_name %>
         <% payee = safe_join([payee, link_to("view on Wise", transfer.wise_recipient_url, target: "_blank")], " · ") if transfer.wise_recipient_url %>
-        <%= render "admin/review_fact", label: "Payee", value: payee, copy: transfer.recipient_name, fs_exclude: true %>
-        <%= render "admin/review_fact", label: "Email", value: transfer.recipient_email, copy: transfer.recipient_email, fs_exclude: true %>
+        <%= render "admin/review_fact", label: "Payee", value: payee, copy: transfer.recipient_name, ph_no_capture: true %>
+        <%= render "admin/review_fact", label: "Email", value: transfer.recipient_email, copy: transfer.recipient_email, ph_no_capture: true %>
 
         <% address = admin_recipient_address(transfer) %>
-        <%= render "admin/review_fact", label: "Address", value: address, copy: address, fs_exclude: true %>
+        <%= render "admin/review_fact", label: "Address", value: address, copy: address, ph_no_capture: true %>
 
         <% WiseTransfer.recipient_information_accessors&.each do |key| %>
           <% value = transfer.recipient_information[key].presence || transfer.read_attribute(key.to_sym).presence %>
           <% if value.present? %>
-            <%= render "admin/review_fact", label: key.humanize, value: value, copy: value, fs_exclude: true %>
+            <%= render "admin/review_fact", label: key.humanize, value: value, copy: value, ph_no_capture: true %>
           <% end %>
         <% end %>
       </div>
@@ -111,7 +111,7 @@
           <div class="field">
             <%= form.label :wise_recipient_id, "Wise recipient ID" %>
             <%= form.text_field :wise_recipient_id,
-                  class: "fs-exclude",
+                  class: "ph-no-capture",
                   placeholder: "https://wise.com/recipients/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
                   data: { controller: "strip-prefix", action: "paste->strip-prefix#paste", strip_prefix_prefix_value: "https://wise.com/recipients/" } %>
           </div>
@@ -137,7 +137,7 @@
           <div class="field">
             <%= form.label :reason, "Failure reason" %>
             <span class="block text-sm muted leading-snug">Markdown supported.</span>
-            <%= form.text_area :reason, rows: 3 %>
+            <%= form.text_area :reason, "data-behavior": "ctrl_enter_submit", rows: 3 %>
           </div>
 
           <div>

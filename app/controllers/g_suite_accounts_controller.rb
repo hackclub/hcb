@@ -73,7 +73,7 @@ class GSuiteAccountsController < ApplicationController
     if @g_suite_account.destroy
       # The account row is gone, so the activity hangs off the domain.
       @g_suite_account.g_suite.record_activity("account_deleted", owner: current_user, address: @g_suite_account.address)
-      flash[:success] = "Google Workspace account deleted successfully."
+      flash[:success] = "Google Workspace account deleted."
     else
       flash[:error] = "Error while trying to delete Google Workspace account. Please check Google Workspace dashboard for more information."
     end
@@ -102,7 +102,7 @@ class GSuiteAccountsController < ApplicationController
 
     if @g_suite_account.toggle_suspension!
       @g_suite_account.g_suite.record_activity(@g_suite_account.suspended? ? "account_suspended" : "account_unsuspended", owner: current_user, address: @g_suite_account.address)
-      flash[:success] = "#{@g_suite_account.address} has been successfully #{@g_suite_account.suspended? ? 'suspended' : 're-activated'}."
+      flash[:success] = "#{@g_suite_account.address} has been #{@g_suite_account.suspended? ? 'suspended' : 're-activated'}."
       redirect_to event_g_suite_overview_path(event_id: @event.slug)
     else
       flash[:error] = "Something went wrong while trying to #{@g_suite_account.suspended? ? 'suspended' : 're-activate'} #{@g_suite_account.address}."

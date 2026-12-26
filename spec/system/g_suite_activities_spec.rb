@@ -63,13 +63,13 @@ RSpec.describe "Google Workspace activities", type: :system do
       expect(page).to have_text("Google Workspace account created.")
 
       act_on_account("Suspend")
-      expect(page).to have_text("jane@hacktheseas.org has been successfully suspended.")
+      expect(page).to have_text("jane@hacktheseas.org has been suspended.")
 
       act_on_account("Re-activate")
-      expect(page).to have_text("jane@hacktheseas.org has been successfully re-activated.")
+      expect(page).to have_text("jane@hacktheseas.org has been re-activated.")
 
       act_on_account("Delete")
-      expect(page).to have_text("Google Workspace account deleted successfully.")
+      expect(page).to have_text("Google Workspace account deleted.")
 
       audit_log
       expect(page).to have_text("You created the Google Workspace account jane@hacktheseas.org")

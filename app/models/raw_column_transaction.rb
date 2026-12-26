@@ -17,7 +17,8 @@
 #
 # Indexes
 #
-#  index_raw_column_txs_on_report_and_index  (column_report_id,transaction_index)
+#  index_raw_column_transactions_on_account_number_id  (((column_transaction ->> 'account_number_id'::text)))
+#  index_raw_column_txs_on_report_and_index            (column_report_id,transaction_index)
 #
 class RawColumnTransaction < ApplicationRecord
   has_one :canonical_transaction, as: :transaction_source

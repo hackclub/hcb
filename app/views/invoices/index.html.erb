@@ -96,12 +96,12 @@
             <td>
               <%= format_date i.created_at %>
             </td>
-            <td>
+            <td class="ph-mask">
               <%= i.sponsor.name %>
             </td>
             <td style="text-align: right;">
               <%= render_money(i.item_amount) %>
-              <%= link_to "", ledger_item_path(i.ledger_item), class: "stretched-link", data: ledger_item_popover_data(i.ledger_item, title: "#{i.sponsor.name} invoiced for #{render_money(i.item_amount)}") if allowed_to?(:link_transactions?, @event) %>
+              <%= link_to "", ledger_item_path(i.ledger_item), class: "stretched-link ph-mask", data: ledger_item_popover_data(i.ledger_item, title: "#{i.sponsor.name} invoiced for #{render_money(i.item_amount)}") if allowed_to?(:link_transactions?, @event) %>
             </td>
           </tr>
         <% end %>

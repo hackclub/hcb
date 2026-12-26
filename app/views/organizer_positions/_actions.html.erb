@@ -13,9 +13,9 @@
 <% if allowed_to?(:view_allowances?, organizer_position) %>
   <%= pop_icon_to "payment", event_organizer_position_spending_controls_path(organizer_position_id: organizer_position), data: { turbo: false } %>
 <% end %>
-<% pending_removal = organizer_position.organizer_position_deletion_requests.under_review.exists? if pending_removal.nil? %>
+<% pending_removal = organizer_position.organizer_position_deletion_requests.not_closed.exists? if pending_removal.nil? %>
 <% if pending_removal %>
-  <% deletion_request = organizer_position.organizer_position_deletion_requests.under_review.last %>
+  <% deletion_request = organizer_position.organizer_position_deletion_requests.not_closed.last %>
   <% if allowed_to?(:show?, deletion_request) %>
     <%= pop_icon_to "clock", deletion_request, data: { turbo_frame: "_top" }, class: "admin-tools overflow-hidden" %>
   <% else %>

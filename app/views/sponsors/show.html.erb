@@ -3,7 +3,7 @@
 <%= render "events/nav", selected: :invoices %>
 
 <h1 class="heading">
-  <%= @sponsor.name %>
+  <span class="ph-mask"><%= @sponsor.name %></span>
   <% if allowed_to?(:edit?, @sponsor) %>
     <%= link_to edit_sponsor_path(@sponsor), class: "btn btn--icon bg-info" do %>
       <%= inline_icon "edit" %>
@@ -15,12 +15,12 @@
 <section class="details">
   <p>
     <strong>Contact email</strong>
-    <%= mail_to @sponsor.contact_email %>
+    <%= mail_to @sponsor.contact_email, class: "ph-no-capture" %>
   </p>
 
   <p>
     <strong>Address</strong>
-    <span>
+    <span class="ph-no-capture">
       <%= @sponsor.address_line1 %><br>
       <% if @sponsor.address_line2.present? %>
         <%= @sponsor.address_line2 %><br>
@@ -64,7 +64,7 @@
           <tr class="clickable">
             <td><span class="ml0 badge bg-<%= invoice.state %>"><%= invoice.state_text %></span></td>
             <td><%= format_date invoice.created_at %></td>
-            <td><%= invoice.item_description %></td>
+            <td class="ph-mask"><%= invoice.item_description %></td>
             <td style="text-align: right;">
               <%= render_money invoice.item_amount %>
               <%= link_to "", invoice_path(invoice), class: "stretched-link", "aria-label": "View invoice for #{render_money invoice.item_amount}" %>

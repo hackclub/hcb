@@ -1,7 +1,7 @@
 <%# locals: (item:) -%>
 
 <% if !allowed_to?(:show?, item) %>
-  <span title="<%= item.memo %>"><%= render "ledger/items/memo/memo_text", item: %></span>
+  <span class="ph-mask" title="<%= item.memo %>"><%= render "ledger/items/memo/memo_text", item: %></span>
 <% elsif allowed_to?(:rename?, item) %>
   <div class="flex gap-1" style="flex-grow: 1; min-height: 28px" data-controller="memo">
     <% link_data = ledger_item_popover_data(item).merge(
@@ -25,5 +25,5 @@
     <% end %>
   </div>
 <% else %>
-  <%= link_to item.memo, ledger_item_path(item), style: "color: inherit; min-width: 0;", data: ledger_item_popover_data(item) %>
+  <%= link_to item.memo, ledger_item_path(item), class: "ph-mask", style: "color: inherit; min-width: 0;", data: ledger_item_popover_data(item) %>
 <% end %>

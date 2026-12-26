@@ -7,6 +7,10 @@ Rails.application.routes.draw do
   # For details on the DSL available within this file, see https://guides.rubyonrails.org/routing.html
   get "up" => "rails/health#show", as: :rails_health_check
   post Rails.configuration.constants[:csp_violation_report_path], to: "csp_violation_reports#create"
+  match "#{Rails.configuration.constants[:posthog_proxy_path]}(/*path)",
+        to: PosthogProxyEndpoint.new,
+        via: [:get, :post, :head, :options],
+        format: false
   get "/my_ip", to: "admin#my_ip"
 
   # Model Context Protocol server: see McpService::Server and McpOauthController.
@@ -251,6 +255,8 @@ Rails.application.routes.draw do
       get "login_preference", to: "logins#choose_login_preference", as: :choose_login_preference
       post "complete" # for webauthn
       post "reauthenticate"
+      get "passkey_options"
+      post "passkey"
     end
     member do
       get "/", to: "logins#choose_login_preference", as: :choose_login_preference
@@ -761,6 +767,7 @@ Rails.application.routes.draw do
     controllers applications: "oauth_applications", tokens: "oauth_tokens"
   end
   use_doorkeeper_device_authorization_grant scope: "api/v4/oauth"
+  post "api/v4/oauth/applications/:id/regenerate_secret", to: "oauth_applications#regenerate_secret", as: :regenerate_secret_oauth_application
 
   namespace :api do
     namespace :v4 do
@@ -1073,7 +1080,6 @@ Rails.application.routes.draw do
     put "toggle_hidden"
     post "claim_point_of_contact"
     post "create_sub_organization"
-    post "toggle_fee_waiver_eligible"
 
     post "remove_header_image"
     post "remove_background_image"

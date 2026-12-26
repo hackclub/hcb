@@ -35,7 +35,7 @@ class OrganizerPositionInvitesController < ApplicationController
       if @invite.is_signee
         @invite.send_contract(cosigner_email: invite_params[:cosigner_email].presence, include_videos: invite_params[:include_videos])
       end
-      flash[:success] = "Invite successfully sent to #{user_email}"
+      flash[:success] = "Invite sent to #{user_email}"
       redirect_to event_team_path @invite.event
     else
       render :new, status: :unprocessable_content
@@ -110,7 +110,7 @@ class OrganizerPositionInvitesController < ApplicationController
 
     @invite.deliver
 
-    flash[:success] = "Invite successfully resent to #{@invite.user.email}"
+    flash[:success] = "Invite resent to #{@invite.user.email}"
     redirect_to event_team_path @invite.event
   end
 
@@ -119,7 +119,7 @@ class OrganizerPositionInvitesController < ApplicationController
 
     @invite.send_contract(cosigner_email: params[:cosigner_email].presence, include_videos: params[:include_videos])
 
-    flash[:success] = "Contract successfully sent"
+    flash[:success] = "Contract sent"
     redirect_to event_team_path @invite.event
   end
 

@@ -36,7 +36,7 @@
               <h2 class="heading dark:bg-dark leading-[1.5] p1 pl2 mt0 ml0 flex justify-between items-center">
                 <%= stripe_card.event.name %>
 
-                <%= link_to stripe_card, class: "regular h3 mention flex items-center", data: { turbo_frame: "_top" } do %>
+                <%= link_to stripe_card, class: "regular h3 mention flex items-center ph-mask", data: { turbo_frame: "_top" } do %>
                   <%= inline_icon "card", class: "mr1", size: 25 %>
                   <%= stripe_card.last_four %>
                 <% end %>

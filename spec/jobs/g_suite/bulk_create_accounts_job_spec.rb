@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe GSuite::BulkCreateAccountsJob do
-  let(:g_suite) { create(:g_suite, domain: "event.example.com", aasm_state: "verified") }
-  let(:current_user) { create(:user, :make_admin) }
+  let_it_be(:g_suite) { create(:g_suite, domain: "event.example.com", aasm_state: "verified") }
+  let_it_be(:current_user) { create(:user, :make_admin) }
   let(:remote_org_unit) { double("remoteOrgUnit", org_unit_id: "id:1234", org_unit_path: "/Events/E1 G1") }
 
   before do

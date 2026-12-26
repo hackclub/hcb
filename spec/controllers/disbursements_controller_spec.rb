@@ -32,7 +32,7 @@ RSpec.describe DisbursementsController do
         )
       end.to change(Disbursement, :count).by(1)
 
-      expect(flash[:success]).to eq("Transfer successfully requested.")
+      expect(flash[:success]).to eq("Transfer requested.")
       expect(response).to redirect_to(event_transfers_path(source_event))
 
       disbursement = Disbursement.last
@@ -167,7 +167,7 @@ RSpec.describe DisbursementsController do
         )
       end.to change(Disbursement, :count).by(1)
 
-      expect(flash[:success]).to eq("Transfer successfully requested.")
+      expect(flash[:success]).to eq("Transfer requested.")
       expect(response).to redirect_to(disbursements_admin_index_path)
 
       disbursement = Disbursement.last
@@ -182,9 +182,9 @@ RSpec.describe DisbursementsController do
 
   # Organizers pick a payment's category, but plain transfers stay categorized for them (#15894).
   describe "#create with a category from an organizer" do
-    let(:sender) { create(:user) }
-    let(:source_event) { create(:event, :with_positive_balance, organizers: [sender]) }
-    let(:destination_event) { create(:event, organizers: [sender]) }
+    let_it_be(:sender) { create(:user) }
+    let_it_be(:source_event) { create(:event, :with_positive_balance, organizers: [sender]) }
+    let_it_be(:destination_event) { create(:event, organizers: [sender]) }
 
     before { create_session(sender, verified: true) }
 
@@ -672,10 +672,10 @@ RSpec.describe DisbursementsController do
   end
 
   describe "repayments" do
-    let(:sender) { create(:user) }
-    let(:source_event) { create(:event, :with_positive_balance) }
-    let(:destination_event) { create(:event, is_public: false) }
-    let!(:expense) { create(:canonical_transaction, event: destination_event, amount_cents: -100_00, memo: "Pizza", category_slug: "food-fun") }
+    let_it_be(:sender) { create(:user) }
+    let_it_be(:source_event) { create(:event, :with_positive_balance) }
+    let_it_be(:destination_event) { create(:event, is_public: false) }
+    let_it_be(:expense) { create(:canonical_transaction, event: destination_event, amount_cents: -100_00, memo: "Pizza", category_slug: "food-fun") }
 
     before do
       create(:organizer_position, user: sender, event: source_event)
@@ -780,9 +780,9 @@ RSpec.describe DisbursementsController do
     end
 
     describe "of several transactions" do
-      let!(:snacks) { create(:canonical_transaction, event: destination_event, amount_cents: -10_00, memo: "Snacks", category_slug: "food-fun") }
-      let!(:venue) { create(:canonical_transaction, event: destination_event, amount_cents: -23_45, memo: "Hall", category_slug: "venue") }
-      let!(:uncategorized) { create(:canonical_transaction, event: destination_event, amount_cents: -5_00, memo: "Misc") }
+      let_it_be(:snacks) { create(:canonical_transaction, event: destination_event, amount_cents: -10_00, memo: "Snacks", category_slug: "food-fun") }
+      let_it_be(:venue) { create(:canonical_transaction, event: destination_event, amount_cents: -23_45, memo: "Hall", category_slug: "venue") }
+      let_it_be(:uncategorized) { create(:canonical_transaction, event: destination_event, amount_cents: -5_00, memo: "Misc") }
 
       def repay(amount: "138.45", **options)
         post(:create, params: {

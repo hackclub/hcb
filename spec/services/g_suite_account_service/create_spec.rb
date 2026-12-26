@@ -3,9 +3,9 @@
 require "rails_helper"
 
 RSpec.describe GSuiteAccountService::Create, type: :model do
-  let(:g_suite) { create(:g_suite, domain: "event.example.com") }
-  let(:current_user) { create(:user) }
-  let(:event) { create(:event) }
+  let_it_be(:g_suite) { create(:g_suite, domain: "event.example.com") }
+  let_it_be(:current_user) { create(:user) }
+  let_it_be(:event) { create(:event) }
 
   let(:backup_email) { "backup@mailinator.com" }
   let(:address) { "address" }

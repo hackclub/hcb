@@ -36,11 +36,18 @@
 <div class="flex flex-col gap-4 -mt-3">
   <% if allowed_to?(:view_quick_actions?, @event) %>
     <div class="flex max-w-full overflow-auto whitespace-nowrap scrollbar-hidden mt-3">
-      <%= link_to event_transfers_new_path(@event), class: "list-badge quick-action ml-0", data: { modal: "send_transfer" } do %>
-        <%= inline_icon "payment-transfer", size: 20 %>
-        Transfer money
+      <% if @event.payments_and_contractors_enabled? %>
+        <%= link_to new_event_payment_path(event_id: @event.slug), class: "list-badge quick-action ml-0" do %>
+          <%= inline_icon "payment-transfer", size: 20 %>
+          Send a payment
+        <% end %>
+      <% else %>
+        <%= link_to event_transfers_new_path(@event), class: "list-badge quick-action ml-0", data: { modal: "send_transfer" } do %>
+          <%= inline_icon "payment-transfer", size: 20 %>
+          Transfer money
+        <% end %>
+        <%= render "events/transfers/modal" %>
       <% end %>
-      <%= render "events/transfers/modal" %>
       <%= render "card_grants/create_modal" if @event.plan.card_grants_enabled? %>
 
       <%= link_to event_reimbursements_path(@event), class: "list-badge quick-action", data: { modal: "create_reimbursement" } do %>

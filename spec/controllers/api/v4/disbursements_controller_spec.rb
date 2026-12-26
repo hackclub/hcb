@@ -5,13 +5,16 @@ require "rails_helper"
 RSpec.describe Api::V4::DisbursementsController do
   render_views
 
-  let(:user) { create(:user) }
-  let(:source_event) { create(:event, :with_positive_balance) }
-  let(:destination_event) { create(:event) }
+  let_it_be(:user) { create(:user) }
+  let_it_be(:source_event) { create(:event, :with_positive_balance) }
+  let_it_be(:destination_event) { create(:event) }
 
-  before do
+  before_all do
     create(:organizer_position, user:, event: source_event)
     create(:organizer_position, user:, event: destination_event)
+  end
+
+  before do
     token = create(:api_token, user:)
     request.headers["Authorization"] = "Bearer #{token.plaintext_token}"
   end

@@ -517,7 +517,7 @@ RSpec.describe SudoModeHandler do
 
         submit_webauthn(user:, credential:)
         expect(response).to have_http_status(:unauthorized)
-        expect(flash[:error]).to eq("Failed to verify security key")
+        expect(flash[:error]).to eq("Failed to verify passkey or security key")
         expect(user_session.reload).not_to be_sudo_mode
       end
 

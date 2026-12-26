@@ -1,10 +1,12 @@
 # frozen_string_literal: true
 
 class LoginsController < ApplicationController
+  PASSKEY_CHALLENGE_LIMIT = 5
+
   skip_before_action :signed_in_user, except: [:reauthenticate]
   skip_verify_authorized
-  before_action :set_login, except: [:new, :create, :reauthenticate]
-  before_action :set_user, except: [:new, :create, :reauthenticate]
+  before_action :set_login, except: [:new, :create, :reauthenticate, :passkey_options, :passkey]
+  before_action :set_user, except: [:new, :create, :reauthenticate, :passkey_options, :passkey]
   invisible_captcha only: [:create, :complete], honeypot: :remember_me
 
   layout ->{ @login&.for_application? ? "apply" : "login" }
@@ -30,19 +32,14 @@ class LoginsController < ApplicationController
     referral_link = Referral::Link.find_by(slug: login_params[:referral_link_id]) if login_params[:referral_link_id].present?
     @login = Login.new(**login_params, referral_link:)
 
-    @user = User.create_with(creation_method: @login.for_application? ? :application_form : :login).find_or_create_by!(email: params[:email])
+    @user = User.create_with(creation_method: @login.for_application? ? :application_form : :login).find_or_create_by!(email: params[:email].to_s)
 
     if Rails.cache.increment("login:#{@user.id}", 1, expires_in: 1.hour).to_i > 10
       flash[:error] = "You're creating too many logins. Please try again later."
       return redirect_to auth_users_path
     end
 
-    # An anonymous visitor only has a session if they arrived via a referral
-    # link (see Referral::LinksController#show). No session means no clicks to
-    # attribute, so there is nothing to transfer.
-    current_session&.referral_attributions&.each do |attribution|
-      attribution.update!(user: @user)
-    end
+    transfer_referral_attributions(@user)
 
     @login.user = @user
     @login.save!
@@ -56,6 +53,67 @@ class LoginsController < ApplicationController
   rescue => e
     flash[:error] = e.message
     return redirect_to auth_users_path
+  end
+
+  def passkey_options
+    options = WebAuthn::Credential.options_for_get(user_verification: "preferred")
+
+    # #passkey only accepts a challenge it can find here. If the cache is down,
+    # say so now instead of after someone has used their passkey.
+    unless Rails.cache.write(passkey_challenge_cache_key(options.challenge), true, expires_in: Login::EXPIRATION)
+      return head :service_unavailable
+    end
+
+    challenges = passkey_challenges.last(PASSKEY_CHALLENGE_LIMIT - 1) << [options.challenge, Time.now.to_i]
+    cookies.encrypted[:passkey_challenges] = { value: challenges, expires: Login::EXPIRATION, httponly: true }
+
+    render json: options
+  end
+
+  def passkey
+    flash.clear
+
+    # Until a request answers a challenge we issued, it isn't an attempt on
+    # anyone's account: a stale tab, or something that never loaded our page.
+    # Counting those towards the per-IP ban would let them lock out a whole
+    # shared network.
+    credential, challenge = parse_passkey_credential
+    if credential.nil?
+      return redirect_to(passkey_retry_path, flash: { error: "We couldn't sign you in with that passkey. Please try again." })
+    end
+
+    challenges = passkey_challenges
+    issued_in_cookie = challenges.any? { |issued, _| issued == challenge }
+    if issued_in_cookie
+      cookies.encrypted[:passkey_challenges] = { value: challenges.reject { |issued, _| issued == challenge }, expires: Login::EXPIRATION, httponly: true }
+    end
+
+    unless issued_in_cookie && consume_passkey_challenge?(challenge)
+      return redirect_to(passkey_retry_path, flash: { error: "Your passkey sign-in expired. Please try again." })
+    end
+
+    stored_credential = WebauthnCredential.includes(:user).find_by(webauthn_id: credential.id) if credential.user_handle.present?
+    user = stored_credential&.user
+    if user.nil? || user.webauthn_id != credential.user_handle
+      record_failed_completion
+      return redirect_to(passkey_retry_path, flash: { error: "That passkey isn't linked to an HCB account. Try signing in with your email instead." })
+    end
+
+    @referral_link = Referral::Link.find_by(slug: login_params[:referral_link_id]) if login_params[:referral_link_id].present?
+    @login = user.logins.new(**login_params, referral_link: @referral_link)
+    set_user
+
+    service = ProcessLoginService.new(login: @login, ip_address: request.remote_ip, user_agent: request.user_agent)
+
+    unless service.process_webauthn(raw_credential: params[:credential], challenge:)
+      record_failed_completion
+      return redirect_to(passkey_retry_path, flash: { error: service.errors.full_messages.to_sentence })
+    end
+
+    transfer_referral_attributions(@user)
+    cookies.signed["browser_token_#{@login.hashid}"] = { value: @login.browser_token, expires: Login::EXPIRATION.from_now }
+
+    finish_login
   end
 
   # get page to choose preference
@@ -174,7 +232,18 @@ class LoginsController < ApplicationController
       end
     end
 
+    finish_login
+  end
 
+  def reauthenticate
+    return unless enforce_sudo_mode
+
+    redirect_to(url_from(params[:return_to]) || root_path)
+  end
+
+  private
+
+  def finish_login
     # Only create a user session if authentication factors are met AND this login
     # has not created a user session before
     @login.with_lock do
@@ -226,14 +295,6 @@ class LoginsController < ApplicationController
     redirect_to(auth_users_path, flash: { error: e.message })
   end
 
-  def reauthenticate
-    return unless enforce_sudo_mode
-
-    redirect_to(url_from(params[:return_to]) || root_path)
-  end
-
-  private
-
   def continue_login(preference: login_preference)
     if @login.sms_available? && preference == :sms
       redirect_to sms_login_path(@login), status: :temporary_redirect
@@ -249,7 +310,52 @@ class LoginsController < ApplicationController
   end
 
   def login_params
-    params.require(:login).permit(:return_to, :purpose, :referral_link_id)
+    params.permit(login: [:return_to, :purpose, :referral_link_id])[:login] || {}
+  end
+
+  def parse_passkey_credential
+    credential = WebAuthn::Credential.from_get(JSON.parse(params[:credential].to_s))
+    # #passkey looks the key up by this; a hash or array would change the query's meaning
+    return unless credential.id.is_a?(String)
+
+    [credential, WebAuthn.standard_encoder.encode(credential.response.client_data.challenge)]
+  rescue # the gem raises NoMethodError and TypeError, not WebAuthn::Error, on a malformed credential
+    nil
+  end
+
+  # Back to the sign-in page the passkey was used on: the same destination,
+  # purpose (the application form's sign-in looks different) and referral.
+  def passkey_retry_path
+    auth_users_path({ return_to: login_params[:return_to], purpose: login_params[:purpose], referral: login_params[:referral_link_id] }.compact_blank)
+  end
+
+  def passkey_challenges
+    Array(cookies.encrypted[:passkey_challenges]).select { |_, issued_at| issued_at.to_i > Login::EXPIRATION.ago.to_i }
+  end
+
+  def passkey_challenge_cache_key(challenge)
+    "passkey_challenge:#{Digest::SHA256.hexdigest(challenge)}"
+  end
+
+  def consume_passkey_challenge?(challenge)
+    # Development (without `rails dev:cache`) and test default to NullStore,
+    # which discards writes so `delete` always returns false. Everywhere a real
+    # cache store is configured (Redis in production/staging, or MemoryStore in
+    # specs), require an atomic server-side delete so replaying the original
+    # cookie header or sending concurrent POSTs cannot reuse a challenge, and
+    # cache eviction or unavailability fails closed.
+    return true if Rails.cache.is_a?(ActiveSupport::Cache::NullStore)
+
+    Rails.cache.delete(passkey_challenge_cache_key(challenge)) == true
+  end
+
+  # An anonymous visitor only has a session if they arrived via a referral
+  # link (see Referral::LinksController#show). No session means no clicks to
+  # attribute, so there is nothing to transfer.
+  def transfer_referral_attributions(user)
+    current_session&.referral_attributions&.each do |attribution|
+      attribution.update!(user:)
+    end
   end
 
   def login_preference
@@ -262,8 +368,10 @@ class LoginsController < ApplicationController
 
   def set_login
     begin
-      if params[:id]
-        @login = Login.incomplete.active.initial.find_by_hashid!(params[:id])
+      # Only from the path: the throttles in config/initializers/rack_attack.rb can't
+      # see an id sent to /logins/complete as a param.
+      if (hashid = request.path_parameters[:id])
+        @login = Login.incomplete.active.initial.find_by_hashid!(hashid)
         @referral_link = @login.referral_link
         @referral_program = @referral_link&.program
         unless valid_browser_token?
@@ -271,9 +379,9 @@ class LoginsController < ApplicationController
           flash[:error] = "This doesn't seem to be the browser who began this login; please ensure cookies are enabled."
           redirect_to auth_users_path
         end
-      elsif session[:auth_email]
-        @login_user = User.find_by_email(session[:auth_email])
-        if @login_user && Rails.cache.increment("login:#{@login_user.id}", 1, expires_in: 1.hour).to_i > 10
+      # The email may not have an account: UsersController#webauthn_options saves it before checking.
+      elsif session[:auth_email] && (@login_user = User.find_by_email(session[:auth_email]))
+        if Rails.cache.increment("login:#{@login_user.id}", 1, expires_in: 1.hour).to_i > 10
           flash[:error] = "You're creating too many logins. Please try again later."
           return redirect_to auth_users_path
         end
@@ -305,7 +413,8 @@ class LoginsController < ApplicationController
     }
   end
 
-  # Counts towards the per-IP ban in config/initializers/rack_attack.rb.
+  # Counts a failed #complete or #passkey towards the per-IP ban in
+  # config/initializers/rack_attack.rb.
   def record_failed_completion
     Rack::Attack::Fail2Ban.filter(Rack::Attack.login_complete_fail2ban_key(request.remote_ip), Rack::Attack::LOGIN_COMPLETE_FAIL2BAN) { true }
   end

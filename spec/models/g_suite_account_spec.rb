@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe GSuiteAccount, type: :model do
-  let(:g_suite) { create(:g_suite, domain: "example.com") }
-  let(:g_suite_account) { create(:g_suite_account, g_suite:) }
+  let_it_be(:g_suite) { create(:g_suite, domain: "example.com") }
+  let_it_be(:g_suite_account) { create(:g_suite_account, g_suite:) }
 
   describe "#accepted?" do
     it "is true once the account has been accepted" do
