@@ -24,7 +24,7 @@
   <h3 class="mt-3 mb-1 text-base">Claude Code</h3>
   <p class="mt-0">Run this in a terminal. It adds the server and opens your browser to sign in.</p>
   <div class="flex gap-2" data-controller="clipboard" data-clipboard-text-value="<%= admin_mcp_claude_code_command %>">
-    <input type="text" value="<%= admin_mcp_claude_code_command %>" readonly class="select-all font-mono text-sm" aria-label="Claude Code command">
+    <input type="text" value="<%= admin_mcp_claude_code_command %>" readonly class="select-all font-mono text-sm" style="max-width: none" aria-label="Claude Code command">
     <button type="button" class="pointer pop tooltipped tooltipped--n" aria-label="Copy command" data-action="clipboard#copy:prevent"><%= inline_icon "copy", size: 28 %></button>
   </div>
 
