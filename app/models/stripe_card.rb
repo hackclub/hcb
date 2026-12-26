@@ -69,7 +69,7 @@ class StripeCard < ApplicationRecord
   # Activities are logged by hand from `freeze!`, `defrost!`, `cancel!` and
   # StripeCardService::Create. Cards are saved on every Stripe sync, so
   # `tracked` callbacks would flood the feed.
-  include PublicActivity::Model
+  include RecordsActivity
 
   validate :within_card_limit, on: :create
   validates :subledger, uniqueness: true, allow_nil: true
@@ -260,9 +260,9 @@ class StripeCard < ApplicationRecord
     @stripe_obj = nil # sync the status we just set, not a copy fetched earlier
     sync_from_stripe!
     save!
-    card_grant.cancel!(canceled_by || User.system_user) if card_grant&.active?
-    # A grant's card logs nothing: returning the grant's funds already shows
-    # in the feed as a disbursement, the same reason issuing one logs nothing.
+    # A grant card's cancellation is logged by the grant as
+    # `card_grant.cancelled` instead, so one cancel shows once in the feed.
+    card_grant.cancel!(canceled_by || User.system_user, log_activity:) if card_grant&.active?
     record_activity("cancelled", owner: canceled_by) if log_activity && card_grant.nil? && !was_canceled && canceled?
   end
 
@@ -433,15 +433,9 @@ class StripeCard < ApplicationRecord
   end
 
   # `owner` defaults to HCB. It's looked up only when tracking is on, so
-  # callers that never log don't need the system user to exist. This runs
-  # after the card has changed on Stripe and here, so a failure is reported
-  # rather than raised; otherwise the caller would say the change failed.
+  # callers that never log don't need the system user to exist.
   def record_activity(action, owner:)
-    return unless public_activity_enabled?
-
-    Rails.error.handle do
-      create_activity(key: "stripe_card.#{action}", owner: owner || User.system_user, recipient: user, event_id:)
-    end
+    super(action, owner: owner || (User.system_user if public_activity_enabled?))
   end
 
   private

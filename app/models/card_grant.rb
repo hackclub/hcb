@@ -60,6 +60,11 @@ class CardGrant < ApplicationRecord
   include HasPaperTrailHelpers
   include HasKeywordLock
 
+  # Cancellations, expirations and conversions are logged by hand from
+  # `cancel!` and `convert_to_reimbursement_report!`. Creation, top-ups and
+  # withdrawals already show up through their disbursements.
+  include RecordsActivity
+
   belongs_to :event
   has_one :ledger, -> { where(primary: true) }, inverse_of: :card_grant
   after_create :create_ledger
@@ -304,7 +309,9 @@ class CardGrant < ApplicationRecord
     disbursement.outgoing_disbursement.local_hcb_code.update_custom_memo!(custom_memo)
   end
 
-  def cancel!(canceled_by = User.system_user, expired: false)
+  # Logs `card_grant.cancelled`, or `card_grant.expired` with no owner. The
+  # card's own `stripe_card.cancelled` is skipped so one cancel logs once.
+  def cancel!(canceled_by = User.system_user, expired: false, log_activity: true)
     raise ArgumentError, "Grant is already #{status}" unless active?
 
     zero!(custom_memo: "Returning #{expired ? "expired" : "canceled"} grant to #{user.name}", requested_by: canceled_by) if balance > 0
@@ -312,7 +319,11 @@ class CardGrant < ApplicationRecord
     update!(status: :canceled) unless expired
     update!(status: :expired) if expired
 
-    stripe_card&.cancel!(canceled_by:)
+    stripe_card&.cancel!(canceled_by:, log_activity: false)
+
+    if log_activity
+      expired ? record_activity("expired", owner: nil) : record_activity("cancelled", owner: canceled_by)
+    end
   end
 
   def create_stripe_card(ip_address)
@@ -389,21 +400,26 @@ class CardGrant < ApplicationRecord
     versions.where_object_changes_to(...).last&.created_at
   end
 
-  def convert_to_reimbursement_report!
+  def convert_to_reimbursement_report!(converted_by: User.system_user)
     raise ArgumentError, "card grant should have a non-zero balance" if balance.zero?
     raise ArgumentError, "card grant should have a positive balance" unless balance.positive?
 
     maximum_amount_cents = balance.cents
 
-    cancel!
+    # Logged as a conversion below rather than as a cancellation.
+    cancel!(converted_by, log_activity: false)
 
-    event.reimbursement_reports.create!(
+    report = event.reimbursement_reports.create!(
       user:,
       report_name: "Reimbursement for #{purpose.presence || "previously issued card grant"}",
       maximum_amount_cents:,
       inviter: sent_by,
       card_grant: self
     )
+
+    record_activity("converted_to_reimbursement", owner: converted_by)
+
+    report
   end
 
   private
