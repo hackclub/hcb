@@ -299,4 +299,208 @@ describe AchTransfersController do
       end
     end
   end
+
+  describe "edit" do
+    render_views
+
+    it "renders the edit form for admins" do
+      event = create(:event)
+      create(:canonical_pending_transaction, amount_cents: 1000, event:, fronted: true)
+      ach_transfer = create(:ach_transfer, event:)
+      create_session(create(:user, :make_admin), verified: true)
+
+      get :edit, params: { id: ach_transfer.id }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Update ACH transfer")
+    end
+
+    it "does not render the edit form for non-admins" do
+      event = create(:event)
+      create(:canonical_pending_transaction, amount_cents: 1000, event:, fronted: true)
+      ach_transfer = create(:ach_transfer, event:)
+      create_session(create(:user, :make_auditor), verified: true)
+
+      get :edit, params: { id: ach_transfer.id }
+
+      expect(response).to have_http_status(:redirect)
+      expect(flash[:error]).to eq("You are not authorized to perform this action.")
+    end
+
+    it "does not render the edit form for a transfer that is no longer pending" do
+      event = create(:event)
+      create(:canonical_pending_transaction, amount_cents: 1000, event:, fronted: true)
+      ach_transfer = create(:ach_transfer, event:)
+      ach_transfer.mark_in_transit!
+      create_session(create(:user, :make_admin), verified: true)
+
+      get :edit, params: { id: ach_transfer.id }
+
+      expect(response).to have_http_status(:redirect)
+      expect(flash[:error]).to eq("You are not authorized to perform this action.")
+    end
+  end
+
+  describe "update" do
+    render_views
+
+    let(:event) { create(:event) }
+    let(:ach_transfer) do
+      create(:canonical_pending_transaction, amount_cents: 1000, event:, fronted: true)
+      create(:ach_transfer, event:)
+    end
+    let(:params) { { id: ach_transfer.id, ach_transfer: { recipient_name: "New Name", account_number: "5555555555", amount_money: "1.00" } } }
+
+    it "lets admins edit a pending transfer's details but not its amount" do
+      create_session(create(:user, :make_admin), verified: true)
+
+      expect { patch :update, params: params }.not_to(change { ach_transfer.reload.amount })
+
+      expect(response).to redirect_to(ach_start_approval_admin_path(ach_transfer))
+      expect(ach_transfer.recipient_name).to eq("New Name")
+      expect(ach_transfer.account_number).to eq("5555555555")
+    end
+
+    it "syncs the edited details to the saved payment recipient" do
+      create_session(create(:user, :make_admin), verified: true)
+      expect(ach_transfer.payment_recipient).to be_present
+
+      patch :update, params: params
+
+      recipient = ach_transfer.reload.payment_recipient
+      expect(recipient.name).to eq("New Name")
+      expect(recipient.account_number).to eq("5555555555")
+    end
+
+    it "refreshes the pending transaction's and the ledger item's memo when the recipient is renamed" do
+      create_session(create(:user, :make_admin), verified: true)
+
+      patch :update, params: params
+
+      expect(ach_transfer.reload.canonical_pending_transaction.memo).to eq("ACH to New Name")
+      expect(ach_transfer.ledger_item.memo).to eq("ACH to New Name")
+    end
+
+    it "shows the edit in the activity feed" do
+      admin = create(:user, :make_admin)
+      create_session(admin, verified: true)
+
+      PublicActivity.with_tracking { patch :update, params: params }
+
+      activity = PublicActivity::Activity.find_by!(trackable: ach_transfer, key: "ach_transfer.update")
+      expect(activity.owner).to eq(admin)
+      expect(activity.event_id).to eq(event.id)
+    end
+
+    it "leaves the activity feed alone when nothing was edited" do
+      create_session(create(:user, :make_admin), verified: true)
+
+      PublicActivity.with_tracking do
+        patch :update, params: { id: ach_transfer.id, ach_transfer: { recipient_name: ach_transfer.recipient_name } }
+      end
+
+      expect(response).to redirect_to(ach_start_approval_admin_path(ach_transfer))
+      expect(PublicActivity::Activity.where(trackable: ach_transfer, key: "ach_transfer.update")).to be_empty
+    end
+
+    it "requires sudo mode" do
+      admin = create(:user, :make_admin)
+      Flipper.enable(:sudo_mode_2015_07_21, admin)
+      ach_transfer
+      create_session(admin, verified: true)
+      travel(3.hours)
+
+      patch :update, params: params
+
+      expect(response).to have_http_status(:unauthorized)
+      expect(ach_transfer.reload.recipient_name).not_to eq("New Name")
+    end
+
+    it "does not let the bank details be blanked" do
+      create_session(create(:user, :make_admin), verified: true)
+      recipient = ach_transfer.payment_recipient
+
+      expect {
+        patch :update, params: { id: ach_transfer.id, ach_transfer: { routing_number: "", account_number: "", bank_name: "", recipient_name: "" } }
+      }.not_to(change { [ach_transfer.reload.routing_number, ach_transfer.account_number, ach_transfer.bank_name, ach_transfer.recipient_name] })
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include("Routing number can&#39;t be blank", "Account number can&#39;t be blank", "Bank name can&#39;t be blank", "Recipient name can&#39;t be blank")
+      recipient.reload
+      expect(recipient.routing_number).to eq(ach_transfer.routing_number)
+      expect(recipient.account_number).to eq(ach_transfer.account_number)
+      expect(recipient.bank_name).to eq(ach_transfer.bank_name)
+    end
+
+    it "re-renders the form, saving nothing, when the saved recipient can't take the edit" do
+      create_session(create(:user, :make_admin), verified: true)
+      # The transfer only requires an email on create. Its saved recipient always does.
+      ach_transfer.update_column(:recipient_email, nil)
+
+      patch :update, params: params
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include("update the saved recipient")
+      expect(ach_transfer.reload.recipient_name).not_to eq("New Name")
+      expect(ach_transfer.canonical_pending_transaction.memo).not_to eq("ACH to New Name")
+      expect(ach_transfer.payment_recipient.name).not_to eq("New Name")
+    end
+
+    it "does not let an edit land on a transfer that was sent while it was being made" do
+      create_session(create(:user, :make_admin), verified: true)
+      # Runs between the first authorization and taking the lock, as an approval could.
+      allow(controller).to receive(:enforce_sudo_mode) do
+        AchTransfer.find(ach_transfer.id).mark_in_transit!
+        true
+      end
+
+      patch :update, params: params
+
+      expect(flash[:error]).to eq("You are not authorized to perform this action.")
+      expect(ach_transfer.reload).to be_in_transit
+      expect(ach_transfer.recipient_name).not_to eq("New Name")
+      expect(ach_transfer.payment_recipient.name).not_to eq("New Name")
+    end
+
+    it "re-renders the form when the update is invalid" do
+      create_session(create(:user, :make_admin), verified: true)
+
+      patch :update, params: { id: ach_transfer.id, ach_transfer: { routing_number: "123" } }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include("Update ACH transfer")
+      expect(response.body).to include("must be 9 digits")
+      expect(ach_transfer.reload.routing_number).not_to eq("123")
+    end
+
+    it "does not let non-admins edit" do
+      create_session(create(:user, :make_auditor), verified: true)
+
+      patch :update, params: params
+
+      expect(response).to have_http_status(:redirect)
+      expect(flash[:error]).to eq("You are not authorized to perform this action.")
+      expect(ach_transfer.reload.recipient_name).not_to eq("New Name")
+    end
+
+    it "does not let admins edit a transfer that has already been sent" do
+      ach_transfer.mark_in_transit!
+      create_session(create(:user, :make_admin), verified: true)
+
+      patch :update, params: params
+
+      expect(flash[:error]).to eq("You are not authorized to perform this action.")
+      expect(ach_transfer.reload.recipient_name).not_to eq("New Name")
+    end
+
+    it "does not let admins edit a scheduled transfer" do
+      ach_transfer.mark_scheduled!
+      create_session(create(:user, :make_admin), verified: true)
+
+      patch :update, params: params
+
+      expect(flash[:error]).to eq("You are not authorized to perform this action.")
+      expect(ach_transfer.reload.recipient_name).not_to eq("New Name")
+    end
+  end
 end
