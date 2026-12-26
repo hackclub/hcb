@@ -37,15 +37,16 @@ RSpec.describe "POST /taxbandits/webhook", type: :request do
     expect(synced).to eq([form])
   end
 
-  it "still finds a form that holds its SubmissionId" do
+  it "matches on PayeeRef only, not SubmissionId" do
     submission_id = SecureRandom.uuid
-    form = create(:tax_form, :sent, legal_entity:, external_id: submission_id)
+    create(:tax_form, :sent, legal_entity:, external_id: submission_id)
     synced = []
     allow_any_instance_of(Tax::Form).to receive(:sync_with_taxbandits) { |f| synced << f }
 
     post_webhook(payee_ref: "tfm_unknown", submission_id:)
 
-    expect(synced).to eq([form])
+    expect(response).to have_http_status(:ok)
+    expect(synced).to be_empty
   end
 
   it "ignores a certificate HCB doesn't have" do
