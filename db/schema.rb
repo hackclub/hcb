@@ -2112,6 +2112,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_031500) do
     t.datetime "created_at", null: false
     t.datetime "deleted_at"
     t.datetime "failed_at"
+    t.integer "fee_cents"
     t.bigint "payment_id", null: false
     t.bigint "payout_id"
     t.bigint "payout_method_id", null: false
