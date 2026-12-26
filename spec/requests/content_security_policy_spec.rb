@@ -105,6 +105,51 @@ RSpec.describe "Content Security Policy", type: :request do
     end
   end
 
+  describe "the OAuth consent page, whose buttons end in a redirect to the app" do
+    let_it_be(:user) { create(:user) }
+
+    before do
+      session = create(:user_session, user:, expiration_at: 1.hour.from_now)
+      allow_any_instance_of(SessionsHelper).to receive(:find_current_session).and_return(session)
+    end
+
+    def consent_for(callback, asked: callback)
+      app = Doorkeeper::Application.create!(name: "Test App", redirect_uri: callback, scopes: "read", owner: user)
+      get "/api/v4/oauth/authorize", params: { client_id: app.uid, redirect_uri: asked, response_type: "code", scope: "read" }
+    end
+
+    it "lets the form reach a web app's callback, and only that site" do
+      consent_for("https://app.example.com/oauth/callback?from=hcb")
+
+      expect(response.body).to include("to your HCB account?")
+      expect(sources_for("form-action")).to contain_exactly("'self'", "https://app.example.com")
+    end
+
+    it "lets the form reach an app's own scheme" do
+      consent_for("cursor://anysphere.cursor-mcp/oauth/callback")
+
+      expect(sources_for("form-action")).to contain_exactly("'self'", "cursor:")
+    end
+
+    it "lets the form reach an app on this computer, on the port it asked for" do
+      consent_for("http://127.0.0.1:53124/callback")
+
+      expect(sources_for("form-action")).to contain_exactly("'self'", "http://127.0.0.1:53124")
+    end
+
+    it "adds nothing for a callback the app never registered" do
+      consent_for("https://app.example.com/callback", asked: "https://evil.example/callback")
+
+      expect(sources_for("form-action")).to eq(["'self'"])
+    end
+
+    it "leaves every other page at 'self'" do
+      get root_path
+
+      expect(sources_for("form-action")).to eq(["'self'"])
+    end
+  end
+
   it "keeps X-Frame-Options and frame-ancestors 'self' everywhere else" do
     get root_path
 

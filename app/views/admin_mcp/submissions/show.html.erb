@@ -1,0 +1,152 @@
+<% title "Agent request ##{@submission.id}" %>
+<% page_md %>
+<% waiting = @submission.waiting? %>
+<% can_approve = waiting && allowed_to?(:approve?, @submission) %>
+<% steps = @presenter.steps %>
+<% risky = steps.select(&:risky) %>
+
+<%= link_to "All requests", admin_mcp_submissions_path, class: "muted" %>
+
+<h1 class="mt-2 mb-1"><%= waiting ? "Approve this?" : @presenter.headline %></h1>
+<p class="mt-0">
+  <strong><%= @submission.connection.name %></strong>, an AI agent working for <%= user_mention @submission.user %>,
+  asked for <%= pluralize(steps.size, "action") %> <%= relative_timestamp @submission.created_at %>.
+  <% if waiting && @submission.created_at < 1.day.ago %>
+    <strong>That's a while ago, so check it's still wanted.</strong>
+  <% end %>
+</p>
+
+<% unless waiting %>
+  <div class="card mb-4">
+    <strong>
+      <% if @submission.finished? && steps.all? { |step| step.action.done? } %>
+        Done
+      <% elsif @submission.finished? %>
+        <%= steps.count { |step| step.action.done? } %> of <%= pluralize(steps.size, "action") %> done
+      <% elsif @submission.running? %>
+        Running. If this doesn't change in a minute, HCB lost track of it, so check each action below.
+      <% else %>
+        <%= @submission.status.humanize %>
+      <% end %>
+    </strong>
+    <% if @submission.decided_by %>
+      <div><%= @submission.rejected? ? "Rejected" : "Approved" %> by <%= user_mention @submission.decided_by %> <%= relative_timestamp @submission.decided_at %></div>
+    <% elsif @submission.finished? %>
+      <div>It didn't need approval: it stayed inside HCB and can be undone.</div>
+    <% end %>
+    <% if @submission.decision_note.present? %><div>“<%= @submission.decision_note %>”</div><% end %>
+  </div>
+<% end %>
+
+<%= form_with url: approve_admin_mcp_submission_path(@submission), data: { turbo: false } do |form| %>
+  <%= form.hidden_field :digest, value: @presenter.digest %>
+
+  <% previous_group = nil %>
+  <% steps.each do |step| %>
+    <% action = step.action %>
+    <% if action.atomic_group && action.atomic_group != previous_group %>
+      <p class="mb-2"><strong>The next <%= steps.count { |other| other.action.atomic_group == action.atomic_group } %> happen together or not at all.</strong></p>
+    <% end %>
+    <% previous_group = action.atomic_group %>
+
+    <section class="card mb-3" style="<%= "border: 2px solid #ff8c38" if step.risky && waiting %>" aria-label="Action <%= action.position %>">
+      <div class="flex justify-between gap-3">
+        <h2 class="mt-0 mb-1 text-xl"><%= "#{action.position}. " if steps.many? %><%= step.sentence %></h2>
+        <% unless waiting %><span class="badge <%= { "done" => "bg-success", "failed" => "bg-error" }.fetch(action.status, "bg-muted") %> h-fit"><%= action.undone_at ? "Undone" : action.status.humanize %></span><% end %>
+      </div>
+
+      <% if action.depends_on.any? %>
+        <p class="my-1">Only happens if <%= action.depends_on.map { |position| "action #{position}" }.to_sentence %> works.</p>
+      <% end %>
+
+      <% if action.error %><p class="my-1"><strong>It didn't work:</strong> <%= action.error %></p><% end %>
+      <% if step.problem %><p class="my-1"><strong>This would fail right now:</strong> <%= step.problem %></p><% end %>
+
+      <% if step.changed.any? %>
+        <div class="my-2">
+          <strong>Changed since the agent asked</strong>
+          <ul class="my-0">
+            <% step.changed.each do |change| %>
+              <li><%= change[:name].humanize %>: was <%= change[:before].inspect %>, now <%= change[:now].inspect %></li>
+            <% end %>
+          </ul>
+        </div>
+      <% end %>
+
+      <% if step.risks.any? %>
+        <ul class="my-2 list-none p-0">
+          <% step.risks.each do |risk| %><li>⚠️ <%= risk %></li><% end %>
+        </ul>
+      <% end %>
+
+      <dl class="grid gap-x-4 gap-y-1 my-2" style="grid-template-columns: minmax(7rem, max-content) 1fr">
+        <% step.facts.each do |fact| %>
+          <dt class="muted"><%= fact[:label] %></dt>
+          <dd class="m-0 break-words" style="overflow-wrap: anywhere">
+            <% if fact[:url] %><%= link_to fact[:value], fact[:url], target: "_blank", rel: "noopener" %><% else %><%= fact[:value] %><% end %>
+            <% if fact[:from_agent] %><small class="muted">(chosen by the agent)</small><% end %>
+            <% if fact[:detail] %><div class="muted text-sm"><%= fact[:detail] %></div><% end %>
+          </dd>
+        <% end %>
+      </dl>
+
+      <% if step.touched.any? %>
+        <div class="my-2">
+          <strong>Agents changed these records recently</strong>
+          <ul class="my-0">
+            <% step.touched.each do |earlier| %>
+              <li><%= link_to earlier.handler.sentence, admin_mcp_submission_path(earlier.submission), target: "_blank", rel: "noopener" %>, <%= earlier.submission.connection.name %>, <%= relative_timestamp earlier.ran_at %></li>
+            <% end %>
+          </ul>
+        </div>
+      <% end %>
+
+      <% if action.result["url"] %><p class="my-1"><%= link_to "Open it", action.result["url"] %></p><% end %>
+
+      <% if step.risky && can_approve %>
+        <label class="flex items-center gap-2 mt-2">
+          <%= check_box_tag "confirmed[]", action.id, false, id: "confirm_#{action.id}", required: true %>
+          I've checked this one: <%= step.sentence %>
+        </label>
+      <% end %>
+
+      <% if action.undoable? && allowed_to?(:undo?, action) %>
+        <button type="submit" class="btn btn-small bg-muted" formaction="<%= undo_admin_mcp_action_path(action) %>" formnovalidate>Undo</button>
+      <% end %>
+    </section>
+  <% end %>
+
+  <section class="card mb-4" style="border-style: dashed" aria-label="The agent's reason">
+    <h2 class="mt-0 mb-1 text-base">Why, in the agent's words</h2>
+    <div class="whitespace-pre-line break-words"><%= @submission.reason %></div>
+    <small class="muted">HCB hasn't checked this. Everything above it comes from HCB's own records, except what's marked as chosen by the agent.</small>
+  </section>
+
+  <% if can_approve %>
+    <% if steps.any?(&:problem) %>
+      <p>Some of this would fail right now. If you approve, the rest still goes ahead.</p>
+    <% end %>
+    <%= form.submit steps.one? ? "Approve" : "Approve all #{steps.size}", class: "btn bg-success" %>
+    <p class="muted mt-1">
+      Approving runs exactly what's above, in order. If one fails, only the ones that depend on it are skipped, and this page says so. To change something, reject it and say what.
+      <% if risky.any? %>Tick every outlined action first, or nothing runs. They're the ones with money over $10,000 or two or more warnings, unfreezing, new managers or hidden details. Rejecting doesn't need one.<% end %>
+    </p>
+  <% elsif waiting %>
+    <p>You can't approve this: you'd need to be able to do all of it yourself.</p>
+  <% end %>
+<% end %>
+
+<% if waiting && allowed_to?(:reject?, @submission) %>
+  <%= form_with url: reject_admin_mcp_submission_path(@submission), class: "mt-4" do |form| %>
+    <div class="field">
+      <%= form.label :note, "Reject it, and tell the agent why (optional)" %>
+      <%= form.text_area :note, rows: 2, maxlength: 2000 %>
+    </div>
+    <%= form.submit "Reject", class: "btn bg-error" %>
+  <% end %>
+<% end %>
+
+<details class="mt-6">
+  <summary class="muted">What the agent sent</summary>
+  <pre class="whitespace-pre-wrap break-words"><%= @submission.sql %></pre>
+</details>

@@ -75,6 +75,10 @@ class ApiToken < ApplicationRecord
   # Tokens for the MCP server (/mcp). They only work there, not on the v4 API.
   def mcp? = scopes.include?(McpController::SCOPE)
 
+  # Tokens for the admin MCP server (/admin/mcp). They only work there. The
+  # scope alone isn't enough: another application could ask for it.
+  def admin_mcp? = scopes.include?(AdminMcp::SCOPE) && AdminMcp::OauthApplication.ours?(application)
+
   def geocode_result
     return nil unless ip_address.present?
     return @geocode_result if defined?(@geocode_result)

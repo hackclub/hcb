@@ -1,0 +1,20 @@
+<% title "Agent requests" %>
+<% page_md %>
+
+<h1>Agent requests</h1>
+<p class="muted">What AI agents asked HCB to do for someone on staff. Nothing here happens until a person approves it. <%= link_to "See your agents", admin_mcp_connections_path %>.</p>
+
+<h2>Waiting for a person</h2>
+<% if @waiting.empty? %>
+  <p>Nothing is waiting.</p>
+<% end %>
+<% @waiting.each do |submission| %>
+  <%= render "admin_mcp/submissions/summary", submission: %>
+<% end %>
+
+<% if @recent.any? %>
+  <h2 class="mt-8">Decided or done, from your agents</h2>
+  <% @recent.each do |submission| %>
+    <%= render "admin_mcp/submissions/summary", submission: %>
+  <% end %>
+<% end %>

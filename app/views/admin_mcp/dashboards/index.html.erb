@@ -1,0 +1,20 @@
+<% title "Your dashboards" %>
+<% page_md %>
+
+<%= link_to "Your agents", admin_mcp_connections_path, class: "muted" %>
+<h1 class="mt-2">Your dashboards</h1>
+<p>Ask one of your agents for a dashboard, like “make me a dashboard of money raised this year”. It shows up here, and HCB keeps its numbers up to date.</p>
+
+<% if @dashboards.empty? %>
+  <p>You don't have any yet.</p>
+<% end %>
+<% @dashboards.each do |dashboard| %>
+  <div class="card mb-3 flex justify-between items-center gap-3">
+    <div class="ph-mask">
+      <%= link_to dashboard.name, admin_mcp_dashboard_path(dashboard), class: "bold" %>
+      <div class="muted text-sm">
+        <%= pluralize dashboard.panels.size, "panel" %> &middot; made by <%= dashboard.connection.name %> <%= relative_timestamp dashboard.created_at %>
+      </div>
+    </div>
+  </div>
+<% end %>
