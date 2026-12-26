@@ -70,7 +70,7 @@ RSpec.describe Tax1099ImportService do
       result = run
 
       expect(result.form).to have_attributes(
-        source: "tax1099", external_service: "taxbandits", external_id: result.form.public_id,
+        source: "tax1099", external_service: "taxbandits", external_id: result.form.generate_taxbandits_payee_ref,
         form_type: "W9", entity_type: "person", aasm_state: "completed"
       )
       expect(result.form.completed_at.to_date).to eq(Date.new(2025, 3, 7))
@@ -88,7 +88,7 @@ RSpec.describe Tax1099ImportService do
   it "has already put the form on its legal entity by the time TaxBandits is contacted" do
     legal_entity_at_submission = :not_called
     allow(TaxbanditsService).to receive(:create_from_data) do |payload|
-      legal_entity_at_submission = Tax::Form.find_by_public_id(payload["PayeeRef"]).legal_entity
+      legal_entity_at_submission = Tax::Form.find(payload["PayeeRef"].to_i).legal_entity
       { "SubmissionId" => "sub-1" }
     end
 
@@ -148,13 +148,13 @@ RSpec.describe Tax1099ImportService do
       expect(Tax::W9PdfStore.claim(token)).to eq(pdf_bytes.b)
     end
 
-    it "sends the reviewed W-9 data under the form's public id" do
+    it "sends the reviewed W-9 data under the form's numeric PayeeRef" do
       result = run
 
       expect(TaxbanditsService).to have_received(:create_from_data).with(
         hash_including(
           "FormType" => "W9",
-          "PayeeRef" => result.form.public_id,
+          "PayeeRef" => result.form.generate_taxbandits_payee_ref,
           "FormW9"   => hash_including(
             "FirstNm" => "Ada", "LastNm" => "Lovelace", "Line1Nm" => "Ada Lovelace",
             "TINType" => "SSN", "TIN" => "123-45-6789",
@@ -733,7 +733,7 @@ RSpec.describe Tax1099ImportService do
       allow(TaxbanditsService).to receive(:create_from_data).and_return({ "SubmissionId" => "sub-2" })
 
       form = run.form
-      expect(form).to have_attributes(aasm_state: "completed", external_id: form.public_id)
+      expect(form).to have_attributes(aasm_state: "completed", external_id: form.generate_taxbandits_payee_ref)
     end
 
     it "discards the staged PDF instead of leaving it to sit out its TTL" do
@@ -752,7 +752,7 @@ RSpec.describe Tax1099ImportService do
       committed_form = nil
       allow(TaxbanditsService).to receive(:create_from_data) do |payload|
         open_during_call = ActiveRecord::Base.connection.open_transactions
-        committed_form = Tax::Form.find_by_public_id(payload["PayeeRef"])
+        committed_form = Tax::Form.find(payload["PayeeRef"].to_i)
         { "SubmissionId" => "sub-1" }
       end
 
@@ -842,7 +842,7 @@ RSpec.describe Tax1099ImportService do
     allow_any_instance_of(LegalEntity).to receive(:refresh_pending_contractors_payments!).and_raise("boom")
 
     form = run.form
-    expect(form).to have_attributes(aasm_state: "completed", external_id: form.public_id)
+    expect(form).to have_attributes(aasm_state: "completed", external_id: form.generate_taxbandits_payee_ref)
   end
 
   describe "when TaxBandits accepts the submission without a submission id" do
@@ -862,7 +862,7 @@ RSpec.describe Tax1099ImportService do
 
     it "keeps the form as sent and tells the admin the submission id" do
       expect { run }.to raise_error(described_class::UncertainSubmissionError) { |error|
-        expect(error.message).to include("sub-1")
+        expect(error.message).to include("sub-1", "PayeeRef, #{error.form.generate_taxbandits_payee_ref}")
         expect(error.form.reload).to have_attributes(aasm_state: "sent", external_id: nil)
       }
     end
@@ -883,7 +883,7 @@ RSpec.describe Tax1099ImportService do
               source: "tax1099", aasm_state: "sent", external_id: nil,
               completed_at: Time.zone.local(2025, 3, 7), tin_hash: be_present
             )
-            expect(raised.message).to include(raised.form.public_id)
+            expect(raised.message).to include(raised.form.public_id, "PayeeRef #{raised.form.generate_taxbandits_payee_ref}")
           }
         end
       end
@@ -990,7 +990,7 @@ RSpec.describe Tax1099ImportService do
       expect(TaxbanditsService).to have_received(:create_from_data).with(
         hash_including(
           "FormType"  => "W8BEN",
-          "PayeeRef"  => result.form.public_id,
+          "PayeeRef"  => result.form.generate_taxbandits_payee_ref,
           "FormW8Ben" => hash_including(
             "NmOfIndividual" => "Sommaiya Angrish", "CitizenOfCountry" => "IN",
             "ForeignTIN" => "ABCDE1234F",
