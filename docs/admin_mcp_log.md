@@ -34,6 +34,8 @@ agent ── submit ─> parsed, never run ──> one HCB action per row, ids a
 
 **Dashboards.** An agent inserts a row into `dashboards` and one into `dashboard_panels` for each number, chart or table, holding a `SELECT`. Its person gets a page at `/admin/mcp/dashboards/:id`, where HCB runs each query again every minute. The page never stores results, no AI is involved once it's made, and only that person can open it. A panel sees what the agent that wrote it can see, follows its person's role as it is now, and never shows a hidden value.
 
+**Signing in.** A client only needs the address. From there it finds HCB's sign-in pages, registers itself, and sends its person to HCB, where a page says what the agent will see and where they'll be sent back to. Only staff can agree to it. Each agent is registered as its own application, where HCB's existing `/mcp` server has every client share one. That's what lets HCB say which agent did what, and limit or disconnect one without touching the others. Its token works on this server and nowhere else in HCB, lasts 2 hours and renews itself. An agent nobody is there to sign in gets a token from the agents page instead, and that one lasts until it's disconnected. One real sign-in from Claude Code worked, and a script went through every step and 12 ways of getting it wrong. Adding the server to Claude as a connector hasn't been tried, and neither have the Cursor and VS Code buttons.
+
 Where to look:
 
 | | |
@@ -43,6 +45,7 @@ Where to look:
 | Turning writes into actions | `app/services/admin_mcp/writer.rb`, `actions/` |
 | Approving and running | `app/services/admin_mcp/runner.rb`, `app/views/admin_mcp/submissions/show.html.erb` |
 | Limits per agent | `app/models/admin_mcp/connection.rb`, `app/services/admin_mcp/access.rb` |
+| Signing in | `app/services/admin_mcp/oauth_application.rb`, `app/controllers/admin_mcp/oauth_controller.rb`, `config/initializers/doorkeeper.rb` |
 
 To try it on made-up data: run `bin/admin-mcp-demo`. It makes a separate local database, fills it from `db/seeds/admin_mcp_demo.rb`, starts HCB on port 3999 and prints a command that connects Claude Code. From nothing it takes about a minute.
 
