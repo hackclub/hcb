@@ -21,7 +21,7 @@
       <td class="align-middle">
         <%= link_to application.name, oauth_application_path(application) %>
       </td>
-      <td class="align-middle">
+      <td class="align-middle ph-no-capture">
         <% if application.owner %>
           <%= link_to application.owner.name, edit_user_path(application.owner) %> (<%= application.owner.email %>)
         <% else %>

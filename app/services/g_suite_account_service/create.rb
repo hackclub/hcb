@@ -9,7 +9,7 @@ module GSuiteAccountService
       @remote_org_unit = remote_org_unit
 
       @backup_email = backup_email
-      @address = address
+      @address = address.to_s.strip
       @first_name = first_name
       @last_name = last_name
     end
@@ -25,13 +25,13 @@ module GSuiteAccountService
 
         # 3. create remote user under org unit
         Partners::Google::GSuite::CreateUser.new(**remote_account_attrs).run
-
-        # 4. Send notification
-        GSuiteAccountMailer.notify_user_of_activation(email_params).deliver_later
-
-        # 5. return g_suite_account
-        g_suite_account
       end
+
+      # 4. Send notification (after the commit, since the mailer loads the account)
+      GSuiteAccountMailer.with(g_suite_account:).notify_user_of_activation.deliver_later
+
+      # 5. return g_suite_account
+      g_suite_account
     end
 
     private
@@ -85,15 +85,6 @@ module GSuiteAccountService
         recovery_email: @backup_email,
 
         org_unit_path: remote_org_unit_path
-      }
-    end
-
-    def email_params
-      {
-        recipient: @backup_email,
-        address: full_email_address,
-        password: temporary_password,
-        event: @g_suite.event.name
       }
     end
 

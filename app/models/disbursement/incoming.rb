@@ -23,6 +23,7 @@
 #  destination_transaction_category_id :bigint
 #  event_id                            :bigint
 #  fulfilled_by_id                     :bigint
+#  repayment_split_id                  :bigint
 #  requested_by_id                     :bigint
 #  source_event_id                     :bigint
 #  source_ledger_id                    :bigint           not null
@@ -36,6 +37,7 @@
 #  index_disbursements_on_destination_transaction_category_id  (destination_transaction_category_id)
 #  index_disbursements_on_event_id                             (event_id)
 #  index_disbursements_on_fulfilled_by_id                      (fulfilled_by_id)
+#  index_disbursements_on_repayment_split_id                   (repayment_split_id)
 #  index_disbursements_on_requested_by_id                      (requested_by_id)
 #  index_disbursements_on_source_event_id                      (source_event_id)
 #  index_disbursements_on_source_ledger_id                     (source_ledger_id)
@@ -49,6 +51,7 @@
 #  fk_rails_...  (destination_transaction_category_id => transaction_categories.id)
 #  fk_rails_...  (event_id => events.id)
 #  fk_rails_...  (fulfilled_by_id => users.id)
+#  fk_rails_...  (repayment_split_id => repayment_splits.id)
 #  fk_rails_...  (requested_by_id => users.id)
 #  fk_rails_...  (source_event_id => events.id)
 #  fk_rails_...  (source_ledger_id => ledgers.id)

@@ -19,7 +19,7 @@ class PublicActivity::Activity
       :recipient,
       owner: { profile_picture_attachment: :blob },
       trackable: [
-        :event, :ledger_item, :user, :report, :source_event, :destination_event,
+        :event, :ledger_item, :user, :report, :source_event, :destination_event, :recurring_donation,
         { commentable: :ledger_item },
         { card_grant: :user },
         { canonical_pending_transaction: { ledger_item: [{ linked_object: [:raw_stripe_transactions, :raw_pending_stripe_transaction, { stripe_card: :event }] }, { primary_ledger: :event }] } }
@@ -30,6 +30,12 @@ class PublicActivity::Activity
   scope :for_event, ->(event) {
     where(event_id: event.id)
       .or(where(recipient_type: "Event", recipient_id: event.id))
+  }
+
+  # Drops every activity about a rejected transfer or card grant, including the
+  # one from when it was created. The public ledger doesn't show them either.
+  scope :without_rejected_disbursements, -> {
+    where.not(trackable_type: "Disbursement", trackable_id: Disbursement.rejected.select(:id))
   }
 
   scope :before, ->(time) {

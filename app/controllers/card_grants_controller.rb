@@ -182,6 +182,11 @@ class CardGrantsController < ApplicationController
   def permit_merchant
     authorize! @card_grant
 
+    unless @card_grant.restricts_merchants?
+      flash[:error] = "This grant has no approved merchants, so approving this one would block all the others. To limit where it can be spent, edit the grant."
+      redirect_back fallback_location: card_grant_path(@card_grant) and return
+    end
+
     merchant_lock = @card_grant.merchant_lock
     if merchant_lock.include?(params[:merchant])
       flash[:error] = "Merchant is already permitted."

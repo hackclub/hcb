@@ -30,7 +30,7 @@
 
       <p>
         <strong>Submitter email</strong>
-        <%= mail_to @opdr.submitted_by.email %>
+        <%= mail_to @opdr.submitted_by.email, class: "ph-no-capture" %>
       </p>
 
       <p>
@@ -40,7 +40,7 @@
 
       <p>
         <strong>User email</strong>
-        <%= mail_to @opdr.organizer_position.user.email %>
+        <%= mail_to @opdr.organizer_position.user.email, class: "ph-no-capture" %>
       </p>
 
       <p>
@@ -58,7 +58,7 @@
 
       <p>
         <strong>Reason for deletion</strong>
-        <%= @opdr.reason %>
+        <span class="ph-mask"><%= @opdr.reason %></span>
       </p>
     </div>
 
