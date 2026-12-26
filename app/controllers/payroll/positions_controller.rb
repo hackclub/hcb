@@ -149,7 +149,7 @@ module Payroll
 
       @position.mark_terminated!(current_user)
 
-      flash[:success] = "Contractor position successfully terminated"
+      flash[:success] = "Contractor position terminated"
 
       redirect_to payroll_position_path(@position)
     end

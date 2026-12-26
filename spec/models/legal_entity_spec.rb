@@ -149,7 +149,7 @@ RSpec.describe LegalEntity, type: :model do
   end
 
   describe "#tax_form_required?" do
-    let(:entity) { create(:legal_entity, :person) }
+    let_it_be(:entity) { create(:legal_entity, :person) }
     let(:payee) { create(:payee, legal_entity: entity) }
 
     # A fresh legal entity has no default payout method, so a payment that
@@ -182,8 +182,8 @@ RSpec.describe LegalEntity, type: :model do
     end
 
     context "with linked managed entities" do
-      let(:event) { create(:event) }
-      let(:managed) { create(:legal_entity, :person, managing_event: event) }
+      let_it_be(:event) { create(:event) }
+      let_it_be(:managed) { create(:legal_entity, :person, managing_event: event) }
       let(:managed_payee) { create(:payee, event:, legal_entity: managed) }
 
       before { managed.link_tax_legal_entity!(entity) }
@@ -265,10 +265,10 @@ RSpec.describe LegalEntity, type: :model do
   end
 
   describe "linking a managed legal entity to a tax legal entity" do
-    let(:user) { create(:user) }
+    let_it_be(:user) { create(:user) }
     let(:target) { user.personal_legal_entity }
-    let(:event) { create(:event) }
-    let(:managed) { create(:legal_entity, :business, managing_event: event, name: "Orpheus") }
+    let_it_be(:event) { create(:event) }
+    let_it_be(:managed) { create(:legal_entity, :business, managing_event: event, name: "Orpheus") }
     let!(:payee) { create(:payee, event:, legal_entity: managed, email: user.email) }
 
     it "takes the linked entity's type and TIN" do
@@ -481,6 +481,38 @@ RSpec.describe LegalEntity, type: :model do
 
         expect(managed.needs_tax_legal_entity?).to be(false)
       end
+    end
+  end
+
+  describe "#tin_banned?" do
+    let(:event) { create(:event) }
+
+    def expect_tin_banned(banned:, clean:)
+      banned.each { |le| expect(le).to be_tin_banned, "#{le.name} should be banned" }
+      clean.each { |le| expect(le).not_to be_tin_banned, "#{le.name} shouldn't be banned" }
+    end
+
+    it "covers every way an entity can be banned, linked or not" do
+      clean = create(:legal_entity, name: "clean")
+      own = create(:legal_entity, name: "own", banned_reason: "fraud")
+      shares_tin = create(:legal_entity, name: "shares TIN", tin_hash: "banned-tin")
+      create(:legal_entity, tin_hash: "banned-tin", banned_reason: "fraud")
+      other_tin = create(:legal_entity, name: "other TIN", tin_hash: "clean-tin", banned_reason: "")
+      blank_reason = create(:legal_entity, name: "blank reason", banned_reason: "   ")
+
+      via_linked = create(:legal_entity, :person, name: "via linked")
+      create(:legal_entity, :person, managing_event: event, tax_legal_entity: via_linked, banned_reason: "fraud")
+
+      via_replaced = create(:legal_entity, :person, name: "via replaced")
+      replacement = create(:legal_entity, :person, managing_event: event, tax_legal_entity: via_replaced)
+      create(:legal_entity, :person, managing_event: event, replaced_by: replacement, banned_reason: "fraud", archived_at: Time.current)
+
+      banned_person = create(:legal_entity, :person, name: "banned person", banned_reason: "fraud")
+      linked_to_banned = create(:legal_entity, :person, name: "linked to banned", managing_event: event, tax_legal_entity: banned_person)
+      linked_to_clean = create(:legal_entity, :person, name: "linked to clean", managing_event: event, tax_legal_entity: create(:legal_entity, :person, name: "clean person"))
+
+      expect_tin_banned(banned: [own, shares_tin, via_linked, via_replaced, linked_to_banned],
+                        clean: [clean, other_tin, blank_reason, linked_to_clean])
     end
   end
 end

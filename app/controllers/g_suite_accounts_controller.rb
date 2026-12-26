@@ -71,7 +71,7 @@ class GSuiteAccountsController < ApplicationController
     authorize! @g_suite_account
 
     if @g_suite_account.destroy
-      flash[:success] = "Google Workspace account deleted successfully."
+      flash[:success] = "Google Workspace account deleted."
     else
       flash[:error] = "Error while trying to delete Google Workspace account. Please check Google Workspace dashboard for more information."
     end
@@ -99,7 +99,7 @@ class GSuiteAccountsController < ApplicationController
     @event = @g_suite_account.g_suite.event
 
     if @g_suite_account.toggle_suspension!
-      flash[:success] = "#{@g_suite_account.address} has been successfully #{@g_suite_account.suspended? ? 'suspended' : 're-activated'}."
+      flash[:success] = "#{@g_suite_account.address} has been #{@g_suite_account.suspended? ? 'suspended' : 're-activated'}."
       redirect_to event_g_suite_overview_path(event_id: @event.slug)
     else
       flash[:error] = "Something went wrong while trying to #{@g_suite_account.suspended? ? 'suspended' : 're-activate'} #{@g_suite_account.address}."

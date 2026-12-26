@@ -276,7 +276,7 @@ class DisbursementsController < ApplicationController
       end
     end
 
-    flash[:success] = separated ? "#{disbursements.size} transfers requested, one for each expense." : "Transfer successfully requested."
+    flash[:success] = separated ? "#{disbursements.size} transfers requested, one for each expense." : "Transfer requested."
 
     if allowed_to?(:return_to_admin_list?, @disbursement)
       redirect_to disbursements_admin_index_path
@@ -296,7 +296,13 @@ class DisbursementsController < ApplicationController
   def cancel
     @disbursement = Disbursement.find(params[:disbursement_id])
     authorize! @disbursement
-    @disbursement.mark_rejected!
+
+    begin
+      @disbursement.mark_rejected!
+    rescue Repayment::Split::NotRejectableError => e
+      flash[:error] = e.message
+    end
+
     redirect_to @disbursement.local_hcb_code
   end
 
@@ -338,7 +344,7 @@ class DisbursementsController < ApplicationController
       @disbursement.update!(updates)
     end
 
-    message = "Transaction category was successfully updated."
+    message = "Transaction category updated."
 
     respond_to do |format|
       format.turbo_stream do
@@ -358,13 +364,25 @@ class DisbursementsController < ApplicationController
     @disbursement = Disbursement.find(params[:disbursement_id])
     authorize! @disbursement
 
-    if @disbursement.mark_in_transit!
+    # It may have been rejected or sent since the page was loaded, so lock it
+    # and look again. A split's transfers are rejected together under the
+    # split's lock (see Repayment::Split), so take that first.
+    fulfilled = Disbursement.transaction do
+      @disbursement.repayment_split&.lock!
+      @disbursement.lock!
+      @disbursement.may_mark_in_transit? && @disbursement.mark_in_transit!
+    end
+
+    if fulfilled
       flash[:success] = "Disbursement marked as fulfilled"
       if Disbursement.pending.any?
         redirect_to disbursements_admin_index_path(pending: 1)
       else
         redirect_to disbursements_admin_index_path
       end
+    else
+      flash[:error] = "This transfer can't be marked as fulfilled: it is #{@disbursement.aasm_state.humanize.downcase}."
+      redirect_to disbursement_path(@disbursement)
     end
   end
 

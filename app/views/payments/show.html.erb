@@ -8,7 +8,7 @@
       <span class="flex items-center py-3 gap-2 flex-grow">
         <span>
           <span class="regular muted">Payment to</span>
-          <%= @payment.payee.display_name %>
+          <span class="ph-mask"><%= @payment.payee.display_name %></span>
           <span class="regular muted">for</span>
           <span class="regular"><%= render_money @payment.amount %></span>
         </span>
@@ -36,13 +36,13 @@
     <section class="hcb-code--info">
       <p>
         <strong>Recipient</strong>
-        <%= @payment.payee.display_name %>
+        <span class="ph-mask"><%= @payment.payee.display_name %></span>
       </p>
       <p>
         <strong>Email</strong>
 
         <span class="!inline-flex gap-2 items-center">
-          <%= @payment.payee.email %>
+          <span class="ph-no-capture"><%= @payment.payee.email %></span>
 
           <% if @payment.payee.legal_entity.nil? %>
             <%= link_to "#", class: "tooltipped h-5", "aria-label": "Change recipient email", data: { modal: "payee_#{@payment.payee.hashid}_change_email" } do %>
@@ -53,7 +53,7 @@
       </p>
       <p>
         <strong>Purpose</strong>
-        <%= @payment.purpose %>
+        <span class="ph-mask"><%= @payment.purpose %></span>
       </p>
       <p>
         <strong>Amount</strong>
@@ -66,7 +66,7 @@
       <% if @payment.payroll_position.present? %>
         <p>
           <strong>Contractor</strong>
-          <%= link_to @payment.payee.display_name, payroll_position_path(@payment.payroll_position) %>
+          <%= link_to @payment.payee.display_name, payroll_position_path(@payment.payroll_position), class: "ph-mask" %>
         </p>
       <% end %>
       <p>
@@ -79,7 +79,7 @@
           <span class="flex items-center gap-1">
             <%= inline_icon @payout_method.icon, size: 20 %>
             <%= @payout_method.human_kind.capitalize %>
-            <span class="muted">— <%= @payout_method.detail_summary %></span>
+            <span class="muted ph-mask">— <%= @payout_method.detail_summary %></span>
           </span>
         </p>
       <% end %>
@@ -102,7 +102,7 @@
   <% if @payment.aasm_state == "pending_legal_entity" %>
     <%= render "application/callout", type: "info", title: "Payee setup required", class: "mt-4" do %>
       <% days_remaining = [90 - (Date.current - @payment.created_at.to_date).to_i, 0].max %>
-      <%= @payment.payee.display_name %> has <%= pluralize(days_remaining, "day") %> left to provide their payout information until this payment is canceled. We've sent them an email with instructions.
+      <span class="ph-mask"><%= @payment.payee.display_name %></span> has <%= pluralize(days_remaining, "day") %> left to provide their payout information until this payment is canceled. We've sent them an email with instructions.
     <% end %>
   <% end %>
 
@@ -126,7 +126,7 @@
     </div>
   <% end %>
 
-  <% if @payment.attempts.any? && !@payment.attempts.any?(&:active?) %>
+  <% if @payment.attempts.any? && !@payment.attempts.any?(&:active?) && allowed_to?(:retry?, @payment) %>
     <%= button_to "Retry payment", retry_payment_path(@payment), class: "btn mt-2" %>
   <% end %>
 

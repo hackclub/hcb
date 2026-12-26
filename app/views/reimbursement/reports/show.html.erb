@@ -25,7 +25,7 @@
           <%= link_to "Track wire", track_wire_path(wire), class: "btn btn-small bg-info whitespace-nowrap" %>
         <% end %>
         <% if @report.reviewer.present? && @report.submitted? %>
-          <span class="ml0 badge bg-<%= @report.status_color %> whitespace-nowrap shrink-0">Review requested from <%= @report.reviewer.initial_name %></span>
+          <span class="ml0 badge bg-<%= @report.status_color %> whitespace-nowrap shrink-0">Review requested from <span class="ph-mask"><%= @report.reviewer.initial_name %></span></span>
         <% else %>
           <span class="ml0 badge bg-<%= @report.status_color %> whitespace-nowrap shrink-0"><%= @report.status_text %></span>
         <% end %>
@@ -83,7 +83,7 @@
     </span>
   </h3>
   <h2 class="heading mt0 mb1 flex justify-start flex-row" style="gap: 0px">
-    <span><%= @report.name %></span>
+    <span class="ph-mask"><%= @report.name %></span>
   </h2>
 </div>
 
@@ -91,7 +91,7 @@
 <% if admin_only_user_comments.any? %>
   <% admin_tool("mt2 p-3") do %>
     <h3 class="mt0 mb2 flex items-center" style="gap: 6px;">
-      📌 <%= pluralize(admin_only_user_comments.size, "admin note") %> about <%= @report.user.first_name %>
+      📌 <%= pluralize(admin_only_user_comments.size, "admin note") %> about <span class="ph-mask"><%= @report.user.first_name %></span>
     </h3>
     <%= render "comments/list", comments: admin_only_user_comments %>
   <% end %>
@@ -104,7 +104,7 @@
 
 <%= modal "Return report", id: "request_changes" do %>
   <p>
-    Returning the report to <%= @report.user.first_name %> will allow them (as well as you and other team members) to make changes
+    Returning the report to <span class="ph-mask"><%= @report.user.first_name %></span> will allow them (as well as you and other team members) to make changes
     to the report. <span class="bold">If you have specific changes you'd like to see made, list them below:</span>
   </p>
   <%= form_with url: reimbursement_report_request_changes_path(report_id: @report.id), model: [@report, Comment.new] do |form| %>
@@ -113,8 +113,6 @@
     <text-expander keys="@">
       <%= form.text_area :content, class: "card mb2 overflow-visible", placeholder: "Describe your requested changes…", "data-behavior": "ctrl_enter_submit", style: "min-height: 100px" %>
     </text-expander>
-
-    <%= form.hidden_field :action, value: :changes_requested %>
 
     <%= form.submit "Return this report to #{@report.user.first_name}" %>
   <% end %>
@@ -166,10 +164,10 @@
 
 <% if @report.invite_message.presence %>
   <article class="card mt2 pt0">
-    <%= MarkdownService.instance.render(@report.invite_message) %>
+    <div class="ph-mask"><%= MarkdownService.instance.render(@report.invite_message) %></div>
     <section class="card__banner card__banner--bottom card__darker pt2 pb2">
       <p class="muted mt0 mb0">
-        Message from <%= @report.event&.name || @report.inviter&.name || "HCB" %>
+        Message from <span class="ph-mask"><%= @report.event&.name || @report.inviter&.name || "HCB" %></span>
       </p>
     </section>
   </article>
@@ -276,14 +274,14 @@
     <%= turbo_frame_tag :wise_transfer_quote, loading: :lazy, src: reimbursement_report_wise_transfer_quote_path(@report) do %>
       <div class="flex flex-row items-center mt-2 md:max-w-[50%]">
         <div style="flex-grow: 1;">
-          <label class="bold" for="reimbursement_expense_memo">Memo</label>
-          <input required="required" type="text" value="Estimated Wise fee" name="reimbursement_expense[memo]" readonly="">
+          <label class="bold" for="wise_fee_memo">Memo</label>
+          <input id="wise_fee_memo" required="required" type="text" value="Estimated Wise fee" name="reimbursement_expense[memo]" readonly="">
         </div>
         <div class="ml1">
-          <label class="bold" for="reimbursement_expense_value">Amount (USD)</label>
+          <label class="bold" for="wise_fee_value">Amount (USD)</label>
           <div class="input input-group">
             <span class="bold muted shrink-0 select-none">$</span>
-            <input value="Loading..." type="text" name="reimbursement_expense[value]" readonly="">
+            <input id="wise_fee_value" value="Loading..." type="text" name="reimbursement_expense[value]" readonly="">
           </div>
         </div>
       </div>

@@ -1,7 +1,7 @@
 <%# locals: (form:, disabled:, required: true, excluded_fields: [], initial_country: form.object.recipient_country.to_s) %>
 <%# Shows the fields for the country in the `selected_recipient_country` state of the herb view rendering this. %>
 
-<div data-controller="state-switch">
+<div class="ph-no-capture" data-controller="state-switch">
   <% Event.countries_for_select.each do |code, _name| %>
     <% fields = Wire.information_required_for(code).reject { |field| field[:key].in?(excluded_fields) } %>
     <% next if fields.empty? %>

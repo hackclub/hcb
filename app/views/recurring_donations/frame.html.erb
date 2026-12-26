@@ -8,11 +8,11 @@
   <section class="details">
     <p>
       <strong>Donor</strong>
-      <%= @recurring_donation.name(show_anonymous: true) %>
+      <span class="ph-mask"><%= @recurring_donation.name(show_anonymous: true) %></span>
     </p>
     <p>
       <strong>Email</strong>
-      <%= mail_to @recurring_donation.email %>
+      <%= mail_to @recurring_donation.email, class: "ph-no-capture" %>
     </p>
     <p>
       <strong>Amount</strong>
@@ -21,7 +21,7 @@
     <p>
       <strong>Payment method</strong>
       <% if @recurring_donation.last4.present? %>
-        <span class="flex items-center">
+        <span class="flex items-center ph-mask">
           <%= inline_icon "card", size: 24, class: "muted mr1" %>
           ••••<%= @recurring_donation.last4 %>
         </span>
@@ -59,7 +59,7 @@
     <% if @recurring_donation.message.present? %>
       <p>
         <strong>Message</strong>
-        <span class="wrap"><%= @recurring_donation.message %></span>
+        <span class="wrap ph-mask"><%= @recurring_donation.message %></span>
       </p>
     <% end %>
   </section>

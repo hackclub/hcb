@@ -11,7 +11,7 @@
   </head>
   <body class="bg-snow overflow-x-hidden min-h-screen max-w-[100vw]">
     <%# ui.js renders every .tooltipped element's tooltip into this. %>
-    <div id="tooltip-container"></div>
+    <div id="tooltip-container" class="ph-mask"></div>
     <a class="skip-to-main" href="#main" data-turbo="false">Skip to content</a>
     <% title = content_for?(:title) ? yield(:title) : nil %>
     <% nav = Admin::SidebarNav.new(page_title: title, current_path: request.path) %>
@@ -130,7 +130,10 @@
         </aside>
       </div>
 
-      <article class="admin-app__content flex-1 pt-16 lg:pt-0 lg:pl-72 w-[100%] m-0 bg-snow dark:bg-dark min-h-screen">
+      <%# Mask the admin content area by default so names, emails, addresses,
+          financial details, and search inputs are never sent to PostHog,
+          while keeping the static sidebar navigation readable. %>
+      <article class="admin-app__content ph-mask flex-1 pt-16 lg:pt-0 lg:pl-72 w-[100%] m-0 bg-snow dark:bg-dark min-h-screen">
         <%= render(partial: "admin/flash") %>
         <%# Tables scroll sideways inside `.table-scroll`, so they don't need the viewport cap.
             Clip rather than scroll here: a scroll container would stop `.table-footer`
@@ -151,7 +154,6 @@
         </div>
       </article>
     </main>
-    <%= render "application/shared_popover" %>
-    <%= render "application/fullstory" %>
+    <%= render "application/shared_popover", ph_mask: true %>
   </body>
 </html>
