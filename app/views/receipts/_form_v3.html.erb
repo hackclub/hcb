@@ -150,7 +150,7 @@
   </div>
 
   <% if local_assigns[:enable_linking] && defined?(receiptable) %>
-    <%= modal "Select receipt", id: link_modal_id, size: :wide do %>
+    <%= modal "Select receipts", id: link_modal_id, size: :wide do %>
       <% if Authz.for(current_user).allowed_to?(:link_modal?, receiptable, with: ReceiptablePolicy) %>
         <%= turbo_frame_tag dom_id(receiptable, :link_modal), src: link_modal_receipts_path(receiptable_type: receiptable.class, receiptable_id: receiptable.id, popover: local_assigns[:popover], streams: defined?(turbo) ? turbo : "false", show_author_img: local_assigns[:show_author_img], show_receipt_button: local_assigns[:show_receipt_button]), loading: :lazy do %>
           <strong>Loading...</strong>
