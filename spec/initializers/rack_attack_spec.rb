@@ -123,7 +123,9 @@ RSpec.describe Rack::Attack, type: :request do
 
       Rack::Attack::Fail2Ban.filter(key, options) { true }
       expect(blocklisted?("fail2ban failed login completions", "/logins/abc123/complete", method: "POST")).to be true
+      expect(blocklisted?("fail2ban failed login completions", "/logins/passkey", method: "POST")).to be true
       expect(blocklisted?("fail2ban failed login completions", "/logins", method: "POST")).to be false
+      expect(blocklisted?("fail2ban failed login completions", "/logins/passkey_options")).to be false
     end
   end
 
@@ -134,6 +136,7 @@ RSpec.describe Rack::Attack, type: :request do
 
     {
       "/logins"                            => ["logins", "create", "logins/ip"],
+      "/logins/passkey"                    => ["logins", "passkey", "logins/ip"],
       "/first"                             => ["users/first", "create", "logins/ip"],
       "/logins/abc123/email"               => ["logins", "email", "logins/factor-trigger/ip"],
       "/logins/abc123/sms"                 => ["logins", "sms", "logins/factor-trigger/ip"],
@@ -170,7 +173,7 @@ RSpec.describe Rack::Attack, type: :request do
       options = Rack::Attack::LOGIN_COMPLETE_FAIL2BAN
       options[:maxretry].times { Rack::Attack::Fail2Ban.filter(Rack::Attack.login_complete_fail2ban_key("203.0.113.7"), options) { true } }
 
-      ["/logins/abc123/complete.json", "/logins/complete", "/logins/complete.json"].each do |path|
+      ["/logins/abc123/complete.json", "/logins/complete", "/logins/complete.json", "/logins/passkey", "/logins/passkey.json"].each do |path|
         expect(blocklisted?("fail2ban failed login completions", path, method: "POST")).to be(true), path
       end
     end
@@ -186,6 +189,23 @@ RSpec.describe Rack::Attack, type: :request do
 
         expect(route[:controller]).not_to eq("logins"), path
       end
+    end
+
+    # Rails answers HEAD by running the GET action, so it stores a challenge too.
+    it "throttles GET and HEAD /logins/passkey_options and its path variants" do
+      ["/logins/passkey_options", "/logins/passkey_options/", "/logins/passkey_options.json", "/logins//passkey_options"].each do |variant|
+        expect(discriminator("logins/passkey_options/ip", variant, method: "GET")).to eq("203.0.113.7"), variant
+        expect(discriminator("logins/passkey_options/ip", variant, method: "HEAD")).to eq("203.0.113.7"), variant
+      end
+      expect(discriminator("logins/passkey_options/ip", "/logins/passkey_options", method: "POST")).to be_nil
+    end
+
+    # Every visit to the sign-in page asks for a challenge, and a classroom
+    # shares one IP and opens the page together.
+    it "lets a classroom open the sign-in page together" do
+      40.times { get "/logins/passkey_options", headers: { "REMOTE_ADDR" => "203.0.113.7" } }
+
+      expect(response).to have_http_status(:ok)
     end
 
     it "ignores GETs of the login pages" do

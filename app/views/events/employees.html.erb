@@ -65,7 +65,7 @@
             <td>
               <%= user_mention payment.employee.user %>
             </td>
-            <td>
+            <td class="ph-mask">
               <%= payment.title %>
             </td>
             <td>
@@ -102,11 +102,11 @@
   <% @employees.each do |employee| %>
     <%= link_to employee_path(employee), class: "card card--hover", data: employee_popover_data(employee) do %>
       <div class="card__banner card__banner--top flex <%= employee.terminated? ? "bg-muted white" : employee.onboarded? ? "bg-info white" : "bg-warning white" %>">
-        <strong class="h4 flex-grow"><%= employee.user.name %></strong>
+        <strong class="h4 flex-grow ph-mask"><%= employee.user.name %></strong>
         <span class="block"><%= employee.aasm_state.humanize %></span>
       </div>
       <span class="block flex">
-        <span class="flex-grow"><%= employee.user.email %></span>
+        <span class="flex-grow ph-no-capture"><%= employee.user.email %></span>
         <% unless employee.onboarding? %>
           <strong><%= render_money @earned_cents_by_employee.fetch(employee.id, 0) %> earned</strong>
         <% end %>

@@ -12,7 +12,7 @@
 
   <% if @hcb_code.accepts_receipts? %>
     <h3 class="section-title">Receipts</h3>
-    <% admin_tool("mt1 p-3") do %>
+    <% admin_tool("mt1 p-3 ph-no-capture") do %>
       💌 Bonjour!
       <%= mail_to @hcb_code.receipt_upload_email, "Email me to upload your receipts" %>
     <% end %>
@@ -21,7 +21,7 @@
       <%= link_to "Here's the page for attaching receipts", attach_receipt_url(@hcb_code) %>
     <% end %>
     <% if @hcb_code.stripe_card? || @hcb_code.stripe_force_capture? %>
-      <% admin_tool("mt1 p-3") do %>
+      <% admin_tool("mt1 p-3 ph-no-capture") do %>
         ☎️ moshi moshi?
         <%= link_to "Click to get an SMS (to #{current_user.phone_number}) of the notification", send_sms_receipt_hcb_code_path(@hcb_code), data: { turbo_method: :post } %>
       <% end %>

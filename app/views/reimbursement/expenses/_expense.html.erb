@@ -37,7 +37,7 @@
       </code>
     <% end %>
   <% end %>
-  <div style="flex-grow: 1" data-expense-form-target="memo" class="bold <%= "muted" unless expense.memo.presence %>">
+  <div style="flex-grow: 1" data-expense-form-target="memo" class="bold ph-mask <%= "muted" unless expense.memo.presence %>">
     <%= expense.card_label.presence || "Untitled expense" %>
   </div>
   <% if expense.missing_category? && !expense.report.locked? && !read_only %>
