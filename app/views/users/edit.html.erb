@@ -48,9 +48,9 @@
 
           <div class="md:flex items-center gap-2">
             <div class="field flex-1">
-              <%= form.label :phone_number, "Mobile phone number" %>
+              <%= form.label :phone_number, "Mobile phone number", for: "phone_raw" %>
               <%= form.hidden_field :phone_number, required: true, placeholder: "555-555-5555", id: "phone_number" %>
-              <input type="tel" id="phone_raw" style="max-width:100%;" value="<%= @user.phone_number.presence %>" required="required">
+              <input type="tel" id="phone_raw" class="ph-no-capture" style="max-width:100%;" value="<%= @user.phone_number.presence %>" required="required">
               <% if @user.phone_number_in_database.present? && !@user.phone_number_verified? %>
                 <p class="h5 mt1 m0 warning flex items-center">
                   <%= inline_icon "important-fill", class: "warning mr1" %>
@@ -149,14 +149,14 @@
         </div>
 
         <div class="field">
-          <%= form.label :phone_number, "Mobile phone number" %>
+          <%= form.label :phone_number, "Mobile phone number", for: "phone_raw" %>
           <% if @user.phone_number_verified? %>
             <p class="h5 muted mt0 mb1">
               Changing your number will turn off SMS login codes.
             </p>
           <% end %>
           <%= form.hidden_field :phone_number, required: true, placeholder: "555-555-5555", id: "phone_number" %>
-          <input type="tel" id="phone_raw" value="<%= @user.phone_number.presence %>" required="required" data-persisted-phone-number="<%= @user.phone_number.presence %>" <% if disabled %> disabled<% end %>>
+          <input type="tel" id="phone_raw" class="ph-no-capture" value="<%= @user.phone_number.presence %>" required="required" data-persisted-phone-number="<%= @user.phone_number.presence %>" <% if disabled %> disabled<% end %>>
           <p id="unsaved-phone-message" style="display: none;" class="h5 mt1 m0 warning flex items-center">
             <%= inline_icon "important-fill", class: "warning mr1", size: 20 %>
             <span>Please save to update the phone number.</span>
@@ -173,7 +173,7 @@
           <p class="h5 muted mt0 mb1">
             Used for card issuing.
           </p>
-          <div class="flex items-center space-x-1">
+          <div class="flex items-center gap-2">
             <%= form.date_select :birthday,
                                  start_year: Date.today.year,
                                  end_year: Date.today.year - 100,
@@ -181,7 +181,7 @@
                                  prompt: @user.birthday.nil?,
                                  disabled: %>
             <% unless @user.birthday.nil? %>
-              <% admin_tool("p-1.5 !ml-2") do %>
+              <% admin_tool("p-1.5") do %>
                 <%= @user.is_teenager? ? "✅ Teenager" : "Not a teenager" %>
               <% end %>
             <% end %>
@@ -193,7 +193,7 @@
           <% if @user.email_updates.active.any? %>
             <p style="max-width: 420px;">
               <small>
-                You've requested to update your email to <%= mail_to @user.email_updates.active.first.replacement %>.
+                You've requested to update your email to <%= mail_to @user.email_updates.active.first.replacement, class: "ph-no-capture" %>.
                 To continue, click on the verification and authorization links in both your new and old email inboxes
                 respectively.
               </small>

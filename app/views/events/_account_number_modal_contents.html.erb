@@ -46,9 +46,9 @@
         <strong class="tooltipped tooltipped--s" aria-label="Used to receive ACH transfers and wires within the US">Routing number<sup class="muted help leading-[0]"> ?</sup></strong>
         <span class="h2 font-mono">
           <% if account_number.nil? %>
-            <span class="muted fs-mask"><%= masked_account_detail nil, Column::AccountNumber::ROUTING_NUMBER_LENGTH %></span>
+            <span class="muted ph-mask"><%= masked_account_detail nil, Column::AccountNumber::ROUTING_NUMBER_LENGTH %></span>
           <% else %>
-            <%= copy_to_clipboard @event.routing_number, tooltip_direction: :s, class: "fs-mask" do %>
+            <%= copy_to_clipboard @event.routing_number, tooltip_direction: :s, class: "ph-no-capture" do %>
               <%= tag.span @event.routing_number, data: { controller: ("reveal-animation" if animated) } %>
             <% end %>
           <% end %>
@@ -77,9 +77,9 @@
         <strong>SWIFT/BIC code<sup class="muted tooltipped tooltipped--n help" aria-label="Used to receive international wire transfers from outside the US"> ?</sup></strong>
         <span>
           <% if account_number.nil? %>
-            <span class="muted fs-mask"><%= masked_account_detail nil, Column::AccountNumber::BIC_CODE_LENGTH %></span>
+            <span class="muted ph-mask"><%= masked_account_detail nil, Column::AccountNumber::BIC_CODE_LENGTH %></span>
           <% else %>
-            <%= copy_to_clipboard @event.bic_code, tooltip_direction: :e %>
+            <%= copy_to_clipboard @event.bic_code, tooltip_direction: :e, class: "ph-no-capture" %>
           <% end %>
         </span>
       </p>

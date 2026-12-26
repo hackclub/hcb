@@ -16,6 +16,10 @@ class UserPolicy < ApplicationPolicy
              :reset_billing_address?, :start_sms_auth_verification?, :complete_sms_auth_verification?,
              :receipt_report?, :enable_feature?, :disable_feature?, :logout_session?, :logout_all?, to: :update?
 
+  # A passkey signs its holder in on its own, and would keep working after an
+  # impersonation ends.
+  def register_webauthn? = own_account? && !user_session&.impersonated?
+
   def generate_backup_codes? = own_account?
   alias_rule :activate_backup_codes?, to: :generate_backup_codes?
 

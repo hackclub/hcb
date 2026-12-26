@@ -13,7 +13,7 @@
           </tr>
           <% @stripe_cards.each do |card| %>
             <tr>
-              <td><%= card.last4 %></td>
+              <td class="ph-no-capture"><%= card.last4 %></td>
               <td><%= card.card_type %></td>
               <td class="inline-flex items-center w-100">
                 <% if card.status_text  == "Active" %>

@@ -65,7 +65,7 @@ RSpec.describe Invoice, type: :model do
   describe "activities" do
     around { |example| PublicActivity.with_tracking { example.run } }
 
-    let(:user) { create(:user) }
+    let_it_be(:user) { create(:user) }
 
     it "logs a void owned by the voider" do
       invoice = create(:invoice, voided_by: user, due_date: 30.days.from_now)

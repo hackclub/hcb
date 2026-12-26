@@ -18,8 +18,17 @@ class DonationsController < ApplicationController
   before_action :hide_seasonal_decorations
   skip_before_action :redirect_to_onboarding
 
+  before_action only: [:start_donation, :make_donation] do
+    @force_posthog = true
+  end
+
+  # Donation completion URLs embed an unauthenticated bearer `url_hash` in the
+  # path; never send those URLs or page snapshots to PostHog.
+  before_action only: [:finish_donation, :finished] do
+    @disable_posthog = true
+  end
+
   before_action do
-    @force_fullstory = true
     if (request&.env&.[]("HTTP_ACCEPT_LANGUAGE") && !request&.env&.[]("HTTP_ACCEPT_LANGUAGE")&.include?("-US")) || !@event&.country_US?
       @international = true
     end

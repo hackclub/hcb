@@ -31,7 +31,7 @@
       <div class="onboarding-flow__body">
         <span class="onboarding-flow__label"><%= step[:label] %></span>
         <p class="onboarding-flow__hint">
-          <span class="onboarding-flow__owner <%= "onboarding-flow__owner--mine" if mine %>"><%= owner_name %></span>
+          <span class="onboarding-flow__owner ph-mask <%= "onboarding-flow__owner--mine" if mine %>"><%= owner_name %></span>
           <%= step[:hint] %>
         </p>
       </div>
@@ -57,7 +57,7 @@
                 class: "btn btn-small bg-info nowrap", data: { turbo_frame: "_top" } %>
         <% elsif current %>
           <span class="onboarding-flow__status onboarding-flow__status--waiting nowrap">
-            Waiting on <%= owner_name %>
+            Waiting on <span class="ph-mask"><%= owner_name %></span>
           </span>
         <% end %>
       </div>

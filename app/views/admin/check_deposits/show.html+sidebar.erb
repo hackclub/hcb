@@ -23,7 +23,7 @@
         <%= render "admin/review_fact", label: "Submitted", value: format_datetime(@check_deposit.created_at) %>
       </div>
 
-      <div class="flex flex-wrap gap-2">
+      <div class="flex flex-wrap gap-2 ph-no-capture">
         <%= link_to rails_blob_path(@check_deposit.front, disposition: "attachment"), class: "btn btn-small bg-muted" do %>
           <%= inline_icon :download %>
           Download front

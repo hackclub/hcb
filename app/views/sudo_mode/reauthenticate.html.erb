@@ -34,9 +34,10 @@
         webauthn_reauth_options_url_value: webauthn_auth_options_users_path(email: current_user.email),
       }
     ) do %>
+  <%# These can be a transfer form's bank details. %>
   <% forwarded_params.each do |name, values| %>
     <% values.each do |value| %>
-      <%= hidden_field_tag(name, value) %>
+      <%= hidden_field_tag(name, value, class: "ph-no-capture") %>
     <% end %>
   <% end %>
 
@@ -51,13 +52,14 @@
          autofocus: true,
          autocomplete: "one-time-code",
          inputmode: "numeric",
+         class: "ph-no-capture",
        )
      } %>
 
   <% case default_factor %>
   <% when :email %>
     <p class="mt-0">
-      For additional security, we've just sent a login code to <%= mail_to(current_user.email, target: "_blank") %>
+      For additional security, we've just sent a login code to <%= mail_to(current_user.email, target: "_blank", class: "ph-no-capture") %>
     </p>
 
     <%= code_field.call(placeholder: "Enter your login code") %>
@@ -65,7 +67,7 @@
     <p class="h5 muted"><em>Make sure to check your spam folder</em></p>
   <% when :sms %>
     <p class="mt-0">
-      For additional security, we've just sent a login code to your phone number ending in <%= current_user.phone_number.last(4) %>
+      For additional security, we've just sent a login code to your phone number ending in <span class="ph-no-capture"><%= current_user.phone_number.last(4) %></span>
     </p>
 
     <%= code_field.call(placeholder: "Enter your login code") %>

@@ -11,7 +11,7 @@ class GSuite
       authorize! @revocation
 
       if @revocation.save
-        flash[:success] = "Revocation was successfully created."
+        flash[:success] = "Revocation created."
       else
         flash[:error] = "Revocation could not be created."
       end
@@ -23,7 +23,7 @@ class GSuite
       @g_suite = @g_suite_revocation.g_suite
 
       if @g_suite_revocation.destroy
-        flash[:success] = "Revocation was successfully canceled."
+        flash[:success] = "Revocation canceled."
       else
         flash[:error] = "Revocation could not be canceled."
       end

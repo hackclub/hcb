@@ -78,6 +78,11 @@ class CardGrant
     def clear_screenshots
       authorize! @pre_authorization
 
+      unless @pre_authorization.draft?
+        flash[:error] = "You can only update an unsubmitted pre-authorization."
+        return redirect_to card_grant_pre_authorizations_path(@card_grant)
+      end
+
       @pre_authorization.screenshots.purge
 
       return respond_to do |format|

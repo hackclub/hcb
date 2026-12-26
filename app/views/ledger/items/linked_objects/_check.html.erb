@@ -17,7 +17,7 @@
     <div class="flex items-start" style="flex-grow: 1">
       <span class="flex-auto mr1">
         <span class="regular muted"><%= check.deposited? ? "Sent" : "Sending" %> </span>
-        <%= check.lob_address.name %>
+        <span class="ph-mask"><%= check.lob_address.name %></span>
         <span class="regular muted"> a&nbsp;check for </span>
         <span class="regular"><%= render_money check.amount %></span>
       </span>
@@ -50,22 +50,22 @@
   <section class="ledger-item--info">
     <p>
       <strong>Sent to</strong>
-      <%= check.lob_address.name %>
+      <span class="ph-mask"><%= check.lob_address.name %></span>
     </p>
 
     <p>
       <strong>Addressed to</strong>
-      <%= check.lob_address.address_text %>
+      <span class="ph-no-capture"><%= check.lob_address.address_text %></span>
     </p>
 
     <p>
       <strong>Check memo</strong>
-      <%= check.memo %>
+      <span class="ph-mask"><%= check.memo %></span>
     </p>
 
     <p>
       <strong>Payment purpose</strong>
-      <%= check.payment_for %>
+      <span class="ph-mask"><%= check.payment_for %></span>
     </p>
 
     <p>
