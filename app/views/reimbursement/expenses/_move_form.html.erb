@@ -4,10 +4,10 @@
 
 <%= form_with(model: expense.becomes(Reimbursement::Expense), class: "mb3 mt1", style: "max-width: 600px;", local: true, data: { turbo: false }) do |form| %>
   <div class="field event-select-target">
-    <%= form.label :reimbursement_report_id, "Move to a pre-existing report", class: "mt2 bold" %>
+    <%= form.label :reimbursement_report_id, "Move to a pre-existing report", for: form.field_id(:reimbursement_report_id, expense.id), class: "mt2 bold" %>
     <%= form.select(:reimbursement_report_id,
           move_expense_report_options(expense.report),
-          { prompt: "Select a report…", required: false, include_blank: "Select a report..." }, data: { herb_set: "selected_reimbursement_report_id=$value" }) %>
+          { prompt: "Select a report…", required: false, include_blank: "Select a report..." }, id: form.field_id(:reimbursement_report_id, expense.id), data: { herb_set: "selected_reimbursement_report_id=$value" }) %>
     <% unless allowed_to?(:move_expenses_to_any_org?, expense.report) %>
       <span class="muted mt1">You can transfer an expense to any report of yours.</span>
     <% end %>
