@@ -25,7 +25,14 @@ class CommentsController < ApplicationController
       flash[:error] = @comment.errors.full_messages.to_sentence
       redirect_back_or_to url_from(params[:comment][:return_to]) || @commentable
     else
-      render :new, status: :unprocessable_content
+      respond_to do |format|
+        # Rendering the new page here would replace the page the comment was
+        # written on, so only fill in the form's errors.
+        format.turbo_stream do
+          render turbo_stream: turbo_stream.update("comment_errors", helpers.form_errors(@comment, "comment")), status: :unprocessable_content
+        end
+        format.html { render :new, status: :unprocessable_content }
+      end
     end
   end
 
