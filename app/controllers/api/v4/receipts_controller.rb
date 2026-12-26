@@ -4,14 +4,24 @@ module Api
   module V4
     class ReceiptsController < ApplicationController
       def index
-        if params[:transaction_id].present?
-          @hcb_code = HcbCode.find_by_public_id!(params[:transaction_id])
-          authorize! @hcb_code, to: :show?
-          @receipts = @hcb_code.receipts.with_attached_file.includes(user: { profile_picture_attachment: :blob })
-        else
+        receiptable_id = params[:receiptable_id].presence || params[:transaction_id].presence
+
+        # No receiptable, or the current user themselves: their receipt bin.
+        if receiptable_id.nil? || receiptable_id == current_user.public_id
           skip_verify_authorized!
-          @receipts = Receipt.in_receipt_bin.with_attached_file.includes(user: { profile_picture_attachment: :blob }).where(user: current_user)
+          return @receipts = Receipt.in_receipt_bin.with_attached_file.includes(user: { profile_picture_attachment: :blob }).where(user: current_user)
         end
+
+        # A reimbursement expense (rme_) or, as before, a transaction (txn_).
+        # Anything else, another user's ID included, is a 404.
+        receiptable = if receiptable_id.to_s.start_with?("#{::Reimbursement::Expense.get_public_id_prefix}_")
+                        ::Reimbursement::Expense.find_by_public_id!(receiptable_id)
+                      else
+                        HcbCode.find_by_public_id!(receiptable_id)
+                      end
+
+        authorize! receiptable, to: :show?
+        @receipts = receiptable.receipts.with_attached_file.includes(user: { profile_picture_attachment: :blob })
       end
 
       require_oauth2_scope "receipts:read", :index

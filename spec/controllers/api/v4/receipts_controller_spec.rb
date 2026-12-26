@@ -17,6 +17,46 @@ RSpec.describe Api::V4::ReceiptsController do
     request.headers["Authorization"] = "Bearer #{token.plaintext_token}"
   end
 
+  describe "#index" do
+    it "lists a transaction's receipts by transaction_id" do
+      hcb_code = create(:canonical_pending_transaction, event:).local_hcb_code
+
+      get(:index, params: { transaction_id: hcb_code.public_id }, as: :json)
+
+      expect(response).to have_http_status(:ok), response.body
+      expect(response.parsed_body).to eq([])
+    end
+
+    it "lists a reimbursement expense's receipts by receiptable_id" do
+      expense = create(:reimbursement_expense, report: create(:reimbursement_report, user:))
+
+      get(:index, params: { receiptable_id: expense.public_id }, as: :json)
+
+      expect(response).to have_http_status(:ok), response.body
+      expect(response.parsed_body).to eq([])
+    end
+
+    it "refuses an expense on a report the user can't see" do
+      expense = create(:reimbursement_expense)
+
+      get(:index, params: { receiptable_id: expense.public_id }, as: :json)
+
+      expect(response).to have_http_status(:forbidden)
+    end
+
+    it "returns the user's own receipt bin for their own ID" do
+      get(:index, params: { receiptable_id: user.public_id }, as: :json)
+
+      expect(response).to have_http_status(:ok), response.body
+    end
+
+    it "answers not found for another user's ID, whether or not they exist" do
+      get(:index, params: { receiptable_id: create(:user).public_id }, as: :json)
+
+      expect(response).to have_http_status(:not_found)
+    end
+  end
+
   describe "#create" do
     it "attaches the receipt to the transaction's ledger item" do
       hcb_code = create(:canonical_pending_transaction, event:).local_hcb_code
