@@ -6,9 +6,9 @@ RSpec.describe SuggestedPairingsController do
   include SessionSupport
   render_views
 
-  let(:user) { create(:user) }
-  let(:event) { create(:event) }
-  let(:stripe_card) { create(:stripe_card, :with_stripe_id, stripe_cardholder: create(:stripe_cardholder, user:), event:) }
+  let_it_be(:user) { create(:user) }
+  let_it_be(:event) { create(:event) }
+  let_it_be(:stripe_card) { create(:stripe_card, :with_stripe_id, stripe_cardholder: create(:stripe_cardholder, user:), event:) }
 
   # A receipt in the user's bin paired with a pending card charge on their card.
   def create_pairing

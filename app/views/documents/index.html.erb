@@ -29,16 +29,18 @@
     <h3>General documents</h3>
     <div class="grid grid-cols-3 gap-4">
       <% if @event.approved? && !@event.demo_mode? %>
-        <%= link_to event_verification_letter_path(event_id: @event.slug, format: "pdf") do %>
-          <li class="card card--hover h-100">
-            <div class="overflow-hidden" style="max-height: 250px;">
-              <%= image_tag event_verification_letter_path(event_id: @event.slug, format: "png"), width: 330, style: "max-width: 100%;" %>
-            </div>
+        <% if allowed_to?(:verification_letter?, @event, with: DocumentPolicy) %>
+          <%= link_to event_verification_letter_path(event_id: @event.slug, format: "pdf") do %>
+            <li class="card card--hover h-100">
+              <div class="overflow-hidden" style="max-height: 250px;">
+                <%= image_tag event_verification_letter_path(event_id: @event.slug, format: "png"), width: 330, style: "max-width: 100%;" %>
+              </div>
 
-            <strong class="h3 block mt1 leading-[1.125]">Verification letter</strong>
-            <%= user_mention @event.point_of_contact %>
-          </li>
-        <% end if @event.account_number %>
+              <strong class="h3 block mt1 leading-[1.125]">Verification letter</strong>
+              <%= user_mention @event.point_of_contact %>
+            </li>
+          <% end %>
+        <% end %>
         <%= link_to event_fiscal_sponsorship_letter_path(event_id: @event.slug, format: "pdf") do %>
             <li class="card card--hover h-100 w-fit">
               <div class="overflow-hidden" style="max-height: 250px;">

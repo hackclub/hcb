@@ -4,7 +4,7 @@ require "rails_helper"
 
 RSpec.describe StripeCard, type: :model do
   context "without stripe id" do
-    let(:stripe_card) { create(:stripe_card) }
+    let_it_be(:stripe_card) { create(:stripe_card) }
 
     it "is valid" do
       expect(stripe_card).to be_valid
@@ -12,7 +12,7 @@ RSpec.describe StripeCard, type: :model do
   end
 
   context "with stripe id" do
-    let(:stripe_card) { create(:stripe_card, :with_stripe_id) }
+    let_it_be(:stripe_card) { create(:stripe_card, :with_stripe_id) }
 
     it "is valid" do
       expect(stripe_card).to be_valid
@@ -20,8 +20,8 @@ RSpec.describe StripeCard, type: :model do
   end
 
   describe "#freeze!" do
-    let(:stripe_card) { create(:stripe_card, :with_stripe_id, initially_activated: true) }
-    let(:user) { create(:user) }
+    let_it_be(:stripe_card) { create(:stripe_card, :with_stripe_id, initially_activated: true) }
+    let_it_be(:user) { create(:user) }
 
     before do
       allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL))
@@ -61,11 +61,11 @@ RSpec.describe StripeCard, type: :model do
   end
 
   describe "activities" do
-    let(:cardholder) { create(:user) }
-    let(:manager) { create(:user) }
-    let(:event) { create(:event) }
-    let(:system_user) { create(:user, email: User::SYSTEM_USER_EMAIL) }
-    let(:stripe_card) do
+    let_it_be(:cardholder) { create(:user) }
+    let_it_be(:manager) { create(:user) }
+    let_it_be(:event) { create(:event) }
+    let_it_be(:system_user) { create(:user, email: User::SYSTEM_USER_EMAIL) }
+    let_it_be(:stripe_card) do
       create(:stripe_card, :with_stripe_id, event:, stripe_cardholder: create(:stripe_cardholder, user: cardholder), initially_activated: true)
     end
 
@@ -269,7 +269,7 @@ RSpec.describe StripeCard, type: :model do
   end
 
   describe "#total_spent" do
-    let(:stripe_card) { create(:stripe_card, :with_stripe_id) }
+    let_it_be(:stripe_card) { create(:stripe_card, :with_stripe_id) }
 
     # An approved Stripe authorization as the webhook imports it, with the
     # status Stripe reports for it.

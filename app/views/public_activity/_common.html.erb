@@ -6,7 +6,7 @@
       <%= avatar_for(defined?(hide_owner) && hide_owner ? nil : activity.owner, default_image: "https://cdn.hackclub.com/019c256a-a425-7ddc-aa02-9fe82bd89c6b/image.png") %>
     <% end %>
     <div class="flex flex-col" style="transform: translateY(-3px); line-height: 1.6">
-      <span>
+      <span class="ph-mask">
         <% unless defined?(hide_owner) && hide_owner %>
           <% if activity.owner == current_user %>
             <% if local_assigns[:possessive] %>

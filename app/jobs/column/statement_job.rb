@@ -65,7 +65,11 @@ module Column
 
       Tempfile.create("column_statement_csv") do |file|
         CSV.open(file, "w", headers: @headers, write_headers: true) do |csv|
-          rows.each { |row| csv << row }
+          rows.each do |row|
+            # SafeCsv only checks the first character, so a leading space (like
+            # an ACH description with no company name has) would hide a formula
+            csv << row.map { |value| SafeCsv.sanitize(value.is_a?(String) ? value.strip : value) }
+          end
         end
 
         column_statement = Column::Statement.new

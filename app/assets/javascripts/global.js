@@ -112,25 +112,6 @@ if (window.matchMedia) {
     })
 }
 
-// Attempt to load Fullstory
-$(document).ready(() => {
-  setTimeout(() => {
-    if (typeof FS === 'undefined') {
-      BK.blocked = true
-    } else {
-      fetch('https://rs.fullstory.com/rec/page', { method: 'POST' })
-        .then(res => {
-          if (!res.ok) {
-            BK.blocked = true
-          }
-        })
-        .catch(() => {
-          BK.blocked = true
-        })
-    }
-  }, 3000)
-})
-
 BK.money = amount => {
   if (typeof amount !== 'number') return '–'
   const localAmount = Math.abs(Math.round(amount) / 100).toLocaleString()

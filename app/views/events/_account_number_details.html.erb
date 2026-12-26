@@ -24,9 +24,9 @@
   <span class="flex flex-col">
     <span class="h4 muted">Routing</span>
     <% if account_number.nil? %>
-      <span class="font-mono muted fs-mask"><%= masked_account_detail nil, Column::AccountNumber::ROUTING_NUMBER_LENGTH %></span>
+      <span class="font-mono muted ph-mask"><%= masked_account_detail nil, Column::AccountNumber::ROUTING_NUMBER_LENGTH %></span>
     <% else %>
-      <%= copy_to_clipboard @event.routing_number, class: "font-mono fs-mask" do %>
+      <%= copy_to_clipboard @event.routing_number, class: "font-mono ph-no-capture" do %>
         <%= tag.span @event.routing_number, data: { controller: ("reveal-animation" if animated) } %>
       <% end %>
     <% end %>

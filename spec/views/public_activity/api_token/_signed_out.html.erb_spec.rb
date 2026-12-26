@@ -3,9 +3,9 @@
 require "rails_helper"
 
 RSpec.describe "public_activity/api_token/_signed_out" do
-  let(:user) { create(:user, full_name: "Jane Doe") }
-  let(:admin) { create(:user, :make_admin, full_name: "Admin Person") }
-  let(:token) { create(:api_token, user:) }
+  let_it_be(:user) { create(:user, full_name: "Jane Doe") }
+  let_it_be(:admin) { create(:user, :make_admin, full_name: "Admin Person") }
+  let_it_be(:token) { create(:api_token, user:) }
 
   def activity(owner: user, **parameters)
     PublicActivity::Activity.create!(trackable: token, key: "api_token.signed_out", owner:, recipient: user, parameters: parameters.stringify_keys)

@@ -7,27 +7,27 @@
 <% if activity.trackable.card_grant.present? %>
   <%= render layout: "/public_activity/common", locals: { activity:, current_user: } do %>
     created a <%= render_money activity.trackable.amount %> card grant on
-    <%= link_to source.name, source %> for
+    <%= activity_organization_link(activity, source, viewer: current_user) %> for
     <%= render "public_activity/card_grant/grantee", card_grant: activity.trackable.card_grant %>
     <%= "(rejected)" if activity.trackable.rejected? %>
   <% end %>
 <% elsif activity.trackable.destination_subledger_id && activity.trackable.source_subledger_id.nil? %>
   <%= render layout: "/public_activity/common", locals: { activity:, current_user: } do %>
-    sent a <%= render_money activity.trackable.amount %> top-up from <%= link_to source.name, source %>
+    sent a <%= render_money activity.trackable.amount %> top-up from <%= activity_organization_link(activity, source, viewer: current_user) %>
     <% if (card_grant = activity.trackable.destination_subledger&.card_grant) %>
       to <%= link_to_if allowed_to?(:show?, card_grant), "a card grant", card_grant_path(card_grant) %> for <%= render "public_activity/card_grant/grantee", card_grant: %>
     <% end %>
   <% end %>
 <% elsif activity.trackable.source_subledger_id && activity.trackable.destination_subledger_id.nil? %>
   <%= render layout: "/public_activity/common", locals: { activity:, current_user: } do %>
-    returned <%= render_money activity.trackable.amount %> to <%= link_to destination.name, destination %>
+    returned <%= render_money activity.trackable.amount %> to <%= activity_organization_link(activity, destination, viewer: current_user) %>
     <% if (card_grant = activity.trackable.source_subledger&.card_grant) %>
       from <%= link_to_if allowed_to?(:show?, card_grant), "a card grant", card_grant_path(card_grant) %> for <%= render "public_activity/card_grant/grantee", card_grant: %>
     <% end %>
   <% end %>
 <% else %>
   <%= render layout: "/public_activity/common", locals: { activity:, current_user: } do %>
-    transferred <%= render_money activity.trackable.amount %> from <%= link_to source.name, source %> to <%= link_to destination.name, destination %>
+    transferred <%= render_money activity.trackable.amount %> from <%= activity_organization_link(activity, source, viewer: current_user) %> to <%= activity_organization_link(activity, destination, viewer: current_user) %>
     <%= "(rejected)" if activity.trackable.rejected? %>
   <% end %>
 <% end %>

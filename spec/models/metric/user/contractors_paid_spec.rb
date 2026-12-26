@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe Metric::User::ContractorsPaid do
-  let(:user) { create(:user) }
-  let(:event) { create(:event) }
+  let_it_be(:user) { create(:user) }
+  let_it_be(:event) { create(:event) }
 
   def payment(payee:, amount_cents: 10_000, state: :successful, at: Time.zone.local(Metric.year, 6, 1), creator: user, attempt: :sent)
     create(:payment, payee:, creator:, amount_cents:).tap do |p|
@@ -29,7 +29,7 @@ RSpec.describe Metric::User::ContractorsPaid do
     payment(payee: bob, amount_cents: 99_000, creator: create(:user)) # someone else sent it
     payment(payee: bob, amount_cents: 99_000, state: :sent, attempt: :failed) # bounced
 
-    position = create(:payroll_position, payee: alice)
+    position = create(:payroll_position, payee: alice, aasm_state: :onboarded)
     june = Time.zone.local(Metric.year, 6, 1, 9)
     approved_invoice(position, submitted_at: june, approved_at: june + 1.hour)
     approved_invoice(position, submitted_at: june, approved_at: june + 3.hours)
@@ -61,7 +61,7 @@ RSpec.describe Metric::User::ContractorsPaid do
   # A manager can upload an invoice on a contractor's behalf, which approves it
   # in the same request. That's still an approval, but not a review.
   it "leaves invoices uploaded on a contractor's behalf out of the approval time" do
-    position = create(:payroll_position, payee: create(:payee, event:))
+    position = create(:payroll_position, payee: create(:payee, event:), aasm_state: :onboarded)
     june = Time.zone.local(Metric.year, 6, 1, 9)
     approved_invoice(position, submitted_at: june, approved_at: june + 2.hours)
     on_behalf = approved_invoice(position, submitted_at: june, approved_at: june)
