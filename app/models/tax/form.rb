@@ -61,7 +61,9 @@ module Tax
     # External service describes what service the form is currently linked to
     # Source describes where the data initially came from
     enum :external_service, { manual: "manual", taxbandits: "taxbandits" }, prefix: :sent_with
-    enum :source, { taxbandits: "taxbandits", tax1099: "tax1099", manual: "manual" }
+    # taxbandits_import: sent from TaxBandits directly (not by HCB), then imported
+    # by an admin. See Tax::TaxbanditsImportService.
+    enum :source, { taxbandits: "taxbandits", tax1099: "tax1099", manual: "manual", taxbandits_import: "taxbandits_import" }
 
     # https://developer.taxbandits.com/docs/whcertificate/status/
     enum :taxbandits_status, %w[
@@ -219,12 +221,7 @@ module Tax
       tin_match_status = nil
 
       if submission.present?
-        submission_form_type = submission["FormType"]
-        form_hash = submission[TaxbanditsService::TAXBANDITS_FORM_DATA_KEYS[submission_form_type]]
-
-        form_status_field = "#{submission["FormType"][4..]}Status"
-        form_status = form_hash[form_status_field]
-        tin_match_status = form_hash["TINMatching"]&.[]("Status")
+        form_status, tin_match_status = self.class.statuses_from_taxbandits_submission(submission)
       else
         status_response = TaxbanditsService.get_status(taxbandits_payee_ref)
         return if status_response.nil?
@@ -237,6 +234,16 @@ module Tax
         taxbandits_status: form_status.downcase,
         taxbandits_tin_matching_status: tin_match_status&.downcase
       )
+    end
+
+    # Fills in a new form from a submission that Tax::TaxbanditsImportService
+    # fetched. Returns false when TaxBandits has no form data for it yet.
+    def assign_taxbandits_submission(submission)
+      attributes = taxbandits_submission_attributes(submission)
+      return false if attributes.nil?
+
+      assign_attributes(attributes)
+      true
     end
 
     # Only the last four digits, and only ever shown to the payee themselves.
@@ -295,6 +302,14 @@ module Tax
     end
 
     class << self
+      # [form status, TIN matching status] from a WhCertificate/Get submission,
+      # as TaxBandits spells them (e.g. "COMPLETED", "SUCCESS").
+      def statuses_from_taxbandits_submission(submission)
+        form_hash = submission[TaxbanditsService::TAXBANDITS_FORM_DATA_KEYS[submission["FormType"]]] || {}
+
+        [form_hash["#{submission["FormType"].to_s[4..]}Status"], form_hash["TINMatching"]&.[]("Status")]
+      end
+
       # The PDF TaxBandits generated for a submission, or nil if there isn't one yet.
       def taxbandits_pdf(submission)
         submission_form_type = submission["FormType"]
@@ -369,6 +384,19 @@ module Tax
       submission = remote_taxbandits_submission
       return if submission.nil?
 
+      attributes = taxbandits_submission_attributes(submission)
+      update!(attributes) if attributes
+    rescue => e
+      # See #taxbandits_submission_attributes: nothing from the error may reach
+      # a log, so only its class is kept.
+      raise ImportError, "failed to import TaxBandits data for #{public_id} (#{e.class})", cause: nil
+    end
+
+    # The attributes HCB keeps from a TaxBandits submission (form and entity
+    # type, a fingerprint of the TIN, and the address), or nil if it has no form
+    # data yet. The submission carries the full, unmasked TIN, and must never be
+    # kept or logged.
+    def taxbandits_submission_attributes(submission)
       submission_form_type = submission["FormType"]
       form_data = submission.dig(TaxbanditsService::TAXBANDITS_FORM_DATA_KEYS[submission_form_type], "FormData")
 
@@ -400,7 +428,7 @@ module Tax
                    Tax::IdentificationNumber::Hasher.hash_tin(tin, tin_type:, country:)
                  end
 
-      update!(
+      {
         form_type: submission_form_type[4..],
         entity_type:,
         tin_type:,
@@ -411,7 +439,7 @@ module Tax
         address_state: address["State"] || address["ProvinceOrStateNm"],
         address_postal_code: address["PostalCd"] || address["ZipCd"],
         address_country: address["Country"]
-      )
+      }
     rescue => e
       # The raw submission, form_data, and TIN are all in scope here, so a raised
       # error's message/backtrace/cause could carry an SSN. Sever the cause and

@@ -172,8 +172,8 @@ RSpec.describe Tax::FormPolicy, :account_matrix, type: :policy do
   form_rules = %i[show? electronic_consent? completed?] + taxpayer_only
   # tax/forms#create asks create? about the legal entity; the rest are asked about a form.
   entity_rules = %i[create? new?]
-  # The Tax1099 import asks this with the Tax::Form class.
-  class_rules = %i[import_from_tax1099?]
+  # The Tax1099 and TaxBandits imports ask these with the Tax::Form class.
+  class_rules = %i[import_from_tax1099? import_from_taxbandits?]
   someone_elses = ->(_event, _user) { create(:legal_entity_user).legal_entity }
   their_own = ->(_event, user) { create(:legal_entity_user, user:).legal_entity }
   form_of = ->(entity) { ->(event, user) { Tax::Form.new(legal_entity: instance_exec(event, user, &entity)) } }

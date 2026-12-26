@@ -1,0 +1,78 @@
+<%# locals: () %>
+<% new_legal_entity = Admin::TaxbanditsImportsController::NEW_LEGAL_ENTITY %>
+
+<div class="card mb-4">
+  <h2 class="mt-0">Certificate</h2>
+  <dl class="m-0">
+    <dt>Name</dt><dd><%= @certificate.name || "—" %></dd>
+    <dt>Email</dt><dd><%= @certificate.email || "None on TaxBandits" %></dd>
+    <dt>Form</dt><dd><%= @certificate.form_type || "—" %><%= " (#{@certificate.tin_type})" if @certificate.tin_type %></dd>
+    <dt>Status</dt><dd><%= @certificate.status&.humanize || "—" %></dd>
+    <dt>PayeeRef</dt><dd><code><%= @certificate.payee_ref %></code></dd>
+  </dl>
+</div>
+
+<div class="card mb-4">
+  <h2 class="mt-0">User</h2>
+
+  <% if @user %>
+    <p class="mt-0">
+      Attaching to <strong><%= @user.full_name.presence || @user.email %></strong> (<%= @user.email %>).
+      <% if @email_user && @email_user != @user %>
+        <br><span class="muted">TaxBandits has this certificate under <%= @certificate.email %>, which belongs to a different user.</span>
+      <% end %>
+    </p>
+  <% elsif @certificate.email %>
+    <p class="mt-0">No HCB user has <strong><%= @certificate.email %></strong>. Importing creates one with that email.</p>
+  <% else %>
+    <p class="mt-0">TaxBandits has no email for this certificate. Find the payee's HCB user to attach it to.</p>
+  <% end %>
+
+  <%= form_with local: true, url: new_admin_taxbandits_import_path, method: :get, class: "flex items-center gap-2" do |form| %>
+    <%= form.hidden_field :payee_ref, value: @certificate.payee_ref %>
+    <%= combobox_tag :user_id, user_search_admin_index_path, placeholder: "User", selected: (@user if @user != @email_user), aria: { label: "User to attach this form to" } %>
+    <%= form.submit(@user || @certificate.email ? "Use a different user" : "Choose user", class: "btn btn-small") %>
+  <% end %>
+</div>
+
+<% if @user || @certificate.email %>
+  <div class="card">
+    <h2 class="mt-0">Legal entity</h2>
+
+    <%= form_with local: true, url: admin_taxbandits_imports_path, method: :post do |form| %>
+      <%= form.hidden_field :payee_ref, value: @certificate.payee_ref %>
+      <%= form.hidden_field :user_id, value: @user.id if @user %>
+
+      <% if @certificate.kind == :person && @candidates.empty? %>
+        <p class="mt-0">
+          This is a personal form, so it goes on <%= @user ? "#{@user.email}'s" : "the new user's" %> personal legal entity.
+        </p>
+      <% else %>
+        <% @candidates.each_with_index do |legal_entity, index| %>
+          <% form_status = if legal_entity.completed_tax_form?
+                             "tax form on file"
+                           elsif legal_entity.latest_tax_form.present?
+                             "form #{legal_entity.latest_tax_form.aasm_state.humanize(capitalize: false)}"
+                           else
+                             "no tax form"
+                           end %>
+          <label class="flex items-center gap-2 mb-2">
+            <%= form.radio_button :legal_entity_id, legal_entity.hashid, checked: index.zero?, required: true %>
+            <span><%= legal_entity.name.presence || legal_entity.display_name %> <span class="muted">(<%= legal_entity.entity_type&.humanize || "no type" %>, <%= form_status %>)</span></span>
+          </label>
+        <% end %>
+
+        <% unless @certificate.kind == :person %>
+          <label class="flex items-center gap-2 mb-2">
+            <%= form.radio_button :legal_entity_id, new_legal_entity, checked: @candidates.empty?, required: true %>
+            <span>Create a new business legal entity named</span>
+            <%= form.text_field :new_legal_entity_name, value: @certificate.name, placeholder: "Legal business name", aria: { label: "Name of the new business legal entity" } %>
+          </label>
+          <p class="muted text-sm">Its type (business or corporation) comes from the form.</p>
+        <% end %>
+      <% end %>
+
+      <%= form.submit "Import", class: "btn" %>
+    <% end %>
+  </div>
+<% end %>
