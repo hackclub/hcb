@@ -40,7 +40,6 @@ module McpService
             fee_percentage: (event.revenue_fee * 100).to_f,
             transparent: event.is_public?,
             financially_frozen: event.financially_frozen?,
-            playground_mode: event.demo_mode?,
             member_count: event.organizer_positions.count,
             created_at: event.created_at.iso8601,
             sub_organizations: (sub_organizations(event) if context.allowed_to?(event, :sub_organizations_in_v4?))

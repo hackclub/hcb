@@ -16,10 +16,6 @@ RSpec.describe WiseTransferPolicy, type: :policy do
     rule_matrix :create?, record: transfer, web: managers + %i[admin], v4: managers
   end
 
-  describe "create? on a demo org" do
-    rule_matrix :create?, record: transfer, org: -> { authz_org(:demo_mode) }, web: [], v4: []
-  end
-
   %i[approve? reject? update? mark_sent? mark_failed?].each do |rule|
     describe rule.to_s do
       rule_matrix rule, record: transfer, web: %i[admin]

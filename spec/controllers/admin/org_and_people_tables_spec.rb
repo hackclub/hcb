@@ -21,11 +21,11 @@ RSpec.describe AdminController, type: :controller do
       emails: %w[q to user_id],
       employee_payments: %w[q],
       employees: %w[q],
-      events: %w[active activity_since approved country demo_mode engaged funded hidden omitted organized_by pending plan point_of_contact_id q rejected risk_level sort_by tagged_with transparent unapproved],
+      events: %w[active activity_since approved country engaged funded hidden omitted organized_by pending plan point_of_contact_id q rejected risk_level sort_by tagged_with transparent unapproved],
       google_workspaces: %w[configuring event_id needs_ops_review pending_deletion q revocation_present verification_error],
       # balances' `format` / `monthly_breakdown` come from its export buttons (asserted below),
       # and its dates from the date range picker, which adds its inputs client-side (asserted below).
-      balances: %w[active activity_since approved country demo_mode engaged funded hidden omitted organized_by pending plan point_of_contact_id q rejected risk_level sort_by tagged_with transparent unapproved],
+      balances: %w[active activity_since approved country engaged funded hidden omitted organized_by pending plan point_of_contact_id q rejected risk_level sort_by tagged_with transparent unapproved],
     }.each do |action, expected|
       it "##{action}" do
         get action
@@ -40,7 +40,7 @@ RSpec.describe AdminController, type: :controller do
   describe "filters reflect the current search" do
     it "on the organizations table" do
       get :events, params: {
-        q: "robotics", transparent: "transparent", omitted: "omitted", demo_mode: "demo",
+        q: "robotics", transparent: "transparent", omitted: "omitted",
         active: "active", hidden: "hidden", funded: "funded", organized_by: "teenagers",
         sort_by: "balance_asc", activity_since: "2025-12-01", pending: "1", approved: "1",
       }
@@ -51,7 +51,6 @@ RSpec.describe AdminController, type: :controller do
       expect(form.at_css("input[name=q]")["value"]).to eq("robotics")
       expect(selected.call("transparent")).to eq("transparent")
       expect(selected.call("omitted")).to eq("omitted")
-      expect(selected.call("demo_mode")).to eq("demo")
       expect(selected.call("active")).to eq("active")
       expect(selected.call("hidden")).to eq("hidden")
       expect(selected.call("funded")).to eq("funded")

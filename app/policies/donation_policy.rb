@@ -15,7 +15,7 @@ class DonationPolicy < ApplicationPolicy
   alias_rule :payment_intent?, to: :create?
 
   def start_donation? = record.event.donation_page_available?
-  def make_donation? = record.event.donation_page_available? && !record.event.demo_mode?
+  def make_donation? = record.event.donation_page_available?
 
   def update? = manager? || staff?(:write)
 

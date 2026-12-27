@@ -26,10 +26,6 @@ RSpec.describe IncreaseCheckPolicy, type: :policy do
     describe "#{rule} with an admin:read token" do
       rule_matrix rule, record: check, v4_scopes: "read write admin:read", v4: managers
     end
-
-    describe "#{rule} on a demo org" do
-      rule_matrix rule, record: check, org: -> { authz_org(:demo_mode) }, web: [], v4: []
-    end
   end
 
   describe "stop? an issued check" do
@@ -46,10 +42,6 @@ RSpec.describe IncreaseCheckPolicy, type: :policy do
 
   describe "stop? a check that isn't issued" do
     rule_matrix :stop?, record: check, personas: %i[manager admin], web: [], v4: []
-  end
-
-  describe "stop? on a demo org" do
-    rule_matrix :stop?, record: issued, org: -> { authz_org(:demo_mode) }, web: [], v4: []
   end
 
   describe "approve?" do
