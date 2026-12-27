@@ -234,6 +234,21 @@ RSpec.describe ReceiptsController do
       # Picking a receipt is all the picker does: no links out, no delete
       expect(card.css("a, .receipt__actions")).to be_empty
     end
+
+    # A page loads one picker per transaction, so its fields can't have ids
+    it "gives the search box and the form's fields no ids" do
+      user = create(:user, :make_admin)
+      create_session(user, verified: true)
+      ledger_item = create(:canonical_pending_transaction).local_hcb_code.ledger_item
+      ::ReceiptService::Create.new(uploader: user, attachments: [fixture_file_upload("receipt.png", "image/png")], upload_method: "receipt_center").run!
+
+      get :link_modal, params: { receiptable_type: "Ledger::Item", receiptable_id: ledger_item.id, popover: "HcbCode:1" }
+
+      form = Nokogiri::HTML5.fragment(response.body).at_css("form")
+      expect(form.css("input[type=text], input[type=hidden], select").pluck("id").compact).to be_empty
+      expect(form.at_css("input[data-receipt-select-target=search]")["aria-label"]).to eq("Search receipts")
+      expect(form.css("[name]").pluck("name")).to include("receipt_id", "receiptable_id", "receiptable_type", "show_link", "popover", "show_receipt_button", "show_author_img", "show_event_name")
+    end
   end
 
   describe "with a Ledger::Item receiptable" do
