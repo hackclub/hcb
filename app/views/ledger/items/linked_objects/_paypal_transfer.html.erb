@@ -6,7 +6,7 @@
   <%= render "ledger/items/heading", ledger_item: ledger_item, render_status: false do %>
     <span>
       <span class="regular muted"><%= paypal_transfer.deposited? ? "Transferred " : "Transferring " %> </span>
-      <%= paypal_transfer.recipient_name %>
+      <span class="ph-mask"><%= paypal_transfer.recipient_name %></span>
       <span class="regular"><%= render_money paypal_transfer.amount %></span>
       <span class="regular muted">via PayPal</span>
     </span>
@@ -29,17 +29,17 @@
     <section class="ledger-item--info">
       <p>
         <strong>Recipient name</strong>
-        <%= paypal_transfer.recipient_name %>
+        <span class="ph-mask"><%= paypal_transfer.recipient_name %></span>
       </p>
 
       <p>
         <strong>Recipient email</strong>
-        <%= paypal_transfer.recipient_email %>
+        <span class="ph-no-capture"><%= paypal_transfer.recipient_email %></span>
       </p>
 
       <p>
         <strong>Payment purpose</strong>
-        <%= paypal_transfer.payment_for %>
+        <span class="ph-mask"><%= paypal_transfer.payment_for %></span>
       </p>
 
       <p>

@@ -15,7 +15,7 @@ RSpec.describe Admin::ReviewRedirect, type: :controller do
     end
   end
 
-  let(:admin) { create(:user, :make_admin) }
+  let_it_be(:admin) { create(:user, :make_admin) }
 
   before do
     routes.draw do

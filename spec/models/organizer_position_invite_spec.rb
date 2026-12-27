@@ -46,7 +46,7 @@ RSpec.describe OrganizerPositionInvite, type: :model do
   end
 
   describe "contract signing" do
-    let(:invite) { create(:organizer_position_invite, is_signee: true) }
+    let_it_be(:invite) { create(:organizer_position_invite, is_signee: true) }
     let(:contract) do
       Contract::FiscalSponsorship.create!(contractable: invite, external_service: :manual).tap do |contract|
         contract.parties.create!(user: invite.user, role: :signee)

@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe Disbursement::Outgoing, type: :model do
-  let(:disbursement) { create(:disbursement) }
+  let_it_be(:disbursement) { create(:disbursement) }
   let(:outgoing) { disbursement.outgoing_disbursement }
 
   describe "#hcb_code / #local_hcb_code" do
@@ -38,8 +38,8 @@ RSpec.describe Disbursement::Outgoing, type: :model do
 
   describe "#subledger" do
     context "when source subledger is set" do
-      let(:source_event) { create(:event) }
-      let(:source_subledger) { create(:subledger, event: source_event) }
+      let_it_be(:source_event) { create(:event) }
+      let_it_be(:source_subledger) { create(:subledger, event: source_event) }
       let(:disbursement_with_subledger) { build(:disbursement, source_event:, source_subledger:) }
       let(:outgoing_with_subledger) { disbursement_with_subledger.outgoing_disbursement }
 

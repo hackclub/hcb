@@ -22,6 +22,13 @@ RSpec.describe Payment, type: :model do
     allow(payment).to receive(:legal_entity).and_return(legal_entity)
   end
 
+  it "can't be created for a frozen org" do
+    payee.event.update!(financially_frozen: true)
+
+    expect(payment).not_to be_valid
+    expect(payment.errors[:base].join).to include("frozen")
+  end
+
   describe "state machine" do
     describe "initial state" do
       it "starts as pending_legal_entity" do
@@ -63,7 +70,7 @@ RSpec.describe Payment, type: :model do
     end
 
     context "when the legal entity is payable and has a default payout method" do
-      let(:payout_method) { create(:legal_entity_payout_method) }
+      let_it_be(:payout_method) { create(:legal_entity_payout_method) }
 
       before do
         allow_any_instance_of(Payment::Attempt).to receive(:create_transfer!)
@@ -83,7 +90,7 @@ RSpec.describe Payment, type: :model do
     end
 
     context "when the legal entity is payable but its default payout method is incomplete" do
-      let(:payout_method) { create(:legal_entity_payout_method) }
+      let_it_be(:payout_method) { create(:legal_entity_payout_method) }
 
       before { allow(payout_method).to receive(:incomplete?).and_return(true) }
 
@@ -123,7 +130,7 @@ RSpec.describe Payment, type: :model do
     end
 
     context "when the legal entity lacks a completed tax form but the payment doesn't require one" do
-      let(:payout_method) { create(:legal_entity_payout_method) }
+      let_it_be(:payout_method) { create(:legal_entity_payout_method) }
 
       # Mirrors LegalEntity#payable?: payable only once the tax form requirement
       # is dropped, so these examples fail if Payment stops passing
@@ -194,9 +201,9 @@ RSpec.describe Payment, type: :model do
     end
 
     context "for a managed legal entity" do
-      let(:user) { create(:user) }
-      let(:event) { create(:event) }
-      let(:managed) { create(:legal_entity, :person, managing_event: event) }
+      let_it_be(:user) { create(:user) }
+      let_it_be(:event) { create(:event) }
+      let_it_be(:managed) { create(:legal_entity, :person, managing_event: event) }
       let(:payee) { create(:payee, event:, legal_entity: managed, email: user.email) }
 
       before do
@@ -244,8 +251,8 @@ RSpec.describe Payment, type: :model do
 
     # :person avoids the LegalEntity after_create :send_tax_form! hook (which
     # hits an external API for business entities).
-    let(:legal_entity) { create(:legal_entity, :person) }
-    let(:payee)        { create(:payee, legal_entity:) }
+    let_it_be(:legal_entity) { create(:legal_entity, :person) }
+    let(:payee) { create(:payee, legal_entity:) }
 
     # Form is in :sent state with TIN matching already verified — payable? will
     # pass once the form transitions to :completed.
@@ -268,7 +275,7 @@ RSpec.describe Payment, type: :model do
 
     context "when the tax form is completed and the entity becomes payable" do
       context "with a default payout method" do
-        let!(:payout_method) { create(:legal_entity_payout_method, legal_entity:, default: true) }
+        let_it_be(:payout_method) { create(:legal_entity_payout_method, legal_entity:, default: true) }
 
         before { allow_any_instance_of(Payment::Attempt).to receive(:create_transfer!) }
 
@@ -304,7 +311,7 @@ RSpec.describe Payment, type: :model do
   end
 
   describe "#retry!" do
-    let(:payout_method) { create(:legal_entity_payout_method) }
+    let_it_be(:payout_method) { create(:legal_entity_payout_method) }
     let(:payment) do
       p = build(:payment, payee: create(:payee))
       # Save with payable: false so after_create sends a mailer (suppressed by
@@ -364,6 +371,30 @@ RSpec.describe Payment, type: :model do
       it "raises ArgumentError" do
         expect { payment.retry! }.to raise_error(ArgumentError, /default payout method is missing/)
       end
+    end
+  end
+
+  describe "validations" do
+    it "is valid with a positive amount and a purpose" do
+      expect(payment).to be_valid
+    end
+
+    it "rejects a zero amount" do
+      payment.amount_cents = 0
+      expect(payment).not_to be_valid
+      expect(payment.errors[:amount_cents]).to be_present
+    end
+
+    it "rejects a negative amount" do
+      payment.amount_cents = -100
+      expect(payment).not_to be_valid
+      expect(payment.errors[:amount_cents]).to be_present
+    end
+
+    it "rejects a blank purpose" do
+      payment.purpose = " "
+      expect(payment).not_to be_valid
+      expect(payment.errors[:purpose]).to be_present
     end
   end
 

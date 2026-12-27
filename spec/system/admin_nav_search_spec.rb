@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "Searching the admin sidebar", type: :system do
-  let(:user) { create(:user, :make_admin) }
+  let_it_be(:user) { create(:user, :make_admin) }
   let(:search) { find("input[data-admin-nav-search-target=input]") }
 
   before do

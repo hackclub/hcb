@@ -8,7 +8,7 @@ require "rails_helper"
 RSpec.describe "Donation Turnstile", type: :request do
   include DonationSupport
 
-  let(:event) { create(:event) }
+  let_it_be(:event) { create(:event) }
   let(:token) { "0.turnstile-token" }
 
   before do

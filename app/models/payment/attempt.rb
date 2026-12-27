@@ -70,12 +70,12 @@ class Payment
           payment.mark_sent!
 
           fee = if payout.is_a?(WiseTransfer)
-                  if payout.ledger_item.nil?
-                    Rails.error.unexpected "Missing ledger item for WiseTransfer #{payout.id} on payment attempt #{id}"
-                    0
-                  else
-                    payout.ledger_item.amount_cents.abs - MoneyService.convert_to_usd_wise(payment.amount_cents, payment.currency)
-                  end
+                  # Use the transfer's own USD amount rather than its ledger
+                  # item: the ledger item is only re-mapped after the
+                  # transaction commits, so here it still holds the quote
+                  # from when the transfer was created, not the amount the
+                  # admin just entered.
+                  payout.usd_amount_cents_or_quoted - MoneyService.convert_to_usd_wise(payment.amount_cents, payment.currency)
                 elsif payout.is_a?(Wire) && payout.usd_amount_cents < payment.event.minimum_wire_amount_cents
                   Wire::SMALL_WIRE_FEE_AMOUNT_CENTS
                 else
@@ -85,7 +85,7 @@ class Payment
           if fee.positive?
             Payment::AttemptMailer.with(attempt: self, fee:).sent_with_fee.deliver_later
           elsif fee.negative?
-            Rails.error.unexpected "Negative fee (#{fee}) calculated for payment #{id}"
+            Rails.error.unexpected "Negative fee (#{fee}) calculated for payment attempt #{id} (payment #{payment_id})"
           end
         end
       end
@@ -164,7 +164,9 @@ class Payment
               amount: payment.amount_cents,
               memo: "Payment for \"#{payment.purpose}\".",
               payment_for: "Payment for \"#{payment.purpose}\".",
-              recipient_name: payment.payee.display_name,
+              # The payee's display name is only what the organizer typed;
+              # payouts go out under the legal entity's (legal) name.
+              recipient_name: legal_entity.name.presence || payment.payee.display_name,
               recipient_email: payment.payee.email,
               currency: payment.currency,
               user: payment.creator,

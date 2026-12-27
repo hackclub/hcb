@@ -9,8 +9,8 @@ require "rails_helper"
 # the OPI accept page.
 RSpec.describe OrganizerPositionInvitesMailer, type: :mailer do
   describe "#notify for a request-approval invite" do
-    let(:event) { create(:event) }
-    let(:requester) { create(:user, verified: true, email: "requester-#{SecureRandom.hex(2)}@example.invalid") }
+    let_it_be(:event) { create(:event) }
+    let_it_be(:requester) { create(:user, verified: true, email: "requester-#{SecureRandom.hex(2)}@example.invalid") }
 
     def build_invite(accepted:)
       link = event.organizer_position_invite_links.create!(creator: requester, expires_in: 0)

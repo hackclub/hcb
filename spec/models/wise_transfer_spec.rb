@@ -204,7 +204,7 @@ RSpec.describe WiseTransfer do
     context "when the transfer pays out a reimbursement report" do
       # Payout holdings live on the reimbursement clearinghouse event, which
       # must exist for their pending transaction to be created.
-      let(:clearinghouse) { create(:event, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING) }
+      let_it_be(:clearinghouse) { create(:event, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING) }
       let(:wise_transfer) { create_sent_wise_transfer(event: clearinghouse) }
       let!(:payout_holding) do
         Reimbursement::PayoutHolding.create!(
@@ -290,7 +290,7 @@ RSpec.describe WiseTransfer do
   end
 
   describe "ledger" do
-    let(:event) { create(:event, :with_positive_balance) }
+    let_it_be(:event) { create(:event, :with_positive_balance) }
 
     def create_transfer
       WiseTransfer.create!(

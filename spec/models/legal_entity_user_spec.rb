@@ -6,7 +6,7 @@ RSpec.describe LegalEntityUser, type: :model do
   describe "validations" do
     describe "#person_entities_have_one_user" do
       context "when the legal entity is a person" do
-        let(:user) { create(:user) }
+        let_it_be(:user) { create(:user) }
         # The user's auto-created person entity is the one we test against,
         # so we don't need to create a separate one.
         let(:person_entity) { user.legal_entities.find_by(entity_type: :person) }
@@ -26,7 +26,7 @@ RSpec.describe LegalEntityUser, type: :model do
       end
 
       context "when the legal entity is not a person" do
-        let(:non_person_entity) { create(:legal_entity, :business) }
+        let_it_be(:non_person_entity) { create(:legal_entity, :business) }
 
         it "allows multiple users on the same business entity" do
           create(:legal_entity_user, legal_entity: non_person_entity)
@@ -39,7 +39,7 @@ RSpec.describe LegalEntityUser, type: :model do
 
     describe "#user_only_has_one_person_entity" do
       context "when the legal entity is a person" do
-        let(:user) { create(:user) }
+        let_it_be(:user) { create(:user) }
         let(:existing_person_entity) { user.legal_entities.find_by(entity_type: :person) }
 
         it "is valid on the auto-created person entity user record" do
@@ -57,7 +57,7 @@ RSpec.describe LegalEntityUser, type: :model do
       end
 
       context "when the legal entity is not a person" do
-        let(:user) { create(:user) }
+        let_it_be(:user) { create(:user) }
 
         it "allows the user to belong to multiple business entities" do
           create(:legal_entity_user, legal_entity: create(:legal_entity, :business), user:)

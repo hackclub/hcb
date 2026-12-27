@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe "Event statement of activity", type: :request do
-  let(:event) { create(:event, activated_at: Date.new(2020, 1, 1)) }
-  let(:user) { create(:user, :make_auditor) }
+  let_it_be(:event) { create(:event, activated_at: Date.new(2020, 1, 1)) }
+  let_it_be(:user) { create(:user, :make_auditor) }
 
   before do
     allow_any_instance_of(SessionsHelper)

@@ -45,6 +45,23 @@ module McpService
           item
         end
 
+        # A card's last four digits are the cardholder's, and on the web
+        # the card's team's too (StripeCardPolicy#view_card_number?).
+        def show_last4?(context, card)
+          card.user == context.user || context.allowed_to?(card, :view_card_number?)
+        end
+
+        # A slug can be the start of its user's email, which a card grant's
+        # recipient usually signed up with, so theirs is only for whoever may
+        # see that email.
+        def show_grant_recipient_slug?(context, card_grant)
+          card_grant.nil? || card_grant.user == context.user || context.allowed_to?(card_grant, :view_email?)
+        end
+
+        def serialize_card(context, card)
+          Serializer.card(card, show_last4: show_last4?(context, card), show_slug: show_grant_recipient_slug?(context, card.card_grant))
+        end
+
         def serialize_transactions(items)
           Serializer.transactions(items)
         end

@@ -69,8 +69,8 @@
         </div>
         <h3 class="mb0"><%= icon[:name] %></h3>
         <p class="mt0 muted"><%= icon[:criteria] %></p>
-        <div class="card__banner card__banner--bottom card__darker mb0">
-          <%= link_to "SVG", "/brand/hcb-icon-#{icon[:name].parameterize}.svg", class: "btn bg-info mr2 w-auto", target: :_blank, download: "" %>
+        <div class="card__banner card__banner--bottom card__darker mb0 flex flex-wrap items-center gap-2">
+          <%= link_to "SVG", "/brand/hcb-icon-#{icon[:name].parameterize}.svg", class: "btn bg-info w-auto", target: :_blank, download: "" %>
           <%= link_to "PNG", "/brand/hcb-icon-#{icon[:name].parameterize}.png", class: "btn bg-accent", target: :_blank, download: "" %>
         </div>
       </div>

@@ -6,7 +6,7 @@
   <% response.headers["X-Flash"] = "true" -%>
 <% end -%>
 
-<div id="flash-container">
+<div id="flash-container" class="ph-mask">
   <% messages.each_with_index do |(key, value), index| %>
     <article
       role="alertdialog"
