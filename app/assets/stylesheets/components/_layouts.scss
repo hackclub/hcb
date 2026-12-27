@@ -7,6 +7,11 @@
     display: none;
   }
 
+  html:has(.sidebar--overlay:not(.overlay--hidden)) {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
   .sidebar--overlay {
     @apply fixed top-0 left-0 w-full h-dvh;
     background-color: rgba(0, 0, 0, 0.2);
@@ -29,9 +34,9 @@
     background-color: rgba(255, 255, 255, 0.8);
 
     @media (max-width: 1024px) {
-      background-color: rgba(255, 255, 255, 0.9) !important;
+      background-color: $white !important;
       [data-dark='true'] & {
-        background-color: rgba(37, 36, 41, 0.9) !important;
+        background-color: $darkless !important;
       }
     }
     @media (min-width: 1024px) {
@@ -87,6 +92,7 @@
       overflow: hidden;
       @apply flex-1 w-full p-2 px-5;
       overflow-y: auto;
+      overscroll-behavior-y: contain;
     }
   }
 }
