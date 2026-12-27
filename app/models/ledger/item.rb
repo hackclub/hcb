@@ -134,8 +134,12 @@ class Ledger
 
     after_create_commit :assign_linked_object!
 
+    # Set when creating an item whose creator maps it itself once it has
+    # given the item its transactions, so it isn't mapped while still empty.
+    attr_accessor :skip_map_on_create
+
     # map! calls refresh!
-    after_create :map!
+    after_create :map!, unless: :skip_map_on_create
     after_touch :map!
 
     after_update if: -> { linked_object_type == "CardCharge" && saved_change_to_status? && status.in?(%w[reversed released]) } do
@@ -426,8 +430,10 @@ class Ledger
       primary_mapping&.pinned? || false
     end
 
-    private
-
+    # Links the item to what its transactions belong to (a transfer, an
+    # invoice, ...). Runs once the item's creation has been committed; code that
+    # assigns transactions inside a database transaction can call it there
+    # instead, so the item is committed already linked.
     def assign_linked_object!
       # Once a linked object is assigned, it should never be changed.
       # In the event of a merger of ledger items (e.g. mapping a CT to an LI with an existing CPT),
@@ -439,6 +445,8 @@ class Ledger
 
       update!(linked_object:) if linked_object.present?
     end
+
+    private
 
     # When the item became "intended" — a linked object with no transactions yet
     # (e.g. an unpaid invoice). Unlike pending_at/settled_at there's no

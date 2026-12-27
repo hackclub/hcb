@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe TransactionEngine::HashedTransactionService::RawCsvTransaction::Import do
-  let!(:raw_csv_transaction) { create(:raw_csv_transaction) }
+  let_it_be(:raw_csv_transaction) { create(:raw_csv_transaction) }
 
   let(:service) { TransactionEngine::HashedTransactionService::RawCsvTransaction::Import.new }
 

@@ -21,7 +21,7 @@ RSpec.describe Authz::Checker do
     end
   end
 
-  let(:user) { create(:user) }
+  let_it_be(:user) { create(:user) }
 
   it "passes the user and API access to the policy" do
     api = instance_double(Authz::ApiAccess)

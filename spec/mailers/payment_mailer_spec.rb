@@ -4,9 +4,9 @@ require "rails_helper"
 
 RSpec.describe PaymentMailer, type: :mailer do
   describe "#acceptance_reminder" do
-    let(:payee) { create(:payee) }
-    let(:payment) { create(:payment, payee:) }
-    let!(:payout_method) do
+    let_it_be(:payee) { create(:payee) }
+    let_it_be(:payment) { create(:payment, payee:) }
+    let_it_be(:payout_method) do
       payee.legal_entity.payout_methods.create!(default: true, details: create(:wise_transfer_payout_method_details))
     end
 

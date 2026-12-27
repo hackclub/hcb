@@ -3,9 +3,9 @@
 require "rails_helper"
 
 RSpec.describe "Adding a receipt to a transaction opened over the Receipt Bin", type: :system do
-  let(:user) { create(:user, phone_number: "+18556254225") }
-  let(:event) { create(:event) }
-  let(:card) { create(:stripe_card, :with_stripe_id, event:, stripe_cardholder: create(:stripe_cardholder, user:)) }
+  let_it_be(:user) { create(:user, phone_number: "+18556254225") }
+  let_it_be(:event) { create(:event) }
+  let_it_be(:card) { create(:stripe_card, :with_stripe_id, event:, stripe_cardholder: create(:stripe_cardholder, user:)) }
   let(:charge) do
     raw_pending_stripe_transaction = create(:raw_pending_stripe_transaction, stripe_card: card, amount_cents: -1234, stripe_merchant_category_code: "5462")
     create(:canonical_pending_transaction, raw_pending_stripe_transaction:, amount_cents: -1234, event:)
@@ -16,8 +16,11 @@ RSpec.describe "Adding a receipt to a transaction opened over the Receipt Bin", 
   # A 1x1 PNG
   let(:png_base64) { "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==" }
 
-  before do
+  before_all do
     create(:organizer_position_invite, :accepted, event:, user:)
+  end
+
+  before do
     sign_in(user)
     charge
     visit my_inbox_path

@@ -1,4 +1,5 @@
 <% title "#{@user.name}: admin details" %>
+<% content_for :head_title, "User ##{@user.id}: admin details" %>
 
 <%= turbo_frame_tag :admin_details do %>
   <div class="flex flex-col gap-4">

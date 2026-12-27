@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe GSuiteAccountService::BulkCreate do
-  let(:g_suite) { create(:g_suite, domain: "event.example.com", aasm_state: "verified") }
-  let(:current_user) { create(:user, :make_admin) }
+  let_it_be(:g_suite) { create(:g_suite, domain: "event.example.com", aasm_state: "verified") }
+  let_it_be(:current_user) { create(:user, :make_admin) }
 
   def run(content)
     described_class.new(g_suite:, csv_file: StringIO.new(content), current_user:).run
@@ -119,6 +119,14 @@ RSpec.describe GSuiteAccountService::BulkCreate do
       expect_errors(csv("#{"a" * 61},Doe,#{"j" * 65},jane@example.org"),
                     "Row 2: first_name can't be longer than 60 characters",
                     "Row 2: address can't be longer than 64 characters before the @")
+    end
+
+    it "when a username isn't one Google allows, with one error for the row" do
+      ["jane..doe", ".jane", "jane+doe"].each do |username|
+        result = run(csv("Jane,Doe,#{username},jane@example.org"))
+
+        expect(result.errors).to contain_exactly(start_with("Row 2: '#{username}' is not a valid address"))
+      end
     end
 
     it "when the backup email is on the same domain" do

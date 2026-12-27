@@ -3,10 +3,10 @@
 require "rails_helper"
 
 RSpec.describe Payroll::Invoice, type: :model do
-  let(:event) { create(:event) }
-  let(:payee) { create(:payee, event:) }
-  let(:position) { create(:payroll_position, payee:, aasm_state: :onboarded) }
-  let(:approver) { create(:user) }
+  let_it_be(:event) { create(:event) }
+  let_it_be(:payee) { create(:payee, event:) }
+  let_it_be(:position) { create(:payroll_position, payee:, aasm_state: :onboarded) }
+  let_it_be(:approver) { create(:user) }
 
   before do
     allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL))
@@ -24,6 +24,11 @@ RSpec.describe Payroll::Invoice, type: :model do
     it "rejects non-positive amounts" do
       expect(build_invoice(amount_cents: 0)).not_to be_valid
       expect(build_invoice(amount_cents: -100)).not_to be_valid
+    end
+
+    it "requires a name on new invoices" do
+      expect(build_invoice(name: "")).not_to be_valid
+      expect(build_invoice(name: " ")).not_to be_valid
     end
 
     it "requires both dates on new invoices" do

@@ -3,13 +3,22 @@
 require "rails_helper"
 
 RSpec.describe GovernanceService::Admin::Transfer::Approval do
-  let(:limit) { create(:governance_admin_transfer_limit, amount_cents: 1_000_00) }
+  # Shared: each example's approval attempts roll back with it.
+  let_it_be(:limit) { create(:governance_admin_transfer_limit, amount_cents: 1_000_00) }
   let(:admin) { limit.user }
-  let(:transfer) do
-    stub_request(:get, "https://api.column.com/institutions/DEUTDEDB")
-      .to_return_json(status: 200, body: { country_code: "DE" })
+  # A wire looks its bank's country up when saved; WebMock clears stubs after
+  # each example, so the stub is set here and again below.
+  let_it_be(:transfer) do
+    stub_bank_country
     create(:wire, event: create(:event, :with_positive_balance))
   end
+
+  def stub_bank_country
+    stub_request(:get, "https://api.column.com/institutions/DEUTDEDB")
+      .to_return_json(status: 200, body: { country_code: "DE" })
+  end
+
+  before { stub_bank_country }
 
   def approve(amount_cents)
     described_class.new(transfer:, amount_cents:, user: admin).ensure_may_approve!

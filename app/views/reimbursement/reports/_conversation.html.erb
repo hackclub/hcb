@@ -39,7 +39,7 @@
             <% else %>
               <%= raw_text %>
             <% end %>
-            to <%= @report.user.name %>
+            to <span class="ph-mask"><%= @report.user.name %></span>
           <% end %>
         <% end %>
         <% changes = {
@@ -65,7 +65,7 @@
           <% if state_change == "draft" && item.changeset["aasm_state"]&.first.nil? && @report.from_public_reimbursement_form? %>
             <% whodunnit = nil %>
           <% elsif state_change == "draft" && item.changeset["aasm_state"]&.first.nil? && @report.user != whodunnit %>
-            <% message = "invited #{@report.user.initial_name} to this draft report" %>
+            <% message = safe_join(["invited ", tag.span(@report.user.initial_name, class: "ph-mask"), " to this draft report"]) %>
           <% end %>
 
           <%# if "whodunnit" is the report's creator, team review was not required for this report. %>
@@ -116,7 +116,7 @@
                 </div>
               </div>
               <% if item.event == "update" %>
-                <ul class="list-reset" style="margin-left: 52px;">
+                <ul class="list-reset ph-no-capture" style="margin-left: 52px;">
                   <% changes.each do |field, changes| %>
                     <li>
                       <strong class="muted"><%= render_audit_log_field(field) %>:</strong>

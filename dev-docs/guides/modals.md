@@ -20,7 +20,7 @@ It all listens once on the document, so a page can render hundreds of modals (on
 
 | Option | |
 | --- | --- |
-| `title` (first argument) | Renders the header with a close button. Leave it out to write your own header, using `modal_close` for the button. |
+| `title` (first argument) | Renders the header with a close button. Leave it out to write your own header, using `modal_close` for the button. Plain strings are escaped, so build one with markup using `safe_join`. |
 | `id:` | Required. What triggers point at. |
 | `size:` | `:wide` or `:huge`. |
 | `external_link:` | Adds an "open in new tab" link to the header. |
