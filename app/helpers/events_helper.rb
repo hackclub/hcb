@@ -155,7 +155,7 @@ module EventsHelper
       tooltip: "Send & transfer money",
       icon: "payment-transfer",
       symbol: :transfers,
-      available_proc: ->(event) { allowed_to?(:transfers?, event) && !Flipper.enabled?(:payments_contractors_refresh_2026_06_26, event) }
+      available_proc: ->(event) { allowed_to?(:transfers?, event) && !event.payments_and_contractors_enabled? }
     },
     {
       name: "Payments",
@@ -217,7 +217,7 @@ module EventsHelper
           if event.g_suites.any?
             "Manage domain Google Workspace"
           else
-            Flipper.enabled?(:google_workspace, event) ? "Set up domain Google Workspace" : "Register for Google Workspace Waitlist"
+            Flipper.enabled?(:google_workspace, event) ? "Set up domain Google Workspace" : "Register for Google Workspace waitlist"
           end
         end
       end,
@@ -366,7 +366,7 @@ module EventsHelper
     children << tag.span("BETA", class: "badge bg-info text-xs ml-3") if beta
     children = safe_join(children)
 
-    if admin && !auditor_signed_in?
+    if admin && !allowed_to?(:view_admin_dock_items?, :staff)
       return ""
     end
 
@@ -433,7 +433,7 @@ module EventsHelper
   end
 
   def hq_without_reader_access?(event)
-    event.id == EventMappingEngine::EventIds::HACK_CLUB_HQ && !OrganizerPosition.role_at_least?(current_user, event, :reader)
+    event.id == EventMappingEngine::EventIds::HACK_CLUB_HQ && !allowed_to?(:view_full_history?, event)
   end
 
   def auto_discover_feed(event)

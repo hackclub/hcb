@@ -6,8 +6,4 @@ class OrganizerPositionInvite::LinkPolicy < ApplicationPolicy
   def create? = admin_or_manager?
   def deactivate? = admin_or_manager?
 
-  private
-
-  def admin_or_manager? = staff?(:write) || manager?
-
 end

@@ -39,20 +39,20 @@
 <% valid_contracts = current_user.contracts.sent.select { |contract| contract.party(:signee).present? } %>
 <% if valid_contracts.any? %>
   <h2 class="user-home-section mt-4 mb-2 w-full">Pending forms</h2>
-  <p class="text-left my0 w-100 muted">Forms are sent to your HCB email, currently set to <%= mail_to current_user.email %>.</p>
+  <p class="text-left my0 w-100 muted">Forms are sent to your HCB email, currently set to <%= mail_to current_user.email, class: "ph-no-capture" %>.</p>
   <div class="grid grid--narrow grid-cols-1 text-left w-full mt-2">
     <%= render partial: "contracts/contract", collection: valid_contracts, as: :contract %>
   </div>
 <% end %>
 
-<% if current_user.card_grants.not_activated.any? %>
+<% if @pending_card_grants.any? %>
   <h2 class="user-home-section mb-2">Pending grant invitations</h2>
   <ul class="grid grid-cols-1 text-left w-full mt0">
-    <% current_user.card_grants.not_activated.each do |grant| %>
+    <% @pending_card_grants.each do |grant| %>
       <div class="card mx-auto text-center sm:text-left flex items-center flex-col sm:flex-row w-full">
         <div class="flex-1">
           <p class="my-0 text-lg font-[700]">You have a grant invitation from <%= grant.event.name %></p>
-          <p class="my-0 text-md"><%= render_money grant.amount %><% if grant.purpose.present? %> for <strong><%= grant.purpose %></strong><% end %></p>
+          <p class="my-0 text-md"><%= render_money grant.amount %><% if grant.purpose.present? %> for <strong class="ph-mask"><%= grant.purpose %></strong><% end %></p>
         </div>
         <div class="flex flex-col items-center gap-1">
           <%= link_to "Activate my grant", grant, class: "btn" %>
@@ -69,14 +69,14 @@
   </ul>
 <% end %>
 
-<% if current_user.card_grants.activated.any? %>
+<% if @activated_card_grants.any? %>
   <h2 class="user-home-section mb-2">Your grants</h2>
 
   <div class="mixed-grid grid--spacious">
-    <% current_user.card_grants.includes(:stripe_card).activated.each do |grant| %>
+    <% @activated_card_grants.each do |grant| %>
       <%= render "stripe_cards/stripe_card", stripe_card: grant.stripe_card, headless: true, show_purpose: true, href: card_grant_path(grant) %>
     <% end %>
-    <% if current_user.card_grants.activated.size.odd? %>
+    <% if @activated_card_grants.size.odd? %>
       <div></div>
     <% end %>
   </div>
@@ -91,7 +91,7 @@
         <li class="overflow-visible card card--hover flex flex-row justify-between items-center gap-2">
           <span>
             <%= status_badge "info" %>
-            <strong><%= payment.amount.format(with_currency: true) %> from <%= payment.event.name %> for "<%= payment.purpose %>"</strong>
+            <strong><%= payment.amount.format(with_currency: true) %> from <%= payment.event.name %> for "<span class="ph-mask"><%= payment.purpose %></span>"</strong>
           </span>
         </li>
       <% end %>
@@ -222,7 +222,7 @@
   <% end %>
 
   <%# With the admin redesign, admin tools live on the admin homepage instead. %>
-  <% if auditor_signed_in? && !Admin::SidebarLayout.enabled_for?(current_user) %>
+  <% if allowed_to?(:view_home_admin_tools?, :staff) && !Admin::SidebarLayout.enabled_for?(current_user) %>
     <%= turbo_frame_tag(:admin_tools, src: admin_tools_path, loading: :eager, target: "_top", class: "w-full") do %>
       <p>Loading admin tools</p>
     <% end %>

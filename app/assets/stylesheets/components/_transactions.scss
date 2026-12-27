@@ -392,11 +392,6 @@ html[data-dark='true'] {
   cursor: progress;
 }
 
-.memo-frame[busy] .memo-frame__ai-button {
-  opacity: 0.5;
-  pointer-events: none;
-}
-
 .embedded .embedded-display-none {
   display: none;
 }

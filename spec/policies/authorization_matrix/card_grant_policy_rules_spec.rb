@@ -48,6 +48,10 @@ RSpec.describe CardGrantPolicy, type: :policy do
       rule_matrix :view_email?, record: theirs, org: with_card_grants, web: members + %i[auditor admin]
     end
 
+    describe "search_by_email?" do
+      rule_matrix :search_by_email?, record: theirs, org: with_card_grants, web: members + %i[auditor admin]
+    end
+
     describe "update?" do
       rule_matrix :update?, record: theirs, org: with_card_grants, web: managers + %i[admin]
     end
@@ -199,7 +203,7 @@ RSpec.describe CardGrantPolicy, type: :policy do
       expect([policy.apply(:update?), policy.apply(:topup?), policy.apply(:withdraw?), policy.apply(:cancel?), policy.apply(:disable_pre_authorization?)]).to all(be(false))
     end
 
-    # As with Pundit, an admin can still cancel or change the grant.
+    # An admin can still cancel or change the grant.
     %i[cancel? update? edit? topup? withdraw? toggle_one_time_use? permit_merchant? disable_pre_authorization?].each do |rule|
       it "still allows #{rule} for an admin" do
         admin = create(:user, :make_admin)

@@ -7,6 +7,9 @@ class Event::ApplicationPolicy < ApplicationPolicy
   alias_rule :personal_info?, :project_info?, :videos?, :agreement?, :sign_agreement?, :review?, to: :show?
 
   def submission? = (applicant? && !record.draft?) || staff?(:read)
+  # Opening the application's steps once it's submitted or archived, which
+  # sends the applicant back to the application instead.
+  alias_rule :open_steps_in_any_state?, to: :auditor?
   def airtable? = staff?(:read)
 
   def edit? = staff?(:write)

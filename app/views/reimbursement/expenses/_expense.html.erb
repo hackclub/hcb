@@ -1,10 +1,10 @@
 <%# locals: (expense:, new: false) -%>
-<% read_only = !OrganizerPosition.role_at_least?(current_user, expense.report.event, :manager) && current_user != expense.report.user && !admin_signed_in? %>
+<% read_only = !allowed_to?(:review_expense?, expense) && current_user != expense.report.user %>
 <%= turbo_frame_tag expense do %>
   <div
     data-controller="expense-form"
     data-expense-form-enabled-value="<%= new %>"
-    data-expense-form-memo-value="<%= expense.card_label.presence || "Untitled Expense" %>"
+    data-expense-form-memo-value="<%= expense.card_label.presence || "Untitled expense" %>"
     data-expense-form-locked-value="<%= expense.report.locked? || read_only %>">
     <article
       id="<%= expense.expense_number %>"
@@ -37,8 +37,8 @@
       </code>
     <% end %>
   <% end %>
-  <div style="flex-grow: 1" data-expense-form-target="memo" class="bold <%= "muted" unless expense.memo.presence %>">
-    <%= expense.card_label.presence || "Untitled Expense" %>
+  <div style="flex-grow: 1" data-expense-form-target="memo" class="bold ph-mask <%= "muted" unless expense.memo.presence %>">
+    <%= expense.card_label.presence || "Untitled expense" %>
   </div>
   <% if expense.missing_category? && !expense.report.locked? && !read_only %>
     <span class="badge bg-warning ml0 tooltipped tooltipped--w" aria-label="Edit this expense and select a category before submitting.">Missing category</span>

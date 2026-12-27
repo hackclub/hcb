@@ -58,7 +58,7 @@ module SetEvent
         return
       end
 
-      @event = auditor_signed_in? ? Event.friendly.find(id) : Event.friendly.find_by_friendly_id(id)
+      @event = allowed_to?(:look_up_organizations_by_id?, :staff) ? Event.friendly.find(id) : Event.friendly.find_by_friendly_id(id)
 
       @organizer_position = @event.organizer_positions.find_by(user: current_user) if signed_in?
       @first_time = params[:first_time] || @organizer_position&.first_time?
@@ -67,7 +67,7 @@ module SetEvent
       # Attempt to find this slug in the history
       @event = FriendlyId::Slug.order(id: :desc).find_by(slug: id, sluggable_type: "Event")&.sluggable
 
-      unless @event || auditor_signed_in?
+      unless @event || allowed_to?(:open_admin_pages?, :staff)
         return redirect_to root_path, flash: { error: "We couldn’t find that organization!" }
       end
 

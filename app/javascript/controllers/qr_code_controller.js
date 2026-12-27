@@ -37,7 +37,7 @@ export default class extends Controller {
       })
       .catch(error => {
         console.error(error)
-        if (button) button.innerText = 'Try Again'
+        if (button) button.innerText = 'Try again'
       })
   }
 }

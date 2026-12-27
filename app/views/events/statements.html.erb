@@ -8,7 +8,7 @@
     <%= link_to "Upload a document",
     new_document_path(event_id: @event.slug),
     class: "btn bg-success",
-    disabled: !admin_signed_in? %>
+    disabled: !allowed_to?(:create?, Document) %>
   <% end %>
 </h1>
 

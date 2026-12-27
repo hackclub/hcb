@@ -46,12 +46,16 @@
   display: flex;
   justify-content: space-between;
   margin-bottom: 16px;
-  & input {
-    width: 80px;
-    text-align: left;
+  .range-slider--field {
+    width: auto;
+    min-height: 0;
     padding: 2px 4px;
-    border: 1px solid #ccc;
     border-radius: 4px;
-    min-height: 0px;
+  }
+  .range-slider--field input {
+    width: 72px;
+    text-align: left;
+    padding: 0;
+    min-height: 0;
   }
 }

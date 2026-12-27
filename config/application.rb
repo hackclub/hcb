@@ -7,6 +7,7 @@ require_relative "../app/lib/credentials"
 require_relative "../app/middleware/set_current_request_ip"
 require_relative "../app/middleware/opt_out_csp_for_mounted_engines"
 require_relative "../app/middleware/mcp_receipt_upload_size_limit"
+require_relative "../app/middleware/posthog_proxy_size_limit"
 
 # Require the gems listed in Gemfile, including any gems
 # you've limited to :test, :development, or :production.
@@ -61,6 +62,17 @@ module Bank
 
     config.to_prepare do
       Doorkeeper::AuthorizationsController.layout "application"
+
+      # Doorkeeper doesn't read `resource` (RFC 8707); MCP sign-ins are checked
+      # against it (see the PreAuthorization patch in config/initializers/doorkeeper.rb).
+      Doorkeeper::AuthorizationsController.prepend(Module.new do
+        private
+
+        def pre_auth_params
+          resource = params[:resource]
+          super.merge(resource: resource.is_a?(Array) ? resource.map(&:to_s) : resource&.to_s)
+        end
+      end)
     end
 
     # Track request IP for all requests
@@ -72,6 +84,7 @@ module Bank
 
     # Ahead of Rack::MethodOverride, which parses multipart bodies (see the class).
     config.middleware.insert_before Rack::MethodOverride, McpReceiptUploadSizeLimit
+    config.middleware.insert_before Rack::MethodOverride, PosthogProxySizeLimit
 
     config.active_storage.variant_processor = :mini_magick
 

@@ -11,7 +11,7 @@ class EmployeesController < ApplicationController
     authorize! @employee
 
     if @employee.save
-      redirect_to event_employees_path(@event), flash: { success: "Employee successfully invited." }
+      redirect_to event_employees_path(@event), flash: { success: "Employee invited." }
     else
       redirect_to event_employees_path(@event), flash: { error: @employee.errors.full_messages.to_sentence }
     end
@@ -36,14 +36,14 @@ class EmployeesController < ApplicationController
     @employee = Employee.find(params[:employee_id])
     authorize! @employee
     @employee.mark_terminated!
-    redirect_to admin_signed_in? ? employees_admin_index_path : event_employees_path(@employee.event)
+    redirect_to allowed_to?(:return_to_admin_list?, @employee) ? employees_admin_index_path : event_employees_path(@employee.event)
   end
 
   def destroy
     @employee = Employee.find(params[:id])
     authorize! @employee
     @employee.destroy
-    redirect_to admin_signed_in? ? employees_admin_index_path : event_employees_path(@employee.event)
+    redirect_to allowed_to?(:return_to_admin_list?, @employee) ? employees_admin_index_path : event_employees_path(@employee.event)
   end
 
   private

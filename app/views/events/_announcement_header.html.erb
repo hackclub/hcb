@@ -4,7 +4,7 @@
   <%= inline_icon "rss", size: 30 %>
 <% end %>
 <%= render "events/follow_button", event: @event, event_follow: @event_follow %>
-<% if organizer_signed_in?(as: :member) %>
+<% if allowed_to?(:view_create_announcement_button?, @event) %>
   <%= link_to event_announcements_new_path(@event), class: "flex-1 btn bg-success #{"disabled" if !allowed_to?(:new?, @announcement)}" do %>
     <%= inline_icon "plus" %>
     Create

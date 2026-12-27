@@ -46,9 +46,9 @@
         <strong class="tooltipped tooltipped--s" aria-label="Used to receive ACH transfers and wires within the US">Routing number<sup class="muted help leading-[0]"> ?</sup></strong>
         <span class="h2 font-mono">
           <% if account_number.nil? %>
-            <span class="muted fs-mask"><%= masked_account_detail nil, Column::AccountNumber::ROUTING_NUMBER_LENGTH %></span>
+            <span class="muted ph-mask"><%= masked_account_detail nil, Column::AccountNumber::ROUTING_NUMBER_LENGTH %></span>
           <% else %>
-            <%= copy_to_clipboard @event.routing_number, tooltip_direction: :s, class: "fs-mask" do %>
+            <%= copy_to_clipboard @event.routing_number, tooltip_direction: :s, class: "ph-no-capture" do %>
               <%= tag.span @event.routing_number, data: { controller: ("reveal-animation" if animated) } %>
             <% end %>
           <% end %>
@@ -74,29 +74,29 @@
 
     <div class="details border-top pt2 mt2">
       <p>
-        <strong>SWIFT/BIC Code<sup class="muted tooltipped tooltipped--n help" aria-label="Used to receive international wire transfers from outside the US"> ?</sup></strong>
+        <strong>SWIFT/BIC code<sup class="muted tooltipped tooltipped--n help" aria-label="Used to receive international wire transfers from outside the US"> ?</sup></strong>
         <span>
           <% if account_number.nil? %>
-            <span class="muted fs-mask"><%= masked_account_detail nil, Column::AccountNumber::BIC_CODE_LENGTH %></span>
+            <span class="muted ph-mask"><%= masked_account_detail nil, Column::AccountNumber::BIC_CODE_LENGTH %></span>
           <% else %>
-            <%= copy_to_clipboard @event.bic_code, tooltip_direction: :e %>
+            <%= copy_to_clipboard @event.bic_code, tooltip_direction: :e, class: "ph-no-capture" %>
           <% end %>
         </span>
       </p>
       <p>
-        <strong>Company Name</strong>
+        <strong>Company name</strong>
         <span><%= @event.name %> C/O Hack Club</span>
       </p>
       <p>
-        <strong>Company Address</strong>
+        <strong>Company address</strong>
         <span>8605 Santa Monica Blvd #86294<br>West Hollywood, CA 90069</span>
       </p>
       <p>
-        <strong>Bank Name</strong>
+        <strong>Bank name</strong>
         <span>Column N.A.</span>
       </p>
       <p>
-        <strong>Bank Address</strong>
+        <strong>Bank address</strong>
         <span>1110 Gorgas Avenue, Suite A4-700<br>San Francisco, CA 94129</span>
       </p>
     </div>

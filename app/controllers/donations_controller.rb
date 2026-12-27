@@ -18,8 +18,17 @@ class DonationsController < ApplicationController
   before_action :hide_seasonal_decorations
   skip_before_action :redirect_to_onboarding
 
+  before_action only: [:start_donation, :make_donation] do
+    @force_posthog = true
+  end
+
+  # Donation completion URLs embed an unauthenticated bearer `url_hash` in the
+  # path; never send those URLs or page snapshots to PostHog.
+  before_action only: [:finish_donation, :finished] do
+    @disable_posthog = true
+  end
+
   before_action do
-    @force_fullstory = true
     if (request&.env&.[]("HTTP_ACCEPT_LANGUAGE") && !request&.env&.[]("HTTP_ACCEPT_LANGUAGE")&.include?("-US")) || !@event&.country_US?
       @international = true
     end
@@ -188,7 +197,7 @@ class DonationsController < ApplicationController
     authorize! @donation
 
     if @donation.canonical_transactions.any?
-      ::DonationService::Refund.new(donation_id: @donation.id, amount: Monetize.parse(params[:amount]).cents).run
+      ::DonationService::Refund.new(donation_id: @donation.id, amount: Monetize.parse(params[:amount]).cents, refunded_by: current_user).run
       redirect_to ledger_item_path(@donation.ledger_item), flash: { success: "The refund process has been queued for this donation." }
     else
       Donation::RefundJob.set(wait: 1.day).perform_later(@donation, Monetize.parse(params[:amount]).cents, current_user)

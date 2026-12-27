@@ -8,27 +8,27 @@
         </div>
       </div>
       <div class="flex flex-col justify-center">
-        <p class="h2 bold m0"><%= organizer_position.user.name %></p>
+        <p class="h2 bold m0 ph-mask"><%= organizer_position.user.name %></p>
         <div class="g0 line-height-0">
-          <%= render "organizer_positions/role_selector", organizer_position: %>
+          <%= render "organizer_positions/role_selector", organizer_position:, active_card_count: local_assigns[:active_card_counts]&.fetch(organizer_position.user_id, 0) %>
         </div>
       </div>
     </div>
-    <% if organizer_signed_in? %>
+    <% if allowed_to?(:view_actions?, organizer_position) %>
       <div class="flex flex-wrap g1 h-fit justify-end w-full">
-        <%= render "organizer_positions/actions", organizer_position: %>
+        <%= render "organizer_positions/actions", organizer_position:, pending_removal: local_assigns[:pending_removal_position_ids]&.include?(organizer_position.id) %>
       </div>
     <% end %>
   </div>
-  <% if organizer_signed_in? %>
-    <div class="organizer-position__contact-block g1 flex muted">
+  <% if allowed_to?(:view_email?, organizer_position) %>
+    <div class="organizer-position__contact-block g1 flex muted ph-no-capture">
       <p class="m0">
         <%= copy_to_clipboard(organizer_position.user.email, class: "inline-flex items-center g1 line-height-0", tooltip_direction: "e") do %>
           <%= inline_icon("email", size: 20) %>
           <%= organizer_position.user.email %>
         <% end %>
       </p>
-      <% if auditor_signed_in? %>
+      <% if allowed_to?(:view_phone?, organizer_position) %>
         <p class="organizer-position__contact-block-separator h3 m0 leading-none">•</p>
         <p class="warning m0">
           <%= copy_to_clipboard(organizer_position.user.phone_number, class: "inline-flex items-center g1 line-height-0") do %>
@@ -43,8 +43,7 @@
   <%# This empty div pushes the content below to the bottom of the card. %>
   <div class="mt-auto"></div>
 
-  <% if auditor_signed_in? %>
-    <br>
+  <% if allowed_to?(:view_last_active?, organizer_position) %>
     <div class="warning m0">
       Last active:
       <% if organizer_position.user.last_seen_at.present? %>
@@ -59,10 +58,10 @@
       Invited
       <%= relative_timestamp(organizer_position.organizer_position_invite.created_at) %>
       <%= "as a contract signee" if organizer_position.signee? || organizer_position&.fiscal_sponsorship_contract.present? %>
-      by <%= organizer_position.organizer_position_invite.sender.name %>
+      by <span class="ph-mask"><%= organizer_position.organizer_position_invite.sender.name %></span>
     </p>
     <% user_mention organizer_position.organizer_position_invite.sender %>
-    <% if admin_signed_in? %>
+    <% if allowed_to?(:manage_contract?, organizer_position) %>
       <div class="line-height-0 tooltipped tooltipped--w" aria-label="<%= (organizer_position.fiscal_sponsorship_contract.present? ? organizer_position.fiscal_sponsorship_contract.signed? ? "Contract signee" : "Pending signature, click to manage this contract" : "No contract signature") %>">
         <div class="warning">
           <% if organizer_position.fiscal_sponsorship_contract&.signed? %>

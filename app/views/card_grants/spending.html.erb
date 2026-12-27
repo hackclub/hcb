@@ -8,7 +8,7 @@
     </div>
   </div>
 
-  <%= render partial: "card_grants/details", locals: { card_grant: @card_grant } if organizer_signed_in? %>
+  <%= render partial: "card_grants/details", locals: { card_grant: @card_grant } if allowed_to?(:view_grant_details?, @card_grant) %>
 
   <hr>
 

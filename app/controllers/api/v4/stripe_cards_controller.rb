@@ -71,7 +71,9 @@ module Api
         render :show, status: :created, location: api_v4_stripe_card_path(@stripe_card)
       end
 
-      def update # deprecated: use freeze, defrost, and activate instead
+      # Deprecated: use freeze, defrost, and activate instead. They're called from
+      # here, so each names its policy rule; an implicit one would be `update?`.
+      def update
         if params[:status] == "frozen"
           freeze
         elsif params[:status] == "active"
@@ -116,7 +118,7 @@ module Api
       end
 
       def freeze
-        @stripe_card = authorize! StripeCard.find_by_public_id!(params[:id])
+        @stripe_card = authorize! StripeCard.find_by_public_id!(params[:id]), to: :freeze?
 
         if @stripe_card.canceled?
           return render json: { error: "Card is canceled." }, status: :unprocessable_content
@@ -131,7 +133,7 @@ module Api
       end
 
       def defrost
-        @stripe_card = authorize! StripeCard.find_by_public_id!(params[:id])
+        @stripe_card = authorize! StripeCard.find_by_public_id!(params[:id]), to: :defrost?
 
         if @stripe_card.stripe_status == "active"
           return render json: { error: "Card is already active." }, status: :unprocessable_content
@@ -142,7 +144,7 @@ module Api
       end
 
       def activate
-        @stripe_card = authorize! StripeCard.find_by_public_id!(params[:id])
+        @stripe_card = authorize! StripeCard.find_by_public_id!(params[:id]), to: :activate?
 
         if params[:last4].blank?
           return render json: { error: "Last four digits are required." }, status: :unprocessable_content
@@ -156,6 +158,11 @@ module Api
 
         if @stripe_card.canceled?
           return render json: { error: "Card is canceled." }, status: :unprocessable_content
+        end
+
+        # Otherwise this would unfreeze a card without checking `defrost?`
+        if @stripe_card.initially_activated?
+          return render json: { error: "Card is already activated." }, status: :unprocessable_content
         end
 
         # If this replaces another card, attempt to cancel the old card.

@@ -4,7 +4,7 @@ require "rails_helper"
 
 RSpec.describe ReceiptBinMailer, type: :mailer do
   describe "#bounce_success" do
-    let(:user) { create(:user, email: "test@example.com") }
+    let_it_be(:user) { create(:user, email: "test@example.com") }
 
     # A settled transaction's ledger item takes its datetime from the
     # canonical transaction, so the item is "from N days ago" in the email.

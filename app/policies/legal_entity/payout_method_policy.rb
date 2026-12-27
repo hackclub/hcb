@@ -3,7 +3,7 @@
 class LegalEntity::PayoutMethodPolicy < ApplicationPolicy
   def create? = owns_legal_entity? || staff?(:write)
   def update? = owns_legal_entity? || staff?(:write)
-  alias_rule :set_default?, :archive?, to: :update?
+  alias_rule :set_default?, :archive?, :complete_details?, to: :update?
 
   private
 

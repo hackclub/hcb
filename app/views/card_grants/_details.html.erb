@@ -7,7 +7,7 @@
       <span class="regular muted">
         Grant to
       </span>
-      <%= card_grant.user.initial_name %>
+      <span class="ph-mask"><%= card_grant.user.initial_name %></span>
       <span class="regular muted">
         for
       </span>
@@ -47,10 +47,12 @@
       <strong>Expires on</strong>
       <span><%= format_date card_grant.expiration_at %></span>
     </p>
-    <p>
-      <strong>Email</strong>
-      <span><%= mail_to card_grant.email %></span>
-    </p>
+    <% if allowed_to?(:view_email?, card_grant) %>
+      <p>
+        <strong>Email</strong>
+        <span class="ph-no-capture"><%= mail_to card_grant.email %></span>
+      </p>
+    <% end %>
     <p>
       <strong>Allowed merchants</strong>
       <% if card_grant.allowed_merchants.any? %>
@@ -76,7 +78,7 @@
     <% if card_grant.purpose.present? %>
       <p>
         <strong>Purpose</strong>
-        <span><%= card_grant.purpose %></span>
+        <span class="ph-mask"><%= card_grant.purpose %></span>
       </p>
     <% end %>
     <% if card_grant.keyword_lock.present? %>

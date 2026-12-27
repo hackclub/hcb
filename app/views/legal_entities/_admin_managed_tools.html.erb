@@ -1,0 +1,52 @@
+<%# locals: (legal_entity:) %>
+<% if legal_entity.managed? && allowed_to?(:relink_managed_legal_entities?, LegalEntity) %>
+  <% if legal_entity.can_link_tax_legal_entity? && !legal_entity.tin_banned? %>
+    <% admin_tool "mt-6" do %>
+      <p class="mt-0">
+        Not linked to any of the recipient's own legal entities, so it has tax information of its own.
+        Link it to have payments from <%= legal_entity.managing_event.name %> reported under the chosen entity's tax information.
+      </p>
+      <%= render "admin/legal_entities/link_form", legal_entity: %>
+    <% end %>
+  <% elsif legal_entity.linked_tax_legal_entity? && !legal_entity.archived? %>
+    <% candidates = legal_entity.managed_recipient_legal_entities.where.not(id: legal_entity.tax_legal_entity_id).reject(&:tin_banned?) %>
+    <% admin_tool "mt-6" do %>
+      <p class="mt-0">
+        Linked to <%= link_to legal_entity.tax_legal_entity.name.presence || legal_entity.tax_legal_entity.display_name, legal_entity_path(legal_entity.tax_legal_entity) %>.
+        If the recipient chose the wrong legal entity, relink: this managed legal entity is archived (payments already sent
+        stay on it) and replaced with one linked to the right entity, which takes over everything still pending.
+      </p>
+
+      <% if candidates.empty? %>
+        <p class="mb-0 muted">The recipient has no other active, unbanned legal entities to relink to.</p>
+      <% else %>
+        <%= form_with url: relink_admin_legal_entity_path(legal_entity.hashid), method: :post, class: "flex items-center gap-2", data: { turbo_confirm: "Archive this managed legal entity and replace it with one linked to the chosen entity? This can't be undone." } do |form| %>
+          <% options = candidates.map { |le| ["#{le.name.presence || le.display_name} (#{le.entity_type.humanize})", le.hashid] } %>
+          <%= form.select :tax_legal_entity_id, options, {}, aria: { label: "Legal entity to relink to" } %>
+          <%= form.submit "Relink", class: "btn btn-small" %>
+        <% end %>
+      <% end %>
+    <% end %>
+  <% elsif legal_entity.archived? %>
+    <% sent_payments = legal_entity.payments.successful_or_sent.order(created_at: :desc).to_a %>
+    <% destinations = [legal_entity.current_replacement].compact %>
+    <% destination_options = destinations.map { |le| ["#{le.name.presence || le.display_name} (#{le.tax_legal_entity ? "tax info from #{le.tax_legal_entity.name.presence || le.tax_legal_entity.display_name}" : "not linked"})", le.hashid] } %>
+    <% if sent_payments.any? && destinations.any? %>
+      <% admin_tool "mt-6" do %>
+        <p class="mt-0">
+          These payments went out under this archived managed legal entity. If one was sent under the wrong legal entity,
+          move it to the managed legal entity that replaced this one, and it'll be reported with that entity's tax information.
+        </p>
+
+        <% sent_payments.each do |payment| %>
+          <%= form_with url: move_payment_admin_legal_entity_path(legal_entity.hashid), method: :post, class: "flex items-center gap-2 mb-2", data: { turbo_confirm: "Move the payment for \"#{payment.purpose}\"? It'll be reported under the chosen entity's tax information." } do |form| %>
+            <%= form.hidden_field :payment_id, value: payment.hashid %>
+            <span class="flex-1"><%= payment.purpose %> &middot; <%= render_money payment.amount %> &middot; <%= payment.aasm_state.humanize %></span>
+            <%= form.select :destination_legal_entity_id, destination_options, {}, aria: { label: "Managed legal entity to move \"#{payment.purpose}\" to" } %>
+            <%= form.submit "Move", class: "btn btn-small" %>
+          <% end %>
+        <% end %>
+      <% end %>
+    <% end %>
+  <% end %>
+<% end %>

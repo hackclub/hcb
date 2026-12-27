@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "MCP sign-in", type: :request do
-  let(:user) { create(:user) }
+  let_it_be(:user) { create(:user) }
   let(:code_verifier) { SecureRandom.urlsafe_base64(48) }
   let(:code_challenge) { Base64.urlsafe_encode64(Digest::SHA256.digest(code_verifier), padding: false) }
 
@@ -122,11 +122,88 @@ RSpec.describe "MCP sign-in", type: :request do
       expect(response.parsed_body.dig("result", "tools")).to be_present
     end
 
-    it "requires PKCE" do
-      code = authorization_code(authorize_params.except(:code_challenge, :code_challenge_method))
+    def authorize_error(params)
+      post "/api/v4/oauth/authorize", params: params
+      expect(response).to have_http_status(:redirect)
+      Rack::Utils.parse_query(URI.parse(response.location).query)
+    end
 
-      expect(exchange(code)["error"]).to eq("invalid_grant")
+    it "requires PKCE with S256 before the user approves" do
+      [authorize_params.except(:code_challenge, :code_challenge_method), authorize_params.merge(code_challenge: code_verifier, code_challenge_method: "plain")].each do |params|
+        get "/api/v4/oauth/authorize", params: params
+        expect(response.body).not_to include("Connect an AI app to your HCB account?")
+
+        expect(authorize_error(params)).to include("error" => "invalid_request", "error_description" => "AI assistants must sign in with PKCE, using the S256 method.")
+      end
+
+      expect(Doorkeeper::AccessGrant.count).to eq(0)
+    end
+
+    it "still refuses a code without PKCE at the token step" do
+      grant = Doorkeeper::AccessGrant.create!(
+        application: Doorkeeper::Application.find_by!(uid: "hcb-mcp"), resource_owner_id: user.id, token: SecureRandom.hex,
+        expires_in: 600, redirect_uri:, scopes: "mcp"
+      )
+
+      expect(exchange(grant.token)["error"]).to eq("invalid_grant")
       expect(ApiToken.count).to eq(0)
+    end
+
+    describe "naming the server (RFC 8707)" do
+      it "issues tokens for HCB's MCP server, however its address is written" do
+        ["http://www.example.com/mcp", "http://WWW.example.com/mcp/", "http://www.example.com:80/mcp"].each do |resource|
+          token = exchange(authorization_code(authorize_params.merge(resource:)), code_verifier:, resource:)
+
+          expect(token).to include("access_token"), resource
+        end
+      end
+
+      it "still signs in clients that don't name a server" do
+        expect(exchange(authorization_code, code_verifier:)).to include("access_token")
+      end
+
+      it "refuses to sign in for another server" do
+        ["https://evil.example/mcp", "http://www.example.com/api/v4", "http://www.example.com/mcp?x=1", "not a url"].each do |resource|
+          expect(authorize_error(authorize_params.merge(resource:))).to include("error" => "invalid_target"), resource
+        end
+
+        expect(authorize_error(authorize_params.merge(resource: ["http://www.example.com/mcp", "https://evil.example/mcp"]))).to include("error" => "invalid_target")
+        expect(Doorkeeper::AccessGrant.count).to eq(0)
+      end
+
+      it "refuses a token for another server" do
+        body = exchange(authorization_code, code_verifier:, resource: "https://evil.example/mcp")
+
+        expect(response).to have_http_status(:bad_request)
+        expect(body["error"]).to eq("invalid_target")
+        expect(ApiToken.count).to eq(0)
+      end
+
+      it "checks refreshes too" do
+        token = exchange(authorization_code, code_verifier:)
+
+        post "/api/v4/oauth/token", params: { grant_type: "refresh_token", refresh_token: token["refresh_token"], client_id: "hcb-mcp", resource: "https://evil.example/mcp" }
+        expect(response.parsed_body["error"]).to eq("invalid_target")
+
+        post "/api/v4/oauth/token", params: { grant_type: "refresh_token", refresh_token: token["refresh_token"], client_id: "hcb-mcp", resource: "http://www.example.com/mcp" }
+        expect(response.parsed_body).to include("access_token")
+      end
+    end
+  end
+
+  describe "other applications" do
+    let(:application) { Doorkeeper::Application.create!(name: "Some app", redirect_uri: "https://app.example/callback", scopes: "read", confidential: false, owner: user) }
+
+    before { sign_in(user) }
+
+    it "keep signing in without naming a server or using S256" do
+      post "/api/v4/oauth/authorize", params: {
+        client_id: application.uid, redirect_uri: application.redirect_uri, response_type: "code", scope: "read",
+        code_challenge: "plain-challenge", code_challenge_method: "plain", resource: "https://anything.example"
+      }
+
+      expect(response).to have_http_status(:redirect)
+      expect(Rack::Utils.parse_query(URI.parse(response.location).query)).to include("code")
     end
   end
 end

@@ -4,7 +4,7 @@
   <%= render "hcb_codes/heading", hcb_code: @hcb_code do %>
     <span>
       <span class="regular muted"><%= @hcb_code.paypal_transfer.deposited? ? "Transferred " : "Transferring " %> </span>
-      <%= @hcb_code.paypal_transfer.recipient_name %>
+      <span class="ph-mask"><%= @hcb_code.paypal_transfer.recipient_name %></span>
       <span class="regular"><%= render_money @hcb_code.amount.abs %></span>
       <span class="regular muted">via PayPal</span>
     </span>
@@ -27,17 +27,17 @@
     <section class="hcb-code--info">
       <p>
         <strong>Recipient name</strong>
-        <%= @hcb_code.paypal_transfer.recipient_name %>
+        <span class="ph-mask"><%= @hcb_code.paypal_transfer.recipient_name %></span>
       </p>
 
       <p>
         <strong>Recipient email</strong>
-        <%= @hcb_code.paypal_transfer.recipient_email %>
+        <span class="ph-no-capture"><%= @hcb_code.paypal_transfer.recipient_email %></span>
       </p>
 
       <p>
         <strong>Payment purpose</strong>
-        <%= @hcb_code.paypal_transfer.payment_for %>
+        <span class="ph-mask"><%= @hcb_code.paypal_transfer.payment_for %></span>
       </p>
 
       <p>
@@ -50,7 +50,7 @@
     </section>
   </turbo-frame>
 
-  <% if auditor_signed_in? %>
+  <% if allowed_to?(:view_processing_tools?, @hcb_code.paypal_transfer) %>
     <div class="card__banner card__darker border-top overflow-hidden">
       <% admin_tool "w-fit" do %>
         <%= button_to "Process", paypal_transfer_process_admin_path(@hcb_code.paypal_transfer), class: "btn", method: :get, data: { turbo_frame: "_top" } %>

@@ -4,7 +4,7 @@ require "rails_helper"
 
 RSpec.describe StripeCard, type: :model do
   context "without stripe id" do
-    let(:stripe_card) { create(:stripe_card) }
+    let_it_be(:stripe_card) { create(:stripe_card) }
 
     it "is valid" do
       expect(stripe_card).to be_valid
@@ -12,7 +12,7 @@ RSpec.describe StripeCard, type: :model do
   end
 
   context "with stripe id" do
-    let(:stripe_card) { create(:stripe_card, :with_stripe_id) }
+    let_it_be(:stripe_card) { create(:stripe_card, :with_stripe_id) }
 
     it "is valid" do
       expect(stripe_card).to be_valid
@@ -20,8 +20,8 @@ RSpec.describe StripeCard, type: :model do
   end
 
   describe "#freeze!" do
-    let(:stripe_card) { create(:stripe_card, :with_stripe_id, initially_activated: true) }
-    let(:user) { create(:user) }
+    let_it_be(:stripe_card) { create(:stripe_card, :with_stripe_id, initially_activated: true) }
+    let_it_be(:user) { create(:user) }
 
     before do
       allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL))
@@ -61,11 +61,11 @@ RSpec.describe StripeCard, type: :model do
   end
 
   describe "activities" do
-    let(:cardholder) { create(:user) }
-    let(:manager) { create(:user) }
-    let(:event) { create(:event) }
-    let(:system_user) { create(:user, email: User::SYSTEM_USER_EMAIL) }
-    let(:stripe_card) do
+    let_it_be(:cardholder) { create(:user) }
+    let_it_be(:manager) { create(:user) }
+    let_it_be(:event) { create(:event) }
+    let_it_be(:system_user) { create(:user, email: User::SYSTEM_USER_EMAIL) }
+    let_it_be(:stripe_card) do
       create(:stripe_card, :with_stripe_id, event:, stripe_cardholder: create(:stripe_cardholder, user: cardholder), initially_activated: true)
     end
 
@@ -180,7 +180,7 @@ RSpec.describe StripeCard, type: :model do
       expect { stripe_card.cancel!(canceled_by: manager) }.not_to(change { card_activity_count })
     end
 
-    it "logs a grant card's cancellation once, though cancelling the grant cancels the card again" do
+    it "doesn't log cancelling a grant's card, since the grant's return already shows in the feed" do
       allow_any_instance_of(CardGrant).to receive(:transfer_money)
       allow_any_instance_of(CardGrant).to receive(:zero!)
       card_grant = create(:card_grant)
@@ -190,10 +190,8 @@ RSpec.describe StripeCard, type: :model do
         c
       end
 
-      expect { card.cancel!(canceled_by: manager) }.to change { card_activity_count }.by(1)
-
+      expect { card.cancel!(canceled_by: manager) }.not_to(change { card_activity_count })
       expect(card_grant.reload).to be_canceled
-      expect(PublicActivity::Activity.where(trackable: card).sole).to have_attributes(key: "stripe_card.cancelled", owner: manager)
     end
 
     it "cancels a card's grant as whoever cancelled the card" do
@@ -210,22 +208,7 @@ RSpec.describe StripeCard, type: :model do
       card.cancel!(canceled_by: manager)
     end
 
-    it "logs no cancellation when cancelling the card's grant fails" do
-      allow_any_instance_of(CardGrant).to receive(:transfer_money)
-      card_grant = create(:card_grant)
-      card = card_grant.stripe_card
-      allow_any_instance_of(StripeCard).to receive(:sync_from_stripe!) do |c|
-        c.stripe_status = "canceled"
-        c
-      end
-      allow_any_instance_of(CardGrant).to receive(:cancel!).and_raise(ArgumentError)
-
-      expect {
-        expect { card.cancel!(canceled_by: manager) }.to raise_error(ArgumentError)
-      }.not_to(change { card_activity_count })
-    end
-
-    it "credits whoever cancelled a grant on its card's cancellation" do
+    it "doesn't log the card's cancellation when its grant is cancelled" do
       allow_any_instance_of(CardGrant).to receive(:transfer_money)
       allow_any_instance_of(CardGrant).to receive(:zero!)
       card_grant = create(:card_grant)
@@ -234,10 +217,8 @@ RSpec.describe StripeCard, type: :model do
         c
       end
 
-      card_grant.cancel!(manager)
-
-      activity = PublicActivity::Activity.find_by!(key: "stripe_card.cancelled")
-      expect(activity).to have_attributes(trackable: card_grant.stripe_card, owner: manager, recipient: card_grant.stripe_card.user)
+      expect { card_grant.cancel!(manager) }.not_to(change { PublicActivity::Activity.where(key: "stripe_card.cancelled").count })
+      expect(card_grant.stripe_card.reload).to be_canceled
     end
 
     it "doesn't log changes synced from Stripe, even when they cancel the card" do
@@ -269,7 +250,7 @@ RSpec.describe StripeCard, type: :model do
   end
 
   describe "#total_spent" do
-    let(:stripe_card) { create(:stripe_card, :with_stripe_id) }
+    let_it_be(:stripe_card) { create(:stripe_card, :with_stripe_id) }
 
     # An approved Stripe authorization as the webhook imports it, with the
     # status Stripe reports for it.

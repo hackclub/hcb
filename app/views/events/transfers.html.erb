@@ -4,7 +4,7 @@
 <%= render "events/transfers/modal" if allowed_to?(:new_transfer?, @event) %>
 <%= render "card_grants/create_modal" if allowed_to?(:card_grant_overview?, @event) %>
 
-<% if @transfers.empty? && organizer_signed_in? && !params[:q].present? && !params[:status].present? && !params[:transfer_type].present? %>
+<% if @transfers.empty? && allowed_to?(:view_get_started_guides?, @event) && !params[:q].present? && !params[:status].present? && !params[:transfer_type].present? %>
   <%= render "events/one_pager",
     title: "Transfers",
     screenshots: {
@@ -97,7 +97,7 @@
 
         <tbody>
           <% @transfers.each do |d| %>
-            <tr class="<%= "clickable" if organizer_signed_in? %>">
+            <tr class="<%= "clickable" if allowed_to?(:link_transactions?, @event) %>">
               <td class="transaction__icon">
                 <% if d.is_a?(Check) || d.is_a?(IncreaseCheck) %>
                   <span class="tooltipped tooltipped--e inline-block" aria-label="Mailed check">
@@ -131,10 +131,10 @@
               <td>
                 <%= format_date d.created_at %>
               </td>
-              <td style="max-width: 15ch" class="overflow-hidden truncate" title="<%= d.name %>">
+              <td style="max-width: 15ch" class="overflow-hidden truncate ph-mask" title="<%= d.name %>">
                 <% if d.is_a?(Disbursement::Outgoing) %>
                   <strong>
-                    <% if d.destination_event.is_public? || organizer_signed_in?(d.destination_event) %>
+                    <% if allowed_to?(:show?, d.destination_event) %>
                       <%= link_to d.destination_event.name, d.destination_event, style: "z-index:1;pointer-events:auto" %>
                     <% else %>
                       <%= d.destination_event.name %>
@@ -144,7 +144,7 @@
                   <%= d.name %>
                 <% end %>
               </td>
-              <td style="max-width: 25ch;" class="overflow-hidden truncate">
+              <td style="max-width: 25ch;" class="overflow-hidden truncate ph-mask">
                 <% if d.is_a?(Disbursement::Outgoing) %>
                   <%= d.name %>
                 <% else %>
@@ -174,7 +174,7 @@
                   <%= render_money(d.amount) %>
                 <% end %>
 
-                <% if organizer_signed_in? %>
+                <% if allowed_to?(:link_transactions?, @event) %>
                   <% transfer_popover_title = "Transfer of #{render_money(d.local_hcb_code.amount_cents_by_event(@event).abs)}" %>
                   <%= link_to "", ledger_item_path(d.ledger_item), class: "stretched-link", data: ledger_item_popover_data(d.ledger_item, title: transfer_popover_title) %>
                 <% end %>

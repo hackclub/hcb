@@ -9,24 +9,31 @@ class Ledger::ItemPolicy < ApplicationPolicy
   end
   alias_rule :hcb?, to: :show?
 
+  # A card grant's ledger has no org of its own, so its deposits are for the
+  # grant's org.
+  def view_verification_deposits? = staff?(:read) || reader?(owning_event)
+  alias_rule :view_admin_only_comments?, to: :auditor?
+
   def pin? = member?
   alias_rule :unpin?, :rename?, :invoice_as_personal_transaction?, :dispute?, to: :pin?
 
-  # Members link money in on their own ledger. A manager of another
-  # organization can link a transfer it sent, from here or from their own
-  # side. Repayment.match_candidates decides which transactions each sees.
-  def mark_repayment?
-    member? || (user.present? && user.manageable_events.exists? &&
-      allowed_to?(:repay?, ::Disbursement.new(destination_event: record.primary_ledger&.event)))
-  end
+  # The remove button on an item's tags. Admins get it on an item with no
+  # org too.
+  def remove_tag? = staff?(:write) || toggle_tag?
+
+  # Members link money in on their own ledger. For a transfer from another
+  # organization, they must also be a member of the sender (enforced in
+  # Repayment.repaying_ledger_items).
+  def mark_repayment? = member?
 
   # A ledger item has one primary ledger (an org's or a card grant's), so a
-  # tag applies within that one org. Callers pass the tag to the facade.
+  # tag applies within that one org. Asked as a rule, there's no tag; callers
+  # that have one call toggle_tag?(tag) on the policy.
   def toggle_tag?(tag = nil)
-    return false if tag_event.nil?
-    return false unless member?(tag_event)
+    return false if owning_event.nil?
+    return false unless member?(owning_event)
 
-    tag.nil? || tag_event == tag.event
+    tag.nil? || owning_event == tag.event
   end
 
   private
@@ -36,7 +43,8 @@ class Ledger::ItemPolicy < ApplicationPolicy
   # Admins hold every role, even on a card grant's ledger, which has no org.
   def member?(...) = staff?(:write) || super
 
-  def tag_event = record.primary_ledger&.event || record.primary_ledger&.card_grant&.event
+  # The org whose ledger the item is on, a card grant's org for its ledger.
+  def owning_event = record.primary_ledger&.event || record.primary_ledger&.card_grant&.event
 
   # A cardholder needn't hold a position in the card's org (a grantee, or
   # someone whose card outlived their membership), but the charges on their

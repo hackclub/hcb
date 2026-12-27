@@ -22,29 +22,29 @@ RSpec.describe Authorization do
       # A page signed-out visitors can open, like the public pages.
       skip_before_action :signed_in_user
 
-      define_method(:action_policy_allowed) do
+      define_method(:allowed) do
         authorize! :thing, to: :show?, with: allowing
         head :ok
       end
 
-      define_method(:action_policy_denied) do
+      define_method(:denied) do
         authorize! :thing, to: :show?, with: denying
         head :ok
       end
 
-      define_method(:action_policy_denied_and_rescued) do
+      define_method(:denied_and_rescued) do
         authorize! :thing, to: :show?, with: denying
         head :ok
       rescue Authz::NotAuthorized
         head :accepted
       end
 
-      define_method(:action_policy_lookup) do
+      define_method(:lookup) do
         authorize! Event.new, to: :show?
         head :ok
       end
 
-      define_method(:action_policy_skipped) do
+      define_method(:skipped) do
         skip_verify_authorized!
         head :ok
       end
@@ -57,29 +57,29 @@ RSpec.describe Authorization do
         head :ok
       end
 
-      define_method(:action_policy_asked_only) do
+      define_method(:asked_only) do
         allowed_to?(:show?, :thing, with: allowing)
         head :ok
       end
 
-      define_method(:action_policy_lookup_rescued) do
+      define_method(:lookup_rescued) do
         authorize! Event.new, to: :show?
         head :ok
       rescue ActionPolicy::NotFound
         head :accepted
       end
 
-      define_method(:action_policy_unknown_rule) do
+      define_method(:unknown_rule) do
         authorize! :thing, to: :shwo?, with: allowing
         head :ok
       end
 
-      define_method(:action_policy_non_predicate_rule) do
+      define_method(:non_predicate_rule) do
         authorize! :thing, to: :show, with: allowing
         head :ok
       end
 
-      define_method(:action_policy_denied_in_a_view) do
+      define_method(:denied_in_a_view) do
         authorize! :thing, to: :show?, with: allowing
         render inline: "<%= controller.authorize!(:thing, to: :show?, with: policy) %>", locals: { policy: denying }
       end
@@ -87,22 +87,22 @@ RSpec.describe Authorization do
 
     before do
       routes.draw do
-        %w[action_policy_allowed action_policy_denied action_policy_denied_and_rescued action_policy_lookup action_policy_skipped forbidden unchecked
-           action_policy_asked_only action_policy_lookup_rescued action_policy_unknown_rule action_policy_non_predicate_rule action_policy_denied_in_a_view].each do |action|
+        %w[allowed denied denied_and_rescued lookup skipped forbidden unchecked
+           asked_only lookup_rescued unknown_rule non_predicate_rule denied_in_a_view].each do |action|
           get action, to: "anonymous##{action}"
           post action, to: "anonymous##{action}"
         end
       end
     end
 
-    it "accepts Action Policy's check" do
-      get :action_policy_allowed
+    it "accepts a check" do
+      get :allowed
 
       expect(response).to have_http_status(:ok)
     end
 
-    it "accepts Action Policy's skip" do
-      get :action_policy_skipped
+    it "accepts a skip" do
+      get :skipped
 
       expect(response).to have_http_status(:ok)
     end
@@ -138,8 +138,8 @@ RSpec.describe Authorization do
       end
     end
 
-    describe "an Action Policy denial" do
-      include_examples "a web denial", :action_policy_denied
+    describe "a policy denial" do
+      include_examples "a web denial", :denied
     end
 
     describe "a denial with no policy" do
@@ -147,7 +147,7 @@ RSpec.describe Authorization do
     end
 
     it "counts a denial the action rescues as a check" do
-      get :action_policy_denied_and_rescued
+      get :denied_and_rescued
 
       expect(response).to have_http_status(:accepted)
     end
@@ -155,40 +155,41 @@ RSpec.describe Authorization do
     it "finds a record's top-level policy" do
       stub_const("EventPolicy", Class.new(allowing))
 
-      get :action_policy_lookup
+      get :lookup
 
       expect(response).to have_http_status(:ok)
     end
 
-    describe "an Action Policy denial a view raises" do
-      include_examples "a web denial", :action_policy_denied_in_a_view
+    describe "a policy denial a view raises" do
+      include_examples "a web denial", :denied_in_a_view
     end
 
     it "doesn't count asking allowed_to? as a check" do
-      expect { get :action_policy_asked_only }.to raise_error(ActionPolicy::UnauthorizedAction)
+      expect { get :asked_only }.to raise_error(ActionPolicy::UnauthorizedAction)
     end
 
     it "doesn't count a rescued lookup failure as a check" do
       hide_const("EventPolicy")
 
-      expect { get :action_policy_lookup_rescued }.to raise_error(ActionPolicy::UnauthorizedAction)
+      expect { get :lookup_rescued }.to raise_error(ActionPolicy::UnauthorizedAction)
     end
 
     it "never allows a misspelled rule" do
-      get :action_policy_unknown_rule
+      get :unknown_rule
 
-      expect(response).to redirect_to(auth_users_path(return_to: "http://test.host/action_policy_unknown_rule", require_reload: true))
+      expect(response).to redirect_to(auth_users_path(return_to: "http://test.host/unknown_rule", require_reload: true))
     end
 
     it "raises for a rule name without ?" do
-      expect { get :action_policy_non_predicate_rule }.to raise_error(ActionPolicy::NonPredicateRule)
+      expect { get :non_predicate_rule }.to raise_error(ActionPolicy::NonPredicateRule)
     end
 
-    it "passes the signed-in user to Action Policy" do
+    it "passes the signed-in user and their session to Action Policy" do
       user = create(:user)
-      allow(controller).to receive(:current_user).and_return(user)
+      user_session = create(:user_session, user:)
+      allow(controller).to receive_messages(current_user: user, current_session: user_session)
 
-      expect(controller.authorization_context).to eq(user:)
+      expect(controller.authorization_context).to eq(user:, user_session:)
     end
 
     it "adds no action to a controller" do
@@ -202,24 +203,24 @@ RSpec.describe Authorization do
     controller(Api::V4::ApplicationController) do
       skip_before_action :authenticate!
 
-      define_method(:action_policy_allowed) do
+      define_method(:allowed) do
         authorize! :thing, to: :show?, with: allowing
         head :ok
       end
 
-      define_method(:action_policy_denied) do
+      define_method(:denied) do
         authorize! :thing, to: :show?, with: denying
         head :ok
       end
 
-      define_method(:action_policy_denied_and_rescued) do
+      define_method(:denied_and_rescued) do
         authorize! :thing, to: :show?, with: denying
         head :ok
       rescue Authz::NotAuthorized
         head :accepted
       end
 
-      define_method(:action_policy_lookup) do
+      define_method(:lookup) do
         authorize! Event.new, to: :show?
         head :ok
       end
@@ -232,12 +233,12 @@ RSpec.describe Authorization do
         head :ok
       end
 
-      define_method(:action_policy_skipped) do
+      define_method(:skipped) do
         skip_verify_authorized!
         head :ok
       end
 
-      define_method(:action_policy_lookup_rescued) do
+      define_method(:lookup_rescued) do
         authorize! Event.new, to: :show?
         head :ok
       rescue ActionPolicy::NotFound
@@ -247,15 +248,15 @@ RSpec.describe Authorization do
 
     before do
       routes.draw do
-        %w[action_policy_allowed action_policy_denied action_policy_denied_and_rescued action_policy_lookup forbidden unchecked
-           action_policy_skipped action_policy_lookup_rescued].each do |action|
+        %w[allowed denied denied_and_rescued lookup forbidden unchecked
+           skipped lookup_rescued].each do |action|
           get action, to: "api/v4/application##{action}"
         end
       end
     end
 
-    it "accepts Action Policy's check" do
-      get :action_policy_allowed
+    it "accepts a check" do
+      get :allowed
 
       expect(response).to have_http_status(:ok)
     end
@@ -269,8 +270,8 @@ RSpec.describe Authorization do
       end
     end
 
-    describe "an Action Policy denial" do
-      include_examples "a v4 denial", :action_policy_denied
+    describe "a policy denial" do
+      include_examples "a v4 denial", :denied
     end
 
     describe "a denial with no policy" do
@@ -278,7 +279,7 @@ RSpec.describe Authorization do
     end
 
     it "counts a denial the action rescues as a check" do
-      get :action_policy_denied_and_rescued
+      get :denied_and_rescued
 
       expect(response).to have_http_status(:accepted)
     end
@@ -288,7 +289,7 @@ RSpec.describe Authorization do
       stub_const("Api::V4::EventPolicy", Class.new(denying))
       stub_const("Api::V3::EventPolicy", Class.new(denying))
 
-      get :action_policy_lookup
+      get :lookup
 
       expect(response).to have_http_status(:ok)
     end
@@ -297,8 +298,8 @@ RSpec.describe Authorization do
       expect { get :unchecked }.to raise_error(ActionPolicy::UnauthorizedAction)
     end
 
-    it "accepts Action Policy's skip" do
-      get :action_policy_skipped
+    it "accepts a skip" do
+      get :skipped
 
       expect(response).to have_http_status(:ok)
     end
@@ -306,7 +307,7 @@ RSpec.describe Authorization do
     it "doesn't count a rescued lookup failure as a check" do
       hide_const("EventPolicy")
 
-      expect { get :action_policy_lookup_rescued }.to raise_error(ActionPolicy::UnauthorizedAction)
+      expect { get :lookup_rescued }.to raise_error(ActionPolicy::UnauthorizedAction)
     end
 
     # Public methods of a controller are actions a route can reach. Rails

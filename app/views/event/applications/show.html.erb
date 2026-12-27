@@ -1,19 +1,19 @@
 <% if @application.archived? %>
   <% title "Archived application" %>
 
-  <div class="flex flex-col gap-3 w-full items-start md:items-center justify-start mt-6">
-    <h2 class="text-3xl md:text-4xl m-0">This application has been archived.</h2>
+  <div class="flex flex-col gap-3 items-center max-w-3xl mx-auto text-center mt-4 md:mt-10">
+    <h1 class="border-0 p-0 text-3xl md:text-4xl m-0 text-balance">This application has been archived.</h1>
     <p class="max-w-xl md:text-center">
       You archived <%= @application.name.present? ? "your application for #{@application.name}" : "this application" %> on <%= local_time(@application.archived_at, "%B %e") %> at <%= local_time(@application.archived_at, "%l:%M%P") %>.
       If you'd like to continue with this application, you can unarchive it.
     </p>
 
-    <%= button_to "Unarchive application", unarchive_application_path(@application), class: "btn btn--destroy" %>
+    <%= button_to "Unarchive application", unarchive_application_path(@application), class: "btn bg-blue" %>
 
     <% content_for :footer do %>
-      <%= link_to "Back to dashboard", applications_path, class: "btn bg-muted flex-shrink-0" %>
+      <%= responsive_link_to applications_path, text: "Back to dashboard", icon: "view-back", class: "btn bg-muted" %>
 
-      <div class="w-full flex-grow flex items-center justify-end gap-4">
+      <div class="flex-grow flex items-center justify-end gap-4">
         <%= link_to "View submission", submission_application_path(@application), class: "btn bg-muted" %>
       </div>
     <% end %>
@@ -24,15 +24,15 @@
 <% elsif @application.rejected? %>
   <% title "Application status" %>
 
-  <div class="flex flex-col gap-3 w-full items-start md:items-center justify-start mt-6">
-    <h2 class="text-3xl md:text-4xl m-0">Your application has been reviewed</h2>
-    <p>A status update on your application has been emailed to <%= @application.user.email %>.</p>
+  <div class="flex flex-col gap-3 items-center max-w-3xl mx-auto text-center mt-4 md:mt-10">
+    <h1 class="border-0 p-0 text-3xl md:text-4xl m-0 text-balance">Your application has been reviewed</h1>
+    <p>A status update on your application has been emailed to <span class="ph-no-capture"><%= @application.user.email %></span>.</p>
   </div>
 
   <% content_for :footer do %>
-    <%= link_to "Back to dashboard", applications_path, class: "btn bg-muted flex-shrink-0" %>
+    <%= responsive_link_to applications_path, text: "Back to dashboard", icon: "view-back", class: "btn bg-muted" %>
 
-    <div class="w-full flex-grow flex items-center justify-end gap-4">
+    <div class="flex-grow flex items-center justify-end gap-4">
       <%= mobile_button_to archive_application_path(@application), text: "Archive application", icon: "delete", class: "btn btn--destroy", data: { turbo_confirm: "Are you sure you want to archive this application and remove it from your dashboard?" } %>
       <%= link_to "View submission", submission_application_path(@application), class: "btn bg-muted" %>
     </div>
@@ -42,7 +42,7 @@
 
   <%= render partial: "event/applications/status_header", locals: { application: @application, steps: @steps } %>
 
-  <div class="flex flex-col mt-9 items-center justify-start">
+  <div class="card mt-7 mx-auto max-w-2xl flex flex-col items-center !p-6">
     <div class="flex flex-col gap-3 w-full max-w-xl items-start md:items-center">
       <h3 class="m-0"><%= @current_step[:name] %></h3>
       <p class="m-0 md:text-center"><%= @current_step[:description] %></p>

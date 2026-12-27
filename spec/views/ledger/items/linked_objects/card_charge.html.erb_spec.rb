@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "ledger/items/linked_objects/_card_charge" do
-  let(:stripe_card) { create(:stripe_card, :with_stripe_id) }
+  let_it_be(:stripe_card) { create(:stripe_card, :with_stripe_id) }
   let(:ledger_item) { create(:ledger_item, linked_object: card_charge) }
 
   # View specs have no controller behind `allowed_to?`, so every check
@@ -11,12 +11,12 @@ RSpec.describe "ledger/items/linked_objects/_card_charge" do
   # Session helpers come from the controller, so a view spec has none.
   before do
     without_partial_double_verification do
-      allow(view).to receive_messages(allowed_to?: false, current_user: nil, organizer_signed_in?: false)
+      allow(view).to receive_messages(allowed_to?: false, current_user: nil)
     end
   end
 
   context "when the merchant charged in a foreign currency" do
-    let(:card_charge) do
+    let_it_be(:card_charge) do
       create(:raw_pending_stripe_transaction, stripe_card:, stripe_transaction: {
                "card"              => { "id" => stripe_card.stripe_id },
                "cardholder"        => stripe_card.stripe_cardholder.stripe_id,
@@ -35,7 +35,7 @@ RSpec.describe "ledger/items/linked_objects/_card_charge" do
   end
 
   context "when the merchant charged in USD" do
-    let(:card_charge) { create(:raw_pending_stripe_transaction, stripe_card:).reload.card_charge }
+    let_it_be(:card_charge) { create(:raw_pending_stripe_transaction, stripe_card:).reload.card_charge }
 
     it "omits the merchant currency row" do
       render partial: "ledger/items/linked_objects/card_charge", locals: { ledger_item: }
@@ -47,7 +47,7 @@ RSpec.describe "ledger/items/linked_objects/_card_charge" do
   # The charge's own cardholder sees the row links without being a member of
   # the organization, so the modals they open have to be rendered for them too
   context "for a charge with a pending transaction" do
-    let(:cpt) { create(:canonical_pending_transaction, event: stripe_card.event, amount_cents: -1000, raw_pending_stripe_transaction: create(:raw_pending_stripe_transaction, stripe_card:, stripe_merchant_category_code: "5462")) }
+    let_it_be(:cpt) { create(:canonical_pending_transaction, event: stripe_card.event, amount_cents: -1000, raw_pending_stripe_transaction: create(:raw_pending_stripe_transaction, stripe_card:, stripe_merchant_category_code: "5462")) }
     let(:ledger_item) { cpt.local_hcb_code.ledger_item }
     let(:cardholder) { ledger_item.author }
     let(:page) { Nokogiri::HTML5.fragment(rendered) }

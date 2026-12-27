@@ -10,7 +10,7 @@
 
     <% if @legal_entities.many? %>
       <div data-controller="menu" data-menu-placement-value="bottom-start" class="inline-block">
-        <div class="text-white text-base flex items-center -mt-1 gap-0.5 opacity-75 font-[500] cursor-pointer"
+        <div class="text-white text-base flex items-center -mt-1 gap-0.5 opacity-75 font-[500] cursor-pointer ph-mask"
                 data-menu-target="toggle"
                 data-action="click->menu#toggle">
           <%= @legal_entity.display_name %>
@@ -18,7 +18,7 @@
                 </div>
         <div class="menu__content menu__content--2 h5 menu__content--compact" data-menu-target="content">
           <% @legal_entities.each do |le| %>
-            <%= link_to my_pay_path(legal_entity_id: le.id), class: "flex items-center#{" bold" if le == @legal_entity}" do %>
+            <%= link_to my_pay_path(legal_entity_id: le.id), class: "flex items-center ph-mask#{" bold" if le == @legal_entity}" do %>
               <%= inline_icon(le.person? ? "person" : "bank-account", size: 24) %>
               <%= le.display_name %>
             <% end %>
@@ -47,6 +47,8 @@
   </div>
 </h1>
 
+<%= render "users/payout_form/attention_callout", payout_method: @payout_method, legal_entity_id: @legal_entity.id %>
+
 <div class="statset mb-4">
   <div class="stat">
     <span class="stat__label">Total</span>
@@ -72,7 +74,7 @@
           You haven't submitted your tax information yet. HCB requires this before releasing any payments.
         </span>
       </span>
-      <%= link_to tax_forms_path, params: { legal_entity_id: @legal_entity.hashid }, class: "bold nowrap flex items-center gap-1" do %>
+      <%= button_to tax_forms_path, params: { legal_entity_id: @legal_entity.hashid }, class: "link-button bold nowrap flex items-center gap-1" do %>
         Complete tax form
         <%= inline_icon "view-forward" %>
       <% end %>
@@ -105,15 +107,21 @@
           </span>
         </div>
 
-        <p class="overflow-hidden truncate mt-2 mb-4" title="<%= position.description %>">
+        <p class="overflow-hidden truncate mt-2 mb-4 ph-mask" title="<%= position.description %>">
           <%= position.description %>
         </p>
 
         <div class="mt-auto">
-          <% if position.status == :active %>
+          <% if position.accepting_invoices? %>
+            <% final_invoice = position.expired? %>
+            <% if final_invoice %>
+              <p class="muted text-sm mt-0 mb-2">
+                This contract has ended. You can submit one final invoice until <%= position.final_invoice_deadline.to_date.to_fs(:long) %>.
+              </p>
+            <% end %>
             <%= link_to "#", class: "btn bg-success w-full justify-center", data: { modal: dom_id(position, :submit_invoice) } do %>
               <%= inline_icon "cloud-upload" %>
-              Submit invoice
+              <%= final_invoice ? "Submit final invoice" : "Submit invoice" %>
             <% end %>
 
             <%= modal "Submit an invoice", id: dom_id(position, :submit_invoice), data: { controller: "turbo-frame-modal", action: "turbo:submit-end->turbo-frame-modal#submitEnd" } do %>
@@ -125,7 +133,7 @@
             <% contractor_party = position.contract&.party(:contractor) if next_step[:key] == :contractor_signature %>
             <% case next_step[:key] %>
             <% when :tax_form %>
-              <%= link_to tax_forms_path(legal_entity_id: legal_entity&.hashid), class: "btn bg-warning w-full justify-center" do %>
+              <%= button_to tax_forms_path, params: { legal_entity_id: legal_entity&.hashid }, form_class: "w-full", class: "btn bg-warning w-full justify-center" do %>
                 <%= inline_icon "docs" %>
                 Complete tax form
               <% end %>
@@ -179,7 +187,7 @@
               <td><span class="badge ml-0 bg-<%= invoice.state_color %>"><%= invoice.aasm_state.humanize %></span></td>
               <td><%= format_date invoice.created_at %></td>
               <td><strong><%= invoice.event.name %></strong></td>
-              <td style="max-width: 25ch;" class="overflow-hidden truncate" title="<%= invoice.name %>">
+              <td style="max-width: 25ch;" class="overflow-hidden truncate ph-mask" title="<%= invoice.name %>">
                 <%= invoice.name %>
               </td>
               <td class="nowrap"><%= invoice.period_label || tag.span("—", class: "muted") %></td>
@@ -231,7 +239,7 @@
             <td><%= format_date payment.created_at %></td>
             <td><%= payment.event.name %></td>
             <td style="max-width: 25ch;">
-              <div class="overflow-hidden truncate" title="<%= payment.purpose %>"><%= payment.purpose %></div>
+              <div class="overflow-hidden truncate ph-mask" title="<%= payment.purpose %>"><%= payment.purpose %></div>
               <% invoice_receipt = payment.payroll_invoice&.receipts&.first %>
               <% if invoice_receipt&.file&.attached? %>
                 <%= link_to "View invoice", url_for(invoice_receipt.file), class: "muted text-xs relative z-10", data: { turbo_frame: "_top" } %>

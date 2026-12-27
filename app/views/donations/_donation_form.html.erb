@@ -28,7 +28,7 @@
       <%# Shown in place of the text inputs when a link prefilled all of them and asked for `confirm`
           (see DonationPageSetup). The inputs stay in the form, hidden, so their values are still
           submitted; "Edit" swaps them back in. Everything here came from the URL: plain text only. %>
-      <div class="mb2" data-donation-confirm-target="summary">
+      <div class="mb2 ph-no-capture" data-donation-confirm-target="summary">
         <h3 class="mt0 mb2">Confirm these details are correct</h3>
 
         <div class="mb1">
@@ -101,15 +101,17 @@
           <%= form.label :amount, "Donation amount" %>
         <% end %>
         <div class="flex items-center">
-          <span class="bold muted shrink-none" style="width: 1rem;">$</span>
-          <%= form.number_field :amount,
-                                value: @tier ? ("%.2f" % (@tier.amount_cents.to_f / 100)) : (donation.amount.nil? ? nil : ("%.2f" % (donation.amount.to_f / 100))),
-                                placeholder: @placeholder_amount,
-                                step: 0.01,
-                                min: 1, # Limitations placed by Stripe
-                                max: 999_999.99, # Limitations placed by Stripe
-                                required: true, class: "fit w-100",
-                                data: { controller: "truncate-decimal", action: "truncate-decimal#truncate blur->truncate-decimal#pad input->donation-form#update", donation_form_target: "amount" } %>
+          <div class="input input-group">
+            <span class="bold muted shrink-0 select-none">$</span>
+            <%= form.number_field :amount,
+                                  value: @tier ? ("%.2f" % (@tier.amount_cents.to_f / 100)) : (donation.amount.nil? ? nil : ("%.2f" % (donation.amount.to_f / 100))),
+                                  placeholder: @placeholder_amount,
+                                  step: 0.01,
+                                  min: 1, # Limitations placed by Stripe
+                                  max: 999_999.99, # Limitations placed by Stripe
+                                  required: true, class: "fit w-100",
+                                  data: { controller: "truncate-decimal", action: "truncate-decimal#truncate blur->truncate-decimal#pad input->donation-form#update", donation_form_target: "amount" } %>
+          </div>
           <% if @monthly %>
             <span class="muted nowrap ml1">/ month</span>
           <% end %>

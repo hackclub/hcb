@@ -2,7 +2,7 @@
 <% page_md %>
 <%= render "events/nav", selected: :payroll %>
 
-<% if @employees.empty? && organizer_signed_in? && !params[:q].present? && !params[:filter].present? %>
+<% if @employees.empty? && allowed_to?(:view_get_started_guides?, @event) && !params[:q].present? && !params[:filter].present? %>
     <%= render "events/one_pager",
     title: "Contractors",
     screenshots: {
@@ -46,7 +46,7 @@
   <% end %>
 </h1>
 
-<% unless @event.employee_payments.submitted.blank? %>
+<% unless @pending_payments.blank? %>
   <h2 class="w-full text-left mt-8 pb-0 border-none">Invoices pending review</h2>
   <article class="table-container">
     <table>
@@ -60,12 +60,12 @@
         </tr>
       </thead>
       <tbody>
-        <% @event.employee_payments.submitted.order(created_at: :desc).each do |payment| %>
+        <% @pending_payments.each do |payment| %>
           <tr>
             <td>
               <%= user_mention payment.employee.user %>
             </td>
-            <td>
+            <td class="ph-mask">
               <%= payment.title %>
             </td>
             <td>
@@ -75,7 +75,7 @@
               <%= format_date payment.created_at %>
             </td>
             <td>
-              <%= link_to "Process", "#", data: { modal: "employee_payment_#{payment.id}" } %>
+              <%= link_to allowed_to?(:review?, payment) ? "Process" : "View", "#", data: { modal: "employee_payment_#{payment.id}" } %>
               <%= render "employee/payments/modal", payment: %>
             </td>
           </tr>
@@ -102,13 +102,13 @@
   <% @employees.each do |employee| %>
     <%= link_to employee_path(employee), class: "card card--hover", data: employee_popover_data(employee) do %>
       <div class="card__banner card__banner--top flex <%= employee.terminated? ? "bg-muted white" : employee.onboarded? ? "bg-info white" : "bg-warning white" %>">
-        <strong class="h4 flex-grow"><%= employee.user.name %></strong>
+        <strong class="h4 flex-grow ph-mask"><%= employee.user.name %></strong>
         <span class="block"><%= employee.aasm_state.humanize %></span>
       </div>
       <span class="block flex">
-        <span class="flex-grow"><%= employee.user.email %></span>
+        <span class="flex-grow ph-no-capture"><%= employee.user.email %></span>
         <% unless employee.onboarding? %>
-          <strong><%= render_money employee.payments.paid.or(employee.payments.approved).sum(:amount_cents) %> earned</strong>
+          <strong><%= render_money @earned_cents_by_employee.fetch(employee.id, 0) %> earned</strong>
         <% end %>
       </span>
     <% end %>

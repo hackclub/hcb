@@ -23,24 +23,24 @@
           <% end %>
         <% end %>
         <% viewing_commentable = local_assigns[:viewing_commentable] %>
-        <% if viewing_commentable.is_a?(HcbCode) && comment.shared? %>
-          <span class="muted right">shared with <%= viewing_commentable.shared_commentable_label %></span>
+        <% if (viewing_commentable.is_a?(HcbCode) || viewing_commentable.is_a?(Ledger::Item)) && comment.shared? %>
+          <span class="muted right">shared with <%= shared_commentable_label(viewing_commentable) %></span>
         <% elsif viewing_commentable.is_a?(Disbursement) %>
           <% if comment.shared? %>
             <span class="muted right">visible to both organizations</span>
           <% else %>
-            <% comment_disbursement = comment.commentable.outgoing_disbursement || comment.commentable.incoming_disbursement %>
+            <% comment_disbursement = disbursement_side_of(comment.commentable) %>
             <span class="muted right">only visible to <%= comment_disbursement.self_label %></span>
           <% end %>
         <% elsif viewing_commentable.is_a?(Payment) %>
           <% if comment.shared? %>
-            <span class="muted right">visible to <%= viewing_commentable.payee.display_name %></span>
+            <span class="muted right ph-mask">visible to <%= viewing_commentable.payee.display_name %></span>
           <% else %>
             <span class="muted right">only visible to <%= viewing_commentable.event.name %></span>
           <% end %>
         <% end %>
       </div>
-      <div class="card__banner card__darker comment--container">
+      <div class="card__banner card__darker comment--container ph-mask">
         <% if comment.content.blank? %>
           <div class="muted mb1"><em>Comment left blank.</em></div>
         <% else %>
@@ -60,36 +60,36 @@
         <%# end %>
     </div>
   </div>
-<% end %>
 
-<% if comment.edited? %>
-  <%= modal "Edit History", id: "comment-modal-#{comment.hashid}" do %>
-    <ul class="list-reset">
-      <% comment.versions.where(event: "update").reverse.each do |version| %>
-        <% if version&.changeset&.[]("content_ciphertext")&.compact_blank&.any? %>
-          <li class="mb2">
-            <%= version.whodunnit.nil? ? "Automatically " : user_mention(User.find(version.whodunnit)) %>
-            updated <%= time_ago_in_words version.created_at %> ago
-            <div class="mb1">
-              <div class="card border b--muted">
-                <%= sanitize Diffy::Diff.new(Comment.new(content_ciphertext: version.changeset["content_ciphertext"][0]).content, Comment.new(content_ciphertext: version.changeset["content_ciphertext"][1]).content, allow_empty_diff: false).to_s(:html) %>
+  <% if comment.edited? %>
+    <%= modal "Edit History", id: "comment-modal-#{comment.hashid}" do %>
+      <ul class="list-reset ph-mask">
+        <% comment.versions.where(event: "update").reverse.each do |version| %>
+          <% if version&.changeset&.[]("content_ciphertext")&.compact_blank&.any? %>
+            <li class="mb2">
+              <%= version.whodunnit.nil? ? "Automatically " : user_mention(User.find(version.whodunnit)) %>
+              updated <%= time_ago_in_words version.created_at %> ago
+              <div class="mb1">
+                <div class="card border b--muted">
+                  <%= sanitize Diffy::Diff.new(Comment.new(content_ciphertext: version.changeset["content_ciphertext"][0]).content, Comment.new(content_ciphertext: version.changeset["content_ciphertext"][1]).content, allow_empty_diff: false).to_s(:html) %>
+                </div>
               </div>
-            </div>
+            </li>
+          <% end %>
+        <% end %>
+        <% if comment.has_untracked_edit? %>
+          <li class="mb2">
+            <span class="mention tooltipped tooltipped--e" aria-label="No information on edits before 2022">
+            <%= inline_icon "info", size: 24 %>
+            </span>
+            <span>Someone edited this sometime ago</span>.
           </li>
         <% end %>
-      <% end %>
-      <% if comment.has_untracked_edit? %>
-        <li class="mb2">
-          <span class="mention tooltipped tooltipped--e" aria-label="No information on edits before 2022">
-          <%= inline_icon "info", size: 24 %>
-          </span>
-          <span>Someone edited this sometime ago</span>.
+        <li>
+          <%= user_mention comment.user %> created
+          <%= time_ago_in_words comment.created_at %> ago
         </li>
-      <% end %>
-      <li>
-        <%= user_mention comment.user %> created
-        <%= time_ago_in_words comment.created_at %> ago
-      </li>
-    </ul>
+      </ul>
+    <% end %>
   <% end %>
 <% end %>

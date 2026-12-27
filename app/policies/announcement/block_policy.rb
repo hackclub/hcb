@@ -10,8 +10,4 @@ class Announcement::BlockPolicy < ApplicationPolicy
   def edit? = (manager? && record.announcement.author == user) || staff?(:write)
   def update? = edit?
 
-  private
-
-  def admin_or_manager? = staff?(:write) || manager?
-
 end

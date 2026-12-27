@@ -19,24 +19,37 @@ RSpec.describe "Recurring donations", type: :request do
     )
   end
 
+  def stub_setup_intent(**attributes)
+    allow(StripeService::SetupIntent).to receive(:retrieve).with(id: "seti_test", expand: ["payment_method"]).and_return(
+      Stripe::SetupIntent.construct_from(
+        id: "seti_test",
+        object: "setup_intent",
+        status: "succeeded",
+        customer: "cus_test",
+        metadata: { recurring_donation_id: recurring_donation.id.to_s },
+        payment_method: { id: "pm_test", object: "payment_method", card: { last4: "4242" } },
+        **attributes
+      )
+    )
+  end
+
   def sign_in_with(user)
     session = create(:user_session, user:, expiration_at: 1.hour.from_now)
     allow_any_instance_of(SessionsHelper).to receive(:find_current_session).and_return(session)
   end
 
   describe "GET /recurring/:id after Stripe confirms a new payment method" do
-    before do
-      allow(StripeService::SetupIntent).to receive(:retrieve).and_return(
-        Stripe::SetupIntent.construct_from(
-          id: "seti_test",
-          object: "setup_intent",
-          payment_method: { id: "pm_test", object: "payment_method", card: { last4: "4242" } }
-        )
-      )
+    before { stub_setup_intent }
+
+    def return_from_stripe(setup_intent: "seti_test", redirect_status: "succeeded")
+      get recurring_donation_path(recurring_donation.url_hash, setup_intent:, redirect_status:)
     end
 
-    def return_from_stripe
-      get recurring_donation_path(recurring_donation.url_hash, setup_intent: "seti_test", redirect_status: "succeeded")
+    def expect_unconfirmed
+      expect(response).to redirect_to(recurring_donation_path(recurring_donation.url_hash))
+      expect(flash[:success]).to be_nil
+      expect(flash[:error]).to eq("We couldn't confirm a change to your payment details. Please try again.")
+      expect(recurring_donation.reload.last4).to eq("1111")
     end
 
     it "shows the new card and confirms the update" do
@@ -45,6 +58,65 @@ RSpec.describe "Recurring donations", type: :request do
       expect(response).to redirect_to(recurring_donation_path(recurring_donation.url_hash))
       expect(flash[:success]).to eq("Your payment details have been updated.")
       expect(recurring_donation.reload.last4).to eq("4242")
+    end
+
+    it "accepts a payment method that isn't a card" do
+      stub_setup_intent(payment_method: { id: "pm_test", object: "payment_method", type: "link", link: { email: "jane@example.com" } })
+
+      return_from_stripe
+
+      expect(response).to redirect_to(recurring_donation_path(recurring_donation.url_hash))
+      expect(flash[:success]).to eq("Your payment details have been updated.")
+      expect(recurring_donation.reload.last4).to be_nil
+    end
+
+    it "rejects a SetupIntent for another Stripe customer" do
+      stub_setup_intent(customer: "cus_other")
+
+      return_from_stripe
+
+      expect_unconfirmed
+    end
+
+    it "rejects a SetupIntent made for another recurring donation" do
+      stub_setup_intent(metadata: { recurring_donation_id: (recurring_donation.id + 1).to_s })
+
+      return_from_stripe
+
+      expect_unconfirmed
+    end
+
+    it "rejects a SetupIntent that wasn't made for a recurring donation" do
+      stub_setup_intent(metadata: {})
+
+      return_from_stripe
+
+      expect_unconfirmed
+    end
+
+    it "doesn't believe a redirect_status that Stripe disagrees with" do
+      stub_setup_intent(status: "requires_payment_method", payment_method: nil)
+
+      return_from_stripe
+
+      expect_unconfirmed
+    end
+
+    it "says so when Stripe reports that the change failed" do
+      stub_setup_intent(status: "requires_payment_method", payment_method: nil)
+
+      return_from_stripe(redirect_status: "failed")
+
+      expect_unconfirmed
+    end
+
+    it "rejects an ID Stripe doesn't recognize" do
+      allow(StripeService::SetupIntent).to receive(:retrieve)
+        .and_raise(Stripe::InvalidRequestError.new("No such setupintent: 'seti_unknown'", :intent, code: "resource_missing"))
+
+      return_from_stripe(setup_intent: "seti_unknown")
+
+      expect_unconfirmed
     end
 
     context "when the donation has been canceled" do
@@ -93,13 +165,7 @@ RSpec.describe "Recurring donations", type: :request do
     end
 
     it "follows the Stripe redirect instead of rendering the frame after a payment method change" do
-      allow(StripeService::SetupIntent).to receive(:retrieve).and_return(
-        Stripe::SetupIntent.construct_from(
-          id: "seti_test",
-          object: "setup_intent",
-          payment_method: { id: "pm_test", object: "payment_method", card: { last4: "4242" } }
-        )
-      )
+      stub_setup_intent
       sign_in_with create(:user, :make_admin)
 
       get_frame(setup_intent: "seti_test", redirect_status: "succeeded")
@@ -127,9 +193,68 @@ RSpec.describe "Recurring donations", type: :request do
     end
   end
 
+  describe "POST /recurring/:id/cancel" do
+    around { |example| PublicActivity.with_tracking { example.run } }
+
+    before do
+      allow(StripeService::Subscription).to receive(:cancel)
+      allow(StripeService::Subscription).to receive(:retrieve).and_return(
+        Stripe::Subscription.construct_from(
+          id: "sub_test",
+          status: "canceled",
+          customer: "cus_test",
+          current_period_end: 1.month.from_now.to_i,
+          canceled_at: Time.current.to_i,
+          latest_invoice: nil,
+          default_payment_method: nil
+        )
+      )
+    end
+
+    it "logs one ownerless cancellation when the donor cancels" do
+      post "/recurring/#{recurring_donation.url_hash}/cancel"
+
+      expect(recurring_donation.reload).to be_canceled
+      expect(PublicActivity::Activity.where(key: "recurring_donation.canceled").sole)
+        .to have_attributes(trackable: recurring_donation, owner: nil, event_id: recurring_donation.event_id)
+    end
+  end
+
+  describe "starting a monthly donation" do
+    let(:event) { create(:event) }
+
+    before do
+      allow_any_instance_of(RecurringDonation).to receive(:create_stripe_subscription) do |donation|
+        donation.assign_attributes(stripe_subscription_id: "sub_new", stripe_status: "incomplete", stripe_client_secret: "pi_test_secret_test")
+      end
+    end
+
+    it "uses the url_hash in the payment page's link and Stripe's return URL" do
+      post event_recurring_donations_path(event), params: { recurring_donation: { name: "Jane Smith", email: "jane@example.com", amount: "12.34" } }
+
+      donation = event.recurring_donations.sole
+      expect(response).to redirect_to(pay_event_recurring_donation_path(event, donation.url_hash))
+
+      follow_redirect!
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include(finished_event_recurring_donation_url(event, donation.url_hash))
+    end
+  end
+
+  describe "GET pay" do
+    it "isn't found by hashid, which can be calculated" do
+      recurring_donation.update!(stripe_status: "incomplete")
+
+      get pay_event_recurring_donation_path(recurring_donation.event, recurring_donation.hashid)
+
+      expect(response).to have_http_status(:not_found)
+    end
+  end
+
   describe "GET finished" do
     def finish
-      get finished_event_recurring_donation_path(recurring_donation.event, recurring_donation)
+      get finished_event_recurring_donation_path(recurring_donation.event, recurring_donation.url_hash)
     end
 
     # What `create` leaves in the donor's browser. Creating a monthly donation
@@ -145,6 +270,20 @@ RSpec.describe "Recurring donations", type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("has been started")
+      expect(response.body).to include("jane@example.com")
+      expect(response.body).to include("$10.00")
+    end
+
+    it "isn't found by hashid, which can be calculated" do
+      get finished_event_recurring_donation_path(recurring_donation.event, recurring_donation.hashid)
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "isn't found through another organization" do
+      get finished_event_recurring_donation_path(create(:event), recurring_donation.url_hash)
+
+      expect(response).to have_http_status(:not_found)
     end
 
     context "when the organization redirects its donors" do
@@ -158,7 +297,7 @@ RSpec.describe "Recurring donations", type: :request do
         expect(response.location).to start_with("https://example.com/thanks?donation_token=")
       end
 
-      it "shows HCB's page to anyone else who opens the link, which can be guessed" do
+      it "shows HCB's page to anyone else who opens the link" do
         finish
 
         expect(response).to have_http_status(:ok)

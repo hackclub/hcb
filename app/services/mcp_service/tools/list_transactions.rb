@@ -6,15 +6,25 @@ module McpService
       DEFAULT_LIMIT = 25
       MAX_LIMIT = 100
 
+      # Every status a listed transaction can have. An intended item has no
+      # transactions yet, which Ledger::Query#execute leaves out, and a released
+      # card charge always comes to $0, which SetLedgerFilters::VISIBLE leaves out.
+      STATUSES = (Ledger::Item.statuses.keys - %w[intended released]).freeze
+
       tool_name "list_transactions"
       title "List transactions"
       description <<~DESCRIPTION.squish
         Lists transactions, newest first (pending ones on top), from one organization or,
         without organization_id, from all of your organizations.
         Amounts are in cents: negative is money leaving the organization, positive is money coming in.
-        Filter with `query`, a MongoDB-style filter. Fields: memo, amount_cents, datetime, status
-        (pending, settled, reversed, declined, canceled, ...), receipt_required, receipt_count,
-        marked_no_or_lost_receipt_at, author (a user's slug), category (a category slug).
+        A card charge gives the last four digits of the card it was made on (card.last4), for matching it to a receipt.
+        $0 transactions are only listed when pending, settled or reversed, so most declined card charges aren't.
+        Filter with `query`, a MongoDB-style filter. Fields: memo, amount_cents, datetime,
+        status (#{STATUSES.join(", ")}), receipt_required, receipt_count, marked_no_or_lost_receipt_at,
+        type (#{QueryTranslator::TYPES.keys.join(", ")}; $eq or $in), author (a user's slug),
+        tag (a tag's id, tag_...), category (a category's slug) and merchant (a merchant's id, from a card charge).
+        Values for type, author, tag, category and merchant come from a transaction's type, author, tags, category and merchant,
+        and all but type from list_filter_values. tag, category and merchant only support $eq, so put several values in an $or.
         Operators: $eq, $ne, $gt, $gte, $lt, $lte, $in, $nin, $not, $and, $or, $nor, and
         $search (full-text, memo only). Dates are ISO 8601.
         Example: {"$and": [{"memo": {"$search": "pizza"}}, {"amount_cents": {"$lt": -10000}}, {"datetime": {"$gte": "2026-01-01"}}]}.
@@ -39,16 +49,19 @@ module McpService
             event = find_organization!(organization_id)
             context.authorize!(event, :show_in_v4?)
             ledgers = [event.ledger]
+            tags = event.tags
           else
             # Every organization the user is on, as in list_organizations
-            ledgers = Ledger.where(primary: true, event: context.user.events.not_hidden)
+            events = context.user.events.not_hidden
+            ledgers = Ledger.where(primary: true, event: events)
+            tags = Tag.where(event: events)
           end
 
           conditions = [SetLedgerFilters::VISIBLE]
-          conditions << query if query.present?
+          conditions << QueryTranslator.new(tags:).translate(query) if query.present?
 
           page = Ledger::Query.new({ "$and": conditions })
-                              .execute(ledgers:)
+                              .execute(ledgers:, preloads: [{ canonical_transactions: :category, canonical_pending_transactions: :category }])
                               .where.associated(:hcb_code)
                               .offset(offset).limit(limit + 1).to_a
           has_more = page.size > limit

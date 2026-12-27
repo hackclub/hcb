@@ -23,7 +23,7 @@
     <% end %>
   </span>
   <% if session.latitude %>
-    <img class="w-full rounded mb-3 aspect-square" src="https://maps.hackclub.com/api/shipping?latitude=<%= session.latitude %>&longitude=<%= session.longitude %>">
+    <img class="w-full rounded mb-3 aspect-square" loading="lazy" decoding="async" src="https://maps.hackclub.com/api/shipping?latitude=<%= session.latitude %>&longitude=<%= session.longitude %>">
   <% else %>
     <div class="w-full rounded mb-3 aspect-square bg-smoke dark:bg-black opacity-50 flex items-center justify-center text-xl">
       No location available
@@ -36,7 +36,7 @@
     <% if session.ip.present? %>
       <span class="flex items-center gap-x-1 min-w-0">
         <%= inline_icon "web", size: 20, class: "flex-shrink-0" %>
-        <code class="tooltipped tooltipped--n break-all" aria-label="<%= session.timezone %>"><%= session.ip %></code>
+        <code class="tooltipped tooltipped--n break-all ph-no-capture" aria-label="<%= session.timezone %>"><%= session.ip %></code>
         <% if session.device_info.present? %>
           <span data-wrapped-separator-target="separator" aria-hidden="true">•</span>
         <% end %>
@@ -57,9 +57,9 @@
       Expired <%= local_time_ago session.expiration_at %>
     <% else %>
       Logged in <%= local_time_ago session.created_at %>
-      <% if session.last_reauthenticated_at %>
+      <% if last_reauthenticated_at %>
         <span class="tooltipped tooltipped--n" aria-label="The last time you confirmed access">
-          (last authenticated <%= local_time_ago(session.last_reauthenticated_at) %>)
+          (last authenticated <%= local_time_ago(last_reauthenticated_at) %>)
         </span>
       <% end %>
     <% end %>

@@ -35,7 +35,7 @@ class OrganizerPositionInvitesController < ApplicationController
       if @invite.is_signee
         @invite.send_contract(cosigner_email: invite_params[:cosigner_email].presence, include_videos: invite_params[:include_videos])
       end
-      flash[:success] = "Invite successfully sent to #{user_email}"
+      flash[:success] = "Invite sent to #{user_email}"
       redirect_to event_team_path @invite.event
     else
       render :new, status: :unprocessable_content
@@ -46,7 +46,9 @@ class OrganizerPositionInvitesController < ApplicationController
     # If the user's not signed in, redirect them to the login page
     unless signed_in?
       skip_verify_authorized!
-      return redirect_to auth_users_path(return_to: organizer_position_invite_path(@invite)), flash: { info: "Please sign in to accept this invitation." }
+      # Return to the URL as requested. The invite's own path has the invitee's
+      # email in its slug, and invites can also be looked up by numeric id.
+      return redirect_to auth_users_path(return_to: request.fullpath), flash: { info: "Please sign in to accept this invitation." }
     end
 
     authorize! @invite
@@ -61,7 +63,7 @@ class OrganizerPositionInvitesController < ApplicationController
     end
   rescue Authz::NotAuthorized
     if @invite.user != current_user
-      flash[:error] = "This invitation was sent to #{@invite.user.redacted_email}, but you are currently logged in as #{current_user.email }."
+      flash[:error] = "This invitation was sent to a different email address. You are currently logged in as #{current_user.email}. To view it, log in with the email address that received the invitation."
       redirect_to root_path and return
     end
 
@@ -108,7 +110,7 @@ class OrganizerPositionInvitesController < ApplicationController
 
     @invite.deliver
 
-    flash[:success] = "Invite successfully resent to #{@invite.user.email}"
+    flash[:success] = "Invite resent to #{@invite.user.email}"
     redirect_to event_team_path @invite.event
   end
 
@@ -117,7 +119,7 @@ class OrganizerPositionInvitesController < ApplicationController
 
     @invite.send_contract(cosigner_email: params[:cosigner_email].presence, include_videos: params[:include_videos])
 
-    flash[:success] = "Contract successfully sent"
+    flash[:success] = "Contract sent"
     redirect_to event_team_path @invite.event
   end
 
@@ -128,12 +130,7 @@ class OrganizerPositionInvitesController < ApplicationController
   end
 
   def invite_params
-    permitted_params = [:email, :role, :enable_controls, :initial_control_allowance_amount]
-
-    if admin_signed_in?
-      permitted_params.push(:cosigner_email, :include_videos, :is_signee)
-    end
-    params.require(:organizer_position_invite).permit(permitted_params)
+    params.require(:organizer_position_invite).permit(policy_for(record: OrganizerPositionInvite).permitted_attributes)
   end
 
 end

@@ -1,6 +1,6 @@
 <%# locals: () %>
 
-<%= modal "Set up a security key", id: "webauthn_register" do %>
+<%= modal "Set up a passkey or security key", id: "webauthn_register" do %>
   <%= form_with url: user_webauthn_credentials_path(@user), data: {
         controller: "webauthn-register",
     action: "webauthn-register#submit",
@@ -21,13 +21,13 @@
         <%= inline_icon "private-outline", size: "28px" %>
 
         <strong>Authenticator</strong>
-        <small>Use a Yubikey or other hardware authenticator</small>
+        <small>Use a YubiKey or other hardware authenticator</small>
       <% end %>
     </div>
 
     <div class="field">
       <%= form.label :name, "Name", data: { "webauthn-register-target" => "nameLabel" } %>
-      <%= form.text_field :name, placeholder: "e.g. Yubikey", data: { 'webauthn-register-target': "nameInput" } %>
+      <%= form.text_field :name, placeholder: "e.g. YubiKey", data: { 'webauthn-register-target': "nameInput" } %>
     </div>
 
     <%= form.hidden_field :credential, data: { "webauthn-register-target" => "credentialInput" } %>

@@ -5,7 +5,7 @@
     <% event_follows.each do |event_follow| %>
       <li class="overflow-visible flex flex-row justify-between items-center gap-2 py-1 last:!border-none !border-neutral-200 dark:!border-gray-700" style="border-bottom: 1px solid">
         <span class="w-full flex gap-2 items-center align-middle">
-          <%= user_mention event_follow.user %>
+          <%= user_mention event_follow.user, disable_admin_menu: true %>
           <div class="flex-grow"></div>
           <%= pop_icon_to "member-remove",
                           follow_path(event_follow),

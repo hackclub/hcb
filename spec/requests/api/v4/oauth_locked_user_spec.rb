@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "OAuth tokens of locked users", type: :request do
-  let(:user) { create(:user) }
+  let_it_be(:user) { create(:user) }
   let(:application) do
     Doorkeeper::Application.create!(name: "Test App", redirect_uri: "https://example.com/callback", owner: create(:user), scopes: "read")
   end
@@ -17,9 +17,9 @@ RSpec.describe "OAuth tokens of locked users", type: :request do
   def refresh(token)
     post "/api/v4/oauth/token", params: {
       grant_type: "refresh_token",
-      refresh_token: token.refresh_token,
+      refresh_token: token.plaintext_refresh_token,
       client_id: application.uid,
-      client_secret: application.secret,
+      client_secret: application.plaintext_secret,
     }
   end
 
@@ -54,7 +54,7 @@ RSpec.describe "OAuth tokens of locked users", type: :request do
       live_token = create(:api_token, user:, application:, scopes: "read", use_refresh_token: true)
       user.lock!
 
-      get "/api/v4/user", headers: { "Authorization" => "Bearer #{live_token.token}" }
+      get "/api/v4/user", headers: { "Authorization" => "Bearer #{live_token.plaintext_token}" }
 
       expect(response).to have_http_status(:unauthorized)
       expect(response.parsed_body["error"]).to eq("invalid_auth")

@@ -3,6 +3,33 @@
 require "rails_helper"
 
 RSpec.describe "Event::ApplicationsController", type: :request do
+  describe "search indexing" do
+    it "lets search engines index the start page under one URL" do
+      get new_application_path(ref: "campaign")
+
+      expect(response.headers["X-Robots-Tag"]).to be_nil
+      canonical = Nokogiri::HTML(response.body).css("link[rel=canonical]").map { |link| link["href"] }
+      expect(canonical).to eq([new_application_url])
+    end
+
+    it "lets search engines follow /apply" do
+      get apply_path
+
+      expect(response).to redirect_to(new_application_path)
+      expect(response.headers["X-Robots-Tag"]).to be_nil
+    end
+
+    it "keeps the rest of the application flow out of search" do
+      session = create(:user_session, user: create(:user, verified: true), verified: true, expiration_at: 1.hour.from_now)
+      allow_any_instance_of(SessionsHelper).to receive(:find_current_session).and_return(session)
+
+      get applications_path
+
+      expect(response).to have_http_status(:ok)
+      expect(response.headers["X-Robots-Tag"]).to eq("none")
+    end
+  end
+
   describe "GET /applications/new" do
     it "asks for an age before starting and keeps the referral for either sign-in path" do
       get new_application_path(ref: "arts&tech")
@@ -29,11 +56,81 @@ RSpec.describe "Event::ApplicationsController", type: :request do
       expect(page.css(".app-begin__gallery a").pluck("href")).to eq(["https://hcb.hackclub.com/reboot", "https://hcb.hackclub.com/ai-security-forum/ledger", "https://hcb.hackclub.com/green-mountain-robotics"])
       expect(page.css(".app-begin__funders a img").pluck("alt")).to contain_exactly(
         "Coefficient Giving", "Longview Philanthropy", "Gates Foundation",
-        "Ford Foundation", "BlueDot Impact", "Renaissance Philanthropy"
+        "Ford Foundation", "BlueDot Impact", "Renaissance Philanthropy",
+        "Survival and Flourishing Fund", "Future of Life Institute", "Schmidt Sciences",
+        "Alfred P. Sloan Foundation", "Omidyar Network", "Founders Pledge"
       )
       expect(page.css(".app-begin__quotes summary").map { |summary| summary.text.squish }).to eq(["About Jasmine Sun", "About Richard Littauer"])
       expect(page.css(".app-begin__raised").pluck("href")).to eq(["https://hcb.hackclub.com/reboot", "https://hcb.hackclub.com/curioss"])
       expect(page.css(".app-begin__facts a").pluck("href")).to eq(["https://the.hackfoundation.org", funders_path, "https://hackclub.com/fiscal-sponsorship"])
+    end
+  end
+
+  describe "draft application steps" do
+    it "marks the current step and keeps a link back to My applications" do
+      application = create(:event_application)
+      session = create(:user_session, user: application.user, verified: true, expiration_at: 1.hour.from_now)
+      allow_any_instance_of(SessionsHelper).to receive(:find_current_session).and_return(session)
+
+      {
+        project_info_application_path(application)  => "Your project",
+        personal_info_application_path(application) => "About you",
+        review_application_path(application)        => "Review"
+      }.each do |path, label|
+        get path
+
+        expect(response).to have_http_status(:ok)
+        page = Nokogiri::HTML(response.body)
+        expect(page.css("li[aria-current='step'] > span").map(&:text)).to eq([label])
+        expect(page.css(".apply-draft__tabs li[aria-current='step'] .step-tab.active > span").map(&:text)).to eq([label])
+        expect(page.at_css("header a[href='#{applications_path}']").text).to eq("My applications")
+      end
+    end
+  end
+
+  describe "phone number label" do
+    it "points at the visible phone input on the personal info and edit pages" do
+      application = create(:event_application)
+      admin = create(:user, :make_admin)
+
+      [
+        [application.user, personal_info_application_path(application)],
+        [admin, edit_application_path(application)]
+      ].each do |user, path|
+        session = create(:user_session, user:, verified: true, expiration_at: 1.hour.from_now)
+        allow_any_instance_of(SessionsHelper).to receive(:find_current_session).and_return(session)
+
+        get path
+
+        expect(response).to have_http_status(:ok)
+        page = Nokogiri::HTML(response.body)
+        expect(page.at_css("label[for='phone_raw']").text.squish).to eq("Mobile phone number *")
+        expect(page.at_css("input#phone_raw[type='tel']")).to be_present
+      end
+    end
+  end
+
+  describe "budget labels" do
+    it "points at the budget and committed amount inputs on the project info and edit pages" do
+      application = create(:event_application, teen_led: false)
+      admin = create(:user, :make_admin)
+
+      [
+        [application.user, project_info_application_path(application)],
+        [admin, edit_application_path(application)]
+      ].each do |user, path|
+        session = create(:user_session, user:, verified: true, expiration_at: 1.hour.from_now)
+        allow_any_instance_of(SessionsHelper).to receive(:find_current_session).and_return(session)
+
+        get path
+
+        expect(response).to have_http_status(:ok)
+        page = Nokogiri::HTML(response.body)
+        expect(page.at_css("label[for='annual_budget_field']").text.squish).to eq("Annual budget *")
+        expect(page.at_css("input#annual_budget_field")).to be_present
+        expect(page.at_css("label[for='committed_amount_field']").text.squish).to eq("Committed amount *")
+        expect(page.at_css("input#committed_amount_field")).to be_present
+      end
     end
   end
 
@@ -109,8 +206,8 @@ RSpec.describe "Event::ApplicationsController", type: :request do
   end
 
   describe "PATCH /applications/:id" do
-    let(:user) { create(:user, verified: true) }
-    let(:application) { create(:event_application, user:) }
+    let_it_be(:user) { create(:user, verified: true) }
+    let_it_be(:application) { create(:event_application, user:) }
 
     before do
       session = create(:user_session, user:, verified: true, expiration_at: 1.hour.from_now)
@@ -147,7 +244,7 @@ RSpec.describe "Event::ApplicationsController", type: :request do
   describe "GET /applications/start" do
     # The URL a visitor lands on after signing in, via the login's return_to.
     context "when signed in" do
-      let(:user) { create(:user, verified: true) }
+      let_it_be(:user) { create(:user, verified: true) }
 
       before do
         session = create(:user_session, user:, verified: true, expiration_at: 1.hour.from_now)

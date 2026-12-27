@@ -2,19 +2,27 @@
 
 class DocumentPolicy < ApplicationPolicy
   # index?, fiscal_sponsorship_letter? and verification_letter? are asked
-  # about the org; common_index? about the class; the rest about a document.
+  # about the org; common_index? about the class, and create? too from the
+  # upload buttons; the rest about a document.
   def common_index? = staff?(:read)
   def index? = staff?(:read) || reader?(record)
   def create? = staff?(:write)
   def show? = staff?(:read)
+  # The page's download, edit, archive and destroy buttons. The page also
+  # shows them to whoever uploaded the document.
+  alias_rule :view_actions?, to: :auditor?
+  # A common document's page, rather than its download.
+  alias_rule :open_common_document_page?, to: :admin?
   def update? = staff?(:write)
   def destroy? = staff?(:write)
 
-  # Signed out, Pundit raised before reaching the document's org.
-  def download? = user.present? && (staff?(:read) || record.event.nil? || reader?)
+  # Signed-out visitors can't, even for a common document. Ask common?, not
+  # event.nil?: event is also nil when the document's org has been deleted.
+  def download? = user.present? && (staff?(:read) || record.common? || reader?)
 
   def fiscal_sponsorship_letter? = letter?
-  def verification_letter? = letter? && record.account_number.present?
+  # The letter prints the org's full account and routing numbers.
+  def verification_letter? = letter? && record.account_number.present? && allowed_to?(:account_number?, record, with: EventPolicy)
   def toggle_archive? = staff?(:write)
 
   private

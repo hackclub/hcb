@@ -3,7 +3,8 @@
 module ReceiptService
   # Reads a receipt's text (OCR, or the file's own) into FEATURES and a suggested memo, with an LLM, and saves them on
   # the receipt. This reading is the baseline that ReceiptService::Match's model is measured against, so the prompt,
-  # model and request below are kept as they always were. See dev-docs/guides/receipt_matching.md.
+  # model and request below are kept as they were, apart from features added since (invoice_number, which the
+  # matcher doesn't read). See dev-docs/guides/receipt_matching.md.
   class Extract
     # What each feature of a receipt means. PROMPT lists all of them, and the matcher's purpose (Match) the ones
     # its model reads to match, so the guidance is the same words in both.
@@ -16,11 +17,14 @@ module ReceiptService
       merchant_url: "URL for merchant's primary website including https, if available",
       merchant_name: "short recognizable concise common name without identifiers or order numbers",
       merchant_zip_code: "if available",
+      invoice_number: "the invoice number as printed on the receipt, if available",
       transaction_memo: "a good memo includes quantity (if it's more than one), the item(s) purchased, and the merchant. pretend someone will use the memos in the sentence, \"In this transaction, I purchased (a) <memo>\" where <memo> is what you generate. some good examples are \"🏷️ 5,000 Event stickers from StickerMule\", \"💧 Office water supply from Culligan\", \"🔌 USB-C cable for MacBook\", \"💾 10 Airtable team seats for December\", and \"🚕 Uber to SFO Airport\". avoid generic quantifiers like \"multiple\", \"many\", or \"assorted\", using improper capitalization, unnecessarily verbose descriptions, addresses, and transaction/merchant/order IDs. Ensure memos are less than 60 characters."
     }.freeze
 
-    # The system prompt for reading a receipt's text. Don't change it (or MODEL, or how .features asks): this is
-    # the baseline the squished matcher (Match) is measured against.
+    # The system prompt for reading a receipt's text. Don't change it (or MODEL, or how .features asks) beyond
+    # adding a feature to read: this is the baseline the squished matcher (Match) is measured against, and a new
+    # line here can shift how the other features are read. Coolhand tracks each change as a new version of the
+    # prompt, so baseline results are compared within a version.
     PROMPT = [
       "You are a helpful assistant that extracts important features from receipts. You must extract the following features in JSON format:",
       FEATURES.map { |name, guidance| guidance ? "#{name} // #{guidance}" : name.to_s }.join("\n"),
@@ -76,6 +80,7 @@ module ReceiptService
         extracted_merchant_name: data.merchant_name,
         extracted_merchant_url: data.merchant_url,
         extracted_merchant_zip_code: data.merchant_zip_code,
+        extracted_invoice_number: data.invoice_number&.to_s.presence,
         data_extracted: true
       )
 

@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "Application personal info", type: :system do
-  let(:user) { create(:user, full_name: "Fiona Hackworth") }
+  let_it_be(:user) { create(:user, full_name: "Fiona Hackworth") }
   let(:country_field) { "event_application_address_country" }
   let(:restriction_notice) { "This is because of regulatory restrictions" }
 

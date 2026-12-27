@@ -9,8 +9,8 @@ RSpec.describe "ledger/items/_decline_reason" do
   context "when the card charge has no StripeCard" do
     # Creating the raw transaction links a CardCharge to it; the Stripe card id
     # on the authorization has no local StripeCard, so it's left unset.
-    let(:card_charge) { create(:raw_pending_stripe_transaction).reload.card_charge }
-    let(:ledger_item) { create(:ledger_item, linked_object: card_charge) }
+    let_it_be(:card_charge) { create(:raw_pending_stripe_transaction).reload.card_charge }
+    let_it_be(:ledger_item) { create(:ledger_item, linked_object: card_charge) }
 
     it "renders without raising" do
       expect(card_charge.stripe_card).to be_nil

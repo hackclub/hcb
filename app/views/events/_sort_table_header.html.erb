@@ -1,6 +1,6 @@
 <%# locals: (sort:, display: nil, default: false, right: false) %>
 
-<% if organizer_signed_in? %>
+<% if allowed_to?(:sort_tables?, @event) %>
   <% is_active = params[:sort] == sort || (params[:sort].nil? && local_assigns[:default]) %>
   <% current_direction = params[:direction].presence || "desc" %>
   <% direction = is_active ? (current_direction == "asc" ? "desc" : "asc") : "desc" %>

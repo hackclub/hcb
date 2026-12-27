@@ -1,9 +1,9 @@
-<%= form_with model: @comment&.new_record? ? [@comment.commentable, @comment] : @comment || [commentable, Comment.new], data: { turbo_frame: local_assigns.fetch(:turbo_frame) { turbo_frame_request_id } } do |form| %>
+<%= form_with model: @comment&.new_record? ? [@comment.commentable, @comment] : @comment || [commentable, Comment.new], data: { turbo_frame: local_assigns.fetch(:turbo_frame) { turbo_frame_request_id }, controller: "submit-once" } do |form| %>
   <%= form.hidden_field :redirect_url, value: url_for(only_path: false) %>
   <%= form_errors @comment || Comment.new, "message", "We couldn't update your" %>
 
   <div class="comment__name mt2">
-    <%= user_mention current_user if organizer_signed_in? %>
+    <%= user_mention current_user if allowed_to?(:view_own_name_on_comments?, @event, with: EventPolicy) %>
     <%= link_to "https://github.com/adam-p/markdown-here/wiki/Markdown-Cheatsheet#table-of-contents", class: "muted flex items-center justify-end h6", target: "_blank" do %>
       <%= inline_icon "markdown", size: 32 %> Styling with Markdown is supported
     <% end %>
@@ -13,7 +13,7 @@
     <%= form.text_area :content, class: "card overflow-visible", "data-behavior": "ctrl_enter_submit comment", placeholder: "Add a comment…", style: "min-height: 100px", id: "comment_textarea", "data-controller": "markdown-textarea", "data-action": "paste->markdown-textarea#paste" %>
   </text-expander>
 
-  <ul role="listbox" class="mention-suggestions card" hidden popover>
+  <ul role="listbox" class="mention-suggestions card ph-no-capture" hidden popover>
     <% commentable.comment_mentionable(current_user:).each do |u| %>
       <li role="option" class="cursor-pointer mention-suggestion" data-value="@<%= u.email %>" data-search="<%= u.name %>">
         <%= user_mention u, disable_tooltip: true, disable_admin_menu: true %>
@@ -57,15 +57,15 @@
     </div>
 
     <% if commentable.shared_commentable? && !@comment&.persisted? %>
-      <% shared_label = commentable.shared_commentable_label %>
+      <% shared_label = shared_commentable_label(commentable) %>
       <div>
         <%= form.hidden_field :commentable_type, value: commentable.class.to_s %>
         <%= form.hidden_field :commentable_id, value: commentable.id %>
         <%= form.hidden_field :return_to, value: url_for(only_path: false) %>
         <%= dropdown_button form:,
                             options: [
-                              ["Add comment", "private", "Only visible to #{commentable.event&.name || 'this organization'}"],
-                              ["Share with #{shared_label}", "shared", commentable.payment ? "Also visible to the payee" : "Visible to both organizations"]
+                              ["Add comment", "private", "Only visible to #{Comment.activity_event_for(commentable)&.name || 'this organization'}"],
+                              ["Share with #{shared_label}", "shared", commentable.shared_commentable.is_a?(Payment) ? "Also visible to the payee" : "Visible to both organizations"]
                             ],
                             button_class: "bg-info",
                             button_icon: "send",

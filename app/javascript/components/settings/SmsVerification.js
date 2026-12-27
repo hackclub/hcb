@@ -229,40 +229,43 @@ const SmsVerification = ({ phoneNumber, turnstileSitekey = null }) => {
                   />
                 </form>
               </div>
-              <p>
-                <a
-                  href="#"
-                  onClick={handleClick}
-                  className={
-                    loading || awaitingTurnstile ? 'muted wait' : 'pointer'
-                  }
-                >
-                  Resend code
-                </a>{' '}
-                to {renderPhoneNumber(phoneNumber)}.
-              </p>
             </>
           ) : (
-            <>
-              <p>
-                To verify your phone number, we&apos;ll send a code to{' '}
-                {renderPhoneNumber(phoneNumber)}.
-              </p>
-              <button
+            <p>
+              To verify your phone number, we&apos;ll send a code to{' '}
+              {renderPhoneNumber(phoneNumber)}.
+            </p>
+          )}
+          {/* Sits between the two halves so it stays mounted across both
+              steps ("Resend code" reuses it) while rendering above the
+              send/resend control. */}
+          <div ref={turnstileContainer} className="mb1" />
+          {validationSent ? (
+            <p>
+              <a
+                href="#"
                 onClick={handleClick}
-                disabled={awaitingTurnstile}
                 className={
-                  loading || awaitingTurnstile
-                    ? 'bg-muted wait btn'
-                    : 'bg-info btn'
+                  loading || awaitingTurnstile ? 'muted wait' : 'pointer'
                 }
               >
-                Send verification code
-              </button>
-            </>
+                Resend code
+              </a>{' '}
+              to {renderPhoneNumber(phoneNumber)}.
+            </p>
+          ) : (
+            <button
+              onClick={handleClick}
+              disabled={awaitingTurnstile}
+              className={
+                loading || awaitingTurnstile
+                  ? 'bg-muted wait btn'
+                  : 'bg-info btn'
+              }
+            >
+              Send verification code
+            </button>
           )}
-          {/* Stays mounted across both steps so "Resend code" can reuse it. */}
-          <div ref={turnstileContainer} className="mt1" />
         </>
       )}
     </>

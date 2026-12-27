@@ -69,9 +69,11 @@ class Ledger
       raise ArgumentError, "mapped_by must be present" if mapped_by.nil?
 
       mapped_by = nil if mapped_by == Ledger::Mapper::SYSTEM
-      if mapped_by.present? && ledger.nil? && (mapping = Ledger::Mapping.find_by(ledger_item:, on_primary_ledger: true))
-        mapping.destroy!
-        Ledger::Subscription.unlink(ledger_item)
+      if mapped_by.present? && ledger.nil?
+        if (mapping = Ledger::Mapping.find_by(ledger_item:, on_primary_ledger: true))
+          mapping.destroy!
+          Ledger::Subscription.unlink(ledger_item)
+        end
         return
       end
 

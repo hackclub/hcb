@@ -3,15 +3,15 @@
 require "rails_helper"
 
 RSpec.describe Ledger::ItemPolicy, type: :policy do
-  let(:event) { create(:event) }
-  let(:item) { create(:ledger_item) }
+  let_it_be(:event) { create(:event) }
+  let_it_be(:item) { create(:ledger_item) }
   let(:tag) { event.tags.create!(label: "Snacks", emoji: "🍕", color: "muted") }
 
   describe "#show?" do
     # Stub transfer_money to avoid disbursement side effects (see ledger_spec.rb)
     before { allow_any_instance_of(CardGrant).to receive(:transfer_money) }
 
-    let(:grantee) { create(:user) }
+    let_it_be(:grantee) { create(:user) }
     let(:card_grant) do
       card = create(:stripe_card, :with_stripe_id, event:, stripe_cardholder: create(:stripe_cardholder, user: grantee))
       create(:card_grant, event:, user: grantee, stripe_card: card)
@@ -58,7 +58,7 @@ RSpec.describe Ledger::ItemPolicy, type: :policy do
     end
 
     context "for a charge on a regular card" do
-      let(:cardholder) { create(:user) }
+      let_it_be(:cardholder) { create(:user) }
       let(:card) { create(:stripe_card, :with_stripe_id, event:, stripe_cardholder: create(:stripe_cardholder, user: cardholder)) }
       let(:item) do
         charge = create(:canonical_pending_transaction, event:, amount_cents: -1000, raw_pending_stripe_transaction: create(:raw_pending_stripe_transaction, stripe_card: card))
@@ -81,10 +81,9 @@ RSpec.describe Ledger::ItemPolicy, type: :policy do
     end
   end
 
-  # Built in memory, like spec/authz/equivalence/ledger/item_policy_spec.rb:
-  # these pin cardholder? on its own, for when the Pundit copy is gone.
+  # Built in memory, to pin cardholder? on its own.
   describe "#show? for a card charge, by cardholder" do
-    let(:cardholder) { create(:user) }
+    let_it_be(:cardholder) { create(:user) }
 
     def item_on(ledger, linked_object)
       Ledger::Item.new(linked_object:).tap { it.association(:primary_ledger).target = ledger }

@@ -5,11 +5,11 @@
 <% location ||= "hcb_code_show_page" %>
 <% renamed ||= false %>
 <% disabled ||= false %>
-<% organizer_signed_in = current_user && (organizer_signed_in?(@event || hcb_code.event) || (hcb_code.events && organizer_signed_in?(hcb_code.events.last))) %>
+<% show_details = allowed_to?(:view_memo_details?, hcb_code) %>
 
 <% memo = hcb_code.custom_memo.nil? && @event && location == "ledger" ? Rails.cache.fetch("#{@event.public_id}/#{hcb_code.hcb_code}/cached_memo", expires_in: 10.minutes) { hcb_code.memo(event: @event) } : hcb_code.memo(event: @event) %>
 
-<% if (organizer_signed_in && (@event || hcb_code.event) || force_display_details) && !(@event || hcb_code.event)&.demo_mode? %>
+<% if (show_details && (@event || hcb_code.event) || force_display_details) && !(@event || hcb_code.event)&.demo_mode? %>
   <%= turbo_frame_tag "#{location}:#{dom_id(hcb_code)}:memo", class: "flex gap-1", style: "flex-grow: 1"  do %>
     <% if form %>
         <%= form_with model: hcb_code, class: "renaming", data: { turbo: true, controller: "form" } do |form| %>
@@ -52,7 +52,7 @@
               style="color: inherit; text-decoration: none;"
               <% if can_rename %> <%= tag.attributes(aria: { label: "Shift+click to rename this transaction" }) %> <% end %>>
               <%= prepended_to_memo %>
-              <span data-memo-for="<%= dom_id(hcb_code) %>">
+              <span class="ph-mask" data-memo-for="<%= dom_id(hcb_code) %>">
                 <%= memo %>
               </span>
             </span>
@@ -65,5 +65,5 @@
     <% end %>
   <% end %>
 <% else %>
-  <%= prepended_to_memo %> <%= memo %>
+  <%= prepended_to_memo %> <span class="ph-mask"><%= memo %></span>
 <% end %>

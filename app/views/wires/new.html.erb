@@ -55,13 +55,13 @@
                             maxlength: 250,
                             class: "!max-w-full" %>
         <% saved_recipients = @event.payment_recipients.where(payment_model: "Wire") %>
-        <% if organizer_signed_in? && saved_recipients.any? %>
+        <% if allowed_to?(:choose_saved_recipients?, @event) && saved_recipients.any? %>
           <div class="menu__content menu__content--2" data-menu-target="content" role="listbox" style="width: 24rem">
             <% saved_recipients.each do |payment_recipient| %>
               <div data-name="<%= payment_recipient.name %>" class="flex items-center" data-payment-recipient="<%= payment_recipient.hashid %>">
                 <button
                   type="button"
-                  class="menu__action flex justify-between flex-auto mr1"
+                  class="menu__action flex justify-between flex-auto mr1 ph-no-capture"
                   data-action="input#focus menu#close payment-recipient#select"
                   data-payment-recipient-recipient-param="<%= payment_recipient.to_safe_json %>">
                   <span class="truncate"><%= payment_recipient.name %></span>
@@ -86,8 +86,8 @@
         <button type="button" class="text-muted cursor-pointer select-none tooltipped tooltipped--w bg-transparent border-none absolute top-3 right-3" aria-label="Edit payment details" data-action="payment-recipient#edit" data-payment-recipient-focus-param="wire_address_line1">
           <%= inline_icon "pen", size: 18 %>
         </button>
-        <div><label>SWIFT / BIC code</label><input disabled class="!text-muted bg-transparent" type="text" value="<%= selected_bic_code %>"></div>
-        <div><label>Account number</label><input disabled class="!text-muted bg-transparent" type="text" value="<%= selected_masked_account_number %>"></div>
+        <div><label>SWIFT / BIC code</label><input disabled class="ph-no-capture !text-muted bg-transparent" type="text" value="<%= selected_bic_code %>"></div>
+        <div><label>Account number</label><input disabled class="ph-no-capture !text-muted bg-transparent" type="text" value="<%= selected_masked_account_number %>"></div>
       </div>
 
       <%# Not submitted while a saved recipient is picked, so the server fills them in from it. %>

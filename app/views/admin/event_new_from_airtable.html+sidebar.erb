@@ -18,7 +18,7 @@
 
   <div class="flex flex-wrap items-center gap-3">
     <%# Auditors can see the form but not create organizations. %>
-    <% if admin_signed_in? %>
+    <% if allowed_to?(:create?, Event) %>
       <%= button_tag "Create organization", name: nil, class: "btn bg-success" %>
     <% end %>
     <%= render "admin/form_cancel", path: events_admin_index_path %>

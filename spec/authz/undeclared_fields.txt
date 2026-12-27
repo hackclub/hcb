@@ -7,7 +7,6 @@ Ahoy::Visit#visit_token
 Ahoy::Visit#visitor_token
 ApiToken#ip_address
 Audits1984::Audit#notes
-CardGrant#email
 Check#description
 Column::AccountNumber#account_number
 Column::AccountNumber#bic_code

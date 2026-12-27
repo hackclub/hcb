@@ -71,7 +71,7 @@ class InvoicesController < ApplicationController
       return stream_invoices_json(relation)
     end
 
-    @invoices = relation.includes(:sponsor).page(params[:page]).per(safe_per(25))
+    @invoices = relation.includes(:sponsor, ledger_item: { primary_ledger: :event }).page(params[:page]).per(safe_per(25))
 
     @sponsor = Sponsor.new(event: @event)
     @invoice = Invoice.new(sponsor: @sponsor, event: @event)
@@ -113,7 +113,7 @@ class InvoicesController < ApplicationController
       sponsor_address_country: sponsor_attrs[:address_country]
     ).run
 
-    flash[:success] = "Invoice successfully created and emailed to #{@invoice.sponsor.contact_email}."
+    flash[:success] = "Invoice created and emailed to #{@invoice.sponsor.contact_email}."
 
     redirect_to @invoice
   rescue Authz::NotAuthorized
@@ -203,7 +203,7 @@ class InvoicesController < ApplicationController
     authorize! @invoice
 
     if @invoice.canonical_transactions.any?
-      ::InvoiceService::Refund.new(invoice_id: @invoice.id, amount: Monetize.parse(params[:amount]).cents).run
+      ::InvoiceService::Refund.new(invoice_id: @invoice.id, amount: Monetize.parse(params[:amount]).cents, refunded_by: current_user).run
       redirect_to ledger_item_path(@invoice.ledger_item), flash: { success: "The refund process has been queued for this invoice." }
     else
       Invoice::RefundJob.set(wait: 1.day).perform_later(@invoice, Monetize.parse(params[:amount]).cents, current_user)
@@ -216,9 +216,11 @@ class InvoicesController < ApplicationController
 
     authorize! @invoice
 
-    ::InvoiceService::MarkVoid.new(invoice_id: @invoice.id, user: current_user).run
+    ::InvoiceService::MarkVoid.new(invoice_id: @invoice.id, user: current_user, log_void: false).run
 
-    @invoice.update(manually_marked_as_paid_at: Time.now, manually_marked_as_paid_user: current_user, manually_marked_as_paid_reason: params[:manually_marked_as_paid_reason])
+    if @invoice.update(manually_marked_as_paid_at: Time.now, manually_marked_as_paid_user: current_user, manually_marked_as_paid_reason: params[:manually_marked_as_paid_reason])
+      @invoice.create_activity(key: "invoice.manually_marked_paid", owner: current_user, parameters: { reason: @invoice.manually_marked_as_paid_reason }.compact)
+    end
 
     redirect_to ledger_item_path(@invoice.ledger_item), flash: { success: "Manually marked this invoice as paid." }
   end

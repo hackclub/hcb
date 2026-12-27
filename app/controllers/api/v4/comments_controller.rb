@@ -5,7 +5,7 @@ module Api
     class CommentsController < ApplicationController
       def index
         @hcb_code = authorize! HcbCode.find_by_public_id!(params[:transaction_id]), to: :show?
-        @comments = authorized_scope(@hcb_code.comments).includes(file_attachment: :blob, user: { profile_picture_attachment: :blob }).order(created_at: :asc)
+        @comments = authorized_scope(@hcb_code.all_comments).includes(file_attachment: :blob, user: { profile_picture_attachment: :blob }).order(created_at: :asc)
       end
 
       require_oauth2_scope "comments:read", :index
@@ -15,7 +15,7 @@ module Api
 
         admin_only = params[:admin_only] || false
 
-        @comment = @hcb_code.comments.build(
+        @comment = (@hcb_code.ledger_item || @hcb_code).comments.build(
           content: params[:content],
           user: current_user,
           admin_only: admin_only,

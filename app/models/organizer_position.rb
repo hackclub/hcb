@@ -97,13 +97,6 @@ class OrganizerPosition < ApplicationRecord
     }
   end
 
-  def self.role_at_least?(user, event, role)
-    return false unless user.present? && event.present? && role.present?
-    return true if user.admin?
-
-    Authz::Membership.role_at_least?(user, event, role)
-  end
-
   private
 
   def fs_contract_is_proper_type

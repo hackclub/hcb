@@ -5,7 +5,7 @@ require "rails_helper"
 RSpec.describe Donation::RedirectToken do
   include DonationSupport
 
-  let(:event) { create(:event) }
+  let_it_be(:event) { create(:event) }
 
   before do
     event.config.update!(donation_redirect_url: "https://example.com/thanks?from=hcb")

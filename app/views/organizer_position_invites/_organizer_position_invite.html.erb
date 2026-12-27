@@ -1,7 +1,7 @@
 <div class="card pt1 pb1">
   <div class="flex g2 justify-between items-center">
-    <% if organizer_signed_in? %>
-      <p class="h4 m0">
+    <% if allowed_to?(:view_email?, organizer_position_invite) %>
+      <p class="h4 m0 ph-no-capture">
         <strong>
           <%= copy_to_clipboard(organizer_position_invite.user.email, tooltip_direction: "e") do %>
             <%= organizer_position_invite.user.email %>
@@ -15,8 +15,9 @@
     <% end %>
 
     <div class="flex g1 items-center">
-      <% if admin_signed_in? %>
-        <% if organizer_position_invite.contract&.pending? || organizer_position_invite.contract&.sent? %>
+      <% if allowed_to?(:manage_contract?, organizer_position_invite) %>
+        <% contract = organizer_position_invite.contract %>
+        <% if contract&.pending? || contract&.sent? %>
           <div class="flex">
             <div class="line-height-0 tooltipped tooltipped--w" aria-label="Pending signature, click to manage this contract.">
               <div class="warning">
@@ -25,16 +26,16 @@
                     <%= inline_icon("clock", size: 24) %>
                   </div>
                   <div data-menu-target="content" class="menu__content menu__content--2 menu__content--compact">
-                    <%= link_to void_contract_path(organizer_position_invite.contract), data: { turbo_confirm: "Are you sure you want to void this contract?", turbo_method: :post, turbo_confirm_danger: true } do %>
+                    <%= link_to void_contract_path(contract), data: { turbo_confirm: "Are you sure you want to void this contract?", turbo_method: :post, turbo_confirm_danger: true } do %>
                       Void this contract
                     <% end %>
-                    <% organizer_position_invite.contract.parties.reject { |party| party.role == "hcb" }.each do |party| %>
+                    <% contract.parties.reject { |party| party.role == "hcb" }.each do |party| %>
                       <%= link_to resend_contract_party_path(party), data: { turbo_method: :post } do %>
                         Resend to the <%= party.role %>
                       <% end %>
                     <% end %>
-                    <% if organizer_position_invite.contract.parties.not_hcb.all?(&:signed?) %>
-                      <%= link_to "Sign as HCB", contract_party_path(organizer_position_invite.contract.party(:hcb)) %>
+                    <% if contract.parties.not_hcb.all?(&:signed?) %>
+                      <%= link_to "Sign as HCB", contract_party_path(contract.party(:hcb)) %>
                     <% end %>
                   </div>
                 </div>
@@ -42,10 +43,10 @@
             </div>
           </div>
         <% else %>
-          <div class="line-height-0 tooltipped tooltipped--w" aria-label="<%= (organizer_position_invite.contract&.signed? ? "Contract signee, click to view the contract." : "No contract signature, click to send a contract.") %>">
+          <div class="line-height-0 tooltipped tooltipped--w" aria-label="<%= (contract&.signed? ? "Contract signee, click to view the contract." : "No contract signature, click to send a contract.") %>">
             <div class="warning">
-              <% if organizer_position_invite.contract&.signed? %>
-                <%= link_to organizer_position_invite.contract.document || event_documents_path(event: organizer_position_invite.event), class: "success" do %>
+              <% if contract&.signed? %>
+                <%= link_to contract.document || event_documents_path(event: organizer_position_invite.event), class: "success" do %>
                   <%= inline_icon("docs-positive", size: 24) %>
                 <% end %>
               <% else %>
@@ -61,7 +62,7 @@
         <% end %>
       <% end %>
 
-      <% if organizer_signed_in? %>
+      <% if allowed_to?(:view_actions?, organizer_position_invite) %>
         <%= pop_icon_to "email",
                         organizer_position_invite_resend_path(organizer_position_invite.id),
                         size: 24,
@@ -106,6 +107,6 @@
       with a <%= render_money organizer_position_invite.initial_control_allowance_amount_cents %> allowance
     <% end %>
     <%= "and contract signee" if organizer_position_invite.signee? && organizer_position_invite.event.organizer_positions.where(is_signee: nil).none? %>
-    by <%= organizer_position_invite.sender.name %>
+    by <span class="ph-mask"><%= organizer_position_invite.sender.name %></span>
   </div>
 </div>

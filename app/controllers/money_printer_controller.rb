@@ -12,7 +12,7 @@ class MoneyPrinterController < ApplicationController
 
     @stats = Rails.cache.read(MoneyPrinterStatsJob::CACHE_KEY)
     @warming_up = @stats.nil?
-    @reveal_identities = auditor_signed_in?
+    @reveal_identities = allowed_to?(:view_money_printer_names?, Event)
 
     if @warming_up
       enqueue_warmup

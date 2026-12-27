@@ -3,10 +3,10 @@
 require "rails_helper"
 
 RSpec.describe Payroll::PositionPolicy, type: :policy do
-  let(:user) { create(:user) }
-  let(:event) { create(:event, organizers: [user]) }
-  let(:payee) { create(:payee, event:) }
-  let(:position) { create(:payroll_position, payee:) }
+  let_it_be(:user) { create(:user) }
+  let_it_be(:event) { create(:event, organizers: [user]) }
+  let_it_be(:payee) { create(:payee, event:) }
+  let_it_be(:position) { create(:payroll_position, payee:) }
 
   subject { described_class.new(position, user: user) }
 

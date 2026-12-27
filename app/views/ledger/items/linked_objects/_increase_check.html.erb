@@ -30,7 +30,7 @@
     <div class="flex items-center justify-between" style="gap: 8px">
       <span class="flex-auto mr1">
         <span class="regular muted">Check to</span>
-        <%= increase_check.recipient_name %>
+        <span class="ph-mask"><%= increase_check.recipient_name %></span>
         <span class="regular muted">for</span>
         <span class="regular"><%= render_money increase_check.amount %></span>
       </span>
@@ -71,34 +71,34 @@
   <section class="ledger-item--info">
     <p>
       <strong>Sent to</strong>
-      <%= increase_check.recipient_name %>
+      <span class="ph-mask"><%= increase_check.recipient_name %></span>
     </p>
 
     <% if increase_check.recipient_company.present? %>
       <p>
         <strong>Company</strong>
-        <%= increase_check.recipient_company %>
+        <span class="ph-mask"><%= increase_check.recipient_company %></span>
       </p>
     <% end %>
 
     <p>
       <strong>Addressed to</strong>
-      <%= increase_check.address %>
+      <span class="ph-no-capture"><%= increase_check.address %></span>
     </p>
 
     <p>
       <strong>Recipient email</strong>
-      <%= increase_check.recipient_email || "(no email provided)" %>
+      <span class="ph-no-capture"><%= increase_check.recipient_email || "(no email provided)" %></span>
     </p>
 
     <p>
       <strong>Check memo</strong>
-      <%= increase_check.memo %>
+      <span class="ph-mask"><%= increase_check.memo %></span>
     </p>
 
     <p>
       <strong>Payment purpose</strong>
-      <%= increase_check.payment_for %>
+      <span class="ph-mask"><%= increase_check.payment_for %></span>
     </p>
 
     <%= render partial: "hcb_codes/associated_payment", locals: { payout: increase_check } %>
@@ -120,7 +120,7 @@
     <%= render "ledger/items/tags_detail", item: ledger_item %>
   </section>
 
-  <% if increase_check.may_mark_rejected? || increase_check.column_id.present? || auditor_signed_in? %>
+  <% if increase_check.may_mark_rejected? || increase_check.column_id.present? || allowed_to?(:view_processing_tools?, increase_check) %>
     <div class="card__banner card__darker border-top overflow-hidden flex items-center g2">
       <% if increase_check.may_mark_rejected? %>
         <% cancel_button = button_to "Cancel check", reject_increase_check_path(increase_check), class: "btn bg-error", data: { turbo_confirm: "Are you sure you want to cancel this check?", turbo_confirm_danger: true }, disabled: !allowed_to?(:reject?, increase_check) %>

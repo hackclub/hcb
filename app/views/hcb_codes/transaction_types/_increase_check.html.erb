@@ -31,7 +31,7 @@
     <div class="flex items-center justify-between" style="gap: 8px">
       <span class="flex-auto mr1">
         <span class="regular muted">Check to</span>
-        <%= @hcb_code.increase_check.recipient_name %>
+        <span class="ph-mask"><%= @hcb_code.increase_check.recipient_name %></span>
         <span class="regular muted">for</span>
         <span class="regular"><%= render_money @hcb_code.increase_check.amount %></span>
       </span>
@@ -72,34 +72,34 @@
   <section class="hcb-code--info">
     <p>
       <strong>Sent to</strong>
-      <%= @hcb_code.increase_check.recipient_name %>
+      <span class="ph-mask"><%= @hcb_code.increase_check.recipient_name %></span>
     </p>
 
     <% if @hcb_code.increase_check.recipient_company.present? %>
       <p>
         <strong>Company</strong>
-        <%= @hcb_code.increase_check.recipient_company %>
+        <span class="ph-mask"><%= @hcb_code.increase_check.recipient_company %></span>
       </p>
     <% end %>
 
     <p>
       <strong>Addressed to</strong>
-      <%= @hcb_code.increase_check.address %>
+      <span class="ph-no-capture"><%= @hcb_code.increase_check.address %></span>
     </p>
 
     <p>
       <strong>Recipient email</strong>
-      <%= @hcb_code.increase_check.recipient_email || "(no email provided)" %>
+      <span class="ph-no-capture"><%= @hcb_code.increase_check.recipient_email || "(no email provided)" %></span>
     </p>
 
     <p>
       <strong>Check memo</strong>
-      <%= @hcb_code.increase_check.memo %>
+      <span class="ph-mask"><%= @hcb_code.increase_check.memo %></span>
     </p>
 
     <p>
       <strong>Payment purpose</strong>
-      <%= @hcb_code.increase_check.payment_for %>
+      <span class="ph-mask"><%= @hcb_code.increase_check.payment_for %></span>
     </p>
 
     <%= render partial: "hcb_codes/associated_payment", locals: { payout: @hcb_code.increase_check } %>
@@ -122,7 +122,7 @@
     <%= render "hcb_codes/tags", hcb_code: @hcb_code, event: @event || @hcb_code.event %>
   </section>
 
-  <% if @hcb_code.increase_check.may_mark_rejected? || @hcb_code.increase_check.column_id.present? || auditor_signed_in? %>
+  <% if @hcb_code.increase_check.may_mark_rejected? || @hcb_code.increase_check.column_id.present? || allowed_to?(:view_processing_tools?, @hcb_code.increase_check) %>
     <div class="card__banner card__darker border-top overflow-hidden flex items-center g2">
       <% if @hcb_code.increase_check.may_mark_rejected? %>
         <% cancel_button = button_to "Cancel check", reject_increase_check_path(@hcb_code.increase_check), class: "btn bg-error", data: { turbo_confirm: "Are you sure you want to cancel this check?", turbo_confirm_danger: true }, disabled: !allowed_to?(:reject?, @hcb_code.increase_check) %>

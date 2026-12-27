@@ -1,6 +1,6 @@
 <%# locals: () %>
 
-<% if organizer_signed_in?(as: :member) %>
+<% if allowed_to?(:view_send_grant_button?, @event) %>
   <%= render "card_grants/create_modal" %>
   <div class="flex gap-2 items-center">
     <% if allowed_to?(:bulk_upload_card_grants?, @event) %>

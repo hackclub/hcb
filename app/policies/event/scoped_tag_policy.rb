@@ -9,6 +9,6 @@ class Event::ScopedTagPolicy < ApplicationPolicy
   private
 
   # Scoped tags belong to the parent org.
-  def admin_or_manager? = staff?(:write) || manager?(record.parent_event)
+  def membership_event = record.parent_event
 
 end

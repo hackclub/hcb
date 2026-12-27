@@ -11,6 +11,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: DataDog/slapr@master
+      # Slack reactions are best-effort; never fail the PR's checks over them
+      continue-on-error: true
       with:
         github-token: "${{ secrets.GITHUB_TOKEN }}"
         slack-api-token: "${{ secrets.SLACK_BOT_USER_OAUTH_ACCESS_TOKEN }}"

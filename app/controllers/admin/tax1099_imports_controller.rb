@@ -88,7 +88,7 @@ module Admin
     private
 
     def require_admin
-      return if admin_signed_in?
+      return if allowed_to?(:import_from_tax1099?, Tax::Form)
 
       respond_to do |format|
         format.html { redirect_to root_path, flash: { error: "Only admins can import tax forms." } }

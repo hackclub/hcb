@@ -10,6 +10,23 @@ require_relative "../../app/lib/credentials"
 Rails.application.configure do
   # Settings specified here will take precedence over those in config/application.rb.
 
+  # Load only English translations: gems (Faker above all) put their locale
+  # files for every language on I18n.load_path, and each test process parsed
+  # all of them on its first translation. No spec switches locale.
+  config.i18n.available_locales = %i[en]
+  drop_locales = lambda do |*|
+    keep = Array(config.i18n.available_locales).map { |locale| locale.to_s.split("-").first }
+    next if keep.empty?
+
+    I18n.load_path.reject! do |path|
+      folder, file = path.to_s.split("/").last(2)
+      tags = [folder, File.basename(file, ".*").split(".").last].grep(/\A[a-z]{2}(-[A-Za-z0-9]{2,8})*\z/)
+      tags.any? && tags.none? { |tag| keep.include?(tag.split("-").first) }
+    end
+  end
+  config.before_eager_load(&drop_locales) # eager loading loads the locales before after_initialize
+  config.after_initialize(&drop_locales)
+
   # While tests run files are not watched, reloading is not necessary.
   config.enable_reloading = false
 

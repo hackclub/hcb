@@ -20,7 +20,7 @@ RSpec.describe CommentsController do
 
       post_blank_comment
 
-      expect(response).to redirect_to(hcb_code)
+      expect(response).to redirect_to(hcb_code.ledger_item)
       expect(flash[:error]).to eq("Content can't be blank")
     end
 
@@ -33,6 +33,41 @@ RSpec.describe CommentsController do
         expect(response).to have_http_status(:unprocessable_content)
         expect(response.body).to include("Content can&#39;t be blank")
       end
+    end
+  end
+
+  describe "#create on a transaction with a ledger item" do
+    let(:user) { create(:user, :make_admin) }
+    let(:hcb_code) { create(:canonical_pending_transaction).local_hcb_code }
+    let(:ledger_item) { hcb_code.ledger_item }
+
+    before { create_session(user, verified: true) }
+
+    it "puts a comment posted to the ledger item on the item" do
+      expect do
+        post(:create, params: { ledger_item_id: ledger_item.hashid, comment: { commentable_type: "Ledger::Item", commentable_id: ledger_item.id, content: "Hi!" } })
+      end.to change { ledger_item.comments.count }.by(1)
+
+      expect(response).to redirect_to(ledger_item)
+    end
+
+    it "moves a comment posted to the HCB code onto its ledger item" do
+      expect do
+        post(:create, params: { hcb_code_id: hcb_code.hashid, comment: { commentable_type: "HcbCode", commentable_id: hcb_code.id, content: "Hi!" } })
+      end.to change { ledger_item.comments.count }.by(1)
+
+      expect(hcb_code.comments).to be_empty
+    end
+
+    it "puts a comment shared with the other side of a transfer on the transfer" do
+      disbursement = create(:disbursement)
+      ledger_item = create(:ledger_item, linked_object: disbursement.outgoing_disbursement)
+
+      expect do
+        post(:create, params: { ledger_item_id: ledger_item.hashid, comment: { commentable_type: "Ledger::Item", commentable_id: ledger_item.id, comment_target: "shared", content: "Thanks!" } })
+      end.to change { disbursement.comments.count }.by(1)
+
+      expect(ledger_item.comments).to be_empty
     end
   end
 
@@ -96,12 +131,30 @@ RSpec.describe CommentsController do
     end
   end
 
+  describe "#edit" do
+    render_views
+
+    it "renders the nav for the ledger item's event" do
+      create_session(create(:user, :make_admin), verified: true)
+      event = create(:event, name: "Daydream Denver")
+      item = create(:ledger_item)
+      create(:ledger_mapping, :on_primary, ledger: event.ledger, ledger_item: item)
+      comment = create(:comment, commentable: item)
+
+      get(:edit, params: { id: comment.id })
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Daydream Denver")
+    end
+  end
+
   describe "#create on a payment's payout" do
     let(:user) { create(:user, :make_admin) }
     let(:event) { create(:event, :with_positive_balance) }
     let(:payment) { create(:payment, :rejected, payee: create(:payee, event:, legal_entity: create(:legal_entity, :business))) }
     let(:wire) { create(:wire, account_number: "DE89370400440532013000", event:) }
     let(:hcb_code) { wire.local_hcb_code }
+    let(:ledger_item) { hcb_code.reload.ledger_item }
 
     before do
       stub_request(:get, /api\.column\.com\/institutions/).to_return_json(status: 200, body: { country_code: "DE" })
@@ -113,14 +166,23 @@ RSpec.describe CommentsController do
       post(:create, params: { hcb_code_id: hcb_code.hashid, comment: { commentable_type: "HcbCode", commentable_id: hcb_code.id, comment_target:, content: "Thanks!" } })
     end
 
-    it "keeps a private comment on the transaction" do
-      expect { post_comment("private") }.to change { hcb_code.comments.count }.by(1)
+    it "keeps a private comment on the transaction's ledger item" do
+      expect { post_comment("private") }.to change { ledger_item.comments.count }.by(1)
+      expect(hcb_code.comments).to be_empty
       expect(payment.comments).to be_empty
     end
 
     it "puts a shared comment on the payment" do
       expect { post_comment("shared") }.to change { payment.comments.count }.by(1)
-      expect(hcb_code.comments).to be_empty
+      expect(hcb_code.all_comments).to eq(payment.comments)
+    end
+
+    it "puts a comment shared from the ledger item on the payment" do
+      expect do
+        post(:create, params: { ledger_item_id: ledger_item.hashid, comment: { commentable_type: "Ledger::Item", commentable_id: ledger_item.id, comment_target: "shared", content: "Thanks!" } })
+      end.to change { payment.comments.count }.by(1)
+
+      expect(ledger_item.comments).to be_empty
     end
   end
 
@@ -129,9 +191,9 @@ RSpec.describe CommentsController do
 
     it "streams the new comment count into the item's ledger row" do
       create_session(create(:user, :make_admin), verified: true)
-      hcb_code = create(:canonical_pending_transaction).local_hcb_code
-      comments = create_list(:comment, 2, commentable: hcb_code)
-      ledger_item = hcb_code.ledger_item.reload
+      ledger_item = create(:canonical_pending_transaction).local_hcb_code.ledger_item
+      comments = create_list(:comment, 2, commentable: ledger_item)
+      ledger_item.reload
       expect(ledger_item.comment_count).to eq(2)
 
       delete(:destroy, params: { id: comments.first.id }, format: :turbo_stream)

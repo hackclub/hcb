@@ -2,6 +2,8 @@
 
 class LedgerPolicy < ApplicationPolicy
   def show? = staff?(:read) || reader?
+  # Filtering the ledger with a raw JSON query.
+  alias_rule :run_raw_query?, to: :auditor?
 
   private
 

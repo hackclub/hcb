@@ -14,8 +14,9 @@
             <div class="flex gap-3 items-center">
               <%= avatar_for_email payee.email, size: 40, class: "rounded-full w-10 h-10 shrink-0" %>
               <div>
-                <p class="font-bold text-lg m-0"><%= payee.display_name %></p>
-                <p class="muted text-sm m-0"><%= payee.email %></p>
+                <p class="font-bold text-lg m-0 ph-mask"><%= payee.display_name %></p>
+                <p class="muted text-sm m-0 ph-no-capture"><%= payee.email %></p>
+                <%= render "payees/paid_as", payee: %>
               </div>
             </div>
 

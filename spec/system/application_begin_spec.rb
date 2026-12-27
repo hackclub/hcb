@@ -53,12 +53,22 @@ RSpec.describe "Application start page", type: :system do
     end
   end
 
-  it "shows six linked funders without carousel controls" do
+  it "shows six linked funders on desktop and four groups of three on phones" do
     visit new_application_path
 
-    within("ul[aria-label='Funders HCB works with']") do
+    within("section[aria-label='Funders HCB works with']") do
       expect(page).to have_css("a[href] img", count: 6)
       expect(page).to have_no_button
+
+      original_size = page.current_window.size
+      page.current_window.resize_to(390, 844)
+      expect(page).to have_css("button", count: 4)
+      find("button[aria-label='Show funder group 2']").click
+      expect(page).to have_css("a[href] img", count: 3)
+      expect(page).to have_css("img[alt='Ford Foundation']")
+      expect(page).to have_no_css("img[alt='Gates Foundation']")
+    ensure
+      page.current_window.resize_to(*original_size) if original_size
     end
   end
 end

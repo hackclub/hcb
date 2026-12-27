@@ -2,10 +2,11 @@
 
 module InvoiceService
   class Refund
-    def initialize(invoice_id:, amount:, reason: nil)
+    def initialize(invoice_id:, amount:, reason: nil, refunded_by: nil)
       @invoice_id = invoice_id
       @amount = amount
       @reason = reason
+      @refunded_by = refunded_by
     end
 
     def run
@@ -24,7 +25,7 @@ module InvoiceService
 
         # 4. Mark the invoice as refunded
 
-        invoice.mark_refunded!
+        invoice.mark_refunded!(@refunded_by, @amount)
       end
     end
 

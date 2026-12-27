@@ -48,7 +48,7 @@
         <% @check_deposits.each do |check_deposit| %>
           <tr class="clickable">
             <% if allowed_to?(:view_image?, check_deposit) %>
-              <td style="width: 0%"><%= image_tag check_deposit.front.representation(resize_to_limit: [64, 64]), class: "rounded mr1", width: 40 %></td>
+              <td class="ph-no-capture" style="width: 0%"><%= image_tag check_deposit.front.representation(resize_to_limit: [64, 64]), class: "rounded mr1", width: 40, loading: :lazy %></td>
             <% elsif can_view_any_check_images %>
               <td></td>
             <% end %>

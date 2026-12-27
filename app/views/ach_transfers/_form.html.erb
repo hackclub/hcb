@@ -45,11 +45,11 @@
                           } %>
 
       <% saved_recipients = ach_transfer.event.payment_recipients.where(payment_model: "AchTransfer") %>
-      <% if organizer_signed_in? && saved_recipients.any? %>
+      <% if allowed_to?(:choose_saved_recipients?, ach_transfer.event) && saved_recipients.any? %>
         <div class="menu__content menu__content--2" data-menu-target="content" role="listbox" style="width: 24rem">
           <% saved_recipients.each do |payment_recipient| %>
             <div data-name="<%= payment_recipient.name %>" class="flex items-center" data-payment-recipient="<%= payment_recipient.hashid %>">
-              <button type="button" class="menu__action flex justify-between flex-auto mr1" data-action="input#focus menu#close payment-recipient#select" data-payment-recipient-recipient-param="<%= payment_recipient.to_safe_json %>">
+              <button type="button" class="menu__action flex justify-between flex-auto mr1 ph-no-capture" data-action="input#focus menu#close payment-recipient#select" data-payment-recipient-recipient-param="<%= payment_recipient.to_safe_json %>">
                 <span class="truncate"><%= payment_recipient.name %></span>
                 <span class="muted ml1">••••<%= payment_recipient.account_number.slice(-4, 4) %></span>
               </button>
@@ -98,14 +98,14 @@
           data-external-validation-url-value="<%= validate_routing_number_ach_transfers_path %>">
           <div class="sm:flex items-center justify-between">
             <%= form.label :routing_number %>
-            <%= form.text_field :routing_number, placeholder: "123456789", required: true, disabled:, class: "fs-mask !max-w-[250px]", data: { action: "input->external-validation#validate" } %>
+            <%= form.text_field :routing_number, placeholder: "123456789", required: true, disabled:, class: "ph-mask !max-w-[250px]", data: { action: "input->external-validation#validate" } %>
           </div>
           <span class="muted text-sm mt-1 block muted text-center bg-gray-100 dark:bg-neutral-700 rounded-sm py-2 empty:hidden" data-external-validation-target="hint"></span>
         </div>
 
         <div class="sm:flex items-center justify-between">
           <%= form.label :account_number %>
-          <%= form.text_field :account_number, placeholder: "0913338883", required: true, disabled:, class: "fs-mask !max-w-[250px]" %>
+          <%= form.text_field :account_number, placeholder: "0913338883", required: true, disabled:, class: "ph-mask !max-w-[250px]" %>
         </div>
       </div>
     </fieldset>
@@ -116,8 +116,8 @@
       </button>
 
       <div class="sm:flex items-center"><label>Bank name</label><input disabled class="!text-muted bg-transparent" type="text" value="<%= selected_bank_name %>"></div>
-      <div class="sm:flex items-center"><label>Routing number</label><input disabled class="!text-muted bg-transparent" type="text" value="<%= selected_routing_number %>"></div>
-      <div class="sm:flex items-center"><label>Account number</label><input disabled class="!text-muted bg-transparent" type="text" value="<%= selected_masked_account_number %>"></div>
+      <div class="sm:flex items-center"><label>Routing number</label><input disabled class="ph-no-capture !text-muted bg-transparent" type="text" value="<%= selected_routing_number %>"></div>
+      <div class="sm:flex items-center"><label>Account number</label><input disabled class="ph-no-capture !text-muted bg-transparent" type="text" value="<%= selected_masked_account_number %>"></div>
     </div>
   </div>
 

@@ -16,7 +16,7 @@
       if your payments exceed IRS reporting thresholds.
     </p>
 
-    <% if @completed_tax_form.present? && @legal_entity.electronic_consent.nil? && allowed_to?(:update_electronic_consent?, @completed_tax_form) %>
+    <% if @completed_tax_form.present? && @legal_entity.effective_electronic_consent.nil? && allowed_to?(:update_electronic_consent?, @completed_tax_form) %>
       <%= render "application/callout", type: "info", title: "Choose how to receive your tax forms", class: "mt-0" do %>
         <p class="mt0">
           You haven't told us whether you'd like to receive tax forms<%= for_name %> electronically or by mail.

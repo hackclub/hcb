@@ -113,7 +113,7 @@
           <strong>Confirmation letter</strong>
             <span class="muted">
               <a href="/disbursements/<%= @disbursement.id %>/confirmation.pdf" target="_blank">
-              <%= organizer_signed_in? ? "View confirmation letter" : "Sign in to view" %>
+              <%= allowed_to?(:transfer_confirmation_letter?, @disbursement) ? "View confirmation letter" : "Sign in to view" %>
               </a>
             </span>
         </p>
@@ -127,8 +127,8 @@
       <% end %>
     <% end %>
 
-    <% if @disbursement.pending? && admin_signed_in? %>
-      <% admin_tool("mt2") do %>
+    <% if @disbursement.pending? && allowed_to?(:process_transfer?, @disbursement) %>
+      <% admin_tool("mt2 flex flex-wrap items-center gap-2") do %>
         <%= link_to "Mark fulfilled", disbursement_mark_fulfilled_path(@disbursement), data: { turbo_method: :post, turbo_confirm: "WOAH THERE! This will prevent HCB from auto-fulfilling this disbursement. I hope you know what you're doing!" }, class: "btn bg-success" %>
         <%= link_to "Reject", disbursement_reject_path(@disbursement), data: { turbo_method: :post }, class: "btn bg-error" %>
       <% end %>

@@ -3,8 +3,8 @@
 require "rails_helper"
 
 # Who gets through the web endpoints behind the staff-only and own-record
-# policies, and which rule each endpoint asks, so converting those policies
-# (or switching these controllers to Action Policy) can't change it unnoticed.
+# policies, and which rule each endpoint asks, so a change to those policies
+# or controllers can't change it unnoticed.
 RSpec.describe "Authorization matrix: staff-only and own-record endpoints", type: :request do
   team = %i[reader member manager]
 
@@ -89,8 +89,9 @@ RSpec.describe "Authorization matrix: staff-only and own-record endpoints", type
 
   describe "POST /:event_id/event_tags" do
     role_matrix(interface: :web, allowed: %i[admin], allowed_redirect: /\/settings\/admin\z/,
-                authorizes: ->(_event) { [:create?, EventTag] }) do |_user, event|
-      post event_event_tags_path(event), params: { name: "Matrix tag" }
+                authorizes: ->(_event) { [:create?, EventTag] }) do |user, event|
+      expect { post event_event_tags_path(event), params: { name: "Matrix tag" } }
+        .to change(EventTag, :count).by(user&.admin? ? 1 : 0)
     end
   end
 

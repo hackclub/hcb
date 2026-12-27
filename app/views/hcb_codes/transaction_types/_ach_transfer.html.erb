@@ -6,7 +6,7 @@
   <%= render "hcb_codes/heading", hcb_code: @hcb_code do %>
     <span>
       <span class="regular muted">ACH transfer to</span>
-      <%= @hcb_code.ach_transfer.recipient_name %>
+      <span class="ph-mask"><%= @hcb_code.ach_transfer.recipient_name %></span>
       <span class="regular muted">for</span>
       <span class="regular"><%= render_money @hcb_code.ach_transfer.amount %></span>
     </span>
@@ -36,35 +36,35 @@
     <section class="hcb-code--info">
       <p>
         <strong>Recipient name</strong>
-        <%= @hcb_code.ach_transfer.recipient_name %>
+        <span class="ph-mask"><%= @hcb_code.ach_transfer.recipient_name %></span>
       </p>
 
       <p>
         <strong>Recipient email</strong>
-        <%= @hcb_code.ach_transfer.recipient_email || "(no email provided)" %>
+        <span class="ph-no-capture"><%= @hcb_code.ach_transfer.recipient_email || "(no email provided)" %></span>
       </p>
 
       <% if @hcb_code.ach_transfer.recipient_tel.present? %>
-        <p class="fs-mask">
+        <p class="ph-mask">
           <strong>Recipient phone</strong>
-          <%= organizer_signed_in? ? @hcb_code.ach_transfer.recipient_tel : restricted_detail_label %>
+          <%= allowed_to?(:view_recipient_details?, @hcb_code.ach_transfer) ? @hcb_code.ach_transfer.recipient_tel : restricted_detail_label %>
         </p>
       <% end %>
 
       <p>
         <strong>Payment purpose</strong>
-        <%= @hcb_code.ach_transfer.payment_for %>
+        <span class="ph-mask"><%= @hcb_code.ach_transfer.payment_for %></span>
       </p>
 
       <%= render partial: "hcb_codes/associated_payment", locals: { payout: @hcb_code.ach_transfer } %>
 
       <p>
         <strong>Bank name</strong>
-        <%= organizer_signed_in? ? @hcb_code.ach_transfer.bank_name : restricted_detail_label %>
+        <span class="ph-mask"><%= allowed_to?(:view_recipient_details?, @hcb_code.ach_transfer) ? @hcb_code.ach_transfer.bank_name : restricted_detail_label %></span>
       </p>
 
       <% if allowed_to?(:view_account_routing_numbers?, @hcb_code.ach_transfer) %>
-        <p class="fs-mask">
+        <p class="ph-mask">
           <strong>Routing number</strong>
           <% if @show_ach_details %>
             <%= @hcb_code.ach_transfer.routing_number %>
@@ -73,7 +73,7 @@
           <% end %>
         </p>
 
-        <p class="fs-mask">
+        <p class="ph-mask">
           <strong>Account number</strong>
           <% if @show_ach_details %>
             <%= @hcb_code.ach_transfer.account_number %>
@@ -117,7 +117,7 @@
     </section>
   </turbo-frame>
 
-  <% if @hcb_code.ach_transfer.may_mark_rejected? || auditor_signed_in? %>
+  <% if @hcb_code.ach_transfer.may_mark_rejected? || allowed_to?(:view_processing_tools?, @hcb_code.ach_transfer) %>
     <div class="card__banner card__darker border-top overflow-hidden flex items-center g2">
       <% if @hcb_code.ach_transfer.may_mark_rejected? %>
         <% cancel_button = button_to "Cancel transfer", cancel_ach_transfer_path(@hcb_code.ach_transfer), class: "btn bg-error #{"disabled" unless allowed_to?(:cancel?, @hcb_code.ach_transfer)}" %>

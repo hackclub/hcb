@@ -97,13 +97,13 @@
           class: "!max-w-full" %>
 
         <% saved_recipients = @event.payment_recipients.where(payment_model: "IncreaseCheck") %>
-        <% if organizer_signed_in? && saved_recipients.any? %>
+        <% if allowed_to?(:choose_saved_recipients?, @event) && saved_recipients.any? %>
           <div class="menu__content menu__content--2" data-menu-target="content" role="listbox" style="width: 24rem">
             <% saved_recipients.each do |payment_recipient| %>
               <div data-name="<%= payment_recipient.name %>" class="flex items-center" data-payment-recipient="<%= payment_recipient.hashid %>">
                 <button
                   type="button"
-                  class="menu__action flex justify-between flex-auto mr1"
+                  class="menu__action flex justify-between flex-auto mr1 ph-no-capture"
                   data-action="input#focus menu#close payment-recipient#select"
                   data-payment-recipient-recipient-param="<%= payment_recipient.to_safe_json %>">
                   <span class="truncate"><%= payment_recipient.name %></span>

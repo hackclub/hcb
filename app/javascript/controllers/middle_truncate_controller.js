@@ -8,8 +8,11 @@ export default class extends Controller {
     this.observer.observe(this.element.parentElement)
     this.refit = this.refit.bind(this)
     this.element.addEventListener('turbo:morph-element', this.refit)
-    this.refit()
-    document.fonts?.ready.then(() => this.fit())
+    // The observer's first callback does the initial fit
+    this.element.style.textOverflow = 'clip'
+    if (document.fonts && document.fonts.status !== 'loaded') {
+      document.fonts.ready.then(() => this.fit())
+    }
   }
 
   disconnect() {

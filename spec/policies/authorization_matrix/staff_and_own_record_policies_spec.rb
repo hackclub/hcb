@@ -123,34 +123,33 @@ RSpec.describe Governance::Admin::Transfer::LimitPolicy, type: :policy do
   end
 
   describe "update? for superadmins" do
-    after { Current.reset }
-
     let(:superadmin) { create(:user, access_level: :superadmin) }
+    let(:user_session) { create(:user_session, user: superadmin) }
     let(:record) { Governance::Admin::Transfer::Limit.new }
 
     it "allows a superadmin, and edit? follows" do
-      expect(described_class.new(record, user: superadmin).apply(:update?)).to be(true)
-      expect(described_class.new(record, user: superadmin).apply(:edit?)).to be(true)
+      expect(described_class.new(record, user: superadmin, user_session:).apply(:update?)).to be(true)
+      expect(described_class.new(record, user: superadmin, user_session:).apply(:edit?)).to be(true)
     end
 
     it "allows a superadmin pretending not to be an admin" do
       superadmin.update!(pretend_is_not_admin: true)
 
-      expect(described_class.new(record, user: superadmin).apply(:update?)).to be(true)
+      expect(described_class.new(record, user: superadmin, user_session:).apply(:update?)).to be(true)
     end
 
     it "denies an admin impersonating a superadmin, and edit? follows" do
-      Current.session = create(:user_session, user: superadmin, impersonated_by: create(:user, :make_admin))
+      user_session = create(:user_session, user: superadmin, impersonated_by: create(:user, :make_admin))
 
-      expect(described_class.new(record, user: superadmin).apply(:update?)).to be(false)
-      expect(described_class.new(record, user: superadmin).apply(:edit?)).to be(false)
+      expect(described_class.new(record, user: superadmin, user_session:).apply(:update?)).to be(false)
+      expect(described_class.new(record, user: superadmin, user_session:).apply(:edit?)).to be(false)
     end
 
     it "lets a superadmin read the history, but not while pretending" do
-      expect(described_class.new(record, user: superadmin).apply(:history?)).to be(true)
+      expect(described_class.new(record, user: superadmin, user_session:).apply(:history?)).to be(true)
 
       superadmin.update!(pretend_is_not_admin: true)
-      expect(described_class.new(record, user: superadmin).apply(:history?)).to be(false)
+      expect(described_class.new(record, user: superadmin, user_session:).apply(:history?)).to be(false)
     end
   end
 end

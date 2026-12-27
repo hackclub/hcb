@@ -26,7 +26,7 @@
       <% end %>
 
       <%# Links open the same popover as a ledger row, for whoever the ledger links the row for. %>
-      <% if organizer_signed_in? && allowed_to?(:show?, item) %>
+      <% if allowed_to?(:link_to_team_pages?, @event) && allowed_to?(:show?, item) %>
         <%= link_to ledger_item_path(item),
               style: "height:60px",
               class: "homepage-transaction clickable",

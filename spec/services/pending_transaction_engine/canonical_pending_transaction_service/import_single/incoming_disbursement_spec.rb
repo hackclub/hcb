@@ -17,7 +17,7 @@ describe PendingTransactionEngine::CanonicalPendingTransactionService::ImportSin
   end
 
   context "when passing a raw pending incoming_disbursement transaction that is already processed" do
-    let(:raw_pending_incoming_disbursement_transaction) { create(:raw_pending_incoming_disbursement_transaction) }
+    let_it_be(:raw_pending_incoming_disbursement_transaction) { create(:raw_pending_incoming_disbursement_transaction) }
 
     before do
       _processed_incoming_disbursement_canonical_pending_transaction = create(:canonical_pending_transaction,
@@ -44,7 +44,7 @@ describe PendingTransactionEngine::CanonicalPendingTransactionService::ImportSin
     end
 
     context "when the disbursement is in review" do
-      let(:disbursement) { create(:disbursement, aasm_state: "reviewing") }
+      let_it_be(:disbursement) { create(:disbursement, aasm_state: "reviewing") }
 
       it "sets fronted to false" do
         expect do
@@ -57,7 +57,7 @@ describe PendingTransactionEngine::CanonicalPendingTransactionService::ImportSin
     end
 
     context "when the disbursement is not in review" do
-      let(:disbursement) { create(:disbursement, aasm_state: "pending") }
+      let_it_be(:disbursement) { create(:disbursement, aasm_state: "pending") }
 
       it "sets fronted to true" do
         expect do
@@ -82,7 +82,7 @@ describe PendingTransactionEngine::CanonicalPendingTransactionService::ImportSin
     end
 
     context "when the disbursement has fee waived" do
-      let(:disbursement) { create(:disbursement, should_charge_fee: false) }
+      let_it_be(:disbursement) { create(:disbursement, should_charge_fee: false) }
 
       it "sets fee_waived to true" do
         expect do
@@ -95,7 +95,7 @@ describe PendingTransactionEngine::CanonicalPendingTransactionService::ImportSin
     end
 
     context "when the disbursement does not have fee waived" do
-      let(:disbursement) { create(:disbursement, should_charge_fee: true) }
+      let_it_be(:disbursement) { create(:disbursement, should_charge_fee: true) }
 
       it "sets fee_waived to false" do
         expect do

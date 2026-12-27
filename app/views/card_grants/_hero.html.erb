@@ -20,10 +20,10 @@
       <%= status_badge state %>
       <strong><%= card_grant.state_text %></strong>
       <% if card_grant.purpose.present? %>
-        <span class="grant-hero__soft">&nbsp;&nbsp;• <%= card_grant.purpose %></span>
+        <span class="grant-hero__soft ph-mask">&nbsp;&nbsp;• <%= card_grant.purpose %></span>
       <% end %>
     </p>
-    <% if show_actions && organizer_signed_in?(as: :member) %>
+    <% if show_actions && allowed_to?(:view_settings_button?, card_grant) %>
       <div class="flex items-center flex-wrap gap-2">
         <%= render "card_grants/actions/edit", card_grant: %>
       </div>
@@ -78,7 +78,7 @@
         <% if allowed_to?(:view_email?, card_grant) %>
           <div>
             <span class="grant-hero__soft grant-meta__label">Email</span>
-            <%= copy_to_clipboard card_grant.email, class: "grant-meta__value", tooltip_direction: "w" %>
+            <%= copy_to_clipboard card_grant.email, class: "grant-meta__value ph-no-capture", tooltip_direction: "w" %>
           </div>
         <% end %>
         <div>

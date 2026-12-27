@@ -1,22 +1,25 @@
 <div class="card pb0 mb3">
-  <div class="card__banner card__banner--top flex justify-between items-center integration-api">
-    <div class="flex gap-4 items-center">
-      <%= inline_icon "idea", size: 40, class: "fill-white" %>
-      <h3 class="h1 pt2 pb2 my0">HCB MCP server</h3>
+  <div class="card__banner card__banner--top flex flex-col sm:flex-row justify-between items-center gap-2 integration-api">
+    <div class="flex gap-2 sm:gap-4 items-center">
+      <%= inline_icon "idea", size: 40, class: "fill-white size-8 sm:size-10" %>
+      <h3 class="text-2xl sm:text-[2rem] sm:py-4 my-0">HCB MCP server</h3>
     </div>
+    <%= link_to "Setup guide",
+                McpController::SETUP_GUIDE_URL,
+                class: "btn bg-blue w-full sm:w-auto",
+                target: "_blank",
+                rel: "noopener" %>
   </div>
-  <div class="flex flex-row gap-5 items-start justify-between mb-4">
-    <div class="flex-grow w-50">
-      <p class="m-0">
-        Let AI assistants like Claude and ChatGPT read your transactions and upload receipts.
-        Add this URL as a custom connector, then sign in with your HCB account.
-      </p>
-    </div>
-    <div class="bg-muted self-stretch" style="width: 1px;"></div>
+  <div class="flex flex-col sm:flex-row gap-4 sm:gap-5 mb-4">
+    <p class="m-0 sm:w-1/2">
+      Let AI assistants like Claude and ChatGPT read your transactions and team, and upload receipts.
+      Add this URL as a custom connector, then sign in with your HCB account.
+    </p>
+    <div class="hidden sm:block bg-muted w-px shrink-0"></div>
 
-    <div class="flex flex-col flex-grow w-50">
+    <div class="flex flex-col sm:w-1/2">
       <label for="mcp_server_url">Server URL</label>
-      <div class="relative block mt-auto flex gap-2" data-controller="clipboard" data-clipboard-text-value="<%= mcp_url %>">
+      <div class="flex gap-2" data-controller="clipboard" data-clipboard-text-value="<%= mcp_url %>">
         <input id="mcp_server_url" type="text" value="<%= mcp_url %>" readonly style="cursor: text;" class="fit select-all">
         <button
           type="button"

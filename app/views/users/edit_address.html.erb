@@ -13,6 +13,13 @@
       recurring card charges like subscriptions might break.
     </p>
 
+    <%= render "application/callout", type: "info", title: "We only support US billing addresses", class: "mb2" do %>
+      Don't have a US address? Use HCB's default address
+      (<%= StripeCardholder::DEFAULT_BILLING_ADDRESS.values_at(:line1, :city).join(", ") %>,
+      <%= StripeCardholder::DEFAULT_BILLING_ADDRESS.values_at(:state, :postal_code).join(" ") %>)
+      and enter it whenever a merchant asks for your card's billing address.
+    <% end %>
+
     <div class="card">
       <%= form_with model: @user, id: "billing_address_form", data: { turbo_frame: "_top" } do |form| %>
         <%= form.fields_for :stripe_cardholder, @user.stripe_cardholder do |form| %>
@@ -31,20 +38,21 @@
               <%= form.text_field :stripe_billing_address_city, placeholder: StripeCardholder::DEFAULT_BILLING_ADDRESS[:city], required: true, disabled: %>
             </div>
             <div class="field flex-auto">
-              <%= form.label :address_state, "State / Province" %>
+              <%= form.label :stripe_billing_address_state, "State" %>
               <%= form.select :stripe_billing_address_state, @states, {}, disabled: %>
             </div>
           </div>
 
           <div class="grid grid--split">
             <div class="field flex-auto">
-              <%= form.label :postal_code %>
+              <%= form.label :stripe_billing_address_postal_code, "ZIP code" %>
               <%= form.text_field :stripe_billing_address_postal_code, placeholder: StripeCardholder::DEFAULT_BILLING_ADDRESS[:postal_code], required: true, disabled: %>
             </div>
 
             <div class="field flex-auto">
-              <%= form.label :country %>
-              <%= form.country_select :stripe_billing_address_country, nil, { only: ["US"] }, { required: true, disabled: } %>
+              <%= form.label :stripe_billing_address_country, "Country" %>
+              <%= form.country_select :stripe_billing_address_country, { only: ["US"] }, { required: true, disabled:, aria: { describedby: "billing_address_country_hint" } } %>
+              <p id="billing_address_country_hint" class="h5 muted mt1 mb0">Only US addresses are supported.</p>
             </div>
           </div>
         <% end %>

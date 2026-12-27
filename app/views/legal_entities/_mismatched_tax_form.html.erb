@@ -1,24 +1,41 @@
-<%# locals: (legal_entity:, mismatched:, show_tin:) %>
+<%# locals: (legal_entity:, mismatched:, show_tin:, linked: false) %>
+<% subject = linked ? (legal_entity.person? ? "your personal legal entity" : (legal_entity.name.presence || "that business")) : "this legal entity" %>
 
 <% previous_tax_form = legal_entity.latest_usable_tax_form %>
 <% if legal_entity.mismatched_tax_form.present? %>
   <p>
     You submitted a W8/W9 with a different TIN (SSN, EIN, or foreign TIN) than your previous
-    tax form for this legal entity (<%= masked_tin_tag previous_tax_form, viewable: show_tin %>).
+    tax form for <%= subject %> (<%= masked_tin_tag previous_tax_form, viewable: show_tin %>).
     Choose an option to continue:
   </p>
 <% else %>
   <p>
     The tax form you submitted is for a <%= mismatched.entity_type %>, but
-    <%= legal_entity.person? ? "this is your personal legal entity" : "#{legal_entity.name.presence || "this"} is a business legal entity" %>.
+    <% if legal_entity.person? %>
+      <%= linked ? "it's for your personal legal entity" : "this is your personal legal entity" %>.
+    <% else %>
+      <%= legal_entity.name.presence || "this" %> is a business legal entity.
+    <% end %>
     Choose an option to continue:
   </p>
 <% end %>
 
 <% entity_type_matches = mismatched.entity_type == legal_entity.entity_type %>
+<%# A managed entity only holds forms its organization entered (see Tax::Form#legal_entity_can_hold_form). %>
+<% managed_needs_choice = legal_entity.managed? && !mismatched.manual? %>
+<% can_switch = entity_type_matches && !managed_needs_choice %>
+<% managed_payee = legal_entity.managed_payee if managed_needs_choice %>
 
 <ul>
-  <% if entity_type_matches %>
+  <% if managed_payee.present? %>
+    <li>
+      <strong>Choose who's being paid</strong>:
+      Pick this if your TIN changed. <%= legal_entity.managing_event.name %> manages this legal entity,
+      so choose (or create) the legal entity that should receive these payments.
+    </li>
+  <% end %>
+
+  <% if can_switch %>
     <li>
       <strong>Switch to new TIN</strong>:
       Pick this if your TIN for <%= legal_entity.name %> changed to <%= masked_tin_tag mismatched, viewable: show_tin %>.
@@ -45,7 +62,11 @@
 </ul>
 
 <div class="flex justify-start gap-5 items-center">
-  <% if entity_type_matches %>
+  <% if managed_payee.present? %>
+    <%= link_to "Choose who's being paid", choose_legal_entity_payee_path(managed_payee), class: "btn", data: { turbo_frame: "_top" } %>
+  <% end %>
+
+  <% if can_switch %>
     <%= button_to "Switch to new TIN", replace_legal_entity_path(legal_entity), class: "btn", params: { new_tax_form_id: mismatched.hashid }, form: { data: { turbo_frame: "_top" } } %>
   <% end %>
 

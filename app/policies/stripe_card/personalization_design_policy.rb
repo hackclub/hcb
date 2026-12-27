@@ -5,4 +5,7 @@ class StripeCard::PersonalizationDesignPolicy < ApplicationPolicy
   def make_common? = staff?(:write)
   def make_unlisted? = staff?(:write)
 
+  # Unlisted designs among the choices when ordering a card.
+  alias_rule :choose_unlisted_designs?, to: :auditor?
+
 end

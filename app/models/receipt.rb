@@ -9,6 +9,7 @@
 #  extracted_card_last4_ciphertext :text
 #  extracted_currency              :string
 #  extracted_date                  :datetime
+#  extracted_invoice_number        :string
 #  extracted_merchant_name         :string
 #  extracted_merchant_url          :string
 #  extracted_merchant_zip_code     :string

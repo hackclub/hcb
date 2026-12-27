@@ -7,6 +7,7 @@ class Current < ActiveSupport::CurrentAttributes
   # Controllers/models can choose to save it to the database as needed.
   attribute :governance_request_context
   attribute :request_ip # Used by Doorkeeper to capture IP on token creation
+  attribute :request_base_url # Used by Doorkeeper to check which server MCP clients ask for tokens for
 
   # Managed by FirstController but used across many layouts and partials
   # to render HCB's structure even when signed out / unverified

@@ -17,11 +17,6 @@
     }
   }
 
-  &__add {
-    border-top: 1px solid rgba(map-get($palette, smoke), 0.35);
-    border-top-width: 0.5px;
-  }
-
   &__icon {
     border: 0;
     background: rgba(map-get($palette, muted), 0.125);

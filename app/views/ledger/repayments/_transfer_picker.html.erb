@@ -1,0 +1,74 @@
+<%# locals: (ledger_item:) %>
+
+<%# "Mark as a repayment" on a transfer from another organization: one expense for the full amount links the transfer directly; multiple expenses or a partial amount undo the transfer and send repayments (plus any remainder as an internal transfer) automatically (RepaymentService::Split). %>
+<% transfer = ledger_item.linked_object.disbursement %>
+<% event = ledger_item.primary_ledger.event %>
+<% sender = transfer.source_event %>
+<% total = format("%.2f", transfer.amount / 100.0) %>
+<% amount = Money.from_cents(transfer.amount).format %>
+<%= modal "Which expenses did this transfer repay?", id: "mark_repayment_#{ledger_item.hashid}", size: :wide,
+          data: {
+            controller: "repayment-split transaction-selection",
+            transaction_selection_total_value: total,
+            repayment_split_total_value: total,
+            repayment_split_max_value: RepaymentService::Split::MAX_EXPENSES,
+            action: "transaction-selection:change->repayment-split#selectionChanged repayment-split:set->transaction-selection#set"
+          } do %>
+  <p class="muted mt-0 mb-3">
+    Pick the <%= event.name %> expenses this <%= amount %> transfer from <%= sender.name %> paid back. You can repay part of an expense.
+  </p>
+
+  <%= render "disbursements/repayable_transactions_browser", destination_event: event %>
+
+  <%# Below the expenses to pick from, so picking one doesn't move the rest. %>
+  <div class="mt-4" data-repayment-split-target="selectedSection" hidden>
+    <div class="flex items-center justify-between gap-2 mb-2">
+      <strong class="text-sm">Selected expenses</strong>
+      <button type="button" class="btn btn-small" data-action="transaction-selection#clear">Clear</button>
+    </div>
+    <div class="table-container max-h-[22vh] sm:max-h-[30vh] overflow-y-auto">
+      <table aria-label="Selected expenses to repay">
+        <tbody data-repayment-split-target="list"></tbody>
+      </table>
+    </div>
+    <template data-repayment-split-target="template">
+      <tr class="transaction transaction--negative">
+        <td class="transaction__memo transaction__memo--fluid">
+          <%# Long memos take two lines, then an ellipsis; the whole memo is the title. %>
+          <div><div class="min-w-0 whitespace-normal break-words line-clamp-2" data-memo></div></div>
+          <div class="text-sm muted" data-date></div>
+          <p class="m-0 mt-1 text-sm text-red whitespace-normal break-words" aria-live="polite" data-amount-error hidden></p>
+        </td>
+        <td class="nowrap w-0 !pr-2">
+          <label class="input inline-flex items-center gap-0.5 !w-auto !max-w-none !min-h-0 h-9 py-0 px-2 m-0 !bg-white/60 dark:!bg-white/5 !border !border-solid !border-red/20 !shadow-none focus-within:!border-red/50 has-[[aria-invalid=true]]:!border-red has-[[aria-invalid=true]]:!border-2 tabular-nums !text-black dark:!text-white">
+            <span class="font-bold">$</span>
+            <input type="number" step="0.01" min="0.01" required
+                   class="!border-0 !shadow-none !p-0 !min-h-0 !max-w-none !w-[8ch] [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none text-left !font-bold tabular-nums bg-transparent !text-black dark:!text-white"
+                   data-amount
+                   data-controller="truncate-decimal"
+                   data-action="truncate-decimal#truncate paste->truncate-decimal#paste input->repayment-split#setAmount blur->repayment-split#settleAmount">
+          </label>
+          <span class="muted text-xs block text-right mt-0.5 tabular-nums" data-max></span>
+        </td>
+        <td class="w-0 !pl-0">
+          <button type="button" class="pop tooltipped tooltipped--w" data-action="repayment-split#remove">
+            <%= inline_icon "view-close", size: 24 %>
+          </button>
+        </td>
+      </tr>
+    </template>
+  </div>
+
+  <%# The browser above has a form of its own, so this one stands apart from the footer's button, which submits it. %>
+  <%= form_with url: ledger_item_repayment_path(ledger_item), method: :post, id: "mark_repayment_#{ledger_item.hashid}_form", hidden: true, data: { turbo_frame: "_top", turbo_confirm_danger: true, repayment_split_target: "form" } do %>
+    <div data-repayment-split-target="inputs"></div>
+  <% end %>
+
+  <footer class="flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
+    <div class="flex-1 min-w-[12rem]">
+      <p class="muted text-sm m-0" aria-live="polite" data-repayment-split-target="status">Pick expenses totaling up to <%= amount %>.</p>
+      <p class="text-sm m-0" role="status" data-repayment-split-target="limit" hidden>You can repay up to <%= RepaymentService::Split::MAX_EXPENSES %> expenses at a time.</p>
+    </div>
+    <button type="submit" form="mark_repayment_<%= ledger_item.hashid %>_form" class="btn btn-small bg-blue" disabled data-repayment-split-target="submit">Mark as a repayment</button>
+  </footer>
+<% end %>
