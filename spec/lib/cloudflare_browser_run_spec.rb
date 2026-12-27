@@ -61,4 +61,22 @@ RSpec.describe CloudflareBrowserRun do
 
     expect { described_class.pdf("<p>hi</p>") }.to raise_error(Faraday::UnauthorizedError)
   end
+
+  context "in development" do
+    before { allow(Rails.env).to receive(:development?).and_return(true) }
+
+    it "renders in a local browser without a Cloudflare token" do
+      stub_const("ENV", ENV.to_h.except("CLOUDFLARE__BROWSER_RUN_API_TOKEN"))
+
+      pdf = PDF::Reader.new(StringIO.new(described_class.pdf("<p>first</p><p style='break-before: page'>second</p>")))
+      expect(pdf.pages.map { |page| page.text.strip }).to eq(["first", "second"])
+      expect(pdf.pages.first.attributes[:MediaBox]).to eq([0, 0, 612, 792])
+    end
+
+    it "still uses Cloudflare when a token is set" do
+      stub_request(:post, /browser-rendering/).to_return(status: 200, body: "%PDF-1.4")
+
+      expect(described_class.pdf("<p>hi</p>")).to eq("%PDF-1.4")
+    end
+  end
 end
