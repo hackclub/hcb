@@ -25,10 +25,6 @@ RSpec.describe WirePolicy, type: :policy do
     rule_matrix :create?, record: wire, v4_scopes: "read write admin:read", v4: managers
   end
 
-  describe "create? on a demo org" do
-    rule_matrix :create?, record: wire, org: -> { authz_org(:demo_mode) }, web: [], v4: []
-  end
-
   describe "send_wire?" do
     rule_matrix :send_wire?, record: wire, web: %i[admin], v4: []
   end

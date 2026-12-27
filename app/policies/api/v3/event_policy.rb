@@ -16,10 +16,9 @@ class Api::V3::EventPolicy < ApplicationPolicy
   def reimbursed_expenses? = record.is_public?
   def hcb_fees? = record.is_public?
 
-  def create_stripe_card? = admin_or_user? && is_not_demo_mode?
+  def create_stripe_card? = admin_or_user?
   def admin_or_user? = admin? || user?
   def user? = reader?
-  def is_not_demo_mode? = !record.demo_mode?
 
   private
 

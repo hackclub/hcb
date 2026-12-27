@@ -1,7 +1,7 @@
 <% title "Account number for #{@event.name}" %>
 <% page_md %>
 <%= render "events/nav", selected: :account_number %>
-<%= render "events/account_number_modal" unless @event.demo_mode? %>
+<%= render "events/account_number_modal" %>
 
 <h1 class="heading items-center">
   <div class="flex flex-col justify-center">
@@ -10,29 +10,23 @@
     </span>
     <h4 class="mt1 mb1 muted medium center">Connect your HCB account to GoFundMe, Shopify, Venmo, and more.</h4>
   </div>
-  <% unless @event.demo_mode? %>
-    <a href="#" data-modal="account_number" class="btn">
-      <%= inline_icon "bank-account" %>
-      Account details
-    </a>
-  <% end %>
+  <a href="#" data-modal="account_number" class="btn">
+    <%= inline_icon "bank-account" %>
+    Account details
+  </a>
 </h1>
 
-<% if @event.demo_mode? %>
-  <%= blankslate "Unavailable in Playground Mode" %>
-<% else %>
-  <%# Right after the account number is generated without JavaScript, the page shows it revealed. %>
-  <%= render "events/account_number_details", revealed: @animated, animated: @animated %>
+<%# Right after the account number is generated without JavaScript, the page shows it revealed. %>
+<%= render "events/account_number_details", revealed: @animated, animated: @animated %>
 
-  <%= render "application/callout", type: "warning", title: "Moving money between HCB organizations? Don't use these account details.", class: "mt-2 mb-3" do %>
-    To receive funds from another HCB organization, including for reimbursements, use an
-    <%= link_to "HCB transfer", new_disbursement_path(event_id: @event.slug) %>
-    instead of an ACH transfer or wire to this account number. Not in both organizations? Contact the HCB team at <%= mail_to "hcb@hackclub.com" %>.
-  <% end %>
+<%= render "application/callout", type: "warning", title: "Moving money between HCB organizations? Don't use these account details.", class: "mt-2 mb-3" do %>
+  To receive funds from another HCB organization, including for reimbursements, use an
+  <%= link_to "HCB transfer", new_disbursement_path(event_id: @event.slug) %>
+  instead of an ACH transfer or wire to this account number. Not in both organizations? Contact the HCB team at <%= mail_to "hcb@hackclub.com" %>.
 <% end %>
 
 <% if @event.column_account_number.present? %>
   <%= render "ledgers/ledger", ledger: @ledger, items: @ledger_items, show_author: false %>
-<% elsif !@event.demo_mode? %>
+<% else %>
   <%= blankslate "No transactions yet" %>
 <% end %>

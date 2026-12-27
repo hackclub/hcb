@@ -444,15 +444,6 @@ class EventsController < ApplicationController
     end
   end
 
-  # DELETE /events/1
-  def destroy
-    authorize! @event
-
-    @event.destroy
-    flash[:success] = "Organization deleted."
-    redirect_to root_path
-  end
-
   def emburse_card_overview
     authorize! @event
     @emburse_cards = @event.emburse_cards.includes(user: [:profile_picture_attachment])
@@ -1294,30 +1285,6 @@ class EventsController < ApplicationController
     end
   end
 
-  def activation_flow
-    authorize! @event
-  end
-
-  def activate
-    authorize! @event
-
-    params[:event][:files]&.each do |file|
-      Document.create(user: current_user, event_id: @event.id, name: file.original_filename, file:)
-    end
-
-    if event_params[:plan] && event_params[:plan] != @event.plan.type
-      @event.plan.mark_inactive!(event_params[:plan]) # deactivate old plan and replace it
-    end
-
-    if @event.update(event_params.except(:files, :plan).merge({ demo_mode: false }))
-      flash[:success] = "Organization activated."
-      redirect_to event_path(@event)
-      @event.set_airtable_status("Onboarded")
-    else
-      render :activation_flow, status: :unprocessable_content
-    end
-  end
-
   def claim_point_of_contact
     authorize! @event
 
@@ -1862,7 +1829,6 @@ class EventsController < ApplicationController
       name: event.name,
       slug: event.slug,
       logo: event.logo.attached? ? Rails.application.routes.url_helpers.url_for(event.logo) : "none",
-      demo_mode: event.demo_mode,
       member:,
       features: {
         subevents: event.subevents_enabled?,
