@@ -30,7 +30,7 @@ module StripeCardService
 
       stripe_cardholder
 
-      ActiveRecord::Base.transaction do
+      card = ActiveRecord::Base.transaction do
         card = event.stripe_cards.create!(attrs)
 
         remote_stripe_card = create_remote_stripe_card!
@@ -41,6 +41,14 @@ module StripeCardService
 
         card
       end
+
+      # The grant recipient gets a grant's card when they accept it, so
+      # this would read as them issuing their own card. The grant's own
+      # activity covers it instead. Logged after the transaction, since the
+      # card already exists on Stripe and a failure here mustn't roll it back.
+      card.record_activity("create", owner: @current_user) unless @subledger&.card_grant
+
+      card
     end
 
     private

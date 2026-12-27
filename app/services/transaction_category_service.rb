@@ -3,6 +3,31 @@
 class TransactionCategoryService
   prepend MemoWise
 
+  # Gusto pulls payroll, contractor pay and its own fee straight from an
+  # organization's account number, and sends refunds back the same way. Each
+  # one's memo is the ACH company name and entry description (see
+  # RawColumnTransaction#memo), like "GUSTO NET 123456", where the number
+  # changes from payroll to payroll, so it's matched with the digits taken out.
+  # The codes are in Gusto's glossary at
+  # https://support.gusto.com/article/106622315100000. These are left
+  # uncategorized: ICD (international contractor pay), ACCTVERIFY (bank account
+  # verification test deposits) and INV (payroll fee invoice refunds).
+  GUSTO_CATEGORY_SLUGS = {
+    "GUSTO NET"         => "payroll-payroll-taxes",
+    "GUSTO PAYROLL NET" => "payroll-payroll-taxes",
+    "GUSTO TAX"         => "payroll-payroll-taxes",
+    "GUSTO PAYROLL TAX" => "payroll-payroll-taxes",
+    "GUSTO PAYROLL TLR" => "payroll-payroll-taxes",
+    "GUSTO PAYROLL PAR" => "payroll-payroll-taxes",
+    "GUSTO REM"         => "payroll-payroll-taxes",
+    "GUSTO IRD"         => "payroll-payroll-taxes",
+    "GUSTO PAYROLL IRD" => "payroll-payroll-taxes",
+    "GUSTO IED"         => "payroll-payroll-taxes",
+    "GUSTO CND"         => "professional-fees-contractors",
+    "GUSTO PAYROLL CND" => "professional-fees-contractors",
+    "GUSTO FEE"         => "other-fees",
+  }.freeze
+
   def initialize(model:)
     unless model.is_a?(Categorizable)
       raise ArgumentError, "unsupported model type: #{model.class.name}"
@@ -64,9 +89,30 @@ class TransactionCategoryService
     set!(slug: mapping.category.slug, assignment_strategy: mapping.assignment_strategy)
   end
 
+  # Checks the mapping rather than the category: when this runs right after
+  # CanonicalPendingTransactionService::Settle, the category was read as nil
+  # and cached before Settle copied the pending transaction's mapping over.
+  def sync_from_gusto!
+    return if model.category_mapping.present?
+
+    slug = GUSTO_CATEGORY_SLUGS[column_ach_memo.to_s.gsub(/\d/, "").squish.upcase]
+    return unless slug
+
+    set!(slug:)
+  end
+
   private
 
   attr_reader(:model)
+
+  def column_ach_memo
+    case model
+    when CanonicalPendingTransaction
+      model.memo if model.raw_pending_column_transaction
+    when CanonicalTransaction
+      model.memo if model.transaction_source_type == "RawColumnTransaction"
+    end
+  end
 
   def card_charge_category_mapping
     return unless model.is_a?(CanonicalTransaction)

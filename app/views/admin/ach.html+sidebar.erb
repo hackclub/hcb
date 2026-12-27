@@ -1,0 +1,67 @@
+<% title "ACH Transfers" %>
+
+<%= form_with local: true, class: "card filter-form", url: ach_admin_index_path, method: :get do |form| %>
+  <div class="filter-form__search">
+    <%= render "events/filters/search", form:, klass: nil %>
+  </div>
+  <div class="filter-form__filters">
+    <%= render "admin/filters/event", event: @event %>
+    <%= render "admin/filters/date_range", start_date: @start_date, end_date: @end_date %>
+  </div>
+  <div class="filter-form__filters filter-form__chips">
+    <%= render "admin/filters/toggle", form:, name: :pending, label: "Pending", checked: @pending %>
+    <%= render "admin/filters/toggle", form:, name: :exclude_reimbursements, label: "Exclude reimbursements", checked: @exclude_reimbursements %>
+    <%= render "admin/filters/actions", form: %>
+  </div>
+<% end %>
+
+<div class="table-container">
+<div class="table-scroll">
+<table class="table--sticky-actions">
+  <thead>
+    <tr>
+      <th>ID</th>
+      <th>Date</th>
+      <th>Recipient</th>
+      <th>Payment</th>
+      <th class="text-right">Amount</th>
+      <th>Status</th>
+      <th>Confirmation No.</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @ach_transfers.each do |ach| %>
+      <tr class="<%= "shade-yellow" if ach.pending? %> <%= "shade-cyan" if ach.in_transit? %>">
+        <td class="muted"><%= ach.id %></td>
+        <td><%= ach.created_at.strftime("%Y-%m-%d") %></td>
+        <td>
+          <%= link_to ach_transfer_path(ach), data: admin_popover_data_for(ach, hcb_codes: @hcb_codes) do %>
+            <%= ach.event.name %>: <%= ach.recipient_name %>
+          <% end %>
+        </td>
+        <td>
+          <% if ach.payment.present? %>
+            <%= render partial: "admin/payment_link", locals: { payout: ach } %>
+          <% else %>
+            None
+          <% end %>
+        </td>
+        <td class="text-right"><%= render_money_amount(ach.amount) %></td>
+        <td>
+          <%= admin_status_badge(ach.aasm_state, ach.state) %>
+          <%= admin_overdue_badge if ach.pending_expired? %>
+        </td>
+        <td><%= ach.confirmation_number %></td>
+        <td>
+          <%= link_to "Process", ach_start_approval_admin_path(ach), class: "btn btn-small", data: admin_process_popover_data(ach) if ach.pending? %>
+          <%= admin_view_icon ach_start_approval_admin_path(ach), data: admin_process_popover_data(ach) unless ach.pending? %>
+        </td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+</div>
+
+<%= render "admin/table_footer", collection: @ach_transfers, entry_name: "ACH transfers" %>
+</div>

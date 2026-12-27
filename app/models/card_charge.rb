@@ -51,6 +51,11 @@ class CardCharge < ApplicationRecord
     (raw_stripe_transactions.last || raw_pending_stripe_transaction)&.stripe_transaction&.dig("merchant_data")
   end
 
+  # What Stripe called the merchant, for naming one YellowPages doesn't know.
+  def stripe_merchant_name
+    merchant_data&.dig("name")&.strip.presence&.titleize
+  end
+
   def merchant_currency
     (raw_stripe_transactions.last || raw_pending_stripe_transaction)&.stripe_transaction&.dig("merchant_currency")
   end
@@ -130,7 +135,7 @@ class CardCharge < ApplicationRecord
   end
 
   def stripe_cash_withdrawal?
-    stripe_merchant_data&.[]("category_code") == "6011"
+    StripeAuthorizationService::CASH_WITHDRAWAL_CATEGORY_CODES.include?(stripe_merchant_data&.[]("category_code"))
   end
 
   def stripe_atm_fee

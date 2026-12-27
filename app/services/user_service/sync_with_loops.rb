@@ -6,7 +6,6 @@ module UserService
       @user = User.includes(:events).find(user_id)
       @queue = queue
       @new_user = new_user
-      @contact_details = contact_details
     end
 
     def run
@@ -50,8 +49,8 @@ module UserService
           @user.update(subscribed_to_loops_at: Time.now)
         end
         body[:userGroup] = "HCB Adult"
-        body[:subscribed] = true if @contact_details.nil?
-        body[:source] = "HCB" if @contact_details.nil?
+        body[:subscribed] = true if contact_details.nil?
+        body[:source] = "HCB" if contact_details.nil?
 
         body.merge!(billing_address)
 
@@ -63,7 +62,7 @@ module UserService
 
     def billing_address
       cardholder = @user.stripe_cardholder
-      return {} if !cardholder || cardholder.default_billing_address? || (loops_has_address? && @contact_details["addressLastUpdatedAt"].present? && format_unix(cardholder.updated_at) < format_unix(Time.parse(@contact_details["addressLastUpdatedAt"])))
+      return {} if !cardholder || cardholder.default_billing_address? || (loops_has_address? && contact_details["addressLastUpdatedAt"].present? && format_unix(cardholder.updated_at) < format_unix(Time.parse(contact_details["addressLastUpdatedAt"])))
 
       {
         addressLine1: cardholder.address_line1,
@@ -77,7 +76,9 @@ module UserService
     end
 
     def contact_details
-      begin
+      return @contact_details if defined?(@contact_details)
+
+      @contact_details = begin
         @queue.shift
         conn = Faraday.new(url: "https://app.loops.so/")
 
@@ -87,9 +88,7 @@ module UserService
           req.params[:email] = @user.email
         end
 
-        return nil if resp.body.strip == "[]"
-
-        JSON[resp.body][0]
+        resp.body.strip == "[]" ? nil : JSON[resp.body][0]
       rescue => e
         Rails.error.unexpected "Received exception #{e.full_message} while attempting to get contact details for email #{@user.email} from Loops."
         raise e
@@ -116,9 +115,9 @@ module UserService
     def loops_has_address?
       # To consider a contact as having an address, it must have a line 1, city, and country present.
       # Some international addresses don't have the concept for states or zip codes.
-      @contact_details&.[]("addressLine1").present? &&
-        @contact_details["addressCity"].present? &&
-        @contact_details["addressCountry"].present?
+      contact_details&.[]("addressLine1").present? &&
+        contact_details["addressCity"].present? &&
+        contact_details["addressCountry"].present?
     end
 
   end

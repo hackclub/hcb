@@ -41,7 +41,7 @@
     </td>
   </tr>
   <% @transactions.reverse.each do |ct| %>
-    <% unless ct.likely_account_verification_related? && !organizer_signed_in? %>
+    <% unless ct.likely_account_verification_related? && !allowed_to?(:view_verification_deposits?, @event) %>
       <tr>
         <td style="white-space: nowrap;"><%= ct.date %></td>
         <td><%= transaction_memo(ct) %></td>

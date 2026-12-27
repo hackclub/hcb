@@ -13,7 +13,7 @@ class FeesController < ApplicationController
       reason: :manual
     )
 
-    authorize @fee
+    authorize! @fee
 
     if @fee.save
       redirect_to edit_event_path(@event, tab: :admin), flash: { success: "Fee charged to #{@event.name}" }

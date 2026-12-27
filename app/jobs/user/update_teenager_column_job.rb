@@ -6,9 +6,10 @@ class User
 
     def perform
       User.in_batches do |users_relation|
-        groups = users_relation.select(:id, :birthday_ciphertext).group_by(&:is_teenager?)
+        groups = users_relation.preload(:affiliations).select(:id, :birthday_ciphertext, :teenager).group_by(&:is_teenager?)
         groups.each do |value, users|
-          User.where(id: users.pluck(:id)).update_all(teenager: value)
+          changed_ids = users.reject { |u| u.teenager == value }.map(&:id)
+          User.where(id: changed_ids).update_all(teenager: value) if changed_ids.any?
         end
       end
     end

@@ -1,0 +1,25 @@
+<% title "Track your wire from #{@wire.event.name}" %>
+<% page_md %>
+<% no_transparency_header %>
+
+<h1 class="center border-none h1 mt0 mb0 pt3 pb1">Track your wire</h1>
+<p class="center mb3 mt1">
+  <strong><%= Money.from_cents(@wire.amount_cents, @wire.currency).format %></strong>
+  from <%= @wire.event.name %> to <%= @wire.recipient_name %>
+</p>
+
+<% if @wire.pending? %>
+  <p class="center muted">This wire hasn't been sent yet. Check back once it's sent.</p>
+<% elsif @wire.rejected? %>
+  <p class="center muted">This wire was canceled and won't be sent.</p>
+<% elsif @tracking.present? %>
+  <%= render "wires/tracking", tracking: @tracking %>
+<% elsif @tracking_unavailable %>
+  <p class="center muted">We couldn't load tracking for this wire right now. Please try again later.</p>
+<% else %>
+  <p class="center muted">No tracking information is available for this wire yet.</p>
+<% end %>
+
+<p class="center muted mt3">
+  Questions about this wire? Contact <%= @wire.event.name %>.
+</p>

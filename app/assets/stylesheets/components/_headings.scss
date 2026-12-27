@@ -37,9 +37,16 @@ h3.heading {
 .eyebrow {
   font-size: 0.875rem;
   font-weight: 600;
-  color: var(--color-text-secondary);
+  color: var(--color-text-secondary, currentColor);
   text-transform: uppercase;
   margin-bottom: 0.5rem;
   margin-top: 0.5rem;
   opacity: 0.8;
+}
+
+// Labels a section of a page, e.g. "Receipts" or "Comments" on a transaction
+.section-title {
+  margin: 2rem 0 1rem;
+  font-size: 1.5rem;
+  font-weight: 700;
 }

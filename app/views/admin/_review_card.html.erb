@@ -1,0 +1,8 @@
+<%# A card on an admin process screen, with an optional eyebrow title. %>
+<%# locals: (title: nil) %>
+<section class="card flex flex-col gap-3.5 overflow-visible">
+  <% if title %>
+    <h3 class="eyebrow m-0"><%= title %></h3>
+  <% end %>
+  <%= yield %>
+</section>

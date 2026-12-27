@@ -29,7 +29,7 @@ class Metric
       include Subject
 
       def calculate
-        TransactionGroupingEngine::Transaction::All.new(event_id: self.event.id, expenses: true).sum.abs
+        TransactionGroupingEngine::Transaction::All.new(event_id: self.event.id, expenses: true, start_date: Date.new(Metric.year, 1, 1), end_date: Date.new(Metric.year, 12, 31)).sum.abs
       end
 
     end

@@ -11,6 +11,10 @@
   transition: background-color 0.125s ease-in-out 0s;
 
   overflow-x: auto;
+  // The strip clips what it scrolls; leave room for the focus ring around the
+  // first and last tabs without moving them.
+  padding-inline: 4px;
+  margin-inline: -4px;
 
   html[data-dark='true'] & {
     border-bottom-color: map-get($palette, slate);

@@ -42,13 +42,39 @@ module SetLedgerFilters
     # transaction engines. Anonymous readers get the unfiltered page.
     #
     # Runs before the filters are resolved, because resolving them is most of the
-    # cost: `Event#merchants` alone loads every transaction for the organization.
+    # cost.
     def reject_disabled_filters
       @ledger_filters_disabled = !signed_in?
       return unless @ledger_filters_disabled
       return if FILTER_PARAMS.none? { |name| params[name].present? }
 
       render plain: "Invalid parameters. Please try again", status: :bad_request
+    end
+
+    # Accepts what the filter menu's date range picker does (see `#parseDate` in
+    # date_range_picker_controller.js): YYYY-MM-DD from year 1000, where a typed
+    # month or day can be a single digit. Anything else (a hand-edited URL, say)
+    # is ignored rather than raising `Date::Error`. The pattern is checked first
+    # because `strptime` ignores trailing characters. Zero-padded so the picker
+    # can prefill it.
+    def parse_filter_date(value)
+      return unless value.is_a?(String) && value.match?(/\A[1-9]\d{3}-\d{1,2}-\d{1,2}\z/)
+
+      Date.strptime(value, "%Y-%m-%d").iso8601
+    rescue Date::Error
+      nil
+    end
+
+    # The `start` or `end` filter. One that's ignored (see `parse_filter_date`)
+    # is also taken out of the request's query, which the page's filter links
+    # and forms are built from; it would ride along on every later filter.
+    def filter_date_param(name)
+      date = parse_filter_date(params[name])
+      if date.nil?
+        params.delete(name)
+        request.query_parameters.delete(name)
+      end
+      date
     end
 
     def set_ledger_filters
@@ -64,8 +90,8 @@ module SetLedgerFilters
       end
 
       @type = params[:type].presence
-      @start_date = params[:start].presence
-      @end_date = params[:end].presence
+      @start_date = filter_date_param(:start)
+      @end_date = filter_date_param(:end)
       @minimum_amount = params[:minimum_amount].presence ? Money.from_amount(params[:minimum_amount].to_f) : nil
       @maximum_amount = params[:maximum_amount].presence ? Money.from_amount(params[:maximum_amount].to_f) : nil
       @missing_receipts = params[:missing_receipts].present?
@@ -80,23 +106,11 @@ module SetLedgerFilters
                    [@ledger]
                  end
 
-      author_ids = Ledger::Item
-                   .where(id: Ledger::Mapping.where(ledger: @ledgers).select(:ledger_item_id))
-                   .where.not(author_id: nil)
-                   .distinct
-                   .select(:author_id)
-      organizer_ids = @event.users.select(:id)
-      @users = User.where("users.id IN (#{author_ids.to_sql} UNION #{organizer_ids.to_sql})")
-                   .with_attached_profile_picture
-                   .order(Arel.sql("CONCAT(preferred_name, full_name) ASC"))
+      @users = @event.ledger_users(ledgers: @ledgers).with_attached_profile_picture
 
       @user = @users.friendly.find(params[:user], allow_nil: true) if params[:user]
 
-      if @merchant
-        merchant = @event.merchants.find { |merchant| merchant[:id] == @merchant }
-
-        @merchant_name = merchant.present? ? merchant[:name] : "Merchant #{@merchant}"
-      end
+      @merchant_name = @event.merchant_name(@merchant) || "Merchant #{@merchant}" if @merchant
     end
 
     def ledger_query

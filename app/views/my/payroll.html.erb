@@ -20,12 +20,14 @@
   <% end %>
 
   <% if @jobs.onboarded.any? %>
-    <%= link_to "#", class: "btn bg-success", data: { behavior: "modal_trigger", modal: "create_employee_payment" } do %>
+    <%= link_to "#", class: "btn bg-success", data: { modal: "create_employee_payment" } do %>
       <%= inline_icon "plus" %>
       Submit invoice
     <% end %>
   <% end %>
 </h1>
+
+<%= render "users/payout_form/attention_callout", payout_method: current_user.default_payout_method %>
 
 <% if @jobs.onboarding.any? %>
   <%= render "application/callout", type: "info", title: "Congrats on the new #{@jobs.onboarding.size > 1 ? "jobs" : "job with #{@jobs.onboarding.first.event.name}"}!" do %>

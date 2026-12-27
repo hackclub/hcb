@@ -8,14 +8,14 @@ module SearchService
       def initialize(query, user, context)
         @query = query
         @user = user
-        @auditor = user.auditor?
+        @search_everything = Authz.for(user).allowed_to?(:search_everything?, :staff)
         @context = context
       end
 
       def run
         if @context[:user_id] && @query["types"].length == 1
           events = User.find(@context[:user_id]).events
-        elsif @auditor
+        elsif @search_everything
           events = Event
         else
           events = @user.events

@@ -1,7 +1,9 @@
 // Autocomplete combobox rendered by `ComboboxHelper#combobox_tag`. Searches
 // `urlValue` (`?q=&page=`, returning `[{ value, label, sublabel, badge, disabled }]`
-// in relevance order) and mirrors the chosen value into a hidden field.
+// in relevance order), or filters `choicesValue` (the same shape) in the
+// browser for fixed lists, and mirrors the chosen value into a hidden field.
 
+import { autoUpdate, computePosition, offset, size } from '@floating-ui/dom'
 import { Controller } from '@hotwired/stimulus'
 
 // must equal the value of `PAGE_SIZE` in app/controllers/concerns/combobox_searchable.rb
@@ -11,6 +13,7 @@ export default class extends Controller {
   static targets = ['input', 'hidden', 'listbox', 'status', 'badge']
   static values = {
     url: String,
+    choices: Array,
     selected: String,
     label: String,
     badge: String,
@@ -22,6 +25,7 @@ export default class extends Controller {
   }
 
   connect() {
+    this.initialValue ??= this.selectedValue
     this.options = []
     this.activeIndex = -1
     this.noFill = false
@@ -59,6 +63,7 @@ export default class extends Controller {
     document.removeEventListener('turbo:before-cache', this.onBeforeCache)
     clearTimeout(this.debounce)
     clearTimeout(this.blurTimeout)
+    this.stopFloating()
     this.debounce = null
     this.pending = false
     this.afterSearch = null
@@ -103,14 +108,15 @@ export default class extends Controller {
     this.renderBadge()
     this.dismissed = false
     this.pending = true
-    this.hiddenTarget.value =
-      this.query === this.selectedLabel ? this.selectedValue : ''
+    this.setHidden(this.query === this.selectedLabel ? this.selectedValue : '')
     this.filterShown()
     clearTimeout(this.debounce)
+    // Filtering fixed choices costs nothing, so don't wait for typing to pause.
+    const delay = this.hasChoicesValue ? 0 : 150
     this.debounce = setTimeout(() => {
       this.debounce = null
       this.search(this.query)
-    }, 150)
+    }, delay)
   }
 
   onKeydown(e) {
@@ -290,6 +296,12 @@ export default class extends Controller {
 
   // `null` means a newer search superseded this one.
   async fetchPage(query, page, token) {
+    if (this.hasChoicesValue) {
+      const start = (page - 1) * PAGE_SIZE
+      const options = this.localMatches(query).slice(start, start + PAGE_SIZE)
+      return token === this.searchToken ? { options } : null
+    }
+
     // Only the latest request may clear `loading`, so a superseded one finishing
     // late can't unblock `loadMore` mid-flight and skip a page.
     const request = ++this.requestId
@@ -307,6 +319,32 @@ export default class extends Controller {
     } finally {
       if (request === this.requestId) this.loading = false
     }
+  }
+
+  // Every word has to appear in the label or sublabel, or the whole query has
+  // to be one of the option's `keywords` (e.g. "uk" for United Kingdom).
+  // Keyword hits rank first, then labels starting with the query, then labels
+  // with a word starting with it; ties keep the order the list was given in.
+  localMatches(query) {
+    if (!this.choices) this.choices = this.choicesValue.map(normalize)
+    const q = fold(query || '')
+    const words = q.split(/\s+/).filter(Boolean)
+    if (words.length === 0) return this.choices
+
+    const rank = o => {
+      if (o.keywords?.some(k => fold(k) === q)) return 0
+      const label = fold(o.label)
+      const text = `${label} ${fold(o.sublabel ?? '')}`
+      if (!words.every(w => text.includes(w))) return -1
+      if (label.startsWith(q)) return 1
+      if (label.split(/[\s,()-]+/).some(w => w.startsWith(words[0]))) return 2
+      return 3
+    }
+    return this.choices
+      .map((o, i) => ({ o, i, r: rank(o) }))
+      .filter(({ r }) => r >= 0)
+      .sort((a, b) => a.r - b.r || a.i - b.i)
+      .map(({ o }) => o)
   }
 
   buildUrl(query, page = 1) {
@@ -370,17 +408,30 @@ export default class extends Controller {
     this.badgeValue = option.badge ?? ''
     this.selectedLabel = option.label
     this.selectedOption = option
-    this.hiddenTarget.value = option.value
+    this.setHidden(option.value)
     this.inputTarget.value = option.label
     this.hide()
     this.dispatch('change', { detail: { option } })
+  }
+
+  // Picks the choice with `value` ('' clears it) as if the user had, for code
+  // that fills a form in. Only works with `choices`, which have the labels.
+  selectValue(value) {
+    const choice = value && this.localMatches('').find(o => o.value === value)
+    if (choice) this.commit(choice)
+    else this.clear()
+  }
+
+  // Back to what the page was rendered with.
+  reset() {
+    this.selectValue(this.initialValue)
   }
 
   finalize() {
     const current = this.query
     if (current === '') return this.clear()
     if (current === this.selectedLabel) {
-      this.hiddenTarget.value = this.selectedValue
+      this.setHidden(this.selectedValue)
       this.inputTarget.value = this.selectedLabel
       return
     }
@@ -399,9 +450,18 @@ export default class extends Controller {
     this.selectedLabel = ''
     this.selectedOption = null
     this.inputTarget.value = ''
-    this.hiddenTarget.value = ''
+    this.setHidden('')
     this.renderBadge()
     this.dispatch('change', { detail: { option: null } })
+  }
+
+  // Fires `change` on the hidden field when the submitted value changes, as a
+  // <select> would, so listeners on it (e.g. `data-herb-set`) can follow it.
+  setHidden(value) {
+    const changed = this.hiddenTarget.value !== value
+    this.hiddenTarget.value = value
+    if (changed)
+      this.hiddenTarget.dispatchEvent(new Event('change', { bubbles: true }))
   }
 
   renderStatus(message) {
@@ -523,8 +583,10 @@ export default class extends Controller {
   }
 
   show() {
-    if (!this.isOpen) this.place()
+    const opening = !this.isOpen
+    // Shown first, so it has a size to place
     this.listboxTarget.removeAttribute('hidden')
+    if (opening) this.place()
     this.inputTarget.setAttribute('aria-expanded', 'true')
   }
 
@@ -550,10 +612,54 @@ export default class extends Controller {
     list.classList.toggle('combobox__listbox--up', up)
     const room = Math.floor(up ? above : below)
     list.style.maxHeight = `${Math.max(Math.min(maxHeight, room), 96)}px`
+
+    const modal = this.element.closest('dialog')
+    if (modal) this.float(modal, up)
+  }
+
+  // A modal scrolls, so it clips anything absolutely positioned that overflows
+  // it; fixed to the window, the list can't be clipped.
+  float(modal, up) {
+    const list = this.listboxTarget
+    const position = () =>
+      computePosition(this.element, list, {
+        strategy: 'fixed',
+        // Kept, not flipped, as results load, or it'd jump between the two
+        placement: up ? 'top-start' : 'bottom-start',
+        middleware: [
+          offset(3),
+          size({
+            apply({ rects }) {
+              list.style.width = `${rects.reference.width}px`
+            },
+          }),
+        ],
+      }).then(({ x, y }) => {
+        if (this.isOpen)
+          Object.assign(list.style, { left: `${x}px`, top: `${y}px` })
+      })
+
+    this.stopFloating()
+    Object.assign(list.style, { position: 'fixed', bottom: 'auto' })
+    const stop = autoUpdate(this.element, list, position)
+    // It scales in as it opens, and fixed positions follow it until it's done
+    modal.addEventListener('transitionend', position)
+    this.unfloat = () => {
+      stop()
+      modal.removeEventListener('transitionend', position)
+      for (const prop of ['position', 'top', 'bottom', 'left', 'width'])
+        list.style.removeProperty(prop)
+    }
+  }
+
+  stopFloating() {
+    this.unfloat?.()
+    this.unfloat = null
   }
 
   hide() {
     this.dismissed = true
+    this.stopFloating()
     this.listboxTarget.setAttribute('hidden', '')
     this.inputTarget.setAttribute('aria-expanded', 'false')
     this.inputTarget.removeAttribute('aria-activedescendant')
@@ -568,6 +674,14 @@ function normalize(option) {
     value: String(option.value ?? ''),
     label: String(option.label ?? ''),
   }
+}
+
+// So "cote" finds Côte d’Ivoire.
+function fold(str) {
+  return str
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
 }
 
 function escape(str) {

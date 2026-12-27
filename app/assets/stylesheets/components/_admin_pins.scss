@@ -1,0 +1,37 @@
+// The pin toggle on admin sidebar links and tool cards (admin_pin_icon).
+// Its state is in aria-pressed: pinned ones are orange and always shown,
+// unpinned ones show on their link's hover or focus, or their own focus.
+.admin-pin {
+  color: var(--muted);
+  fill: currentColor;
+
+  &[aria-pressed='true'] {
+    color: orange;
+    opacity: 1;
+  }
+
+  &:focus-visible {
+    opacity: 1;
+  }
+}
+
+// The arrow on a tile in the admin homepage's Pinned card. It shows at rest,
+// so the tile reads as a link, and nudges forward on hover or focus.
+.admin-pinned-tile__arrow {
+  color: var(--muted);
+  opacity: 0.6;
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease;
+
+  .admin-pinned-tile:hover &,
+  .admin-pinned-tile:focus-visible & {
+    opacity: 1;
+    transform: translateX(2px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+    transform: none !important;
+  }
+}

@@ -19,7 +19,13 @@ module Discord
 
     def perform(public_activity_id, attempt: 1)
       @activity = PublicActivity::Activity.find(public_activity_id)
-      @event = @activity.event
+      # Card issue/freeze/unfreeze/cancel are about one person's card, not the
+      # org's money, and would post the cardholder and card digits to Discord.
+      return if @activity.key.start_with?("stripe_card.")
+
+      # Not `@activity.event`, which for a transfer is the receiving organization.
+      # The activity queues this job for the organization it happened in.
+      @event = Event.find(@activity.event_id)
       return if @event.discord_channel_id.blank?
 
       if awaiting_ledger_item? && attempt < LEDGER_ITEM_RETRY_LIMIT

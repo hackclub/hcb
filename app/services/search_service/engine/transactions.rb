@@ -9,14 +9,14 @@ module SearchService
       def initialize(query, user, context)
         @query = query
         @user = user
-        @auditor = user.auditor?
+        @search_everything = Authz.for(user).allowed_to?(:search_everything?, :staff)
         @context = context
       end
 
       def run
         if @context[:event_id] && @query["types"].length == 1
           transactions = Event.find(@context[:event_id]).canonical_transactions
-        elsif @auditor
+        elsif @search_everything
           transactions = CanonicalTransaction
         else
           transactions = CanonicalTransaction.joins(:canonical_event_mapping).where(canonical_event_mapping: { event: @user.events })
@@ -46,9 +46,9 @@ module SearchService
           end
         end
         if @query["subtype"]
-          return transactions.search_memo(@query["query"]).select(&types["transaction"]["subtypes"][@query["subtype"]]).first(50)
+          return transactions.search_memo(@query["query"]).preload(:event).select(&types["transaction"]["subtypes"][@query["subtype"]]).first(50)
         else
-          return transactions.search_memo(@query["query"]).first(50)
+          return transactions.search_memo(@query["query"]).preload(:event).first(50)
         end
       end
 

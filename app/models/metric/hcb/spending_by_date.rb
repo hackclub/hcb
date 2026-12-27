@@ -30,6 +30,7 @@ class Metric
 
       def calculate
         CanonicalTransaction
+          .where("EXTRACT(YEAR FROM canonical_transactions.created_at) = ?", Metric.year)
           .group("date(canonical_transactions.created_at)")
           .select(
             "date(canonical_transactions.created_at) AS transaction_date",

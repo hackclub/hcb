@@ -1,0 +1,9 @@
+<%# locals: (downloads:) %>
+<ul class="list-reset m0 flex flex-col gap-2 text-sm">
+  <% downloads.each do |download| %>
+    <li class="flex items-center justify-between gap-2">
+      <%= user_mention download.user %>
+      <span class="muted"><%= format_datetime download.created_at %></span>
+    </li>
+  <% end %>
+</ul>

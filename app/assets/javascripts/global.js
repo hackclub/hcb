@@ -48,11 +48,6 @@ BK.s = (selector, filter = '') =>
 BK.thereIsNot = (selector, filter) => BK.s(selector, filter).is(':empty')
 BK.thereIs = (selector, filter) => !BK.thereIsNot(selector, filter)
 
-BK.deselect = (selector, filter = '[aria-selected=true]') =>
-  BK.s(selector, filter).attr('aria-selected', false)
-BK.select = (selector, filter) =>
-  BK.s(selector, filter).attr('aria-selected', true)
-
 BK.isDark = () => {
   try {
     const cookieSetting = getCookie('theme')
@@ -94,12 +89,6 @@ BK.styleDark = _theme => {
   document.head.removeChild(css)
 }
 
-BK.toggleDark = () => {
-  theme = !BK.isDark()
-  window.dispatchEvent(new CustomEvent('theme-toggle', { detail: theme }))
-  return BK.setDark(theme)
-}
-
 BK.setDark = theme => {
   BK.styleDark(theme)
   setCookie('theme', theme, 365)
@@ -122,25 +111,6 @@ if (window.matchMedia) {
       BK.setDark(getCookie("theme"))
     })
 }
-
-// Attempt to load Fullstory
-$(document).ready(() => {
-  setTimeout(() => {
-    if (typeof FS === 'undefined') {
-      BK.blocked = true
-    } else {
-      fetch('https://rs.fullstory.com/rec/page', { method: 'POST' })
-        .then(res => {
-          if (!res.ok) {
-            BK.blocked = true
-          }
-        })
-        .catch(() => {
-          BK.blocked = true
-        })
-    }
-  }, 3000)
-})
 
 BK.money = amount => {
   if (typeof amount !== 'number') return '–'

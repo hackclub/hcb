@@ -1,5 +1,7 @@
 <% content_for :title, "Funder FAQ: funding through HCB" %>
 
+<% content_for :contact_path, funders_path(anchor: "talk-to-us") %>
+
 <% content_for :head do %>
   <% description = "For funders and donors: answers to common questions about funding through HCB by Hack Club, including funding projects that aren't 501(c)(3)s, how it compares to a private foundation or donor-advised fund, tax-deductibility, control, fees, and transparency." %>
   <% share_image = "#{request.base_url}/brand/hcb-icon-icon-original.png" %>

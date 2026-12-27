@@ -19,7 +19,7 @@
               canonical_transactions:
                 @hcb_code
                 .canonical_pending_transactions
-                .preload(:category)
+                .preload(:category, :canonical_pending_declined_mapping, :canonical_pending_settled_mappings)
                 .strict_loading,
               canonical_pending_transactions:
                 @hcb_code

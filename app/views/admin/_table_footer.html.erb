@@ -1,0 +1,23 @@
+<%#
+  The footer at the bottom of an admin table's `.table-container`: where you
+  are in the results and the pager. It sticks to the bottom of the viewport
+  (see components/_transactions.scss).
+
+    render "admin/table_footer", collection: @users, entry_name: "users"
+
+  For text after the page position (a total, a link), render it as a layout
+  and pass the text in the block; it follows the position with no space, so
+  it can start with punctuation:
+
+    render layout: "admin/table_footer", locals: { collection: @w9s } do ... end
+
+  For a table that isn't paginated, pass `collection: nil` and put the count
+  in the block.
+%>
+<%# locals: (collection:, entry_name: nil) %>
+<div class="table-footer">
+  <div class="flex-grow">
+    <%= page_entries_info(collection, entry_name:) if collection %><%= yield %>
+  </div>
+  <%= paginate collection if collection %>
+</div>

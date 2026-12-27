@@ -1,0 +1,6 @@
+<%# locals: (user:, legal_entity:, attempted: nil) %>
+<div id="add_payout_method_form" style="padding: 0 20px 20px;">
+  <%= render "users/payout_form/errors", messages: attempted&.error_messages %>
+  <%# Mirrors LegalEntity::PayoutMethodsController#create: a new method is only the default when there is no other. %>
+  <%= render "users/payout_form/form", user:, legal_entity:, creating: true, attempted:, make_default: legal_entity.nil? || legal_entity.payout_methods.unarchived.none? %>
+</div>

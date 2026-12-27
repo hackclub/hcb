@@ -1,0 +1,35 @@
+<%# A shared document in the common documents popover (PopoverHelper#common_document_popover_data). %>
+<% document = @document %>
+<%= turbo_frame_tag dom_id(document), target: "_top" do %>
+  <div class="space-y-4">
+    <% if document.archived? %>
+      <p class="m0 text-sm muted">
+        Archived by <%= user_mention document.archived_by %> on <%= format_date document.archived_at %>.
+      </p>
+    <% end %>
+
+    <div class="flex flex-wrap gap-2">
+      <%= render "documents/actions", document:, small: true %>
+    </div>
+
+    <div class="card flex items-center justify-center w-fit m0">
+      <%= render "documents/preview", document: %>
+    </div>
+
+    <section class="card flex flex-col gap-3.5 overflow-visible">
+      <%= render "documents/admin_facts", document: %>
+    </section>
+
+    <section class="card flex flex-col gap-3.5 overflow-visible">
+      <h3 class="eyebrow m-0">Download history</h3>
+      <% if @downloads.any? %>
+        <%= render "documents/download_list", downloads: @downloads %>
+        <% if @downloads.total_pages > 1 %>
+          <%= link_to "See all downloads", document_path(document), class: "text-sm" %>
+        <% end %>
+      <% else %>
+        <p class="m0 text-sm muted">Nobody has downloaded it yet.</p>
+      <% end %>
+    </section>
+  </div>
+<% end %>

@@ -1,0 +1,65 @@
+<% title "Organization Balances" %>
+
+<%= form_with local: true, action: :balances, method: :get, class: "card filter-form", data: { "turbo": "false" } do |form| %>
+  <div class="filter-form__search">
+    <%= render "events/filters/search", form:, klass: nil %>
+    <%= render layout: "admin/filters/export" do %>
+      <%= button_tag("Export CSV", value: "csv", name: "format", disable_with: false, formtarget: "_blank", class: "btn") %>
+      <%= button_tag("Export JSON", value: "json", name: "format", disable_with: false, formtarget: "_blank", class: "btn") %>
+      <%= button_tag("Export CSV (breakdown)", value: "true", name: "monthly_breakdown", type: "submit", formaction: "/admin/balances.csv", disable_with: false, formtarget: "_blank", class: "btn") %>
+    <% end %>
+  </div>
+
+  <%= render layout: "admin/filters/events", locals: { form:, filters: @event_filters } do %>
+    <%= render layout: "admin/filters/field", locals: { label: "Dates", label_for: "start_date" } do %>
+      <div
+        data-controller="date-range-picker"
+        data-date-range-picker-mode-value="popover"
+        data-date-range-picker-filter-button-value="false"
+        data-date-range-picker-initial-start-value="<%= @start_date&.to_date&.iso8601 %>"
+        data-date-range-picker-initial-end-value="<%= @end_date&.to_date&.iso8601 %>"
+        data-date-range-picker-name-start-value="start_date"
+        data-date-range-picker-name-end-value="end_date"
+        data-date-range-picker-id-start-value="start_date"></div>
+    <% end %>
+  <% end %>
+<% end %>
+
+<p><%= pluralize(@count, "result") %></p>
+
+<%# Columns 2..4 of each row (and of @headers) are money amounts. %>
+<% money_columns = 2..4 %>
+
+<div class="table-container">
+<table>
+  <thead>
+  <tr>
+    <% @headers.each_with_index do |header, index| %>
+      <%= tag.th header, class: ("text-right" if money_columns.cover?(index)) %>
+    <% end %>
+  </tr>
+  </thead>
+  <tbody>
+    <% @rows.each do |row| %>
+    <tr>
+      <td class="muted"><%= row[0] %></td>
+      <td><a href="<%= event_path(row[0]) %>"><%= row[1] %></a></td>
+      <% row.values_at(money_columns).each do |amount| %>
+        <td class="text-right"><%= amount %></td>
+      <% end %>
+
+      <% if !row[5] && !row[6] %>
+        <td colspan="2">All&nbsp;time</td>
+      <% else %>
+        <td><%= row[5] %></td>
+        <td><%= row[6] %></td>
+      <% end %>
+
+    </tr>
+  <% end %>
+  </tbody>
+</table>
+<% if @count.zero? %>
+  <%= blankslate "No events" %>
+<% end %>
+</div>

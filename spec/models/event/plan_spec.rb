@@ -13,6 +13,10 @@ RSpec.describe Event::Plan, type: :model do
       expect(Event::Plan::Argosy2026.new.forces_transparency?).to eq(true)
     end
 
+    it "is true for the 2026 DOW plan" do
+      expect(Event::Plan::Dow2026.new.forces_transparency?).to eq(true)
+    end
+
     it "is true for plans inheriting from an Argosy plan" do
       expect(Event::Plan::ArgosyFtcSim2025.new.forces_transparency?).to eq(true)
     end

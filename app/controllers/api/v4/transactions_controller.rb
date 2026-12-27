@@ -5,13 +5,13 @@ module Api
     class TransactionsController < ApplicationController
       include SetEvent
 
-      before_action :set_api_event, only: [:update, :memo_suggestions]
-      skip_after_action :verify_authorized, only: [:missing_receipt]
+      before_action :set_hcb_code, only: [:show, :update, :memo_suggestions]
+      skip_verify_authorized only: [:missing_receipt]
 
       def index
         @event = Event.find_by_public_id(params[:id]) || Event.find_by!(slug: params[:id]) # we don't use set_api_event here because it is passed as id in the url
 
-        authorize @event, :show_in_v4?
+        authorize! @event, to: :show_in_v4?
 
         return index_from_ledger if ledger_engine?
 
@@ -48,14 +48,9 @@ module Api
       require_oauth2_scope "ledgers:read", :index
 
       def show
-        @hcb_code = authorize HcbCode.find_by_public_id!(params[:id])
+        authorize! @hcb_code
 
-        if params[:event_id]
-          set_api_event
-          raise ActiveRecord::RecordNotFound if !@hcb_code.events.include?(@event)
-        else
-          @event = @hcb_code.events.find { |e| e.users.include?(current_user) } || @hcb_code.events.first
-        end
+        @event ||= @hcb_code.events.find { |e| e.users.include?(current_user) } || @hcb_code.events.first
 
         @transaction = resolve_engine(@hcb_code)
       end
@@ -72,7 +67,7 @@ module Api
       require_oauth2_scope "ledgers:read", :missing_receipt
 
       def update
-        @hcb_code = authorize HcbCode.find_by_public_id(params[:id])
+        authorize! @hcb_code
 
         ActiveRecord::Base.transaction do
           if params.key? :memo
@@ -84,13 +79,13 @@ module Api
             ledger_item = @hcb_code.ledger_item
             raise ActiveRecord::RecordNotFound if ledger_item.nil?
 
-            authorize ledger_item, :toggle_tag?
+            authorize! ledger_item, to: :toggle_tag?
 
             tags = Array(params[:tag_ids]).map { |id| Tag.find_by_public_id!(id) }
 
             tags.each do |tag|
-              authorize tag, :toggle_tag?
-              raise Pundit::NotAuthorizedError unless policy(ledger_item).toggle_tag?(tag)
+              authorize! tag, to: :toggle_tag?
+              raise Authz::Forbidden unless policy_for(record: ledger_item).toggle_tag?(tag)
             end
 
             ledger_item.tags = tags
@@ -105,14 +100,18 @@ module Api
       require_oauth2_scope "transactions:write", :update
 
       def memo_suggestions
-        @hcb_code = authorize HcbCode.find_by_public_id(params[:id]), :update?
+        authorize! @hcb_code, to: :update?
+
+        # Suggestions are other transactions' memos on this org. A transaction can
+        # be on several orgs, and update? passes for a member of any one of them.
+        authorize! @event, to: :view_memo_suggestions?
 
         @suggested_memos = ::HcbCodeService::SuggestedMemos.new(hcb_code: @hcb_code, event: @event).run.first(4)
       end
 
       def mark_no_receipt
         @hcb_code = HcbCode.find_by_public_id!(params[:id])
-        authorize @hcb_code, :mark_no_or_lost?, policy_class: ReceiptablePolicy
+        authorize! @hcb_code, to: :mark_no_or_lost?, with: ReceiptablePolicy
 
         @hcb_code.no_or_lost_receipt!
         render json: { message: "Transaction marked as no/lost receipt" }, status: :ok
@@ -122,11 +121,29 @@ module Api
 
       private
 
+      # When the URL names an organization, the transaction has to be on it.
+      def set_hcb_code
+        @hcb_code = HcbCode.find_by_public_id!(params[:id])
+        return unless params[:event_id]
+
+        set_api_event
+        raise ActiveRecord::RecordNotFound unless @hcb_code.events.include?(@event)
+      end
+
       LEDGER_PENDING_RANK = "(CASE WHEN ledger_items.status = 'pending' THEN 0 ELSE 1 END)"
 
       def index_from_ledger
         limit = pagination_limit
-        items = ledger_query.execute(ledgers: [@event.ledger]).where.associated(:hcb_code)
+        items = ledger_query.execute(
+          ledgers: [@event.ledger],
+          preloads: [{
+            hcb_code: [
+              :event, :tags,
+              { canonical_transactions: :canonical_event_mapping },
+              { canonical_pending_transactions: [:canonical_pending_event_mapping, :canonical_pending_declined_mapping, :raw_pending_stripe_transaction] }
+            ]
+          }]
+        ).where.associated(:hcb_code)
         @total_count = items.unscope(:order).count
 
         if params[:after].present?
@@ -140,11 +157,7 @@ module Api
           )
         end
 
-        page = items.preload(hcb_code: [
-                               :event, :tags,
-                               { canonical_transactions: :canonical_event_mapping },
-                               { canonical_pending_transactions: [:canonical_pending_event_mapping, :canonical_pending_declined_mapping, :raw_pending_stripe_transaction] }
-                             ]).limit(limit + 1).to_a
+        page = items.limit(limit + 1).to_a
         @has_more = page.size > limit
         @transactions = page.first(limit)
       end
@@ -191,13 +204,7 @@ module Api
 
         query << { category: { "$eq": f[:category] } } if f[:category].present?
         query << { merchant: { "$eq": f[:merchant] } } if f[:merchant].present?
-        if SetLedgerFilters::TYPE_PREDICATES.key?(params[:type])
-          query << { linked_object_type: SetLedgerFilters::TYPE_PREDICATES[params[:type]] }
-        elsif params[:type] == "refund"
-          # Ledger has no refund flag; approximate as an incoming card charge.
-          query << { linked_object_type: { "$eq": "CardCharge" } }
-          query << { amount_cents: { "$gt": 0 } }
-        end
+        query << { linked_object_type: SetLedgerFilters::TYPE_PREDICATES[params[:type]] } if SetLedgerFilters::TYPE_PREDICATES.key?(params[:type])
 
         query << SetLedgerFilters::VISIBLE
         Ledger::Query.new({ "$and": query })

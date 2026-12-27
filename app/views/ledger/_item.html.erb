@@ -1,4 +1,4 @@
-<%# locals: (item:, show_author: true, receipt_upload_button: false, show_event_name: false, receipt_drop: true) %>
+<%# locals: (item:, show_author: true, receipt_upload_button: false, show_event_name: false, receipt_drop: true, running_balances: nil, lazy_tag_menu: true) %>
 
 <% date = time_tag(item.datetime, item.datetime.strftime("%b %e, %Y")) %>
 
@@ -10,11 +10,11 @@
   ReceiptsController#create authorizes the upload with. A picker whose rows are
   there to be chosen, not worked on, passes `receipt_drop: false`.
 %>
-<% can_upload_receipt = current_user.present? && item.accepts_receipts? && item.hcb_code.present? && ReceiptablePolicy.new(current_user, item).upload? %>
+<% can_upload_receipt = (receipt_drop || receipt_upload_button) && current_user.present? && item.accepts_receipts? && item.hcb_code.present? && Authz.for(current_user).allowed_to?(:upload?, item, with: ReceiptablePolicy) %>
 <% drop_target = receipt_drop && can_upload_receipt %>
 
 <tr
-  class="transaction transaction--<%= item.sign %> <%= item.special_appearance&.css_class %>"
+  class="<%= class_names("transaction", "transaction--#{item.sign}", item.special_appearance&.css_class, muted: item.pending?) %>"
   <% if drop_target %>
     data-controller="file-drop"
     data-file-drop-target="dropzone"
@@ -28,13 +28,13 @@
       <%= render "ledger/items/icon", ledger_item: item %>
     </div>
   </td>
-  <td class="hidden sm:table-cell"><%= date %></td>
-  <td class="transaction__memo transaction__memo--fluid<%= " transaction__memo--pending" if item.pending? %>">
+  <td class="hidden ledger-wide:table-cell"><%= date %></td>
+  <td class="transaction__memo transaction__memo--fluid">
     <%# On mobile the row wraps so the badges sit on the subtitle line instead of taking their own column %>
-    <div class="flex-wrap sm:flex-nowrap">
-      <div class="contents sm:block flex-auto min-w-0">
+    <div class="flex-wrap ledger-wide:flex-nowrap">
+      <div class="contents ledger-wide:block flex-auto min-w-0">
         <div class="flex items-center gap-[1ch] w-full min-w-0">
-          <%= render "ledger/items/status", ledger_item: item, class_name: "hidden sm:inline-flex" %>
+          <%= render "ledger/items/status", ledger_item: item, class_name: "hidden ledger-wide:inline-flex" %>
           <div class="min-w-0 overflow-hidden text-ellipsis">
             <%= render "ledger/items/memo/memo", item: %>
           </div>
@@ -52,7 +52,7 @@
         <%= render "ledger/items/tags", item: %>
       </div>
 
-      <%= render "ledger/items/tag_menu", item: %>
+      <%= render "ledger/items/tag_menu", item:, lazy: lazy_tag_menu %>
 
       <%= render "ledger/items/badges", item: %>
     </div>
@@ -68,15 +68,19 @@
   </td>
   <td class="nowrap">
     <span class="flex items-center justify-end">
-      <% if !organizer_signed_in? && item.likely_account_verification_related? %>
+      <% if item.likely_account_verification_related? && !allowed_to?(:view_verification_deposits?, item) %>
         <%= redacted_amount %>
       <% else %>
         <%= item.amount.format %>
       <% end %>
     </span>
   </td>
+  <% if running_balances %>
+    <%# Every item on the page is on the ledger the balances were summed over, so a missing key is a bug %>
+    <td class="nowrap text-right hidden ledger-wide:table-cell"><%= render_money running_balances.fetch(item.id) %></td>
+  <% end %>
   <% if show_author %>
-    <td class="hidden sm:table-cell pr-4">
+    <td class="hidden ledger-wide:table-cell pr-4">
       <% if item.author.present? %>
         <div class="flex items-center justify-center tooltipped tooltipped--w" aria-label="<%= item.author.name %>">
           <%= avatar_for item.author, class: "align-middle author", cached: true %>

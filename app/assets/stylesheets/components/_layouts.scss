@@ -91,6 +91,165 @@
   }
 }
 
+// The admin sidebar wears faint amber hazard stripes along its top that fade
+// into the normal sidebar background, marking it as staff-only.
+$admin-hazard-amber: #d97706;
+$admin-hazard-amber-dark: #f5b942;
+
+.admin-app .sidebar {
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 9rem;
+    pointer-events: none;
+    background: repeating-linear-gradient(
+      -45deg,
+      rgba($admin-hazard-amber, 0.07) 0 10px,
+      transparent 10px 20px
+    );
+    mask-image: linear-gradient(to bottom, #000, transparent);
+    -webkit-mask-image: linear-gradient(to bottom, #000, transparent);
+
+    [data-dark='true'] & {
+      background: repeating-linear-gradient(
+        -45deg,
+        rgba($admin-hazard-amber-dark, 0.12) 0 10px,
+        transparent 10px 20px
+      );
+    }
+  }
+
+  // Keep the sidebar's content painted above the stripes.
+  .sidebar--scroll-container {
+    position: relative;
+  }
+
+  // Give the page search a solid fill so the stripes don't show through it.
+  #admin_nav_search {
+    background-color: $white;
+
+    [data-dark='true'] & {
+      background-color: $darkless;
+    }
+  }
+}
+
+.admin-app__badge {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+// Admin table styles live in components/_admin_tables.scss.
+
+// Inline code (IDs, keys, HCB codes) reads as a chip, as it did under admin.scss.
+.admin-app :not(pre) > code {
+  background: $snow-dark;
+  border: 1px solid map-get($palette, smoke);
+  border-radius: var(--radius-sm, 4px);
+  padding: 0.1em 0.4em;
+  font-size: 0.875em;
+}
+
+html[data-dark='true'] .admin-app :not(pre) > code {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+// The admin layout can collapse its sidebar on desktop (admin_sidebar_controller).
+// Below 1024px the sidebar is the usual drawer, so none of this applies there.
+// Doubled up with `.admin-app` to beat `.pop`'s display on the expand button.
+.admin-app .admin-app__sidebar-edge,
+.admin-app .admin-app__expand {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .admin-app--sidebar-collapsed {
+    // `.sidebar` pins `left` at 0 on desktop, so slide it out by its own width.
+    .sidebar {
+      transform: translateX(-100%);
+      // Hidden from tabbing and assistive tech once it has slid away.
+      visibility: hidden;
+    }
+
+    &.admin-app--sidebar-peek .sidebar {
+      transform: none;
+      visibility: visible;
+    }
+
+    .admin-app__content {
+      // Clears the expand button in the top-left corner.
+      padding-left: 3rem;
+    }
+
+    .admin-app__sidebar-edge {
+      display: block;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 0.5rem;
+      height: 100dvh;
+      // Under the sidebar, which covers it once peeked.
+      z-index: 9;
+    }
+
+    .admin-app__expand {
+      display: inline-flex;
+    }
+
+    // The peeked sidebar is translucent, so the button would show through it.
+    &.admin-app--sidebar-peek .admin-app__expand {
+      visibility: hidden;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .admin-app__content {
+      transition: padding-left 0.3s;
+    }
+
+    .admin-app--sidebar-collapsed {
+      .sidebar {
+        transition:
+          transform 0.3s,
+          visibility 0s 0.3s;
+      }
+
+      &.admin-app--sidebar-peek .sidebar {
+        transition: transform 0.3s;
+      }
+    }
+  }
+
+  // Set while the controller corrects a page Turbo restored from its cache in
+  // the other state, so it doesn't animate into place.
+  .admin-app--sidebar-instant {
+    .sidebar,
+    .admin-app__content {
+      transition: none !important;
+    }
+  }
+}
+
+.admin-app .admin-app__expand:focus-visible {
+  outline: 2px solid map-get($palette, primary);
+  outline-offset: 2px;
+}
+
+.admin-app__collapse {
+  @apply p-0.5 rounded-lg border-none bg-transparent text-muted cursor-pointer;
+  transition: background 0.2s;
+
+  &:hover {
+    background: rgba(200, 200, 200, 0.2);
+  }
+
+  svg {
+    fill: currentColor;
+  }
+}
+
 .user-menu-trigger {
   display: flex;
   align-items: center;

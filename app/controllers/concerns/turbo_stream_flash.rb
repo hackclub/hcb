@@ -15,6 +15,13 @@ module TurboStreamFlash
   def update_flash_via_turbo_stream(use_admin_layout: false)
     partial =
       if use_admin_layout
+        # These actions live outside the admin controllers, so pick the
+        # redesign's flash (admin/_flash.html+sidebar.erb) here. Remove with
+        # Admin::SidebarLayout.
+        if Admin::SidebarLayout.enabled_for?(current_user)
+          request.variant = :sidebar
+          lookup_context.variants = [:sidebar] # the partial renders before `render` applies request.variant
+        end
         "admin/flash"
       else
         "application/flash"

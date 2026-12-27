@@ -19,13 +19,17 @@ module TransactionGroupingEngine
 
         preload_local_hcb_code!
         preload_disbursements! if @type == "hcb_transfer"
-        preload_canonical_transactions! if @type == "card_charge"
+        preload_canonical_transactions! if @type.in?(%w[card_charge fiscal_sponsorship_fee])
+        preload_fee_payments! if @type == "fiscal_sponsorship_fee"
       end
 
       private
 
+      # `refund` reads `local_hcb_code.ct.raw_stripe_transaction` and the code's amount.
       def preload_local_hcb_code!
-        @hcb_codes_by_code = ::HcbCode.where(hcb_code: @settled_transactions.map(&:hcb_code)).index_by(&:hcb_code)
+        hcb_codes = ::HcbCode.where(hcb_code: @settled_transactions.map(&:hcb_code))
+        hcb_codes = hcb_codes.includes(canonical_transactions: :transaction_source) if @type == "refund"
+        @hcb_codes_by_code = hcb_codes.index_by(&:hcb_code)
         @settled_transactions.each { |t| t.local_hcb_code = @hcb_codes_by_code[t.hcb_code] }
       end
 
@@ -55,6 +59,18 @@ module TransactionGroupingEngine
           t.canonical_transactions = t.canonical_transaction_ids.filter_map { |id| cts_by_id[id] }
                                       .sort_by { |ct| [ct.date, ct.id] }.reverse
         end
+      end
+
+      # `fiscal_sponsorship_fee` reads `t.fee_payment?`, which looks up each
+      # canonical transaction's fee.
+      def preload_fee_payments!
+        canonical_transactions = @settled_transactions.flat_map(&:canonical_transactions)
+        hack_club_fee_ct_ids = ::Fee.hack_club_fee
+                                    .joins(:canonical_event_mapping)
+                                    .where(canonical_event_mappings: { canonical_transaction_id: canonical_transactions.map(&:id) })
+                                    .pluck("canonical_event_mappings.canonical_transaction_id")
+                                    .to_set
+        canonical_transactions.each { |ct| ct.fee_payment = hack_club_fee_ct_ids.include?(ct.id) }
       end
 
     end

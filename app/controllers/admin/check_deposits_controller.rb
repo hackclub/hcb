@@ -2,10 +2,10 @@
 
 module Admin
   class CheckDepositsController < ApplicationController
-    skip_after_action :verify_authorized # do not force pundit
+    skip_verify_authorized
     before_action :signed_in_admin
 
-    layout "admin"
+    include Admin::SidebarLayout
 
     def index
       @page = params[:page] || 1

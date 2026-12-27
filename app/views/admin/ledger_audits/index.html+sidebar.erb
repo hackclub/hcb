@@ -1,0 +1,38 @@
+<% title "Audits" %>
+
+<% content_for :admin_actions do %>
+  <% if @ledger_audits.any? %>
+    <%= link_to "📅 This Week's Ledger Audit", admin_ledger_audit_path(@ledger_audits.first), class: "btn", data: ledger_audit_popover_data(@ledger_audits.first) %>
+  <% end %>
+  <%= link_to "⚠️ Flagged Transactions", admin_ledger_audits_tasks_path, class: "btn bg-error" %>
+<% end %>
+
+<div class="table-container">
+<div class="table-scroll">
+<table class="table--sticky-actions">
+  <thead>
+    <tr>
+      <th class="w-16">ID</th>
+      <th class="w-40">Date</th>
+      <th class="text-right">To Review</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @ledger_audits.each do |ledger_audit| %>
+      <tr>
+        <td class="muted"><%= ledger_audit.id %></td>
+        <td><%= ledger_audit.week_label %></td>
+        <td class="text-right"><%= ledger_audit.tasks.pending.count %></td>
+        <td>
+          <%= link_to "Review", admin_ledger_audit_path(ledger_audit), data: ledger_audit_popover_data(ledger_audit) %>
+        </td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+</div>
+
+<%= render "admin/table_footer", collection: @ledger_audits, entry_name: "audits" %>
+
+</div>

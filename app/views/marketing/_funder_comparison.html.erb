@@ -1,0 +1,127 @@
+<%# locals: (expanded:) %>
+<% if expanded %>
+  <%# Comparison rows come from MarketingHelper#funder_comparison_rows. Each row's detail ships
+      EXPANDED in the server HTML (so AI crawlers and no-JS visitors read every fact + source);
+      the funders-compare controller collapses them once JS runs and toggles per row. %>
+  <p class="mk-compare-lead">Fund a charitable project tax-deductibly from day one,
+    <strong>even if it isn’t a <span class="whitespace-nowrap">501(c)(3)</span></strong>.</p>
+  <div class="mk-table-wrap" data-controller="funders-compare">
+    <%# Stuck-state sentinel: when it scrolls above the nav line, the controller flags the
+        sticky header so it can show a drop shadow. %>
+    <div class="mk-table__sentinel" data-funders-compare-target="sentinel" aria-hidden="true"></div>
+    <%# Mobile-only control: compare HCB against one alternative at a time, so the two values sit
+        side by side on a narrow screen. Shown only once JS enhances the table; with no JS the full
+        table (all three columns) renders and stays readable. %>
+    <div class="mk-compare-switch">
+      <span class="mk-compare-switch__label">Compare against</span>
+      <div class="mk-compare-switch__track" role="group" aria-label="Compare HCB against">
+        <button type="button" class="mk-compare-switch__opt" data-vehicle="pf"
+                data-action="funders-compare#compareAgainst"
+                data-funders-compare-target="switchOpt">Private foundation</button>
+        <button type="button" class="mk-compare-switch__opt" data-vehicle="daf"
+                data-action="funders-compare#compareAgainst"
+                data-funders-compare-target="switchOpt">Donor-advised fund</button>
+      </div>
+    </div>
+    <table class="mk-table">
+      <thead>
+        <tr>
+          <th scope="col"><span class="mk-vh">Capability</span></th>
+          <th scope="col" class="mk-table__hcb">HCB</th>
+          <th scope="col">Private foundation</th>
+          <th scope="col">Donor-advised fund</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% funder_comparison_rows.each_with_index do |row, i| %>
+          <tr class="mk-compare-row">
+            <th scope="row">
+              <button type="button" class="mk-table__toggle" aria-expanded="true"
+                      aria-controls="cmp-detail-<%= i %>"
+                      data-funders-compare-target="toggle"
+                      data-action="funders-compare#toggle">
+                <span class="mk-table__toggle-label"><%= row[:label] %></span>
+                <span class="mk-table__chevron" aria-hidden="true"></span>
+              </button>
+            </th>
+            <%# data-label is the compact vehicle name shown only in the mobile card layout; the
+                full column names live in <thead> for desktop and screen readers. %>
+            <td class="mk-table__hcb" data-label="HCB" data-status="yes"><span class="mk-cell__v"><strong><%= row[:hcb] %></strong><% if row[:hcb_sub] %><span class="mk-table__hcb-sub"><%= row[:hcb_sub] %></span><% end %></span></td>
+            <td data-label="Foundation" data-status="<%= row[:pf_status] %>"><span class="mk-cell__v"><%= row[:pf] %></span></td>
+            <td data-label="DAF" data-status="<%= row[:daf_status] %>"><span class="mk-cell__v"><%= row[:daf] %></span></td>
+          </tr>
+          <tr class="mk-table__detail" id="cmp-detail-<%= i %>" data-funders-compare-target="detail">
+            <td colspan="4">
+              <%# One short explanation per vehicle. On mobile the non-selected alternative is
+                  hidden (see the data-compare CSS), so you only read about the two you're comparing. %>
+              <div class="mk-compare-detail">
+                <% [["hcb", "HCB"], ["pf", "Foundation"], ["daf", "DAF"]].each do |vehicle, name| %>
+                  <div class="mk-compare-detail__vehicle" data-vehicle="<%= vehicle %>">
+                    <p class="mk-compare-detail__vehicle-name"><%= name %></p>
+                    <p class="mk-compare-detail__text"><%= row[:detail][vehicle.to_sym] %></p>
+                    <% Array(row[:sources]).select { |source| source[:for] == vehicle }.each do |source| %>
+                      <a class="mk-meta__link" href="<%= source[:url] %>" target="_blank" rel="noopener"><%= source[:text] %><span class="mk-vh"> (opens in a new tab)</span></a>
+                    <% end %>
+                  </div>
+                <% end %>
+              </div>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+  <p class="mk-compare-disclaimer">This comparison is general information. Confirm tax and legal details with your advisor.</p>
+<% else %>
+  <%# Original static comparison table (shown when the funders_landing_comparison_faq flag is off). %>
+  <div class="mk-table-wrap">
+    <table class="mk-table">
+      <thead>
+        <tr>
+          <th scope="col"><span class="mk-vh">Capability</span></th>
+          <th scope="col" class="mk-table__hcb">HCB</th>
+          <th scope="col">Private foundation</th>
+          <th scope="col">Donor-advised fund</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">Setup cost</th>
+          <td class="mk-table__hcb" data-label="HCB"><strong>$0</strong></td>
+          <td data-label="Private foundation">Legal &amp; accounting fees</td>
+          <td data-label="Donor-advised fund">Low</td>
+        </tr>
+        <tr>
+          <th scope="row">Time to first grant</th>
+          <td class="mk-table__hcb" data-label="HCB"><strong>Days</strong></td>
+          <td data-label="Private foundation">Months</td>
+          <td data-label="Donor-advised fund">Days</td>
+        </tr>
+        <tr>
+          <th scope="row">Fund brand-new initiatives</th>
+          <td class="mk-table__hcb" data-label="HCB"><strong>Yes</strong></td>
+          <td data-label="Private foundation">Limited</td>
+          <td data-label="Donor-advised fund">No</td>
+        </tr>
+        <tr>
+          <th scope="row">Real-time transparency &amp; reporting</th>
+          <td class="mk-table__hcb" data-label="HCB"><strong>Real-time</strong></td>
+          <td data-label="Private foundation">Annual</td>
+          <td data-label="Donor-advised fund">Limited</td>
+        </tr>
+        <tr>
+          <th scope="row">Ongoing admin</th>
+          <td class="mk-table__hcb" data-label="HCB"><strong>We handle it</strong></td>
+          <td data-label="Private foundation">High</td>
+          <td data-label="Donor-advised fund">Low</td>
+        </tr>
+        <tr>
+          <th scope="row">Tax-deductible · 501(c)(3)</th>
+          <td class="mk-table__hcb" data-label="HCB"><strong>Yes</strong></td>
+          <td data-label="Private foundation">Yes</td>
+          <td data-label="Donor-advised fund">Yes</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+<% end %>

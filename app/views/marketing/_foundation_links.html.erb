@@ -1,0 +1,9 @@
+<%# locals: (stats:) %>
+<% unless stats[:organizations] == "0" || stats[:moved] == "$0" %>
+  <p class="ais-stats"><strong class="ais-stats__num"><%= stats[:moved] %></strong> moved on HCB across <strong class="ais-stats__num"><%= stats[:organizations] %></strong> organizations.</p>
+<% end %>
+<ul class="ais-links">
+  <li><a href="https://projects.propublica.org/nonprofits/organizations/812908499">Public filings for EIN 81-2908499 <%= inline_icon "external-arrow", size: 16 %></a></li>
+  <li><a href="https://hcb.hackclub.com/hq">Hack Club HQ public ledger <%= inline_icon "external-arrow", size: 16 %></a></li>
+  <li><a href="https://github.com/hackclub/hcb">Open-source platform on GitHub <%= inline_icon "external-arrow", size: 16 %></a></li>
+</ul>

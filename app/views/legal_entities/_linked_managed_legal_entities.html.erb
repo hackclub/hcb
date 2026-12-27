@@ -1,0 +1,22 @@
+<%# locals: (legal_entity:) %>
+<%# A business can have several owners, each paid through their own managed entities. Only list the ones
+    the viewer can open (the ones paying them, or any for staff), so co-owners don't see who pays each other. %>
+<% linked = legal_entity.managed? ? [] : legal_entity.linked_managed_legal_entities.not_archived.includes(:managing_event, :payees).select { |le| allowed_to?(:show?, le) } %>
+<% if linked.any? %>
+  <% event_names = linked.map { |le| le.managing_event.name }.uniq %>
+  <%= render "application/callout", type: "info", title: "Also used for payments from #{event_names.to_sentence}", class: "mb-4" do %>
+    <p class="mt-0">
+      Payments from <%= event_names.to_sentence %> are reported under this tax information.
+      They're sent to the payout <%= "method".pluralize(event_names.size) %>
+      <%= event_names.size == 1 ? event_names.first : "each organization" %> entered for you,
+      so they don't need a payout method here.
+    </p>
+    <ul class="mb-0">
+      <% linked.each do |managed_le| %>
+        <li>
+          <%= link_to "Payments from #{managed_le.managing_event.name}", legal_entity_path(managed_le) %>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+<% end %>

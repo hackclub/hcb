@@ -27,12 +27,12 @@ West Hollywood, CA 90069</pre>
   <article class="card max-w-lg mx-auto mt3">
     <section class="mb2">
       <h2 class="mt0 heading">
-        <span class="flex-auto">Card for <%= @emburse_card.full_name %></span>
+        <span class="flex-auto">Card for <span class="ph-mask"><%= @emburse_card.full_name %></span></span>
         <span class="h3 font-sans"><%= emburse_card_mention @emburse_card %></span>
       </h2>
 
       <section class="details mt2">
-        <div class="fs-mask">
+        <div class="ph-mask">
           <strong>Card number</strong>
           <% unless @emburse_card.is_virtual %>
             <%= @emburse_card.formatted_card_number %>
@@ -40,7 +40,7 @@ West Hollywood, CA 90069</pre>
                 <%= inline_icon "private", size: 32, class: "smoke" %>
               </div>
           <% else %>
-            <% if @emburse_card.user == current_user || auditor_signed_in? %>
+            <% if allowed_to?(:view_on_emburse?, @emburse_card) %>
               <%= link_to "View on Emburse", @emburse_card.emburse_path, target: "_blank" %>
             <% else %>
               <%= @emburse_card.formatted_card_number %>
@@ -58,7 +58,7 @@ West Hollywood, CA 90069</pre>
 
         <p>
           <strong>Email address</strong>
-          <%= mail_to @emburse_card.user.email %>
+          <%= mail_to @emburse_card.user.email, class: "ph-no-capture" %>
         </p>
 
         <p>

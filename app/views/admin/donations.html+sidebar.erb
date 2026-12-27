@@ -1,0 +1,69 @@
+<% title "Donations" %>
+
+<%= form_with local: true, class: "card filter-form", url: donations_admin_index_path, method: :get do |form| %>
+  <div class="filter-form__search">
+    <%= render "events/filters/search", form:, klass: nil %>
+  </div>
+  <div class="filter-form__filters">
+    <%= form.text_field :ip_address, value: params[:ip_address], placeholder: "IP Address" %>
+    <%= form.text_field :user_agent, value: params[:user_agent], placeholder: "User Agent" %>
+    <%= render "admin/filters/event", event: @event %>
+  </div>
+  <div class="filter-form__filters filter-form__chips">
+    <%= render "admin/filters/toggle", form:, name: :deposited, label: "Deposited", checked: @deposited %>
+    <%= render "admin/filters/toggle", form:, name: :in_transit, label: "In transit", checked: @in_transit %>
+    <%= render "admin/filters/toggle", form:, name: :failed, label: "Failed", checked: @failed %>
+    <%= render "admin/filters/toggle", form:, name: :missing_payout, label: "Missing payout", checked: @missing_payout %>
+    <%= render "admin/filters/toggle", form:, name: :missing_fee_reimbursement, label: "Missing fee reimbursement", checked: @missing_fee_reimbursement %>
+    <%= render "admin/filters/actions", form: %>
+  </div>
+<% end %>
+
+<div class="table-container">
+<div class="table-scroll">
+<table>
+  <thead>
+    <tr>
+      <th>ID</th>
+      <th>Date</th>
+      <th>Recipient</th>
+      <th>Anonymous</th>
+      <th>Tax-Deductible</th>
+      <th class="text-right">Amount</th>
+      <th>Status</th>
+      <th>PayoutId</th>
+      <th>FeeReimbursementId</th>
+      <th>IP Address</th>
+      <th>User Agent</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @donations.each do |donation| %>
+      <tr class="<%= "shade-cyan" if donation.in_transit? %>">
+        <td class="muted"><%= donation.id %></td>
+        <td><%= donation.created_at.strftime("%Y-%m-%d") %></td>
+        <td>
+          <%= link_to donation_path(donation), data: admin_popover_data_for(donation, hcb_codes: @hcb_codes) do %>
+            <%= donation.event.name %>: <%= donation.name(show_anonymous: true) %>
+          <% end %>
+        </td>
+        <td><%= admin_boolean_badge(donation.anonymous?) %></td>
+        <td><%= admin_boolean_badge(donation.tax_deductible?) %></td>
+        <td class="text-right"><%= render_money_amount(donation.amount) %></td>
+        <td>
+          <%= admin_status_badge(donation.aasm_state, donation.state) %>
+          <%= admin_overdue_badge if donation.pending_expired? %>
+        </td>
+        <td><%= donation.payout_id %></td>
+        <td><%= donation.fee_reimbursement_id %></td>
+        <td><%= donation.ip_address %></td>
+        <td class="wrap"><%= donation.user_agent %></td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+</div>
+
+<%= render "admin/table_footer", collection: @donations, entry_name: "donations" %>
+
+</div>

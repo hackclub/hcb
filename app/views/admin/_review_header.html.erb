@@ -1,0 +1,15 @@
+<%# The amount, state and warning badges atop an admin process screen. The
+    block renders the action links on the right. %>
+<%# locals: (amount:, state_badge: nil, event: nil, show_frozen: false) %>
+<div class="flex flex-wrap items-baseline gap-x-3 gap-y-2 lg:col-span-full">
+  <span class="text-[1.75rem] font-bold leading-[1.1] tabular-nums"><%= amount %></span>
+  <%= state_badge %>
+  <% if event&.balance_available_v2_cents&.negative? %>
+    <span class="badge bg-error ml-0">⚠️ Negative org balance</span>
+  <% end %>
+  <% if show_frozen && event&.financially_frozen? %>
+    <span class="badge bg-error ml-0">❄️ Financially frozen</span>
+  <% end %>
+  <span class="flex-grow"></span>
+  <%= yield %>
+</div>

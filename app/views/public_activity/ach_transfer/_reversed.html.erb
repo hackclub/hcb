@@ -1,0 +1,11 @@
+<%# locals: (activity:, p:, current_user: nil, **) %>
+
+<% current_user ||= p[:current_user] %>
+
+<%= render layout: "/public_activity/common", locals: { activity:, current_user: } do %>
+  reversed a <%= render_money activity.trackable.amount_money %> ACH transfer to <%= activity.trackable.recipient_name %>
+  from <%= link_to activity.trackable.event.name, activity.trackable.event %>
+  <% if (reason = AchTransfer::REVERSAL_REASONS[activity.parameters[:reason]]) %>
+    (<%= reason.downcase %>)
+  <% end %>
+<% end %>

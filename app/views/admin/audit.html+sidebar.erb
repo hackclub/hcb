@@ -1,0 +1,37 @@
+<% title "Audit" %>
+
+<section class="flex flex-col gap-2">
+  <h3 class="eyebrow m-0">Stripe Issuing top-ups</h3>
+  <% if @topups.any? %>
+    <div class="table-container">
+    <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Created</th>
+          <th>Description</th>
+          <th>Status</th>
+          <th class="text-right">Amount</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @topups.each do |topup| %>
+          <tr>
+            <td><%= topup[:created] ? format_datetime(Time.at(topup[:created])) : "—" %></td>
+            <td class="wrap"><%= topup[:description].presence || tag.span("—", class: "muted") %></td>
+            <td><%= admin_status_badge(topup[:status]) %></td>
+            <td class="text-right"><%= render_money topup[:amount] %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+    </div>
+
+    <%= render layout: "admin/table_footer", locals: { collection: nil } do %>
+      <%= pluralize(@topups.size, "top-up") %>
+    <% end %>
+    </div>
+  <% else %>
+    <%= blankslate "No top-ups" %>
+  <% end %>
+</section>

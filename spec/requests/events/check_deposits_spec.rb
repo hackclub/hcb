@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe "CheckDepositsController#index", type: :request do
-  let(:event) { create(:event, :with_positive_balance) }
-  let(:user) { create(:user) }
+  let_it_be(:event) { create(:event, :with_positive_balance) }
+  let_it_be(:user) { create(:user) }
 
   before do
     create(:organizer_position_invite, :accepted, event:, user:)
@@ -45,7 +45,6 @@ RSpec.describe "CheckDepositsController#index", type: :request do
     item = check_deposit.reload.ledger_item
     link = Nokogiri::HTML(response.body).at_css("a.stretched-link[href='#{ledger_item_path(item)}']")
 
-    expect(link["data-behavior"]).to eq("modal_trigger")
     expect(link["data-modal"]).to eq("shared_popover")
     expect(link["data-popover-title"]).to eq("Check deposit of $25.00")
     expect(link["data-popover-src"]).to eq(item.popover_path)

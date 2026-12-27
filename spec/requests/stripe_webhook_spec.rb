@@ -186,7 +186,7 @@ RSpec.describe "Stripe Webhook", type: :request do
     end
 
     context "with a setup_intent.succeeded event for a recurring donation" do
-      let(:recurring_donation) do
+      let_it_be(:recurring_donation) do
         RecurringDonation.create!(
           event: create(:event),
           name: "Jane Smith",
@@ -272,6 +272,139 @@ RSpec.describe "Stripe Webhook", type: :request do
 
             expect(recurring_donation.reload.last4).to eq("4242")
           end
+        end
+      end
+    end
+
+    context "with a charge.refunded event" do
+      include DonationSupport
+
+      around { |example| PublicActivity.with_tracking { example.run } }
+
+      before { allow(StripeService::Topup).to receive(:create) }
+
+      def post_charge_refunded(charge)
+        body = { id: "evt_test", object: "event", type: "charge.refunded", data: { object: { amount_refunded: 12_34 }.merge(charge) } }.to_json
+
+        post "/stripe/webhook",
+             params: body,
+             headers: { "Stripe-Signature" => stripe_signature(body), "Content-Type" => "application/json" }
+      end
+
+      context "for a donation" do
+        before { stub_donation_payment_intent_creation }
+
+        let(:donation) { create(:donation, aasm_state: "deposited") }
+
+        def refunds = PublicActivity::Activity.where(trackable: donation, key: "donation.refunded")
+
+        it "logs an ownerless refund when the refund was made outside HCB" do
+          post_charge_refunded(id: "ch_test", payment_intent: donation.stripe_payment_intent_id)
+
+          expect(donation.reload).to be_refunded
+          activity = refunds.sole
+          expect(activity.owner).to be_nil
+          expect(activity.parameters).to eq({})
+        end
+
+        it "doesn't log a second refund when HCB already refunded it" do
+          donation.mark_refunded!(create(:user, :make_admin), 12_34)
+
+          expect { post_charge_refunded(id: "ch_test", payment_intent: donation.stripe_payment_intent_id) }.not_to change { refunds.count }.from(1)
+        end
+      end
+
+      context "for an invoice" do
+        before { allow_any_instance_of(Sponsor).to receive(:create_stripe_customer).and_return(true) }
+
+        let(:invoice) { create(:invoice, aasm_state: "paid_v2", stripe_charge_id: "ch_invoice", due_date: 30.days.from_now) }
+
+        def refunds = PublicActivity::Activity.where(trackable: invoice, key: "invoice.refunded")
+
+        it "logs an ownerless refund when the refund was made outside HCB" do
+          post_charge_refunded(id: invoice.stripe_charge_id, payment_intent: nil)
+
+          expect(invoice.reload).to be_refunded_v2
+          expect(refunds.sole.owner).to be_nil
+        end
+
+        it "doesn't log a second refund when HCB already refunded it" do
+          invoice.mark_refunded!(create(:user, :make_admin), 12_34)
+
+          expect { post_charge_refunded(id: invoice.stripe_charge_id, payment_intent: nil) }.not_to change { refunds.count }.from(1)
+        end
+      end
+    end
+
+    context "with a customer.subscription event for a recurring donation" do
+      around { |example| PublicActivity.with_tracking { example.run } }
+
+      let!(:recurring_donation) do
+        RecurringDonation.create!(
+          event: create(:event),
+          name: "Jane Smith",
+          email: "jane@example.com",
+          amount: 10_00,
+          stripe_subscription_id: "sub_test",
+          stripe_customer_id: "cus_test",
+          stripe_status: "active"
+        )
+      end
+      let(:stripe_status) { "canceled" }
+
+      before do
+        allow(StripeService::Subscription).to receive(:retrieve) do
+          Stripe::Subscription.construct_from(
+            id: "sub_test",
+            status: stripe_status,
+            customer: "cus_test",
+            current_period_end: 1.month.from_now.to_i,
+            canceled_at: Time.current.to_i,
+            latest_invoice: nil,
+            default_payment_method: nil
+          )
+        end
+      end
+
+      def post_subscription_event(type)
+        body = { id: "evt_test", object: "event", type:, data: { object: { id: "sub_test", object: "subscription" } } }.to_json
+
+        post "/stripe/webhook",
+             params: body,
+             headers: { "Stripe-Signature" => stripe_signature(body), "Content-Type" => "application/json" }
+      end
+
+      def cancellations = PublicActivity::Activity.where(trackable: recurring_donation, key: "recurring_donation.canceled")
+
+      it "logs one ownerless cancellation when Stripe ends the subscription" do
+        post_subscription_event("customer.subscription.deleted")
+
+        expect(recurring_donation.reload).to be_canceled
+        expect(cancellations.sole).to have_attributes(owner: nil, event_id: recurring_donation.event_id)
+      end
+
+      it "logs one cancellation when staff cancel it in the Stripe dashboard" do
+        post_subscription_event("customer.subscription.updated")
+
+        expect(cancellations.count).to eq(1)
+      end
+
+      it "doesn't log again when Stripe repeats the event" do
+        post_subscription_event("customer.subscription.updated")
+        post_subscription_event("customer.subscription.deleted")
+        post_subscription_event("customer.subscription.deleted")
+
+        expect(cancellations.count).to eq(1)
+      end
+
+      context "when the first payment never went through" do
+        before { recurring_donation.update!(stripe_status: "incomplete") }
+
+        it "doesn't log the cancellation" do
+          post_subscription_event("customer.subscription.deleted")
+
+          expect(recurring_donation.reload).to be_canceled
+          expect(PublicActivity::Activity.where(trackable: recurring_donation)).to be_empty
         end
       end
     end

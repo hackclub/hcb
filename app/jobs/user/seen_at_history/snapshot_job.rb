@@ -21,7 +21,7 @@ class User
       end
 
       def users
-        ::User.last_seen_within(period_start)
+        ::User.last_seen_within(period_start).preload(:affiliations)
       end
 
       def period_start

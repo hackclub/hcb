@@ -1,0 +1,5 @@
+<%# locals: (activity:, p:, current_user: nil, **) %>
+
+<% current_user ||= p[:current_user] %>
+
+<%= render "public_activity/stripe_card/status_change", activity:, current_user:, verb: "canceled" %>

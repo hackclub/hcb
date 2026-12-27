@@ -1,41 +1,17 @@
 # frozen_string_literal: true
 
-class Employee
-  class PaymentPolicy < ApplicationPolicy
-    def new?
-      employee || admin || manager
-    end
+class Employee::PaymentPolicy < ApplicationPolicy
+  # staff?(:write) as well as manager?, which is false for everyone, admins
+  # included, once the org is deleted.
+  def create? = employee? || staff?(:write) || manager?
+  # Never the employee themselves, staff included, as in
+  # Payroll::InvoicePolicy#approve?.
+  def review? = !employee? && (staff?(:write) || manager?)
+  def stub? = employee? || staff?(:write) || manager? || staff?(:read)
 
-    def create?
-      employee || admin || manager
-    end
+  private
 
-    def review?
-      admin || manager
-    end
-
-    def stub?
-      employee || admin || manager || auditor
-    end
-
-    private
-
-    def admin
-      user&.admin?
-    end
-
-    def auditor
-      user&.auditor?
-    end
-
-    def manager
-      OrganizerPosition.role_at_least?(user, record.employee.event, :manager)
-    end
-
-    def employee
-      record.employee.user == user
-    end
-
-  end
+  def membership_event = record.employee.event
+  def employee? = record.employee.user == user
 
 end

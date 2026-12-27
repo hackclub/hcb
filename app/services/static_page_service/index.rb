@@ -30,11 +30,19 @@ module StaticPageService
     end
 
     def invites
-      @current_user.organizer_position_invites.pending
+      @current_user.organizer_position_invites.pending.includes(:event)
     end
 
     def invite_requests
-      @current_user.organizer_position_invite_requests.pending
+      @current_user.organizer_position_invite_requests.pending.includes(link: :event)
+    end
+
+    def pending_card_grants
+      @current_user.card_grants.not_activated.includes(:event)
+    end
+
+    def activated_card_grants
+      @current_user.card_grants.activated.includes(stripe_card: :event)
     end
 
     def applications

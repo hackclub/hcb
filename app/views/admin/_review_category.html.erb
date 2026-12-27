@@ -1,0 +1,6 @@
+<%# The transaction category picker on an admin process screen's send card. %>
+<%# locals: (hcb_code:) %>
+<div class="field">
+  <label class="bold">Transaction category</label>
+  <%= render partial: "hcb_codes/transaction_category_form", locals: { model: hcb_code.ct || hcb_code.pt, admin_context: true } %>
+</div>

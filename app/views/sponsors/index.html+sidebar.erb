@@ -1,0 +1,35 @@
+<% title "Contacts" %>
+
+<% content_for(:admin_actions) do %>
+  <%= link_to new_sponsor_path, class: "btn bg-success" do %>
+    <%= inline_icon "plus" %>
+    New contact
+  <% end %>
+<% end %>
+
+<div class="table-container">
+<div class="table-scroll">
+<table>
+  <thead>
+    <tr>
+      <th>Name</th>
+      <th>Organization</th>
+      <th>Last invoice</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @sponsors.each do |sponsor| %>
+      <tr>
+        <td><%= link_to sponsor.name, sponsor %></td>
+        <td><%= sponsor.event&.name || tag.span("—", class: "muted") %></td>
+        <td><%= admin_status_badge(sponsor.status_description, sponsor.status) %></td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+</div>
+
+<%= render layout: "admin/table_footer", locals: { collection: nil } do %>
+  <%= pluralize(@sponsors.size, "contact") %>
+<% end %>
+</div>

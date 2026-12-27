@@ -1,0 +1,72 @@
+<%# Organization filters, shared by the Organizations and Balances tables. `filters` is the controller's `@event_filters`: the current value of each filter.
+    Render it as a plain partial, or as a layout whose block adds page-specific cells to the end of the grid. %>
+<%# locals: (form:, filters:) %>
+<div class="filter-form__grid">
+  <%= render "admin/filters/select", form:, name: :transparent, label: "Transparent",
+        choices: [["Both", "both"], ["Not transparent", "not_transparent"], ["Transparent", "transparent"]],
+        options: { selected: filters[:transparent] } %>
+
+  <%= render "admin/filters/select", form:, name: :omitted, label: "Omitted",
+        choices: [["Both", "both"], ["Not omitted", "not_omitted"], ["Omitted", "omitted"]],
+        options: { selected: filters[:omitted] } %>
+
+  <%= render "admin/filters/select", form:, name: :demo_mode, label: "Demo",
+        choices: [["Both", "both"], ["Full", "full"], ["Demo", "demo"]],
+        options: { selected: filters[:demo_mode] } %>
+
+  <%= render "admin/filters/select", form:, name: :active, label: "Active",
+        choices: [["Both", "both"], ["Inactive", "inactive"], ["Active", "active"]],
+        options: { selected: filters[:active] } %>
+
+  <%= render "admin/filters/select", form:, name: :hidden, label: "Hidden",
+        choices: [["Both", "both"], ["Not hidden", "not_hidden"], ["Hidden", "hidden"]],
+        options: { selected: filters[:hidden] } %>
+
+  <%= render "admin/filters/select", form:, name: :funded, label: "Funded",
+        choices: [["Both", "both"], ["Not funded", "not_funded"], ["Funded", "funded"]],
+        options: { selected: filters[:funded] } %>
+
+  <%= render "admin/filters/select", form:, name: :organized_by, label: "Organized by",
+        choices: [["Anyone", "anyone"], ["Teenagers", "teenagers"], ["Hack Clubbers", "hack_clubbers"], ["Adults", "adults"]],
+        options: { selected: filters[:organized_by] } %>
+
+  <%= render "admin/filters/select", form:, name: :country, label: "Country",
+        choices: { 'Outside US': 9999 }.merge(Event.countries),
+        options: { include_blank: "All", selected: filters[:country] } %>
+
+  <%= render layout: "admin/filters/field", locals: { label: "Point of contact" } do %>
+    <%= combobox_tag :point_of_contact_id, user_search_admin_index_path, placeholder: "Anyone", selected: filters[:point_of_contact] %>
+  <% end %>
+
+  <%= render layout: "admin/filters/field", locals: { label: "Activity since" } do %>
+    <%= form.date_field :activity_since, value: filters[:activity_since] %>
+  <% end %>
+
+  <%= render "admin/filters/select", form:, name: :plan, label: "Current plan",
+        choices: Event::Plan.available_plans.map { |p| [p.new.label, p.name] },
+        options: { include_blank: "All", selected: filters[:plan] } %>
+
+  <%= render "admin/filters/select", form:, name: :tagged_with, label: "Tagged with",
+        choices: EventTag.all.map { |t| [t.full_name, t.id] },
+        options: { include_blank: "Anything", selected: filters[:tagged_with] } %>
+
+  <%= render "admin/filters/select", form:, name: :risk_level, label: "Risk level",
+        choices: Event.risk_levels.map { |k, v| [k.humanize.capitalize, v] }.append(%w[Unset unset]),
+        options: { include_blank: "Any", selected: filters[:risk_level] } %>
+
+  <%= render "admin/filters/select", form:, name: :sort_by, label: "Sort by",
+        choices: [["Balance ascending", "balance_asc"], ["Balance descending", "balance_desc"], ["Date descending", "date_desc"]],
+        options: { selected: filters[:sort_by] } %>
+
+  <%= yield %>
+</div>
+
+<div class="filter-form__filters filter-form__chips">
+  <span class="filter-form__label">State</span>
+  <%= render "admin/filters/toggle", form:, name: :pending, label: "Pending", checked: filters[:pending] %>
+  <%= render "admin/filters/toggle", form:, name: :unapproved, label: "Unapproved", checked: filters[:unapproved] %>
+  <%= render "admin/filters/toggle", form:, name: :approved, label: "Approved", checked: filters[:approved] %>
+  <%= render "admin/filters/toggle", form:, name: :rejected, label: "Rejected", checked: filters[:rejected] %>
+  <%= render "admin/filters/toggle", form:, name: :engaged, label: "Engaged only", checked: filters[:engaged] %>
+  <%= render "admin/filters/actions", form: %>
+</div>

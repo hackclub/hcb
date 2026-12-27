@@ -1,0 +1,42 @@
+<% title "Receipts" %>
+
+<%= form_with local: true, class: "card filter-form", url: receipts_admin_index_path, method: :get do |form| %>
+  <div class="filter-form__search">
+    <%= render "events/filters/search", form:, klass: nil %>
+  </div>
+  <div class="filter-form__filters">
+    <%= render "admin/filters/user", user: @user %>
+    <%= render "admin/filters/date_range", start_date: @start_date, end_date: @end_date %>
+    <%= render "admin/filters/actions", form: %>
+  </div>
+<% end %>
+
+<div class="table-container">
+<div class="table-scroll">
+<table>
+  <thead>
+    <tr>
+      <th class="w-16">ID</th>
+      <th class="w-32">Uploaded</th>
+      <th>File</th>
+      <th>Uploader</th>
+      <th>Attached to</th>
+      <th>Merchant</th>
+      <th>Total</th>
+      <th>Receipt date</th>
+      <th>Suggested memo</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @receipts.each do |receipt| %>
+      <%= render "admin/receipt_row", receipt: receipt do %>
+        <td class="muted"><%= receipt.id %></td>
+      <% end %>
+    <% end %>
+  </tbody>
+</table>
+</div>
+
+<%= render "admin/table_footer", collection: @receipts, entry_name: "receipt".pluralize(@count) %>
+
+</div>

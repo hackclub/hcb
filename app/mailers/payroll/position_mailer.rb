@@ -4,7 +4,6 @@ module Payroll
   class PositionMailer < ApplicationMailer
     def onboarding
       @position = params[:position]
-      @party = params[:party]
       @payee = @position.payee
       @event = @position.event
 
@@ -37,6 +36,16 @@ module Payroll
 
       mail to: @position.manager&.email_address_with_name || @event.organizer_contact_emails(only_managers: true),
            subject: "#{@position.payee.display_name}'s contract for #{@event.name} expires on #{@position.end_date.to_fs(:long)}"
+    end
+
+    def ended
+      @position = params[:position]
+      @payee = @position.payee
+      @event = @position.event
+
+      mail to: recipients,
+           subject: "Your contracting position with #{@event.name} has ended",
+           reply_to: reply_to_addresses
     end
 
     def terminated

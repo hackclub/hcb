@@ -9,8 +9,8 @@ class Receipt
       raise(exception) unless exception.cause.is_a?(ActiveRecord::RecordNotFound)
     end
 
-    def perform(receipt)
-      ::ReceiptService::Suggest.new(receipt:).run!
+    def perform(receipt, resuggestion: false)
+      ::ReceiptService::Suggest.new(receipt:).run!(resuggestion:)
     end
 
   end

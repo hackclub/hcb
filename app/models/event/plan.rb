@@ -14,7 +14,8 @@
 #
 # Indexes
 #
-#  index_event_plans_on_event_id  (event_id)
+#  index_event_plans_on_event_id    (event_id)
+#  index_event_plans_on_updated_at  (updated_at)
 #
 # Foreign Keys
 #
@@ -58,6 +59,12 @@ class Event
     # Organizations on plans that force transparency can't opt out of it while
     # their parent organization is transparent.
     def forces_transparency?
+      false
+    end
+
+    # Organizations on plans that hide income and expenses omit Total revenue,
+    # Total expenses, and Money Flow unless the viewer has the Flipper flag enabled.
+    def hides_income_and_expenses?
       false
     end
 

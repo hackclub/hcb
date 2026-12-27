@@ -59,12 +59,18 @@ export default class extends Controller {
     this.content = source.cloneNode(true)
     this.content.dataset.turboTemporary = true
     if (this.hasContentIdValue) this.content.id = this.contentIdValue
-    ;(
-      (this.appendToValue && document.querySelector(this.appendToValue)) ||
-      document.body
+    // Outside the modal it opens from, a menu would be under it; fixed, the modal can't clip it
+    const modal = this.toggleTarget.closest('dialog')
+    const container = this.appendToValue
+      ? document.querySelector(this.appendToValue)
+      : null
+    ;(modal && !modal.contains(container)
+      ? modal
+      : container || document.body
     ).appendChild(this.content)
+    this.strategy = modal ? 'fixed' : 'absolute'
     Object.assign(this.content.style, {
-      position: 'absolute',
+      position: this.strategy,
       display: 'block',
       left: 0,
       top: 0,
@@ -79,7 +85,7 @@ export default class extends Controller {
         elementResize: this.updateOnResizeValue,
       }
     )
-    addLayer(this, () => this.close())
+    addLayer(this, () => this.close({ type: 'escape' }))
     document.addEventListener('click', this.closeOnOutsideClick)
     document.addEventListener('hcb:close-menus', this.closeOnRequest)
   }
@@ -104,11 +110,16 @@ export default class extends Controller {
         return
     }
 
-    // Closed with Escape (or anything but a click) while focus was in it:
-    // the menu is about to go, so focus goes back to its toggle, not <body>
+    // Closed with Escape (or anything but a click) while focus was in it, or
+    // with Escape while focus was nowhere in particular: the menu is about to
+    // go, so focus goes back to its toggle, not <body> or the modal it's in
+    const active = document.activeElement
+    const focusLost =
+      !active || active === document.body || active instanceof HTMLDialogElement
     if (
       e?.type != 'click' &&
-      this.content?.contains(document.activeElement) &&
+      this.isOpen &&
+      (this.content?.contains(active) || (e?.type == 'escape' && focusLost)) &&
       this.hasToggleTarget
     )
       this.toggleTarget.focus({ preventScroll: true })
@@ -153,6 +164,7 @@ export default class extends Controller {
 
     computePosition(this.toggleTarget, content, {
       placement: this.placementValue,
+      strategy: this.strategy,
       middleware: [
         offset(this.placementValue.includes('top') ? 0 : 10),
         flip({ padding: 4 }),

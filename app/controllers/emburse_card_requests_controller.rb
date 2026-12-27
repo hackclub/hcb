@@ -1,11 +1,14 @@
 # frozen_string_literal: true
 
 class EmburseCardRequestsController < ApplicationController
+  include Admin::SidebarShell
+
+  admin_sidebar_shell only: :index
   before_action :set_emburse_card_request, only: [:show]
   skip_before_action :signed_in_user
 
   def export
-    authorize EmburseCardRequest
+    authorize! EmburseCardRequest
 
     emburse_card_requests = EmburseCardRequest.under_review
 
@@ -35,12 +38,12 @@ class EmburseCardRequestsController < ApplicationController
   # GET /emburse_card_requests
   def index
     @emburse_card_requests = EmburseCardRequest.all.order(created_at: :desc).page params[:page]
-    authorize @emburse_card_requests
+    authorize! @emburse_card_requests
   end
 
   # GET /emburse_card_requests/1
   def show
-    authorize @emburse_card_request
+    authorize! @emburse_card_request
 
     @commentable = @emburse_card_request
     @comments = @commentable.comments

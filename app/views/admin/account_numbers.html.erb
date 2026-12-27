@@ -43,8 +43,8 @@
             <em>(deleted)</em>
           <% end %>
         </td>
-        <td><%= an.account_number %></td>
-        <td><%= an.routing_number %></td>
+        <td class="ph-no-capture"><%= an.account_number %></td>
+        <td class="ph-no-capture"><%= an.routing_number %></td>
         <td class="text-right"><%= an.deposit_only ? "✅" : "🚫" %></td>
       </tr>
     <% end %>

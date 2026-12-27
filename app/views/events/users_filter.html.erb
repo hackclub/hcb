@@ -1,0 +1,12 @@
+<%= turbo_frame_tag :users_filter do %>
+  <% @users.each do |user| %>
+    <div class="flex items-center">
+      <%= link_to(event_ledger_path(@event, request.query_parameters.except("card_grants").merge(user: user.friendly_id, page: 1)), class: "flex-auto flex items-center menu__action ph-mask #{"menu__action--active" if @user&.friendly_id == user.friendly_id}", data: { turbo_prefetch: "false" }) do %>
+        <div class="avatar-grow line-height-0 mr1">
+          <%= avatar_for user, size: 18 %>
+        </div>
+        <%= user.name %>
+      <% end %>
+    </div>
+  <% end %>
+<% end %>

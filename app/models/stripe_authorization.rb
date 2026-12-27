@@ -20,6 +20,7 @@
 # Indexes
 #
 #  index_stripe_authorizations_on_stripe_card_id  (stripe_card_id)
+#  index_stripe_authorizations_on_updated_at      (updated_at)
 #
 # Foreign Keys
 #

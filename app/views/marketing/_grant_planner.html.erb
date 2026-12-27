@@ -1,0 +1,36 @@
+<%# locals: () %>
+<% grants = [
+     ["code", "Open source", 50_000],
+     ["idea", "AI research", 25_000],
+     ["bolt", "Robotics teams", 15_000],
+     ["people-2", "Mutual aid", 10_000]
+   ] %>
+<% total = grants.sum(&:last) %>
+<div class="ais-paper" data-controller="grant-planner">
+  <div class="ais-packet grant-planner">
+    <h2>Grant planner</h2>
+    <p>Example grants in US dollars</p>
+    <div class="grant-planner__rows">
+      <% grants.each do |icon, name, amount| %>
+        <label>
+          <%= inline_icon icon, size: 24 %>
+          <span class="grant-planner__category">
+            <%= name %>
+            <span class="grant-planner__share" data-grant-planner-target="share" aria-hidden="true" style="--share: <%= amount * 100 / total %>%"></span>
+          </span>
+          <span class="grant-planner__amount">
+            <input size="7" inputmode="decimal" value="<%= number_to_currency(amount, precision: 0) %>" readonly
+                   data-grant-planner-target="amount" aria-describedby="planner-error"
+                   data-action="input->grant-planner#calculate blur->grant-planner#format">
+            <%= inline_icon "pen", size: 14 %>
+          </span>
+        </label>
+      <% end %>
+    </div>
+    <p id="planner-error" role="alert" data-grant-planner-target="error" hidden>Enter amounts up to 12 digits, like $5,000 or 2.5k.</p>
+    <div class="grant-planner__total">
+      Total grants
+      <output data-grant-planner-target="total"><%= number_to_currency(total, precision: 0) %></output>
+    </div>
+  </div>
+</div>

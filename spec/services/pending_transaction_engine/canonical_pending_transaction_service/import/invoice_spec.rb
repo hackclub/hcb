@@ -18,7 +18,7 @@ describe PendingTransactionEngine::CanonicalPendingTransactionService::Import::I
   end
 
   context "when there are previously processed raw pending invoice transactions" do
-    let(:raw_pending_invoice_transaction) { create(:raw_pending_invoice_transaction) }
+    let_it_be(:raw_pending_invoice_transaction) { create(:raw_pending_invoice_transaction) }
 
     before do
       _processed_invoice_canonical_pending_transaction = create(:canonical_pending_transaction, raw_pending_invoice_transaction:)

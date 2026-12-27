@@ -2,7 +2,8 @@
 
 module BreakdownEngine
   class Merchants
-    include StripeAuthorizationsHelper
+    NETWORK_ID = "TRIM(UPPER(card_charges.merchant_network_id))"
+    TOTAL = "SUM(ledger_items.amount_cents)"
 
     def initialize(event, start_date: nil, end_date: Time.now)
       @event = event
@@ -10,35 +11,31 @@ module BreakdownEngine
       @end_date = end_date
     end
 
+    # The merchants with the most net card spending. Each row also carries one
+    # of the merchant's charges, whose Stripe merchant name stands in for
+    # merchants YellowPages doesn't know.
     def run
-      merchants = RawStripeTransaction.select(
-        "TRIM(UPPER(raw_stripe_transactions.stripe_transaction->'merchant_data'->>'network_id')) AS merchant",
-        "string_agg(TRIM(UPPER(raw_stripe_transactions.stripe_transaction->'merchant_data'->>'name')), ',') AS names",
-        "SUM(raw_stripe_transactions.amount_cents) * -1 AS amount_cents"
-      )
-                                      .joins("LEFT JOIN canonical_transactions ct ON raw_stripe_transactions.id = ct.transaction_source_id AND ct.transaction_source_type = 'RawStripeTransaction'")
-                                      .joins("LEFT JOIN canonical_event_mappings event_mapping ON ct.id = event_mapping.canonical_transaction_id")
-                                      .where({
-                                        event_mapping: {
-                                          event_id: @event.id
-                                        },
-                                        raw_stripe_transactions: @start_date.present? || @end_date.present? ? { created_at: @start_date..@end_date } : nil
-                                      }.compact)
-                                      .group("merchant")
-                                      .order(Arel.sql("SUM(raw_stripe_transactions.amount_cents) * -1 DESC"))
-                                      .limit(15)
-                                      .each_with_object([]) do |merchant, array|
-        name = YellowPages::Merchant.lookup(network_id: merchant[:merchant]).name || merchant[:names].split(",").first.strip
-        array << {
+      rows = BreakdownEngine.card_charge_items(@event, start_date: @start_date, end_date: @end_date)
+                            .where.not(card_charges: { merchant_network_id: nil })
+                            .group(Arel.sql(NETWORK_ID))
+                            .having("#{TOTAL} < 0")
+                            .order(Arel.sql("#{TOTAL} ASC"))
+                            .limit(5)
+                            .pluck(Arel.sql(NETWORK_ID), Arel.sql(TOTAL), Arel.sql("MAX(card_charges.id)"))
+
+      names = rows.to_h { |network_id, _, _| [network_id, YellowPages::Merchant.lookup(network_id:).name] }
+
+      unknown_charge_ids = rows.filter_map { |network_id, _, charge_id| charge_id if names[network_id].blank? }
+      charges = CardCharge.includes(:raw_stripe_transactions, :raw_pending_stripe_transaction).where(id: unknown_charge_ids).index_by(&:id)
+
+      rows.map do |network_id, amount_cents, charge_id|
+        name = names[network_id].presence || charges[charge_id]&.merchant_data&.dig("name")&.strip.presence || network_id
+        {
           truncated: name.truncate(15)&.titleize,
           name: name.titleize,
-          value: merchant[:amount_cents].to_f / 100
+          value: -amount_cents.to_f / 100
         }
       end
-
-      # Sort by value in descending order and limit to top 7 merchants
-      merchants.sort_by! { |merchant| -merchant[:value] }
-      merchants.first(5)
     end
 
   end

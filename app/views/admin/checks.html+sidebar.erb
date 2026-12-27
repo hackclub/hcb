@@ -1,0 +1,55 @@
+<% title "Checks" %>
+
+<%= form_with local: true, class: "card filter-form", url: checks_admin_index_path, method: :get do |form| %>
+  <div class="filter-form__search">
+    <%= render "events/filters/search", form:, klass: nil %>
+  </div>
+  <div class="filter-form__filters">
+    <%= render "admin/filters/event", event: @event %>
+    <%= render "admin/filters/date_range", start_date: @start_date, end_date: @end_date %>
+  </div>
+  <div class="filter-form__filters filter-form__chips">
+    <%= render "admin/filters/toggle", form:, name: :in_transit, label: "In transit", checked: @in_transit %>
+    <%= render "admin/filters/actions", form: %>
+  </div>
+<% end %>
+
+<div class="table-container">
+<div class="table-scroll">
+<table class="table--sticky-actions">
+  <thead>
+    <tr>
+      <th class="w-24">ID</th>
+      <th class="w-32">Date</th>
+      <th>Event</th>
+      <th>Recipient</th>
+      <th>Check Number</th>
+      <th class="w-32 text-right">Amount</th>
+      <th>Status</th>
+      <th class="w-24">Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @checks.each do |check| %>
+      <tr class="<%= "shade-yellow" if check.in_transit? %> <%= "shade-cyan" if check.in_transit_and_processed? %>">
+        <td class="muted"><%= check.id %></td>
+        <td><%= check.created_at.strftime("%Y-%m-%d") %></td>
+        <td><%= check.event.name %></td>
+        <td><%= check.recipient_name %></td>
+        <td><%= check.check_number || "-----" %></td>
+        <td class="text-right"><%= render_money_amount(check.amount) %></td>
+        <td>
+          <%= admin_status_badge(check.aasm_state, check.state) %>
+          <%= admin_overdue_badge if check.pending_expired? %>
+        </td>
+        <td>
+          <%= admin_view_icon check_path(check), data: admin_popover_data_for(check, hcb_codes: @hcb_codes) %>
+        </td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+</div>
+
+<%= render "admin/table_footer", collection: @checks, entry_name: "check" %>
+</div>

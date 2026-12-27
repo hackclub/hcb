@@ -1,0 +1,14 @@
+<%# Admin tools that aren't in the sidebar. %>
+<% sections = admin_extra_tool_sections.reject { |section| section[:sidebar] } %>
+<% if sections.any? %>
+  <section>
+    <% sections.each do |section| %>
+      <h2 class="mt-0 mb-2"><%= section[:title] %></h2>
+      <ul class="grid text-left w-100 my-0">
+        <% section[:cards].each do |card| %>
+          <%= admin_tool_card(card) %>
+        <% end %>
+      </ul>
+    <% end %>
+  </section>
+<% end %>

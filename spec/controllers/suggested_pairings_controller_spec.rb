@@ -6,9 +6,9 @@ RSpec.describe SuggestedPairingsController do
   include SessionSupport
   render_views
 
-  let(:user) { create(:user) }
-  let(:event) { create(:event) }
-  let(:stripe_card) { create(:stripe_card, :with_stripe_id, stripe_cardholder: create(:stripe_cardholder, user:), event:) }
+  let_it_be(:user) { create(:user) }
+  let_it_be(:event) { create(:event) }
+  let_it_be(:stripe_card) { create(:stripe_card, :with_stripe_id, stripe_cardholder: create(:stripe_cardholder, user:), event:) }
 
   # A receipt in the user's bin paired with a pending card charge on their card.
   def create_pairing
@@ -53,6 +53,23 @@ RSpec.describe SuggestedPairingsController do
       post(:accept, params: { id: pairing.id, memo: "true" })
 
       expect(pairing.ledger_item.reload.memo).to eq("🍩 Donuts from Dunkin")
+    end
+
+    it "refreshes stale suggestions without attaching another receipt or applying the memo" do
+      create_session(user, verified: true)
+      pairing = create_pairing
+      pairing.receipt.update!(suggested_memo: "🍩 Donuts from Dunkin")
+      create_bin_receipt(user:).update!(receiptable: pairing.ledger_item)
+      pairing.ledger_item.reload.map!
+
+      expect { post(:accept, params: { id: pairing.id, memo: "true" }, format: :turbo_stream) }
+        .not_to change(match_events, :count)
+
+      expect(response).to be_successful
+      expect(response.body).to include('target="suggested_pairings"')
+      expect(pairing.reload).to be_unreviewed
+      expect(pairing.receipt.reload.receiptable).to be_nil
+      expect(pairing.ledger_item.reload.memo).not_to eq("🍩 Donuts from Dunkin")
     end
   end
 

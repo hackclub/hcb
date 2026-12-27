@@ -22,15 +22,20 @@ module CanonicalPendingTransactionService
         sync_transaction_category!
       end
 
-      if @canonical_transaction.amount_cents < 0 && @canonical_pending_transaction.raw_pending_stripe_transaction && (@canonical_pending_transaction.amount_cents != @canonical_transaction.amount_cents)
-        CanonicalPendingTransactionMailer.with(
-          canonical_pending_transaction_id: @canonical_pending_transaction.id,
-          canonical_transaction_id: @canonical_transaction.id,
-        ).notify_settled.deliver_later
+      # Card charges settle inside the canonical transaction's insert (see
+      # CanonicalTransaction), so wait for it to commit before a job can look
+      # the transaction up.
+      ActiveRecord.after_all_transactions_commit do
+        if @canonical_transaction.amount_cents < 0 && @canonical_pending_transaction.raw_pending_stripe_transaction && (@canonical_pending_transaction.amount_cents != @canonical_transaction.amount_cents)
+          CanonicalPendingTransactionMailer.with(
+            canonical_pending_transaction_id: @canonical_pending_transaction.id,
+            canonical_transaction_id: @canonical_transaction.id,
+          ).notify_settled.deliver_later
 
-        spending_control = @canonical_transaction.stripe_card.active_spending_control
-        if spending_control.present?
-          SpendingControlService.check_low_balance(spending_control, @canonical_transaction.local_hcb_code)
+          spending_control = @canonical_transaction.stripe_card.active_spending_control
+          if spending_control.present?
+            SpendingControlService.check_low_balance(spending_control, @canonical_transaction.local_hcb_code)
+          end
         end
       end
     end

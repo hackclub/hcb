@@ -1,27 +1,23 @@
 <% title "Tell us about your project" %>
 
-<% content_for :progress, 25 %>
+<% content_for :application_step, "Your project" %>
 
 <% content_for :info_pane do %>
-  <div class="flex flex-col">
-    <h2 class="text-4xl">
-      Tell us about your project
-    </h2>
+  <div class="app-begin__pitch">
+    <h1 class="m-0 p-0 border-0 text-balance">Tell us about your project.</h1>
 
-    <p class="mt-0 text-lg muted">Help our team understand your mission</p>
+    <p class="mt-3 mb-0 text-slate dark:text-smoke">What are you working on, who will it help, and how will you make it happen?</p>
   </div>
 <% end %>
 
-<div class=" mb-6">
-<%= form_with model: @application, url: application_path(@application), method: :patch, id: "edit_application_#{@application.id}", class: "mt-7", data: { action: "input->application-autosave#save", "application-autosave-target": "form" } do |form| %>
+<div class="mb-6">
+<%= form_with model: @application, url: application_path(@application), method: :patch, id: "edit_application_#{@application.id}", data: { action: "input->application-autosave#save", "application-autosave-target": "form" } do |form| %>
   <%= render "event/applications/project_info_card", form:, application: @application %>
 
 <% end %>
 
 <%= turbo_frame_tag :affiliations_settings do %>
-  <h3 class="mb2">Affiliations</h3>
-
-  <div class="card mb3">
+  <div class="card apply-draft__affiliations mb3">
     <% affiliation = Event::Affiliation.new(affiliable: @application) %>
     <%# Warns before leaving with a picked but unsaved affiliation, and starts over once one is saved. %>
     <%= render "events/settings/affiliation_form", affiliation:, url: affiliations_path(affiliable_type: @application.class.name, affiliable_id: @application.id),
@@ -36,9 +32,9 @@
   <div class="flex flex-row-reverse justify-between items-center w-full">
     <button id="submit_application" class="btn bg-blue" formaction="<%= application_path(@application, return_to: personal_info_application_path(@application)) %>" form="edit_application_<%= @application.id %>">Continue →</button>
 
-    <div class="flex gap-4">
-      <button class="btn bg-muted" formnovalidate formaction="<%= application_path(@application, return_to: application_path(@application)) %>" form="edit_application_<%= @application.id %>" tabindex="1">← Back</button>
-      <%= mobile_button_to archive_application_path(@application), text: "Archive application", icon: "delete", class: "btn btn--destroy", data: { turbo_confirm: "Are you sure you want to archive this application and remove it from your dashboard?" } %>
+    <div class="flex gap-2 sm:gap-4">
+      <button class="btn bg-muted" formnovalidate formaction="<%= application_path(@application, return_to: application_path(@application)) %>" form="edit_application_<%= @application.id %>">← Back</button>
+      <%= mobile_button_to archive_application_path(@application), text: "Archive application", icon: "delete", class: "btn btn--destroy", aria: { label: "Archive application" }, data: { turbo_confirm: "Are you sure you want to archive this application and remove it from your dashboard?" } %>
     </div>
   </div>
 <% end %>

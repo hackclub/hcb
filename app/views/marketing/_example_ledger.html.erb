@@ -1,0 +1,425 @@
+<%# locals: () %>
+<%# Read-only example using fictional transactions. Keep the layout in sync with ledgers/ledger. %>
+<% ledger = marketing_example_ledger %>
+<% fmt = ->(cents, signed: false) do
+     sign = cents.negative? ? "-" : (signed && cents.positive? ? "+" : "")
+     "#{sign}$#{ActiveSupport::NumberHelper.number_to_delimited(format("%.2f", cents.abs / 100.0))}"
+   end %>
+<% export_rows = ledger[:rows].map do |row|
+     {
+       date: row[:iso_date],
+       type: row[:humanized_type],
+       memo: row[:description],
+       amount_usd: format("%.2f", row[:cents] / 100.0),
+       author: row[:author]&.dig(:name),
+       tags: row[:tags]
+     }
+   end %>
+
+<figure id="ledger" class="ais-ledger"
+        aria-label="Example HCB ledger for <%= ledger[:org_name] %>"
+        data-controller="ais-ledger"
+        data-ais-ledger-export-value="<%= export_rows.to_json %>">
+  <div class="ais-ledger__shell">
+    <div class="ais-ledger__topbar">
+      <div class="ais-ledger__brand">
+        <span class="ais-ledger__logo" aria-hidden="true">
+          <%= inline_icon "bank-icon", size: 18 %>
+        </span>
+        <span class="ais-ledger__slash" aria-hidden="true">/</span>
+        <span class="ais-ledger__org"><%= ledger[:org_name] %></span>
+      </div>
+      <span class="badge bg-muted m-0 ais-ledger__mode-badge">Read-only access</span>
+    </div>
+
+    <div class="ais-ledger__body">
+      <div class="ais-ledger__heading">Transactions</div>
+
+      <div class="statset mb-2 ais-ledger__statset">
+        <div class="stat stat--plain">
+          <span class="stat__label">Account balance</span>
+          <span class="stat__value"><%= fmt.call(ledger[:balance_cents]) %></span>
+        </div>
+        <div class="stat stat--small stat--plain">
+          <span class="stat__label">Total revenue</span>
+          <span class="stat__value"><%= fmt.call(ledger[:revenue_cents]) %></span>
+        </div>
+        <div class="stat stat--small stat--plain">
+          <span class="stat__label">Total expenses</span>
+          <span class="stat__value"><%= fmt.call(ledger[:expense_cents]) %></span>
+        </div>
+      </div>
+
+      <div class="ais-ledger__toolbar">
+        <form class="input input-group max-w-none h-[36px] ais-ledger__search" role="search" data-action="submit->ais-ledger#submitSearch">
+          <%= inline_icon "search", size: 20, "aria-hidden": true %>
+          <input type="text"
+                 placeholder="Type / to search..."
+                 aria-label="Search example transactions"
+                 autocomplete="off"
+                 enterkeyhint="search"
+                 class="bg-transparent"
+                 data-ais-ledger-target="search"
+                 data-action="input->ais-ledger#updateSearchButtons keydown.esc->ais-ledger#clearSearch">
+          <button type="button"
+                  class="pop muted w-7 h-7"
+                  aria-label="Clear search"
+                  hidden
+                  data-ais-ledger-target="searchClear"
+                  data-action="click->ais-ledger#clearSearch">
+            <%= inline_icon "view-close", size: 24 %>
+          </button>
+          <button type="submit"
+                  class="pop muted w-7 h-7 -mr-1"
+                  aria-label="Search"
+                  hidden
+                  data-ais-ledger-target="searchSubmit">
+            <%= inline_icon "enter", size: 24 %>
+          </button>
+        </form>
+
+        <div class="ais-ledger__menu-wrap">
+          <button type="button"
+                  class="tooltipped tooltipped--s pop ais-ledger__tool-btn"
+                  aria-label="Add filter"
+                  aria-haspopup="menu"
+                  aria-expanded="false"
+                  data-ais-ledger-target="filterToggle"
+                  data-action="click->ais-ledger#toggleFilterMenu">
+            <%= inline_icon "filter", size: 24 %>
+          </button>
+          <div class="ais-ledger__menu ais-ledger__menu--filter"
+               role="menu"
+               hidden
+               data-ais-ledger-target="filterMenu">
+            <div class="ais-ledger__menu-section">
+              <div class="ais-ledger__menu-label">Type</div>
+              <% ledger[:types].each do |t| %>
+                <button type="button"
+                        class="menu__action"
+                        role="menuitemradio"
+                        aria-checked="false"
+                        data-ais-ledger-target="filterOption"
+                        data-filter-kind="type"
+                        data-filter-value="<%= t[:key] %>"
+                        data-filter-label="<%= t[:label] %>"
+                        data-action="click->ais-ledger#selectFilter">
+                  <%= t[:label] %>
+                </button>
+              <% end %>
+            </div>
+            <div class="ais-ledger__menu-section">
+              <div class="ais-ledger__menu-label">Tag</div>
+              <% ledger[:tags].each do |tag| %>
+                <button type="button"
+                        class="menu__action"
+                        role="menuitemradio"
+                        aria-checked="false"
+                        data-ais-ledger-target="filterOption"
+                        data-filter-kind="tag"
+                        data-filter-value="<%= tag %>"
+                        data-filter-label="<%= tag %>"
+                        data-action="click->ais-ledger#selectFilter">
+                  <%= tag %>
+                </button>
+              <% end %>
+            </div>
+          </div>
+        </div>
+
+        <div class="ais-ledger__menu-wrap">
+          <button type="button"
+                  class="tooltipped tooltipped--s pop ais-ledger__tool-btn"
+                  aria-label="Export transactions"
+                  aria-haspopup="menu"
+                  aria-expanded="false"
+                  data-ais-ledger-target="exportToggle"
+                  data-action="click->ais-ledger#toggleExportMenu">
+            <%= inline_icon "download", size: 24 %>
+          </button>
+          <div class="ais-ledger__menu ais-ledger__menu--export"
+               role="menu"
+               hidden
+               data-ais-ledger-target="exportMenu">
+            <button type="button" class="menu__action" role="menuitem" data-action="click->ais-ledger#exportCsv">
+              All transactions (CSV)
+            </button>
+            <button type="button" class="menu__action" role="menuitem" data-action="click->ais-ledger#exportJson">
+              All transactions (JSON)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="ais-ledger__chips" hidden data-ais-ledger-target="chipBar">
+        <span class="badge badge-large bg-muted m-0">
+          <span data-ais-ledger-target="chipLabel"></span>
+          <button type="button"
+                  class="ais-ledger__chip-clear"
+                  aria-label="Remove filter"
+                  data-action="click->ais-ledger#clearFilter">
+            <%= inline_icon "view-close", size: 18 %>
+          </button>
+        </span>
+      </div>
+
+      <div class="table-container ais-ledger__table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th><span class="sr-only">Type</span></th>
+              <th scope="col" class="ais-ledger__date ais-ledger__desktop">Date</th>
+              <th scope="col">Memo</th>
+              <th scope="col" class="text-right">Amount</th>
+              <th class="ais-ledger__desktop"><span class="sr-only">Author</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <% ledger[:rows].each do |row| %>
+              <tr class="transaction transaction--<%= row[:sign] %> ais-ledger__row"
+                  data-ais-ledger-target="row"
+                  data-id="<%= row[:id] %>"
+                  data-title="<%= row[:popover_title] %>"
+                  data-type="<%= row[:type_key] %>"
+                  data-tags="<%= row[:tags].join(",") %>"
+                  data-search="<%= [row[:description], row[:date], row[:humanized_type], row[:author]&.dig(:name), row[:tags].join(" ")].compact.join(" ").downcase %>"
+                  data-action="click->ais-ledger#openRow">
+                <td class="transaction__icon">
+                  <div class="tooltipped tooltipped--e" aria-label="<%= row[:humanized_type] %>">
+                    <%= inline_icon row[:icon], size: 24 %>
+                  </div>
+                </td>
+                <td class="ais-ledger__desktop">
+                  <time datetime="<%= row[:iso_date] %>"><%= row[:date] %></time>
+                </td>
+                <td class="transaction__memo transaction__memo--fluid">
+                  <div class="ais-ledger__memo">
+                    <button type="button"
+                            class="ais-ledger__memo-btn"
+                            data-modal="ais_ledger_popover"
+                            data-ais-ledger-id="<%= row[:id] %>"
+                            data-ais-ledger-title="<%= row[:popover_title] %>">
+                      <%= row[:description] %>
+                    </button>
+                    <div class="ais-ledger__mobile-sub">
+                      <% if row[:author] %>
+                        <div class="ais-ledger__avatar" style="background-color: <%= row[:author][:color] %>" title="<%= row[:author][:name] %>"><%= row[:author][:initials] %></div>
+                      <% end %>
+                      <time datetime="<%= row[:iso_date] %>"><%= row[:date].split(",").first %></time>
+                    </div>
+                    <%= list_badge_for row[:comments].size, "comment", "post", optional: true %>
+                    <%= list_badge_for row[:receipts].size, "receipt", "payment-docs", optional: true %>
+                  </div>
+                </td>
+                <td class="nowrap">
+                  <span class="flex items-center justify-end"><%= fmt.call(row[:cents]) %></span>
+                </td>
+                <td class="ais-ledger__desktop pr-4">
+                  <% if row[:author] %>
+                    <div class="flex items-center justify-center tooltipped tooltipped--w" aria-label="<%= row[:author][:name] %>">
+                      <span class="ais-ledger__avatar" style="background-color: <%= row[:author][:color] %>" aria-hidden="true">
+                        <%= row[:author][:initials] %>
+                      </span>
+                    </div>
+                  <% end %>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="ais-ledger__empty" hidden data-ais-ledger-target="empty">
+        <p class="center mt0 mb0 pt4 pb4 muted font-medium h3 w-full rounded-lg border border-gray-200">
+          No matching transactions.
+          <button type="button" class="ais-ledger__empty-reset" data-action="click->ais-ledger#resetAll">Clear filters</button>
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <%# Pre-rendered transaction popover templates (exact HCB ledger/items/show structure). %>
+  <% ledger[:rows].each do |row| %>
+    <template data-ais-ledger-template="<%= row[:id] %>">
+      <article class="ledger-item">
+        <h2 class="h2 mt0 border-none flex items-center justify-between hcb-code--heading mb-0 py-3" style="gap: 1ch">
+          <span class="flex-auto">
+            <% if row[:type_key] == "card_charge" %>
+              <span class="regular muted">Purchase at </span><%= row[:merchant] %><span class="regular muted"> for </span><span class="regular"><%= fmt.call(row[:cents].abs) %></span>
+            <% elsif row[:type_key] == "ach_transfer" %>
+              <span class="regular muted">ACH transfer to </span><%= row[:recipient] %><span class="regular muted"> for </span><span class="regular"><%= fmt.call(row[:cents].abs) %></span>
+            <% elsif row[:type_key] == "wise_transfer" %>
+              <span class="regular muted">Wise transfer to </span><%= row[:recipient] %><span class="regular muted"> for </span><span class="regular"><%= row[:foreign_amount] %> <%= row[:foreign_currency] %></span>
+            <% else %>
+              <%= row[:description] %><span class="regular muted"> for </span><span class="regular"><%= fmt.call(row[:cents].abs) %></span>
+            <% end %>
+          </span>
+          <% if row[:status_badge] %>
+            <span class="badge h4 bg-<%= row[:status_badge][:tone] %> nowrap m-0">
+              <%= row[:status_badge][:label] %>
+            </span>
+          <% end %>
+        </h2>
+
+        <section class="ledger-item--details">
+          <% if row[:type_key] == "card_charge" %>
+            <div>
+              <strong>Card</strong>
+              <span class="mention">
+                <%= inline_icon "card", size: 22, class: "muted pr1" %>
+                <span><%= row[:card_last_four] %></span>
+              </span>
+            </div>
+            <div>
+              <strong>Spender</strong>
+              <span class="mention">
+                <span class="ais-ledger__avatar ais-ledger__avatar--sm" style="background-color: <%= row[:author][:color] %>" aria-hidden="true"><%= row[:author][:initials] %></span>
+                <span class="mention__name"><%= row[:author][:name] %></span>
+              </span>
+            </div>
+            <div>
+              <strong>Spent</strong>
+              <span><%= row[:date] %></span>
+            </div>
+            <div>
+              <strong>Settled after</strong>
+              <span><%= row[:settled_after] %></span>
+            </div>
+          <% else %>
+            <% row[:details].each do |detail| %>
+              <div>
+                <strong><%= detail[:label] %></strong>
+                <% if detail[:author] %>
+                  <span class="mention">
+                    <span class="ais-ledger__avatar ais-ledger__avatar--sm" style="background-color: <%= detail[:author][:color] %>" aria-hidden="true"><%= detail[:author][:initials] %></span>
+                    <span class="mention__name"><%= detail[:author][:name] %></span>
+                  </span>
+                <% else %>
+                  <span><%= detail[:value] %></span>
+                <% end %>
+              </div>
+            <% end %>
+          <% end %>
+        </section>
+
+        <% if row[:type_key] == "card_charge" || row[:info].present? || row[:tags].any? %>
+          <section class="ledger-item--info details--wide details--tall">
+            <% if row[:type_key] == "card_charge" %>
+              <p>
+                <strong>Merchant</strong>
+                <span><%= row[:merchant] %> (<%= row[:merchant_country] %>)</span>
+              </p>
+              <p>
+                <strong>Charge method</strong>
+                <span><%= row[:charge_method] %></span>
+              </p>
+            <% end %>
+            <% (row[:info] || []).each do |item| %>
+              <p>
+                <strong><%= item[:label] %></strong>
+                <span><%= item[:value] %></span>
+              </p>
+            <% end %>
+            <% if row[:tags].any? %>
+              <div>
+                <strong>Tags</strong>
+                <div class="flex items-center flex-wrap" style="gap: 0.25rem">
+                  <% row[:tags].each do |tag| %>
+                    <span class="badge tx-tag m0"><%= tag %></span>
+                  <% end %>
+                </div>
+              </div>
+            <% end %>
+          </section>
+        <% end %>
+
+        <% if row[:fee_banner] %>
+          <section class="card__banner secondary border-top">
+            <p class="my0 italic">HCB is charging <strong>7%</strong> of revenue.</p>
+          </section>
+        <% end %>
+      </article>
+
+      <% if row[:receipts].any? %>
+        <h3 class="section-title">Receipts</h3>
+        <div class="receipts-gallery">
+          <ul class="grid grid--medium-narrow text-left w-100 mt0 receipts_list">
+            <% row[:receipts].each do |receipt| %>
+              <li class="receipt flex flex-col relative mb1 card receipt--card">
+                <div class="receipt__preview ais-receipt-sheet" aria-hidden="true">
+                  <div class="ais-receipt-sheet__head">
+                    <span class="ais-receipt-sheet__vendor"><%= receipt[:vendor] %></span>
+                    <span class="ais-receipt-sheet__paid">PAID</span>
+                  </div>
+                  <div class="ais-receipt-sheet__inv"><%= receipt[:invoice_no] %> · <%= row[:date] %></div>
+                  <div class="ais-receipt-sheet__bill">Billed to The Hack Foundation (Meridian Eval Lab)</div>
+                  <div class="ais-receipt-sheet__line">
+                    <span><%= receipt[:line_item] %></span>
+                    <strong><%= receipt[:total] %></strong>
+                  </div>
+                  <div class="ais-receipt-sheet__total">
+                    <span>Total paid</span>
+                    <strong><%= receipt[:total] %></strong>
+                  </div>
+                </div>
+                <footer class="receipt__info">
+                  <div class="receipt__heading">
+                    <span class="receipt__name" title="<%= receipt[:filename] %>"><%= receipt[:filename] %></span>
+                    <span class="receipt__size"><%= receipt[:size] %></span>
+                  </div>
+                  <span class="receipt__meta">
+                    Added <%= receipt[:uploaded_date] %><% if row[:author] %> by <%= row[:author][:first_name] %><% end %>
+                  </span>
+                </footer>
+              </li>
+            <% end %>
+          </ul>
+        </div>
+      <% end %>
+
+      <h3 class="section-title">Comments</h3>
+      <section class="comments">
+        <% if row[:comments].any? %>
+          <% row[:comments].each do |comment| %>
+            <div class="mt2 mb2">
+              <div class="card border pb0 pt0 mb2 max-w-5xl">
+                <div class="border-bottom card__banner secondary flex items-center gap-2 flex-wrap">
+                  <span class="mention">
+                    <span class="ais-ledger__avatar ais-ledger__avatar--sm" style="background-color: <%= comment[:author][:color] %>" aria-hidden="true"><%= comment[:author][:initials] %></span>
+                    <span class="mention__name"><%= comment[:author][:name] %></span>
+                  </span>
+                  <span class="muted text-sm">commented on <%= comment[:when] %></span>
+                </div>
+                <div class="card__banner card__darker comment--container">
+                  <p><%= comment[:body] %></p>
+                </div>
+              </div>
+            </div>
+          <% end %>
+        <% else %>
+          <p class="center mt0 mb0 pt4 pb4 muted font-medium h3 w-full rounded-lg border border-gray-200 ais-ledger__no-comments">No comments yet</p>
+        <% end %>
+      </section>
+    </template>
+  <% end %>
+
+  <%# Slide-over transaction popover matching HCB's application/_shared_popover.html.erb. %>
+  <dialog id="ais_ledger_popover"
+          class="modal modal--scroll bg-snow modal--popover ais-ledger-popover"
+          aria-modal="true"
+          aria-labelledby="ais_ledger_popover_title"
+          closedby="closerequest"
+          data-ais-ledger-target="popover">
+    <header class="pb2">
+      <%= modal_close %>
+      <p class="modal__subtitle" data-ais-popover-subtitle><%= ledger[:org_name] %></p>
+      <h2 class="h1 mt0 mb0 pb0 border-none" id="ais_ledger_popover_title" data-ais-popover-title>Transaction</h2>
+    </header>
+    <div data-ais-popover-body></div>
+  </dialog>
+
+  <figcaption class="ais-ledger__caption">
+    <span>Open a transaction to see its details and any attached receipts.</span>
+    <a href="https://hcb.hackclub.com/hq/ledger" target="_blank" rel="noopener">View Hack Club HQ’s live ledger <%= inline_icon "external-arrow", size: 16 %></a>
+  </figcaption>
+</figure>

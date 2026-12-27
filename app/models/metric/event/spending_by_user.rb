@@ -28,11 +28,15 @@ class Metric
     class SpendingByUser < Metric
       include Subject
 
+      # Cents each person spent from this organization this year: card
+      # purchases, ACH transfers and checks, all as positive amounts. Transfers
+      # to other HCB organizations (disbursements) move money rather than spend
+      # it, so they're left out, as in Metric::User::TotalSpent.
       def calculate
         sql = ActiveRecord::Base.sanitize_sql([<<~SQL, { event_id: event.id }])
-          SELECT user_id, sum(dollars_spent) as spent
+          SELECT user_id, sum(cents_spent) as spent
           FROM (
-              SELECT raw_stripe_transactions.amount_cents * -1 AS dollars_spent, stripe_cardholders.user_id
+              SELECT raw_stripe_transactions.amount_cents * -1 AS cents_spent, stripe_cardholders.user_id
               FROM "raw_stripe_transactions"
               LEFT JOIN canonical_transactions ct ON raw_stripe_transactions.id = ct.transaction_source_id AND ct.transaction_source_type = 'RawStripeTransaction'
               LEFT JOIN canonical_event_mappings event_mapping ON ct.id = event_mapping.canonical_transaction_id
@@ -42,7 +46,7 @@ class Metric
 
               UNION ALL
 
-              SELECT ct.amount_cents / 100.0 * -1 AS dollars_spent, ach_transfers.creator_id as user_id
+              SELECT ct.amount_cents * -1 AS cents_spent, ach_transfers.creator_id as user_id
               FROM "ach_transfers"
               LEFT JOIN canonical_transactions ct ON CONCAT('HCB-300-', ach_transfers.id) = ct.hcb_code
               LEFT JOIN canonical_event_mappings event_mapping ON ct.id = event_mapping.canonical_transaction_id
@@ -51,16 +55,7 @@ class Metric
 
               UNION ALL
 
-              SELECT ct.amount_cents / 100.0 AS dollars_spent, disbursements.requested_by_id as user_id
-              FROM "disbursements"
-              LEFT JOIN canonical_transactions ct ON CONCAT('HCB-500-', disbursements.id) = ct.hcb_code
-              LEFT JOIN canonical_event_mappings event_mapping ON ct.id = event_mapping.canonical_transaction_id
-              WHERE EXTRACT(YEAR FROM disbursements.created_at) = #{Metric.year}
-              AND event_mapping.event_id = :event_id
-
-              UNION ALL
-
-              SELECT ct.amount_cents / 100.0 as dollars_spent, increase_checks.user_id
+              SELECT ct.amount_cents * -1 as cents_spent, increase_checks.user_id
               FROM "increase_checks"
               LEFT JOIN canonical_transactions ct ON CONCAT('HCB-401-', increase_checks.id) = ct.hcb_code
               LEFT JOIN canonical_event_mappings event_mapping ON ct.id = event_mapping.canonical_transaction_id

@@ -1,0 +1,46 @@
+<% title "Bank Accounts" %>
+
+<% content_for(:admin_actions) do %>
+  <%= link_to new_bank_account_path, class: "btn" do %>
+    <%= inline_icon "plus" %>
+    Link new bank account
+  <% end %>
+<% end %>
+
+<div class="table-container">
+<div class="table-scroll">
+<table class="table--sticky-actions">
+  <thead>
+    <tr>
+      <th>ID</th>
+      <th>Name</th>
+      <th class="text-right">Balance</th>
+      <th>Syncing On</th>
+      <th>Failed At</th>
+      <th class="text-right">Failure Count</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @bank_accounts.each do |ba| %>
+      <tr class="<%= ba.admin_status_color %>">
+        <td class="muted"><%= ba.id %></td>
+        <td><%= ba.name %></td>
+        <td class="text-right"><%= render_money ba.balance %></td>
+        <td><%= admin_boolean_badge(ba.should_sync_v2) %></td>
+        <td><%= ba.failed_at %></td>
+        <td class="text-right"><%= ba.failure_count %></td>
+        <td>
+          <%= button_to ba.should_sync_v2? ? "Disable" : "Enable", ba, method: :patch, class: "btn #{ba.should_sync_v2? ? "btn--destroy" : "btn-default"}", params: { bank_account: { should_sync_v2: !ba.should_sync_v2? } } %>
+          <%= link_to "Reauthenticate", bank_account_reauthenticate_path(ba) %>
+        </td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+</div>
+
+<%= render layout: "admin/table_footer", locals: { collection: nil } do %>
+  <%= pluralize(@count, "bank account") %>
+<% end %>
+</div>

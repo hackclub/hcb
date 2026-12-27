@@ -1,0 +1,33 @@
+<%= turbo_frame_tag :admin_details_disbursements do %>
+  <section class="admin-detail-section flex flex-col gap-2">
+    <h3 class="eyebrow m-0">Disbursements</h3>
+    <% if @disbursements.present? %>
+      <div class="table-container">
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th class="text-right">Amount</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% @disbursements.each do |disbursement| %>
+                <tr>
+                  <td><%= link_to disbursement.name, hcb_code_path(disbursement.outgoing_hcb_code), data: { turbo_frame: "_top" } %></td>
+                  <td class="text-right"><%= render_money disbursement.amount %></td>
+                  <td><%= admin_status_badge(disbursement.state_text) %></td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+
+        <%= render "admin/table_footer", collection: @disbursements, entry_name: "disbursements" %>
+      </div>
+    <% else %>
+      <p class="admin-detail-empty">No disbursements</p>
+    <% end %>
+  </section>
+<% end %>

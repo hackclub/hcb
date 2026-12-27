@@ -1,0 +1,7 @@
+<%# locals: (cards:) %>
+<%# As many columns as fit tiles wide enough for their names, rather than a fixed count that squeezes them. %>
+<div class="admin-pinned-grid grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-2 p-4 pt-1">
+  <% cards.each do |card| %>
+    <%= render "admin/index/pinned_tile", card: %>
+  <% end %>
+</div>

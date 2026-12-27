@@ -1,0 +1,64 @@
+<% title "Unknown Merchants" %>
+
+<% content_for(:admin_actions) do %>
+  <%= link_to "https://github.com/hackclub/yellow_pages", class: "btn bg-muted", target: "_blank", rel: "noopener" do %>
+    <%= inline_icon "external" %>
+    YellowPages
+  <% end %>
+<% end %>
+
+<p class="muted m0">Popular merchants on HCB (30+ transactions) that aren't in the YellowPages database yet.</p>
+
+<div class="table-container">
+<div class="table-scroll">
+<table>
+  <thead>
+    <tr>
+        <th>Merchant ID</th>
+        <th>Memos</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @merchants.each do |merchant| %>
+      <tr>
+        <td>
+          <%= merchant[:network_id] %>
+          <span class="h6 muted"><%= merchant[:total_transactions] %></span>
+        </td>
+        <td class="wrap">
+          <ul>
+             <% merchant[:memos].reverse.first(10).each do |memo| %>
+              <li>
+                <% if memo[:authorization].present? %>
+                  <%= link_to memo[:memo], hcb_code_path("HCB-600-#{memo[:authorization]}") %>
+                <% else %>
+                  <%= memo[:memo] %>
+                <% end %>
+
+                <% if memo[:url].present? %>
+                  <%= link_to memo[:url], target: "_blank" do %>
+                    <%= inline_icon "external", size: 12, class: "scale-150" %>
+                  <% end %>
+                <% end %>
+
+                <%= "(#{memo[:occurrences]})" if memo[:occurrences] > 1 %>
+              </li>
+            <% end %>
+          </ul>
+
+          <% if merchant[:memos].count > 10 %>
+            <p class="indent-4">
+              + <%= merchant[:memos].count - 10 %> more...
+            </p>
+          <% end %>
+        </td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+</div>
+
+<%= render layout: "admin/table_footer", locals: { collection: nil } do %>
+  <%= pluralize(@merchants.size, "merchant") %>
+<% end %>
+</div>

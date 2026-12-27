@@ -26,7 +26,7 @@
     <div class="w-max flex-shrink-0">
       <h3 class="heading my-0"><%= current_user(allow_unverified: true).full_name %></h3>
       <% if affiliation.role.present? %>
-        <p class="my-0"><%= affiliation.role.titleize %></p>
+        <p class="my-0"><%= affiliation.role.humanize %></p>
       <% end %>
       <p class="my-0 muted">
         <%= affiliation.league&.upcase %> #<%= affiliation.team_number %>

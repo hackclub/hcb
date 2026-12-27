@@ -1,0 +1,29 @@
+<%# locals: (recipients:) %>
+<div class="funder-projects">
+  <% recipients.each do |org| %>
+    <details class="ais-faq" id="<%= org[:key] %>">
+      <summary>
+        <%= image_tag org[:logo], alt: "", width: 32, height: 32, loading: "lazy", decoding: "async" %>
+        <span><%= org[:name] %><small><%= org[:sub] %></small></span>
+      </summary>
+      <p><%= org[:what] %> <% if org[:stat] %><strong><%= org[:stat] %></strong> <%= org[:stat_label] %>.<% end %></p>
+      <% if org[:facts] %>
+        <ul>
+          <% org[:facts].each do |fact| %>
+            <li><%= sanitize fact, tags: %w[em] %></li>
+          <% end %>
+        </ul>
+      <% end %>
+      <% if org[:quote] %>
+        <blockquote>
+          “<%= org[:quote] %>”
+          <footer><%= org[:author] %>, <%= org[:author_role] %></footer>
+        </blockquote>
+      <% end %>
+      <% if org[:funded_by] %>
+        <p>Funded by <%= org[:funded_by].to_sentence %>.</p>
+      <% end %>
+      <p><a href="<%= org[:url] %>">Visit <%= org[:name] %> <%= inline_icon "external-arrow", size: 16 %></a></p>
+    </details>
+  <% end %>
+</div>

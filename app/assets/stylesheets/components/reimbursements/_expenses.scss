@@ -12,17 +12,6 @@
     border-width: 0.5px;
     color: $black;
   }
-
-  .receipts {
-    display: grid;
-    gap: 16px;
-    max-width: 420px;
-    overflow-x: auto;
-
-    .add {
-      margin-top: 0px !important;
-    }
-  }
 }
 
 [data-expense-form-enabled-value='true'] .edit-or-save {

@@ -4,29 +4,33 @@
 #
 # Table name: ledgers
 #
-#  id            :bigint           not null, primary key
-#  primary       :boolean          not null
-#  created_at    :datetime         not null
-#  updated_at    :datetime         not null
-#  card_grant_id :bigint
-#  event_id      :bigint
+#  id              :bigint           not null, primary key
+#  primary         :boolean          not null
+#  created_at      :datetime         not null
+#  updated_at      :datetime         not null
+#  card_grant_id   :bigint
+#  event_id        :bigint
+#  legal_entity_id :bigint
 #
 # Indexes
 #
-#  index_ledgers_on_card_grant_id   (card_grant_id)
-#  index_ledgers_on_event_id        (event_id)
-#  index_ledgers_on_id_and_primary  (id,primary) UNIQUE
-#  index_ledgers_unique_card_grant  (card_grant_id) UNIQUE WHERE (card_grant_id IS NOT NULL)
-#  index_ledgers_unique_event       (event_id) UNIQUE WHERE (event_id IS NOT NULL)
+#  index_ledgers_on_card_grant_id     (card_grant_id)
+#  index_ledgers_on_event_id          (event_id)
+#  index_ledgers_on_id_and_primary    (id,primary) UNIQUE
+#  index_ledgers_on_legal_entity_id   (legal_entity_id)
+#  index_ledgers_unique_card_grant    (card_grant_id) UNIQUE WHERE (card_grant_id IS NOT NULL)
+#  index_ledgers_unique_event         (event_id) UNIQUE WHERE (event_id IS NOT NULL)
+#  index_ledgers_unique_legal_entity  (legal_entity_id) UNIQUE WHERE (legal_entity_id IS NOT NULL)
 #
 # Foreign Keys
 #
 #  fk_rails_...  (card_grant_id => card_grants.id)
 #  fk_rails_...  (event_id => events.id)
+#  fk_rails_...  (legal_entity_id => legal_entities.id)
 #
 # Check Constraints
 #
-#  ledgers_owner_rules  ("primary" IS TRUE AND (event_id IS NOT NULL AND card_grant_id IS NULL OR event_id IS NULL AND card_grant_id IS NOT NULL) OR "primary" IS FALSE AND event_id IS NULL AND card_grant_id IS NULL)
+#  ledgers_owner_rules_v2  ("primary" IS TRUE AND num_nonnulls(event_id, card_grant_id, legal_entity_id) = 1 OR "primary" IS FALSE AND num_nonnulls(event_id, card_grant_id, legal_entity_id) = 0)
 #
 class Ledger < ApplicationRecord
   self.table_name = "ledgers"
@@ -38,6 +42,7 @@ class Ledger < ApplicationRecord
   # Possible owners for a primary ledger
   belongs_to :event, optional: true
   belongs_to :card_grant, optional: true
+  belongs_to :legal_entity, optional: true
   validate :validate_owner_based_on_primary
 
   has_many :mappings, class_name: "Ledger::Mapping"
@@ -48,21 +53,41 @@ class Ledger < ApplicationRecord
   has_many :canonical_transactions, through: :items
   has_many :canonical_pending_transactions, through: :items
 
-  monetize def balance_cents(start_date: nil, end_date: nil)
+  # These money methods sum ledger items, so they can't hold an invalid value.
+  # money-rails would otherwise validate each one on every save, running every
+  # sum query just to check the totals are numbers.
+  def balance_cents(start_date: nil, end_date: nil)
     query_items(start_date:, end_date:).sum(:amount_cents)
+  end
+  monetize :balance_cents, disable_validation: true
+
+  # The balance at the end of each day that had activity, keyed by date, from
+  # the same items balance_cents sums: the last entry is the current balance.
+  # One query: each day's items are summed, then the days are accumulated.
+  def balance_by_date
+    daily = query_items.unscope(:order, :preload)
+                       .group(Arel.sql("DATE(ledger_items.datetime)"))
+                       .select(Arel.sql("DATE(ledger_items.datetime) AS date, SUM(ledger_items.amount_cents) AS amount_cents"))
+
+    Ledger::Item.unscoped.from(daily, :daily)
+                .order(Arel.sql("daily.date"))
+                .pluck(Arel.sql("daily.date"), Arel.sql("SUM(daily.amount_cents) OVER (ORDER BY daily.date)"))
+                .to_h { |date, balance_cents| [date, balance_cents.to_i] }
   end
 
   # Repayments pay an expense back, so they come off expenses rather than
   # counting as revenue, the same way Event::StatementOfActivity does it.
-  monetize def revenue_cents(start_date: nil, end_date: nil)
+  def revenue_cents(start_date: nil, end_date: nil)
     query_items(start_date:, end_date:, amount: { "$gt": 0 }).sum(:amount_cents) - repayments_received_cents(start_date:, end_date:)
   end
+  monetize :revenue_cents, disable_validation: true
 
-  # Money in under the repayment category. Memoized per date range, since both
-  # revenue_cents and expenses_cents take it off their totals.
-  monetize memo_wise def repayments_received_cents(start_date: nil, end_date: nil)
-    query_items(start_date:, end_date:, amount: { "$gt": 0 }, also: { category: { "$eq": Repayment::CATEGORY_SLUG } }).sum(:amount_cents)
-  end
+  # Money in that paid an expense back (see Repayment.received_ledger_items).
+  # Memoized per date range, since both revenue_cents and expenses_cents take
+  # it off their totals.
+  monetize memo_wise(def repayments_received_cents(start_date: nil, end_date: nil)
+    query_items(start_date:, end_date:, amount: { "$gt": 0 }).where(id: Repayment.received_ledger_items.select(:id)).sum(:amount_cents)
+  end), disable_validation: true
 
   # The fiscal sponsorship fee accrues as revenue arrives but only lands on the
   # ledger once it's charged, so the fee that's still pending is an expense
@@ -71,11 +96,11 @@ class Ledger < ApplicationRecord
   # back, which keeps revenue - expenses == available balance. A negative fee
   # balance is a fee credit, not an expense, hence the floor at zero.
   # Repayments received come off expenses, mirroring revenue_cents.
-  monetize def expenses_cents = query_items(amount: { "$lt": 0 }).sum(:amount_cents).abs - repayments_received_cents + [fronted_fee_balance_cents, 0].max
+  monetize def expenses_cents = query_items(amount: { "$lt": 0 }).sum(:amount_cents).abs - repayments_received_cents + [fronted_fee_balance_cents, 0].max, disable_validation: true
 
   # A negative fee balance is a fee credit. Credits are not spendable, so
   # they never add to the available balance.
-  monetize def available_balance_cents = balance_cents - [fronted_fee_balance_cents, 0].max
+  monetize def available_balance_cents = balance_cents - [fronted_fee_balance_cents, 0].max, disable_validation: true
 
   def receipt_required?
     event&.plan&.receipt_required? || card_grant&.event&.plan&.receipt_required?
@@ -144,19 +169,23 @@ class Ledger < ApplicationRecord
                       }).execute(ledgers: [self])
   end
 
+  def owner_ids
+    [event_id, card_grant_id, legal_entity_id].compact
+  end
+
   def validate_owner_based_on_primary
     if primary?
       # Primary ledger must have exactly one owner
-      if event_id.nil? && card_grant_id.nil?
-        errors.add(:base, "Primary ledger must have an owner (event or card grant)")
+      if owner_ids.none?
+        errors.add(:base, "Primary ledger must have an owner (event, card grant, or legal entity)")
       end
 
-      if event_id.present? && card_grant_id.present?
+      if owner_ids.many?
         errors.add(:base, "Primary ledger cannot have more than one owner")
       end
     else
       # Non-primary ledger must not have any owners
-      if event_id.present? || card_grant_id.present?
+      if owner_ids.any?
         errors.add(:base, "Non-primary ledger cannot have an owner")
       end
     end

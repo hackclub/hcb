@@ -35,23 +35,18 @@
         <div class="grant-panel__group">
           <h3 class="grant-subheading">Card</h3>
 
-          <div class="grant-row fs-mask">
-            <span class="grant-row__label">Name on card</span>
-            <span class="grant-row__value"><%= copy_to_clipboard(stripe_card.user.name, tooltip_direction: "w") %></span>
-          </div>
-
           <% if stripe_card.frozen? && stripe_card.last_frozen_by && stripe_card.last_frozen_by != User.system_user %>
-            <div class="grant-row fs-mask">
+            <div class="grant-row ph-mask">
               <span class="grant-row__label">Frozen by</span>
               <span class="grant-row__value"><%= user_mention stripe_card.last_frozen_by %></span>
             </div>
           <% end %>
 
-          <div class="grant-row fs-mask">
+          <div class="grant-row ph-mask">
             <span class="grant-row__label">Card number</span>
             <span class="grant-row__value font-mono flex items-center gap-2 justify-end">
               <% if revealed %>
-                <%= copy_to_clipboard(stripe_card.full_card_number, tooltip_direction: "w") { stripe_card.formatted_card_number } %>
+                <%= copy_to_clipboard(stripe_card.full_card_number, class: "ph-no-capture", tooltip_direction: "w") { stripe_card.formatted_card_number } %>
               <% else %>
                 <%= stripe_card.hidden_card_number_with_last_four %>
               <% end %>
@@ -59,7 +54,7 @@
             </span>
           </div>
 
-          <div class="grant-row fs-mask">
+          <div class="grant-row ph-mask">
             <span class="grant-row__label">
               Expiry
               <span class="text-yellow tooltipped tooltipped--e h-[18px]" aria-label="Enter this at checkout — it's not your grant's spend by date.">
@@ -67,15 +62,15 @@
               </span>
             </span>
             <span class="grant-row__value font-mono">
-              <%= copy_to_clipboard(render_short_exp_date(stripe_card), tooltip_direction: "w") { render_exp_date stripe_card } %>
+              <%= copy_to_clipboard(render_short_exp_date(stripe_card), class: "ph-no-capture", tooltip_direction: "w") { render_exp_date stripe_card } %>
             </span>
           </div>
 
-          <div class="grant-row fs-mask">
+          <div class="grant-row ph-mask">
             <span class="grant-row__label">CVC</span>
             <span class="grant-row__value font-mono flex items-center gap-2 justify-end">
               <% if revealed %>
-                <%= copy_to_clipboard(stripe_card.cvc, tooltip_direction: "w") { stripe_card.cvc } %>
+                <%= copy_to_clipboard(stripe_card.cvc, class: "ph-no-capture", tooltip_direction: "w") { stripe_card.cvc } %>
               <% else %>
                 <%= stripe_card.hidden_cvc %>
               <% end %>
@@ -84,7 +79,7 @@
           </div>
 
           <% if stripe_card.cash_withdrawal_enabled? && stripe_card.user == current_user %>
-            <div class="grant-row fs-mask"
+            <div class="grant-row ph-mask"
                  data-controller="pin"
                  data-pin-card-id-value="<%= stripe_card.id %>"
                  data-pin-stripe-id-value="<%= stripe_card.stripe_id %>"
@@ -103,7 +98,14 @@
           <div class="grant-panel__group">
             <h3 class="grant-subheading">Billing address</h3>
 
-            <div class="grant-row fs-mask">
+            <% if cardholder.stripe_name.present? %>
+              <div class="grant-row ph-mask">
+                <span class="grant-row__label">Name</span>
+                <span class="grant-row__value"><%= copy_to_clipboard(cardholder.stripe_name, tooltip_direction: "w") %></span>
+              </div>
+            <% end %>
+
+            <div class="grant-row ph-mask">
               <span class="grant-row__label">
                 Street
                 <% if stripe_card.user == current_user && cardholder.default_billing_address? %>
@@ -120,23 +122,23 @@
               </span>
             </div>
 
-            <div class="grant-row fs-mask">
+            <div class="grant-row ph-mask">
               <span class="grant-row__label">City</span>
               <span class="grant-row__value"><%= copy_to_clipboard(cardholder.stripe_billing_address_city, tooltip_direction: "w") %></span>
             </div>
 
-            <div class="grant-row fs-mask">
+            <div class="grant-row ph-mask">
               <span class="grant-row__label">State</span>
               <span class="grant-row__value"><%= copy_to_clipboard(cardholder.stripe_billing_address_state, tooltip_direction: "w") %></span>
             </div>
 
-            <div class="grant-row fs-mask">
+            <div class="grant-row ph-mask">
               <span class="grant-row__label">ZIP</span>
               <span class="grant-row__value"><%= copy_to_clipboard(stripe_card.stripe_cardholder.address_postal_code, tooltip_direction: "w") %></span>
             </div>
 
             <% if stripe_card.user.pretty_phone_number.presence %>
-              <div class="grant-row fs-mask">
+              <div class="grant-row ph-mask">
                 <span class="grant-row__label">Phone</span>
                 <span class="grant-row__value"><%= copy_to_clipboard(stripe_card.user.pretty_phone_number, tooltip_direction: "w") %></span>
               </div>

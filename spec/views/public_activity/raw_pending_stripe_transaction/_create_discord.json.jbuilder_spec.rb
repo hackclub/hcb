@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe "public_activity/raw_pending_stripe_transaction/_create_discord" do
-  let(:user) { create(:user) }
-  let(:event) { create(:event, name: "Hack Club HQ") }
+  let_it_be(:user) { create(:user) }
+  let_it_be(:event) { create(:event, name: "Hack Club HQ") }
 
   # Rendered the way Discord::ProcessNotificationJob renders it.
   def render_discord(raw)

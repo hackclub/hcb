@@ -1,6 +1,6 @@
 <%# herb:slots client %>
 <%# herb:state (confirmed: false) %>
-<% return unless policy(stripe_card).activate? %>
+<% return unless allowed_to?(:activate?, stripe_card) %>
 
 <% if stripe_card.replacement_for %>
   <div class="card border b--warning pb0 mx-auto">

@@ -8,7 +8,7 @@ class Event
 
     def create
       unless signed_in?
-        skip_authorization
+        skip_verify_authorized!
         return redirect_to auth_users_path(return_to: event_path(@event), require_reload: true)
       end
 
@@ -17,7 +17,7 @@ class Event
         event: @event
       }
       follow = Event::Follow.new(attrs)
-      authorize follow
+      authorize! follow
       begin
         follow.save!
       rescue ActiveRecord::RecordNotUnique
@@ -29,7 +29,7 @@ class Event
 
     def destroy
       @event_follow = Event::Follow.find(params[:id])
-      authorize @event_follow
+      authorize! @event_follow
       slug = @event_follow.event.slug
       @event_follow.destroy!
       redirect_to event_path(slug)

@@ -9,6 +9,11 @@ module Governance
           Governance::Admin::Transfer::ApprovalAttemptMailer.with(approval_attempt: @approval_attempt).report_denial
         end
 
+        def report_large_approval
+          @approval_attempt = Governance::Admin::Transfer::ApprovalAttempt.approved.last
+          Governance::Admin::Transfer::ApprovalAttemptMailer.with(approval_attempt: @approval_attempt).report_large_approval
+        end
+
       end
     end
   end

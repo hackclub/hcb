@@ -15,8 +15,21 @@ EXTERNAL_STUBS = {
   /\Ahttps:\/\/cdn\.jsdelivr\.net\/npm\/emoji-picker-element-data@/ => EMOJI_DATA,
   /\Ahttps:\/\/blog\.hcb\.hackclub\.com\/api\/unreads/              => { count: 0 }.to_json, # sidebar changelog badge
 }.freeze
+BLOG_EMBED_URL = /\Ahttps:\/\/blog\.hcb\.hackclub\.com\/embed/ # the sidebar's blog widget iframe
+
+# `visit` returns once the page has loaded, while the turbo-frames it fetches
+# can still be rendering. Wait for them too, so a spec doesn't act on a page
+# that's about to change under it.
+module SettledVisit
+  def visit(...)
+    super
+    expect(page).to have_no_css("turbo-frame[busy]", visible: :all)
+  end
+end
 
 RSpec.configure do |config|
+  config.include SettledVisit, type: :system
+
   # Match production so pages render the CSRF meta tags that fetch() calls read
   config.around(:each, type: :system) do |example|
     ActionController::Base.allow_forgery_protection = true
@@ -30,10 +43,18 @@ RSpec.configure do |config|
       timeout: 15, # first page render compiles assets, which can exceed the 5s default
       process_timeout: 60, # Chrome can take more than the 10s default to boot on a busy CI runner
       js_errors: true, # fail the spec on any uncaught JS exception
+      # The sidebar's blog widget is a lazy iframe, which Chrome doesn't load
+      # offscreen. Ferrum then waits for its network to go idle, adding 500ms
+      # to every `visit`. Loading it straight away lets the stub below end it.
+      browser_options: { "blink-settings" => "lazyLoadEnabled=false" },
     }
 
     # Block third-party requests (Stripe, CDNs, etc.), answering the ones pages need with stand-ins
     browser = page.driver.browser
+    # Match the app's time zone, so the browser's today is the server's (they
+    # differ on a US evening, which at month-end puts the calendar a month off)
+    browser.page.command("Emulation.setTimezoneOverride", timezoneId: Time.zone.tzinfo.identifier)
+
     cors_headers = { "Access-Control-Allow-Origin" => page.server.base_url, "Access-Control-Allow-Credentials" => "true" }
     browser.network.intercept
     browser.on(:request) do |request|
@@ -41,6 +62,8 @@ RSpec.configure do |config|
 
       if request.match?(LOCAL_URL)
         request.continue
+      elsif request.match?(BLOG_EMBED_URL)
+        request.respond(body: "", responseHeaders: { "Content-Type" => "text/html" })
       elsif stub
         request.respond(body: stub, responseHeaders: { "Content-Type" => "application/json", **cors_headers })
       else

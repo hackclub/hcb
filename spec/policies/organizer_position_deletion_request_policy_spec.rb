@@ -9,7 +9,7 @@ RSpec.describe OrganizerPositionDeletionRequestPolicy, type: :policy do
     let(:target_position) { create(:organizer_position, event:, role: :member) }
     let(:opdr) { OrganizerPositionDeletionRequest.new(organizer_position: target_position) }
 
-    subject { described_class.new(user, opdr).create? }
+    subject { described_class.new(opdr, user: user).apply(:create?) }
 
     context "as a reader" do
       let!(:own_position) { create(:organizer_position, user:, event:, role: :reader) }

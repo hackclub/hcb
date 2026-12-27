@@ -5,7 +5,7 @@
 <div class="row">
   <div class="col-md-8">
     <h4>Point of contact:</h4>
-    <p>
+    <p class="ph-no-capture">
       <% if @application.owner %>
         <%= link_to @application.owner.name, edit_user_path(@application.owner) %> (<%= @application.owner.email %>)
       <% else %>
@@ -16,17 +16,18 @@
     <h4><%= t(".application_id") %>:</h4>
     <p><code class="bg-light" id="application_id"><%= @application.uid %></code></p>
 
-    <h4><%= t(".secret") %>:</h4>
-    <p>
-      <code class="bg-light" id="secret">
-        <% secret = flash[:application_secret].presence || @application.plaintext_secret %>
-        <% if secret.blank? && Doorkeeper.config.application_secret_hashed? %>
-          <span class="bg-light font-italic text-uppercase text-muted"><%= t(".secret_hashed") %></span>
-        <% else %>
-          <%= secret %>
-        <% end %>
-      </code>
-    </p>
+    <% if @application.confidential? %>
+      <h4><%= t(".secret") %>:</h4>
+      <% if flash[:application_secret].present? && Doorkeeper.config.application_secret_hashed? %>
+        <div class="alert alert-warning" role="alert"><%= t(".secret_shown_once") %></div>
+      <% end %>
+      <% secret = flash[:application_secret].presence || @application.plaintext_secret %>
+      <% if secret.blank? && Doorkeeper.config.application_secret_hashed? %>
+        <p class="font-italic text-muted" id="secret"><%= t(".secret_hashed") %></p>
+      <% else %>
+        <p class="ph-no-capture"><code class="bg-light" id="secret"><%= secret %></code></p>
+      <% end %>
+    <% end %>
 
     <h4><%= t(".scopes") %>:</h4>
     <p>
@@ -66,6 +67,16 @@
     <h3><%= t(".actions") %></h3>
 
     <p><%= link_to t("doorkeeper.applications.buttons.edit"), edit_oauth_application_path(@application), class: "btn btn-primary" %></p>
+
+    <% if @application.confidential? %>
+      <p>
+        <%= form_tag regenerate_secret_oauth_application_path(@application), method: :post do %>
+          <%= submit_tag t("doorkeeper.applications.buttons.regenerate_secret"),
+                         onclick: "return confirm(#{t("doorkeeper.applications.confirmations.regenerate_secret").to_json})",
+                         class: "btn btn-warning" %>
+        <% end %>
+      </p>
+    <% end %>
 
     <p><%= render "doorkeeper/applications/delete_form", application: @application, submit_btn_css: "btn btn-danger" %></p>
   </div>

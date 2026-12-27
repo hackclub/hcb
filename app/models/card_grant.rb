@@ -35,6 +35,7 @@
 #  index_card_grants_on_sent_by_id       (sent_by_id)
 #  index_card_grants_on_stripe_card_id   (stripe_card_id) UNIQUE
 #  index_card_grants_on_subledger_id     (subledger_id) UNIQUE
+#  index_card_grants_on_updated_at       (updated_at)
 #  index_card_grants_on_user_id          (user_id)
 #
 # Foreign Keys
@@ -57,6 +58,7 @@ class CardGrant < ApplicationRecord
   include Freezable
   include Commentable
   include HasPaperTrailHelpers
+  include HasKeywordLock
 
   belongs_to :event
   has_one :ledger, -> { where(primary: true) }, inverse_of: :card_grant
@@ -310,7 +312,7 @@ class CardGrant < ApplicationRecord
     update!(status: :canceled) unless expired
     update!(status: :expired) if expired
 
-    stripe_card&.cancel!
+    stripe_card&.cancel!(canceled_by:)
   end
 
   def create_stripe_card(ip_address)
@@ -364,6 +366,13 @@ class CardGrant < ApplicationRecord
 
   def keyword_lock
     super || setting&.keyword_lock
+  end
+
+  # Whether this grant only works at approved merchants, as decided in
+  # `HandleIssuingAuthorizationRequest#merchant_allowed?`. If it doesn't,
+  # approving a first merchant would block all the others.
+  def restricts_merchants?
+    allowed_merchants.present? || allowed_categories.present? || keyword_lock.present?
   end
 
   def default_expiration_at

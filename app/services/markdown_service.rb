@@ -72,11 +72,11 @@ class MarkdownService
 
         return nil unless event
 
-        Pundit.authorize(@current_user, event, :show?)
+        Authz.for(@current_user).authorize!(event, to: :show?)
 
         link_to event.slug.to_s, link, target: "_blank", class: "autolink"
       end
-    rescue Pundit::NotAuthorizedError
+    rescue Authz::NotAuthorized
       return nil
     end
 
@@ -84,7 +84,8 @@ class MarkdownService
       return nil unless link_type == :email
 
       u = User.find_by(email: link)
-      return mail_to link unless u && @record && Pundit.policy(u, @record)&.show?
+      # A record with no policy gets no mention link.
+      return mail_to link unless u && @record && Authz.for(u).policy_for(record: @record, allow_nil: true)&.apply(:show?)
 
       if @location == :email
         return mail_to link, "@#{u.name}", class: "mention"
@@ -102,7 +103,7 @@ class MarkdownService
         event = card&.event
         return nil unless card && event
 
-        Pundit.authorize(@current_user, card, :show?)
+        Authz.for(@current_user).authorize!(card, to: :show?)
 
         link_to "#{card.status_text.downcase} card (#{card.user.first_name})",
                 link,
@@ -110,7 +111,7 @@ class MarkdownService
                 class: "tooltipped tooltipped--e autolink",
                 "aria-label" => card.status_text.to_s
       end
-    rescue Pundit::NotAuthorizedError
+    rescue Authz::NotAuthorized
       return nil
     end
 
@@ -124,7 +125,7 @@ class MarkdownService
         hcb = HcbCode.find_by_hashid hcb_code
         return nil unless hcb
 
-        Pundit.authorize(@current_user, hcb, :show?)
+        Authz.for(@current_user).authorize!(hcb, to: :show?)
         link_to "#{'comment on ' if comment.present?}#{hcb.humanized_type_sentence_case} (HCB-#{hcb.hashid})",
                 link,
                 target: "_blank",
@@ -133,7 +134,7 @@ class MarkdownService
       else
         return nil
       end
-    rescue Pundit::NotAuthorizedError
+    rescue Authz::NotAuthorized
       return nil
     end
 

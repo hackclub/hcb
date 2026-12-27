@@ -1,0 +1,37 @@
+<% title "OPDRs" %>
+
+<div class="table-container">
+<div class="table-scroll">
+<table class="table--sticky-actions">
+  <thead>
+    <tr>
+      <th>Event</th>
+      <th>Submitted by</th>
+      <th>Target organizer</th>
+      <th>Assignee</th>
+      <th>Status</th>
+      <th><%# process or view button %></th>
+    </tr>
+  </thead>
+
+  <tbody>
+    <% @opdrs.each do |opdr| %>
+      <tr class="<%= "shade-yellow" if opdr.under_review? %>">
+        <td><%= link_to opdr.event.name, event_path(opdr.event) %></td>
+        <td><%= user_mention opdr.submitted_by %></td>
+        <td><%= user_mention opdr.organizer_position.user %></td>
+        <td><%= opdr.assignee.present? ? user_mention(opdr.assignee) : "None" %></td>
+        <td><%= admin_status_badge(opdr.status, opdr.status_badge_type) %></td>
+        <td><%= link_to (opdr.pending? ? "Process" : "View"), opdr, class: "btn btn-small", data: organizer_position_deletion_request_popover_data(opdr) %></td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+
+<% if @opdrs.empty? %>
+  <%= blankslate "No deletion requests" %>
+<% end %>
+</div>
+
+<%= render "admin/table_footer", collection: @opdrs, entry_name: "deletion requests" %>
+</div>

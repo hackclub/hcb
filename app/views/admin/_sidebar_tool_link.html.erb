@@ -1,0 +1,11 @@
+<%# locals: (card:) %>
+<%# A tool from admin_extra_tool_sections as a link in a collapsed sidebar section. Its badge loads lazily, so it only runs once the section opens. %>
+<%= link_to card[:path], class: "dock__item group" do %>
+  <span class="dock__item-label flex-grow"><%= card[:name] %></span>
+  <%= admin_sidebar_pin_icon card[:id] %>
+  <% if card[:async_badge].present? %>
+    <%= turbo_frame_tag card[:async_badge], src: admin_task_size_path(task_name: card[:async_badge]), loading: :lazy, class: "ml-auto" do %>
+      <%= badge_for "⏳", class: "bg-muted h-fit" %>
+    <% end %>
+  <% end %>
+<% end %>

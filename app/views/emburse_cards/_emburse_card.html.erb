@@ -1,10 +1,10 @@
-<%= link_to organizer_signed_in? ? emburse_card : root_path, class: "text-decoration-none" do %>
+<%= link_to allowed_to?(:open_card_page?, emburse_card) ? emburse_card : root_path, class: "text-decoration-none" do %>
   <%= creator_bar emburse_card, prefix: "issued " unless defined? headless %>
   <% if emburse_card.canceled? %>
     <div class="canceled-card-wrapper">
     <div class="emburse-card <%= emburse_card.is_virtual ? "virtual" : "" %>  deactivated canceled-right" data-behavior="hover_tilt">
-      <p class="emburse-card__number fs-mask">
-        <span><%= organizer_signed_in? ? emburse_card.formatted_card_number : emburse_card.hidden_card_number %></span>
+      <p class="emburse-card__number ph-mask">
+        <span><%= allowed_to?(:view_card_number?, emburse_card) ? emburse_card.formatted_card_number : emburse_card.hidden_card_number %></span>
       </p>
       <p class="emburse-card__name flex justify-between items-end">
         <%= emburse_card.full_name %>
@@ -14,8 +14,8 @@
       </p>
     </div>
     <div class="emburse-card <%= emburse_card.is_virtual ? "virtual" : "" %> deactivated canceled-left" data-behavior="hover_tilt">
-      <p class="emburse-card__number fs-mask">
-        <span><%= organizer_signed_in? ? emburse_card.formatted_card_number : emburse_card.hidden_card_number %></span>
+      <p class="emburse-card__number ph-mask">
+        <span><%= allowed_to?(:view_card_number?, emburse_card) ? emburse_card.formatted_card_number : emburse_card.hidden_card_number %></span>
       </p>
       <p class="emburse-card__name flex justify-between items-end">
         <%= emburse_card.full_name %>
@@ -27,8 +27,8 @@
     </div>
   <% else %>
     <div class="emburse-card <%= emburse_card.is_virtual ? "virtual" : "" %> <%= emburse_card.suspended? || emburse_card.canceled? ? "deactivated" : "" %>" data-behavior="hover_tilt">
-      <p class="emburse-card__number fs-mask">
-        <span><%= organizer_signed_in? ? emburse_card.formatted_card_number : emburse_card.hidden_card_number %></span>
+      <p class="emburse-card__number ph-mask">
+        <span><%= allowed_to?(:view_card_number?, emburse_card) ? emburse_card.formatted_card_number : emburse_card.hidden_card_number %></span>
       </p>
       <p class="emburse-card__name flex justify-between items-end">
         <%= emburse_card.full_name %>

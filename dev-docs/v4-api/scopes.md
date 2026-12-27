@@ -32,7 +32,7 @@ Scopes are stored on the access token. They are checked **per controller action*
 
 Every v4 API request passes through **two independent checks**. Both must pass.
 
-1. **Pundit policy authorization** (`authorize @record`) — answers *"is this user allowed to touch this record?"* Based on the authenticated user's role/relationship to the resource. This always runs (`after_action :verify_authorized`).
+1. **Policy authorization** (`authorize! @record`, with policies in `app/policies`) — answers *"is this user allowed to touch this record?"* Based on the authenticated user's role/relationship to the resource. This always runs (`after_action :verify_authorized`).
 2. **OAuth scope enforcement** (`require_oauth2_scope`) — answers *"is this token permitted to perform this kind of action?"* Based on the scopes granted to the token, independent of who the user is.
 
 A token can fail the scope check even when the user would otherwise be authorized, and vice versa. **Scopes restrict tokens; policies restrict users.**
@@ -45,7 +45,7 @@ Per-action scope enforcement is **opt-in per token**, gated behind a special sco
 
 | Token state | Behavior |
 |-------------|----------|
-| Token **does not** include `restricted` | All per-action scope checks are **skipped**. The token can reach any action (legacy behavior). Only Pundit policies apply. |
+| Token **does not** include `restricted` | All per-action scope checks are **skipped**. The token can reach any action (legacy behavior). Only policies apply. |
 | Token **includes** `restricted` | Per-action scope checks are **enforced**. The token can *only* reach actions that have an explicit `require_oauth2_scope` declaration, **and** only if it holds every required scope for that action. |
 
 Key consequences for a `restricted` token:
@@ -83,7 +83,7 @@ end
 
 - If the token isn't `restricted`, the check is a no-op.
 - Otherwise the action must be declared **and** all its required scopes must be present.
-- A failure raises `Pundit::NotAuthorizedError`, which the `ErrorHandling` concern renders as a `403 forbidden` (see [Error Responses in standards.md](./standards.md#error-responses)).
+- A failure raises `Authz::Forbidden`, which the `ErrorHandling` concern renders as a `403 forbidden` (see [Error Responses in standards.md](./standards.md#error-responses)).
 
 ---
 

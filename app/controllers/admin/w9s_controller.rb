@@ -2,10 +2,10 @@
 
 module Admin
   class W9sController < ApplicationController
-    skip_after_action :verify_authorized # do not force pundit
+    skip_verify_authorized
     before_action :signed_in_admin
 
-    layout "admin"
+    include Admin::SidebarLayout
 
     def index
       @page = params[:page] || 1
@@ -17,7 +17,7 @@ module Admin
     end
 
     def create
-      @w9 = User.find_or_create_by(email: params[:email]).w9s.create(url: params[:url], signed_at: params[:signed_at], uploaded_by: current_user)
+      User.find_or_create_by(email: params[:email]).w9s.create(url: params[:url], signed_at: params[:signed_at], uploaded_by: current_user)
       redirect_to admin_w9s_path
     end
 

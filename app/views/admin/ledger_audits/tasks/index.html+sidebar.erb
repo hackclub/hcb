@@ -1,0 +1,58 @@
+<% title "Flagged transactions" %>
+
+<p class="muted m0">Transactions flagged during ledger audits: <%= pluralize(Admin::LedgerAudit::Task.flagged.count, "unresolved task") %>.</p>
+
+<div>
+  <div class="table-container">
+  <div class="table-scroll">
+  <table class="table--sticky-actions">
+    <thead>
+      <tr>
+        <th class="w-40">Date</th>
+        <th>Flagged By</th>
+        <th>Event Point of Contact</th>
+        <th>Memo</th>
+        <th class="text-right">Amount</th>
+        <th class="text-right">Receipts</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% @tasks.each do |task| %>
+        <% hcb_code = task.hcb_code %>
+        <tr class="<%= hcb_code.event.plan.is_a?(Event::Plan::HackClubAffiliate) ? "shade-red" : "" %>">
+          <td><%= hcb_code.created_at.strftime("%Y-%m-%d") %></td>
+          <td>
+            <span class="flex items-center gap-2">
+              <%= avatar_for task.reviewer, class: "avatar mb-0" %>
+              <%= task.reviewer&.name %>
+            </span>
+          </td>
+          <td>
+            <span class="flex items-center gap-2">
+              <%= avatar_for hcb_code.event.point_of_contact, class: "avatar mb-0" %>
+              <%= hcb_code.event.point_of_contact&.name %>
+            </span>
+          </td>
+          <td class="wrap">
+            <%= link_to hcb_code.memo, "#", data: hcb_code_popover_data(hcb_code) %>
+          </td>
+          <td class="text-right">
+            <%= render_money hcb_code.amount_cents %>
+          </td>
+          <td class="text-right">
+            <%= hcb_code.ledger_item&.receipt_count || 0 %>
+          </td>
+          <td>
+            <%= link_to "Review", admin_ledger_audits_task_path(task), class: "btn" %>
+          </td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+  </div>
+
+  <%= render "admin/table_footer", collection: @tasks, entry_name: "tasks" %>
+
+  </div>
+</div>

@@ -1,0 +1,73 @@
+<% title "Disbursements" %>
+
+<% content_for(:admin_actions) do %>
+  <%= link_to disbursement_new_admin_index_path, class: "btn bg-primary" do %>
+    <%= inline_icon "plus" %>
+    New disbursement
+  <% end %>
+<% end %>
+
+<%= form_with local: true, class: "card filter-form", url: disbursements_admin_index_path, method: :get do |form| %>
+  <div class="filter-form__search">
+    <%= render "events/filters/search", form:, klass: nil %>
+  </div>
+  <div class="filter-form__filters">
+    <%= render "admin/filters/event", event: @event %>
+    <%= render "admin/filters/date_range", start_date: @start_date, end_date: @end_date %>
+  </div>
+  <div class="filter-form__filters filter-form__chips">
+    <%= render "admin/filters/toggle", form:, name: :reviewing, label: "Reviewing", checked: @reviewing %>
+    <%= render "admin/filters/toggle", form:, name: :pending, label: "Pending", checked: @pending %>
+    <%= render "admin/filters/toggle", form:, name: :processing, label: "Processing", checked: @processing %>
+    <%= render "admin/filters/actions", form: %>
+  </div>
+<% end %>
+
+<div class="table-container">
+<div class="table-scroll">
+<table class="table--sticky-actions">
+  <thead>
+    <tr>
+      <th>ID</th>
+      <th>Date</th>
+      <th>Sender</th>
+      <th class="text-right">Amount</th>
+      <th>Status</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @disbursements.each do |disbursement| %>
+      <tr class="<%= "shade-cyan" if disbursement.pending? %><%= "shade-yellow" if disbursement.reviewing? %>">
+        <td class="muted"><%= disbursement.id %></td>
+        <td><%= disbursement.created_at.strftime("%Y-%m-%d") %></td>
+        <td>
+          <%= link_to disbursement_path(disbursement), data: admin_popover_data_for(disbursement, external_link: disbursement_path(disbursement), hcb_codes: @hcb_codes) do %>
+            <%= disbursement.source_event.name %>: <%= disbursement.name %>
+          <% end %>
+        </td>
+        <td class="text-right"><%= render_money_amount(disbursement.amount) %></td>
+        <td>
+          <%= admin_status_badge(disbursement.aasm_state) %>
+          <%= admin_overdue_badge if disbursement.pending_expired? %>
+        </td>
+        <td>
+          <% if disbursement.pending? %>
+            AUTOMATED
+          <% end %>
+
+          <% if disbursement.reviewing? %>
+            <%= link_to "Process", disbursement_process_admin_path(disbursement), class: "btn btn-small", data: admin_process_popover_data(disbursement) %>
+          <% else %>
+            <%= admin_view_icon disbursement_process_admin_path(disbursement), data: admin_process_popover_data(disbursement) %>
+          <% end %>
+        </td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+</div>
+
+<%= render "admin/table_footer", collection: @disbursements, entry_name: "disbursements" %>
+
+</div>

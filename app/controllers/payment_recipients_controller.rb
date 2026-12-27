@@ -2,7 +2,7 @@
 
 class PaymentRecipientsController < ApplicationController
   def destroy
-    payment_recipient = authorize PaymentRecipient.find(params[:id])
+    payment_recipient = authorize! PaymentRecipient.find(params[:id])
 
     payment_recipient.destroy!
 

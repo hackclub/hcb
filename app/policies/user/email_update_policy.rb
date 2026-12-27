@@ -1,15 +1,9 @@
 # frozen_string_literal: true
 
-class User
-  class EmailUpdatePolicy < ApplicationPolicy
-    def verify?
-      user.admin? || record.user == user
-    end
+class User::EmailUpdatePolicy < ApplicationPolicy
+  secret :authorization_token, :verification_token
 
-    def authorize_change?
-      user.admin? || record.user == user
-    end
-
-  end
+  def verify? = staff?(:write) || (user.present? && record.user == user)
+  alias_rule :authorize_change?, to: :verify?
 
 end

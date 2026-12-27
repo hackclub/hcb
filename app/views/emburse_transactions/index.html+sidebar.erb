@@ -1,0 +1,38 @@
+<% title "Emburse transactions" %>
+
+<div class="table-container">
+<div class="table-scroll">
+<table class="table--sticky-actions">
+  <thead>
+    <tr>
+      <th>Date</th>
+      <th>Emburse ID</th>
+      <th class="text-right">Amount</th>
+      <th>State</th>
+      <th>Organization</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @emburse_transactions.each do |emburse_transaction| %>
+      <tr class="<%= "shade-yellow" if emburse_transaction.under_review? %>">
+        <td><%= format_datetime emburse_transaction.created_at %></td>
+        <td><%= link_to emburse_transaction.emburse_id, emburse_transaction.emburse_path %></td>
+        <td class="text-right"><%= render_money emburse_transaction.amount %></td>
+        <td><%= admin_status_badge(emburse_transaction.state.to_s.humanize, emburse_transaction.status_badge_type) %></td>
+        <td>
+          <% if emburse_transaction.event.nil? %>
+            <span class="muted">Unset</span>
+          <% else %>
+            <%= link_to emburse_transaction.event.name, emburse_transaction.event %>
+          <% end %>
+        </td>
+        <td><%= link_to emburse_transaction.under_review? ? "Process" : "Edit", edit_emburse_transaction_path(emburse_transaction), class: "btn btn-small bg-info" %></td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+</div>
+
+<%= render "admin/table_footer", collection: @all_et, entry_name: "emburse transactions" %>
+</div>

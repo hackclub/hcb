@@ -11,7 +11,7 @@ module Api
           render json: { error: "internal_error", messages: ["Internal database error"] }, status: :internal_server_error
         end
 
-        rescue_from Pundit::NotAuthorizedError do
+        rescue_from Authz::NotAuthorized do
           render json: { error: "not_authorized" }, status: :forbidden
         end
 

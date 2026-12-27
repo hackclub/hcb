@@ -82,7 +82,7 @@ class Event
 
     def children_by_parent_id
       @children_by_parent_id ||= Event.where(id: @descendant_ids)
-                                      .includes(:scoped_tags)
+                                      .includes(:ledger, :scoped_tags)
                                       .order(:name)
                                       .group_by(&:parent_id)
     end

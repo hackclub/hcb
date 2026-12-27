@@ -6,20 +6,25 @@ export default class extends Controller {
 
   connect() {
     this.handleResize = this.handleResize.bind(this)
+    this.handleSidebarClick = this.handleSidebarClick.bind(this)
     window.addEventListener('resize', this.handleResize)
     this.handleResize()
-    this.sidebarTarget
-      .querySelectorAll(
-        '.dock__item:not(summary.dock__item,.user-menu-trigger)'
-      )
-      .forEach(item => {
-        item.addEventListener('click', this.close.bind(this))
-      })
+    // Delegated, because the admin nav is rendered into a Turbo Frame after
+    // this controller connects, so its items don't exist yet.
+    this.sidebarTarget.addEventListener('click', this.handleSidebarClick)
   }
 
   disconnect() {
     window.removeEventListener('resize', this.handleResize)
+    this.sidebarTarget.removeEventListener('click', this.handleSidebarClick)
     removeLayer(this)
+  }
+
+  handleSidebarClick(event) {
+    const item = event.target.closest(
+      '.dock__item:not(summary.dock__item,.user-menu-trigger)'
+    )
+    if (item && this.sidebarTarget.contains(item)) this.close()
   }
 
   handleResize() {

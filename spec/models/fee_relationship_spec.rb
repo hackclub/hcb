@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe FeeRelationship, type: :model do
-  let(:fee_relationship) { create(:fee_relationship) }
+  let_it_be(:fee_relationship) { create(:fee_relationship) }
 
   it "is valid" do
     expect(fee_relationship).to be_valid
@@ -15,8 +15,8 @@ RSpec.describe FeeRelationship, type: :model do
     end
 
     context "when before_validation is called" do
-      let(:transaction) { create(:transaction, amount: 100) }
-      let(:event) do
+      let_it_be(:transaction) { create(:transaction, amount: 100) }
+      let_it_be(:event) do
         event = create(:event)
         event.plan.update(type: Event::Plan::FivePercent)
         event.reload

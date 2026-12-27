@@ -1,0 +1,42 @@
+<% title "HCB Fees" %>
+
+<%= form_with local: true, class: "card filter-form", url: bank_fees_admin_index_path, method: :get do |form| %>
+  <div class="filter-form__filters">
+    <%= render "admin/filters/event", event: @event %>
+    <%= render "admin/filters/actions", form: %>
+  </div>
+<% end %>
+
+<div class="table-container">
+<div class="table-scroll">
+<table>
+  <thead>
+    <tr>
+      <th>ID</th>
+      <th>Date</th>
+      <th>Status</th>
+      <th>HCB Code</th>
+      <th class="text-right">Amount</th>
+      <th>Event</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @bank_fees.each do |bank_fee| %>
+      <tr>
+        <td class="muted"><%= bank_fee.id %></td>
+        <td><%= bank_fee.created_at.strftime("%Y-%m-%d") %></td>
+        <td><%= admin_status_badge(bank_fee.aasm_state, bank_fee.state) %></td>
+        <td><%= bank_fee.hcb_code %></td>
+        <td class="text-right"><%= bank_fee.amount %></td>
+        <td><%= bank_fee.event_id %></td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+</div>
+
+<%= render layout: "admin/table_footer", locals: { collection: @bank_fees, entry_name: "HCB fees" } do %>
+  (<%= render_money @sum %>)
+<% end %>
+
+</div>

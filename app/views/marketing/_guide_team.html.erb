@@ -1,0 +1,9 @@
+<%# locals: () %>
+<ul class="mk-ais-team">
+  <% funder_team.each do |member| %>
+    <li>
+      <img src="<%= member[:avatar] %>" alt="" width="72" height="72" loading="lazy" decoding="async">
+      <%= member[:name] %>
+    </li>
+  <% end %>
+</ul>

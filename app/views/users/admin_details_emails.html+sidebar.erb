@@ -1,0 +1,48 @@
+<%= turbo_frame_tag :admin_details_emails do %>
+  <section class="admin-detail-section flex flex-col gap-2">
+    <div class="flex items-center gap-2">
+      <h3 class="eyebrow m-0 flex-grow">Emails</h3>
+      <%= link_to "View all", emails_admin_index_path(user_id: @user.id), class: "btn btn-small bg-muted", data: { turbo_frame: "_top" } %>
+    </div>
+    <% if @messages.present? %>
+      <div class="table-container">
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Sent at</th>
+                <th>Subject</th>
+                <th>Mailer</th>
+                <th>To</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% @messages.each do |msg| %>
+                <tr>
+                  <td><%= msg.sent_at ? format_datetime(msg.sent_at) : "—" %></td>
+                  <td class="wrap">
+                    <%= link_to msg.subject.presence || "(no subject)", "#", data: { modal: "message_#{msg.id}" } %>
+                  </td>
+                  <td class="muted"><%= msg.mailer %></td>
+                  <td><%= msg.to %></td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+
+        <%= render "admin/table_footer", collection: @messages, entry_name: "emails" %>
+      </div>
+
+      <% @messages.each do |msg| %>
+        <%= modal "Email to #{@user.name}", id: "message_#{msg.id}", style: "height: 60vh;" do %>
+          <%= turbo_frame_tag dom_id(msg), src: url_for(controller: "admin", action: "email", message_id: msg.id), loading: "lazy" do %>
+            Loading...
+          <% end %>
+        <% end %>
+      <% end %>
+    <% else %>
+      <p class="admin-detail-empty">No emails sent</p>
+    <% end %>
+  </section>
+<% end %>

@@ -1,0 +1,14 @@
+<%# locals: (document:, small: false) %>
+<%# A shared document's actions: the page header's buttons, or small ones in its popover (documents/frame). %>
+<% button = small ? "btn btn-small m0" : "btn" %>
+<%= link_to document_download_path(document), target: :_blank, class: button do %>
+  <%= inline_icon "download", **(small ? { size: 20 } : {}) %>
+  Download
+<% end %>
+<%= link_to "Edit", edit_document_path(document), class: "#{button} bg-info" %>
+<% if document.archived? %>
+  <%= link_to "Unarchive", document_toggle_path(document), data: { turbo_method: :post, turbo_confirm: "This will unarchive the document. Are you sure?" }, class: "#{button} bg-muted" %>
+<% else %>
+  <%= link_to "Archive", document_toggle_path(document), data: { turbo_method: :post, turbo_confirm: "This will archive the document. Are you sure?", turbo_confirm_danger: true }, class: "#{button} bg-muted" %>
+<% end %>
+<%= link_to "Destroy", document, data: { turbo_method: :delete, turbo_confirm: "Are you sure?", turbo_confirm_danger: true }, class: "#{button} btn--destroy" %>

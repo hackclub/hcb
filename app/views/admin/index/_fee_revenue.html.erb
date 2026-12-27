@@ -1,0 +1,56 @@
+<%# locals: (amount_cents:, events_count:, charge_on:, history:) %>
+<%# The third stat, laid out like Raised and Spent beside it; it takes the whole row while they sit two across. %>
+<%# `history` is the latest weekly collections, oldest first. %>
+<% last = history.last %>
+<% average_cents = history.sum(&:amount_cents) / history.size if history.many? %>
+<%# Short enough for a third of a narrow card; the full amount is the tooltip. %>
+<% short_money = ->(cents) { "$#{number_to_human(cents / 100.0, units: { thousand: "k", million: "m" }, format: "%n%u", precision: 3)}" } %>
+<% series = history.map { |fee_revenue| { date: fee_revenue.created_at.to_date.iso8601, value: fee_revenue.amount_cents } } %>
+<div id="fee-revenue-this-week" class="card card--breakdown p-0 flex flex-col min-w-0 sm:col-span-2 lg:col-span-1" style="container-type: inline-size;">
+  <div class="flex items-center gap-2 p-4 pb-1">
+    <h3 class="m-0 flex-1 truncate">Fee revenue</h3>
+    <%= link_to fee_revenues_admin_index_path, class: "flex items-center shrink-0 no-underline muted" do %>
+      See all
+      <%= inline_icon "view-forward" %>
+    <% end %>
+  </div>
+
+  <div class="flex flex-col px-4">
+    <span class="stat__value tracking-tight tabular-nums" style="font-size: clamp(1.5rem, 11cqw, 2.25rem)"><%= render_money amount_cents %></span>
+    <span class="muted text-sm truncate mt-1">Collects <%= charge_on.strftime("%A, %b %-d") %></span>
+  </div>
+
+  <%# Three equal columns, so the figures line up however long they are. %>
+  <dl class="grid grid-cols-3 gap-2 px-4 pt-4 m-0">
+    <div class="flex flex-col min-w-0">
+      <dt class="muted text-xs truncate">Orgs</dt>
+      <dd class="m-0 tabular-nums font-medium truncate"><%= number_with_delimiter events_count %></dd>
+    </div>
+    <% if last %>
+      <div class="flex flex-col min-w-0">
+        <dt class="muted text-xs truncate"><%= last.created_at.strftime("%b %-d") %></dt>
+        <dd class="m-0 tabular-nums font-medium truncate" title="<%= render_money last.amount_cents %>"><%= short_money.call(last.amount_cents) %></dd>
+      </div>
+    <% end %>
+    <% if history.many? %>
+      <div class="flex flex-col min-w-0">
+        <dt class="muted text-xs truncate" title="Average of the last <%= history.size %> collections">Avg / wk</dt>
+        <dd class="m-0 tabular-nums font-medium truncate" title="<%= render_money average_cents %>"><%= short_money.call(average_cents) %></dd>
+      </div>
+    <% end %>
+  </dl>
+
+  <%# The trend of those weekly collections, drawn like the Raised and Spent charts. %>
+  <% if history.many? %>
+    <div class="flex-grow"></div>
+    <div class="relative" style="height: 72px; pointer-events: none;" data-controller="sparkline" data-sparkline-data-value="<%= series.to_json %>">
+      <svg data-sparkline-target="graph"
+           class="balance-chart sparkline sparkline--filled sparkline--up w-full absolute"
+           style="bottom: -2px; left: -4px; width: calc(100% + 8px)"
+           height="72"
+           stroke-width="4"></svg>
+    </div>
+  <% else %>
+    <div class="pb-4"></div>
+  <% end %>
+</div>

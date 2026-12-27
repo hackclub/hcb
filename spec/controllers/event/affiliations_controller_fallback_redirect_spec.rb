@@ -8,8 +8,8 @@ require "rails_helper"
 RSpec.describe Event::AffiliationsController do
   include SessionSupport
 
-  let(:user) { create(:user) }
-  let(:application) { create(:event_application, user:) }
+  let_it_be(:user) { create(:user) }
+  let_it_be(:application) { create(:event_application, user:) }
 
   before { create_session(user, verified: true) }
 

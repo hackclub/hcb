@@ -41,11 +41,12 @@ module Api
       end
 
       expose :category do |organization|
+        tag_names = organization.event_tags.map(&:name)
         category = "nonprofit"
-        category = "climate" if organization.event_tags.where(name: EventTag::Tags::CLIMATE).exists?
-        category = "hack_club" if organization.event_tags.where(name: EventTag::Tags::HACK_CLUB).exists?
-        category = "hackathon" if organization.hackathon?
-        category = "robotics_team" if organization.robotics_team?
+        category = "climate" if tag_names.include?(EventTag::Tags::CLIMATE)
+        category = "hack_club" if tag_names.include?(EventTag::Tags::HACK_CLUB)
+        category = "hackathon" if tag_names.include?(EventTag::Tags::HACKATHON)
+        category = "robotics_team" if tag_names.include?(EventTag::Tags::ROBOTICS_TEAM)
         category = "hack_club_hq" if organization.plan.is_a?(Event::Plan::HackClubAffiliate)
 
         category

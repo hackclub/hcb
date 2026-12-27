@@ -1,8 +1,9 @@
 <% title "Edit Expense on #{@expense.report.name}" %>
 <% @event = @expense.report.event %>
 <% page_md %>
-<%= render "events/nav", selected: :reimbursements unless @use_user_nav %>
-<%= render "users/nav", selected: :reimbursements if @use_user_nav %>
+<% use_user_nav = @use_user_nav || @event.nil? %>
+<%= render "events/nav", selected: :reimbursements unless use_user_nav %>
+<%= render "users/nav", selected: :reimbursements if use_user_nav %>
 
 <div class="mt4">
   <h2 class="heading mt0 flex">

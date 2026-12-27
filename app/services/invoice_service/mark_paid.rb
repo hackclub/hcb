@@ -47,8 +47,14 @@ module InvoiceService
         end
       end
 
-      invoice.set_fields_from_stripe_invoice(remote_invoice)
-      invoice.save!
+      # The invoice is already marked paid at this point, so a failed re-sync of
+      # Stripe's fields is reported rather than raised as if marking paid failed.
+      begin
+        invoice.set_fields_from_stripe_invoice(remote_invoice)
+        invoice.save!
+      rescue => e
+        Rails.error.report(e)
+      end
     end
 
     private

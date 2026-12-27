@@ -3,6 +3,20 @@
 require "cgi"
 
 module EventsHelper
+  EventReviewStatus = Data.define(:label, :badge_class, :explanation)
+
+  # Copy for the admin review modal: the state's badge label, badge colour, and
+  # a line explaining which transitions are still available.
+  def event_review_status(event)
+    if event.approved?
+      EventReviewStatus.new(label: "Approved", badge_class: "bg-success", explanation: "You can still bring it back to pending or reject it.")
+    elsif event.rejected?
+      EventReviewStatus.new(label: "Rejected", badge_class: "bg-error", explanation: "This organization was rejected, which can't be undone.")
+    else
+      EventReviewStatus.new(label: "Pending", badge_class: "bg-pending", explanation: "This organization is waiting on your review.")
+    end
+  end
+
   # Items in the NAV_ITEMS array can be either nav links or sections, and are rendered in order:
 
   # Nav link schema
@@ -36,7 +50,7 @@ module EventsHelper
       icon: "checkmark",
       symbol: :activation_flow,
       adminTool: true,
-      available_proc: ->(event) { policy(event).activation_flow? }
+      available_proc: ->(event) { allowed_to?(:activation_flow?, event) }
     },
     {
       name: "Sign",
@@ -59,7 +73,7 @@ module EventsHelper
       tooltip: "See everything at-a-glance",
       icon: "home",
       symbol: :home,
-      available_proc: ->(event) { policy(event).show? }
+      available_proc: ->(event) { allowed_to?(:show?, event) }
     },
     {
       name: "Announcements",
@@ -67,7 +81,7 @@ module EventsHelper
       tooltip: "View your announcements",
       icon: "announcement",
       symbol: :announcements,
-      available_proc: ->(event) { policy(event).announcement_overview? }
+      available_proc: ->(event) { allowed_to?(:announcement_overview?, event) }
     },
     {
       name: "Transactions",
@@ -75,7 +89,7 @@ module EventsHelper
       tooltip: "View detailed ledger",
       icon: "bank-account",
       symbol: :transactions,
-      available_proc: ->(event) { policy(event).transactions? }
+      available_proc: ->(event) { allowed_to?(:transactions?, event) }
     },
     {
       name: "Account numbers",
@@ -83,11 +97,11 @@ module EventsHelper
       tooltip: "View account numbers",
       icon: "hashtag",
       symbol: :account_number,
-      available_proc: ->(event) { policy(event).account_number? }
+      available_proc: ->(event) { allowed_to?(:account_number?, event) }
     },
     {
       section: "Receive",
-      available_proc: ->(event) { policy(event).donation_overview? || policy(event).invoices? || policy(event.check_deposits.build).index? }
+      available_proc: ->(event) { allowed_to?(:donation_overview?, event) || allowed_to?(:invoices?, event) || allowed_to?(:index?, event.check_deposits.build) }
     },
     {
       name: "Donations",
@@ -96,7 +110,7 @@ module EventsHelper
       icon: "support",
       data: { tour_step: "donations" },
       symbol: :donations,
-      available_proc: ->(event) { policy(event).donation_overview? }
+      available_proc: ->(event) { allowed_to?(:donation_overview?, event) }
     },
     {
       name: "Invoices",
@@ -104,7 +118,7 @@ module EventsHelper
       tooltip: "Collect sponsor payments",
       icon: "payment-docs",
       symbol: :invoices,
-      available_proc: ->(event) { policy(event).invoices? }
+      available_proc: ->(event) { allowed_to?(:invoices?, event) }
     },
     {
       name: "Check deposits",
@@ -112,11 +126,11 @@ module EventsHelper
       tooltip: "Deposit a check",
       icon: "cheque",
       symbol: :deposit_check,
-      available_proc: ->(event) { policy(event.check_deposits.build).index? }
+      available_proc: ->(event) { allowed_to?(:index?, event.check_deposits.build) }
     },
     {
       section: "Spend",
-      available_proc: ->(event) { policy(event).card_overview? || policy(event).card_grant_overview? || policy(event).transfers? || policy(event).reimbursements? || policy(event).employees? }
+      available_proc: ->(event) { allowed_to?(:card_overview?, event) || allowed_to?(:card_grant_overview?, event) || allowed_to?(:transfers?, event) || allowed_to?(:reimbursements?, event) || allowed_to?(:employees?, event) }
     },
     {
       name: "Cards",
@@ -125,7 +139,7 @@ module EventsHelper
       icon: "card",
       data: { tour_step: "cards" },
       symbol: :cards,
-      available_proc: ->(event) { policy(event).card_overview? }
+      available_proc: ->(event) { allowed_to?(:card_overview?, event) }
     },
     {
       name: "Grants",
@@ -133,7 +147,7 @@ module EventsHelper
       tooltip: "Manage card grants",
       icon: "bag",
       symbol: :card_grants,
-      available_proc: ->(event) { policy(event).card_grant_overview? }
+      available_proc: ->(event) { allowed_to?(:card_grant_overview?, event) }
     },
     {
       name: "Transfers",
@@ -141,7 +155,7 @@ module EventsHelper
       tooltip: "Send & transfer money",
       icon: "payment-transfer",
       symbol: :transfers,
-      available_proc: ->(event) { policy(event).transfers? && !Flipper.enabled?(:payments_contractors_refresh_2026_06_26, event) }
+      available_proc: ->(event) { allowed_to?(:transfers?, event) && !event.payments_and_contractors_enabled? }
     },
     {
       name: "Payments",
@@ -149,7 +163,7 @@ module EventsHelper
       tooltip: "Send & transfer money",
       icon: "payment-transfer",
       symbol: :payments,
-      available_proc: ->(event) { policy(event).payments? }
+      available_proc: ->(event) { allowed_to?(:payments?, event) }
     },
     {
       name: "Contractors",
@@ -159,7 +173,7 @@ module EventsHelper
       icon: "person-badge",
       symbol: :contractors,
       beta: true,
-      available_proc: ->(event) { policy(event).contractors? }
+      available_proc: ->(event) { allowed_to?(:contractors?, event) }
     },
     {
       name: "Reimbursements",
@@ -168,11 +182,11 @@ module EventsHelper
       tooltip: "Reimburse team members & volunteers",
       icon: "reimbursement",
       symbol: :reimbursements,
-      available_proc: ->(event) { policy(event).reimbursements? }
+      available_proc: ->(event) { allowed_to?(:reimbursements?, event) }
     },
     {
       section: "",
-      available_proc: ->(event) { policy(event).team? || policy(event).promotions? || policy(event).g_suite_overview? || policy(event).documentation? || policy(event).sub_organizations? }
+      available_proc: ->(event) { allowed_to?(:team?, event) || allowed_to?(:promotions?, event) || allowed_to?(:g_suite_overview?, event) || allowed_to?(:documentation?, event) || allowed_to?(:sub_organizations?, event) }
     },
     {
       name: "Team",
@@ -180,36 +194,36 @@ module EventsHelper
       tooltip: "Manage your team",
       icon: "people-2",
       symbol: :team,
-      available_proc: ->(event) { policy(event).team? }
+      available_proc: ->(event) { allowed_to?(:team?, event) }
     },
     {
       name: "Perks",
       path_proc: ->(event_id) { event_promotions_path(event_id:) },
       tooltip: "Receive promos & discounts",
-      dynamic_tooltip: ->(event) { !policy(event).promotions? ? "Your account isn't eligible to receive promos & discounts" : "Receive promos & discounts" },
+      dynamic_tooltip: ->(event) { !allowed_to?(:promotions?, event) ? "Your account isn't eligible to receive promos & discounts" : "Receive promos & discounts" },
       icon: "perks",
       data: { tour_step: "perks" },
       symbol: :promotions,
-      available_proc: ->(event) { policy(event).promotions? }
+      available_proc: ->(event) { allowed_to?(:promotions?, event) }
     },
     {
       name: "Google Workspace",
       path_proc: ->(event_id) { event_g_suite_overview_path(event_id:) },
       tooltip: "Manage domain Google Workspace",
       dynamic_tooltip: lambda do |event|
-        if !policy(event).g_suite_overview?
+        if !allowed_to?(:g_suite_overview?, event)
           "Your organization isn't eligible for Google Workspace."
         else
           if event.g_suites.any?
             "Manage domain Google Workspace"
           else
-            Flipper.enabled?(:google_workspace, event) ? "Set up domain Google Workspace" : "Register for Google Workspace Waitlist"
+            Flipper.enabled?(:google_workspace, event) ? "Set up domain Google Workspace" : "Register for Google Workspace waitlist"
           end
         end
       end,
       icon: "google",
       symbol: :google_workspace,
-      available_proc: ->(event) { policy(event).g_suite_overview? }
+      available_proc: ->(event) { allowed_to?(:g_suite_overview?, event) }
     },
     {
       name: "Documents",
@@ -217,7 +231,7 @@ module EventsHelper
       tooltip: "View legal documents and financial statements",
       icon: "docs",
       symbol: :documentation,
-      available_proc: ->(event) { policy(event).documentation? }
+      available_proc: ->(event) { allowed_to?(:documentation?, event) }
     },
     {
       name: "Sub-organizations",
@@ -225,11 +239,11 @@ module EventsHelper
       tooltip: "Create & manage sub-organizations",
       icon: "channels",
       symbol: :sub_organizations,
-      available_proc: ->(event) { policy(event).sub_organizations? }
+      available_proc: ->(event) { allowed_to?(:sub_organizations?, event) }
     },
     {
       dropdown: "Settings",
-      available_proc: ->(event) { policy(event).edit? },
+      available_proc: ->(event) { allowed_to?(:edit?, event) },
       tooltip: "Edit organization settings",
       icon: "settings",
       dropdown_items: [
@@ -352,7 +366,7 @@ module EventsHelper
     children << tag.span("BETA", class: "badge bg-info text-xs ml-3") if beta
     children = safe_join(children)
 
-    if admin && !auditor_signed_in?
+    if admin && !allowed_to?(:view_admin_dock_items?, :staff)
       return ""
     end
 
@@ -416,6 +430,10 @@ module EventsHelper
         validate_amount_range(opt[:key_base], params)
       end
     end
+  end
+
+  def hq_without_reader_access?(event)
+    event.id == EventMappingEngine::EventIds::HACK_CLUB_HQ && !allowed_to?(:view_full_history?, event)
   end
 
   def auto_discover_feed(event)
