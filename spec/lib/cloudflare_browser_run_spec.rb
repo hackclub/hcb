@@ -66,7 +66,8 @@ RSpec.describe CloudflareBrowserRun do
     before { allow(Rails.env).to receive(:development?).and_return(true) }
 
     it "renders in a local browser without a Cloudflare token" do
-      stub_const("ENV", ENV.to_h.except("CLOUDFLARE__BROWSER_RUN_API_TOKEN"))
+      allow(Credentials).to receive(:fetch).and_call_original
+      allow(Credentials).to receive(:fetch).with(:CLOUDFLARE, :BROWSER_RUN_API_TOKEN).and_return(nil)
 
       pdf = PDF::Reader.new(StringIO.new(described_class.pdf("<p>first</p><p style='break-before: page'>second</p>")))
       expect(pdf.pages.map { |page| page.text.strip }).to eq(["first", "second"])
