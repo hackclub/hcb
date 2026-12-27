@@ -88,7 +88,7 @@ RSpec.describe Tax1099ImportService do
   it "has already put the form on its legal entity by the time TaxBandits is contacted" do
     legal_entity_at_submission = :not_called
     allow(TaxbanditsService).to receive(:create_from_data) do |payload|
-      legal_entity_at_submission = Tax::Form.find(payload["PayeeRef"].to_i).legal_entity
+      legal_entity_at_submission = Tax::Form.find(payload["PayeeRef"].delete_prefix("whcert_")).legal_entity
       { "SubmissionId" => "sub-1" }
     end
 
@@ -148,7 +148,7 @@ RSpec.describe Tax1099ImportService do
       expect(Tax::W9PdfStore.claim(token)).to eq(pdf_bytes.b)
     end
 
-    it "sends the reviewed W-9 data under the form's numeric PayeeRef" do
+    it "sends the reviewed W-9 data under a PayeeRef made from the form's id" do
       result = run
 
       expect(TaxbanditsService).to have_received(:create_from_data).with(
@@ -752,7 +752,7 @@ RSpec.describe Tax1099ImportService do
       committed_form = nil
       allow(TaxbanditsService).to receive(:create_from_data) do |payload|
         open_during_call = ActiveRecord::Base.connection.open_transactions
-        committed_form = Tax::Form.find(payload["PayeeRef"].to_i)
+        committed_form = Tax::Form.find(payload["PayeeRef"].delete_prefix("whcert_"))
         { "SubmissionId" => "sub-1" }
       end
 

@@ -37,7 +37,7 @@ RSpec.describe "POST /taxbandits/webhook", type: :request do
     expect(synced).to eq([form])
   end
 
-  it "syncs a form sent under a numeric PayeeRef" do
+  it "syncs a form sent under a PayeeRef made from its id" do
     form = create(:tax_form, legal_entity:).tap(&:send!)
     synced = []
     allow_any_instance_of(Tax::Form).to receive(:sync_with_taxbandits) { |f| synced << f }

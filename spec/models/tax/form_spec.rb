@@ -324,12 +324,8 @@ RSpec.describe Tax::Form, type: :model do
   end
 
   describe "#generate_taxbandits_payee_ref" do
-    it "is the form's id, padded to 8 digits" do
-      expect(build(:tax_form, legal_entity:, id: 812).generate_taxbandits_payee_ref).to eq("00000812")
-    end
-
-    it "keeps every digit of an id longer than 8" do
-      expect(build(:tax_form, legal_entity:, id: 1_234_567_890).generate_taxbandits_payee_ref).to eq("1234567890")
+    it "is the form's id, prefixed with whcert_" do
+      expect(build(:tax_form, legal_entity:, id: 812).generate_taxbandits_payee_ref).to eq("whcert_812")
     end
 
     it "raises for an unsaved form" do
@@ -338,7 +334,7 @@ RSpec.describe Tax::Form, type: :model do
   end
 
   describe "#send!" do
-    it "creates the certificate under a numeric PayeeRef, and records it" do
+    it "creates the certificate under a PayeeRef made from the form's id, and records it" do
       form = create(:tax_form, legal_entity:)
       allow(TaxbanditsService).to receive(:create_whcertificate).and_return({ "Url" => "https://example.com/sign?whid=1", "SubmissionId" => "b2a54c3a-37de-4cd7-912c-fad5e8ac713b" })
 

@@ -208,14 +208,14 @@ module Tax
 
     # The PayeeRef to create this form's certificate under. TaxBandits ignores
     # case in PayeeRefs, so public_id can't be used: two that differ only by case
-    # would share a certificate. Padded because some TaxBandits endpoints require
-    # a PayeeRef of at least 4 characters.
+    # would share a certificate. Named after TaxBandits' WhCertificate, its term
+    # for a W-8 or W-9.
     #
     # Only for creating a certificate. To look one up, use #taxbandits_payee_ref.
     def generate_taxbandits_payee_ref
       raise ArgumentError, "can't create a PayeeRef for an unsaved tax form" if id.nil?
 
-      id.to_s.rjust(8, "0")
+      "whcert_#{id}"
     end
 
     def sync_with_taxbandits
