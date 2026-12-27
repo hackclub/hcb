@@ -1,22 +1,19 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import Snowfall from 'react-snowfall'
+import { DESKTOP } from '../../breakpoints'
+
+const showSnow = window.matchMedia(
+  `${DESKTOP} and (prefers-reduced-motion: no-preference)`
+)
 
 export default function Snow() {
-  return (
-    <>
-      <div
-        style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          width: '100%',
-          height: '100%',
-          zIndex: 9999,
-          pointerEvents: 'none',
-        }}
-      >
-        <Snowfall snowflakeCount={75} />
-      </div>
-    </>
-  )
+  const [enabled, setEnabled] = useState(showSnow.matches)
+
+  useEffect(() => {
+    const update = () => setEnabled(showSnow.matches)
+    showSnow.addEventListener('change', update)
+    return () => showSnow.removeEventListener('change', update)
+  }, [])
+
+  return enabled ? <Snowfall snowflakeCount={75} /> : null
 }
