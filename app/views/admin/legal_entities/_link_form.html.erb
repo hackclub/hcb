@@ -8,7 +8,7 @@
 <% if candidates.empty? %>
   <p class="my-0 muted">The recipient<%= " (#{email})" if email.present? %> has no active, unbanned legal entities to link to.</p>
 <% else %>
-  <%= form_with url: link_url, method: :post, class: "flex flex-wrap items-center gap-2", data: { turbo_confirm: "Link #{legal_entity.name} to the chosen legal entity? Payments from #{legal_entity.managing_event.name} will be reported under its tax information. This can't be undone." } do |form| %>
+  <%= form_with url: link_url, method: :post, namespace: dom_id(legal_entity), class: "flex flex-wrap items-center gap-2", data: { turbo_confirm: "Link #{legal_entity.name} to the chosen legal entity? Payments from #{legal_entity.managing_event.name} will be reported under its tax information. This can't be undone." } do |form| %>
     <% options = candidates.map do |le|
          form_status = if le.completed_tax_form?
                          "tax form on file"
