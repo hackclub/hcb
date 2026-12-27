@@ -31,10 +31,9 @@ class CommentMailbox < ApplicationMailbox
 
   private
 
-  # Some clients reply with only an HTML part, so fall back to its text
-  # before giving up; EmailReplyParser can't take nil.
+  # EmailReplyParser can't take nil.
   def reply_content
-    content = text || html && Loofah.html5_fragment(html).to_text || body
+    content = plain_text
     return if content.blank?
 
     EmailReplyParser.parse_reply(content).encode("utf-8", invalid: :replace, undef: :replace)
@@ -56,7 +55,9 @@ class CommentMailbox < ApplicationMailbox
   def ensure_permissions?
     return false if @comment.nil?
 
-    Authz.for(@user).allowed_to?(:new?, @comment)
+    # The reply goes on the same record with the same admin_only, so whoever
+    # could create the comment being replied to can create the reply.
+    Authz.for(@user).allowed_to?(:create?, @comment)
   end
 
   def bounce_missing_comment

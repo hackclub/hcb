@@ -31,6 +31,7 @@ class Payment < ApplicationRecord
   include PgSearch::Model
   include Receiptable
   include Commentable
+  include Freezable
   has_paper_trail
 
   belongs_to :payee
@@ -44,6 +45,9 @@ class Payment < ApplicationRecord
   has_one :payroll_position, through: :payroll_invoice
 
   monetize :amount_cents, with_model_currency: :currency
+
+  validates :amount_cents, numericality: { greater_than: 0, message: "must be greater than 0" }
+  validates :purpose, presence: true
 
   enum :classification, { goods: "goods", attorney_or_medical_services: "attorney_or_medical_services", general_services: "general_services" }, prefix: :for
 

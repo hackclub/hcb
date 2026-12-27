@@ -22,7 +22,7 @@ RSpec.describe Ledger::Item, type: :model do
     end
 
     describe "primary_ledger association" do
-      let(:primary_ledger) do
+      let_it_be(:primary_ledger) do
         # Event automatically creates a primary ledger
         create(:event).ledger
       end

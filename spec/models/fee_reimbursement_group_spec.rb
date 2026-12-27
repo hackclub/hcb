@@ -7,8 +7,8 @@ RSpec.describe FeeReimbursementGroup, type: :model do
   # where the mapper's Stripe top-up memo rule (meant for Issuing balance
   # top-ups) puts a top-up it can't attribute, which only happens to an item
   # with no group yet; both must exist.
-  let!(:hack_club_bank) { create(:event, id: EventMappingEngine::EventIds::HACK_CLUB_BANK) }
-  let!(:noevent) { create(:event, id: EventMappingEngine::EventIds::NOEVENT) }
+  let_it_be(:hack_club_bank) { create(:event, id: EventMappingEngine::EventIds::HACK_CLUB_BANK) }
+  let_it_be(:noevent) { create(:event, id: EventMappingEngine::EventIds::NOEVENT) }
 
   it "is keyed on the ISO week" do
     group = create(:fee_reimbursement_group, key: "2026_42")

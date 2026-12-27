@@ -519,9 +519,17 @@ $(document).on(
   'keydown',
   '[data-behavior~=ctrl_enter_submit]',
   function (event) {
-    if ((event.ctrlKey || event.metaKey) && event.key == 'Enter') {
-      $(this).closest('form').get(0).requestSubmit()
-    }
+    if (!(event.ctrlKey || event.metaKey) || event.key != 'Enter') return
+
+    const form = this.form || this.closest('form')
+    if (!form) return
+    event.preventDefault()
+
+    // Submit with the form's default button, as Enter in a text field does,
+    // so its data-turbo-confirm still asks and a disabled one still blocks
+    const submitter = [...form.elements].find(el => el.type === 'submit')
+    if (submitter?.disabled) return
+    form.requestSubmit(submitter)
   }
 )
 

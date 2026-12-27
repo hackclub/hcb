@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe Maintenance::BackfillLedgerItemCommentsTask, versioning: true do
-  let(:item) { create(:ledger_item) }
-  let(:hcb_code) { create(:hcb_code, ledger_item: item) }
+  let_it_be(:item) { create(:ledger_item) }
+  let_it_be(:hcb_code) { create(:hcb_code, ledger_item: item) }
 
   def legacy_comment(commentable, **attributes)
     create(:comment, commentable:, **attributes)

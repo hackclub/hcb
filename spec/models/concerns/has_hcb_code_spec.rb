@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe HasHcbCode do
-  let(:event) {
+  let_it_be(:event) {
     event = create(:event)
     create(:canonical_pending_transaction, amount_cents: 1000, event:, fronted: true)
     event

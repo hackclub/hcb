@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe "public_activity/raw_pending_stripe_transaction/_create" do
-  let(:user) { create(:user) }
-  let(:event) { create(:event, name: "Hack Club HQ") }
+  let_it_be(:user) { create(:user) }
+  let_it_be(:event) { create(:event, name: "Hack Club HQ") }
 
   # View specs have no controller behind `allowed_to?`.
   before do
@@ -76,6 +76,14 @@ RSpec.describe "public_activity/raw_pending_stripe_transaction/_create" do
 
     expect(html.text.squish).to include("You withdrew $15.00 from Merchant 1 for Hack Club HQ")
     expect(html.css("a").map { |a| a["href"] }).to include(ledger_item_path(ledger_item))
+  end
+
+  it "describes a teller cash advance as a withdrawal" do
+    raw, = create_authorization(stripe_merchant_category_code: "6010")
+
+    html = render_activity(raw)
+
+    expect(html.text.squish).to include("You withdrew $15.00 from Merchant 1 for Hack Club HQ")
   end
 
   it "falls back to the raw transaction before it has a ledger item" do

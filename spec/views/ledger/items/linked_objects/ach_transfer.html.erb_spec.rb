@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe "ledger/items/linked_objects/_ach_transfer" do
-  let(:event) { create(:event, :with_positive_balance) }
-  let(:ach_transfer) { create(:ach_transfer, event:) }
+  let_it_be(:event) { create(:event, :with_positive_balance) }
+  let_it_be(:ach_transfer) { create(:ach_transfer, event:) }
   let(:ledger_item) { ach_transfer.reload.ledger_item }
 
   # View specs have no controller behind `allowed_to?`, so every check

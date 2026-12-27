@@ -1,3 +1,7 @@
 <% title "Apply" %>
+<% content_for :head do %>
+  <%# Leaves out ?ref= so campaign links count as one page. %>
+  <link rel="canonical" href="<%= new_application_url %>">
+<% end %>
 
 <%= render partial: "event/applications/begin" %>

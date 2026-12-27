@@ -45,8 +45,7 @@ class HcbCodeMailbox < ApplicationMailbox
   private
 
   def set_commands
-    content = text || html && Loofah.html5_fragment(html).to_text || body
-    @commands = content&.lines&.select { |line| line.strip.start_with?("@") }&.map { |cmd|
+    @commands = plain_text&.lines&.select { |line| line.strip.start_with?("@") }&.map { |cmd|
       {
         "command"  => cmd.strip.split(" ")[0],
         "argument" => cmd.sub(cmd.strip.split(" ")[0], "").strip

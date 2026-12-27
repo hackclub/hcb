@@ -14,8 +14,8 @@ RSpec.describe "Api::V3 authorization", type: :request do
     reimbursed_expenses hcb_fees invoices ach_transfers checks cards
   ].freeze
 
-  let(:transparent) { create(:event, is_public: true) }
-  let(:private_org) { create(:event, is_public: false) }
+  let_it_be(:transparent) { create(:event, is_public: true) }
+  let_it_be(:private_org) { create(:event, is_public: false) }
 
   def hcb_code_on(event)
     create(:canonical_transaction).tap { create(:canonical_event_mapping, canonical_transaction: it, event:) }.reload.local_hcb_code

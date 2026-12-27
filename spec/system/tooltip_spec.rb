@@ -4,7 +4,7 @@ require "rails_helper"
 
 # Shared tooltips (app/assets/javascripts/ui.js)
 RSpec.describe "Tooltips", type: :system do
-  let(:user) { create(:user) }
+  let_it_be(:user) { create(:user) }
 
   before { sign_in(user) }
 

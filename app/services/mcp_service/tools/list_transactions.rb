@@ -17,6 +17,7 @@ module McpService
         Lists transactions, newest first (pending ones on top), from one organization or,
         without organization_id, from all of your organizations.
         Amounts are in cents: negative is money leaving the organization, positive is money coming in.
+        A card charge gives the last four digits of the card it was made on (card.last4), for matching it to a receipt.
         $0 transactions are only listed when pending, settled or reversed, so most declined card charges aren't.
         Filter with `query`, a MongoDB-style filter. Fields: memo, amount_cents, datetime,
         status (#{STATUSES.join(", ")}), receipt_required, receipt_count, marked_no_or_lost_receipt_at,

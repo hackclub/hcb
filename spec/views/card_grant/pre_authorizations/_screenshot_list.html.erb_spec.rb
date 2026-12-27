@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe "card_grant/pre_authorizations/_screenshot_list" do
-  let(:event) { create(:event, :with_positive_balance, plan_type: Event::Plan::HackClubAffiliate) }
-  let(:card_grant) { create(:card_grant, event:) }
+  let_it_be(:event) { create(:event, :with_positive_balance, plan_type: Event::Plan::HackClubAffiliate) }
+  let_it_be(:card_grant) { create(:card_grant, event:) }
   let(:pre_authorization) { card_grant.pre_authorization || card_grant.create_pre_authorization! }
 
   def render_list

@@ -7,12 +7,14 @@ require "rails_helper"
 # grantee's name. CardGrant#email is declared sensitive, so these renders also
 # fail if any other part of the page shows it without asking the rule.
 RSpec.describe "Card grant emails", type: :request do
-  let(:event) { authz_org(:with_positive_balance, plan_type: Event::Plan::HackClubAffiliate) }
-  let!(:card_grant) { create(:card_grant, event:, email: "grantee@example.com", purpose: "Robotics parts") }
+  # Built once for the file and found again in each example; the one example
+  # that changes the grant rolls back after itself.
+  let_it_be(:event) { authz_org(:with_positive_balance, plan_type: Event::Plan::HackClubAffiliate) }
+  let_it_be(:card_grant) { create(:card_grant, event:, email: "grantee@example.com", purpose: "Robotics parts") }
 
   { reader: false, member: true, manager: true, auditor: true, admin: true }.each do |persona, sees_email|
     describe "as #{persona}" do
-      let(:user) { authz_user(persona, event) }
+      let_it_be(:user) { authz_user(persona, event) }
 
       def search_grants(query)
         get event_card_grant_card_overview_path(event, q: query), headers: { "Turbo-Frame" => "card_grant_card_overview" }
