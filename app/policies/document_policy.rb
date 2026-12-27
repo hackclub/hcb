@@ -27,6 +27,6 @@ class DocumentPolicy < ApplicationPolicy
 
   private
 
-  def letter? = !(record&.unapproved? || record&.pending?) && !record.demo_mode? && (reader?(record) || staff?(:read))
+  def letter? = !(record&.unapproved? || record&.pending?) && (reader?(record) || staff?(:read))
 
 end

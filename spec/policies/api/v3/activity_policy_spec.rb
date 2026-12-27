@@ -5,10 +5,9 @@ require "rails_helper"
 RSpec.describe Api::V3::ActivityPolicy do
   subject(:policy) { described_class.new(activity, user: nil) }
 
-  let_it_be(:indexable_event) { create(:event, is_public: true, is_indexable: true, demo_mode: false) }
-  let_it_be(:non_indexable_event) { create(:event, is_public: true, is_indexable: false, demo_mode: false) }
-  let_it_be(:non_public_event) { create(:event, is_public: false, is_indexable: true, demo_mode: false) }
-  let_it_be(:demo_event) { create(:event, is_public: true, is_indexable: true, demo_mode: true) }
+  let_it_be(:indexable_event) { create(:event, is_public: true, is_indexable: true) }
+  let_it_be(:non_indexable_event) { create(:event, is_public: true, is_indexable: false) }
+  let_it_be(:non_public_event) { create(:event, is_public: false, is_indexable: true) }
 
   # `PublicActivity.enabled = false` in rails_helper.rb disables the
   # gem's automatic activity creation, so we build rows directly to
@@ -38,14 +37,6 @@ RSpec.describe Api::V3::ActivityPolicy do
 
     context "when event_id points to a non-public (private) event" do
       let(:activity) { build_activity(event_id: non_public_event.id) }
-
-      it "denies" do
-        expect(policy.apply(:show?)).to be false
-      end
-    end
-
-    context "when event_id points to a demo-mode event" do
-      let(:activity) { build_activity(event_id: demo_event.id) }
 
       it "denies" do
         expect(policy.apply(:show?)).to be false

@@ -43,14 +43,14 @@ RSpec.describe ApplicationPolicy do
     it "asks the rule again after the record changes, nested checks included" do
       event = build(:event)
       policy = policy_class do
-        def show? = !record.demo_mode?
+        def show? = !record.financially_frozen?
         def inner? = check?(:show?)
         def outer? = allowed_to?(:show?) && check?(:inner?)
       end.new(event, user: nil)
 
       expect(policy.apply(:outer?)).to be(true)
 
-      event.demo_mode = true
+      event.financially_frozen = true
 
       expect(policy.apply(:show?)).to be(false)
       expect(policy.apply(:outer?)).to be(false)

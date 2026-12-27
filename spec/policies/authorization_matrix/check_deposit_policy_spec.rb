@@ -42,10 +42,6 @@ RSpec.describe CheckDepositPolicy, type: :policy do
     rule_matrix :create?, record: mine, v4_scopes: "read write admin:read", v4: depositors
   end
 
-  describe "create? on a demo org" do
-    rule_matrix :create?, record: mine, org: -> { authz_org(:demo_mode) }, web: [], v4: []
-  end
-
   describe "create? on a plan without check deposits" do
     rule_matrix :create?, record: mine, org: no_check_deposits, web: [], v4: []
   end

@@ -58,17 +58,16 @@ RSpec.describe "Api::V3 authorization", type: :request do
       end
     end
 
-    it "leaves private, demo and unlisted orgs out of the directory" do
+    it "leaves private and unlisted orgs out of the directory" do
       listed = create(:event, is_public: true, is_indexable: true)
       unlisted = create(:event, is_public: true, is_indexable: false)
-      demo = create(:event, :demo_mode, is_public: true, is_indexable: true)
       private_org
 
       get "/api/v3/organizations", params: { per_page: 100 }
 
       ids = response.parsed_body.map { it["id"] }
       expect(ids).to include(listed.public_id)
-      expect(ids).not_to include(unlisted.public_id, demo.public_id, private_org.public_id)
+      expect(ids).not_to include(unlisted.public_id, private_org.public_id)
     end
   end
 
