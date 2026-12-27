@@ -133,6 +133,33 @@ RSpec.describe UsersController do
     end
   end
 
+  describe "#edit phone number label" do
+    render_views
+
+    it "points the label at the visible phone input in settings" do
+      user = create(:user)
+      create_session(user, verified: true)
+
+      get(:edit)
+
+      body = Nokogiri::HTML5(response.body)
+      expect(body.at_css("label[for='phone_raw']").text.squish).to eq("Mobile phone number")
+      expect(body.at_css("input#phone_raw[type='tel']")).to be_present
+    end
+
+    it "points the label at the visible phone input during onboarding" do
+      user = create(:user)
+      user.update_column(:full_name, nil)
+      create_session(user, verified: true)
+
+      get(:edit)
+
+      body = Nokogiri::HTML5(response.body)
+      expect(body.at_css("label[for='phone_raw']").text.squish).to eq("Mobile phone number")
+      expect(body.at_css("input#phone_raw[type='tel']")).to be_present
+    end
+  end
+
   describe "#clear_card_locking_suppression" do
     it "lets an admin clear a suppression early" do
       admin_user = create(:user, :make_admin)
@@ -277,6 +304,41 @@ RSpec.describe UsersController do
       expect(response.body).to include("Sign in with your fingerprint, face, or a hardware security key.")
       expect(response.body).to include(user_generate_backup_codes_path(user))
       expect(response.body).not_to include(user_disable_backup_codes_path(user))
+      page = Nokogiri::HTML5(response.body)
+      button = page.at_css("#security-keys button")
+      expect(button["disabled"]).to be_nil
+      expect(button["data-modal"]).to eq("webauthn_register")
+      expect(page.at_css("#webauthn_register")).to be_present
+    end
+
+    it "disables security key registration when an admin views another user's security page" do
+      target_user = create(:user)
+      admin = create(:user, :make_admin)
+      create_session(admin, verified: true)
+
+      get(:edit_security, params: { id: target_user.id })
+
+      expect(response).to have_http_status(:ok)
+      page = Nokogiri::HTML5(response.body)
+      button = page.at_css("#security-keys button")
+      expect(button["disabled"]).not_to be_nil
+      expect(button["data-modal"]).to be_nil
+      expect(page.at_css("#webauthn_register")).to be_nil
+    end
+  end
+
+  describe "#edit_security while impersonating" do
+    render_views
+
+    it "disables security key registration" do
+      user = create(:user)
+      create_session(user, verified: true).update!(impersonated_by: create(:user, :make_admin))
+
+      get(:edit_security, params: { id: user.id })
+
+      page = Nokogiri::HTML5(response.body)
+      expect(page.at_css("#security-keys button")["disabled"]).not_to be_nil
+      expect(page.at_css("#webauthn_register")).to be_nil
     end
   end
 
@@ -330,6 +392,23 @@ RSpec.describe UsersController do
       expect(response.body).not_to include("Someone else's email")
       expect(response.body.scan(/data-modal="message_(\d+)"/).flatten.map(&:to_i)).to eq([newer.id, older.id])
       expect(response.body).to include(emails_admin_index_path(user_id: user.id))
+    end
+
+    [false, true].each do |redesign|
+      it "escapes the user's name in the modal title with the redesign #{redesign ? "on" : "off"}" do
+        auditor = create(:user, :make_auditor)
+        redesign ? Flipper.enable(Admin::SidebarLayout::FLAG, auditor) : Flipper.disable(Admin::SidebarLayout::FLAG)
+        user = create(:user, full_name: nil, email: %("<img src=//example.com/t.gif>"@example.org))
+        message = Ahoy::Message.create!(user:, to: user.email, subject: "Login code", sent_at: 1.hour.ago)
+        create_session(auditor, verified: true)
+
+        get(:admin_details_emails, params: { id: user.id })
+
+        expect(response).to have_http_status(:ok)
+        page = Nokogiri::HTML5(response.body)
+        expect(page.at_css("#message_#{message.id}_title").text).to eq(%(Email to "<img src=//example.com/t.gif>"))
+        expect(page.css("img[src*='example.com/t.gif']")).to be_empty
+      end
     end
 
     it "shows a blank slate when no emails have been sent" do
@@ -614,6 +693,55 @@ RSpec.describe UsersController do
       patch(:update, params: { id: user.id, user: { phone_number_verification_bypassed: "1" } })
 
       expect(user.reload.phone_number_verification_bypassed).to eq(false)
+    end
+
+    it "keeps a locked account locked when an admin saves a form without the lock field" do
+      user = create(:user, locked_at: 1.day.ago)
+      create_session(create(:user, :make_admin), verified: true)
+
+      patch(:update, params: { id: user.id, user: { preferred_name: "Orpheus" } })
+
+      expect(user.reload.preferred_name).to eq("Orpheus")
+      expect(user).to be_locked
+    end
+
+    it "lets an admin edit a locked admin's other settings without touching the lock" do
+      locked_admin = create(:user, :make_admin, locked_at: 1.day.ago)
+      create_session(create(:user, :make_admin), verified: true)
+
+      patch(:update, params: { id: locked_admin.id, user: { preferred_name: "Orpheus" } })
+
+      expect(flash[:error]).to be_nil
+      expect(locked_admin.reload.preferred_name).to eq("Orpheus")
+      expect(locked_admin).to be_locked
+    end
+
+    it "unlocks an account when an admin unticks the lock field" do
+      user = create(:user, locked_at: 1.day.ago)
+      create_session(create(:user, :make_admin), verified: true)
+
+      patch(:update, params: { id: user.id, user: { locked: "0" } })
+
+      expect(user.reload).not_to be_locked
+    end
+
+    it "locks an account when an admin ticks the lock field" do
+      user = create(:user)
+      create_session(create(:user, :make_admin), verified: true)
+
+      patch(:update, params: { id: user.id, user: { locked: "1" } })
+
+      expect(user.reload).to be_locked
+    end
+
+    it "does not let a non-superadmin unlock a locked admin" do
+      locked_admin = create(:user, :make_admin, locked_at: 1.day.ago)
+      create_session(create(:user, :make_admin), verified: true)
+
+      patch(:update, params: { id: locked_admin.id, user: { locked: "0" } })
+
+      expect(flash[:error]).to eq("Only superadmins can lock or unlock admins.")
+      expect(locked_admin.reload).to be_locked
     end
 
     it "does not let a regular user pretend not to be an admin" do

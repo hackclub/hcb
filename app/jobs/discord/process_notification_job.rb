@@ -23,7 +23,9 @@ module Discord
       # org's money, and would post the cardholder and card digits to Discord.
       return if @activity.key.start_with?("stripe_card.")
 
-      @event = @activity.event
+      # Not `@activity.event`, which for a transfer is the receiving organization.
+      # The activity queues this job for the organization it happened in.
+      @event = Event.find(@activity.event_id)
       return if @event.discord_channel_id.blank?
 
       if awaiting_ledger_item? && attempt < LEDGER_ITEM_RETRY_LIMIT

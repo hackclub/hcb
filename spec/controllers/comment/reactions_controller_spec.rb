@@ -7,14 +7,17 @@ RSpec.describe Comment::ReactionsController do
 
   render_views
 
-  let(:event) { create(:event) }
+  let_it_be(:event) { create(:event) }
   # Comments on an Event itself are admin-only, so react on something the
   # event's organizers can see.
-  let(:comment) { create(:comment, commentable: create(:disbursement, event:)) }
-  let(:user) { create(:user) }
+  let_it_be(:comment) { create(:comment, commentable: create(:disbursement, event:)) }
+  let_it_be(:user) { create(:user) }
+
+  before_all do
+    create(:organizer_position, user:, event:)
+  end
 
   before do
-    create(:organizer_position, user:, event:)
     create_session(user, verified: true)
   end
 

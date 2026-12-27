@@ -58,6 +58,7 @@ class WiseTransfer < ApplicationRecord
   include Freezable
 
   include HasWiseRecipient
+  include AssignsCurrencyFirst
 
   include Hashid::Rails
   hashid_config salt: ""

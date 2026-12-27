@@ -7,11 +7,11 @@ RSpec.describe HcbCodeMailbox, type: :mailbox do
 
   include ActionMailbox::TestHelper
 
-  let!(:user) { create(:user, access_level: :admin) }
-  let!(:event) { create(:event) }
-  let!(:organizer_position) { create(:organizer_position, event:, user:) }
-  let!(:canonical_transaction) { create(:canonical_transaction, hcb_code: "HCB-600-iauth_1234567890abcdefghijklmn") }
-  let!(:canonical_event_mapping) { create(:canonical_event_mapping, event:, canonical_transaction:) }
+  let_it_be(:user) { create(:user, access_level: :admin) }
+  let_it_be(:event) { create(:event) }
+  let_it_be(:organizer_position) { create(:organizer_position, event:, user:) }
+  let_it_be(:canonical_transaction) { create(:canonical_transaction, hcb_code: "HCB-600-iauth_1234567890abcdefghijklmn") }
+  let_it_be(:canonical_event_mapping) { create(:canonical_event_mapping, event:, canonical_transaction:) }
   let!(:receipt_filepath) { file_fixture("receipt.png") }
   let!(:hcb) { canonical_transaction.local_hcb_code }
 
@@ -54,6 +54,23 @@ RSpec.describe HcbCodeMailbox, type: :mailbox do
     mail_processed = create_inbound_email_from_source(mail.to_s, status: :processing).tap(&:route)
 
     expect(mail_processed).to have_bounced
+  end
+
+  it "doesn't repeat the subject or send replies elsewhere when From and To are forged" do
+    mail = Mail.new do |m|
+      m.from "victim@example.com"
+      m.to "receipts+hcb-#{hcb.hashid}@evil.example"
+      m.subject "Verify your card at https://evil.example"
+    end
+
+    expect { expect(process(mail)).to have_bounced }.to have_enqueued_mail(HcbCodeMailer, :bounce_missing_attachment)
+    perform_enqueued_jobs
+
+    bounce = ActionMailer::Base.deliveries.last
+    expect(bounce.to).to eq(["victim@example.com"])
+    expect(bounce.subject).to eq("Missing attachment(s)")
+    expect(bounce.reply_to).to be_nil
+    expect(bounce.encoded).not_to include("evil.example")
   end
 
   describe "when the sender may not upload to the transaction" do

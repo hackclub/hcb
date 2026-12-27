@@ -5,7 +5,7 @@ require "rails_helper"
 RSpec.describe Api::V4::UsersController do
   # `#show` is gated by `require_admin_scope!(:read)`.
   describe "#show" do
-    let(:target) { create(:user, full_name: "Target User") }
+    let_it_be(:target) { create(:user, full_name: "Target User") }
 
     def get_show(viewer:, scopes:)
       token = create(:api_token, user: viewer, scopes:)
@@ -37,7 +37,7 @@ RSpec.describe Api::V4::UsersController do
   describe "#me" do
     render_views
 
-    let(:user) { create(:user) }
+    let_it_be(:user) { create(:user) }
 
     def get_me
       token = create(:api_token, user:)

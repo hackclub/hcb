@@ -38,6 +38,26 @@ RSpec.describe "Receipts", type: :request do
     end
   end
 
+  describe "receipts on a submitted reimbursement report" do
+    it "can't be deleted, moved to the Receipt Bin, or added to by the report's creator" do
+      expense = create(:reimbursement_expense)
+      creator = expense.report.user
+      receipt = upload_receipt(creator)
+      receipt.update!(receiptable: expense)
+      replacement = upload_receipt(creator)
+      expense.report.update!(aasm_state: "submitted")
+      sign_in_with(creator)
+
+      delete receipt_path(receipt)
+      post reverse_receipt_path(receipt)
+      post link_receipts_path, params: { receipt_id: replacement.id, receiptable_type: "Reimbursement::Expense", receiptable_id: expense.id }
+      post receipts_path, params: { receiptable_type: "Reimbursement::Expense", receiptable_id: expense.id, upload_method: "expense_report", file: [fixture_file_upload("receipt.png", "image/png")] }
+
+      expect(expense.receipts.reload).to contain_exactly(receipt)
+      expect(replacement.reload.receiptable).to be_nil
+    end
+  end
+
   describe "receipt details" do
     def upload_method_row
       Nokogiri::HTML5(response.body).css(".details > .admin-tools").find { |row| row.text.include?("Upload method") }

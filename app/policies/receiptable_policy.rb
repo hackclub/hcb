@@ -4,6 +4,7 @@ class ReceiptablePolicy < ApplicationPolicy
   def upload?
     return false if user.nil?
     return true if staff?(:write)
+    return false unless unlocked?
 
     present_in_events? || authorizable_allows_upload?
   end
@@ -12,6 +13,9 @@ class ReceiptablePolicy < ApplicationPolicy
   def link_modal? = upload? || staff?(:read)
 
   private
+
+  # Only expenses can be locked: once their report has been submitted.
+  def unlocked? = !record.try(:locked?)
 
   # A transaction's receipts are attached to its ledger item
   # (https://github.com/hackclub/hcb/issues/14106). Members of the item's own

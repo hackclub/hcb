@@ -10,7 +10,7 @@
     data-controller="stripe"
     data-stripe-api-key-value="<%= StripeService.publishable_key %>"
     data-stripe-client-secret-value="<%= @recurring_donation.stripe_client_secret %>"
-    data-stripe-return-url-value="<%= finished_event_recurring_donation_url(@event, @recurring_donation) %>"
+    data-stripe-return-url-value="<%= finished_event_recurring_donation_url(@event, @recurring_donation.url_hash) %>"
     data-action="theme-toggle@window->stripe#themeToggle">
 
     <div data-stripe-target="errors"></div>
@@ -22,7 +22,7 @@
           <%= inline_icon "private" %>
           Donate <%= render_money @recurring_donation.amount %> per month
         </button>
-        <p class="h5 muted inline-block mt2 mb0">Your card will immediately be charged <%= render_money @recurring_donation.amount %> and a receipt will be emailed to <strong><%= @recurring_donation.email %></strong>.</p>
+        <p class="h5 muted inline-block mt2 mb0">Your card will immediately be charged <%= render_money @recurring_donation.amount %> and a receipt will be emailed to <strong class="ph-no-capture"><%= @recurring_donation.email %></strong>.</p>
       </div>
     <% end %>
   </div>

@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe ReceiptService::MatchLog do
-  let(:user) { create(:user) }
+  let_it_be(:user) { create(:user) }
   let(:picked) { create(:ledger_item) } # the transaction the model picked
   let(:receipt) { create_bin_receipt(user:) }
   let!(:run) { create_match_run(receipt:, llm: picked) }

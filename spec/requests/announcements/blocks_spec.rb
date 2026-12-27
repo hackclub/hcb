@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe "Announcements::BlocksController", type: :request do
-  let(:event) { create(:event) }
-  let(:author) { create(:user) }
+  let_it_be(:event) { create(:event) }
+  let_it_be(:author) { create(:user) }
   let(:announcement) { Announcement.create!(event:, author:, title: "Update", content: {}) }
   let(:block) { Announcement::Block::DonationSummary.create!(announcement:, parameters: { "start_date" => "2026-01-01", "end_date" => "2026-02-01" }) }
 
