@@ -72,6 +72,8 @@
         data-menu-content-id-value="payment-recipient-search"
         data-menu-append-to-value="#increase_check_name_field"
         data-text-filter-empty-class="display-none">
+        <% saved_recipients = @event.payment_recipients.where(payment_model: "IncreaseCheck") %>
+        <% saved_recipients_listed = allowed_to?(:choose_saved_recipients?, @event) && saved_recipients.any? %>
         <%= form.label :recipient_name,
           "Legal name (use company name if applicable)" %>
         <span class="muted">This will be used for tax purposes; it should match the name on their bank account.</span>
@@ -79,8 +81,8 @@
           placeholder: "Raviga Capital",
           required: true,
           disabled: disabled,
-          role: "combobox",
-          "aria-controls": "#payment-recipient-search",
+          role: ("combobox" if saved_recipients_listed),
+          aria: ({ controls: "payment-recipient-search", expanded: false } if saved_recipients_listed),
           data: {
             input_target: "input",
             action: "
@@ -96,8 +98,7 @@
           maxlength: 250,
           class: "!max-w-full" %>
 
-        <% saved_recipients = @event.payment_recipients.where(payment_model: "IncreaseCheck") %>
-        <% if allowed_to?(:choose_saved_recipients?, @event) && saved_recipients.any? %>
+        <% if saved_recipients_listed %>
           <div class="menu__content menu__content--2" data-menu-target="content" role="listbox" style="width: 24rem">
             <% saved_recipients.each do |payment_recipient| %>
               <div data-name="<%= payment_recipient.name %>" class="flex items-center" data-payment-recipient="<%= payment_recipient.hashid %>">

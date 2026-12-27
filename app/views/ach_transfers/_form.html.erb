@@ -23,6 +23,8 @@
   <h3 class="mb-2">Recipient details</h3>
   <div class="card mb-4 relative flex flex-col gap-3">
     <div id="ach_transfer_name_field" data-controller="menu text-filter" data-menu-content-id-value="payment-recipient-search" data-menu-append-to-value="#ach_transfer_name_field" data-text-filter-empty-class="display-none">
+      <% saved_recipients = ach_transfer.event.payment_recipients.where(payment_model: "AchTransfer") %>
+      <% saved_recipients_listed = allowed_to?(:choose_saved_recipients?, ach_transfer.event) && saved_recipients.any? %>
       <%= form.label :recipient_name, "Legal name" %>
       <span class="muted mb-1 block">May be used for tax purposes. Match the name on the recipient's account.</span>
       <%= form.text_field :recipient_name,
@@ -30,8 +32,8 @@
                           required: true,
                           disabled:,
                           class: "!max-w-full",
-                          role: "combobox",
-                          "aria-controls": "#payment-recipient-search",
+                          role: ("combobox" if saved_recipients_listed),
+                          aria: ({ controls: "payment-recipient-search", expanded: false } if saved_recipients_listed),
                           data: {
                             action: "
                               keydown.enter->text-filter#selectFirst
@@ -44,8 +46,7 @@
                             payment_recipient_target: "name",
                           } %>
 
-      <% saved_recipients = ach_transfer.event.payment_recipients.where(payment_model: "AchTransfer") %>
-      <% if allowed_to?(:choose_saved_recipients?, ach_transfer.event) && saved_recipients.any? %>
+      <% if saved_recipients_listed %>
         <div class="menu__content menu__content--2" data-menu-target="content" role="listbox" style="width: 24rem">
           <% saved_recipients.each do |payment_recipient| %>
             <div data-name="<%= payment_recipient.name %>" class="flex items-center" data-payment-recipient="<%= payment_recipient.hashid %>">
