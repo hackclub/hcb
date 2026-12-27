@@ -3,7 +3,7 @@
 <%# herb:state (minor: initial_minor) %>
 
 <div class="card mb-6" data-controller="country-restriction" data-country-restriction-disallowed-value="<%= Event::Application::DISALLOWED_COUNTRIES.to_json %>">
-  <div class="md:flex items-end gap-2">
+  <div class="md:flex items-end gap-4">
     <div class="field flex-1">
       <%= form.label :full_name do %>
         Full name <span class="text-primary">*</span>
@@ -16,9 +16,9 @@
     </div>
   </div>
 
-  <div class="md:flex items-end gap-2">
+  <div class="md:flex items-end gap-4">
     <div class="field flex-1">
-      <%= form.label :phone_number do %>
+      <%= form.label :phone_number, for: "phone_raw" do %>
         Mobile phone number <span class="text-primary">*</span>
       <% end %>
 
@@ -48,22 +48,20 @@
   </div>
 
   <% if application.user.applications.many? || application.user.events.any? %>
-    <div class="mt-[-0.25rem] mb-4 rounded-b-lg h-2 border-solid border-smoke dark:border-slate border-t-0 w-full relative">
-      <div class="absolute max-w-full w-max bottom-0 left-1/2 bg-white dark:bg-darkless px-2 muted text-sm -translate-x-1/2 translate-y-1/2">Changes made here will also update your HCB profile</div>
-    </div>
+    <p class="text-sm muted mt-0 mb-4">Changes to these details also update your HCB profile.</p>
   <% end %>
 
-  <hr class="col-span-2 mt-2 invisible mb-4">
+  <h2 class="text-lg mt-6 mb-3">Mailing address</h2>
 
   <%= form.label :address_line1 do %>
     Street address <span class="text-primary">*</span>
   <% end %>
-  <div class="grid grid-cols-2 gap-3 mb-2">
+  <div class="grid sm:grid-cols-2 gap-3 mb-2">
     <div class="field mb-0">
       <%= form.text_field :address_line1, placeholder: "8605 Santa Monica Blvd", required: true %>
     </div>
     <div class="field mb-0">
-      <%= form.text_field :address_line2, placeholder: "Suite 86294" %>
+      <%= form.text_field :address_line2, placeholder: "Suite 86294", aria: { label: "Apartment or suite (optional)" } %>
     </div>
     <div class="field mb-0">
       <%= form.label :address_city do %>
@@ -96,7 +94,7 @@
     <p class="primary text-sm m-0 p-0">HCB is not supported in <span data-country-restriction-target="name">that country</span>. This is because of regulatory restrictions, incompatible financial systems, or a combination of the two.</p>
   </div>
 
-  <hr class="col-span-2 mt-5 invisible mb-4">
+  <h2 class="text-lg mt-6 mb-3">Additional details</h2>
 
   <div class="field">
     <%= form.label :referrer do %>

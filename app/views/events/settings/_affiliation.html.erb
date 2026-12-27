@@ -1,6 +1,6 @@
 <%# locals: (affiliation:) %>
 
-<% disabled = !policy(affiliation.affiliable).update? %>
+<% disabled = !allowed_to?(:update?, affiliation.affiliable) %>
 
 <div class="card mb2 flex">
   <div class="flex flex-col">

@@ -11,13 +11,13 @@
     <span>
       <% if @hcb_code.wire.failed? %>
         <span class="regular muted">Attempted to wire transfer to</span>
-        <%= @hcb_code.wire.recipient_name %>
+        <span class="ph-mask"><%= @hcb_code.wire.recipient_name %></span>
         <span class="regular muted">for</span>
         <span class="regular"><%= Money.from_cents(@hcb_code.wire.amount_cents, @hcb_code.wire.currency).format %></span>
         <span class="regular muted">(charged <%= render_money(@hcb_code.amount_cents * -1) %>)</span>
       <% else %>
         <span class="regular muted">Wire transfer to</span>
-        <%= @hcb_code.wire.recipient_name %>
+        <span class="ph-mask"><%= @hcb_code.wire.recipient_name %></span>
         <span class="regular muted">for</span>
         <span class="regular"><%= Money.from_cents(@hcb_code.wire.amount_cents, @hcb_code.wire.currency).format %></span>
       <% end %>
@@ -41,12 +41,12 @@
     <section class="hcb-code--info">
       <p>
         <strong>Recipient name</strong>
-        <%= @hcb_code.wire.recipient_name %>
+        <span class="ph-mask"><%= @hcb_code.wire.recipient_name %></span>
       </p>
 
       <p>
         <strong>Recipient email</strong>
-        <%= @hcb_code.wire.recipient_email %>
+        <span class="ph-no-capture"><%= @hcb_code.wire.recipient_email %></span>
       </p>
 
       <p>
@@ -56,7 +56,7 @@
 
       <p>
         <strong>Payment purpose</strong>
-        <%= @hcb_code.wire.payment_for %>
+        <span class="ph-mask"><%= @hcb_code.wire.payment_for %></span>
       </p>
 
       <%= render partial: "hcb_codes/associated_payment", locals: { payout: @hcb_code.wire } %>
@@ -72,14 +72,14 @@
         <p>
           <strong>UETR</strong>
           <%#Only auditors can reach the tracking lookup for now. %>
-          <%= link_to_if auditor_signed_in?, @hcb_code.wire.uetr, wire_lookup_admin_index_path(uetr: @hcb_code.wire.uetr), title: "Look up SWIFT tracking", data: { turbo_frame: "_top" } %>
+          <%= link_to_if allowed_to?(:look_up_swift_tracking?, @hcb_code.wire), @hcb_code.wire.uetr, wire_lookup_admin_index_path(uetr: @hcb_code.wire.uetr), title: "Look up SWIFT tracking", data: { turbo_frame: "_top" } %>
         </p>
       <% end %>
 
-      <% if @hcb_code.wire.column_id.present? && organizer_signed_in?(@hcb_code.wire.event) %>
+      <% if @hcb_code.wire.column_id.present? && allowed_to?(:view_tracking_link?, @hcb_code.wire) %>
         <p>
           <strong>Tracking link</strong>
-          <%= copy_to_clipboard @hcb_code.wire.tracking_url, class: "w-fit", tooltip_direction: "e" do %>
+          <%= copy_to_clipboard @hcb_code.wire.tracking_url, class: "w-fit ph-no-capture", tooltip_direction: "e" do %>
             Copy link
           <% end %>
         </p>
@@ -104,7 +104,7 @@
     </section>
   </turbo-frame>
 
-  <% if auditor_signed_in? %>
+  <% if allowed_to?(:view_processing_tools?, @hcb_code.wire) %>
     <div class="card__banner card__darker border-top overflow-hidden">
       <% admin_tool "w-fit" do %>
         <%= button_to "Process", wire_process_admin_path(@hcb_code.wire), class: "btn", method: :get, data: { turbo_frame: "_top" } %>

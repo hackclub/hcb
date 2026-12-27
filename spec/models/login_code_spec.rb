@@ -50,24 +50,35 @@ describe LoginCode do
       expect(login_code.code).to eq("123456")
     end
 
-    it "retrys when colliding with an existing login code" do
-      create(:login_code, code: "123456")
+    it "zero-pads short random numbers" do
+      allow(SecureRandom).to receive(:random_number).and_call_original
+      allow(SecureRandom).to receive(:random_number).with(1_000_000).and_return(42)
 
-      allow(SecureRandom).to receive(:random_number).with(58).and_call_original
-      expect(SecureRandom).to receive(:random_number).twice.with(999_999).and_return(123456, 495802)
-
-      login_code = create(:login_code)
-      expect(login_code.code).to eq("495802")
+      expect(create(:login_code).code).to eq("000042")
     end
 
-    it "allows login codes to be reused after expiration" do
-      create(:login_code, code: "123456")
+    it "stores only a digest of the code" do
+      login_code = create(:login_code, code: "123456")
+      reloaded = LoginCode.find(login_code.id)
 
-      travel LoginCode::EXPIRATION + 1.second
+      expect(reloaded.code).to be_nil
+      expect(reloaded.code_digest).not_to include("123456")
+      expect(reloaded.matches_code?("123456")).to be(true)
+      expect(reloaded.matches_code?("654321")).to be(false)
+    end
 
-      expect(create(:login_code, code: "123456")).to be_valid
-      expect(LoginCode.where(code: "123456").count).to eq(2)
-      expect(LoginCode.active.where(code: "123456").count).to eq(1)
+    it "binds the digest to the user" do
+      login_code = create(:login_code, code: "123456")
+      other = create(:login_code, code: "123456")
+
+      expect(login_code.code_digest).not_to eq(other.code_digest)
+    end
+
+    it "doesn't regenerate the code when loading an existing record" do
+      login_code = create(:login_code)
+
+      expect { LoginCode.find(login_code.id) }.not_to(change { login_code.reload.code_digest })
+      expect(LoginCode.find(login_code.id)).not_to be_changed
     end
   end
 end

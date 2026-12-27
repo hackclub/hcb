@@ -24,6 +24,11 @@ export default class extends Controller {
     }
   }
 
+  // The transfer form removed a transaction, so its checkbox here unchecks.
+  setSelection(transactions) {
+    this.dispatch('set', { detail: transactions })
+  }
+
   selectionChanged({ detail }) {
     this.dispatch('select', { detail })
   }

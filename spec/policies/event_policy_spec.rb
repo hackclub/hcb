@@ -4,9 +4,9 @@ require "rails_helper"
 
 RSpec.describe EventPolicy, type: :policy do
   describe "#sub_organizations?" do
-    let(:event) { create(:event, is_public: true) }
+    let_it_be(:event) { create(:event, is_public: true) }
 
-    subject { described_class.new(nil, event).sub_organizations? }
+    subject { described_class.new(event, user: nil).apply(:sub_organizations?) }
 
     context "when the only sub-organization is private" do
       before { create(:event, parent: event, is_public: false) }
@@ -33,12 +33,15 @@ RSpec.describe EventPolicy, type: :policy do
     end
 
     context "as an organizer of an organization whose roster is entirely private" do
-      let(:organizer) { create(:user) }
+      let_it_be(:organizer) { create(:user) }
 
-      subject { described_class.new(organizer, event).sub_organizations? }
+      subject { described_class.new(event, user: organizer).apply(:sub_organizations?) }
+
+      before_all do
+        create(:organizer_position, user: organizer, event:)
+      end
 
       before do
-        create(:organizer_position, user: organizer, event:)
         create(:event, parent: event, is_public: false)
       end
 
@@ -47,10 +50,10 @@ RSpec.describe EventPolicy, type: :policy do
   end
 
   describe "#create_sub_organization?" do
-    let(:event) { create(:event) }
+    let_it_be(:event) { create(:event) }
     let(:user) { create(:user) }
 
-    subject { described_class.new(user, event).create_sub_organization? }
+    subject { described_class.new(event, user: user).apply(:create_sub_organization?) }
 
     before do
       allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL))
@@ -103,9 +106,9 @@ RSpec.describe EventPolicy, type: :policy do
       end
 
       context "as a manager of an ancestor org creating on a subevent" do
-        let(:subevent) { create(:event, parent: event) }
+        let_it_be(:subevent) { create(:event, parent: event) }
 
-        subject { described_class.new(user, subevent).create_sub_organization? }
+        subject { described_class.new(subevent, user: user).apply(:create_sub_organization?) }
 
         before do
           create(:organizer_position, user:, event:, role: :manager)
@@ -120,10 +123,10 @@ RSpec.describe EventPolicy, type: :policy do
   end
 
   describe "#ledger?" do
-    let(:event) { create(:event) }
+    let_it_be(:event) { create(:event) }
     let(:user) { create(:user) }
 
-    subject { described_class.new(user, event).ledger? }
+    subject { described_class.new(event, user: user).apply(:ledger?) }
 
     context "as an auditor" do
       let(:user) { create(:user, :make_auditor) }
@@ -135,10 +138,10 @@ RSpec.describe EventPolicy, type: :policy do
   end
 
   describe "#edit?" do
-    let(:event) { create(:event) }
+    let_it_be(:event) { create(:event) }
     let(:user) { create(:user) }
 
-    subject { described_class.new(user, event).edit? }
+    subject { described_class.new(event, user: user).apply(:edit?) }
 
     context "as a reader" do
       before { create(:organizer_position, user:, event:, role: :reader) }
@@ -148,7 +151,7 @@ RSpec.describe EventPolicy, type: :policy do
       end
 
       it "is not allowed to update settings" do
-        expect(described_class.new(user, event).update?).to eq(false)
+        expect(described_class.new(event, user: user).apply(:update?)).to eq(false)
       end
     end
 
@@ -170,10 +173,10 @@ RSpec.describe EventPolicy, type: :policy do
   end
 
   describe "#account_number?" do
-    let(:event) { create(:event) }
+    let_it_be(:event) { create(:event) }
     let(:user) { create(:user) }
 
-    subject { described_class.new(user, event).account_number? }
+    subject { described_class.new(event, user: user).apply(:account_number?) }
 
     before { allow(event.plan).to receive(:account_number_enabled?).and_return(true) }
 
@@ -208,6 +211,31 @@ RSpec.describe EventPolicy, type: :policy do
       end
 
       it { is_expected.to eq(false) }
+    end
+  end
+
+  describe "payments and contractors outside the rollout" do
+    let(:user) { create(:user) }
+    let(:event) { create(:event, organizers: [user]) }
+    let(:payee) { create(:payee, event:) }
+
+    it "keeps payments for an org that has already sent one" do
+      payment = create(:payment, payee:)
+
+      expect(described_class.new(event, user:).apply(:payments?)).to eq(true)
+      expect(described_class.new(event, user:).apply(:create_payment?)).to eq(true)
+      expect(PaymentPolicy.new(payment, user:).apply(:cancel?)).to eq(true)
+    end
+
+    it "keeps contractors for an org that has already hired one" do
+      create(:payroll_position, payee:)
+
+      expect(described_class.new(event, user:).apply(:contractors?)).to eq(true)
+    end
+
+    it "hides them from an org that never used them" do
+      expect(described_class.new(event, user:).apply(:payments?)).to eq(false)
+      expect(described_class.new(event, user:).apply(:contractors?)).to eq(false)
     end
   end
 end

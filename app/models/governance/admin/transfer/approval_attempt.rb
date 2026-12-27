@@ -115,13 +115,15 @@ module Governance
           SUCCESSFUL_RESULTS.include?(result.to_sym)
         end
 
-        def previously_approved_attempt
-          # There theoretically could only be one
-          ApprovalAttempt.find_by(transfer:, user:, result: :approved)
+        # A user may have more than one approved attempt for a transfer if its
+        # amount was increased after they approved it. Each approved attempt
+        # records the full amount approved at that time.
+        def previously_approved_attempts
+          ApprovalAttempt.where(transfer:, user:, result: :approved).where.not(id:)
         end
 
-        def previously_approved?
-          previously_approved_attempt.present?
+        def previously_approved_amount_cents
+          previously_approved_attempts.maximum(:attempted_amount_cents)
         end
 
         private
@@ -140,8 +142,11 @@ module Governance
           # independently; we do this primarily for logging purposes. This may
           # happen if the first approval succeeds, but transfer isn't sent due
           # to validation/network errors. Then, a second person attempts it.
-          if previously_approved? && approved?
-            Rails.error.unexpected("Detected multiple successful approval attempts for the same transfer. Ensure second approvals are marked as `redundantly_approved`.")
+          # A second approval is only allowed for a larger amount (when the
+          # transfer's amount was increased).
+          previous_amount_cents = previously_approved_amount_cents
+          if approved? && previous_amount_cents.present? && attempted_amount_cents <= previous_amount_cents
+            Rails.error.unexpected("Detected multiple successful approval attempts for the same transfer and amount. Ensure second approvals are marked as `redundantly_approved`.")
             errors.add(:transfer, "was already approved! Report this issue to an engineer.")
           end
         end

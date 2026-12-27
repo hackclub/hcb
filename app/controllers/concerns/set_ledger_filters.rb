@@ -106,15 +106,7 @@ module SetLedgerFilters
                    [@ledger]
                  end
 
-      author_ids = Ledger::Item
-                   .where(id: Ledger::Mapping.where(ledger: @ledgers).select(:ledger_item_id))
-                   .where.not(author_id: nil)
-                   .distinct
-                   .select(:author_id)
-      organizer_ids = @event.users.select(:id)
-      @users = User.where("users.id IN (#{author_ids.to_sql} UNION #{organizer_ids.to_sql})")
-                   .with_attached_profile_picture
-                   .order(Arel.sql("CONCAT(preferred_name, full_name) ASC"))
+      @users = @event.ledger_users(ledgers: @ledgers).with_attached_profile_picture
 
       @user = @users.friendly.find(params[:user], allow_nil: true) if params[:user]
 

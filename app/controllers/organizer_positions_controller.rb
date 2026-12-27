@@ -5,7 +5,7 @@ class OrganizerPositionsController < ApplicationController
 
   def destroy
     @organizer_position = OrganizerPosition.find(params[:id])
-    authorize @organizer_position
+    authorize! @organizer_position
     @organizer_position.destroy
 
     # also remove all organizer invites from the organizer that are still pending
@@ -27,7 +27,7 @@ class OrganizerPositionsController < ApplicationController
 
   def set_index
     organizer_position = OrganizerPosition.find(params[:id])
-    authorize organizer_position
+    authorize! organizer_position
 
     index = params[:index]
 
@@ -52,7 +52,7 @@ class OrganizerPositionsController < ApplicationController
 
   def mark_visited
     organizer_position = OrganizerPosition.find(params[:id])
-    authorize organizer_position
+    authorize! organizer_position
 
     organizer_position.update!(first_time: false)
 

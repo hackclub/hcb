@@ -3,7 +3,7 @@
 class SuggestedPairingsController < ApplicationController
   def ignore
     @pairing = SuggestedPairing.find(params[:id])
-    authorize @pairing
+    authorize! @pairing
 
     @pairing.mark_ignored!
     ReceiptService::MatchLog.record!(receipt: @pairing.receipt, kind: "suggestion_ignored", ledger_item: @pairing.ledger_item, user: current_user)
@@ -19,7 +19,7 @@ class SuggestedPairingsController < ApplicationController
 
   def accept
     @pairing = SuggestedPairing.find(params[:id])
-    authorize @pairing
+    authorize! @pairing
 
     receipt = Receipt.transaction do
       fresh_receipt = Receipt.in_receipt_bin.lock.find_by(id: @pairing.receipt_id)

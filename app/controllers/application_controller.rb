@@ -15,13 +15,16 @@ class ApplicationController < ActionController::Base
   # for an ID.
   before_action :reject_unknown_format, if: -> { request.get? || request.head? }
 
-  include Pundit::Authorization
-  include AuthorizationCoexistence
+  include Authorization
   include SessionsHelper
   include ToursHelper
   include PublicActivity::StoreController
   include SetGovernanceRequestContext
   include ThemeDetection
+
+  # Policies see the signed-in User::Session as user_session (`session` is
+  # Rails's cookie session). v4 controllers have none to pass.
+  authorize :user_session, through: :current_session
 
   protect_from_forgery
 
@@ -42,6 +45,8 @@ class ApplicationController < ActionController::Base
   before_action { Current.session&.update_session_timestamps }
 
   before_action :attach_appsignal_tags
+  before_action :set_posthog_state_header
+  after_action :set_posthog_admin_route_header
 
   before_action do
     # Disallow indexing and following
@@ -56,7 +61,8 @@ class ApplicationController < ActionController::Base
 
   # Enable Rack::MiniProfiler for auditors
   before_action do
-    if current_user&.auditor?
+    # Not allowed_to?, which would keep this user for the rest of a request that signs someone in.
+    if Authz.for(current_user).allowed_to?(:use_mini_profiler?, :staff)
       Rack::MiniProfiler.authorize_request
     end
   end
@@ -67,7 +73,7 @@ class ApplicationController < ActionController::Base
     end
   end
 
-  # Force usage of Pundit on actions
+  # Every action must check a policy or skip_verify_authorized!.
   after_action :verify_authorized, unless: -> { controller_path.starts_with?("doorkeeper/") || controller_path.starts_with?("audits1984/") }
 
   rescue_from Authz::NotAuthorized, with: :user_not_authorized
@@ -123,7 +129,7 @@ class ApplicationController < ActionController::Base
 
   # Called by the audits1984 engine (mounted at /console) to authenticate auditors.
   def find_current_auditor
-    current_user if auditor_signed_in?
+    current_user if allowed_to?(:audit_console_sessions?, :staff)
   end
 
   def safe_per(default, max: 200)
@@ -190,11 +196,124 @@ class ApplicationController < ActionController::Base
     session_id = Current.session&.id
     ip_address = request.remote_ip
     user_agent = request.user_agent
-    referrer = request.referrer
+    referrer = request.parameter_filter.filter_param("referrer", request.referrer)
     unverified_user = Current.session&.unverified?
 
     Appsignal.add_tags(error_reference:, user_id:, session_id:, ip_address:, user_agent:, referrer:, unverified_user:)
     Appsignal.tag_request(user_id:, session_id:, ip_address:, user_agent:, referrer:, unverified_user:)
+  end
+
+  def posthog_tracking_active?
+    PosthogService.enabled? &&
+      !@disable_posthog &&
+      !current_session&.impersonated? &&
+      (current_user&.sessions_reported || @force_posthog.present?) &&
+      current_user&.sessions_reported != false
+  end
+  helper_method :posthog_tracking_active?
+
+  def posthog_tracking_state_token
+    return "off" unless posthog_tracking_active?
+    return "user:#{current_user.public_id}" if current_user
+
+    "anon"
+  end
+  helper_method :posthog_tracking_state_token
+
+  def posthog_admin_tracking_active?
+    posthog_tracking_active? && current_user&.auditor?
+  end
+
+  def posthog_viewer_role
+    return "anonymous" unless current_user
+    return "admin" if current_user.admin?
+    return "auditor" if current_user.auditor?
+
+    if @event&.persisted?
+      return "manager" if Authz::Membership.role_at_least?(current_user, @event, :manager)
+      return "member" if Authz::Membership.role_at_least?(current_user, @event, :member)
+      return "reader" if Authz::Membership.role_at_least?(current_user, @event, :reader)
+    end
+
+    "user"
+  end
+
+  def posthog_route_context
+    return unless posthog_tracking_active?
+
+    {
+      controller: controller_path,
+      action: action_name,
+      method: request.request_method,
+      route: request.route_uri_pattern.to_s.sub(/\(\.:format\)\z/, ""),
+      org_id: (@event.public_id if @event&.persisted?),
+      viewer_role: posthog_viewer_role,
+    }.compact
+  end
+  helper_method :posthog_route_context
+
+  def set_posthog_state_header
+    return unless PosthogService.enabled?
+
+    if response.cache_control[:public]
+      response.delete_header("X-HCB-PostHog-State")
+      response.delete_header("X-HCB-Prefetch")
+      response.delete_header("X-HCB-Route")
+      return
+    end
+
+    response.set_header("X-HCB-PostHog-State", posthog_tracking_state_token)
+    if request.headers["X-Sec-Purpose"] == "prefetch" || request.headers["Sec-Purpose"].to_s.include?("prefetch")
+      response.set_header("X-HCB-Prefetch", "1")
+    end
+  end
+
+  def consume_posthog_admin_action
+    return unless posthog_admin_tracking_active? && !turbo_frame_request?
+
+    stored = session[:_posthog_admin_action]
+    return unless stored.is_a?(Hash)
+
+    if stored["actor_id"] != current_user.public_id ||
+       (stored["expires_at"].present? && stored["expires_at"].to_i < Time.current.to_i)
+      session.delete(:_posthog_admin_action)
+      return
+    end
+
+    return if stored["redirect_path"].present? && stored["redirect_path"] != request.path
+
+    session.delete(:_posthog_admin_action)
+    stored.except("actor_id", "redirect_path", "expires_at")
+  end
+  helper_method :consume_posthog_admin_action
+
+  def set_posthog_admin_route_header
+    set_posthog_state_header
+    return if response.cache_control[:public]
+
+    unless posthog_admin_tracking_active?
+      session.delete(:_posthog_admin_action)
+      return
+    end
+
+    context = posthog_route_context
+    return unless context
+
+    response.set_header("X-HCB-Route", context.to_json)
+
+    if response.redirection? && !request.get? && !request.head? && !turbo_frame_request?
+      redirect_path = begin
+        URI.parse(response.location).path if response.location.present?
+      rescue URI::InvalidURIError
+        nil
+      end
+      session[:_posthog_admin_action] = context.stringify_keys.merge(
+        "id"            => SecureRandom.uuid,
+        "actor_id"      => current_user.public_id,
+        "redirect_path" => redirect_path,
+        "expires_at"    => 30.seconds.from_now.to_i
+      ).compact
+    end
   end
 
 end

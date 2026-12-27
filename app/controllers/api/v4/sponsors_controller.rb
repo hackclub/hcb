@@ -8,20 +8,20 @@ module Api
       before_action :set_api_event, only: [:index, :create]
 
       def index
-        authorize @event, :index_in_v4?
+        authorize! @event, to: :index_in_v4?
         @sponsors = @event.sponsors.order(created_at: :desc)
       end
 
       def show
         @sponsor = Sponsor.find_by_public_id!(params[:id])
-        authorize @sponsor
+        authorize! @sponsor
       end
 
       def create
-        authorize @event
+        authorize! @event
 
         @sponsor = @event.sponsors.new(sponsor_params)
-        authorize @sponsor
+        authorize! @sponsor
 
         @sponsor.save!
         render :show, status: :created, location: api_v4_sponsor_path(@sponsor)

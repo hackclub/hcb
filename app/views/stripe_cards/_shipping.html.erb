@@ -8,11 +8,11 @@
     <% if @event %>
       <%= user_mention stripe_card.user, class: style ? "smoke" : "", disable_tooltip: true %>
     <% else %>
-      <%= link_to_if policy(stripe_card.event).show?, stripe_card.event.name, stripe_card.event, class: style ? "smoke" : "" %>
+      <%= link_to_if allowed_to?(:show?, stripe_card.event), stripe_card.event.name, stripe_card.event, class: style ? "smoke" : "" %>
     <% end %>
     is on the way!
   </h3>
-  <section class="pl2 mb2 drop-shadow-lg flex flex-col" style="gap: 8px;">
+  <section class="pl2 mb2 drop-shadow-lg flex flex-col ph-no-capture" style="gap: 8px;">
     <%= render_address OpenStruct.new(stripe_card.attributes.transform_keys { |key| key.gsub(/^stripe_shipping_/, "") }) %>
     <span>
       <% if stripe_card.shipping_eta.present? %>

@@ -6,7 +6,7 @@ class Donation
     before_action :set_event
 
     def create
-      authorize @event, :update?
+      authorize! @event, to: :update?
 
       if @event.donation_goal.present?
         redirect_to edit_event_path(@event.slug, tab: "donations"), flash: { error: "Please delete your existing goal first" }
@@ -20,7 +20,7 @@ class Donation
     end
 
     def update
-      authorize @event, :update?
+      authorize! @event, to: :update?
 
       if params[:donation_goal_enabled] == "0"
         @event.donation_goal.destroy

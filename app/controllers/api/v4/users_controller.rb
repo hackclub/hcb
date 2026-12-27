@@ -3,11 +3,11 @@
 module Api
   module V4
     class UsersController < ApplicationController
-      skip_after_action :verify_authorized, only: [:available_icons, :revoke]
+      skip_verify_authorized only: [:available_icons, :revoke]
       before_action -> { require_admin_scope!(:read) }, only: [:show, :by_email]
 
       def me
-        @user = authorize current_user, :show?
+        @user = authorize! current_user, to: :show?
         render :show
       end
 
@@ -24,14 +24,14 @@ module Api
 
       def show
         @user = User.find_by_public_id!(params[:id])
-        authorize @user
+        authorize! @user
       end
 
       require_oauth2_scope "users:read", :show
 
       def by_email
         @user = User.find_by!(email: params[:email])
-        authorize @user, :show?
+        authorize! @user, to: :show?
         render :show
       end
 

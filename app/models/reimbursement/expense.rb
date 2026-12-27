@@ -256,10 +256,6 @@ module Reimbursement
       memo
     end
 
-    def policy_class
-      Reimbursement::ExpensePolicy
-    end
-
     delegate :locked?, to: :report
 
     def status_color

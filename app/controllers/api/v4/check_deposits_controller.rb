@@ -8,7 +8,7 @@ module Api
       before_action :set_api_event, only: [:index, :create]
 
       def index
-        authorize @event, :index_in_v4?
+        authorize! @event, to: :index_in_v4?
         @check_deposits = @event.check_deposits.includes(created_by: { profile_picture_attachment: :blob }).with_attached_front.with_attached_back.order(created_at: :desc)
 
         render :index, status: :ok
@@ -16,7 +16,7 @@ module Api
 
       def show
         @check_deposit = CheckDeposit.find_by_public_id!(params[:id])
-        authorize @check_deposit
+        authorize! @check_deposit
 
         render :show, status: :ok
       end
@@ -26,7 +26,7 @@ module Api
 
         @check_deposit = @event.check_deposits.build(check_deposit_params)
 
-        authorize @check_deposit
+        authorize! @check_deposit
 
         @check_deposit.save!
 

@@ -3,13 +3,13 @@
 # Public marketing landing pages (e.g. /for/funders).
 #
 # These pages are intentionally outside the authenticated app shell: they skip the
-# global sign-in requirement and Pundit authorization, render with the lightweight
+# global sign-in requirement and policy checks, render with the lightweight
 # "marketing" layout, and are safe to index. The page bodies are fully static. The
 # only dynamic behavior is the inquiry forms, which email the team.
 class MarketingController < ApplicationController
   skip_before_action :signed_in_user
   skip_before_action :redirect_to_onboarding
-  skip_after_action :verify_authorized # not Pundit-managed
+  skip_verify_authorized
 
   invisible_captcha only: [:funder_inquiry, :ai_safety_inquiry], honeypot: :subtitle
 

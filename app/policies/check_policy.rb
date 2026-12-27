@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
 class CheckPolicy < ApplicationPolicy
-  def show?
-    user&.auditor?
-  end
+  def show? = staff?(:read)
 
 end

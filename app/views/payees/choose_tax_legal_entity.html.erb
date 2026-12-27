@@ -1,0 +1,158 @@
+<% title "Who is #{@payee.event.name} paying?" %>
+<% event_name = @payee.event.name %>
+<% nothing_pending = @payments.empty? && @payroll_positions.empty? %>
+<% these_payments = if nothing_pending
+                      "payments from #{event_name}"
+                    elsif @payments.empty?
+                      @payroll_positions.one? ? "payments under this contract" : "payments under these contracts"
+                    else
+                      @payments.size + @payroll_positions.size == 1 ? "this payment" : "these payments"
+                    end %>
+<% cant_change = "You won't be able to change this yourself. If it's wrong, contact us." %>
+<% can_choose = allowed_to?(:link_tax_legal_entity?, @payee) %>
+
+<h1>Who is <%= event_name %> paying?</h1>
+
+<p>
+  <%= event_name %> added you as a recipient named <strong class="ph-mask"><%= @payee.display_name %></strong>
+  (<span class="ph-no-capture"><%= @payee.email %></span>). They entered the payout details on your behalf, so
+  <% if nothing_pending %>
+    their payments will go to the payout method they set up.
+  <% else %>
+    <%= these_payments %> will go to the payout method they set up:
+  <% end %>
+</p>
+
+<% unless nothing_pending %>
+  <div class="card p-0 mb-4">
+    <% @payments.each do |payment| %>
+      <div class="flex items-center justify-between gap-4 px-5 py-3 <%= "border-t" unless payment == @payments.first %>">
+        <div class="min-w-0">
+          <p class="font-medium m-0 truncate ph-mask"><%= payment.purpose %></p>
+          <p class="text-sm muted m-0">Payment from <%= event_name %> &middot; <%= format_date payment.created_at %></p>
+        </div>
+        <span class="font-medium shrink-0"><%= render_money payment.amount %></span>
+      </div>
+    <% end %>
+    <% @payroll_positions.each do |position| %>
+      <div class="flex items-center justify-between gap-4 px-5 py-3 <%= "border-t" if @payments.any? || position != @payroll_positions.first %>">
+        <div class="min-w-0">
+          <p class="font-medium m-0 truncate ph-mask"><%= position.title %></p>
+          <p class="text-sm muted m-0">Contract with <%= event_name %> &middot; <%= format_date position.start_date %> to <%= format_date position.end_date %></p>
+        </div>
+      </div>
+    <% end %>
+  </div>
+<% end %>
+
+<% if @supersedes_own_tax_form %>
+  <p>
+    The tax information you already filed for payments from <%= event_name %> will be
+    replaced by the tax information of whoever you choose. Payments that already went
+    out stay reported under the tax information they were sent with.
+  </p>
+<% elsif @discards_unfinished_form %>
+  <p>
+    You started a tax form for payments from <%= event_name %>. Once you choose, it'll be
+    discarded, and you'll fill in tax information for whoever you choose instead, unless
+    it's already on file.
+  </p>
+<% end %>
+
+<p>
+  HCB reports payments to the IRS under the tax information of whoever is being paid,
+  so choose who <%= these_payments == "this payment" ? "it's" : "they're" %> for.
+  If <%= event_name %> is paying you personally, choose yourself. If they're paying a
+  business you're being paid on behalf of, choose or add that business.
+  Next, you'll fill in tax information for whoever you choose, unless it's already on file.
+</p>
+
+<%= render "application/callout", type: "warning", title: "You can't change this yourself later", footer: :questions, class: "mb-4" do %>
+  <% if nothing_pending %>
+    We'll report any payments <%= event_name %> sends to <span class="ph-mask"><%= @payee.display_name %></span>
+    under the tax information of who you choose.
+  <% else %>
+    We'll report <%= these_payments %>, and any future payments <%= event_name %> sends to
+    <span class="ph-mask"><%= @payee.display_name %></span>, under the tax information of who you choose.
+  <% end %>
+  If you choose a business, <%= event_name %> will see its name and whether it's a corporation.
+  If you pick the wrong one, contact us and we'll fix it.
+<% end %>
+
+<% if !can_choose %>
+  <p class="muted">Only <span class="ph-no-capture"><%= @payee.email %></span> can choose who's being paid.</p>
+  <% if @legal_entities.empty? %>
+    <% admin_tool "px-2 py-1 mb-4" do %>
+      <p class="m-0">The user being paid doesn't have any legal entities yet - they must log in first!</p>
+    <% end %>
+  <% end %>
+<% else %>
+  <% if @legal_entities.empty? %>
+    <p>
+      You don't have a legal entity to choose yet. Add the business you're being paid on
+      behalf of, or contact us to be paid personally.
+    </p>
+  <% end %>
+
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+    <% @legal_entities.each do |le| %>
+      <div class="card">
+        <p class="text-lg font-bold my-0 ph-mask"><%= le.person? ? "Yourself" : le.name %></p>
+        <p class="text-muted my-0 ph-mask"><%= le.person? ? le.name : le.entity_type.humanize %></p>
+        <% if le.completed_tax_form? %>
+          <p class="text-sm muted my-0">Tax information on file</p>
+        <% end %>
+
+        <% if le.tin_banned? %>
+          <p class="mt-5 mb-0 muted">This legal entity is banned from receiving payments.</p>
+        <% else %>
+          <%= button_to le.person? ? "It's for me" : "It's for #{le.name}", link_tax_legal_entity_payee_path(@payee),
+            class: "btn mt-5 w-full",
+            params: { legal_entity_id: le.hashid },
+            form: { data: { turbo_confirm: "#{event_name}'s payments to #{@payee.display_name} will be reported under #{le.person? ? "your" : "#{le.name}'s"} tax information. #{cant_change}" } } %>
+        <% end %>
+      </div>
+    <% end %>
+
+    <%= link_to "Add a business legal entity",
+            "#",
+            class: "btn h-full flex flex-col justify-center",
+            data: { modal: "create_le" } %>
+  </div>
+
+  <%= modal "Add a business legal entity", id: "create_le" do %>
+
+    <p>
+      Enter the business that <%= event_name %> is paying.
+      <%= these_payments.upcase_first %> will be reported under its tax information.
+      <%= cant_change %>
+    </p>
+
+    <%= form_with url: legal_entities_path, method: :post do |form| %>
+      <%= form.hidden_field :payee_id, value: @payee.id %>
+
+      <div class="field">
+        <%= form.label :name, "Legal business name" %>
+        <%= form.text_field :name, required: true %>
+      </div>
+
+      <div class="field">
+        <%= form.label :entity_type, "Business type" %>
+        <%= form.select :entity_type,
+            [
+              ["An unincorporated business", "business"],
+              ["A corporation", "corporation"]
+            ],
+            { prompt: "Choose…" },
+            { required: true, aria: { describedby: "create_le_entity_type_hint" } } %>
+        <p id="create_le_entity_type_hint" class="muted text-sm mt-1 mb-0">
+          A corporation is a C corp or S corp, or an LLC that has elected to be taxed as one.
+          An unincorporated business is a sole proprietorship, a partnership, or any other LLC.
+        </p>
+      </div>
+
+      <%= form.submit "Add and choose",
+            data: { turbo_confirm: "#{event_name}'s payments to #{@payee.display_name} will be reported under this business's tax information. #{cant_change}" } %>
+    <% end %>
+  <% end %>
+<% end %>

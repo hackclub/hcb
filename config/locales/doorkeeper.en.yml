@@ -25,12 +25,14 @@ en:
     applications:
       confirmations:
         destroy: 'Are you sure?'
+        regenerate_secret: "Regenerate the secret? The current secret will stop working immediately, and anything using it will need the new one."
       buttons:
         edit: 'Edit'
         destroy: 'Destroy'
         submit: 'Submit'
         cancel: 'Cancel'
         authorize: 'Authorize'
+        regenerate_secret: 'Regenerate secret'
       form:
         error: 'Whoops! Check your form for possible errors'
       help:
@@ -56,7 +58,8 @@ en:
         title: 'Application: %{name}'
         application_id: 'UID'
         secret: 'Secret'
-        secret_hashed: 'Secret hashed'
+        secret_hashed: "Hidden. For security, the secret is only shown once, right after it's created or regenerated."
+        secret_shown_once: "Copy this secret now. It won't be shown again."
         scopes: 'Scopes'
         confidential: 'Confidential'
         callback_urls: 'Callback urls'
@@ -99,10 +102,12 @@ en:
           unknown: 'The request is missing a required parameter, includes an unsupported parameter value, or is otherwise malformed.'
           missing_param: 'Missing required parameter: %{value}.'
           request_not_authorized: 'Request need to be authorized. Required parameter for authorizing request is missing or invalid.'
+          mcp_pkce_required: 'AI assistants must sign in with PKCE, using the S256 method.'
         invalid_redirect_uri: "The requested redirect uri is malformed or doesn't match client redirect URI."
         unauthorized_client: 'The client is not authorized to perform this request using this method.'
         access_denied: 'The resource owner or authorization server denied the request.'
         invalid_scope: 'The requested scope is invalid, unknown, or malformed.'
+        invalid_target: "The requested resource isn't HCB's MCP server, so HCB can't issue a token for it."
         invalid_code_challenge_method: 'The code challenge method must be plain or S256.'
         server_error: 'The authorization server encountered an unexpected condition which prevented it from fulfilling the request.'
         temporarily_unavailable: 'The authorization server is currently unable to handle the request due to a temporary overloading or maintenance of the server.'
@@ -139,6 +144,9 @@ en:
           notice: 'Application deleted.'
         update:
           notice: 'Application updated.'
+        regenerate_secret:
+          notice: 'Secret regenerated.'
+          not_confidential: "Non-confidential applications don't use a secret."
       authorized_applications:
         destroy:
           notice: 'Application revoked.'

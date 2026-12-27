@@ -3,7 +3,7 @@
 <% auto_discover_feed(@event) %>
 <%= render "events/nav", selected: :announcements %>
 
-<% if @announcements.empty? && organizer_signed_in? %>
+<% if @announcements.empty? && allowed_to?(:view_get_started_guides?, @event) %>
   <%= render "events/one_pager",
     title: "Announcements",
     screenshots: {
@@ -39,8 +39,8 @@
   <h1 class="flex heading flex-col sm:flex-row items-center gap-2 mb-0 border-0">
     <span class="flex-grow flex-col sm:flex-row flex items-center flex-1">
       Announcements
-      <% show_followers_modal = organizer_signed_in?(as: :reader) && @event.followers.any? %>
-      <%= render "events/followers_modal", event_follows: @event.event_follows if show_followers_modal %>
+      <% show_followers_modal = allowed_to?(:view_followers?, @event) && @event.followers.any? %>
+      <%= render "events/followers_modal", event_follows: @event.event_follows.includes(user: { profile_picture_attachment: :blob }) if show_followers_modal %>
       <% if show_followers_modal %>
         <%= link_to "#", class: "list-badge quick-action ml-4", data: { modal: "edit_followers" } do %>
           <%= inline_icon "person", size: 20 %>
@@ -54,7 +54,7 @@
     </div>
   </h1>
 
-  <% if @monthly_announcement.present? && organizer_signed_in?(as: :reader) %>
+  <% if @monthly_announcement.present? && allowed_to?(:view_announcement_drafts?, @event) %>
     <% scheduled_for = Date.today.next_month.beginning_of_month %>
     <% scheduled_for_string = scheduled_for.strftime("%B #{scheduled_for.day.ordinalize}") %>
 

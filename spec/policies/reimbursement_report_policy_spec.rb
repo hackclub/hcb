@@ -7,8 +7,8 @@ RSpec.describe Reimbursement::ReportPolicy do
     it "permits the report creator and admins" do
       report = create(:reimbursement_report)
 
-      expect(described_class.new(report.user, report).payout_methods?).to eq(true)
-      expect(described_class.new(create(:user, :make_admin), report).payout_methods?).to eq(true)
+      expect(described_class.new(report, user: report.user).apply(:payout_methods?)).to eq(true)
+      expect(described_class.new(report, user: create(:user, :make_admin)).apply(:payout_methods?)).to eq(true)
     end
 
     it "refuses a manager of the organization who isn't the creator" do
@@ -16,7 +16,7 @@ RSpec.describe Reimbursement::ReportPolicy do
       manager = create(:user)
       create(:organizer_position, user: manager, event: report.event, role: :manager)
 
-      expect(described_class.new(manager, report).payout_methods?).to be_falsey
+      expect(described_class.new(report, user: manager).apply(:payout_methods?)).to be_falsey
     end
   end
 
@@ -24,13 +24,13 @@ RSpec.describe Reimbursement::ReportPolicy do
     it "permits an admin" do
       report = create(:reimbursement_report)
 
-      expect(described_class.new(create(:user, :make_admin), report).retry?).to eq(true)
+      expect(described_class.new(report, user: create(:user, :make_admin)).apply(:retry?)).to eq(true)
     end
 
     it "refuses the report creator" do
       report = create(:reimbursement_report)
 
-      expect(described_class.new(report.user, report).retry?).to eq(false)
+      expect(described_class.new(report, user: report.user).apply(:retry?)).to eq(false)
     end
   end
 end

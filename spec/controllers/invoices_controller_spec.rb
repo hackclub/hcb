@@ -10,8 +10,8 @@ describe InvoicesController do
   # The invoice form partial is shared between the full page and the modal on
   # the index, so render both.
   describe "the invoice form" do
-    let(:user) { create(:user) }
-    let(:event) { create(:event, organizers: [user]) }
+    let_it_be(:user) { create(:user) }
+    let_it_be(:event) { create(:event, organizers: [user]) }
 
     before { create_session(user, verified: true) }
 
@@ -29,8 +29,8 @@ describe InvoicesController do
   end
 
   describe "index" do
-    let(:user) { create(:user) }
-    let(:event) { create(:event, organizers: [user]) }
+    let_it_be(:user) { create(:user) }
+    let_it_be(:event) { create(:event, organizers: [user]) }
 
     before do
       allow_any_instance_of(Sponsor).to receive(:create_stripe_customer).and_return(true)
@@ -49,8 +49,8 @@ describe InvoicesController do
   end
 
   describe "create" do
-    let(:user) { create(:user) }
-    let(:event) { create(:event, organizers: [user]) }
+    let_it_be(:user) { create(:user) }
+    let_it_be(:event) { create(:event, organizers: [user]) }
 
     let(:valid_params) do
       {
@@ -126,6 +126,88 @@ describe InvoicesController do
         expect(response).to have_http_status(:unprocessable_content)
         expect(response.body).to include("Item amount must be at least $1")
         expect(response.body).to include('value="Raviga Capital"')
+      end
+    end
+  end
+
+  describe "activities" do
+    around { |example| PublicActivity.with_tracking { example.run } }
+
+    let_it_be(:user) { create(:user) }
+    let_it_be(:event) { create(:event, organizers: [user]) }
+    let(:invoice) { create(:invoice, sponsor: create(:sponsor, event:), due_date: 30.days.from_now) }
+
+    def activities(key)
+      PublicActivity::Activity.where(trackable: invoice, key:)
+    end
+
+    before do
+      allow_any_instance_of(Sponsor).to receive(:create_stripe_customer).and_return(true)
+      allow_any_instance_of(Invoice).to receive(:close_stripe_invoice)
+    end
+
+    describe "void" do
+      it "logs one void owned by the voider" do
+        create_session(user, verified: true)
+
+        post :void, params: { invoice_id: invoice.friendly_id }
+
+        expect(invoice.reload).to be_void_v2
+        expect(activities("invoice.void").sole.owner).to eq(user)
+      end
+    end
+
+    describe "manually_mark_as_paid" do
+      it "logs a manual payment with the reason instead of a void" do
+        create_session(user, verified: true)
+
+        post :manually_mark_as_paid, params: { invoice_id: invoice.friendly_id, manually_marked_as_paid_reason: "Paid by check" }
+
+        expect(invoice.reload).to be_manually_marked_as_paid
+        expect(activities("invoice.void")).to be_empty
+        activity = activities("invoice.manually_marked_paid").sole
+        expect(activity.owner).to eq(user)
+        expect(activity.parameters).to eq(reason: "Paid by check")
+      end
+    end
+
+    describe "refund" do
+      let(:admin) { create(:user, :make_admin) }
+
+      before do
+        invoice.update!(aasm_state: "paid_v2")
+        create_session(admin, verified: true)
+      end
+
+      context "when the invoice has settled" do
+        before do
+          allow_any_instance_of(Invoice).to receive(:canonical_transactions).and_return(double(any?: true))
+          allow(StripeService::Refund).to receive(:create)
+        end
+
+        it "logs one refund owned by the admin, with the amount refunded" do
+          post :refund, params: { id: invoice.id, amount: "12.34" }
+
+          activity = activities("invoice.refunded").sole
+          expect(activity.owner).to eq(admin)
+          expect(activity.parameters).to eq(amount_cents: 12_34)
+        end
+      end
+
+      context "when the invoice hasn't settled" do
+        it "credits the admin when the queued refund runs" do
+          expect { post :refund, params: { id: invoice.id, amount: "12.34" } }
+            .to have_enqueued_job(Invoice::RefundJob).with(invoice, 12_34, admin)
+
+          allow_any_instance_of(Invoice).to receive(:canonical_transactions).and_return(double(any?: true))
+          allow(StripeService::Refund).to receive(:create)
+
+          Invoice::RefundJob.perform_now(invoice, 12_34, admin)
+
+          activity = activities("invoice.refunded").sole
+          expect(activity.owner).to eq(admin)
+          expect(activity.parameters).to eq(amount_cents: 12_34)
+        end
       end
     end
   end

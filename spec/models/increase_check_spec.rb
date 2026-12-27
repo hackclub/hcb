@@ -4,7 +4,7 @@ require "rails_helper"
 
 RSpec.describe IncreaseCheck do
   describe "ledger" do
-    let(:event) { create(:event, :with_positive_balance) }
+    let_it_be(:event) { create(:event, :with_positive_balance) }
 
     def create_transfer
       IncreaseCheck.create!(
@@ -47,7 +47,7 @@ RSpec.describe IncreaseCheck do
   end
 
   describe "#send_check!" do
-    let(:event) { create(:event, :with_positive_balance) }
+    let_it_be(:event) { create(:event, :with_positive_balance) }
 
     def send_check(recipient_company:)
       check = IncreaseCheck.create!(
@@ -95,8 +95,8 @@ RSpec.describe IncreaseCheck do
   end
 
   describe "public activity" do
-    let(:event) { create(:event, :with_positive_balance) }
-    let(:check) do
+    let_it_be(:event) { create(:event, :with_positive_balance) }
+    let_it_be(:check) do
       IncreaseCheck.create!(
         event:,
         user: create(:user),

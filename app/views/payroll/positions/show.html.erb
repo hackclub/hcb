@@ -10,7 +10,7 @@
       <span class="flex items-center py-3 gap-2 flex-grow">
         <span>
           <span class="regular muted">Contract with</span>
-          <%= @position.payee.display_name %>
+          <span class="ph-mask"><%= @position.payee.display_name %></span>
         </span>
         <span class="badge h4 bg-<%= @position.status_color %> nowrap order-1"><%= @position.status_text %></span>
       </span>
@@ -43,12 +43,12 @@
     <section class="hcb-code--info">
       <p>
         <strong>Recipient</strong>
-        <%= @position.payee.display_name %>
+        <span class="ph-mask"><%= @position.payee.display_name %></span>
       </p>
       <p>
         <strong>Email</strong>
         <span class="!inline-flex gap-2 items-center">
-          <%= @position.payee.email %>
+          <span class="ph-no-capture"><%= @position.payee.email %></span>
 
           <% if @position.payee.legal_entity.nil? %>
             <%= link_to "#", data: { modal: "payee_#{@position.payee.hashid}_change_email" } do %>
@@ -67,7 +67,7 @@
       </p>
       <p>
         <strong>Purpose</strong>
-        <%= @position.description %>
+        <span class="ph-mask"><%= @position.description %></span>
       </p>
       <p>
         <strong>Manager</strong>
@@ -81,7 +81,7 @@
       <% if signed_contract.present? %>
         <p>
           <strong>Signed contract</strong>
-          <%= link_to "View contract", auditor_signed_in? ? signed_contract : document_download_path(signed_contract), data: { turbo_frame: "_top" } %>
+          <%= link_to "View contract", allowed_to?(:view_contract_document?, @position) ? signed_contract : document_download_path(signed_contract), data: { turbo_frame: "_top" } %>
         </p>
       <% end %>
       <% if @position.file.attached? %>
@@ -154,12 +154,12 @@
               </td>
               <td>
                 <% if invoice.reviewed_by.present? %>
-                  <%= invoice.reviewed_by.name %>
+                  <span class="ph-mask"><%= invoice.reviewed_by.name %></span>
                 <% else %>
                   <span class="muted">&mdash;</span>
                 <% end %>
               </td>
-              <td style="max-width: 25ch;" class="overflow-hidden truncate" title="<%= invoice.name %>">
+              <td style="max-width: 25ch;" class="overflow-hidden truncate ph-mask" title="<%= invoice.name %>">
                 <%= invoice.name %>
               </td>
               <td class="nowrap"><%= invoice.period_label || tag.span("—", class: "muted") %></td>
@@ -200,17 +200,17 @@
         </thead>
         <tbody>
           <% @payments.each do |payment| %>
-            <tr class="<%= "clickable" if organizer_signed_in? %>">
+            <tr class="<%= "clickable" if allowed_to?(:link_transactions?, @event) %>">
               <td>
                 <span class="badge ml-0 bg-<%= payment.state_color %>"><%= payment.state_text %></span>
               </td>
               <td><%= format_date payment.created_at %></td>
-              <td style="max-width: 25ch;" class="overflow-hidden truncate" title="<%= payment.purpose %>">
+              <td style="max-width: 25ch;" class="overflow-hidden truncate ph-mask" title="<%= payment.purpose %>">
                 <%= payment.purpose %>
               </td>
               <td class="text-right">
                 <%= render_money payment.amount %>
-                <% if organizer_signed_in? %>
+                <% if allowed_to?(:link_transactions?, @event) %>
                   <%= link_to "", payment_path(payment),
                         class: "stretched-link",
                         data: payment_popover_data(payment) %>

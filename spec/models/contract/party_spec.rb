@@ -57,8 +57,8 @@ RSpec.describe Contract::Party, type: :model do
   end
 
   describe ".for" do
-    let(:event) { create(:event) }
-    let(:signee) { create(:user) }
+    let_it_be(:event) { create(:event) }
+    let_it_be(:signee) { create(:user) }
 
     before do
       allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL))
@@ -136,7 +136,7 @@ RSpec.describe Contract::Party, type: :model do
         party = described_class.for(event:, user:)
 
         expect(party).to be_present
-        expect(Contract::PartyPolicy.new(user, party).show?).to be true
+        expect(Contract::PartyPolicy.new(party, user: user).apply(:show?)).to be true
       end
     end
 

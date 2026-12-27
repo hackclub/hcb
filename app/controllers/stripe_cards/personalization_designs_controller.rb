@@ -5,11 +5,11 @@ module StripeCards
     before_action :set_personalization_design
 
     def show
-      authorize @design
+      authorize! @design
     end
 
     def make_common
-      authorize @design
+      authorize! @design
 
       @design.update!(common: true, event: nil)
       flash[:success] = "Design #{@design.name} is now common."
@@ -18,7 +18,7 @@ module StripeCards
     end
 
     def make_unlisted
-      authorize @design
+      authorize! @design
 
       @design.update!(common: false)
       flash[:success] = "Design #{@design.name} is now private."

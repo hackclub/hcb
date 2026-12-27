@@ -23,15 +23,15 @@
   <tbody>
     <% @employees.each do |employee| %>
       <tr class="<%= "admin-bg-pending" if employee.onboarding? %>">
-        <td><%= link_to employee.user.name, edit_user_path(employee.user) %> (<%= employee.user.email %>)</td>
+        <td class="ph-no-capture"><%= link_to employee.user.name, edit_user_path(employee.user) %> (<%= employee.user.email %>)</td>
         <td><%= link_to employee.event.name, employee.event %></td>
         <td class="text-right"><%= employee.aasm_state.humanize %></td>
         <td>
           <%= link_to "View payments", employee %> <br>
-          <%= employee.user.w9s.any? ? ugc_link_to("View latest W9", employee.user.w9s.order(signed_at: :asc).last.url) : "No W9 in HCB" %> <br>
+          <span class="ph-no-capture"><%= employee.user.w9s.any? ? ugc_link_to("View latest W9", employee.user.w9s.order(signed_at: :asc).last.url) : "No W9 in HCB" %></span> <br>
           <% if employee.onboarding? %>
             <%= form_with model: false, local: true, url: employee_onboard_path(employee), method: :post do |form| %>
-              <%= form.text_field :gusto_id, style: "width: 300px;", placeholder: "Gusto ID" %>
+              <%= form.text_field :gusto_id, style: "width: 300px;", placeholder: "Gusto ID", class: "ph-no-capture" %>
               <%= form.submit "Onboard" %>
             <% end %>
           <% end %>

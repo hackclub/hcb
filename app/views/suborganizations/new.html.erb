@@ -2,7 +2,7 @@
 <% page_sm %>
 <%= render "events/nav", selected: :sub_organizations %>
 
-<% if organizer_signed_in? %>
+<% if allowed_to?(:view_scoped_tags?, @event) %>
   <%= turbo_stream_from @event, :scoped_tags %>
 <% end %>
 

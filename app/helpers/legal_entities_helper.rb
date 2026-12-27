@@ -6,12 +6,23 @@ module LegalEntitiesHelper
   # part of a TIN. `viewable` gates the call itself, not just the output, because
   # reading a masked TIN costs a request to TaxBandits.
   #
-  # fs-exclude keeps the digits out of FullStory session replay entirely, rather
-  # than fs-mask, which still records the element.
-  def masked_tin_tag(tax_form, viewable:)
-    masked = tax_form&.masked_tin if viewable
+  # ph-no-capture keeps the digits out of PostHog session replay entirely, rather
+  # than ph-mask, which still records the element.
+  #
+  # TEMPORARY
+  def masked_tin_tag(_tax_form, viewable:)
+    tag.code("hidden", class: "whitespace-nowrap ph-no-capture")
+  end
 
-    tag.code(masked.presence || "hidden", class: "whitespace-nowrap fs-exclude")
+  # "your own tax information" or "Acme Inc.'s tax information".
+  def tax_information_label(legal_entity, viewer: nil)
+    if legal_entity.person?
+      return "your own tax information" if viewer.nil? || legal_entity.users.include?(viewer)
+
+      "#{legal_entity.name.presence || "the recipient"}'s personal tax information"
+    else
+      "#{legal_entity.name.presence || "your business"}'s tax information"
+    end
   end
 
 end

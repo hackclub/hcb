@@ -3,6 +3,7 @@
 // in relevance order), or filters `choicesValue` (the same shape) in the
 // browser for fixed lists, and mirrors the chosen value into a hidden field.
 
+import { autoUpdate, computePosition, offset, size } from '@floating-ui/dom'
 import { Controller } from '@hotwired/stimulus'
 
 // must equal the value of `PAGE_SIZE` in app/controllers/concerns/combobox_searchable.rb
@@ -62,6 +63,7 @@ export default class extends Controller {
     document.removeEventListener('turbo:before-cache', this.onBeforeCache)
     clearTimeout(this.debounce)
     clearTimeout(this.blurTimeout)
+    this.stopFloating()
     this.debounce = null
     this.pending = false
     this.afterSearch = null
@@ -581,8 +583,10 @@ export default class extends Controller {
   }
 
   show() {
-    if (!this.isOpen) this.place()
+    const opening = !this.isOpen
+    // Shown first, so it has a size to place
     this.listboxTarget.removeAttribute('hidden')
+    if (opening) this.place()
     this.inputTarget.setAttribute('aria-expanded', 'true')
   }
 
@@ -608,10 +612,54 @@ export default class extends Controller {
     list.classList.toggle('combobox__listbox--up', up)
     const room = Math.floor(up ? above : below)
     list.style.maxHeight = `${Math.max(Math.min(maxHeight, room), 96)}px`
+
+    const modal = this.element.closest('dialog')
+    if (modal) this.float(modal, up)
+  }
+
+  // A modal scrolls, so it clips anything absolutely positioned that overflows
+  // it; fixed to the window, the list can't be clipped.
+  float(modal, up) {
+    const list = this.listboxTarget
+    const position = () =>
+      computePosition(this.element, list, {
+        strategy: 'fixed',
+        // Kept, not flipped, as results load, or it'd jump between the two
+        placement: up ? 'top-start' : 'bottom-start',
+        middleware: [
+          offset(3),
+          size({
+            apply({ rects }) {
+              list.style.width = `${rects.reference.width}px`
+            },
+          }),
+        ],
+      }).then(({ x, y }) => {
+        if (this.isOpen)
+          Object.assign(list.style, { left: `${x}px`, top: `${y}px` })
+      })
+
+    this.stopFloating()
+    Object.assign(list.style, { position: 'fixed', bottom: 'auto' })
+    const stop = autoUpdate(this.element, list, position)
+    // It scales in as it opens, and fixed positions follow it until it's done
+    modal.addEventListener('transitionend', position)
+    this.unfloat = () => {
+      stop()
+      modal.removeEventListener('transitionend', position)
+      for (const prop of ['position', 'top', 'bottom', 'left', 'width'])
+        list.style.removeProperty(prop)
+    }
+  }
+
+  stopFloating() {
+    this.unfloat?.()
+    this.unfloat = null
   }
 
   hide() {
     this.dismissed = true
+    this.stopFloating()
     this.listboxTarget.setAttribute('hidden', '')
     this.inputTarget.setAttribute('aria-expanded', 'false')
     this.inputTarget.removeAttribute('aria-activedescendant')

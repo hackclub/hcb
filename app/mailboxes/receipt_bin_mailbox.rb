@@ -4,7 +4,6 @@ class ReceiptBinMailbox < ApplicationMailbox
   # mail --> Mail object, this actual email
   # inbound_email => ActionMailbox::InboundEmail record --> the active storage record
 
-  include Pundit::Authorization
   include HasAttachments
 
   before_processing :set_attachments

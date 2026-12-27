@@ -2,7 +2,7 @@
 <% page_md %>
 <%= render "events/nav", selected: :reimbursements %>
 
-<% if @reports.any? || !organizer_signed_in? || params[:q].present? || @has_filter %>
+<% if @reports.any? || !allowed_to?(:view_get_started_guides?, @event) || params[:q].present? || @has_filter %>
   <h1 class="heading gap-2 flex-col sm:flex-row mb-0 border-0">
     <span class="flex-grow">Reimbursements</span>
     <div class="flex items-center gap-2">
@@ -69,13 +69,13 @@
               </td>
               <td style="max-width: 500px; overflow: hidden; text-overflow: ellipsis;">
                 <%= link_to "", report, class: "stretched-link" %>
-                <span class="muted"><%= report.name %></span>
+                <span class="muted ph-mask"><%= report.name %></span>
               </td>
               <td style="width: 200px; overflow: hidden; text-overflow: ellipsis;">
                 <%= user_mention report.user %>
               </td>
               <td class="text-right">
-                <%= report.amount.format(with_currency: @format_reports_with_currency) %>
+                <%= Money.from_cents(@amounts.fetch(report.id), report.currency).format(with_currency: @format_reports_with_currency) %>
               </td>
               <td class="text-right">
                 <%= format_date report.created_at %>

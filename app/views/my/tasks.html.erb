@@ -7,7 +7,7 @@
   Tasks
 </h1>
 
-<% @tasks.incomplete.each do |task| %>
+<% @incomplete_tasks.each do |task| %>
   <%= link_to task.url, class: "text-decoration-none", target: "_blank"  do %>
     <div class="card bg-none flex items-center g2 mt2">
       <input type="checkbox" style="height: 24px; width: 24px; pointer-events: none">

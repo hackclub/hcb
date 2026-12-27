@@ -28,6 +28,7 @@
         </thead>
         <tbody>
           <% @paginated_card_grants.each do |card_grant| %>
+            <% balance = card_grant.balance %>
             <tr>
               <td>
                 <span class="ml0 badge bg-<%= card_grant.state %>"><%= card_grant.state_text %></span>
@@ -38,17 +39,17 @@
               <td>
                 <%= user_mention card_grant.user %>
               </td>
-              <td>
+              <td class="ph-mask">
                 <%= link_to card_grant.purpose.presence || card_grant.disbursement.local_hcb_code.memo, spending_card_grant_path(card_grant), data: { turbo_frame: "_top" } %>
               </td>
               <td>
                 <%= render_money card_grant.amount_cents %>
               </td>
               <td class="text-right">
-                <%= render_money card_grant.balance %>
+                <%= render_money balance %>
               </td>
               <td>
-                <%= render "events/card_grant_actions", card_grant: %>
+                <%= render "events/card_grant_actions", card_grant:, balance: %>
               </td>
             </tr>
           <% end %>

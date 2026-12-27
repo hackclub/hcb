@@ -23,7 +23,7 @@
       <% if application.teen_led? %>
         Are you running a hackathon, leading a robotics team, organizing a nonprofit, building a project, or something else? We want to know!
       <% else %>
-        Please share some additional details about your project’s charitable mission, operations and reason for seeking fiscal sponsorship. (minimum 50 words)
+        In at least 50 words, explain who you help, what you do, and why you’re seeking fiscal sponsorship.
       <% end %>
     </p>
     <%# Adult-run projects need at least 50 words, which the controller counts. %>
@@ -64,23 +64,24 @@
 <%= application.political_description %></textarea>
   </div>
 
-  <%= tag.div class: "field", hidden: application.teen_led? do %>
-    <%= form.label :planning_duration do %>
-      How long have you been planning your project? <span class="text-primary">*</span>
-    <% end %>
-    <%= form.text_field :planning_duration, placeholder: "4 months", class: "w-full !max-w-full", required: !application.teen_led? %>
+  <%= tag.div class: "grid sm:grid-cols-2 gap-4 my-4", hidden: application.teen_led? do %>
+    <div class="field mb-0">
+      <%= form.label :planning_duration do %>
+        Time spent planning <span class="text-primary">*</span>
+      <% end %>
+      <%= form.text_field :planning_duration, placeholder: "4 months", class: "w-full !max-w-full", required: !application.teen_led? %>
+    </div>
+    <div class="field mb-0">
+      <%= form.label :team_size do %>
+        Team size <span class="text-primary">*</span>
+      <% end %>
+      <%= form.number_field :team_size, placeholder: "7", class: "w-full !max-w-full", required: !application.teen_led?, step: 1, min: 1 %>
+    </div>
   <% end %>
 
-  <%= tag.div class: "field", hidden: application.teen_led? do %>
-    <%= form.label :team_size do %>
-      How many people are on your team? <span class="text-primary">*</span>
-    <% end %>
-    <%= form.number_field :team_size, placeholder: "7", class: "w-full !max-w-full", required: !application.teen_led?, step: 1, min: 1 %>
-  <% end %>
-
-  <div class="flex flex-row w-full gap-4 my-4">
+  <div class="grid sm:grid-cols-2 gap-4 my-4">
     <%= tag.div class: "field w-full flex-1 flex-shrink-0 mb-0", hidden: application.teen_led? do %>
-      <%= form.label :annual_budget do %>
+      <%= form.label :annual_budget, for: "annual_budget_field" do %>
         Annual budget <span class="text-primary">*</span>
       <% end %>
 
@@ -93,7 +94,7 @@
     <% end %>
 
     <%= tag.div class: "field w-full flex-1 flex-shrink-0 mb-0", hidden: application.teen_led? do %>
-      <%= form.label :committed_amount do %>
+      <%= form.label :committed_amount, for: "committed_amount_field" do %>
         Committed amount <span class="text-primary">*</span>
       <% end %>
       <div class="flex items-center">

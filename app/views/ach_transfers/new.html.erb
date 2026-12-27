@@ -18,7 +18,7 @@
       <li>ACH transfers are <strong>irreversible</strong> and can't be canceled.</li>
     </ul>
   <% end %>
-  <% if @event.present? && !policy(@event).create_transfer? %>
+  <% if @event.present? && !allowed_to?(:create_transfer?, @event) %>
     <%= render partial: "events/unauthorized_callout", locals: { action: "send an ACH" } %>
   <% end %>
 <% end %>

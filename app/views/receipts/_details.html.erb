@@ -5,20 +5,27 @@
 <%= render partial: "receipts/extracted", locals: { receipt: } %>
 
 <section class="details break-words">
-  <div class="fs-mask" style="grid-template-columns: 7rem calc(100% - 7rem); word-wrap: break-word">
+  <div class="ph-mask" style="grid-template-columns: 7rem calc(100% - 7rem); word-wrap: break-word">
     <strong style="font-weight: 600;">Name</strong>
     <span style="word-wrap: break-word; width: 100%;"><%= receipt.file.blob.filename %></span>
   </div>
 
-  <div class="fs-mask" style="grid-template-columns: 7rem auto;">
+  <div class="ph-mask" style="grid-template-columns: 7rem auto;">
     <strong style="font-weight: 600;">Uploaded</strong>
     <%= relative_timestamp receipt.created_at %>
   </div>
 
-  <div class="fs-mask" style="grid-template-columns: 7rem auto;">
+  <div class="ph-mask" style="grid-template-columns: 7rem auto;">
     <strong style="font-weight: 600;">Size</strong>
     <%= number_to_human_size receipt.file.blob.byte_size %>
   </div>
+
+  <% if receipt.upload_method.present? %>
+    <% admin_tool("", "div", style: "grid-template-columns: 7rem calc(100% - 7rem);") do %>
+      <strong style="font-weight: 600;">Upload method</strong>
+      <%= receipt.upload_method %>
+    <% end %>
+  <% end %>
 </section>
 
 <% if receipt.textual_content.present? %>

@@ -77,7 +77,8 @@ module Twilio
 
       (0..num_media - 1).map do |i|
         uri = URI.parse(@params["MediaUrl#{i}"])
-        break unless ["http", "https"].include?(uri.scheme)
+        # Only fetch from Twilio's API, which redirects to its CDN
+        return [] unless uri.scheme == "https" && uri.host == "api.twilio.com" && uri.port == 443
 
         {
           filename: "SMS_#{Time.now.strftime("%Y-%m-%d-%H:%M")}",

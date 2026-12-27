@@ -5,7 +5,7 @@ require "rails_helper"
 RSpec.describe Api::V4::StripeCards::PersonalizationDesignsController do
   render_views
 
-  let(:user) { create(:user) }
+  let_it_be(:user) { create(:user) }
 
   def create_design(**attrs)
     StripeCard::PersonalizationDesign.create!(
@@ -18,7 +18,7 @@ RSpec.describe Api::V4::StripeCards::PersonalizationDesignsController do
 
   def authenticate(as: user, scopes: "")
     token = create(:api_token, user: as, scopes:)
-    request.headers["Authorization"] = "Bearer #{token.token}"
+    request.headers["Authorization"] = "Bearer #{token.plaintext_token}"
   end
 
   describe "#index" do

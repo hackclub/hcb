@@ -5,13 +5,13 @@ class EventTagsController < ApplicationController
   before_action :set_event
 
   def create
-    @event_tag = EventTag.find_or_create_by(name: params[:name].strip)
-    authorize @event_tag
+    @event_tag = EventTag.find_or_initialize_by(name: params[:name].strip)
+    authorize! @event_tag
 
     @event_tag.save!
 
     if @event.present?
-      authorize @event, :toggle_event_tag?
+      authorize! @event, to: :toggle_event_tag?
 
       suppress ActiveRecord::RecordNotUnique do
         @event.event_tags << @event_tag
@@ -23,7 +23,7 @@ class EventTagsController < ApplicationController
 
   def destroy
     @event_tag = EventTag.find(params[:id])
-    authorize @event_tag
+    authorize! @event_tag
 
     @event_tag.destroy!
 

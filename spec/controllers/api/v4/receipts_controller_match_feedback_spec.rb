@@ -4,11 +4,11 @@ require "rails_helper"
 
 # What Api::V4::ReceiptsController#destroy tells ReceiptService::MatchLog (see receipts_controller_spec.rb for the rest of it).
 RSpec.describe Api::V4::ReceiptsController do
-  let(:user) { create(:user) }
+  let_it_be(:user) { create(:user) }
   let(:receipt) { create_bin_receipt(user:) }
 
   before do
-    request.headers["Authorization"] = "Bearer #{create(:api_token, user:).token}"
+    request.headers["Authorization"] = "Bearer #{create(:api_token, user:).plaintext_token}"
     create_match_run(receipt:, llm: create(:ledger_item))
   end
 

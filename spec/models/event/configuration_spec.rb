@@ -4,7 +4,7 @@ require "rails_helper"
 
 RSpec.describe Event::Configuration, type: :model do
   describe "donation redirect URL" do
-    let(:config) { create(:event).config }
+    let_it_be(:config) { create(:event).config }
 
     it "accepts an HTTPS link, and plain HTTP for localhost only" do
       ["https://example.com/thanks", "https://example.com/thanks?from=hcb", "http://localhost:3000/thanks", "  https://example.com  "].each do |url|

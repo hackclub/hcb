@@ -144,8 +144,8 @@
 
   <div class="ledger-audit-task__comments mt4">
     <h3>HCB Code Comments</h3>
-    <%= render "comments/list", comments: @hcb_code.comments %>
-    <%= render "comments/form", commentable: @hcb_code %>
+    <%= render "comments/list", comments: @hcb_code.all_comments %>
+    <%= render "comments/form", commentable: @hcb_code.ledger_item || @hcb_code %>
   </div>
 </div>
 <% end %>

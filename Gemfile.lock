@@ -685,8 +685,6 @@ GEM
     public_suffix (7.0.5)
     puma (7.2.1)
       nio4r (~> 2.0)
-    pundit (2.5.2)
-      activesupport (>= 3.0.0)
     raabro (1.4.0)
     racc (1.8.1)
     rack (3.2.9)
@@ -1084,7 +1082,6 @@ DEPENDENCIES
   pstore
   public_activity (>= 3.0.2)
   puma (~> 7.2)
-  pundit (= 2.5.2)
   rack-attack
   rack-cors
   rack-mini-profiler (~> 3.3)
@@ -1113,6 +1110,7 @@ DEPENDENCIES
   simplecov
   sprockets-rails (~> 3.5)
   squishling (~> 0.8.1)
+  ssrf_filter (~> 1.5)
   stackprof
   stripe (= 11.7.0)
   strong_migrations (~> 2)

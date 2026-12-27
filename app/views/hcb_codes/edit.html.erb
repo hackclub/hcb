@@ -1,6 +1,6 @@
 <% page_sm %>
 
-<%= render "events/nav" if @event %>
+<%= render "events/nav" if @event && !@frame %>
 
 <h1 class="h1">
   Rename transaction

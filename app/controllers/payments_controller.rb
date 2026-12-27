@@ -7,13 +7,13 @@ class PaymentsController < ApplicationController
   before_action :set_payment, only: [:show, :cancel, :retry]
 
   def show
-    authorize @payment
+    authorize! @payment
     @event = @payment.event
     @payout_method = @payment.attempts.first&.payout_method || @payment.legal_entity&.default_payout_method
   end
 
   def new
-    authorize @event, policy_class: PaymentPolicy
+    authorize! @event, with: PaymentPolicy
     @payment = Payment.new(purpose: params[:purpose])
     @payment.amount_cents = params[:amount_cents] if params[:amount_cents]
     @payee = @event.payees.not_archived.find_by_hashid(params[:payee_id]) if params[:payee_id].present?
@@ -22,7 +22,7 @@ class PaymentsController < ApplicationController
   end
 
   def create
-    authorize @event, policy_class: PaymentPolicy
+    authorize! @event, with: PaymentPolicy
 
     @payee = @event.payees.not_archived.find_by_hashid(payment_params[:payee_id])
     @legal_entity = @payee&.legal_entity
@@ -71,7 +71,7 @@ class PaymentsController < ApplicationController
   end
 
   def cancel
-    authorize @payment
+    authorize! @payment
 
     @payment.mark_canceled!(current_user)
 
@@ -80,7 +80,7 @@ class PaymentsController < ApplicationController
   end
 
   def retry
-    authorize @payment
+    authorize! @payment
 
     begin
       @payment.retry!

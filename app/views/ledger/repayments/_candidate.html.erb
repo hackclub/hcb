@@ -1,4 +1,4 @@
-<%# locals: (candidate:, ledger_item:) %>
+<%# locals: (candidate:, ledger_item:, unrepaid_cents_by_item: {}) %>
 
 <% date = candidate.datetime.strftime("%b %-d, %Y") %>
 <% expense = ledger_item.amount_cents.negative? ? ledger_item : candidate %>
@@ -7,17 +7,21 @@
              else
                "Mark this as repaying \"#{candidate.memo}\" (#{date})?"
              end %>
-<% confirm += " Neither will count toward #{expense.primary_ledger.event.name}'s income or spending." %>
+<% repaying = ledger_item.amount_cents.negative? ? candidate : ledger_item %>
+<% confirm += " The money in won't count as #{expense.primary_ledger.event.name}'s income, and #{repaying.amount.abs.format} of the expense won't count as its spending." %>
+<%# The money in, and both sides of a transfer, take the expense's category (see Repayment::Chain). %>
 <% transfer = [ledger_item, candidate].find { |item| item.linked_object_type == "Disbursement::Incoming" }&.linked_object %>
-<% if transfer %>
-  <% category = Repayment::Allocation.new(repaid_ledger_item: expense).repaid_category %>
-  <% confirm += " #{transfer.source_event.name}'s side of the transfer will be #{category ? "categorized as #{category.label}" : "left without a category"}." %>
-<% end %>
+<% category = Repayment.new(repaid_ledger_item: expense).repaid_category %>
+<% confirm += " #{transfer ? "Both sides of the transfer from #{transfer.source_event.name}" : "The money in"} will be #{category ? "categorized as #{category.label}" : "left without a category"}, like the expense." %>
 <% confirm += " This can't be undone." %>
 
 <%# The ledger's own row, so the picker reads like the ledger it was opened from; the block adds the Choose column. Rows here are picked, not worked on, so none takes dropped receipts. %>
 <%= render layout: "ledger/item", locals: { item: candidate, show_author: false, receipt_drop: false } do %>
   <td class="text-right">
+    <% unrepaid_cents = unrepaid_cents_by_item[candidate.id] %>
+    <% if unrepaid_cents && unrepaid_cents < -candidate.amount_cents %>
+      <span class="block muted text-sm nowrap mb-1"><%= render_money(unrepaid_cents) %> left</span>
+    <% end %>
     <%= button_to "Choose",
                   ledger_item_repayment_path(ledger_item),
                   params: { other_ledger_item_id: candidate.hashid },

@@ -13,7 +13,7 @@
 
 <h1 class="heading pb2">
   <%= @document.name %>
-  <% if (@document.user == current_user) || auditor_signed_in? %>
+  <% if (@document.user == current_user) || allowed_to?(:view_actions?, @document) %>
     <div class="flex items-center mt2" style="gap: 6px">
       <%= render "documents/actions", document: @document %>
     </div>

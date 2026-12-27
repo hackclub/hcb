@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "Referral::LinksController", type: :request do
-  let(:creator) { create(:user, verified: true) }
+  let_it_be(:creator) { create(:user, verified: true) }
   let(:program) { Referral::Program.create!(name: "Referral test program", creator:, redirect_to: "https://example.com/welcome?ref=hcb") }
   let(:link)    { program.links.create!(name: "Primary", creator:) }
 

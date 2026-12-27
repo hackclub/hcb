@@ -1,20 +1,21 @@
 <%# locals: (item:, event:) %>
 
+<% item_tag_ids = item.tags.map(&:id) %>
 <% event.tags.each do |tag| %>
   <div class="flex items-center" data-tag="<%= tag.hashid %>">
     <%= button_to ledger_item_toggle_tag_path(item), params: { tag_id: tag.hashid }, class: "menu__action #{tag_dom_id(item, tag, "_toggle")}", form_class: "flex-auto", form: { "data-turbo" => "true" } do %>
       <%= render partial: "ledger/items/tag_icon", locals: { tag: } %>
       <%= tag.label %>
-      <%= "✓" if item.tags.include?(tag) %>
+      <%= "✓" if item_tag_ids.include?(tag.id) %>
     <% end %>
-    <% if policy(tag).destroy? %>
-      <%= button_to event_tag_path(event, tag), class: "menu__action", method: :delete, title: "Delete this tag", form: { "data-turbo" => "true", "data-turbo-confirm" => tag.removal_confirmation_message, "data-turbo-confirm-danger" => true } do %>
+    <% if allowed_to?(:destroy?, tag) %>
+      <%= button_to event_tag_path(event, tag), class: "menu__action", method: :delete, title: "Delete this tag", form: { "data-turbo" => "true", "data-turbo-confirm" => tag.removal_confirmation_message(count: event.tag_item_counts.fetch(tag.id, 0)), "data-turbo-confirm-danger" => true } do %>
         <%= inline_icon "delete", size: 18, style: "margin: 0" %>
       <% end %>
     <% end %>
   </div>
 <% end %>
-<% if @event.present? && TagPolicy.new(current_user, @event).create? %>
+<% if @event.present? && Authz.for(current_user).allowed_to?(:create?, @event, with: TagPolicy) %>
   <% if event.tags.any? %>
     <div class="menu__divider tags__divider"></div>
   <% end %>

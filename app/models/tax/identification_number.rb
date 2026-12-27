@@ -10,11 +10,16 @@ module Tax
     def legal_entities
       # A nil tin_hash does not identify a taxpayer, so it must never be used as
       # a grouping key (WHERE tin_hash IS NULL would collapse every TIN-less
-      # entity into one). Fall back to just the originating entity, if known.
+      # entity into one). Fall back to the originating entity, its linked
+      # managed entities, and the unlinked ones those replaced.
       @legal_entities ||= if @tin_hash.present?
                             LegalEntity.where(tin_hash: @tin_hash)
                           elsif @legal_entity
+                            linked = LegalEntity.where(tax_legal_entity_id: @legal_entity.id)
+
                             LegalEntity.where(id: @legal_entity.id)
+                                       .or(linked)
+                                       .or(LegalEntity.managed.where(tax_legal_entity_id: nil, replaced_by_id: linked.select(:id)))
                           else
                             LegalEntity.none
                           end
@@ -25,7 +30,12 @@ module Tax
     end
 
     def banned?
-      legal_entities.any? { |le| le.banned_reason.present? }
+      banned_legal_entities.exists?
+    end
+
+    # A reason of only whitespace isn't a ban.
+    def banned_legal_entities
+      legal_entities.where("btrim(banned_reason) <> ''")
     end
 
     def payments

@@ -5,8 +5,8 @@ require "rails_helper"
 RSpec.describe LedgersController, type: :controller do
   include SessionSupport
 
-  let(:admin) { create(:user, :make_admin) }
-  let(:event) { create(:event) }
+  let_it_be(:admin) { create(:user, :make_admin) }
+  let_it_be(:event) { create(:event) }
   let(:ledger) { event.ledger }
 
   before { create_session(admin, verified: true) }
@@ -30,7 +30,7 @@ RSpec.describe LedgersController, type: :controller do
     describe "memo rename affordance" do
       render_views
 
-      let(:item) { create(:ledger_item) }
+      let_it_be(:item) { create(:ledger_item) }
 
       before do
         create(:ledger_mapping, :on_primary, ledger:, ledger_item: item)
@@ -50,10 +50,13 @@ RSpec.describe LedgersController, type: :controller do
       end
 
       context "as a member without admin/auditor access" do
-        let(:member_user) { create(:user) }
+        let_it_be(:member_user) { create(:user) }
+
+        before_all do
+          create(:organizer_position, event:, user: member_user, role: :member)
+        end
 
         before do
-          create(:organizer_position, event:, user: member_user, role: :member)
           create_session(member_user, verified: true)
         end
 
@@ -66,10 +69,13 @@ RSpec.describe LedgersController, type: :controller do
       end
 
       context "as a reader who can view the ledger but can't rename" do
-        let(:reader_user) { create(:user) }
+        let_it_be(:reader_user) { create(:user) }
+
+        before_all do
+          create(:organizer_position, event:, user: reader_user, role: :reader)
+        end
 
         before do
-          create(:organizer_position, event:, user: reader_user, role: :reader)
           create_session(reader_user, verified: true)
         end
 
@@ -86,51 +92,22 @@ RSpec.describe LedgersController, type: :controller do
     describe "add-tag menu" do
       render_views
 
-      let(:item) { create(:ledger_item) }
-      let(:tag) { event.tags.create!(label: "Snacks", emoji: "🍕", color: "muted") }
-      let(:delete_button) { %(action="#{event_tag_path(event, tag)}") }
+      let_it_be(:item) { create(:ledger_item) }
 
       before do
         create(:ledger_mapping, :on_primary, ledger:, ledger_item: item)
         item.update_columns(ct_count: 1)
-        tag
+        event.tags.create!(label: "Snacks", emoji: "🍕", color: "muted")
       end
 
-      it "lists the event's tags to toggle, each with a delete button for an admin" do
+      it "loads the menu lazily, with the Create tag link on the org's own page" do
         get :show, params: { id: ledger.to_param }
 
         expect(response).to be_successful
         expect(response.body).to include("+ Add tag")
-        expect(response.body).to include(ledger_item_toggle_tag_path(item))
-        expect(response.body).to include(delete_button)
-      end
-
-      it "offers the delete button to a member who may delete the tag" do
-        create(:organizer_position, event:, user: (member_user = create(:user)), role: :member)
-        create_session(member_user, verified: true)
-
-        get :show, params: { id: ledger.to_param }
-
-        expect(response).to be_successful
-        expect(response.body).to include("+ Add tag")
-        expect(response.body).to include(delete_button)
-      end
-
-      it "ends the list with a divider and the Create tag link on the org's own page" do
-        get :show, params: { id: ledger.to_param }
-
-        expect(response.body).to include("tags__divider")
-        expect(response.body).to include("Create tag")
-      end
-
-      it "offers the Create tag link alone, with no divider, when the org has no tags yet" do
-        tag.destroy!
-
-        get :show, params: { id: ledger.to_param }
-
-        expect(response.body).to include("+ Add tag")
-        expect(response.body).to include("Create tag")
-        expect(response.body).not_to include("tags__divider")
+        frame = Nokogiri::HTML5(response.body).at_css("template[data-menu-target='content'] #tag_menu_ledger_item_#{item.id}")
+        expect(frame["src"]).to eq(ledger_item_tag_menu_path(item, create_tag: true))
+        expect(frame.css("form")).to be_empty
       end
     end
   end

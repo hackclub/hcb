@@ -1,0 +1,116 @@
+# Fast-forwards hcb-private/main to public hackclub/hcb main.
+#
+# The check job runs without the "Publish to Public Repo" environment (so it
+# doesn't create a deployment every 10 minutes) and reads public anonymously.
+# Only when private main is strictly behind public main does the sync job use
+# the environment, mint an App token and fast-forward private. If the two have
+# diverged, a publish is in flight (or failed and has alerted), so this skips.
+#
+# This file is also present in public hcb, where both jobs are skipped.
+name: Sync - down-sync from public
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-down
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check
+    if: github.repository == 'hackclub/hcb-private'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      behind: ${{ steps.compare.outputs.behind }}
+      public_sha: ${{ steps.compare.outputs.public_sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+
+      - name: Compare with public main
+        id: compare
+        run: |
+          set -euo pipefail
+          git fetch --quiet --no-tags --filter=blob:none https://github.com/hackclub/hcb.git main
+          public_sha="$(git rev-parse FETCH_HEAD)"
+          private_sha="$(git rev-parse HEAD)"
+          echo "public_sha=${public_sha}" >> "$GITHUB_OUTPUT"
+
+          if [ "$public_sha" = "$private_sha" ]; then
+            echo "In sync at ${private_sha}."
+            echo "behind=false" >> "$GITHUB_OUTPUT"
+          elif git merge-base --is-ancestor HEAD FETCH_HEAD; then
+            echo "Private main ${private_sha} is behind public main ${public_sha}."
+            echo "behind=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Private main has unpublished commits; leaving it to the publish workflow."
+            echo "behind=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  sync:
+    name: Fast-forward private main
+    needs: check
+    if: needs.check.outputs.behind == 'true'
+    runs-on: ubuntu-24.04
+    environment: "Publish to Public Repo"
+    timeout-minutes: 15
+    steps:
+      - name: Mint hcb-private token
+        id: private-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.SYNC_APP_ID }}
+          private-key: ${{ secrets.SYNC_APP_KEY }}
+          owner: hackclub
+          repositories: hcb-private
+          permission-contents: write
+          permission-workflows: write
+
+      # A plain (non-force) push only succeeds as a fast-forward, so if a
+      # publish lands on private main in the meantime this is rejected
+      # instead of clobbering it.
+      - name: Fast-forward
+        env:
+          PRIVATE_TOKEN: ${{ steps.private-token.outputs.token }}
+          PUBLIC_SHA: ${{ needs.check.outputs.public_sha }}
+        run: |
+          set -euo pipefail
+          git init --quiet sync && cd sync
+          git fetch --quiet --no-tags https://github.com/hackclub/hcb.git "$PUBLIC_SHA"
+          private_url="https://x-access-token:${PRIVATE_TOKEN}@github.com/hackclub/hcb-private.git"
+
+          if git push "$private_url" "${PUBLIC_SHA}:refs/heads/main"; then
+            echo "Fast-forwarded private main to ${PUBLIC_SHA}."
+            exit 0
+          fi
+
+          # Rejected: did private main move (publish in flight), or is this a
+          # real failure?
+          git fetch --quiet --no-tags "$private_url" main
+          if ! git merge-base --is-ancestor FETCH_HEAD "$PUBLIC_SHA"; then
+            echo "::notice::Private main moved since the check; skipping."
+            exit 0
+          fi
+          echo "::error::Push to private main was rejected."
+          exit 1
+
+      - name: Alert Slack
+        if: failure()
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SYNC_SLACK_WEBHOOK_URL }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          jq -n --arg url "$RUN_URL" \
+            '{text: ":warning: hcb → hcb-private down-sync failed: \($url)"}' \
+            | curl -sSf -X POST -H 'Content-Type: application/json' --data @- "$SLACK_WEBHOOK_URL"

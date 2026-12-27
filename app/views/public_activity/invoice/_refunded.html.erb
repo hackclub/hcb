@@ -1,0 +1,18 @@
+<%# locals: (activity:, p:, current_user: nil, **) %>
+
+<% current_user ||= p[:current_user] %>
+<% invoice = activity.trackable %>
+<% amount_cents = activity.parameters[:amount_cents] %>
+
+<% if activity.owner.present? %>
+  <%= render layout: "/public_activity/common", locals: { activity:, current_user: } do %>
+    refunded <%= render_money amount_cents || invoice.amount_due %>
+    of a <%= render_money invoice.amount_due %> invoice paid by <%= invoice.sponsor.name %>
+    to <%= link_to invoice.event.name, invoice.event %>
+  <% end %>
+<% else %>
+  <%= render layout: "/public_activity/common", locals: { activity:, current_user:, hide_owner: true, icon: "payment-docs", color: "muted" } do %>
+    A <%= render_money invoice.amount_due %> invoice paid by <%= invoice.sponsor.name %>
+    to <%= link_to invoice.event.name, invoice.event %> was refunded
+  <% end %>
+<% end %>

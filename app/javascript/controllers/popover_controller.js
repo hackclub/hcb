@@ -10,6 +10,7 @@ export default class extends Controller {
     'title',
     'subtitle',
     'externalLink',
+    'copyLink',
     'flash',
     'body',
     'loading',
@@ -59,6 +60,8 @@ export default class extends Controller {
     this.externalLinkTarget.style.display = externalLink ? '' : 'none'
     this.element.classList.toggle('modal--popover--sm', size === 'sm')
     this.element.classList.toggle('modal--popover--lg', size === 'lg')
+    if (this.hasCopyLinkTarget)
+      this.copyLinkTarget.style.display = stateUrl ? '' : 'none'
     this.flashTarget.replaceChildren()
     this.bodyTarget.replaceChildren()
 
@@ -80,6 +83,13 @@ export default class extends Controller {
       url.searchParams.set('popover', stateUrl)
       this.pushEntry(url)
     }
+  }
+
+  // Admin-only: copies the panel's own page, while ?popover= keeps a reload on this one
+  copyLink({ currentTarget: button }) {
+    navigator.clipboard.writeText(new URL(this.stateUrl, location.href).href)
+    button.setAttribute('aria-label', 'Copied!')
+    setTimeout(() => button.setAttribute('aria-label', 'Copy link'), 1000)
   }
 
   subtitleLink(text, href) {

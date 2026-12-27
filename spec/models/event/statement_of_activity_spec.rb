@@ -190,6 +190,39 @@ RSpec.describe Event::StatementOfActivity do
       expect(instance.net_asset_change).to eq(95_00)
     end
 
+    specify "partial repayments each lower the expense by what they repaid" do
+      event = create(:event)
+      add_transaction(event, 100_00, category_slug: "donations")
+      expense = add_transaction(event, -100_00, category_slug: "rent")
+      repay_by_marking(expense.ledger_item, repaying: add_transaction(event, 60_00, category_slug: "rent").ledger_item)
+      repay_by_transfer(expense.ledger_item, incoming: add_transaction(event, 25_00, category_slug: "rent").ledger_item)
+
+      instance = described_class.new(event, start_date_param: "1970-01-01")
+
+      expect(instance.total_revenue).to eq(100_00)
+      expect(instance.total_expense).to eq(-15_00)
+      expect(instance.category_totals["rent"]).to eq(-15_00)
+    end
+
+    specify "partial repayments in a group" do
+      group = create(:event_group)
+      event1, event2 = create_list(:event, 2)
+      [event1, event2].each { |event| group.memberships.create!(event:) }
+      add_transaction(event1, 100_00, category_slug: "donations")
+      expense = add_transaction(event1, -100_00, category_slug: "rent")
+      add_transaction(event2, -60_00, category_slug: "rent") # event2's side of the repayment transfer
+      repay_by_transfer(expense.ledger_item, incoming: add_transaction(event1, 60_00, category_slug: "rent").ledger_item)
+      repay_by_marking(expense.ledger_item, repaying: add_transaction(event1, 40_00, category_slug: "rent").ledger_item)
+
+      in_group = described_class.new(group, start_date_param: "1970-01-01")
+      expect(in_group.total_revenue).to eq(100_00)
+      expect(in_group.total_expense).to eq(-60_00)
+
+      repaid = described_class.new(event1, start_date_param: "1970-01-01")
+      expect(repaid.total_revenue).to eq(100_00)
+      expect(repaid.total_expense).to eq(0)
+    end
+
     specify "rejected and errored repayment transfers count as revenue" do
       event = create(:event)
       repay_by_transfer(add_transaction(event, -40_00).ledger_item, incoming: add_transaction(event, 40_00).ledger_item, state: :rejected)
@@ -324,6 +357,82 @@ RSpec.describe Event::StatementOfActivity do
       expect(instance.net_asset_change).to eq(-88_88)
       expect(instance.total_revenue).to eq(24_68)
       expect(instance.total_expense).to eq(-113_56)
+    end
+  end
+
+  describe "#xlsx" do
+    def xlsx_entry(data, entry)
+      Zip::File.open_buffer(StringIO.new(data)).read(entry)
+    end
+
+    # Maps each cell reference to its value: a String for text, a Float for a number
+    def cell_values(data)
+      strings = Nokogiri::XML(xlsx_entry(data, "xl/sharedStrings.xml")).css("si").map(&:text)
+
+      Nokogiri::XML(xlsx_entry(data, "xl/worksheets/sheet1.xml")).css("c").to_h do |cell|
+        value = cell.at_css("v").text
+        [cell["r"], cell["t"] == "s" ? strings[value.to_i] : value.to_f]
+      end
+    end
+
+    # Maps each linked cell's reference to the URL it opens
+    def cell_links(data)
+      targets = Nokogiri::XML(xlsx_entry(data, "xl/worksheets/_rels/sheet1.xml.rels")).css("Relationship").to_h { |rel| [rel["Id"], rel["Target"]] }
+
+      Nokogiri::XML(xlsx_entry(data, "xl/worksheets/sheet1.xml")).css("hyperlink").to_h { |link| [link["ref"], targets[link["r:id"]]] }
+    end
+
+    it "stores memos exactly as typed, never as formulas, links or numbers", :aggregate_failures do
+      event = create(:event, name: "=2+2")
+      memos = ["=1+1", "{=1+1}", "https://example.com", "mailto:a@example.com", "00123"]
+      memos.each do |memo|
+        transaction = create(:canonical_transaction, memo:, amount_cents: -12_34)
+        create(:canonical_event_mapping, event:, canonical_transaction: transaction)
+      end
+
+      data = described_class.new(event, start_date_param: "1970-01-01").xlsx
+      sheet = Nokogiri::XML(xlsx_entry(data, "xl/worksheets/sheet1.xml"))
+      cells = cell_values(data)
+
+      expect(sheet.css("f")).to be_empty
+      expect(cell_links(data).keys).to match_array(%w[C4 C5 C6 C7 C8]) # only the URL column
+      expect(cells["A1"]).to eq("=2+2's Statement of Activity")
+      expect((4..8).map { |row| cells["A#{row}"] }).to match_array(memos)
+      expect((4..8).map { |row| cells["B#{row}"] }).to all(eq(-12.34))
+      expect(cells.values_at("A9", "B9")).to eq(["Uncategorized", -61.7])
+
+      # Transactions are grouped under their category's bold total
+      expect(sheet.css("row[outlineLevel='1']").pluck("r")).to eq(%w[4 5 6 7 8])
+      expect(sheet.css("c[s='1']").pluck("r")).to eq(%w[A1 A3 B3 C3 A9 B9])
+    end
+
+    it "links each transaction to its page on HCB, up to Excel's limit on links", :aggregate_failures do
+      stub_const("#{described_class}::MAX_XLSX_LINKS", 1)
+      event = create(:event)
+      2.times { create(:canonical_event_mapping, event:, canonical_transaction: create(:canonical_transaction, amount_cents: 5_00)) }
+      urls = event.canonical_transactions.map { |ct| Rails.application.routes.url_helpers.hcb_code_url(ct.local_hcb_code) }
+
+      data = described_class.new(event, start_date_param: "1970-01-01").xlsx
+      cells = cell_values(data)
+
+      expect(cells.values_at("C4", "C5")).to match_array(urls)
+      expect(urls).to all(match(/\Ahttps?:\/\/[^\/]+\/hcb\/\w+\z/))
+      expect(cell_links(data)).to eq("C4" => cells["C4"])
+    end
+
+    it "stores organization names in a group's statement as text", :aggregate_failures do
+      group = create(:event_group, name: "=3+3")
+      event = create(:event, name: "=2+2")
+      group.memberships.create!(event:)
+      create(:canonical_event_mapping, event:, canonical_transaction: create(:canonical_transaction, memo: "Snacks", amount_cents: 5_00))
+
+      data = described_class.new(group, start_date_param: "1970-01-01").xlsx
+      cells = cell_values(data)
+
+      expect(Nokogiri::XML(xlsx_entry(data, "xl/worksheets/sheet1.xml")).css("f")).to be_empty
+      expect(cells.values_at("A1", "A4", "B5")).to eq(["=3+3's Statement of Activity", "=2+2", 1.0])
+      expect(cells.values_at("A9", "B9", "C9")).to eq(["Snacks", 5.0, "=2+2"])
+      expect(cell_links(data)).to eq("D9" => cells["D9"])
     end
   end
 
@@ -474,7 +583,7 @@ RSpec.describe Event::StatementOfActivity do
     end
 
     describe "payments (#15894)" do
-      let(:event_a) { create(:event) }
+      let_it_be(:event_a) { create(:event) }
       let(:supplies) { TransactionCategory.find_or_create_by!(slug: "project-supplies") }
 
       def create_payment(destination)
@@ -586,7 +695,7 @@ RSpec.describe Event::StatementOfActivity do
         [[first_out, first.outgoing_disbursement], [first_in, first.incoming_disbursement]].each do |transaction, side|
           transaction.ledger_item.update_columns(linked_object_type: side.class.polymorphic_name, linked_object_id: side.id)
         end
-        first.build_repayment.tap { |r| r.allocations.build(repaid_ledger_item: expense.ledger_item.reload, amount_cents: 10_00) }.save!
+        first.create_repayment!(repaid_ledger_item: expense.ledger_item.reload, amount_cents: 10_00)
 
         reversal = create(:disbursement, :deposited, source_event: event_a, event: event_b, amount: 10_00, source_transaction_category: supplies, destination_transaction_category: supplies)
         reversal.update_columns(transfer_type: "repayment")
@@ -595,7 +704,7 @@ RSpec.describe Event::StatementOfActivity do
         [[reversal_out, reversal.outgoing_disbursement], [reversal_in, reversal.incoming_disbursement]].each do |transaction, side|
           transaction.ledger_item.update_columns(linked_object_type: side.class.polymorphic_name, linked_object_id: side.id)
         end
-        reversal.build_repayment.tap { |r| r.allocations.build(repaid_ledger_item: first_out.ledger_item.reload, amount_cents: 10_00) }.save!
+        reversal.create_repayment!(repaid_ledger_item: first_out.ledger_item.reload, amount_cents: 10_00)
 
         soa_a = described_class.new(event_a, start_date_param: "1970-01-01")
         expect(soa_a.total_revenue).to eq(0)

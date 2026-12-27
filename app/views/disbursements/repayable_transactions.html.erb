@@ -1,27 +1,43 @@
 <%= turbo_frame_tag "repayable_transactions" do %>
   <% if @items.any? %>
-    <p class="muted text-sm mt-0 mb-2"><%= page_entries_info @items, entry_name: "transaction" %></p>
     <div class="table-container">
-      <table>
+      <table aria-label="Expenses you can repay">
         <thead>
           <tr>
-            <th><span class="sr-only">Select</span></th>
+            <th class="w-0"><span class="sr-only">Select</span></th>
             <th><%# icon %></th>
-            <th>Date</th>
+            <th class="hidden sm:table-cell">Date</th>
             <th>Memo</th>
             <th class="text-right">Amount</th>
           </tr>
         </thead>
         <tbody>
-          <%= render partial: "disbursements/repayable_transaction", collection: @items, as: :item %>
+          <%= render partial: "disbursements/repayable_transaction", collection: @items, as: :item, locals: { unrepaid_cents_by_item: @unrepaid_cents } %>
         </tbody>
       </table>
     </div>
 
-    <%= paginate @items, per_page_menu: false %>
+    <% if @items.total_pages > 1 %>
+      <nav class="flex items-center justify-between gap-2 mt-3 text-sm" aria-label="Pagination">
+        <span class="muted tabular-nums"><%= @items.offset_value + 1 %>–<%= @items.offset_value + @items.size %> of <%= @items.total_count %></span>
+        <span class="flex items-center gap-1">
+          <% [["Previous page", "view-back", path_to_prev_page(@items)], ["Next page", "view-forward", path_to_next_page(@items)]].each do |label, icon, path| %>
+            <% if path %>
+              <%= link_to path, class: "pop w-8 h-8", aria: { label: }, title: label do %>
+                <%= inline_icon icon, size: 20 %>
+              <% end %>
+            <% else %>
+              <span class="pop w-8 h-8 opacity-40 pointer-events-none" aria-hidden="true"><%= inline_icon icon, size: 20 %></span>
+            <% end %>
+          <% end %>
+        </span>
+      </nav>
+    <% end %>
   <% elsif @destination_event.nil? %>
     <%= blankslate "Choose who you're sending to first" %>
+  <% elsif params.values_at(:q, :start, :end, :category).any?(&:present?) %>
+    <%= blankslate "No expenses match" %>
   <% else %>
-    <%= blankslate "No transactions to repay" %>
+    <%= blankslate "Nothing left to repay" %>
   <% end %>
 <% end %>

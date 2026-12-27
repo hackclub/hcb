@@ -8,9 +8,9 @@ Every automated or standard Pass/Fail review starts with a clear verdict:
 - **Passed (`✅ Passed Claude Review`):** Zero verified `P0` or `P1` blocking issues in the PR's changes. Non-blocking `P2`/`P3` notes may be listed without failing the PR.
 - **Failed (`❌ Failed Claude Review`):** One or more verified `P0` or `P1` blocking issues exist in the PR's changes.
 
-Two qualifiers keep a pass honest. Neither fails the PR, but both withhold the `passed claude review` label:
-- **Needs human verification:** a `P0`-class risk in code the PR changes that hinges on one named fact source code cannot prove (provider behavior, production config or data). List it with that fact and how to confirm it, instead of dropping it. List at most the 3 most severe, plus a count of any others.
-- **Partial coverage:** some changed files that people wrote (not generated files such as `db/schema.rb`, lockfiles, vendored assets, or binary files such as images) were not reviewed. Skimmed styles, specs and docs count as reviewed. Say which.
+Two qualifiers keep a pass honest. Neither fails the PR:
+- **Needs human verification** (withholds the `passed claude review` label): a `P0`-class risk in code the PR changes that hinges on one named fact source code cannot prove (provider behavior, production config or data). List it with that fact and how to confirm it, instead of dropping it. List at most the 3 most severe, plus a count of any others.
+- **Partial coverage** (the label is still applied; it means "ready for a human", not "fully read"): some changed files that people wrote (not generated files such as `db/schema.rb`, lockfiles, vendored assets, or binary files such as images) were not reviewed. Skimmed styles, specs and docs count as reviewed. Say which.
 
 PRs that change `REVIEW.md`, `.claude/`, `.github/`, `CLAUDE.md`, `AGENTS.md`, or `.mcp.json` are reviewed but never auto-labeled. The `passed claude review` label is **advisory**. It comes from model output and anyone with triage access can add it, so it must never be a required check or a substitute for a human reviewer.
 
@@ -27,7 +27,7 @@ PRs that change `REVIEW.md`, `.claude/`, `.github/`, `CLAUDE.md`, `AGENTS.md`, o
   - Concurrency/TOCTOU race, non-atomic or non-idempotent side effect around money movement or external APIs, consuming approval/rate budgets before input validation, or sending notifications with wrong amounts, recipients, or status.
   - Unbounded memory/query work or severe N+1 on tables that grow with organization history, or a CSS/layout regression that breaks a named core flow (e.g. a form that can no longer be submitted).
   - Unsafe schema migration (table lock/rewrite, dropping a live column, non-concurrent index, unvalidated constraint on a high-volume table, or an unbatched data backfill inside a migration). High-volume tables include transactions (raw, canonical, pending), ledger items and mappings, `hcb_codes`, receipts, users, and `versions`.
-- **P2 (Medium — non-blocking):** Secondary edge-case bug, minor UX/dark-mode/accessibility issue, minor inefficiency on a bounded admin view, or **untested critical path**: a new or changed authorization, session, money-movement, or ledger branch with no spec in the PR. Report these as one combined note listing each new or changed branch and the spec file it belongs in. That note is always included and does not count toward the cap of 5 other P2/P3 notes.
+- **P2 (Medium — non-blocking):** Secondary edge-case bug, minor UX/dark-mode/accessibility issue, minor inefficiency on a bounded admin view, or **untested critical path**: a new or changed authorization, session, money-movement, or ledger branch with no spec in the PR. Report these as one combined note listing each new or changed branch and the spec file it belongs in, and only after reading the PR's specs and searching the existing ones for that branch. That note is always included and does not count toward the cap of 5 other P2/P3 notes.
 - **P3 (Low — omit unless genuinely helpful):** Small cleanup, convention, or doc fix. Do not spam style nits.
 
 A blocking finding must name the exact line, the request/job/webhook/deploy that triggers it, and the wrong outcome. If you cannot name all three, it is not blocking.

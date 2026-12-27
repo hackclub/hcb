@@ -45,7 +45,7 @@
         </tr>
       </thead>
       <tbody>
-        <% payments.order(created_at: :desc).each do |payment| %>
+        <% payments.includes(:payout, reviewed_by: { profile_picture_attachment: :blob }, employee: [:event, :entity], receipt: { file_attachment: :blob }).order(created_at: :desc).each do |payment| %>
           <tr>
             <td>
                <span class="ml0 badge bg-<%= payment.state_color %>">

@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe Ledger::AssertCptsSyncedWithHcbCodeJob do
-  let(:item) { create(:ledger_item) }
-  let(:hcb_code) { create(:hcb_code).tap { |code| code.update!(ledger_item: item) } }
+  let_it_be(:item) { create(:ledger_item) }
+  let_it_be(:hcb_code) { create(:hcb_code).tap { |code| code.update!(ledger_item: item) } }
 
   def anomalies
     reported = []

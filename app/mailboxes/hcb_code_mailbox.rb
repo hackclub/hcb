@@ -4,7 +4,6 @@ class HcbCodeMailbox < ApplicationMailbox
   # mail --> Mail object, this actual email
   # inbound_email => ActionMailbox::InboundEmail record --> the active storage record
 
-  include Pundit::Authorization
   include HasAttachments
 
   before_processing :set_commands
@@ -46,8 +45,7 @@ class HcbCodeMailbox < ApplicationMailbox
   private
 
   def set_commands
-    content = text || html && Loofah.html5_fragment(html).to_text || body
-    @commands = content&.lines&.select { |line| line.strip.start_with?("@") }&.map { |cmd|
+    @commands = plain_text&.lines&.select { |line| line.strip.start_with?("@") }&.map { |cmd|
       {
         "command"  => cmd.strip.split(" ")[0],
         "argument" => cmd.sub(cmd.strip.split(" ")[0], "").strip
@@ -111,16 +109,12 @@ class HcbCodeMailbox < ApplicationMailbox
   def ensure_permissions?
     return true if @hcb_code.nil?
 
-    authorize @hcb_code, :upload?, policy_class: ReceiptablePolicy
+    Authz.for(@user).authorize!(@hcb_code, to: :upload?, with: ReceiptablePolicy)
 
   rescue Authz::NotAuthorized
     # We return with the email equivalent of 404 if you don't have permission
     bounce_with HcbCodeMailer.with(mail: inbound_email).bounce_missing_hcb
     false
-  end
-
-  def pundit_user
-    @user
   end
 
 end

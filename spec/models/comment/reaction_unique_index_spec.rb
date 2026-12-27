@@ -4,9 +4,9 @@ require "rails_helper"
 
 # Database-level counterpart of the model's uniqueness validation.
 RSpec.describe Comment::Reaction, type: :model do
-  let(:event) { create(:event) }
-  let(:comment) { create(:comment, commentable: event) }
-  let(:reactor) { create(:user) }
+  let_it_be(:event) { create(:event) }
+  let_it_be(:comment) { create(:comment, commentable: event) }
+  let_it_be(:reactor) { create(:user) }
 
   # Skips validations, so only the database stands in the way.
   def insert_reaction(by: reactor, emoji: "👍")

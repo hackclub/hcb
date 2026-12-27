@@ -3,7 +3,7 @@
 module Authz
   # ActionPolicy::Base without its Defaults rules (index?, create? and manage?
   # as false, manage? for anything undefined), so a missing rule raises
-  # instead of quietly denying. Keeps Pundit's new? and edit? aliases.
+  # instead of quietly denying. new? and edit? answer create? and update?.
   class Base < ActionPolicy::Base
     undef_method :index?, :create?, :manage?
 
@@ -19,7 +19,7 @@ module Authz
     # Ask the rule every time. Action Policy keeps one policy per record for
     # the request and caches each rule's answer on it (CachedApply), so after
     # the record changes a second check would answer from before the change.
-    # Pundit asks again. Clear before super: a rule that checks its own
+    # Clear before super: a rule that checks its own
     # record calls apply_r again, and CachedApply writes into this hash after.
     # (A `cache :rule` store, if one is ever added, would still need its own.)
     def apply_r(rule)

@@ -6,7 +6,7 @@ class TagsController < ApplicationController
   before_action :set_event
 
   def create
-    authorize @event, policy_class: TagPolicy
+    authorize! @event, with: TagPolicy
 
     label = params[:label].strip
     tag = Tag.where(label: label, event: @event).first_or_initialize(color: params[:color], emoji: params[:emoji])
@@ -21,7 +21,7 @@ class TagsController < ApplicationController
 
     if params[:ledger_item_id].present?
       ledger_item = Ledger::Item.find_by_hashid!(params[:ledger_item_id])
-      raise Pundit::NotAuthorizedError unless policy(ledger_item).toggle_tag?(tag)
+      raise Authz::Forbidden unless policy_for(record: ledger_item).toggle_tag?(tag)
 
       suppress(ActiveRecord::RecordNotUnique) do
         ledger_item.tags << tag
@@ -32,9 +32,9 @@ class TagsController < ApplicationController
   end
 
   def update
-    tag = Tag.find_by_hashid!(params[:id])
+    tag = @event.tags.find_by_hashid!(params[:id])
 
-    authorize tag
+    authorize! tag
 
     tag.update(label: params[:label].strip, color: params[:color], emoji: params[:emoji])
 
@@ -46,7 +46,7 @@ class TagsController < ApplicationController
   def set_index
     tag = @event.tags.find_by_hashid!(params[:id])
 
-    authorize tag, :update?
+    authorize! tag, to: :update?
 
     index = Integer(params.require(:index), exception: false)
     tags = @event.tags.to_a
@@ -63,9 +63,9 @@ class TagsController < ApplicationController
   end
 
   def destroy
-    tag = Tag.find_by_hashid!(params[:id])
+    tag = @event.tags.find_by_hashid!(params[:id])
 
-    authorize tag
+    authorize! tag
 
     tag.destroy!
 

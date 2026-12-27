@@ -8,11 +8,8 @@ RSpec.describe "ledger/items/linked_objects/_invoice" do
   let(:invoice) { create(:invoice, sponsor:, event:, due_date: 30.days.from_now) }
   let(:ledger_item) { invoice.reload.ledger_item }
 
-  def policy_allowing(*allowed)
-    Class.new do
-      define_method(:method_missing) { |name, *| allowed.include?(name) }
-      define_method(:respond_to_missing?) { |*| true }
-    end.new
+  def allow_rules(*allowed)
+    allow(view).to receive(:allowed_to?) { |rule, *| allowed.include?(rule) }
   end
 
   before do
@@ -22,7 +19,7 @@ RSpec.describe "ledger/items/linked_objects/_invoice" do
 
   it "links to the sponsor and its edit page for members" do
     without_partial_double_verification do
-      allow(view).to receive(:policy).and_return(policy_allowing(:show?, :edit?))
+      allow_rules(:show?, :edit?)
     end
 
     render partial: "ledger/items/linked_objects/invoice", locals: { ledger_item: }
@@ -33,7 +30,7 @@ RSpec.describe "ledger/items/linked_objects/_invoice" do
 
   it "doesn't link to the sponsor for people who can't see it" do
     without_partial_double_verification do
-      allow(view).to receive(:policy).and_return(policy_allowing)
+      allow_rules
     end
 
     render partial: "ledger/items/linked_objects/invoice", locals: { ledger_item: }

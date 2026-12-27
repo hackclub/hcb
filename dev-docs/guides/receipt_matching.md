@@ -23,7 +23,7 @@ The Ruby matcher scores all of the user's eligible card charges missing a receip
 - It gets the file and the candidates, and nothing the OCR or the extraction produced, so the two paths are independent readings of the same receipt.
 - The low-priority `Receipt::ShadowMatchJob` runs after pairing writes and any email auto-attachment; the bin refresh and email reply don't wait for it. It uses the candidates and Ruby result from suggestion time. Deleted receipts are skipped.
 
-The baseline extraction request is pinned in `spec/services/receipt_service/extract_spec.rb`.
+The baseline extraction request is pinned in `spec/services/receipt_service/extract_spec.rb`. It also reads fields the matcher doesn't use (such as the invoice number, saved as `extracted_invoice_number`); adding one changes the baseline's prompt. Coolhand picks that up as a new version of the prompt under the same workload and tracks results against it, so compare baseline results within a prompt version.
 
 ## What's recorded
 

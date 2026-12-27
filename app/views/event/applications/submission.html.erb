@@ -7,9 +7,9 @@
         <%= @application.archived? ? "Archived" : @application.aasm_state.humanize %>
       </span>
 
-      <h2 class="text-4xl mt-2">
+      <h1 class="border-0 p-0 text-3xl md:text-4xl mt-3 mb-2 text-balance">
         <%= current_user == @application.user ? "Your" : "#{@application.user.name}'s" %> application for <%= @application.event.present? ? link_to(@application.name, @application.event) : @application.name %>
-      </h2>
+      </h1>
 
       <p class="m-0 text-lg muted">
         <% if @application.submitted_at? %>
@@ -144,7 +144,7 @@
                     <p class="h5 muted mt-0 mb-1">
                       This message will be sent to the applicant in the rejection email
                     </p>
-                    <%= form.text_area :rejection_message, value:, class: "min-h-[300px] w-full max-w-full" %>
+                    <%= form.text_area :rejection_message, value:, class: "min-h-[300px] w-full max-w-full", "data-behavior": "ctrl_enter_submit" %>
                     <%= form.hidden_field :rejection_reason, value: key %>
                   </div>
                   <%= form.submit "Reject", class: "btn bg-primary" %>
