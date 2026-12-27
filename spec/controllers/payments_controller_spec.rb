@@ -8,8 +8,8 @@ RSpec.describe PaymentsController do
   render_views
 
   describe "GET #new" do
-    let(:user) { create(:user) }
-    let(:event) { create(:event, organizers: [user]) }
+    let_it_be(:user) { create(:user) }
+    let_it_be(:event) { create(:event, organizers: [user]) }
 
     before do
       Flipper.enable(:payments_contractors_refresh_2026_06_26, event)
@@ -49,8 +49,8 @@ RSpec.describe PaymentsController do
   end
 
   describe "GET #show" do
-    let(:user) { create(:user) }
-    let(:event) { create(:event, :with_positive_balance, organizers: [user]) }
+    let_it_be(:user) { create(:user) }
+    let_it_be(:event) { create(:event, :with_positive_balance, organizers: [user]) }
 
     before do
       create_session(user, verified: true)
@@ -71,12 +71,30 @@ RSpec.describe PaymentsController do
   end
 
   describe "POST #create" do
-    let(:user) { create(:user) }
-    let(:event) { create(:event, organizers: [user]) }
+    let_it_be(:user) { create(:user) }
+    let_it_be(:event) { create(:event, organizers: [user]) }
 
     before do
       Flipper.enable(:payments_contractors_refresh_2026_06_26, event)
       create_session(user, verified: true)
+    end
+
+    it "refuses a payment from a frozen org" do
+      event.update!(financially_frozen: true)
+      payee = create(:payee, event:)
+
+      expect {
+        post :create, params: {
+          event_id: event.slug,
+          payment: {
+            payee_id: payee.hashid,
+            amount: "10.00",
+            purpose: "Supplies",
+            classification: "general_services",
+            file: [fixture_file_upload("receipt.png", "image/png")]
+          }
+        }
+      }.not_to change(Payment, :count)
     end
 
     it "rejects a payment to a managed payee without a payout method" do
@@ -103,22 +121,32 @@ RSpec.describe PaymentsController do
   end
 
   describe "GET #show" do
-    let(:organizer) { create(:user) }
-    let(:event) { create(:event, :with_positive_balance, organizers: [organizer]) }
-    let(:legal_entity) { create(:legal_entity, :business) }
-    let(:payee) { create(:payee, event:, legal_entity:) }
-    let(:payee_user) { create(:user) }
+    # The payment, its wire and its comment are built once for the group and
+    # found again in each example; each example adds its own rejected attempt
+    # and comments and signs in its own viewer.
+    let_it_be(:organizer) { create(:user) }
+    let_it_be(:event) { create(:event, :with_positive_balance, organizers: [organizer]) }
+    let_it_be(:legal_entity) { create(:legal_entity, :business) }
+    let_it_be(:payee) { create(:payee, event:, legal_entity:) }
+    let_it_be(:payee_user) { create(:user) }
 
-    let(:payment) { create(:payment, :rejected, payee:) }
-    let(:wire) { create(:wire, account_number: "DE89370400440532013000", event:) }
-    let(:payment_comment) { "Your payment is on its way" }
+    let_it_be(:payment) { create(:payment, :rejected, payee:) }
+    let_it_be(:wire) do
+      stub_request(:get, /api\.column\.com\/institutions/).to_return_json(status: 200, body: { country_code: "DE" })
+      create(:wire, account_number: "DE89370400440532013000", event:)
+    end
+    let_it_be(:payment_comment) { "Your payment is on its way" }
     let(:payout_commentable) { HcbCode.find_by!(hcb_code: wire.hcb_code).then { |hcb_code| hcb_code.ledger_item || hcb_code } }
+
+    before_all do
+      create(:legal_entity_user, legal_entity:, user: payee_user)
+      payment.comments.create!(content: payment_comment, user: create(:user))
+    end
 
     before do
       stub_request(:get, /api\.column\.com\/institutions/).to_return_json(status: 200, body: { country_code: "DE" })
-      create(:legal_entity_user, legal_entity:, user: payee_user)
+      # Per example: the attempt factory stubs `create_transfer!`, which rspec-mocks allows only inside an example.
       create(:payment_attempt, :wire, payment:, payout: wire, aasm_state: "rejected", payout_method: create(:legal_entity_payout_method_wire, details: build(:wire_payout_method_details, account_number: "DE89370400440532013000", bic_code: "DEUTDEDB", recipient_country: :DE, address_city: "Berlin", address_postal_code: "10115", address_state: "Berlin")))
-      payment.comments.create!(content: payment_comment, user: create(:user))
       create_session(payee_user, verified: true)
     end
 
@@ -170,6 +198,34 @@ RSpec.describe PaymentsController do
 
         expect(response).to have_http_status(:ok)
         expect(response.body).not_to include("wire ledger item comment")
+      end
+    end
+
+    context "with an edited comment on the payout", versioning: true do
+      let!(:comment) do
+        payout_commentable.comments.create!(content: "hold future invoices", user: create(:user)).tap do |comment|
+          comment.update!(content: "all clear")
+        end
+      end
+
+      def page_text = Nokogiri::HTML5(response.body).text
+
+      it "shows its edit history to the organization" do
+        create_session(organizer, verified: true)
+
+        get :show, params: { id: payment.hashid }
+
+        expect(response.body).to include("comment-modal-#{comment.hashid}")
+        expect(page_text).to include("hold future invoices", "all clear")
+      end
+
+      it "does not show its edit history to the payee" do
+        get :show, params: { id: payment.hashid }
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).not_to include("comment-modal-#{comment.hashid}")
+        expect(page_text).not_to include("hold future invoices")
+        expect(page_text).not_to include("all clear")
       end
     end
   end

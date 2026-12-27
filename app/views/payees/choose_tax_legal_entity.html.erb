@@ -14,8 +14,8 @@
 <h1>Who is <%= event_name %> paying?</h1>
 
 <p>
-  <%= event_name %> added you as a recipient named <strong><%= @payee.display_name %></strong>
-  (<%= @payee.email %>). They entered the payout details on your behalf, so
+  <%= event_name %> added you as a recipient named <strong class="ph-mask"><%= @payee.display_name %></strong>
+  (<span class="ph-no-capture"><%= @payee.email %></span>). They entered the payout details on your behalf, so
   <% if nothing_pending %>
     their payments will go to the payout method they set up.
   <% else %>
@@ -28,7 +28,7 @@
     <% @payments.each do |payment| %>
       <div class="flex items-center justify-between gap-4 px-5 py-3 <%= "border-t" unless payment == @payments.first %>">
         <div class="min-w-0">
-          <p class="font-medium m-0 truncate"><%= payment.purpose %></p>
+          <p class="font-medium m-0 truncate ph-mask"><%= payment.purpose %></p>
           <p class="text-sm muted m-0">Payment from <%= event_name %> &middot; <%= format_date payment.created_at %></p>
         </div>
         <span class="font-medium shrink-0"><%= render_money payment.amount %></span>
@@ -37,7 +37,7 @@
     <% @payroll_positions.each do |position| %>
       <div class="flex items-center justify-between gap-4 px-5 py-3 <%= "border-t" if @payments.any? || position != @payroll_positions.first %>">
         <div class="min-w-0">
-          <p class="font-medium m-0 truncate"><%= position.title %></p>
+          <p class="font-medium m-0 truncate ph-mask"><%= position.title %></p>
           <p class="text-sm muted m-0">Contract with <%= event_name %> &middot; <%= format_date position.start_date %> to <%= format_date position.end_date %></p>
         </div>
       </div>
@@ -69,18 +69,18 @@
 
 <%= render "application/callout", type: "warning", title: "You can't change this yourself later", footer: :questions, class: "mb-4" do %>
   <% if nothing_pending %>
-    We'll report any payments <%= event_name %> sends to <%= @payee.display_name %>
+    We'll report any payments <%= event_name %> sends to <span class="ph-mask"><%= @payee.display_name %></span>
     under the tax information of who you choose.
   <% else %>
     We'll report <%= these_payments %>, and any future payments <%= event_name %> sends to
-    <%= @payee.display_name %>, under the tax information of who you choose.
+    <span class="ph-mask"><%= @payee.display_name %></span>, under the tax information of who you choose.
   <% end %>
   If you choose a business, <%= event_name %> will see its name and whether it's a corporation.
   If you pick the wrong one, contact us and we'll fix it.
 <% end %>
 
 <% if !can_choose %>
-  <p class="muted">Only <%= @payee.email %> can choose who's being paid.</p>
+  <p class="muted">Only <span class="ph-no-capture"><%= @payee.email %></span> can choose who's being paid.</p>
   <% if @legal_entities.empty? %>
     <% admin_tool "px-2 py-1 mb-4" do %>
       <p class="m-0">The user being paid doesn't have any legal entities yet - they must log in first!</p>
@@ -97,8 +97,8 @@
   <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
     <% @legal_entities.each do |le| %>
       <div class="card">
-        <p class="text-lg font-bold my-0"><%= le.person? ? "Yourself" : le.name %></p>
-        <p class="text-muted my-0"><%= le.person? ? le.name : le.entity_type.humanize %></p>
+        <p class="text-lg font-bold my-0 ph-mask"><%= le.person? ? "Yourself" : le.name %></p>
+        <p class="text-muted my-0 ph-mask"><%= le.person? ? le.name : le.entity_type.humanize %></p>
         <% if le.completed_tax_form? %>
           <p class="text-sm muted my-0">Tax information on file</p>
         <% end %>

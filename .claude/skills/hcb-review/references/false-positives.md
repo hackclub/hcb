@@ -10,7 +10,7 @@ Always load this reference. Verify every candidate `P0`/`P1` against these codeb
 
 ## Webhook Authentication (Middleware & IP Allowlists)
 A webhook controller without an inline auth filter is **not** automatically an auth bypass. Verify the provider's actual boundary first:
-- **Twilio:** Authenticated in middleware via `Rack::TwilioWebhookAuthentication` (`config/initializers/twilio.rb`).
+- **Twilio:** Signature verified in a `before_action` (`TwilioController#verify_signature`).
 - **Stripe:** Signature verification + IP allowlist (`config/initializers/rack_attack.rb`).
 - **Column:** HMAC of raw body + IP allowlist (`rack_attack.rb`). Handler errors are reported and acknowledged with `200`, so a handler change must not rely on provider retries; verify new handlers are idempotent and that failures are surfaced and recoverable.
 - **DocuSeal:** Static shared-secret header.
@@ -33,6 +33,12 @@ A webhook controller without an inline auth filter is **not** automatically an a
 ## Migrations & Safety Annotations
 - **`strong_migrations`** is configured and CI runs new migrations plus a rollback. `safety_assured` is used legitimately across HCB migrations for staged deploys and validated DDL. Do not flag it reflexively; check whether the wrapped operation is genuinely safe against the *previous* deploy's running code and whether the migration explains its deploy ordering.
 - A **batched** backfill inside a migration is acceptable when it uses a migration-local model class and its comment explains why it must run with the schema change (e.g. no deploy may see the column without it, and the table is small). Judge it on batching and lock impact, not on location alone.
+
+## Claims That Need a Source
+- **"No spec covers this":** Never say a path is untested, or ask for a spec, without reading the PR's spec files and grepping `spec/` for the method, rule or route. Request specs often cover a helper, registration or rescue that has no spec of its own.
+- **Framework and tool behavior from memory:** Read the installed version's source before claiming a Rails, gem or third-party tool misbehaves. For example, `find_or_create_by!` on the Rails version in `Gemfile.lock` already recovers from a concurrent insert by retrying through `create_or_find_by!`, so it does not surface `RecordNotUnique` on a unique-indexed lookup.
+- **Speculative nil guards:** Do not ask for a nil guard, fallback or rescue for a state you cannot show a real path produces. Name the path that leaves the value `nil`, or drop the note.
+- **Notes you would not act on:** If the note itself concludes the code is fine, safe or acceptable, leave it out. On a re-review, do not repeat a non-blocking note the author has seen unless the code it is about changed.
 
 ## Silent Error Suppression
 - **`safely` (`safely_block`):** Re-raises `StandardError` (including `NameError`/`NoMethodError`) in dev/test, but **swallows it and returns `nil`** in staging/production. A passing test suite does **not** prove a `safely` block is safe in production; never assume `safely` lets a caller fail loudly.

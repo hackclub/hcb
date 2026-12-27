@@ -20,8 +20,6 @@
 #  donation_reply_to_email                      :text
 #  donation_thank_you_message                   :text
 #  donation_tiers_enabled                       :boolean          default(FALSE), not null
-#  fee_waiver_applied                           :boolean          default(FALSE), not null
-#  fee_waiver_eligible                          :boolean          default(FALSE), not null
 #  financially_frozen                           :boolean          default(FALSE), not null
 #  hidden_at                                    :datetime
 #  holiday_features                             :boolean          default(TRUE), not null
@@ -1021,6 +1019,14 @@ class Event < ApplicationRecord
     return 100 if Flipper.enabled?(:exempt_from_wire_minimum, self)
 
     return 500_00
+  end
+
+  # Whether the org gets Payments and Contractors in place of Transfers. An org
+  # that has sent a payment or hired a contractor keeps them after it leaves
+  # the rollout, so its pending payments and contractors aren't stranded.
+  def payments_and_contractors_enabled?
+    Flipper.enabled?(:payments_contractors_refresh_2026_06_26, self) ||
+      payments.exists? || payroll_positions.exists?
   end
 
   def omit_stats?

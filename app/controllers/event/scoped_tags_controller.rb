@@ -4,7 +4,6 @@ class Event
   class ScopedTagsController < ApplicationController
     include SetEvent
 
-    before_action :set_scoped_tag, except: :create
     before_action :set_event
 
     def create
@@ -24,7 +23,7 @@ class Event
         respond_to do |format|
           format.turbo_stream { render turbo_stream: turbo_stream.append_all(".scoped_tag_results", partial: "events/scoped_tags/scoped_tag_option", locals: { scoped_tag: @scoped_tag }) }
           format.any do
-            flash[:success] = "Successfully created new sub-organization tag"
+            flash[:success] = "Sub-organization tag created"
             redirect_back fallback_location: event_sub_organizations_path(@event)
           end
         end
@@ -35,6 +34,8 @@ class Event
     end
 
     def destroy
+      @scoped_tag = @event.subevent_scoped_tags.find(params[:id])
+
       authorize! @scoped_tag
 
       @scoped_tag.destroy!
@@ -49,7 +50,11 @@ class Event
       end
     end
 
+    # Here @event is the sub-organization being tagged, not the tag's own (parent)
+    # organization.
     def toggle_tag
+      @scoped_tag = Event::ScopedTag.find(params[:id])
+
       authorize! @scoped_tag
 
       unless @scoped_tag.parent_event.subevents.include?(@event)
@@ -74,12 +79,6 @@ class Event
         end
         format.any { redirect_back fallback_location: event_sub_organizations_path(@scoped_tag.parent_event) }
       end
-    end
-
-    private
-
-    def set_scoped_tag
-      @scoped_tag = Event::ScopedTag.find(params[:id])
     end
 
   end

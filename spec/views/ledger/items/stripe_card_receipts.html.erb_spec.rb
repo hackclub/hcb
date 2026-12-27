@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe "ledger/items/_stripe_card_receipts" do
-  let(:card_charge) { create(:raw_pending_stripe_transaction).reload.card_charge }
-  let(:ledger_item) { create(:ledger_item, linked_object: card_charge) }
+  let_it_be(:card_charge) { create(:raw_pending_stripe_transaction).reload.card_charge }
+  let_it_be(:ledger_item) { create(:ledger_item, linked_object: card_charge) }
 
   # The banner reads the cached receipt columns and the status that refresh!
   # computes, so set them directly rather than building the transactions

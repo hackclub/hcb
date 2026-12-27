@@ -66,7 +66,7 @@ class AchTransfersController < ApplicationController
           receiptable: @ach_transfer.reload_ledger_item # the association was cached as nil while the transfer's pending transaction was being created
         ).run!
       end
-      redirect_to event_transfers_path(@event), flash: { success: "ACH transfer successfully submitted." }
+      redirect_to event_transfers_path(@event), flash: { success: "ACH transfer submitted." }
     else
       render :new, layout: "transfer", status: :unprocessable_content
     end

@@ -6,7 +6,7 @@ RSpec.describe Payment::Attempt, type: :model do
   subject(:attempt) { build(:payment_attempt) }
 
   describe "#other_attempts_failed validation" do
-    let(:payment) { create(:payment) }
+    let_it_be(:payment) { create(:payment) }
 
     context "when all sibling attempts are failed" do
       before { create(:payment_attempt, payment:, aasm_state: "failed") }
@@ -125,14 +125,26 @@ RSpec.describe Payment::Attempt, type: :model do
       context "when a Wise transfer cost more than the payment amount" do
         subject(:attempt) { build(:payment_attempt, :wise) }
 
-        let(:payout) { WiseTransfer.new }
-        let(:ledger_amount_cents) { -(attempt.payment.amount_cents + 5_00) }
+        let(:payout) { WiseTransfer.new(usd_amount_cents: attempt.payment.amount_cents + 5_00) }
 
         it "sends the fee email with the difference" do
           mail = double("mail", deliver_later: true)
           expect(Payment::AttemptMailer).to receive(:with).with(attempt:, fee: 5_00).and_return(double(sent_with_fee: mail))
           attempt.mark_sent!
           expect(mail).to have_received(:deliver_later)
+        end
+
+        # The ledger item is only re-mapped after commit, so during mark_sent
+        # it still holds the amount quoted when the transfer was created.
+        context "when the ledger item still holds an outdated quote" do
+          let(:ledger_amount_cents) { -(attempt.payment.amount_cents - 64) }
+
+          it "uses the transfer's USD amount and doesn't report a negative fee" do
+            expect(Rails.error).not_to receive(:unexpected)
+            mail = double("mail", deliver_later: true)
+            expect(Payment::AttemptMailer).to receive(:with).with(attempt:, fee: 5_00).and_return(double(sent_with_fee: mail))
+            attempt.mark_sent!
+          end
         end
       end
     end
@@ -237,13 +249,13 @@ RSpec.describe Payment::Attempt, type: :model do
   end
 
   describe "after_create create_transfer! with a real transfer" do
-    let(:payment) { create(:payment) }
-    let(:payout_method) { create(:legal_entity_payout_method) }
+    let_it_be(:payment) { create(:payment) }
+    let_it_be(:payout_method) { create(:legal_entity_payout_method) }
 
     def create_attempt
       attempt = Payment::Attempt.new(payment:, payout_method:)
       allow(attempt).to receive(:legal_entity_payable)
-      allow(attempt).to receive_message_chain(:legal_entity, :default_payout_method).and_return(payout_method)
+      allow(attempt).to receive(:legal_entity).and_return(double("legal_entity", name: "Chris Legalname", default_payout_method: payout_method))
       attempt.save!
       attempt
     end
@@ -344,7 +356,7 @@ RSpec.describe Payment::Attempt, type: :model do
       # when called directly via attempt.send(:create_transfer!).
       allow(attempt).to receive(:create_transfer!).and_call_original
       payment_double = double("payment").as_null_object
-      allow(attempt).to receive_message_chain(:legal_entity, :default_payout_method).and_return(payout_method)
+      allow(attempt).to receive(:legal_entity).and_return(double("legal_entity", name: "Chris Legalname", default_payout_method: payout_method))
       allow(attempt).to receive(:payment).and_return(payment_double)
       # Stub the external-service boundary directly so each branch skips real
       # API calls; we only care that mark_under_review! is called at the end.
@@ -361,6 +373,14 @@ RSpec.describe Payment::Attempt, type: :model do
         payout_method = build(:legal_entity_payout_method, details: build(details_class))
         attempt = build_attempt_with_payout_method(payout_method)
         expect(attempt).to receive(:mark_under_review!)
+        attempt.send(:create_transfer!)
+      end
+
+      it "sends the payout under the legal entity's name, not the payee's display name" do
+        payout_method = build(:legal_entity_payout_method, details: build(details_class))
+        attempt = build_attempt_with_payout_method(payout_method)
+        allow(attempt).to receive(:mark_under_review!)
+        expect(payout_method).to receive(:create_transfer).with(anything, hash_including(recipient_name: "Chris Legalname"))
         attempt.send(:create_transfer!)
       end
     end
@@ -413,7 +433,7 @@ RSpec.describe Payment::Attempt, type: :model do
                            amount_cents: 10_000,
                            currency: "USD",
                            creator: double("creator"))
-      allow(attempt).to receive_message_chain(:legal_entity, :default_payout_method).and_return(payout_method)
+      allow(attempt).to receive(:legal_entity).and_return(double("legal_entity", name: "Alice Legalname", default_payout_method: payout_method))
       allow(attempt).to receive(:payment).and_return(payment_dbl)
 
       allow(User).to receive(:system_user).and_return(double("system_user"))

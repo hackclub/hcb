@@ -6,14 +6,14 @@
         <thead>
           <tr>
             <th><span class="sr-only">Type</span></th>
-            <th class="hidden sm:table-cell">Date</th>
+            <th class="hidden ledger-wide:table-cell">Date</th>
             <th>Memo</th>
             <th class="text-right">Amount</th>
             <th><span class="sr-only">Choose</span></th>
           </tr>
         </thead>
         <tbody>
-          <%= render partial: "ledger/repayments/candidate", collection: @candidates, locals: { ledger_item: @item } %>
+          <%= render partial: "ledger/repayments/candidate", collection: @candidates, locals: { ledger_item: @item, unrepaid_cents_by_item: @unrepaid_cents } %>
         </tbody>
       </table>
     </div>

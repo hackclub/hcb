@@ -2,13 +2,12 @@
 <html lang="en" data-dark="<%= @is_dark %>">
   <head>
     <%= render "layouts/head" %>
-    <%= render "application/helpscout_beacon" %>
   </head>
   <body <%= yield(:body_attributes) if content_for?(:body_attributes) %> class="bg-snow embedded <%= content_for :page_class %> <%= "season-#{current_season}" if current_season %>">
     <% if content_for?(:nav) %>
       <a class="skip-to-main" href="#main-content" data-turbo="false">Skip to content</a>
     <% end %>
-    <div id="tooltip-container"></div>
+    <div id="tooltip-container" class="ph-mask"></div>
     <%= react_component "tour/TourOverlay",
                         tour: @tour&.name,
                         id: @tour&.id,

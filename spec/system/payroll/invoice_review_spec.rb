@@ -5,10 +5,10 @@ require "rails_helper"
 # Reviewing a contractor's invoice: clicking its row on the contractor's page
 # opens the invoice's own page, which is the only place to approve or reject it.
 RSpec.describe "Contractor invoice review", type: :system do
-  let(:manager) { create(:user) }
-  let(:event) { create(:event) }
-  let(:payee) { create(:payee, event:, display_name: "Fiona Hackworth") }
-  let(:position) { create(:payroll_position, payee:, aasm_state: :onboarded) }
+  let_it_be(:manager) { create(:user) }
+  let_it_be(:event) { create(:event) }
+  let_it_be(:payee) { create(:payee, event:, display_name: "Fiona Hackworth") }
+  let_it_be(:position) { create(:payroll_position, payee:, aasm_state: :onboarded) }
   let(:position_page) { payroll_position_path(position) }
 
   before do

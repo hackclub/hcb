@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "event/applications/agreement" do
-  let(:application) { create(:event_application) }
+  let_it_be(:application) { create(:event_application) }
   let(:faq_title) { "Questions about the HCB agreement?" }
 
   before do

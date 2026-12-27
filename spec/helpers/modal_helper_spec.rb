@@ -17,11 +17,24 @@ RSpec.describe ModalHelper, type: :helper do
     end
 
     # Titles are often built from record names that users control
-    it "strips script from a title while keeping its markup" do
-      dialog = render_modal(%(<em>Payment</em><img src=x onerror="alert(1)"><script>alert(2)</script>), id: "payment").at_css("dialog")
+    it "escapes markup in a title" do
+      title = %(Return $5.00 to Seas <img src="https://example.com/t.gif"> <b>BOLD</b>?)
+      heading = render_modal(title, id: "return").at_css("h2")
 
-      expect(dialog.at_css("h2 em").text).to eq("Payment")
-      expect(dialog.at_css("[onerror], script")).to be_nil
+      expect(heading.element_children).to be_empty
+      expect(heading.text).to eq(title)
+    end
+
+    it "escapes an ampersand in a title only once" do
+      expect(helper.modal("Return $5.00 to Tom & Jerry?", id: "return") { "Body" }).to include("to Tom &amp; Jerry?</h2>")
+    end
+
+    it "keeps the markup of a title that's already safe, and escapes the plain strings joined into it" do
+      title = helper.safe_join(["<b>Payment</b> & ", helper.tag.em("details")])
+      heading = render_modal(title, id: "payment").at_css("h2")
+
+      expect(heading.element_children.map(&:name)).to eq(["em"])
+      expect(heading.text).to eq("<b>Payment</b> & details")
     end
 
     it "escapes an id that tries to break out of its attribute" do

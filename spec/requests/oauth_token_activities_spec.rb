@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "OAuth token activities", type: :request do
-  let(:user) { create(:user) }
+  let_it_be(:user) { create(:user) }
   let!(:application) do
     Doorkeeper::Application.create!(name: "Acme Bot", redirect_uri: "https://example.com/callback", owner: create(:user), scopes: "read write")
   end

@@ -109,6 +109,7 @@ FriendlyId.defaults do |config|
     applications
     maintenance_tasks
     org
+    ingest
   ]
 
   # This adds an option to treat reserved words as conflicts rather than exceptions.

@@ -4,7 +4,7 @@ require "rails_helper"
 
 RSpec.describe TwilioMessageService::Send do
   # `phone_number_verified` is reset whenever `phone_number` changes, so set it separately.
-  let(:user) { create(:user, phone_number: "+18556254225").tap { |u| u.update!(phone_number_verified: true) } }
+  let_it_be(:user) { create(:user, phone_number: "+18556254225").tap { |u| u.update!(phone_number_verified: true) } }
   let(:messages) { double("messages") }
   let(:client) { instance_double(Twilio::REST::Client, messages:, http_client: double("http_client", last_response: double("response", body: { "sid" => "SM1" }))) }
 

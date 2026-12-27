@@ -4,7 +4,7 @@ require "rails_helper"
 
 RSpec.describe Event::Application, type: :model do
   describe "#schedule_airtable_sync" do
-    let!(:application) { create(:event_application) }
+    let_it_be(:application) { create(:event_application) }
 
     it "enqueues a sync job on save" do
       expect {
@@ -84,7 +84,7 @@ RSpec.describe Event::Application, type: :model do
 
 
   describe "#mark_rejected!" do
-    let!(:application) { create(:event_application, aasm_state: "submitted") }
+    let_it_be(:application) { create(:event_application, aasm_state: "submitted") }
 
     it "sets the Airtable status based on the rejection reason" do
       allow(application).to receive(:set_airtable_status)

@@ -82,7 +82,7 @@ RSpec.describe ReceiptService::Match do
   end
 
   describe "apprentice mode" do
-    let(:user) { create(:user) }
+    let_it_be(:user) { create(:user) }
     let(:receipt) do
       create_bin_receipt(user:).tap do |receipt|
         receipt.update!(extracted_total_amount_cents: 12_34, extracted_card_last4: "4242", extracted_date: Date.new(2026, 11, 1),

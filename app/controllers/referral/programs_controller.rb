@@ -8,7 +8,7 @@ module Referral
       authorize!(@program)
 
       if @program.save
-        flash[:success] = "Referral program created successfully."
+        flash[:success] = "Referral program created."
       else
         flash[:error] = @program.errors.full_messages.to_sentence
       end

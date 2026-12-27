@@ -23,7 +23,7 @@ describe PendingTransactionEngine::CanonicalPendingTransactionService::ImportSin
   end
 
   context "when passing a raw pending stripe transaction that is already processed" do
-    let(:raw_pending_stripe_transaction) { create(:raw_pending_stripe_transaction, date_posted: Date.current) }
+    let_it_be(:raw_pending_stripe_transaction) { create(:raw_pending_stripe_transaction, date_posted: Date.current) }
 
     before do
       _processed_stripe_canonical_pending_transaction = create(:canonical_pending_transaction, raw_pending_stripe_transaction:)
@@ -37,7 +37,7 @@ describe PendingTransactionEngine::CanonicalPendingTransactionService::ImportSin
   end
 
   context "attributes" do
-    let(:raw_pending_stripe_transaction) {
+    let_it_be(:raw_pending_stripe_transaction) {
       create(:raw_pending_stripe_transaction, date_posted: Date.current)
     }
 

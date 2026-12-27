@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe Maintenance::BackfillLedgerItemTagsTask do
-  let(:event) { create(:event) }
+  let_it_be(:event) { create(:event) }
   let(:tag) { event.tags.create!(label: "Snacks", emoji: "🍕", color: "muted") }
 
   def hcb_code_with_ledger_item

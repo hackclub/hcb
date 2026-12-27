@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "Content Security Policy", type: :request do
-  let(:event) { create(:event) }
+  let_it_be(:event) { create(:event) }
 
   before do
     allow(TurnstileService).to receive_messages(site_key: "0x0000site", secret_key: "0x0000secret")
@@ -67,11 +67,10 @@ RSpec.describe "Content Security Policy", type: :request do
     get root_path
 
     expect(sources_for("script-src")).to include(
-      "https://js.stripe.com", "https://cdn.plaid.com", "https://challenges.cloudflare.com",
-      "https://edge.fullstory.com", "https://beacon-v2.helpscout.net"
+      "https://js.stripe.com", "https://cdn.plaid.com", "https://challenges.cloudflare.com"
     )
     expect(sources_for("connect-src")).to include(
-      "https://api.stripe.com", "https://*.fullstory.com", "https://docuseal.co"
+      "https://api.stripe.com", "https://docuseal.co"
     )
     expect(sources_for("frame-src")).to include(
       "https://hooks.stripe.com", "https://docuseal.co", "https://links.taxbandits.io"
