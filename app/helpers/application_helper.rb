@@ -17,6 +17,7 @@ module ApplicationHelper
   include EventsHelper
   include GSuitesHelper
   include HcbCodeHelper
+  include IntercomHelper
   include InvoicesHelper
   include LegalEntitiesHelper
   include LoginsHelper
