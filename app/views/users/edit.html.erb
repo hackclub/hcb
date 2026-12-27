@@ -178,7 +178,8 @@
                                     end_year: Date.today.year - 100,
                                     order: [:month, :day, :year],
                                     prompt: @user.birthday.nil?,
-                                    disabled: } %>
+                                    disabled:
+                                  } %>
             <% unless @user.birthday.nil? %>
               <% admin_tool("p-1.5") do %>
                 <%= @user.is_teenager? ? "✅ Teenager" : "Not a teenager" %>
