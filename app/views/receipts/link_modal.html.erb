@@ -23,7 +23,7 @@
 
       <ul class="grid receipt-picker-list text-left w-100 mt0">
         <% @receipts.each do |receipt| %>
-          <li class="flex flex-col modal__<%= receipt.id %>" id="modal_receipt_<%= receipt.id %>">
+          <li class="flex flex-col" data-picker-receipt="<%= receipt.id %>">
             <%= render partial: "receipts/receipt", locals: { receipt:, selectable: true, textual_content: true, pairing: @suggested_receipt_ids.include?(receipt.id) } %>
           </li>
         <% end %>
