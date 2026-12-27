@@ -209,33 +209,33 @@
           <%= inline_icon "pen", size: 18 %>
         </button>
         <div>
-          <label>Company (optional)</label>
-          <input disabled class="!max-w-full !text-muted bg-transparent" type="text" value="<%= selected_recipient_company %>">
+          <label for="<%= form.field_id(:recipient_company, :saved) %>">Company (optional)</label>
+          <input disabled id="<%= form.field_id(:recipient_company, :saved) %>" class="!max-w-full !text-muted bg-transparent" type="text" value="<%= selected_recipient_company %>">
         </div>
         <div>
-          <label>Street address (where we're mailing it to)</label>
+          <label for="<%= form.field_id(:address_line1, :saved) %>">Street address (where we're mailing it to)</label>
           <div class="flex items-center gap-2">
-            <input disabled class="!text-muted bg-transparent" type="text" value="<%= selected_address_line1 %>">
-            <input disabled class="!text-muted bg-transparent" type="text" value="<%= selected_address_line2 %>">
+            <input disabled id="<%= form.field_id(:address_line1, :saved) %>" class="!text-muted bg-transparent" type="text" value="<%= selected_address_line1 %>">
+            <input disabled aria-label="Address line 2" class="!text-muted bg-transparent" type="text" value="<%= selected_address_line2 %>">
           </div>
         </div>
         <div class="flex gap-2">
           <div class="flex-auto">
-            <label>City</label>
-            <input disabled class="!text-muted bg-transparent" type="text" value="<%= selected_address_city %>">
+            <label for="<%= form.field_id(:address_city, :saved) %>">City</label>
+            <input disabled id="<%= form.field_id(:address_city, :saved) %>" class="!text-muted bg-transparent" type="text" value="<%= selected_address_city %>">
           </div>
           <div class="flex-auto">
-            <label>State</label>
-            <input disabled class="!text-muted bg-transparent" type="text" value="<%= selected_address_state %>">
+            <label for="<%= form.field_id(:address_state, :saved) %>">State</label>
+            <input disabled id="<%= form.field_id(:address_state, :saved) %>" class="!text-muted bg-transparent" type="text" value="<%= selected_address_state %>">
           </div>
         </div>
         <div class="flex items-center justify-between">
-          <label>ZIP</label>
-          <input disabled class="!max-w-[150px] !text-muted bg-transparent" type="text" value="<%= selected_address_zip %>">
+          <label for="<%= form.field_id(:address_zip, :saved) %>">ZIP</label>
+          <input disabled id="<%= form.field_id(:address_zip, :saved) %>" class="!max-w-[150px] !text-muted bg-transparent" type="text" value="<%= selected_address_zip %>">
         </div>
         <div class="flex items-center justify-between">
-          <label>Country</label>
-          <input disabled class="!max-w-[150px] !text-muted bg-transparent" type="text" value="United States">
+          <label for="<%= form.field_id(:address_country, :saved) %>">Country</label>
+          <input disabled id="<%= form.field_id(:address_country, :saved) %>" class="!max-w-[150px] !text-muted bg-transparent" type="text" value="United States">
         </div>
       </div>
     </div>
