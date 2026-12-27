@@ -81,6 +81,8 @@ module SetLedgerFilters
       # The search query name was historically `search`. It has since been renamed
       # to `q`. This following line retains backwards compatibility.
       params[:q] ||= params[:search]
+      # e.g. `?q[]=x`. Search only takes text, so treat anything else as no search.
+      params.delete(:q) unless params[:q].is_a?(String)
 
       reject_disabled_filters
       return if performed?
@@ -113,10 +115,22 @@ module SetLedgerFilters
       @merchant_name = @event.merchant_name(@merchant) || "Merchant #{@merchant}" if @merchant
     end
 
+    def ledger_page
+      items = ledger_query.execute(ledgers: @ledgers).page(params[:page]).per(@per)
+      return items if params[:q].blank?
+
+      matches = items.search_memo(params[:q])
+      return matches if matches.load.any?
+      # An empty later page doesn't mean the search had no matches.
+      return matches if !matches.first_page? && matches.except(:limit, :offset).exists?
+
+      suggestions = items.search_memo(params[:q], fuzzy: true)
+      @showing_similar_transactions = suggestions.load.any?
+      suggestions
+    end
+
     def ledger_query
       query = []
-
-      query << { memo: { "$search": params[:q] } } if params[:q].present?
 
       if @direction.present? || @minimum_amount.present? || @maximum_amount.present?
         if @direction == "revenue"

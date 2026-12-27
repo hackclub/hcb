@@ -71,6 +71,8 @@
     </div>
 
     <%= paginate items if show_pagination %>
+  <% elsif filter && params[:q].present? %>
+    <%= blankslate(items.first_page? ? "No transactions match your search." : "No transactions on this page.") %>
   <% else %>
     <%= blankslate blankslate_text %>
   <% end %>

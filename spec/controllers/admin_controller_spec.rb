@@ -486,12 +486,12 @@ RSpec.describe AdminController do
 
       create_session(admin, verified: true)
 
-      get :ledger_items, params: { q: "Searchable", unmapped: "1" }
+      get :ledger_items, params: { q: "archa", unmapped: "1" }
 
       expect(response.body).to include("Searchable unmapped memo")
       expect(response.body).not_to include("Searchable mapped memo")
 
-      get :ledger_items, params: { q: "Searchable", unmapped: "0" }
+      get :ledger_items, params: { q: "archa", unmapped: "0" }
 
       expect(response.body).to include("Searchable unmapped memo")
       expect(response.body).to include("Searchable mapped memo")

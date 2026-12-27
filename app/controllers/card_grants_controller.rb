@@ -58,7 +58,7 @@ class CardGrantsController < ApplicationController
 
     @per = safe_per(25)
     @ledger = @event.ledger
-    @items = ledger_query.execute(ledgers: @ledgers).page(params[:page]).per(@per)
+    @items = ledger_page
   end
 
   def new

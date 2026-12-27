@@ -64,6 +64,16 @@ RSpec.describe Api::V4::TransactionsController do
   describe "#index" do
     before { create_transaction }
 
+    it "matches partial words in ledger memos and counts only matching transactions" do
+      purchase = create_transaction(memo: "DOORDASH")
+      body = with_engine(true) do
+        get :index, params: { id: event.public_id, filters: { search: "dash door" } }, format: :json
+      end
+
+      expect(body["total_count"]).to eq(1)
+      expect(body["data"].sole["ledger_item_id"]).to eq(purchase.ledger_item.public_id)
+    end
+
     it "returns the same structure from both engines, plus ledger_item_id" do
       legacy = with_engine(false) { get :index, params: { id: event.public_id }, format: :json }
       ledger = with_engine(true) { get :index, params: { id: event.public_id }, format: :json }
