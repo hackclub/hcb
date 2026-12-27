@@ -19,7 +19,6 @@
             <%= form.hidden_field :location, value: location %>
             <%= form.hidden_field :ledger_instance, value: ledger_instance %>
             <%= form.text_field :memo,
-                                list: "custom-memos",
                                 placeholder: hcb_code.memo,
                                 autofocus: true,
                                 defaultValue: hcb_code.memo,
