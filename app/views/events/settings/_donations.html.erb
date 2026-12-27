@@ -10,7 +10,7 @@
 
 <%= form_with(model: event, local: true, class: frame ? "" : "card") do |form| %>
   <%= form_errors event, "organization" %>
-  <%= form.hidden_field :tab, value: "donations" %>
+  <%= form.hidden_field :tab, id: nil, value: "donations" %>
   <% unless event.unapproved? %>
     <div>
       <div class="field field--checkbox">

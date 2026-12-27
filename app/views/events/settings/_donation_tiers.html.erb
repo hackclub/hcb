@@ -18,7 +18,7 @@
     <span class="mr-2" hidden="<%= !saving %>"><%= inline_icon "loading", size: 20 %></span>
     <div class="field--checkbox--switch" style="flex-shrink:0">
       <%= form_with(model: event, local: true, data: { controller: "form", turbo_frame: "_top" }) do |form| %>
-        <%= form.hidden_field :tab, value: "donations" %>
+        <%= form.hidden_field :tab, id: nil, value: "donations" %>
         <%= form.label :donation_tiers_enabled do %>
           <%= form.check_box :donation_tiers_enabled,
             data: { action: "change->form#submit", herb_set: "saving=true" },
