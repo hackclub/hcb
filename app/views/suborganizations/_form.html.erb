@@ -42,7 +42,7 @@
   <% end %>
 
   <div id="add_scoped_tag_field" class="field" data-controller="menu text-filter" data-menu-update-on-resize-value="true" data-menu-content-id-value="scoped_tag_menu" data-menu-append-to-value="#add_scoped_tag_field">
-    <%= form.label "scoped_tags[]", "Tags", class: "bold" %>
+    <%= label_tag :scoped_tag_name, "Tags", class: "bold" %>
 
     <div class="flex gap-1 flex-wrap" data-scoped-tag-picker-target="picked"></div>
     <template data-scoped-tag-picker-target="badge">

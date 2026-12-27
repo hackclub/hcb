@@ -16,11 +16,11 @@
             </div>
             <%= form.text_field :label, autofocus: true, placeholder: "Tag name", style: "max-width: 100%", autocomplete: "off", data: { turbo: true }, required: true %>
           </div>
-          <div class="flex gap-3">
+          <div class="flex gap-3" role="radiogroup" aria-label="Color">
             <% Tag::COLORS.each do |color| %>
               <label class="tags__radio">
                 <%# Default color: Muted %>
-                <%= form.radio_button :color, color, checked: color == "muted" %>
+                <%= form.radio_button :color, color, checked: color == "muted", aria: { label: color.humanize } %>
                 <div class="radio__control tag-darker tag-<%= color %>"></div>
               </label>
             <% end %>

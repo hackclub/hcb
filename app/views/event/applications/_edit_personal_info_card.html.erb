@@ -28,23 +28,22 @@
     </div>
     <div class="field flex-1">
       <div class="inline-flex items-center justify-between w-full gap-1">
-        <%= form.label :birthday do %>
+        <%= date_select_label form, :birthday do %>
           Birthday <span class="text-primary">*</span>
         <% end %>
         <div class="info tooltipped tooltipped--w h-[18px]" aria-label="We collect user birthdays because we work with financials and have a responsibility to know our users. We also work with teenagers and need to know which users are under 18 as there are certain laws that protect them.">
           <%= inline_icon "info", size: 18 %>
         </div>
       </div>
-      <div class="flex gap-2 onboarding" data-controller="birthday" data-action="change->birthday#change">
-        <%= form.date_select :birthday,
+      <%= date_select_group form, :birthday,
                               { start_year: Date.today.year,
                                 end_year: Date.today.year - 100,
                                 order: [:month, :day, :year],
                                 prompt: application.user.birthday.nil?,
                                 default: application.user.birthday.presence
                               },
-                              { required: true } %>
-      </div>
+                              { required: true },
+                              class: "flex gap-2 onboarding", data: { controller: "birthday", action: "change->birthday#change" } %>
     </div>
   </div>
 
