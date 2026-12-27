@@ -10,8 +10,9 @@
           <% end %>
           <strong class="flex-grow"><%= link_to event_follow.event.name, event_announcement_overview_path(event_follow.event) %></strong>
           <%= pop_icon_to "member-remove",
-                          follow_path(event_follow),
+                          follow_path(event_follow, from: :feed),
                           class: "error bg-transparent",
+                          "aria-label": "Unfollow #{event_follow.event.name}",
                           data: {
                             turbo_frame: "_top",
                             turbo_method: :delete,
