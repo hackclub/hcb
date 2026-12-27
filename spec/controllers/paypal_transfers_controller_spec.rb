@@ -5,7 +5,7 @@ require "rails_helper"
 RSpec.describe PaypalTransfersController do
   include SessionSupport
 
-  let(:paypal_transfer) do
+  let_it_be(:paypal_transfer) do
     # New PayPal transfers are refused at validation, so save past it to stand
     # in for one created before that.
     PaypalTransfer.new(

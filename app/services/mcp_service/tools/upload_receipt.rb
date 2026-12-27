@@ -14,7 +14,7 @@ module McpService
       DESCRIPTION
       input_schema(
         properties: {
-          transaction_id: { type: "string", description: "The transaction (txn_...) to attach the receipt to. Leave out to send it to your Receipt Bin." }
+          transaction_id: { type: "string", description: "The transaction (lit_...) to attach the receipt to. txn_... IDs still work but are deprecated. Leave out to send it to your Receipt Bin." }
         }
       )
       # Making a URL changes nothing; the upload itself happens outside the MCP server.
@@ -27,9 +27,8 @@ module McpService
           hcb_code = nil
           item = nil
           if transaction_id.present?
-            hcb_code = find_transaction!(transaction_id)
-            item = hcb_code.ledger_item
-            raise ActiveRecord::RecordNotFound if item.nil?
+            item = find_transaction!(transaction_id)
+            hcb_code = item.hcb_code
 
             ReceiptUpload.authorize!(context, item)
           end
@@ -39,7 +38,7 @@ module McpService
           {
             upload_url: upload[:url],
             expires_at: upload[:expires_at],
-            attaches_to: hcb_code ? { transaction_id: hcb_code.public_id, url: Serializer.url_helpers.hcb_code_url(hcb_code) } : "receipt_bin"
+            attaches_to: hcb_code ? { transaction_id: item.public_id, url: Serializer.url_helpers.hcb_code_url(hcb_code) } : "receipt_bin"
           }
         end
 

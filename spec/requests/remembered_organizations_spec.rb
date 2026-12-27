@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "remembered organizations", type: :request do
-  let(:user) { create(:user) }
+  let_it_be(:user) { create(:user) }
 
   def stub_current_session(user_session)
     allow_any_instance_of(SessionsHelper).to receive(:find_current_session).and_return(user_session)
@@ -16,7 +16,7 @@ RSpec.describe "remembered organizations", type: :request do
   end
 
   context "when signed in" do
-    let(:user_session) { create(:user_session, user:, expiration_at: 1.hour.from_now) }
+    let_it_be(:user_session) { create(:user_session, user:, expiration_at: 1.hour.from_now) }
 
     before { stub_current_session(user_session) }
 

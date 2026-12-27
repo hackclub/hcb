@@ -15,6 +15,7 @@ module GSuiteService
       ActiveRecord::Base.transaction do
         domain_changing?
         verification_key_changing?
+        previous_domain = g_suite.domain
 
         g_suite.domain = @domain
         g_suite.verification_key = smart_verification_key
@@ -25,10 +26,12 @@ module GSuiteService
         if domain_changing?
           g_suite.mark_creating!
 
-          ::Partners::Google::GSuite::DeleteDomain.new(domain: @domain).run
+          # The previous domain is left for operations to remove by hand.
+          # DeleteDomain isn't safe here: it also deletes the org unit, which is
+          # named after the GSuite record and so is shared with the new domain.
           ::Partners::Google::GSuite::CreateDomain.new(domain: @domain).run
 
-          notify_operations
+          notify_operations(previous_domain:)
         elsif verification_key_changing?
           g_suite.mark_configuring!
 
@@ -41,8 +44,8 @@ module GSuiteService
 
     private
 
-    def notify_operations
-      GSuiteMailer.with(g_suite_id: g_suite.id).notify_operations_of_entering_created_state.deliver_now
+    def notify_operations(previous_domain:)
+      GSuiteMailer.with(g_suite_id: g_suite.id, previous_domain:).notify_operations_of_entering_created_state.deliver_now
     end
 
     def notify_of_configuring

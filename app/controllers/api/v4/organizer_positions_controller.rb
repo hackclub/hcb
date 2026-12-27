@@ -22,6 +22,10 @@ module Api
           reason: params.require(:reason)
         )
 
+        unless allowed_to?(:create?, @deletion_request)
+          return render json: { error: "invalid_operation", messages: ["There is already an open removal request for this team member."] }, status: :bad_request
+        end
+
         @deletion_request.save!
 
         render json: { message: "Removal request submitted" }, status: :created

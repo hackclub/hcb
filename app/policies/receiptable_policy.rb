@@ -1,12 +1,15 @@
 # frozen_string_literal: true
 
 class ReceiptablePolicy < ApplicationPolicy
-  def upload? = staff?(:write) || present_in_events? || authorizable_allows_upload?
+  def upload? = staff?(:write) || (unlocked? && (present_in_events? || authorizable_allows_upload?))
   alias_rule :link?, :mark_no_or_lost?, to: :upload?
 
   def link_modal? = upload? || staff?(:read)
 
   private
+
+  # Only expenses can be locked: once their report has been submitted.
+  def unlocked? = !record.try(:locked?)
 
   # A transaction's receipts are attached to its ledger item
   # (https://github.com/hackclub/hcb/issues/14106). Members of the item's own

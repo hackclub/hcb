@@ -6,9 +6,9 @@ RSpec.describe Admin::LedgerAudits::TasksController, type: :controller do
   include SessionSupport
   render_views
 
-  let(:admin) { create(:user, :make_admin) }
+  let_it_be(:admin) { create(:user, :make_admin) }
   # HcbCode maps its organization from its transactions after create, so set it afterwards.
-  let(:hcb_code) { create(:hcb_code).tap { |code| code.update_column(:event_id, create(:event).id) } }
+  let_it_be(:hcb_code) { create(:hcb_code).tap { |code| code.update_column(:event_id, create(:event).id) } }
   let(:page) { Nokogiri::HTML(response.body) }
 
   before { create_session(admin, verified: true) }

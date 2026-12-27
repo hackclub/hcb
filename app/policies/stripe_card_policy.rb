@@ -42,6 +42,9 @@ class StripeCardPolicy < ApplicationPolicy
   end
 
   def enable_cash_withdrawal? = staff?(:write)
+  # Charges at merchants HCB blocks for everyone aren't declined on an admin's
+  # card. Asked as the cardholder.
+  alias_rule :buy_from_blocked_merchants?, to: :admin?
 
   # For the card's team: the last four digits of a card that isn't the
   # viewer's, and the merchant's details on a ledger item's card charge (the

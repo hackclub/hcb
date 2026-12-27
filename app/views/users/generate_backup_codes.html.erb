@@ -3,8 +3,8 @@
     <p class="mt0">
       Save the following codes in a safe place. <span class="font-bold">You will not be able to see these codes again.</span>
     </p>
-    <%= copy_to_clipboard(@previewed_backup_codes.join("\n")) do %>
-        <pre class="text-lg m-1 p-4 text-center bg-gray-100 rounded mx-auto fs-mask grid grid-cols-2">
+    <%= copy_to_clipboard(@previewed_backup_codes.join("\n"), class: "ph-no-capture") do %>
+        <pre class="text-lg m-1 p-4 text-center bg-gray-100 rounded mx-auto grid grid-cols-2">
         <% @previewed_backup_codes.each do |code| %>
           <div class="px-6"><%= code %></div>
         <% end %>

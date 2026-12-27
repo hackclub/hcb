@@ -6,8 +6,8 @@ require "rails_helper"
 # The logo is blended into the card so that background disappears; drawing its
 # silhouette instead painted the whole image as a solid block.
 RSpec.describe "Stripe card personalization logos", type: :system do
-  let(:user) { create(:user, phone_number: "+18556254225", phone_number_verified: true) }
-  let(:event) { create(:event) }
+  let_it_be(:user) { create(:user, phone_number: "+18556254225", phone_number_verified: true) }
+  let_it_be(:event) { create(:event) }
   let(:black_design) { create_design("black") }
   let(:white_design) { create_design("white") }
 
@@ -40,7 +40,7 @@ RSpec.describe "Stripe card personalization logos", type: :system do
     all(selector, visible: :all, minimum: 1).map { |image| image.evaluate_script("getComputedStyle(this).mixBlendMode") }
   end
 
-  before do
+  before_all do
     create(:organizer_position_invite, :accepted, event:, user:)
   end
 

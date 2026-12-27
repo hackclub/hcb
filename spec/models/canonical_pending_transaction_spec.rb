@@ -65,6 +65,46 @@ RSpec.describe CanonicalPendingTransaction, type: :model do
     end
   end
 
+  describe "#stripe_cardholder" do
+    let(:stripe_card) { create(:stripe_card, :with_stripe_id) }
+    let(:canonical_pending_transaction) { create(:canonical_pending_transaction, raw_pending_stripe_transaction:) }
+
+    context "when the cardholder in Stripe's JSON was never synced" do
+      let(:raw_pending_stripe_transaction) do
+        create(:raw_pending_stripe_transaction, stripe_card:).tap do |rpst|
+          rpst.update!(stripe_transaction: rpst.stripe_transaction.merge("cardholder" => "ich_never_synced"))
+        end
+      end
+
+      it "returns the card's cardholder" do
+        expect(canonical_pending_transaction.stripe_cardholder).to eq(stripe_card.stripe_cardholder)
+      end
+
+      it "gives the charge an author, who can attach its receipt" do
+        hcb_code = canonical_pending_transaction.local_hcb_code
+        cardholder = stripe_card.user
+
+        expect(hcb_code.author).to eq(cardholder)
+        expect(HcbCodePolicy.new(hcb_code, user: cardholder).apply(:attach_receipt?)).to be(true)
+        expect(HcbCodePolicy.new(hcb_code, user: create(:user)).apply(:attach_receipt?)).to be(false)
+      end
+    end
+
+    context "when we don't have the card" do
+      let(:stripe_cardholder) { create(:stripe_cardholder) }
+      let(:raw_pending_stripe_transaction) do
+        create(:raw_pending_stripe_transaction).tap do |rpst|
+          rpst.update!(stripe_transaction: rpst.stripe_transaction.merge("cardholder" => stripe_cardholder.stripe_id))
+        end
+      end
+
+      it "falls back to the cardholder in Stripe's JSON" do
+        expect(canonical_pending_transaction.stripe_card).to be_nil
+        expect(canonical_pending_transaction.stripe_cardholder).to eq(stripe_cardholder)
+      end
+    end
+  end
+
   describe "ledger_item auto-creation" do
     it "creates a ledger_item on create when none is provided" do
       cpt = create(:canonical_pending_transaction, amount_cents: -999)

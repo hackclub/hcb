@@ -28,7 +28,7 @@ Doorkeeper.configure do
   # every time somebody will try to access the admin web interface.
   #
   admin_authenticator do
-    unless current_user&.admin?
+    unless allowed_to?(:manage_oauth_applications?, :staff)
       redirect_to root_path
     end
   end

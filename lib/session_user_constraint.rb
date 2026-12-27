@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 # Base class for route constraints that only match when the request comes from
-# a signed-in user who passes `allowed?`. Subclasses implement `allowed?`.
+# a signed-in user whose session passes `allowed?`. Subclasses implement
+# `allowed?`, which receives the unexpired User::Session.
 # See routes.rb for usage.
 class SessionUserConstraint
   def self.matches?(request)
@@ -9,10 +10,10 @@ class SessionUserConstraint
 
     return false unless session_token.present?
 
-    user = User::Session.not_expired.find_by(session_token:)&.user
-    return false unless user
+    user_session = User::Session.not_expired.find_by(session_token:)
+    return false unless user_session&.user
 
-    allowed?(user)
+    allowed?(user_session)
   rescue NoMethodError
     # `request.cookie_jar` can be backed by a request that never went through
     # the ActionDispatch::Cookies middleware (e.g. a synthetic request built by
@@ -22,7 +23,7 @@ class SessionUserConstraint
     false
   end
 
-  def self.allowed?(user)
+  def self.allowed?(user_session)
     raise NotImplementedError, "#{name} must implement .allowed?"
   end
 

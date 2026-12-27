@@ -32,7 +32,7 @@ RSpec.describe OrganizerPositionInvitesController do
       )
 
       expect(response).to redirect_to(event_team_path(event))
-      expect(flash[:success]).to eq("Invite successfully sent to orpheus@hackclub.com")
+      expect(flash[:success]).to eq("Invite sent to orpheus@hackclub.com")
 
       invite = event.organizer_position_invites.last
       expect(invite.sender).to eq(user)
@@ -89,7 +89,7 @@ RSpec.describe OrganizerPositionInvitesController do
       expect(fetch_docuseal_request).to(have_been_made.once)
 
       expect(response).to redirect_to(event_team_path(event))
-      expect(flash[:success]).to eq("Invite successfully sent to orpheus@hackclub.com")
+      expect(flash[:success]).to eq("Invite sent to orpheus@hackclub.com")
 
       invite = event.organizer_position_invites.last
       expect(invite.is_signee).to eq(true)
@@ -101,6 +101,82 @@ RSpec.describe OrganizerPositionInvitesController do
       expect(contract.external_service).to eq("docuseal")
       expect(contract.external_id).to eq("STUBBED")
       expect(contract.party(:signee)&.external_id).to eq("STUBBED")
+    end
+  end
+
+  describe "#show" do
+    let(:invitee) { create(:user, email: "invitee@private-company.example") }
+    let(:invite) { create(:organizer_position_invite, event: create(:event, name: "Secret Robotics"), user: invitee) }
+
+    # The invite can be requested by its slug (as linked to in emails) or its id
+    {
+      "slug" => ->(invite) { invite.slug },
+      "id"   => ->(invite) { invite.id.to_s }
+    }.each do |identifier, param|
+      it "doesn't reveal the invitee's email to another user when requested by #{identifier}" do
+        user = create(:user, email: "someone-else@hackclub.com")
+        create_session(user, verified: true)
+
+        get(:show, params: { id: param.call(invite) })
+
+        expect(response).to redirect_to(root_path)
+        expect(flash[:error]).to include("sent to a different email address")
+        expect(flash[:error]).to include("logged in as someone-else@hackclub.com")
+        expect(flash[:error]).not_to include("private-company")
+      end
+
+      it "returns a signed out visitor to the URL they requested by #{identifier}" do
+        get(:show, params: { id: param.call(invite) })
+
+        expect(response).to redirect_to(auth_users_path(return_to: "/invites/#{param.call(invite)}"))
+        expect(flash[:info]).to eq("Please sign in to accept this invitation.")
+      end
+
+      it "shows the invitation to the invitee when requested by #{identifier}" do
+        create_session(invitee, verified: true)
+
+        get(:show, params: { id: param.call(invite) })
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include("Secret Robotics")
+      end
+    end
+  end
+
+  describe "#change_position_role" do
+    let(:event) { create(:event, name: "Secret Robotics") }
+    let(:invite) { create(:organizer_position_invite, event:, role: :member) }
+
+    it "doesn't reveal the organization to a user who can't change the role" do
+      create_session(create(:user), verified: true)
+
+      post(:change_position_role, params: { id: invite.id, to: "manager" })
+
+      expect(response).to redirect_to(root_path)
+      expect(flash[:error]).to eq("You are not authorized to perform this action.")
+      expect(invite.reload.role).to eq("member")
+    end
+
+    it "changes the role for a manager" do
+      manager = create(:user)
+      create(:organizer_position, event:, user: manager, role: :manager)
+      create_session(manager, verified: true)
+
+      post(:change_position_role, params: { id: invite.id, to: "manager" })
+
+      expect(response).to redirect_to(event_team_path(event))
+      expect(invite.reload.role).to eq("manager")
+    end
+
+    it "returns to the team page with an error when the role is invalid" do
+      manager = create(:user)
+      create(:organizer_position, event:, user: manager, role: :manager)
+      create_session(manager, verified: true)
+
+      post(:change_position_role, params: { id: invite.id, to: "not_a_role" })
+
+      expect(response).to redirect_to(event_team_path(event))
+      expect(flash[:error]).to eq("Failed to change the role.")
     end
   end
 end

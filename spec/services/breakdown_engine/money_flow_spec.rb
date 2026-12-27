@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe BreakdownEngine::MoneyFlow do
-  let(:event) { create(:event, name: "Hack Night") }
+  let_it_be(:event) { create(:event, name: "Hack Night") }
 
   # Categories live on the item's transactions, not on the item itself
   def add_item(linked_object_type, amount_cents, date: Date.current, settled: [], pending: [])

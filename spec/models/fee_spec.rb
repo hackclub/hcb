@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe Fee, type: :model do
-  let(:fee) { create(:fee) }
+  let_it_be(:fee) { create(:fee) }
 
   it "is valid" do
     expect(fee).to be_valid

@@ -5,8 +5,8 @@ require "rails_helper"
 RSpec.describe Discord::ProcessNotificationJob do
   include Rails.application.routes.url_helpers
 
-  let(:event) { create(:event, discord_guild_id: "222222222222222222", discord_channel_id: "333333333333333333") }
-  let(:stripe_card) { create(:stripe_card, :with_stripe_id, event:) }
+  let_it_be(:event) { create(:event, discord_guild_id: "222222222222222222", discord_channel_id: "333333333333333333") }
+  let_it_be(:stripe_card) { create(:stripe_card, :with_stripe_id, event:) }
   # Specs run with PublicActivity disabled; the notification is about the activity.
   let(:raw_pending_stripe_transaction) { PublicActivity.with_tracking { create(:raw_pending_stripe_transaction, stripe_card:, amount_cents: -1000) } }
   let(:activity) { raw_pending_stripe_transaction.activities.find_by!(key: "raw_pending_stripe_transaction.create") }
@@ -87,5 +87,46 @@ RSpec.describe Discord::ProcessNotificationJob do
     described_class.perform_now(card_activity.id)
 
     expect(sent_messages).to be_empty
+  end
+
+  context "with a transfer to another organization" do
+    let(:event) { create(:event, name: "Hack The Seas", is_public: false, discord_guild_id: "555555555555555555", discord_channel_id: "666666666666666666") }
+    let(:destination_event) { create(:event, name: "Quiet Org", is_public: false, discord_guild_id: "777777777777777777", discord_channel_id: "888888888888888888") }
+    let(:disbursement) { PublicActivity.with_tracking { create(:disbursement, source_event: event, event: destination_event, amount: 12_34) } }
+    let(:activity) { disbursement.activities.find_by!(key: "disbursement.create") }
+
+    # An admin, as db/seeds.rb makes them.
+    before { create(:user, :make_admin, id: User::SYSTEM_USER_ID, email: User::SYSTEM_USER_EMAIL) }
+
+    it "posts to the sending organization's channel, not the receiving one's" do
+      described_class.perform_now(activity.id)
+
+      expect(sent_messages.map(&:first)).to eq([event.discord_channel_id])
+      expect(Discord::Message.last).to have_attributes(activity:, discord_channel_id: event.discord_channel_id, discord_guild_id: event.discord_guild_id)
+    end
+
+    it "posts nothing if the sending organization has no channel" do
+      event.update!(discord_channel_id: nil)
+
+      described_class.perform_now(activity.id)
+
+      expect(sent_messages).to be_empty
+    end
+
+    it "links only the channel's own organization if the other is private" do
+      described_class.perform_now(activity.id)
+
+      expect(embed[:description]).to include("transferred $12.34 from [Hack The Seas](https://hcb.hackclub.com/#{event.slug}) to Quiet Org")
+    end
+
+    context "that is transparent" do
+      let(:destination_event) { create(:event, name: "Open Org", is_public: true) }
+
+      it "links both organizations" do
+        described_class.perform_now(activity.id)
+
+        expect(embed[:description]).to include("from [Hack The Seas](https://hcb.hackclub.com/#{event.slug}) to [Open Org](https://hcb.hackclub.com/#{destination_event.slug})")
+      end
+    end
   end
 end

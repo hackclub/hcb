@@ -54,8 +54,8 @@ export default class extends Controller {
   continue() {
     const inputs = this.sponsorFormTarget.querySelectorAll('input, select')
     if ([...inputs].every(input => input.checkValidity())) {
-      document.getElementById('invoice').disabled = false
-      document.getElementById('invoice').click()
+      this.secondTabTarget.disabled = false
+      this.secondTabTarget.click()
     } else {
       this.showNewSponsorCard(false)
       ;[...inputs].reverse().forEach(input => input.reportValidity())

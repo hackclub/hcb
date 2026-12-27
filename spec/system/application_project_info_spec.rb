@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "Application project info page", type: :system do
-  let(:user) { create(:user) }
+  let_it_be(:user) { create(:user) }
 
   before do
     # The apply layout loads intlTelInput from a CDN, which the url_whitelist blocks.
@@ -39,6 +39,11 @@ RSpec.describe "Application project info page", type: :system do
       description_field.fill_in(with: Faker::Lorem.words(number: 50).join(" "))
       expect(page).to have_no_text("more word")
       expect(description_field.evaluate_script("this.validationMessage")).to eq("")
+    end
+
+    it "labels the budget and committed amount inputs" do
+      expect(page).to have_field("Annual budget")
+      expect(page).to have_field("Committed amount", with: "500.00")
     end
 
     it "asks for the funding source only while the committed amount is above zero" do

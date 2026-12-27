@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe LegalEntity::PayoutMethod::WiseTransfer, type: :model do
-  let(:event) { create(:event) }
+  let_it_be(:event) { create(:event) }
 
   subject(:payout_method) do
     build(:wise_transfer_payout_method_details, currency: "AED")
@@ -72,7 +72,7 @@ RSpec.describe LegalEntity::PayoutMethod::WiseTransfer, type: :model do
   end
 
   describe "unsupported currencies" do
-    let(:legal_entity) { create(:legal_entity) }
+    let_it_be(:legal_entity) { create(:legal_entity) }
 
     it "can't be created in CNY" do
       details = build(:wise_transfer_payout_method_details, currency: "CNY", account_type: "alipay")

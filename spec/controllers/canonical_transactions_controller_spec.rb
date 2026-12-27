@@ -47,7 +47,7 @@ RSpec.describe CanonicalTransactionsController do
 
       post(:set_category, params: { id: ct.id, canonical_transaction: { category_slug: "rent" } }, as: :html)
 
-      expect(flash[:success]).to eq("Transaction category was successfully updated.")
+      expect(flash[:success]).to eq("Transaction category updated.")
       expect(response).to redirect_to(canonical_transaction_path(ct))
 
       ct.reload
@@ -63,7 +63,7 @@ RSpec.describe CanonicalTransactionsController do
 
     post(:set_category, params: { id: ct.id, canonical_transaction: { category_slug: "" } }, as: :html)
 
-    expect(flash[:success]).to eq("Transaction category was successfully updated.")
+    expect(flash[:success]).to eq("Transaction category updated.")
     expect(response).to redirect_to(canonical_transaction_path(ct))
 
     expect(ct.reload.category).to be_nil
@@ -72,8 +72,8 @@ RSpec.describe CanonicalTransactionsController do
   describe "the admin flash turbo stream" do
     render_views
 
-    let(:admin) { create(:user, :make_admin) }
-    let(:ct) { create(:canonical_transaction) }
+    let_it_be(:admin) { create(:user, :make_admin) }
+    let_it_be(:ct) { create(:canonical_transaction) }
 
     before { create_session(admin, verified: true) }
 

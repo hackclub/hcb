@@ -9,14 +9,14 @@ module SearchService
       def initialize(query, user, context)
         @query = query
         @user = user
-        @auditor = user.auditor?
+        @search_everything = Authz.for(user).allowed_to?(:search_everything?, :staff)
         @context = context
       end
 
       def run
         if @context[:event_id] && @query["types"].length == 1
           reimbursement_reports = Event.find(@context[:event_id]).reimbursement_reports
-        elsif @auditor
+        elsif @search_everything
           reimbursement_reports = Reimbursement::Report
         else
           reimbursement_reports = Reimbursement::Report.where(event: @user.events).and(@user.reimbursement_reports)

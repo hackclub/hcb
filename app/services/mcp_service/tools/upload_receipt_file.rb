@@ -41,7 +41,7 @@ module McpService
           },
           transaction_id: {
             type: "string",
-            description: "The transaction (txn_...) to attach the receipt to. Leave out to send it to your Receipt Bin."
+            description: "The transaction (lit_...) to attach the receipt to. txn_... IDs still work but are deprecated. Leave out to send it to your Receipt Bin."
           }
         },
         required: ["file"]
@@ -153,7 +153,7 @@ module McpService
 
           {
             receipt: Serializer.receipt(receipt),
-            attached_to: hcb_code ? { transaction_id: hcb_code.public_id, url: Serializer.url_helpers.hcb_code_url(hcb_code) } : "receipt_bin"
+            attached_to: hcb_code ? { transaction_id: item.public_id, url: Serializer.url_helpers.hcb_code_url(hcb_code) } : "receipt_bin"
           }
         end
 
@@ -170,9 +170,8 @@ module McpService
         def resolve_and_authorize_transaction!(context, transaction_id)
           return [nil, nil] if transaction_id.blank?
 
-          hcb_code = find_transaction!(transaction_id)
-          item = hcb_code.ledger_item
-          raise ActiveRecord::RecordNotFound if item.nil?
+          item = find_transaction!(transaction_id)
+          hcb_code = item.hcb_code
 
           ReceiptUpload.authorize!(context, item)
           [hcb_code, item]

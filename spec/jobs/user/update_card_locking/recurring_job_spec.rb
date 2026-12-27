@@ -6,8 +6,8 @@ require "active_job/continuation/test_helper"
 RSpec.describe User::UpdateCardLocking::RecurringJob, type: :job do
   include ActiveJob::Continuation::TestHelper
 
-  let!(:first_user) { create(:user) }
-  let!(:second_user) { create(:user) }
+  let_it_be(:first_user) { create(:user) }
+  let_it_be(:second_user) { create(:user) }
 
   let(:notified_users) { [] }
 

@@ -3,9 +3,9 @@
 require "rails_helper"
 
 RSpec.describe "Doorkeeper authorizations while impersonating", type: :request do
-  let(:admin) { create(:user, :make_admin) }
-  let(:user) { create(:user) }
-  let(:application) do
+  let_it_be(:admin) { create(:user, :make_admin) }
+  let_it_be(:user) { create(:user) }
+  let_it_be(:application) do
     Doorkeeper::Application.create!(name: "Test App", redirect_uri: "https://example.com/callback", owner: create(:user), scopes: "read")
   end
 

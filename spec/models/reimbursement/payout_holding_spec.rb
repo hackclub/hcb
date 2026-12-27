@@ -9,8 +9,8 @@ RSpec.describe Reimbursement::PayoutHolding, type: :model do
   let(:payout_holding) { described_class.create!(report:, amount_cents: 130_00, aasm_state: :sent) }
 
   describe "#mark_sent" do
-    let(:user) { create(:user) }
-    let(:event) { create(:event) }
+    let_it_be(:user) { create(:user) }
+    let_it_be(:event) { create(:event) }
     let(:report) { create(:reimbursement_report, user:, event:, aasm_state: :reimbursed) }
     let(:payout_holding) { described_class.create!(report:, amount_cents: 130_00, aasm_state: :settled) }
 

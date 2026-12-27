@@ -52,10 +52,10 @@ RSpec.describe MyController do
     end
 
     context "for a verified user" do
-      let(:user) { create(:user) }
-      let(:cardholder) { create(:stripe_cardholder, user:) }
-      let(:zebra) { create(:event, name: "Zebra Club") }
-      let(:aardvark) { create(:event, name: "aardvark Society") }
+      let_it_be(:user) { create(:user) }
+      let_it_be(:cardholder) { create(:stripe_cardholder, user:) }
+      let_it_be(:zebra) { create(:event, name: "Zebra Club") }
+      let_it_be(:aardvark) { create(:event, name: "aardvark Society") }
 
       before { sign_in_verified(user) }
 

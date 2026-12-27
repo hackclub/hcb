@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "Modals", type: :system do
-  let(:user) { create(:user, phone_number: "+18556254225") }
+  let_it_be(:user) { create(:user, phone_number: "+18556254225") }
   let(:modal) { "#create_reimbursement_report" }
 
   # Sends Escape to the focused element without clicking anything first
@@ -42,8 +42,11 @@ RSpec.describe "Modals", type: :system do
   # whenever the user's initials are OK, from its avatar's alt text.
   def click_alert_button(text) = within(".swal-overlay--show-modal") { click_on text }
 
-  before do
+  before_all do
     create(:event, organizers: [user])
+  end
+
+  before do
     sign_in(user)
     visit my_reimbursements_path
   end
