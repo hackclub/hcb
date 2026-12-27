@@ -28,6 +28,7 @@ const REPLAY_BLOCK_SELECTOR = [
   'meta[name="csp-nonce"]',
   'meta[name="posthog-config"]',
   'turbo-cable-stream-source',
+  '[id^="intercom-"]', // support chats
 ].join(', ')
 
 const SAFE_REPLAY_ASSET_PATH_PATTERN =
