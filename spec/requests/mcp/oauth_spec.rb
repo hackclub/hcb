@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "MCP sign-in", type: :request do
-  let(:user) { create(:user) }
+  let_it_be(:user) { create(:user) }
   let(:code_verifier) { SecureRandom.urlsafe_base64(48) }
   let(:code_challenge) { Base64.urlsafe_encode64(Digest::SHA256.digest(code_verifier), padding: false) }
 

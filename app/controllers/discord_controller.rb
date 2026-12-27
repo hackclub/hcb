@@ -66,7 +66,7 @@ class DiscordController < ApplicationController
     redirect_to_discord_bot_install_link unless Discord::Bot.bot.user(discord_id).present?
 
     if current_user.update(discord_id:)
-      flash[:success] = "Successfully linked Discord account"
+      flash[:success] = "Discord account linked"
     else
       flash[:error] = current_user.errors.full_messages.to_sentence
     end
@@ -108,7 +108,7 @@ class DiscordController < ApplicationController
 
     if event.update(discord_guild_id: @guild_id, discord_channel_id: @channel_id)
       Discord::Bot.bot.send_message(@channel_id, "The HCB organization #{event.name} has been successfully linked to this Discord server by #{current_user.name}! Notifications and announcements will be sent in this channel, <\##{@channel_id}>.")
-      flash[:success] = "Successfully linked the organization #{event.name} to your Discord server"
+      flash[:success] = "#{event.name} linked to your Discord server"
     else
       flash[:error] = event.errors.full_messages.to_sentence
     end
@@ -133,7 +133,7 @@ class DiscordController < ApplicationController
     authorize! nil, with: DiscordPolicy
 
     if current_user.update(discord_id: nil)
-      flash[:success] = "Successfully unlinked your Discord user"
+      flash[:success] = "Discord account unlinked"
     else
       flash[:error] = event.errors.full_messages.to_sentence
     end
@@ -164,7 +164,7 @@ class DiscordController < ApplicationController
 
     if event.update(discord_guild_id: nil, discord_channel_id: nil)
       Discord::Bot.bot.send_message(cid, "The HCB organization #{event.name} has been unlinked from this Discord server by #{current_user.name}, and notifications/announcements will no longer be sent here.")
-      flash[:success] = "Successfully unlinked the organization #{event.name} from your Discord server"
+      flash[:success] = "#{event.name} unlinked from your Discord server"
     else
       flash[:error] = event.errors.full_messages.to_sentence
     end

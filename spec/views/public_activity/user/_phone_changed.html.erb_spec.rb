@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe "public_activity/user/_phone_changed" do
-  let(:user) { create(:user, full_name: "Jane Doe") }
-  let(:admin) { create(:user, :make_admin, full_name: "Admin Person") }
+  let_it_be(:user) { create(:user, full_name: "Jane Doe") }
+  let_it_be(:admin) { create(:user, :make_admin, full_name: "Admin Person") }
 
   def activity(owner: user, **parameters)
     PublicActivity::Activity.create!(trackable: user, key: "user.phone_changed", owner:, recipient: user, parameters: parameters.stringify_keys)

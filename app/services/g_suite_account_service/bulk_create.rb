@@ -17,10 +17,8 @@ module GSuiteAccountService
     REQUIRED_HEADERS = %w[first_name last_name address backup_email].freeze
     MAX_ERRORS_TO_DISPLAY = 10
     MAX_FILE_SIZE_BYTES = 1.megabyte
-    USERNAME_FORMAT = /\A[a-z0-9_'-](?:[a-z0-9._'-]*[a-z0-9_'-])?\z/
-    # Google Workspace's limits
+    # Google Workspace's limit
     MAX_NAME_LENGTH = 60
-    MAX_USERNAME_LENGTH = 64
 
     Result = Struct.new(:success?, :queued_count, :skipped_addresses, :errors, keyword_init: true)
 
@@ -161,10 +159,10 @@ module GSuiteAccountService
         "Row #{line_number}: address is required"
       elsif attrs[:address] == :wrong_domain
         "Row #{line_number}: address must be on the #{@g_suite.domain} domain"
-      elsif !attrs[:address].match?(USERNAME_FORMAT)
-        "Row #{line_number}: '#{attrs[:address]}' is not a valid address (use only letters, numbers, dashes, underscores, apostrophes, and periods)"
-      elsif attrs[:address].length > MAX_USERNAME_LENGTH
-        "Row #{line_number}: address can't be longer than #{MAX_USERNAME_LENGTH} characters before the @"
+      elsif !attrs[:address].match?(GSuiteAddressValidator::USERNAME_FORMAT)
+        "Row #{line_number}: '#{attrs[:address]}' is not a valid address (use only letters, numbers, dashes, underscores, apostrophes, and periods, with no period at the start or end or two in a row)"
+      elsif attrs[:address].length > GSuiteAccount::MAX_USERNAME_LENGTH
+        "Row #{line_number}: address can't be longer than #{GSuiteAccount::MAX_USERNAME_LENGTH} characters before the @"
       end
     end
 
@@ -203,7 +201,8 @@ module GSuiteAccountService
       )
       account.valid?(:create)
 
-      account.errors.reject { |e| e.attribute == :base || e.type.in?([:taken, :blank]) }.map(&:full_message)
+      # address_error already covers the address
+      account.errors.reject { |e| e.attribute.in?([:base, :address]) || e.type.in?([:taken, :blank]) }.map(&:full_message)
     end
 
     def normalize_address(value)

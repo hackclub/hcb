@@ -4,8 +4,8 @@ require "rails_helper"
 
 RSpec.describe CanonicalPendingTransaction::SendTwilioReceiptMessageJob do
   # `phone_number_verified` is reset whenever `phone_number` changes, so set it separately.
-  let(:user) { create(:user, phone_number: "+18556254225").tap { |u| u.update!(phone_number_verified: true) } }
-  let(:cpt) { create(:canonical_pending_transaction, amount_cents: -12_34, memo: "Bakery") }
+  let_it_be(:user) { create(:user, phone_number: "+18556254225").tap { |u| u.update!(phone_number_verified: true) } }
+  let_it_be(:cpt) { create(:canonical_pending_transaction, amount_cents: -12_34, memo: "Bakery") }
   let(:sender) { instance_double(TwilioMessageService::Send, run!: true) }
 
   before { allow(TwilioMessageService::Send).to receive(:new).and_return(sender) }

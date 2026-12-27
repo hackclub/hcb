@@ -6,8 +6,8 @@ RSpec.describe GSuiteAccountsController do
   include SessionSupport
 
   describe "#unmanage" do
-    let(:g_suite) { create(:g_suite) }
-    let(:g_suite_account) { create(:g_suite_account, g_suite:) }
+    let_it_be(:g_suite) { create(:g_suite) }
+    let_it_be(:g_suite_account) { create(:g_suite_account, g_suite:) }
 
     def unmanage!(confirm: g_suite_account.address)
       put(:unmanage, params: { g_suite_account_id: g_suite_account.id, confirm: })
@@ -62,7 +62,7 @@ RSpec.describe GSuiteAccountsController do
   describe "#bulk_upload" do
     render_views
 
-    let(:g_suite) { create(:g_suite, domain: "event.example.com", aasm_state: "verified") }
+    let_it_be(:g_suite) { create(:g_suite, domain: "event.example.com", aasm_state: "verified") }
     let(:event) { g_suite.event }
     let(:csv_file) do
       Rack::Test::UploadedFile.new(StringIO.new("first_name,last_name,address,backup_email\nJane,Doe,jane,jane@example.org"),

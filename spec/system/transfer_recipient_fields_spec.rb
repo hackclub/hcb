@@ -7,12 +7,14 @@ require "rails_helper"
 # hidden and disabled by the `state-switch` controller, so they're neither
 # submitted nor validated.
 RSpec.describe "Transfer recipient fields", type: :system do
-  let(:event) { create(:event) }
-  let(:manager) { create(:user) }
+  let_it_be(:event) { create(:event) }
+  let_it_be(:manager) { create(:user) }
+
+  before_all do
+    create(:organizer_position, user: manager, event:, role: :manager, first_time: false)
+  end
 
   before do
-    create(:organizer_position, user: manager, event:, role: :manager, first_time: false)
-
     allow_any_instance_of(SessionsHelper)
       .to receive(:find_current_session)
       .and_return(create(:user_session, user: manager))

@@ -52,7 +52,7 @@
   <section class="details text-left">
     <p>
       <strong>Payment method</strong>
-      <span class="flex items-center">
+      <span class="flex items-center ph-mask">
         <%= inline_icon "card", size: 24, class: "muted mr1" %>
         ••••<%= @recurring_donation.last4 %>
         <% unless @recurring_donation.canceled? %>

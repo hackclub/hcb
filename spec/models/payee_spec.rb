@@ -4,9 +4,29 @@ require "rails_helper"
 
 RSpec.describe Payee, type: :model do
   describe "validations" do
+    describe "email format" do
+      it "is valid with a well-formed email" do
+        expect(build(:payee, email: "orpheus@hackclub.com")).to be_valid
+      end
+
+      it "is invalid with a malformed email" do
+        payee = build(:payee, email: "not an email")
+
+        expect(payee).not_to be_valid
+        expect(payee.errors[:email]).to include("is invalid")
+      end
+
+      it "does not block updates to existing payees whose email is unchanged" do
+        payee = create(:payee)
+        payee.update_column(:email, "legacy-bad-email")
+
+        expect(payee.reload).to be_valid
+      end
+    end
+
     describe "uniqueness of legal_entity_id scoped to event_id" do
-      let(:event) { create(:event) }
-      let(:legal_entity) { create(:legal_entity) }
+      let_it_be(:event) { create(:event) }
+      let_it_be(:legal_entity) { create(:legal_entity) }
 
       it "is valid when the legal entity is not yet linked to the event" do
         payee = build(:payee, event:, legal_entity:)
@@ -61,7 +81,7 @@ RSpec.describe Payee, type: :model do
 
     let(:payee) { create(:payee, legal_entity: nil) }
     let(:position) { create(:payroll_position, payee:) }
-    let(:organizer) { create(:user) }
+    let_it_be(:organizer) { create(:user) }
 
     before do
       allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL))
@@ -94,9 +114,9 @@ RSpec.describe Payee, type: :model do
   end
 
   describe "#assign_legal_entity!" do
-    let(:event) { create(:event) }
-    let(:legal_entity) { create(:legal_entity) }
-    let(:payee) { create(:payee, event:, legal_entity: nil) }
+    let_it_be(:event) { create(:event) }
+    let_it_be(:legal_entity) { create(:legal_entity) }
+    let_it_be(:payee) { create(:payee, event:, legal_entity: nil) }
 
     it "assigns the legal entity when no other payee on the event has it" do
       expect(payee.assign_legal_entity!(legal_entity)).to eq(payee)
@@ -104,7 +124,7 @@ RSpec.describe Payee, type: :model do
     end
 
     context "when another payee on the event already has the legal entity" do
-      let!(:existing) { create(:payee, event:, legal_entity:, email: payee.email) }
+      let_it_be(:existing) { create(:payee, event:, legal_entity:, email: payee.email) }
 
       it "moves payments and payroll positions to the existing payee and archives the duplicate" do
         payment = create(:payment, payee:)

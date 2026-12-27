@@ -7,7 +7,7 @@ RSpec.describe CardGrantsController do
   render_views
 
   describe "#show" do
-    let(:event) { create(:event, :with_positive_balance, plan_type: Event::Plan::HackClubAffiliate) }
+    let_it_be(:event) { create(:event, :with_positive_balance, plan_type: Event::Plan::HackClubAffiliate) }
 
     it "renders the card, rules and transactions for the grantee" do
       card_grant = create(:card_grant, event:, merchant_lock: ["abc123"])
@@ -262,6 +262,22 @@ RSpec.describe CardGrantsController do
       expect(response.parsed_body.css("[data-modal='#{modal_id}']").size).to eq(2)
     end
 
+    it "never links the grantee to an unsafe support URL saved before it was validated" do
+      card_grant = create(:card_grant, event:)
+      card_grant.update_columns(user_id: card_grant.stripe_card.user.id)
+      create_session(card_grant.user.reload, verified: true)
+
+      [nil, "Find us in #grants-help"].each do |support_message|
+        card_grant.setting.update_columns(support_url: "javascript:alert(1)", support_message:)
+
+        get(:show, params: { id: card_grant.hashid })
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).not_to include("javascript:alert(1)")
+        expect(response.parsed_body.css("#support_card_grant_#{card_grant.id}").size).to eq(support_message ? 1 : 0)
+      end
+    end
+
     it "omits the support buttons when the organization hasn't set up support" do
       card_grant = create(:card_grant, event:)
       card_grant.update_columns(user_id: card_grant.stripe_card.user.id)
@@ -390,13 +406,16 @@ RSpec.describe CardGrantsController do
       allow_any_instance_of(CardGrant).to receive(:transfer_money)
     end
 
-    let(:user) { create(:user) }
-    let(:event) { create(:event, plan_type: Event::Plan::HackClubAffiliate) }
+    let_it_be(:user) { create(:user) }
+    let_it_be(:event) { create(:event, plan_type: Event::Plan::HackClubAffiliate) }
     let!(:not_activated) { create(:card_grant, event:, stripe_card: nil, purpose: "conference travel") }
     let!(:accepted) { create(:card_grant, event:, purpose: "lunch stipend") }
 
-    before do
+    before_all do
       create(:organizer_position, user:, event:)
+    end
+
+    before do
       create_session(user, verified: true)
       request.headers["Turbo-Frame"] = "card_grant_card_overview"
     end
@@ -558,6 +577,38 @@ RSpec.describe CardGrantsController do
     end
   end
 
+  describe "#update" do
+    it "explains why a merchant name lock was refused" do
+      manager = create(:user)
+      event = create(:event, :with_positive_balance, plan_type: Event::Plan::HackClubAffiliate)
+      create(:organizer_position, user: manager, event:)
+      card_grant = create(:card_grant, event:)
+      create_session(manager, verified: true)
+
+      patch(:update, params: { id: card_grant.hashid, card_grant: { keyword_lock: "HCB[" } })
+
+      expect(flash[:error]).to eq("Keyword lock must be a valid regular expression (premature end of char-class)")
+      expect(response).to redirect_to(card_grant_path(card_grant))
+      expect(card_grant.reload.keyword_lock).to be_nil
+    end
+  end
+
+  describe "#bulk_upload" do
+    it "explains which row's keyword_lock was refused" do
+      manager = create(:user)
+      event = create(:event, :with_positive_balance, plan_type: Event::Plan::HackClubAffiliate)
+      create(:organizer_position, user: manager, event:)
+      create_session(manager, verified: true)
+      csv = Rack::Test::UploadedFile.new(StringIO.new("email,amount_cents,keyword_lock\nalice@example.com,1000,HCB[\n"), "text/csv", original_filename: "grants.csv")
+
+      post(:bulk_upload, params: { event_id: event.friendly_id, csv_file: csv })
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(flash[:error]).to eq("Row 2: keyword_lock must be a valid regular expression (premature end of char-class)")
+      expect(event.card_grants).to be_empty
+    end
+  end
+
   describe "#create" do
     def card_grant_params
       {
@@ -644,13 +695,13 @@ RSpec.describe CardGrantsController do
   end
 
   describe "rows on the new ledger" do
-    let(:event) { create(:event, :with_positive_balance, plan_type: Event::Plan::HackClubAffiliate) }
-    let(:grantee) { create(:user) }
-    let(:card_grant) do
+    let_it_be(:event) { create(:event, :with_positive_balance, plan_type: Event::Plan::HackClubAffiliate) }
+    let_it_be(:grantee) { create(:user) }
+    let_it_be(:card_grant) do
       card = create(:stripe_card, :with_stripe_id, event:, stripe_cardholder: create(:stripe_cardholder, user: grantee))
       create(:card_grant, event:, user: grantee, stripe_card: card)
     end
-    let!(:item) do
+    let_it_be(:item) do
       # A bare factory CPT gets an "HCB-000-<id>" code, which collides with the
       # event's positive balance CT whenever the two happen to share an id and
       # merges them into one ledger item. A Stripe transaction keys the code on

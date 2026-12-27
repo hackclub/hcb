@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class CommentMailer < ApplicationMailer
+  include RepliesToInboundMail
+
   def notification
     # re-fetch (rather than trust params[:comment] directly) since the comment
     # may have been soft-deleted (acts_as_paranoid) between this job being
@@ -32,7 +34,7 @@ class CommentMailer < ApplicationMailer
   end
 
   def bounce_missing_comment
-    mail subject: @inbound_mail&.mail&.subject || "Unknown comment", to: @inbound_mail&.mail&.from&.first
+    mail subject: "Unknown comment"
   end
 
   private

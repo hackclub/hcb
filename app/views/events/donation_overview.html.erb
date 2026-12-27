@@ -13,6 +13,7 @@
         <%= pop_icon_to "email",
           "mailto:?bcc=#{@all_donations.pluck(:email).uniq.compact.join(',')}",
           target: "_blank",
+          class: "ph-no-capture",
           disabled: @all_donations.not_pending.none? %>
       </div>
     <% end %>
@@ -56,14 +57,14 @@
           <% @recurring_donations.each do |recurring_donation| %>
             <tr>
               <td style="width: 1%"><span class="ml0 mr1 badge bg-success"><%= recurring_donation.stripe_status.humanize %></span></td>
-              <td class="leading-[1.25]">
+              <td class="leading-[1.25] ph-mask">
                 <% if recurring_donation.is_a? RecurringDonation %>
                   <%= recurring_donation.name(show_anonymous: allowed_to?(:view_donor_details?, @event)) %><br>
                 <% else %>
                   <%= recurring_donation.name %>
                 <% end %>
                 <% if allowed_to?(:view_donor_details?, @event) %>
-                  <%= mail_to recurring_donation.email, class: "muted h5" %>
+                  <%= mail_to recurring_donation.email, class: "muted h5 ph-no-capture" %>
                 <% end %>
               </td>
               <td><%= format_date recurring_donation.created_at %></td>
@@ -137,7 +138,7 @@
             <td>
               <%= format_date d.created_at %>
             </td>
-            <td class="flex items-center">
+            <td class="flex items-center ph-mask">
               <% if d.is_a? Donation %>
                 <%= d.name(show_anonymous: allowed_to?(:view_donor_details?, @event)) %>
               <% else %>
@@ -158,10 +159,10 @@
               <% if allowed_to?(:view_donor_details?, @event) %>
                 <% popover_title = "#{d.name} donated #{render_money(d.amount)}" %>
                 <% if d.ledger_item.present? %>
-                  <%= link_to "", ledger_item_path(d.ledger_item), class: "stretched-link", data: ledger_item_popover_data(d.ledger_item, title: popover_title, state_title: popover_title) %>
+                  <%= link_to "", ledger_item_path(d.ledger_item), class: "stretched-link ph-mask", data: ledger_item_popover_data(d.ledger_item, title: popover_title, state_title: popover_title) %>
                 <% else %>
                   <%# A donation only gets a ledger item once one of its transactions has been mapped, so a donation that just succeeded doesn't have one yet. %>
-                  <%= link_to "", hcb_code_path(d.local_hcb_code), class: "stretched-link", data: hcb_code_popover_data(d.local_hcb_code, title: popover_title).merge(popover_state_title: popover_title) %>
+                  <%= link_to "", hcb_code_path(d.local_hcb_code), class: "stretched-link ph-mask", data: hcb_code_popover_data(d.local_hcb_code, title: popover_title).merge(popover_state_title: popover_title) %>
                 <% end %>
               <% end %>
             </td>
@@ -213,7 +214,7 @@
     <% end %>
     <div class="flex flex-row-reverse gap-2 justify-end">
       <%= pop_icon_to "settings", edit_event_path(@event, tab: "donations") %>
-      <%= render partial: "events/donations/share_page", is_blankslate: true %>
+      <%= render partial: "events/donations/share_page", locals: { is_blankslate: true } %>
     </div>
   <% end %>
 <% end %>

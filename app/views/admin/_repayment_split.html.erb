@@ -1,0 +1,70 @@
+<%# locals: (disbursement:) %>
+
+<%# A transfer that undoes an internal transfer or redoes it as repayments (Repayment::Split), shown with the rest of its group. %>
+<% split = disbursement.repayment_split %>
+<% original = split.original_disbursement %>
+<% members = split.disbursements.includes(:source_event, :event, :source_transaction_category, repayment: :repaid_ledger_item).order(:id) %>
+<div class="card mb-4" id="repayment_split">
+  <h3 class="mt-0 mb-2">Part of a repayment split</h3>
+  <p class="mt-0">
+    <%= user_mention split.requested_by if split.requested_by %> marked
+    <%= link_to "#{original.name} (#{render_money original.amount})", disbursement_process_admin_path(original) %>,
+    a transfer from <%= original.source_event.name %> to <%= original.destination_event.name %>, as repaying <%= pluralize(members.count(&:transfer_type_repayment?), "expense") %>.
+    These transfers undo it and send the repayments<%= " (and remaining internal transfer)" if split.remainder %> in its place, so neither organization's balance changes overall.
+  </p>
+  <p class="mt-0 bold">
+    <% if split.canceled? %>
+      Canceled <%= time_ago_in_words(split.canceled_at) %> ago: they were rejected together.
+    <% elsif members.any?(&:reviewing?) %>
+      Approving or rejecting any of these approves or rejects all of them.
+    <% else %>
+      Approved automatically together. Rejecting any while still pending rejects all of them.
+    <% end %>
+  </p>
+  <div class="table-container">
+    <table>
+      <thead>
+        <tr>
+          <th>Transfer</th>
+          <th>From → To</th>
+          <th>Repays</th>
+          <th>Category</th>
+          <th class="text-right">Amount</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% members.each do |member| %>
+          <tr class="<%= "bg-blue/5" if member == disbursement %>">
+            <td>
+              <%= link_to member.name, disbursement_process_admin_path(member), aria: { current: ("page" if member == disbursement) } %>
+              <span class="muted text-sm block">
+                <% if member.transfer_type_repayment? %>
+                  Repayment
+                <% elsif member.source_event_id == original.event_id %>
+                  Undoes the original
+                <% else %>
+                  Remaining transfer
+                <% end %>
+              </span>
+            </td>
+            <td><%= member.source_event.name %> → <%= member.destination_event.name %></td>
+            <td>
+              <% expense = member.repayment&.repaid_ledger_item %>
+              <%= expense ? link_to(expense.memo, ledger_item_path(expense)) : tag.span("—", class: "muted") %>
+            </td>
+            <td>
+              <% if (category = member.source_transaction_category) %>
+                <%= category.definition.label %>
+              <% else %>
+                <span class="muted">—</span>
+              <% end %>
+            </td>
+            <td class="text-right nowrap"><%= render_money member.amount %></td>
+            <td><%= member.state_text.humanize %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+</div>

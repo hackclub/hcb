@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe Maintenance::BackfillScheduledAchTransferLedgerItemsTask do
-  let(:event) { create(:event, :with_positive_balance) }
+  let_it_be(:event) { create(:event, :with_positive_balance) }
 
   # A scheduled transfer created today gets its ledger item eagerly; drop it to
   # stand in for one created before that callback existed.

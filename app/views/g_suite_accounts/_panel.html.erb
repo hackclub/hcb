@@ -86,7 +86,7 @@
             <% end %>
             <div class="flex flex-col justify-between">
               <div class="flex alias-creation">
-                <% if account.g_suite_aliases.size < 30 && allowed_to?(:create?, account) %>
+                <% if account.g_suite_aliases.size < 30 && allowed_to?(:create?, account, with: GSuiteAliasPolicy) %>
                   <div
                     class="pop success pointer tooltipped tooltipped--e line-height-0 m-2 alias-new"
                     aria-label="Create alias">
@@ -108,7 +108,7 @@
                   <div class="flex flex-row m-auto">
                     <div class="field m-2">
                       <div class="flex items-center">
-                        <%= form.text_field :address, class: "input--narrow text-right", required: true, disabled: !allowed_to?(:create?, account) %>
+                        <%= form.text_field :address, class: "input--narrow text-right", required: true, disabled: !allowed_to?(:create?, account, with: GSuiteAliasPolicy) %>
                         <span class="mx-2 muted">@<%= account.g_suite.domain %></span>
                       </div>
                     </div>

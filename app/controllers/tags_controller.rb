@@ -32,7 +32,7 @@ class TagsController < ApplicationController
   end
 
   def update
-    tag = Tag.find_by_hashid!(params[:id])
+    tag = @event.tags.find_by_hashid!(params[:id])
 
     authorize! tag
 
@@ -63,7 +63,7 @@ class TagsController < ApplicationController
   end
 
   def destroy
-    tag = Tag.find_by_hashid!(params[:id])
+    tag = @event.tags.find_by_hashid!(params[:id])
 
     authorize! tag
 

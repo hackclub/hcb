@@ -30,7 +30,7 @@
           </td>
           <td class="truncate">
             <%= link_to "", report, class: "stretched-link", data: { turbo_frame: "_top" } %>
-            <span><%= report.name %></span>
+            <span class="ph-mask"><%= report.name %></span>
           </td>
           <td class="truncate">
             <%= report.event&.name || "None" %>

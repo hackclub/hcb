@@ -1,8 +1,8 @@
 <%# A label/value row on an admin process screen. `value` may be a string or
     already-safe markup (a link_to, a safe_join, …). Pass `copy` to offer the
     value on the clipboard. %>
-<%# locals: (label:, value:, copy: nil, fs_exclude: false) %>
-<div class="details__row <%= "fs-exclude" if fs_exclude %>">
+<%# locals: (label:, value:, copy: nil, ph_no_capture: false) %>
+<div class="details__row <%= "ph-no-capture" if ph_no_capture %>">
   <strong><%= label %></strong>
   <span class="min-w-0 break-words"><%= value %></span>
   <% if copy.present? %>

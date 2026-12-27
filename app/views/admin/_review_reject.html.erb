@@ -5,7 +5,7 @@
     <div class="field">
       <%= form.label :comment, "Reason" %>
       <span class="block text-sm muted leading-snug">Shared with the organizer, so explain why. Markdown supported.</span>
-      <%= form.text_area :comment, rows: 3 %>
+      <%= form.text_area :comment, "data-behavior": "ctrl_enter_submit", rows: 3 %>
     </div>
 
     <div>

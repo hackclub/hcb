@@ -6,7 +6,7 @@
 # Only the browser that made the donation is redirected, and only once, within
 # the hour. Without that, every old "finished" link would forward to wherever
 # the organization points today and hand out a freshly signed token to whoever
-# opened it, and a monthly donation's link can be guessed.
+# opened it.
 #
 # A donation form embedded on another site can't keep this cookie, so embedded
 # donors see HCB's thank-you page. That is the right outcome: the redirect

@@ -42,4 +42,15 @@ module SessionSupport
     session_token = cookies.encrypted[:session_token]
     User::Session.find_by!(session_token:)
   end
+
+  # Login codes are stored hashed, so the plaintext is only available from the
+  # email that delivered it.
+  #
+  # @return [String] e.g. "123-456"
+  def last_emailed_login_code
+    mail = ActionMailer::Base.deliveries.reverse.find { |m| m.subject&.start_with?("HCB Login Code: ") }
+    raise "no login code email was sent" if mail.nil?
+
+    mail.subject.delete_prefix("HCB Login Code: ")
+  end
 end
