@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe Api::Models::LedgerTransaction do
-  let(:event) { create(:event) }
-  let(:item) { create(:ledger_item, datetime: Time.zone.parse("2026-08-27 14:30:00")) }
+  let_it_be(:event) { create(:event) }
+  let_it_be(:item) { create(:ledger_item, datetime: Time.zone.parse("2026-08-27 14:30:00")) }
   let(:transaction) { described_class.new(item) }
 
   before do
@@ -33,8 +33,8 @@ RSpec.describe Api::Models::LedgerTransaction do
 
   describe ".resolve" do
     # AchTransfer validates the event has the funds to cover it.
-    let(:funded_event) { create(:event, :with_positive_balance) }
-    let(:ach_transfer) { create(:ach_transfer, event: funded_event) }
+    let_it_be(:funded_event) { create(:event, :with_positive_balance) }
+    let_it_be(:ach_transfer) { create(:ach_transfer, event: funded_event) }
 
     it "returns the HcbCode when the ledger engine was not requested" do
       expect(described_class.resolve(ach_transfer, ledger: false)).to eq(ach_transfer.local_hcb_code)

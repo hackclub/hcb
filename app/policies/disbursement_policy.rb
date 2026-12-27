@@ -78,6 +78,7 @@ class DisbursementPolicy < ApplicationPolicy
       :transfer_type,
       :payment_category_slug, # only used by payments
       { repaid_ledger_item_ids: [] },
+      { repaid_amounts: {} },
       { file: [] }
     ]
     attrs.push(:should_charge_fee, :source_transaction_category_slug, :destination_transaction_category_slug) if staff?(:write)

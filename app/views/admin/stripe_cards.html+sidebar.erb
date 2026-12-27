@@ -26,8 +26,8 @@
     <% @cards.each do |card| %>
       <tr>
         <td class="muted"><%= card.id %></td>
-        <td><%= link_to card.user.name, edit_user_path(card.user) %> (<%= card.user.email %>)</td>
-        <td><%= card.last4 %></td>
+        <td class="ph-no-capture"><%= link_to card.user.name, edit_user_path(card.user) %> (<%= card.user.email %>)</td>
+        <td class="ph-no-capture"><%= card.last4 %></td>
         <td><%= card.created_at %></td>
         <td><%= card.name %></td>
         <td><%= admin_status_badge(card.status_text, card.status_badge_type) %></td>

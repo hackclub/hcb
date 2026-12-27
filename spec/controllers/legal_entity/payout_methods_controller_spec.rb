@@ -5,7 +5,7 @@ require "rails_helper"
 RSpec.describe LegalEntity::PayoutMethodsController do
   include SessionSupport
 
-  let(:user) { create(:user) }
+  let_it_be(:user) { create(:user) }
   let(:legal_entity) { user.personal_legal_entity }
 
   def ach(account: "12345678")
@@ -93,7 +93,7 @@ RSpec.describe LegalEntity::PayoutMethodsController do
     end
 
     context "when an admin adds a payout method for another user" do
-      let(:admin) { create(:user, :make_admin) }
+      let_it_be(:admin) { create(:user, :make_admin) }
 
       before { create_session(admin, verified: true) }
 

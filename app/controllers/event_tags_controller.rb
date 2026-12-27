@@ -5,7 +5,7 @@ class EventTagsController < ApplicationController
   before_action :set_event
 
   def create
-    @event_tag = EventTag.find_or_create_by(name: params[:name].strip)
+    @event_tag = EventTag.find_or_initialize_by(name: params[:name].strip)
     authorize! @event_tag
 
     @event_tag.save!

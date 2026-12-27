@@ -5,8 +5,8 @@ require "rails_helper"
 RSpec.describe Reimbursement::FailedPayoutReminderJob, versioning: true do
   include ActiveJob::TestHelper
 
-  let(:report) { create(:reimbursement_report) }
-  let!(:payout_holding) do
+  let_it_be(:report) { create(:reimbursement_report) }
+  let_it_be(:payout_holding) do
     create(:event, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING)
     holding = Reimbursement::PayoutHolding.create!(report:, amount_cents: 130_00, aasm_state: :sent)
     holding.mark_failed!

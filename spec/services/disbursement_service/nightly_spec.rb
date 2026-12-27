@@ -13,7 +13,7 @@ RSpec.describe DisbursementService::Nightly do
     end
 
     context "with a single pending disbursement" do
-      let!(:disbursement) { create(:disbursement, :pending, amount: 10000) }
+      let_it_be(:disbursement) { create(:disbursement, :pending, amount: 10000) }
 
       before do
         allow(ColumnService).to receive(:post)
@@ -80,9 +80,9 @@ RSpec.describe DisbursementService::Nightly do
     end
 
     context "with multiple pending disbursements" do
-      let!(:disbursement1) { create(:disbursement, :pending, amount: 5000) }
-      let!(:disbursement2) { create(:disbursement, :pending, amount: 7500) }
-      let!(:disbursement3) { create(:disbursement, :pending, amount: 2500) }
+      let_it_be(:disbursement1) { create(:disbursement, :pending, amount: 5000) }
+      let_it_be(:disbursement2) { create(:disbursement, :pending, amount: 7500) }
+      let_it_be(:disbursement3) { create(:disbursement, :pending, amount: 2500) }
 
       before do
         allow(ColumnService).to receive(:post)
@@ -99,10 +99,69 @@ RSpec.describe DisbursementService::Nightly do
       end
     end
 
+    context "when a disbursement is rejected after the batch was loaded" do
+      let!(:sent) { create(:disbursement, :pending, amount: 5000) }
+      let!(:rejected_meanwhile) { create(:disbursement, :pending, amount: 7500) }
+
+      it "doesn't send it" do
+        allow(ColumnService).to receive(:post) do
+          other = Disbursement.find(rejected_meanwhile.id)
+          other.mark_rejected! if other.pending?
+        end
+
+        described_class.new.run
+
+        expect(ColumnService).to have_received(:post).twice
+        expect(ColumnService).not_to have_received(:post).with("/transfers/book", hash_including(idempotency_key: "#{rejected_meanwhile.id}_outgoing"))
+        expect(sent.reload).to be_in_transit
+        expect(rejected_meanwhile.reload).to be_rejected
+      end
+    end
+
+    context "with a repayment split's transfers" do
+      let(:event) { create(:event) }
+      let(:sender) { create(:event) }
+      let(:user) { create(:user) }
+      let(:transfer) { create(:disbursement, :deposited, source_event: sender, event:, amount: 150_00) }
+      let!(:split) do
+        create(:organizer_position, user:, event:, role: :member)
+        create(:organizer_position, user:, event: sender, role: :member)
+        income = create(:canonical_transaction, event:, amount_cents: 150_00).ledger_item
+        income.update_columns(linked_object_type: "Disbursement::Incoming", linked_object_id: transfer.id)
+        expense = create(:canonical_transaction, event:, amount_cents: -100_00).ledger_item
+        RepaymentService::Split.new(ledger_item: income.reload, amounts_by_hashid: { expense.reload.hashid => "100.00" }, created_by: user).run
+      end
+
+      it "sends them all" do
+        allow(ColumnService).to receive(:post)
+
+        described_class.new.run
+
+        expect(ColumnService).to have_received(:post).exactly(6).times
+        expect(split.disbursements.reload).to all(be_in_transit)
+      end
+
+      it "sends none of them when the split is rejected after the batch was loaded" do
+        # What the job had loaded, still reading as pending, when one of them is rejected.
+        batch = Disbursement.pending
+        stale = batch.to_a
+        allow(batch).to receive(:find_each) { |*, &block| stale.each(&block) }
+        allow(Disbursement).to receive(:pending).and_return(batch)
+        Disbursement.find(stale.first.id).mark_rejected!(create(:user, :make_admin))
+        expect(stale).to all(be_pending)
+        expect(ColumnService).not_to receive(:post)
+
+        described_class.new.run
+
+        expect(split.disbursements.reload).to all(be_rejected)
+        expect(split.reload).to be_canceled
+      end
+    end
+
     context "with non-pending disbursements" do
-      let!(:reviewing_disbursement) { create(:disbursement) }
-      let!(:in_transit_disbursement) { create(:disbursement, :in_transit) }
-      let!(:deposited_disbursement) { create(:disbursement, :deposited) }
+      let_it_be(:reviewing_disbursement) { create(:disbursement) }
+      let_it_be(:in_transit_disbursement) { create(:disbursement, :in_transit) }
+      let_it_be(:deposited_disbursement) { create(:disbursement, :deposited) }
 
       it "does not process non-pending disbursements" do
         expect(ColumnService).not_to receive(:post)
@@ -112,9 +171,9 @@ RSpec.describe DisbursementService::Nightly do
     end
 
     context "with a mix of pending and non-pending disbursements" do
-      let!(:pending_disbursement) { create(:disbursement, :pending, amount: 10000) }
-      let!(:reviewing_disbursement) { create(:disbursement) }
-      let!(:in_transit_disbursement) { create(:disbursement, :in_transit) }
+      let_it_be(:pending_disbursement) { create(:disbursement, :pending, amount: 10000) }
+      let_it_be(:reviewing_disbursement) { create(:disbursement) }
+      let_it_be(:in_transit_disbursement) { create(:disbursement, :in_transit) }
 
       before do
         allow(ColumnService).to receive(:post)

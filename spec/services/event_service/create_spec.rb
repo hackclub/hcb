@@ -4,9 +4,9 @@ require "rails_helper"
 
 RSpec.describe EventService::Create do
   describe "#run" do
-    let(:parent_event) { create(:event) }
-    let(:creator) { create(:user) }
-    let!(:parent_manager) { create(:organizer_position, event: parent_event, role: :manager) }
+    let_it_be(:parent_event) { create(:event) }
+    let_it_be(:creator) { create(:user) }
+    let_it_be(:parent_manager) { create(:organizer_position, event: parent_event, role: :manager) }
 
     before do
       allow(User).to receive(:system_user).and_return(create(:user, :make_admin, email: User::SYSTEM_USER_EMAIL))

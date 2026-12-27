@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe Maintenance::BackfillCardChargeCategoriesTask do
-  let(:stripe_card) { create(:stripe_card, :with_stripe_id) }
-  let(:raw_pending_stripe_transaction) { create(:raw_pending_stripe_transaction, stripe_transaction_id: "iauth_backfill") }
+  let_it_be(:stripe_card) { create(:stripe_card, :with_stripe_id) }
+  let_it_be(:raw_pending_stripe_transaction) { create(:raw_pending_stripe_transaction, stripe_transaction_id: "iauth_backfill") }
 
   before do
     create(:canonical_pending_transaction, raw_pending_stripe_transaction:, category_slug: "rent")

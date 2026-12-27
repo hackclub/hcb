@@ -8,10 +8,10 @@ RSpec.describe ApiAdminContext do
     described_class.new(user, token, resource:)
   end
 
-  let(:admin)      { create(:user, access_level: :admin) }
-  let(:superadmin) { create(:user, access_level: :superadmin) }
-  let(:auditor)    { create(:user, access_level: :auditor) }
-  let(:regular)    { create(:user) }
+  let_it_be(:admin)      { create(:user, access_level: :admin) }
+  let_it_be(:superadmin) { create(:user, access_level: :superadmin) }
+  let_it_be(:auditor)    { create(:user, access_level: :auditor) }
+  let_it_be(:regular)    { create(:user) }
 
   describe "#admin?" do
     it "is true only when the user is an admin AND the token carries admin:write" do

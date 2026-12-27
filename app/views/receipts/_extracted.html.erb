@@ -11,10 +11,10 @@
 
     <section class="details mt0">
       <% if receipt.extracted_merchant_name %>
-        <div class="fs-mask" style="grid-template-columns: 7rem auto;">
+        <div class="ph-mask" style="grid-template-columns: 7rem auto;">
           <strong style="font-weight: 600;">Merchant</strong>
           <% if receipt.extracted_merchant_url %>
-            <%= link_to receipt.extracted_merchant_name, receipt.extracted_merchant_url, target: "_blank" %>
+            <%= ugc_link_to receipt.extracted_merchant_name, receipt.extracted_merchant_url, target: "_blank" %>
           <% else %>
             <%= receipt.extracted_merchant_name %>
           <% end %>
@@ -22,21 +22,21 @@
       <% end %>
 
       <% if receipt.extracted_total_amount_cents %>
-        <div class="fs-mask" style="grid-template-columns: 7rem auto;">
+        <div class="ph-mask" style="grid-template-columns: 7rem auto;">
           <strong style="font-weight: 600;">Amount</strong>
           <%= receipt.extracted_total_amount.format %>
         </div>
       <% end %>
 
       <% if receipt.extracted_date %>
-        <div class="fs-mask" style="grid-template-columns: 7rem auto;">
+        <div class="ph-mask" style="grid-template-columns: 7rem auto;">
           <strong style="font-weight: 600;">Date</strong>
           <%= format_date receipt.extracted_date %>
         </div>
       <% end %>
 
       <% if receipt.extracted_card_last4 %>
-        <div class="fs-mask" style="grid-template-columns: 7rem auto;">
+        <div class="ph-mask" style="grid-template-columns: 7rem auto;">
           <strong style="font-weight: 600;">Card last 4</strong>
           <%= "•••• #{receipt.extracted_card_last4}" %>
         </div>

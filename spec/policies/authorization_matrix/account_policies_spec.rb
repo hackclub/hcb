@@ -69,7 +69,7 @@ RSpec.describe UserPolicy, :account_matrix, type: :policy do
   changes = %i[update? generate_totp? enable_totp? disable_totp? disable_backup_codes? delete_profile_picture?
                reset_billing_address? start_sms_auth_verification? complete_sms_auth_verification? receipt_report?
                enable_feature? disable_feature? logout_session? logout_all?]
-  owner_only = %i[generate_backup_codes? activate_backup_codes?]
+  owner_only = %i[generate_backup_codes? activate_backup_codes? register_webauthn?]
   admin_only = %i[impersonate? suppress_card_locking? clear_card_locking_suppression? change_admin_settings? skip_phone_change_limit?]
   # Superadmins on a session that isn't impersonating them. No persona is a
   # superadmin, and these examples pass no session.

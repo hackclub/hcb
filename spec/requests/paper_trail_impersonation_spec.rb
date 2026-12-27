@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe "PaperTrail impersonation tracking", type: :request, versioning: true do
-  let(:admin) { create(:user, :make_admin) }
-  let(:user) { create(:user, full_name: "Original Name") }
+  let_it_be(:admin) { create(:user, :make_admin) }
+  let_it_be(:user) { create(:user, full_name: "Original Name") }
 
   def sign_in_with(session)
     allow_any_instance_of(SessionsHelper)

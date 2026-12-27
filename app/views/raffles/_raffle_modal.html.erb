@@ -3,9 +3,9 @@
 <%= modal id: do %>
   <%= turbo_frame_tag :raffle_modal do %>
     <%= modal_header "Join the raffle" %>
-      <strong>Name:</strong> <%= current_user&.name %>
+      <strong>Name:</strong> <span class="ph-mask"><%= current_user&.name %></span>
       <br>
-      <strong>Email:</strong> <%= current_user&.email %>
+      <strong>Email:</strong> <span class="ph-no-capture"><%= current_user&.email %></span>
     <%= render "raffles/raffle_form", program: %>
   <% end %>
 <% end %>

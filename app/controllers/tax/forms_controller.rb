@@ -54,6 +54,10 @@ module Tax
         return
       end
 
+      # Tax info decides who gets reported to the IRS for a payment, so confirm
+      # it's really the user before letting them file or replace it.
+      return unless enforce_sudo_mode
+
       tax_form = @legal_entity.tax_forms.create!(external_service: :taxbandits)
       tax_form.send!
 
@@ -97,14 +101,9 @@ module Tax
     def download
       authorize! @form
 
-      content = @form.pdf_content
-
-      if content.nil?
-        flash[:error] = "This form has not yet been completed"
-        redirect_back_or_to legal_entity_path(@form.legal_entity)
-      else
-        send_data content, filename: "#{@form.form_type}.pdf", type: "application/pdf", disposition: "attachment"
-      end
+      # TEMPORARY
+      flash[:error] = "Tax form downloads are temporarily unavailable. Please try again later."
+      redirect_to legal_entity_path(@form.legal_entity)
     end
 
     private

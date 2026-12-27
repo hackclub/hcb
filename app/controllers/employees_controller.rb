@@ -11,7 +11,7 @@ class EmployeesController < ApplicationController
     authorize! @employee
 
     if @employee.save
-      redirect_to event_employees_path(@event), flash: { success: "Employee successfully invited." }
+      redirect_to event_employees_path(@event), flash: { success: "Employee invited." }
     else
       redirect_to event_employees_path(@event), flash: { error: @employee.errors.full_messages.to_sentence }
     end

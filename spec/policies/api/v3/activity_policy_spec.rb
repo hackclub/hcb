@@ -5,9 +5,9 @@ require "rails_helper"
 RSpec.describe Api::V3::ActivityPolicy do
   subject(:policy) { described_class.new(activity, user: nil) }
 
-  let(:indexable_event) { create(:event, is_public: true, is_indexable: true) }
-  let(:non_indexable_event) { create(:event, is_public: true, is_indexable: false) }
-  let(:non_public_event) { create(:event, is_public: false, is_indexable: true) }
+  let_it_be(:indexable_event) { create(:event, is_public: true, is_indexable: true) }
+  let_it_be(:non_indexable_event) { create(:event, is_public: true, is_indexable: false) }
+  let_it_be(:non_public_event) { create(:event, is_public: false, is_indexable: true) }
 
   # `PublicActivity.enabled = false` in rails_helper.rb disables the
   # gem's automatic activity creation, so we build rows directly to
@@ -98,7 +98,7 @@ RSpec.describe Api::V3::ActivityPolicy do
     end
 
     context "when recipient_type='User' and event_id is indexable" do
-      let(:user) { create(:user) }
+      let_it_be(:user) { create(:user) }
       let(:activity) do
         build_activity(
           recipient_type: "User",
@@ -113,7 +113,7 @@ RSpec.describe Api::V3::ActivityPolicy do
     end
 
     context "when the activity has no event association at all" do
-      let(:user) { create(:user) }
+      let_it_be(:user) { create(:user) }
       let(:activity) do
         build_activity(recipient_type: "User", recipient_id: user.id)
       end

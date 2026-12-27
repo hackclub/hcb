@@ -3,6 +3,14 @@
 require "rails_helper"
 
 RSpec.describe SponsorPolicy, type: :policy do
+  # Deleting a sponsor voids its open invoices, so it takes the same role as
+  # InvoicePolicy#void?.
+  describe "destroy?" do
+    before { allow_any_instance_of(Sponsor).to receive(:create_stripe_customer).and_return(true) }
+
+    rule_matrix :destroy?, record: ->(event) { create(:sponsor, event:) }, web: %i[manager parent_manager admin], v4: %i[manager parent_manager]
+  end
+
   describe "#permitted_attributes" do
     # Only staff may move a contact to another org (event_id). In v4 that
     # needs admin:write, and "pretend not to be admin" is ignored.
