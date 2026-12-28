@@ -43,22 +43,27 @@ class OrganizerPosition
       end
 
       def total_spent_cents
-        transactions.sum(&:amount_cents) * -1
+        -transactions.sum(:amount_cents)
       end
 
       def transactions
-        card_ids = organizer_position.stripe_cards.on_main_ledger.pluck(:stripe_id)
-        canonical_pending_transactions_hcb_codes = CanonicalPendingTransaction
-                                                   .not_declined
-                                                   .joins(:raw_pending_stripe_transaction)
-                                                   .where("(stripe_transaction->'card'->>'id' IN (?)) AND (CAST(stripe_transaction->>'created' AS BIGINT) BETWEEN ? AND ?)", card_ids, created_at.to_i, ended_at&.to_i || Time.now.to_i)
-                                                   .pluck(:hcb_code)
-        canonical_transactions_hcb_codes = CanonicalTransaction
-                                           .stripe_transaction
-                                           .where("(stripe_transaction->'card'->>'id' IN (?)) AND (CAST(stripe_transaction->>'created' AS BIGINT) BETWEEN ? AND ?)", card_ids, created_at.to_i, ended_at&.to_i || Time.now.to_i)
-                                           .pluck(:hcb_code)
-        all_hcb_codes = canonical_pending_transactions_hcb_codes + canonical_transactions_hcb_codes
-        HcbCode.where(hcb_code: all_hcb_codes)
+        period = { "$gte": created_at.change(usec: 0), "$lte": ended_at || Time.current }
+
+        # Grant cards spend from their card grant's ledger, so scoping to the
+        # event's ledger leaves only the member's main-ledger cards.
+        Ledger::Query.new({
+                            "$and": [
+                              { linked_object_type: "CardCharge" },
+                              # Use the authorization date so settlement cannot move a charge between controls.
+                              { "$or": [{ pending_at: period }, { pending_at: nil, datetime: period }] },
+                            ]
+                          }).execute(ledgers: [organizer_position.event.ledger])
+                     # Ledger::Query cannot narrow to a card or count transactions, so these chain onto it.
+                     .where(linked_object_id: CardCharge.where(stripe_card: organizer_position.stripe_cards).select(:id))
+                     # NOT (declined or released AND no transaction): drops only holds that
+                     # never settled. Pending holds stay in, and so does a declined or
+                     # released item that a transaction did land on, since that money moved.
+                     .where.not(status: [:declined, :released], ct_count: 0)
       end
 
       def deactivate
