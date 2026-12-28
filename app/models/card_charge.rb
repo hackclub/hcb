@@ -111,15 +111,17 @@ class CardCharge < ApplicationRecord
 
   def icon
     merchant = YellowPages::Merchant.lookup(network_id: merchant_network_id || "")
-    categorised_category = BreakdownEngine::Categorizer.new(merchant_category).run
+    merchant.icon.present? ? merchant : CardCharge.fallback_icon(merchant_category)
+  end
 
-    if merchant.icon.present?
-      merchant
-    elsif %w[passenger_railways railroads commuter_transport_and_ferries].include?(merchant_category)
+  def self.fallback_icon(merchant_category)
+    case merchant_category
+    when "passenger_railways", "railroads", "commuter_transport_and_ferries"
       "train"
-    elsif categorised_category == "Food"
+    when "eating_places_restaurants", "fast_food_restaurants", "grocery_stores_supermarkets",
+         "miscellaneous_food_stores", "caterers", "drinking_places", "bakeries", "package_stores_beer_wine_and_liquor"
       "food"
-    elsif categorised_category == "Apparel"
+    when "miscellaneous_apparel_and_accessory_shops", "mens_womens_clothing_stores", "family_clothing_stores"
       "shirt"
     else
       "card"

@@ -24,17 +24,9 @@ module BreakdownEngine
           next
         end
 
-        categorized = BreakdownEngine::Categorizer.new(stripe_category).run
-
-        if object[categorized]
-          object[categorized][:value] += value
-        else
-          object[categorized] = {
-            truncated: categorized.truncate(25).strip.titleize,
-            name: categorized.titleize,
-            value:
-          }
-        end
+        label = BreakdownEngine.card_category_label(stripe_category)
+        object[label] ||= { truncated: label.truncate(25), name: label, value: 0 }
+        object[label][:value] += value
       end.values
 
       categories.select! { |category| category[:value] > 0 }

@@ -74,9 +74,9 @@ RSpec.describe "BreakdownEngine card spending" do
       card_charge(amount_cents: -5_00, category: nil)
 
       expect(described_class.new(event).run).to contain_exactly(
-        { name: "Food", truncated: "Food", value: 90.0 },
-        { name: "Shopping", truncated: "Shopping", value: 40.0 },
-        { name: "Other", truncated: "Other", value: 5.0 }
+        { name: "Food / fun", truncated: "Food / fun", value: 90.0 },
+        { name: "Project supplies", truncated: "Project supplies", value: 38.0 },
+        { name: "Other", truncated: "Other", value: 7.0 }
       )
     end
   end
