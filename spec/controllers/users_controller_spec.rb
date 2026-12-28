@@ -5,6 +5,7 @@ require "rails_helper"
 RSpec.describe UsersController do
   include SessionSupport
   include TwilioSupport
+  include WebAuthnSupport
 
   describe "#impersonate" do
     it "allows admins to switch to an impersonated session" do
@@ -601,6 +602,25 @@ RSpec.describe UsersController do
       get(:edit_security, params: { id: user.id })
       expect(response).to have_http_status(:ok)
       expect(response.body).not_to include("user[use_passkey_as_both_factors]")
+    end
+
+    it "flags only the passkeys that still need a second method" do
+      user = create(:user)
+      new_key = create_webauthn_credential(user:)
+      user.update!(use_two_factor_authentication: true)
+      create_session(user, verified: true)
+      flag = "Needs a second method next time"
+
+      get(:edit_security, params: { id: user.id })
+      expect(response.body).not_to include(flag)
+
+      user.update!(use_passkey_as_both_factors: true)
+      get(:edit_security, params: { id: user.id })
+      expect(response.body).to include(flag)
+
+      new_key.update!(trusted_as_both_factors_at: Time.current)
+      get(:edit_security, params: { id: user.id })
+      expect(response.body).not_to include(flag)
     end
 
     it "requires sudo mode in order to let a passkey count as both factors" do
