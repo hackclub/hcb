@@ -514,6 +514,32 @@ RSpec.describe HcbCodesController, type: :controller do
       expect(response.body).not_to include("Private memo")
       expect(response.body).to include("<option>Memo from the receipt</option>")
     end
+
+    it "lists only the suggestions in the datalist" do
+      create(:organizer_position, user:, event:, role: :member)
+
+      get :edit, params: { id: create_shared_transaction.id }
+
+      datalist = Nokogiri::HTML5(response.body).at_css("datalist")
+      expect(datalist.css("option").map(&:text)).to eq(["Private memo"])
+      expect(datalist.text.strip).to eq("Private memo")
+    end
+
+    it "renders one rename form, wired to one datalist, in the heading's frame" do
+      create(:organizer_position, user:, event:, role: :member)
+      hcb_code = create_shared_transaction
+
+      request.headers["Turbo-Frame"] = ActionView::RecordIdentifier.dom_id(hcb_code)
+      get :edit, params: { id: hcb_code.id }
+
+      doc = Nokogiri::HTML5(response.body)
+      input = doc.css("input[name='hcb_code[memo]']").sole
+      datalist = doc.css("datalist").sole
+      expect(input.ancestors("turbo-frame")).to be_present
+      expect(input["list"]).to eq(datalist["id"])
+      expect(datalist.text.strip).to eq("Private memo")
+      expect(doc.css("[id]").map { |el| el["id"] }.tally.select { |_, n| n > 1 }).to be_empty
+    end
   end
 
   describe "GET #dispute" do
