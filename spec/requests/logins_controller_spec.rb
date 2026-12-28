@@ -153,6 +153,29 @@ RSpec.describe "LoginsController", type: :request do
       expect(login.reload).to be_complete
     end
 
+    it "offers an autofillable authenticator code field after passkey sign-in" do
+      user.update!(use_two_factor_authentication: true)
+      totp = user.create_totp!(aasm_state: :verified)
+      create(:login, user:, authenticated_with_webauthn: true, authenticated_with_totp: true)
+
+      get "/logins/passkey_options"
+      credential = get_passkey_credential(user:, challenge: response.parsed_body.fetch("challenge"), user_verified: true)
+      post "/logins/passkey", params: { credential: JSON.dump(credential) }
+
+      login = user.logins.last
+      expect(response).to redirect_to(totp_login_path(login))
+      follow_redirect!
+
+      assert_select "form[action=?]", complete_login_path(login) do
+        assert_select "label[for=one-time-code]", text: "One-time code"
+        assert_select "input#one-time-code[name=code][autocomplete=one-time-code][inputmode=numeric][maxlength='6']"
+        assert_select "[data-1p-ignore], [data-op-ignore]", count: 0
+      end
+
+      post complete_login_path(login), params: { method: "totp", code: ROTP::TOTP.new(totp.secret).now }
+      expect(login.reload).to be_complete
+    end
+
     it "rejects replaying the original challenge cookie even for a synced passkey with sign_count 0" do
       original_cache = Rails.cache
       Rails.cache = ActiveSupport::Cache::MemoryStore.new

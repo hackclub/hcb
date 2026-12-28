@@ -1,12 +1,17 @@
 <%# locals: (method:, field:, resend_path: nil) %>
 <% numeric = method != :backup_code %>
+<% totp = method == :totp %>
+<% field_id = totp ? "one-time-code" : field %>
 <% label = numeric ? "6-digit code" : "Backup code" %>
 <% error = flash[:error] if flash[:error].is_a?(String) && !@login.for_application? %>
-<%= form_tag complete_login_path(@login), id: "login", data: { controller: numeric ? "fingerprint login-code" : "fingerprint", action: "submit->fingerprint#submit" } do %>
+<%= form_tag complete_login_path(@login), id: totp ? "totp-login" : "login", data: { controller: numeric ? "fingerprint login-code" : "fingerprint", action: "submit->fingerprint#submit" } do %>
+  <%= label_tag field_id, totp ? "One-time code" : label, class: "sr-only" %>
   <%= text_field_tag field, "",
+                     id: field_id,
                      placeholder: label,
-                     aria: { label:, describedby: "code-error", invalid: error.present? },
+                     aria: { describedby: "code-error", invalid: error.present? },
                      autocomplete: numeric ? "one-time-code" : "off",
+                     maxlength: totp ? 6 : nil,
                      required: true,
                      autofocus: true,
                      inputmode: numeric ? "numeric" : "text",
@@ -20,9 +25,9 @@
   <%= render "logins/fingerprint_info" %>
 
   <p class="login-code-error" id="code-error" role="alert"><%= error %></p>
-  <button type="submit" class="login-button login-button--primary" data-login-code-target="submit" data-1p-ignore>
+  <%= tag.button type: "submit", class: "login-button login-button--primary", data: { "login-code-target": "submit", "1p-ignore": !totp || nil } do %>
     <span>Continue</span>
-  </button>
+  <% end %>
 <% end %>
 
 <% if resend_path %>
