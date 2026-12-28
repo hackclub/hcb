@@ -37,7 +37,9 @@
           <%= text_field_tag(
                 "event[new_event_group_name]",
                 "",
-                placeholder: "New group name"
+                id: dom_id(@event, :new_event_group_name),
+                placeholder: "New group name",
+                aria: { label: "New group name" }
               ) %>
         </td>
       </tr>

@@ -1,4 +1,4 @@
-<%= turbo_frame_tag :balance do %>
+<%= turbo_frame_tag dom_id(@event, :balance) do %>
   <% if @balance.zero? %>
     <span class="muted">
       <%= render_money 0 %>
