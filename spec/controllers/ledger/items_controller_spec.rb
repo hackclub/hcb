@@ -290,7 +290,7 @@ RSpec.describe Ledger::ItemsController, type: :controller do
 
         expect(response).to be_successful
         expect(response.body).to include("Snacks")
-        expect(response.body).to include(%(id="ledger_item_#{item.hashid}_tag_#{tag.hashid}"))
+        expect(response.parsed_body.at_css(".ledger_item_#{item.hashid}_tag_#{tag.hashid}")).to be_present
         expect(response.body).not_to include("+ Add tag")
       end
 
@@ -325,7 +325,7 @@ RSpec.describe Ledger::ItemsController, type: :controller do
         get :show, params: { id: group.ledger_item.hashid }
 
         expect(response).to be_successful
-        expect(response.body).to include(%(id="ledger_item_#{group.ledger_item.hashid}_tag_#{hcb_tag.hashid}"))
+        expect(response.parsed_body.at_css(".ledger_item_#{group.ledger_item.hashid}_tag_#{hcb_tag.hashid}")).to be_present
       end
     end
 
@@ -363,7 +363,7 @@ RSpec.describe Ledger::ItemsController, type: :controller do
 
     it "updates the counts on the item's ledger row when shown in a popover" do
       create_session(create(:user, :make_auditor), verified: true)
-      target = "turbo-stream[action='replace'][target='badges_ledger_item_#{item.id}']"
+      target = "turbo-stream[action='replace'][targets='.badges_ledger_item_#{item.id}']"
 
       get :show, params: { id: item.hashid, frame: true }
       expect(Nokogiri::HTML5(response.body).at_css(target)).to be_present
