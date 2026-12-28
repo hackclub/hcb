@@ -56,7 +56,10 @@ RSpec.describe "Per-row form ids", type: :request do
 
     get event_employees_path(event)
 
-    expect(ids_of("review_message").uniq.size).to eq(2)
+    # Each modal holds the form twice, once per layout
+    expect(page.css("textarea[name='review_message']").size).to eq(4)
+    expect(ids_of("review_message").compact).to be_empty
+    expect(page.css("[id^='employee_payment_']").pluck("id")).to match_array(Employee::Payment.ids.map { |id| "employee_payment_#{id}" })
   end
 
   it "gives each unlinked legal entity's link form its own ids" do
