@@ -77,8 +77,8 @@
     </fieldset>
 
     <div class="flex items-center" hidden="<%= selected_payment_recipient_id.empty? || selected_editing %>">
-      <label>Recipient email</label>
-      <input disabled class="!text-muted bg-transparent" type="text" value="<%= selected_email %>">
+      <label for="<%= form.field_id(:recipient_email, :saved) %>">Recipient email</label>
+      <input disabled id="<%= form.field_id(:recipient_email, :saved) %>" class="!text-muted bg-transparent" type="text" value="<%= selected_email %>">
     </div>
   </div>
   </div>
@@ -115,9 +115,9 @@
         <%= inline_icon "pen", size: 18 %>
       </button>
 
-      <div class="sm:flex items-center"><label>Bank name</label><input disabled class="!text-muted bg-transparent" type="text" value="<%= selected_bank_name %>"></div>
-      <div class="sm:flex items-center"><label>Routing number</label><input disabled class="ph-no-capture !text-muted bg-transparent" type="text" value="<%= selected_routing_number %>"></div>
-      <div class="sm:flex items-center"><label>Account number</label><input disabled class="ph-no-capture !text-muted bg-transparent" type="text" value="<%= selected_masked_account_number %>"></div>
+      <div class="sm:flex items-center"><label for="<%= form.field_id(:bank_name, :saved) %>">Bank name</label><input disabled id="<%= form.field_id(:bank_name, :saved) %>" class="!text-muted bg-transparent" type="text" value="<%= selected_bank_name %>"></div>
+      <div class="sm:flex items-center"><label for="<%= form.field_id(:routing_number, :saved) %>">Routing number</label><input disabled id="<%= form.field_id(:routing_number, :saved) %>" class="ph-no-capture !text-muted bg-transparent" type="text" value="<%= selected_routing_number %>"></div>
+      <div class="sm:flex items-center"><label for="<%= form.field_id(:account_number, :saved) %>">Account number</label><input disabled id="<%= form.field_id(:account_number, :saved) %>" class="ph-no-capture !text-muted bg-transparent" type="text" value="<%= selected_masked_account_number %>"></div>
     </div>
   </div>
 
