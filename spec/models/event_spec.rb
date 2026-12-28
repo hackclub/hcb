@@ -13,6 +13,41 @@ RSpec.describe Event, type: :model do
     expect(event).to be_approved
   end
 
+  describe "#category" do
+    let(:event) { create(:event) }
+
+    def tag!(*names)
+      event.event_tags << names.map { |name| EventTag.create!(name:) }
+    end
+
+    it "is nonprofit without a category tag" do
+      tag!(EventTag::Tags::YSWS)
+
+      expect(event.category).to eq("nonprofit")
+    end
+
+    it "uses the tag that takes precedence" do
+      tag!(EventTag::Tags::CLIMATE)
+      expect(event.category).to eq("climate")
+
+      tag!(EventTag::Tags::HACK_CLUB)
+      expect(event.category).to eq("hack_club")
+
+      tag!(EventTag::Tags::HACKATHON)
+      expect(event.category).to eq("hackathon")
+
+      tag!(EventTag::Tags::ROBOTICS_TEAM)
+      expect(event.category).to eq("robotics_team")
+    end
+
+    it "is hack_club_hq on a Hack Club plan, whatever the tags" do
+      tag!(EventTag::Tags::ROBOTICS_TEAM)
+      event.plan.update!(type: Event::Plan::HackClubAffiliate.name)
+
+      expect(Event.find(event.id).category).to eq("hack_club_hq")
+    end
+  end
+
   describe "#merchants and #merchant_name" do
     let(:event) { create(:event) }
 

@@ -127,11 +127,12 @@ class Event < ApplicationRecord
   scope :not_organized_by_teenagers, -> { includes(:event_tags).where.not(event_tags: { name: [EventTag::Tags::ORGANIZED_BY_TEENAGERS, EventTag::Tags::ORGANIZED_BY_HACK_CLUBBERS] }).or(includes(:event_tags).where(event_tags: { name: nil })) }
   scope :robotics_team, -> { includes(:event_tags).where(event_tags: { name: EventTag::Tags::ROBOTICS_TEAM }) }
 
+  # In order of precedence: #category uses the first one the organization has.
   CATEGORY_TAGS = {
+    "robotics_team" => EventTag::Tags::ROBOTICS_TEAM,
+    "hackathon"     => EventTag::Tags::HACKATHON,
     "hack_club"     => EventTag::Tags::HACK_CLUB,
     "climate"       => EventTag::Tags::CLIMATE,
-    "hackathon"     => EventTag::Tags::HACKATHON,
-    "robotics_team" => EventTag::Tags::ROBOTICS_TEAM,
     "nonprofit"     => nil # default category
   }.freeze
 
@@ -897,6 +898,14 @@ class Event < ApplicationRecord
 
   def hackathon?
     event_tags.where(name: EventTag::Tags::HACKATHON).exists?
+  end
+
+  def category
+    return "hack_club_hq" if plan.is_a?(Event::Plan::HackClubAffiliate)
+
+    # Filtered in Ruby rather than SQL to use preloaded tags and prevent an N+1.
+    tag_names = event_tags.map(&:name)
+    CATEGORY_TAGS.find { |_category, tag| tag_names.include?(tag) }&.first || "nonprofit"
   end
 
   def tag_item_counts
