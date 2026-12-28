@@ -591,17 +591,15 @@ RSpec.describe UsersController do
       expect(user.reload.use_two_factor_authentication).to eq(false)
     end
 
-    it "only offers to let a passkey count as both factors to non-admins" do
-      user = create(:user)
+    it "lets admins allow a passkey to count as both factors" do
+      user = create(:user, :make_admin)
       create_session(user, verified: true)
 
       get(:edit_security, params: { id: user.id })
       expect(response.body).to include("user[use_passkey_as_both_factors]")
 
-      user.update!(access_level: :admin, pretend_is_not_admin: true)
-      get(:edit_security, params: { id: user.id })
-      expect(response).to have_http_status(:ok)
-      expect(response.body).not_to include("user[use_passkey_as_both_factors]")
+      patch(:update, params: { id: user.id, user: { use_passkey_as_both_factors: true } })
+      expect(user.reload.use_passkey_as_both_factors).to eq(true)
     end
 
     it "flags only the passkeys that still need a second method" do

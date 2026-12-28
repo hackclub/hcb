@@ -18,7 +18,7 @@
       <% has_passkey = @user.webauthn_credentials.any? %>
       <% second_factor_available = @user.phone_number_verified? || @user.totp.present? || has_passkey %>
       <% two_factor_disabled = disabled || (!@user.use_two_factor_authentication? && !second_factor_available) %>
-      <% passkey_disabled = disabled || @user.admin_override_pretend? || (!@user.use_passkey_as_both_factors? && !has_passkey) %>
+      <% passkey_disabled = disabled || (!@user.use_passkey_as_both_factors? && !has_passkey) %>
       <div class="card border mb3">
         <%= form_with(model: @user, local: true, data: { turbo_frame: "_top" }) do |form| %>
           <div class="field field--checkbox mt0">
@@ -41,28 +41,26 @@
               <% end %>
             </div>
           </div>
-          <% unless @user.admin_override_pretend? %>
-            <div class="field field--checkbox mt0">
-              <div class="flex flex-col">
-                <span style="font-weight: 700">Skip the second method with a passkey</span>
-                <p class="h5 muted m0">
-                  <% if has_passkey %>
-                    When both switches are on, you can sign in with just a passkey that checks your fingerprint, face, or PIN.
-                  <% else %>
-                    Add a passkey below to use this.
-                  <% end %>
-                </p>
-              </div>
-              <div class="field--checkbox--switch ml-auto" style="flex-shrink:0">
-                <%= form.label :use_passkey_as_both_factors do %>
-                  <%= form.check_box :use_passkey_as_both_factors,
-                    switch: true,
-                    disabled: passkey_disabled %>
-                  <span class="slider"></span>
+          <div class="field field--checkbox mt0">
+            <div class="flex flex-col">
+              <span style="font-weight: 700">Allow a passkey to count as both factors</span>
+              <p class="h5 muted m0">
+                <% if has_passkey %>
+                  Sign in with just a passkey that checks your fingerprint, face, or PIN.
+                <% else %>
+                  Add a passkey below to use this.
                 <% end %>
-              </div>
+              </p>
             </div>
-          <% end %>
+            <div class="field--checkbox--switch ml-auto" style="flex-shrink:0">
+              <%= form.label :use_passkey_as_both_factors do %>
+                <%= form.check_box :use_passkey_as_both_factors,
+                  switch: true,
+                  disabled: passkey_disabled %>
+                <span class="slider"></span>
+              <% end %>
+            </div>
+          </div>
           <div class="flex flex-col gap-y-2 mt2 mb2">
             <div class="flex items-center gap-x-2">
               <%= inline_icon @user.phone_number_verified? ? "checkmark" : "view-close", size: 20, class: @user.phone_number_verified? ? "success" : "muted" %>
