@@ -117,8 +117,8 @@ class Login < ApplicationRecord
 
   def authentication_factors_count
     # Having the key is one factor. Being verified by it is another, but only for
-    # someone who chose that.
-    passkey_is_both_factors = user&.use_passkey_as_both_factors? && user_verified_credential&.trusted_as_both_factors?
+    # someone who chose that and isn't an admin.
+    passkey_is_both_factors = user&.passkey_counts_as_both_factors? && user_verified_credential&.trusted_as_both_factors?
 
     methods_used_count + (passkey_is_both_factors ? 1 : 0)
   end

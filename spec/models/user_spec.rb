@@ -407,6 +407,22 @@ RSpec.describe User, type: :model do
     end
   end
 
+  describe "#use_passkey_as_both_factors" do
+    it "cannot be enabled by admins" do
+      user = create(:user, :make_admin)
+
+      expect(user.update(use_passkey_as_both_factors: true)).to eq(false)
+      expect(user.errors[:use_passkey_as_both_factors]).to contain_exactly("cannot be enabled for admin accounts")
+    end
+
+    it "doesn't stop someone who has it on from becoming an admin or turning it off after" do
+      user = create(:user, use_passkey_as_both_factors: true)
+
+      expect(user.update(access_level: :admin)).to eq(true)
+      expect(user.update(use_passkey_as_both_factors: false)).to eq(true)
+    end
+  end
+
   describe "#use_two_factor_authentication" do
     it "cannot be disabled by admins" do
       user = create(:user, :make_admin, use_two_factor_authentication: true, phone_number: "+18556254225", phone_number_verified: true)

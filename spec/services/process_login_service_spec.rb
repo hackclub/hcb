@@ -135,6 +135,15 @@ RSpec.describe ProcessLoginService do
         expect(use_key(create(:login, user:), user_verified: true)).to be_complete
       end
 
+      [:admin, :superadmin, :auditor].each do |access_level|
+        it "needs another factor for someone who became #{access_level} after turning the setting on" do
+          add_key(trusted: true)
+          user.update!(access_level:, pretend_is_not_admin: true)
+
+          expect(use_key(create(:login, user:), user_verified: true)).not_to be_complete
+        end
+      end
+
       it "needs another factor again once the setting is turned off" do
         add_key(trusted: true)
         user.update!(use_passkey_as_both_factors: false)

@@ -265,6 +265,7 @@ class User < ApplicationRecord
   validate :profile_picture_format
 
   validate(:admins_cannot_disable_2fa, on: :update)
+  validate(:admins_cannot_use_passkey_as_both_factors)
 
   validates :discord_id, uniqueness: { message: "is already linked to another user. Please contact hcb@hackclub.com if this is unexpected." }, allow_nil: true
 
@@ -670,6 +671,11 @@ class User < ApplicationRecord
     admin_override_pretend? && !use_two_factor_authentication
   end
 
+  # Checked at sign-in too, not only when the setting is saved, because someone
+  # can turn it on before they become an admin.
+  def passkey_counts_as_both_factors?
+    use_passkey_as_both_factors? && !admin_override_pretend?
+  end
 
   def managed_active_teenagers_count
     User.active_teenager.joins(organizer_positions: :event).where(events: { id: managed_events }).distinct.count
@@ -906,6 +912,12 @@ class User < ApplicationRecord
     if needs_to_enable_2fa?
       errors.add(:use_two_factor_authentication, "cannot be disabled for admin accounts")
     end
+  end
+
+  def admins_cannot_use_passkey_as_both_factors
+    return unless use_passkey_as_both_factors_changed? && use_passkey_as_both_factors?
+
+    errors.add(:use_passkey_as_both_factors, "cannot be enabled for admin accounts") if admin_override_pretend?
   end
 
   def set_default_seasonal_theme
