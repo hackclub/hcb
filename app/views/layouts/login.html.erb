@@ -17,9 +17,11 @@
       <%= render "logins/footer" %>
     </main>
 
-    <% hackathon = sample_hackathon %>
-    <% custom_background = @referral_program&.background_image_css %>
-    <aside class="login-photo" style="background-image: <%= custom_background || hackathon[:background] %>; background-position: <%= custom_background ? "right" : "center" %>">
+    <% background = @referral_program&.background_image_css %>
+    <% project = login_project unless background %>
+    <% background ||= "url('#{image_path(project[:image])}')" %>
+    <% position = project ? project.fetch(:position, "center") : "right" %>
+    <aside class="login-photo" style="background-image: <%= background %>; background-position: <%= position %>">
       <% if @referral_program&.login_header_text.present? || @referral_program&.login_body_text.present? %>
         <div class="login-photo__message" style="color: <%= @referral_program.login_text_color.presence %>">
           <% if @referral_program.login_header_text.present? %>
@@ -28,8 +30,8 @@
           <%= tag.p @referral_program.login_body_text if @referral_program.login_body_text.present? %>
         </div>
       <% end %>
-      <% unless custom_background %>
-        <%= link_to "#{hackathon[:name]}, #{hackathon[:time]}", hackathon[:url], class: "login-photo__caption", target: "_blank" %>
+      <% if project %>
+        <%= link_to project[:caption], event_ledger_path(project[:slug]), class: "login-photo__caption", target: "_blank", rel: "noopener", aria: { label: "View the public ledger for #{project[:caption]}" } %>
       <% end %>
     </aside>
   </body>

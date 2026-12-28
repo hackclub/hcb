@@ -1,21 +1,19 @@
 # frozen_string_literal: true
 
 module LoginsHelper
-  HACKATHONS = [
-    {
-      name: "Assemble",
-      time: "Summer 2022",
-      slug: "assemble",
-      background: "url('https://cdn.hackclub.com/019c3145-9292-72ce-9c97-6e2fbddcc559/crowd.jpeg')"
-    }
-  ].map do |hackathon|
-    hackathon[:url] = "/#{hackathon[:slug]}"
+  # Keep the subject in view when a wide photo is cropped to the desktop panel.
+  LOGIN_PROJECTS = [
+    { slug: "reboot", caption: "Kernel magazine by Reboot", image: "applications/projects/reboot.webp" },
+    { slug: "green-mountain-robotics", caption: "Green Mountain Robotics", image: "applications/projects/green-mountain-robotics.webp" },
+    { slug: "ai-security-forum", caption: "AI Security Forum", image: "logins/ai-security-forum.webp", position: "93%" },
+    { slug: "the-charlotte-bridge", caption: "The Charlotte Bridge", image: "logins/the-charlotte-bridge.webp", position: "58%" },
+    { slug: "assemble", caption: "Assemble, Summer 2022", image: "logins/assemble.webp" }
+  ].freeze
 
-    hackathon
-  end.freeze
-
-  def sample_hackathon
-    HACKATHONS.sample(1, random: Random.new(Time.now.to_i / 5.minutes)).first
+  def login_project
+    # Keep the same project through verification, retries and method changes.
+    LOGIN_PROJECTS.find { |project| project[:slug] == session[:login_project] } ||
+      LOGIN_PROJECTS.sample.tap { |project| session[:login_project] = project[:slug] }
   end
 
 end

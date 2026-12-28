@@ -9,6 +9,36 @@ RSpec.describe "LoginsController", type: :request do
   let(:program) { Referral::Program.create!(name: "Referral test program", creator:) }
   let(:link)    { program.links.create!(name: "Primary", creator:) }
 
+  describe "login photos" do
+    it "keeps one project through sign-in and clears the selection on success" do
+      user = create(:user)
+      login = create(:login, user:)
+
+      get auth_users_path
+      slug = session[:login_project]
+      expect(slug).to be_present
+      expect(response.body).to include(event_ledger_path(slug))
+
+      travel 6.minutes
+      get choose_login_preference_login_path(login)
+      expect(response.body).to include(event_ledger_path(slug))
+
+      code = create(:login_code, user:)
+      post complete_login_path(login), params: { method: "email", login_code: code.code }
+      expect(login.reload).to be_complete
+      expect(session[:login_project]).to be_nil
+    end
+
+    it "shows a referral program's background without a project caption" do
+      program.update!(background_image_url: "https://example.com/program.jpg")
+      login = create(:login, referral_link: link)
+
+      get choose_login_preference_login_path(login)
+      expect(response.body).to include(program.background_image_url)
+      expect(response.body).not_to include("login-photo__caption")
+    end
+  end
+
   describe "POST /logins" do
     it "binds a prior referral click to the user signing in" do
       get "/referrals/#{link.slug}"
