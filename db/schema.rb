@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_031500) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_27_232000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -140,6 +140,89 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_031500) do
     t.datetime "updated_at", null: false
   end
 
+  create_table "admin_mcp_connections", force: :cascade do |t|
+    t.jsonb "action_policies", default: {}, null: false
+    t.bigint "api_token_id"
+    t.datetime "created_at", null: false
+    t.datetime "disconnected_at"
+    t.string "name", default: "MCP Agent", null: false
+    t.boolean "pretend_is_not_admin", default: false, null: false
+    t.jsonb "record_scopes", default: {}, null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["api_token_id"], name: "index_admin_mcp_connections_on_api_token_id", unique: true
+    t.index ["user_id"], name: "index_admin_mcp_connections_on_user_id"
+  end
+
+  create_table "admin_mcp_requests", force: :cascade do |t|
+    t.text "agent_reason"
+    t.datetime "approved_at"
+    t.bigint "approver_id"
+    t.boolean "auto_executed", default: false, null: false
+    t.datetime "canceled_at"
+    t.bigint "connection_id", null: false
+    t.datetime "created_at", null: false
+    t.text "decision_note"
+    t.datetime "executed_at"
+    t.datetime "expires_at"
+    t.string "idempotency_key"
+    t.datetime "rejected_at"
+    t.string "request_uid", null: false
+    t.bigint "requester_id", null: false
+    t.boolean "requires_approval", default: true, null: false
+    t.string "risk_level", default: "low", null: false
+    t.jsonb "risk_reasons", default: [], null: false
+    t.string "status", default: "pending", null: false
+    t.jsonb "steps", default: [], null: false
+    t.datetime "updated_at", null: false
+    t.index ["approver_id"], name: "index_admin_mcp_requests_on_approver_id"
+    t.index ["connection_id", "idempotency_key"], name: "index_admin_mcp_requests_on_connection_and_idempotency", unique: true, where: "(idempotency_key IS NOT NULL)"
+    t.index ["connection_id"], name: "index_admin_mcp_requests_on_connection_id"
+    t.index ["request_uid"], name: "index_admin_mcp_requests_on_request_uid", unique: true
+    t.index ["requester_id"], name: "index_admin_mcp_requests_on_requester_id"
+    t.index ["status", "created_at"], name: "index_admin_mcp_requests_on_status_and_created_at"
+  end
+
+  create_table "admin_mcp_sensitive_grants", force: :cascade do |t|
+    t.bigint "approver_id", null: false
+    t.bigint "connection_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "expires_at", null: false
+    t.jsonb "fields", default: [], null: false
+    t.bigint "record_id", null: false
+    t.string "record_type", null: false
+    t.bigint "request_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["approver_id"], name: "index_admin_mcp_sensitive_grants_on_approver_id"
+    t.index ["connection_id", "record_type", "record_id"], name: "index_admin_mcp_sensitive_grants_lookup"
+    t.index ["connection_id"], name: "index_admin_mcp_sensitive_grants_on_connection_id"
+    t.index ["request_id"], name: "index_admin_mcp_sensitive_grants_on_request_id"
+  end
+
+  create_table "admin_mcp_tool_logs", force: :cascade do |t|
+    t.jsonb "arguments_summary", default: {}, null: false
+    t.bigint "connection_id"
+    t.datetime "created_at", null: false
+    t.integer "duration_ms"
+    t.string "error_code"
+    t.text "error_message"
+    t.jsonb "gap_report"
+    t.text "intent"
+    t.boolean "is_retry", default: false, null: false
+    t.jsonb "operations", default: [], null: false
+    t.integer "record_count"
+    t.string "session_trace_id"
+    t.string "status", default: "ok", null: false
+    t.string "tool_name", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["connection_id"], name: "index_admin_mcp_tool_logs_on_connection_id"
+    t.index ["session_trace_id"], name: "index_admin_mcp_tool_logs_on_session_trace_id"
+    t.index ["status"], name: "index_admin_mcp_tool_logs_on_status"
+    t.index ["user_id", "created_at"], name: "index_admin_mcp_tool_logs_on_user_id_and_created_at"
+    t.index ["user_id"], name: "index_admin_mcp_tool_logs_on_user_id"
+  end
+
   create_table "ahoy_events", force: :cascade do |t|
     t.string "name"
     t.jsonb "properties"
@@ -221,6 +304,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_031500) do
   end
 
   create_table "api_tokens", force: :cascade do |t|
+    t.bigint "access_grant_id"
     t.bigint "application_id"
     t.datetime "created_at", null: false
     t.integer "expires_in"
@@ -234,6 +318,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_031500) do
     t.text "token_ciphertext"
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
+    t.index ["access_grant_id"], name: "index_api_tokens_on_access_grant_id"
     t.index ["application_id"], name: "index_api_tokens_on_application_id"
     t.index ["ip_address"], name: "index_api_tokens_on_ip_address"
     t.index ["last_used_at"], name: "index_api_tokens_on_last_used_at"
@@ -1940,9 +2025,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_031500) do
     t.datetime "revoked_at"
     t.string "scopes", default: "", null: false
     t.string "token", null: false
+    t.bigint "user_session_id"
     t.index ["application_id"], name: "index_oauth_access_grants_on_application_id"
     t.index ["resource_owner_id"], name: "index_oauth_access_grants_on_resource_owner_id"
     t.index ["token"], name: "index_oauth_access_grants_on_token", unique: true
+    t.index ["user_session_id"], name: "index_oauth_access_grants_on_user_session_id"
   end
 
   create_table "oauth_applications", force: :cascade do |t|
@@ -2615,6 +2702,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_031500) do
     t.index ["user_id"], name: "index_reimbursement_reports_on_user_id"
   end
 
+  create_table "repayment_allocations", force: :cascade do |t|
+    t.integer "amount_cents", null: false
+    t.datetime "created_at", null: false
+    t.bigint "ledger_item_id", null: false
+    t.jsonb "previous_categories", default: {}, null: false
+    t.bigint "repayment_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["ledger_item_id"], name: "index_repayment_allocations_on_ledger_item_id"
+    t.index ["repayment_id", "ledger_item_id"], name: "index_repayment_allocations_on_repayment_id_and_ledger_item_id", unique: true
+    t.index ["repayment_id"], name: "index_repayment_allocations_on_repayment_id"
+    t.check_constraint "amount_cents > 0", name: "repayment_allocations_positive_amount"
+  end
+
   create_table "repayment_splits", force: :cascade do |t|
     t.datetime "canceled_at"
     t.datetime "created_at", null: false
@@ -3241,9 +3341,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_031500) do
   add_foreign_key "admin_ledger_audit_tasks", "hcb_codes"
   add_foreign_key "admin_ledger_audit_tasks", "ledger_items"
   add_foreign_key "admin_ledger_audit_tasks", "users", column: "reviewer_id"
+  add_foreign_key "admin_mcp_connections", "api_tokens"
+  add_foreign_key "admin_mcp_connections", "users"
+  add_foreign_key "admin_mcp_requests", "admin_mcp_connections", column: "connection_id"
+  add_foreign_key "admin_mcp_requests", "users", column: "approver_id"
+  add_foreign_key "admin_mcp_requests", "users", column: "requester_id"
+  add_foreign_key "admin_mcp_sensitive_grants", "admin_mcp_connections", column: "connection_id"
+  add_foreign_key "admin_mcp_sensitive_grants", "admin_mcp_requests", column: "request_id"
+  add_foreign_key "admin_mcp_sensitive_grants", "users", column: "approver_id"
+  add_foreign_key "admin_mcp_tool_logs", "admin_mcp_connections", column: "connection_id"
+  add_foreign_key "admin_mcp_tool_logs", "users"
   add_foreign_key "announcement_blocks", "announcements"
   add_foreign_key "announcements", "events"
   add_foreign_key "announcements", "users", column: "author_id"
+  add_foreign_key "api_tokens", "oauth_access_grants", column: "access_grant_id", on_delete: :nullify
   add_foreign_key "api_tokens", "users"
   add_foreign_key "bank_fees", "events"
   add_foreign_key "canonical_event_mappings", "canonical_transactions"
@@ -3380,6 +3491,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_031500) do
   add_foreign_key "lost_receipt_statements", "receipts"
   add_foreign_key "lost_receipt_statements", "users", column: "submitter_id"
   add_foreign_key "mailbox_addresses", "users"
+  add_foreign_key "oauth_access_grants", "user_sessions", on_delete: :nullify
   add_foreign_key "oauth_device_grants", "oauth_applications", column: "application_id"
   add_foreign_key "organizer_position_deletion_requests", "organizer_positions"
   add_foreign_key "organizer_position_deletion_requests", "users", column: "closed_by_id"

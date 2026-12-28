@@ -1,0 +1,51 @@
+<% key = dom_id(connection) %>
+<%= form_with url: admin_mcp_connection_path(connection), method: :patch do %>
+  <div>
+    <%= label_tag "#{key}_name", "Assistant name" %>
+    <%= text_field_tag "connection[name]", connection.name, id: "#{key}_name", required: true %>
+  </div>
+  <%= hidden_field_tag "connection[pretend_is_not_admin]", "0", id: nil %>
+  <label class="assistant-check">
+    <%= check_box_tag "connection[pretend_is_not_admin]", "1", connection.pretend_is_not_admin?, id: "#{key}_regular" %>
+    <span><strong>Turn off admin access for this assistant</strong><br>Your own access stays the same.</span>
+  </label>
+  <section>
+    <h4>Organization access</h4>
+    <p class="muted">Keep only the organizations this assistant should work with. Leaving the list empty removes the organization limit.</p>
+    <% connection.scoped_ids_for(:event_ids).each do |id| %>
+      <label class="assistant-check">
+        <%= check_box_tag "record_scopes[selected_event_ids][]", id, true, id: "#{key}_org_#{id}" %>
+        <%= @scoped_events_by_id[id]&.name || "Unavailable organization ##{id}" %>
+      </label>
+    <% end %>
+    <%= label_tag "#{key}_search", "Add an organization" %>
+    <%= combobox_tag "record_scopes[selected_event_ids][]", current_user.auditor? ? event_search_admin_index_path : nil,
+          choices: @event_choices && event_combobox_choices(@event_choices), id: "#{key}_search", placeholder: "Search by name…" %>
+    <details class="assistant-extra">
+      <summary><span>More limits for card grants and contracts<%= " (in use)" if connection.scoped_ids_for(:card_grant_ids).any? || connection.scoped_ids_for(:contract_ids).any? %></span><%= admin_mcp_caret %></summary>
+      <p>For each type, a list of IDs takes priority over organization limits. Separate numbers with commas.</p>
+      <% %w[card_grant_ids contract_ids].each do |field| %>
+        <%= label_tag "#{key}_#{field}", field == "card_grant_ids" ? "Card grant IDs" : "Contract IDs" %>
+        <%= text_field_tag "record_scopes[#{field}]", connection.scoped_ids_for(field).join(", "), id: "#{key}_#{field}" %>
+      <% end %>
+    </details>
+  </section>
+  <section>
+    <h4>What can this assistant do?</h4>
+    <p class="muted">Only reversible changes can run automatically. Transfers and private information always need approval unless blocked.</p>
+    <% @actions_by_category.each do |category, actions| %>
+      <details class="assistant-permissions">
+        <summary><span><%= admin_mcp_category_label(category) %></span><%= admin_mcp_caret %></summary>
+        <% actions.each do |action| %>
+          <% modes = [["Ask for approval", "require_approval"], ["Block", "block"]] %>
+          <% modes.unshift(["Allow automatically", "allow"]) if action.internal_and_reversible? %>
+          <div>
+            <%= label_tag "#{key}_#{action.name}", admin_mcp_action_label(action.name) %>
+            <%= select_tag "action_policies[#{action.name}]", options_for_select(modes, connection.effective_policy_for(action.name)), id: "#{key}_#{action.name}" %>
+          </div>
+        <% end %>
+      </details>
+    <% end %>
+  </section>
+  <%= submit_tag "Save changes", class: "btn bg-info" %>
+<% end %>

@@ -24,7 +24,7 @@ class McpOauthController < ActionController::API
       token_endpoint: oauth_token_url,
       revocation_endpoint: oauth_revoke_url,
       registration_endpoint: mcp_oauth_register_url,
-      scopes_supported: [McpController::SCOPE],
+      scopes_supported: [McpController::SCOPE, AdminMcpController::SCOPE],
       response_types_supported: ["code"],
       grant_types_supported: ["authorization_code", "refresh_token"],
       code_challenge_methods_supported: ["S256"],

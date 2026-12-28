@@ -1,0 +1,40 @@
+<% title @request.actionable? ? "Review request" : "Request details" %>
+<div class="assistant-ui">
+  <%= link_to "← All requests", admin_mcp_requests_path %>
+  <div class="assistant-line assistant-intro">
+    <%= admin_mcp_client_icon(@request.connection, size: 40) %>
+    <div class="assistant-identity">
+      <strong><%= admin_mcp_agent_attribution(@request.connection) %></strong> for <%= @request.requester.name %>
+      <div class="muted">
+        Requested <%= time_ago_in_words(@request.created_at) %> ago
+        <% if @request.actionable? && @request.expires_at %>
+          · Expires in <%= distance_of_time_in_words(Time.current, @request.expires_at) %>
+        <% end %>
+      </div>
+    </div>
+    <%= admin_status_badge(admin_mcp_status(@request)) %>
+  </div>
+  <div class="assistant-columns">
+    <section class="card">
+      <header>
+        <h3><%= @request.actionable? ? "What you’re approving" : "Requested actions" %></h3>
+        <span class="muted"><%= pluralize(@request.steps.size, "step") %></span>
+      </header>
+      <% numbers = @request.steps.each_with_index.to_h { |step, index| [step["step_id"], index + 1] } %>
+      <% references = @request.steps.to_h { |step| [step["step_id"], step["action"] == "create_organization" ? step.dig("params", "name") : nil] } %>
+      <ol class="assistant-timeline">
+        <% @request.steps.each_with_index do |step, index| %>
+          <%= render "step", step:, index:, numbers:, references:, drift: @drift_report[step["step_id"]] %>
+        <% end %>
+      </ol>
+    </section>
+    <aside class="assistant-stack">
+      <section class="card">
+        <h3>Assistant’s explanation</h3>
+        <p class="muted">Written by AI. Check the details against HCB before deciding.</p>
+        <blockquote><%= @request.agent_reason.presence || "No explanation provided." %></blockquote>
+      </section>
+      <%= render "decision" %>
+    </aside>
+  </div>
+</div>

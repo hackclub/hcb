@@ -1,0 +1,89 @@
+<% title "Assistant activity" %>
+<%= render "admin_mcp/subnav" %>
+<div class="assistant-ui assistant-stack">
+  <section class="card">
+    <header>
+      <h3>Last 7 days</h3>
+      <%= link_to "Download activity", admin_mcp_logs_path(format: :json), download: "assistant-activity.json" %>
+    </header>
+    <div class="assistant-stats">
+      <% { "Attempts" => @friction[:total_calls], "Blocked" => @friction[:by_status]["blocked"].to_i, "Errors" => @friction[:by_status]["error"].to_i, "Retries" => @friction[:retry_count] }.each do |label, count| %>
+        <div><strong><%= number_with_delimiter(count) %></strong><span class="muted"><%= label %></span></div>
+      <% end %>
+    </div>
+    <% if @friction[:abandoned_attempts].any? || @friction[:stalled_attempts].any? || @friction[:long_call_chains].any? %>
+      <p class="muted">
+        <%= @friction[:abandoned_attempts].size %> reported unfinished ·
+        <%= @friction[:stalled_attempts].size %> quiet for 30 minutes after an error or block ·
+        <%= @friction[:long_call_chains].size %> sessions with six or more steps
+      </p>
+    <% end %>
+    <% if @friction[:reported_gaps].any? %>
+      <details class="assistant-permissions">
+        <summary><span>What assistants couldn’t do (<%= @friction[:reported_gaps].size %>)</span><%= admin_mcp_caret %></summary>
+        <p>Suggestions come from assistants. Reviewing one records your decision without applying changes.</p>
+        <% @friction[:reported_gaps].each do |report| %>
+          <p><strong><%= report[:gap]["what_was_needed"] %></strong> <%= report[:gap]["suggested_improvement"] %></p>
+          <% if report[:gap]["review"] %>
+            <%= admin_status_badge(report[:gap].dig("review", "decision") == "consider" ? "For follow-up" : "Declined") %>
+          <% elsif current_user.admin? %>
+            <div class="assistant-line">
+              <%= button_to "Consider for follow-up", review_admin_mcp_log_path(report[:id]), params: { decision: "consider" }, class: "btn btn-small bg-info" %>
+              <%= button_to "Decline", review_admin_mcp_log_path(report[:id]), params: { decision: "decline" }, class: "btn btn-small bg-muted" %>
+            </div>
+          <% end %>
+        <% end %>
+      </details>
+    <% end %>
+  </section>
+  <section>
+    <header><h3>Recent activity</h3></header>
+    <div class="card assistant-list">
+      <% if @traces.empty? %><p class="muted">No assistant activity yet.</p><% end %>
+      <% @traces.each do |trace| %>
+        <details class="assistant-trace">
+          <summary>
+            <span class="assistant-row">
+              <%= admin_mcp_client_icon(trace[:connection], size: 32) %>
+              <span>
+                <strong><%= trace[:primary_intent] || admin_mcp_tool_label(trace[:logs].first.tool_name) %></strong>
+                <span class="muted block">
+                  <%= trace[:connection]&.name || "Assistant" %> for <%= trace[:user]&.name %>
+                  · <%= pluralize(trace[:logs].size, "step") %> · <%= time_ago_in_words(trace[:started_at]) %> ago
+                </span>
+              </span>
+              <span class="assistant-result">
+                <%= admin_status_badge("Error", "error") if trace[:has_error] %>
+                <%= admin_status_badge("Blocked", "pending") if trace[:blocked] %>
+                <%= admin_status_badge("Retried", "info") if trace[:has_retry] %>
+                <%= inline_icon "down-caret", size: 18 %>
+              </span>
+            </span>
+          </summary>
+          <ol class="assistant-timeline">
+            <% trace[:logs].each_with_index do |log, index| %>
+              <li>
+                <span class="assistant-number" aria-hidden="true"><%= index + 1 %></span>
+                <div>
+                  <strong><%= admin_mcp_tool_label(log.tool_name) %></strong>
+                  <%= admin_status_badge({ "ok" => "Succeeded", "approval_required" => "Approval requested" }.fetch(log.status, log.status)) %>
+                  <%= admin_status_badge("Retry", "info") if log.is_retry? %>
+                  <p><%= log.intent %></p>
+                  <% if log.error_message.present? %><p class="assistant-warning assistant-error"><%= inline_icon "important", size: 20 %><%= log.error_message %></p><% end %>
+                  <% if log.gap_report.present? %><p><%= log.gap_report["what_was_needed"] %></p><% end %>
+                </div>
+              </li>
+            <% end %>
+          </ol>
+          <details class="assistant-extra">
+            <summary><span>Technical details</span><%= admin_mcp_caret %></summary>
+            <p><%= trace[:trace_id] %> · <%= trace[:total_duration_ms] %> ms</p>
+            <% trace[:logs].each do |log| %>
+              <p><%= log.tool_name %> <%= Array(log.operations).join(", ") %> · <%= log.duration_ms %> ms</p>
+            <% end %>
+          </details>
+        </details>
+      <% end %>
+    </div>
+  </section>
+</div>

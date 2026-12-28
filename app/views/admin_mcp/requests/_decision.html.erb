@@ -1,0 +1,65 @@
+<section class="card">
+  <% if @request.actionable? %>
+    <header>
+      <h3>Your decision</h3>
+      <%= admin_mcp_risk_badge(@request.risk_level) %>
+    </header>
+    <% if @any_drifted %><p><strong>Check the updated details before approving.</strong></p><% end %>
+    <% if @request.risk_reasons.any? %>
+      <details class="assistant-extra">
+        <summary><span>Why this needs attention</span><%= admin_mcp_caret %></summary>
+        <% @request.risk_reasons.map { |reason| admin_mcp_risk_reason(reason) }.uniq.each do |reason| %>
+          <p><%= reason %></p>
+        <% end %>
+      </details>
+    <% end %>
+    <% if @stale && @request.steps.one? %>
+      <p>The original details have changed. Reject this request and ask for an updated one.</p>
+    <% elsif @can_approve %>
+      <% if @stale %><p>Changed steps will fail. Independent steps can still run.</p><% end %>
+      <%= form_with url: approve_admin_mcp_request_path(@request), method: :post do %>
+        <% if @request.high_risk? %>
+          <label class="assistant-check">
+            <%= check_box_tag :confirm_high_risk, "1", false, required: true %>
+            <span>I checked the records, amounts and recipients in HCB.</span>
+          </label>
+        <% end %>
+        <details>
+          <summary><span>Add an approval note</span><%= admin_mcp_caret %></summary>
+          <%= text_area_tag :decision_note, nil, id: "approve_note", rows: 2, aria: { label: "Approval note" } %>
+        </details>
+        <%= submit_tag "Approve and run #{pluralize(@request.steps.size, 'step')}", class: "btn bg-info w-full" %>
+      <% end %>
+    <% else %>
+      <p>You don’t have permission to approve every step. Another reviewer can approve this request.</p>
+    <% end %>
+    <% if @can_reject %>
+      <details class="assistant-reject">
+        <summary><span>Reject request</span><%= admin_mcp_caret %></summary>
+        <%= form_with url: reject_admin_mcp_request_path(@request), method: :post do %>
+          <label for="reject_note">Reason to share with the assistant (optional)</label>
+          <%= text_area_tag :decision_note, nil, id: "reject_note", rows: 3 %>
+          <%= submit_tag "Confirm rejection", class: "btn btn--destroy w-full" %>
+        <% end %>
+      </details>
+    <% end %>
+  <% else %>
+    <h3>Outcome</h3>
+    <p>
+      <% if @request.pending? %>
+        No changes were made. A new request is needed to continue.
+      <% elsif @request.auto_executed? %>
+        HCB processed this automatically under the assistant’s permissions.
+      <% elsif @request.approver %>
+        <%= @request.rejected_at ? "Rejected" : "Approved" %> by <%= @request.approver.name %>.
+      <% else %>
+        <%= admin_mcp_status(@request) %>
+      <% end %>
+    </p>
+    <p class="muted"><%= @request.updated_at.to_fs(:long) %></p>
+    <% if @request.decision_note.present? %><blockquote><%= @request.decision_note %></blockquote><% end %>
+    <% if @request.undoable? && @request.requester_id == current_user.id %>
+      <%= button_to "Undo reversible changes", undo_admin_mcp_request_path(@request), method: :post, class: "btn bg-muted" %>
+    <% end %>
+  <% end %>
+</section>

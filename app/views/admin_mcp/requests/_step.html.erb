@@ -1,0 +1,64 @@
+<% snapshot = drift&.dig(:current_snapshot) || step["before_snapshot"] || {} %>
+<li>
+  <span class="assistant-number" aria-hidden="true"><%= index + 1 %></span>
+  <div>
+    <header>
+      <h4><%= admin_mcp_step_title(step, snapshot) %></h4>
+      <% if step["undone_at"] %>
+        <%= admin_status_badge("Undone") %>
+      <% elsif step["status"] != "pending" %>
+        <%= admin_status_badge(step["status"] == "skipped_dependency_failed" ? "Skipped" : step["status"]) %>
+      <% elsif @request.actionable? && step["internal_and_reversible"] %>
+        <span class="muted">Can be undone</span>
+      <% end %>
+    </header>
+    <% if step["depends_on"].present? %>
+      <p class="muted">Only if step <%= numbers[step["depends_on"]] %> succeeds.</p>
+    <% elsif index.positive? && @request.actionable? && step["atomic_group"].blank? %>
+      <p class="muted">Runs even if an earlier step fails.</p>
+    <% end %>
+    <% if step["atomic_group"].present? %>
+      <p>These steps succeed or fail together — <%= @request.steps.select { |s| s["atomic_group"] == step["atomic_group"] }.map { |s| numbers[s["step_id"]] }.to_sentence %>.</p>
+    <% end %>
+    <% if @request.actionable? && drift&.dig(:drifted) %>
+      <% changes = drift[:diffs].except("updated_at") %>
+      <% if drift[:changed_target] %>
+        <p class="assistant-warning"><%= inline_icon "warning", size: 20 %> This step cannot run as requested. Ask the assistant to submit a new request.</p>
+      <% end %>
+      <% if changes.empty? && !drift[:changed_target] %>
+        <p class="muted">Edited since requested. The details below haven’t changed.</p>
+      <% elsif changes.any? %>
+        <div class="assistant-warning assistant-update">
+          <%= inline_icon "info", size: 20 %>
+          <div>
+            <strong>Changed since this request</strong>
+            <% changes.each do |field, change| %>
+              <div>
+                <%= field == "aasm_state" ? "Status" : field.delete_suffix("_cents").humanize %>
+                <del><%= admin_mcp_change_value(field, change[:at_proposal]) %></del> →
+                <strong><%= admin_mcp_change_value(field, change[:now]) %></strong>
+              </div>
+            <% end %>
+          </div>
+        </div>
+      <% end %>
+    <% end %>
+    <% if @request.actionable? && admin_mcp_insufficient_funds?(step, snapshot) %>
+      <p class="assistant-warning"><%= inline_icon "warning", size: 20 %> Available funds are below the transfer amount.</p>
+    <% end %>
+    <dl>
+      <% admin_mcp_step_facts(step, snapshot, references:).each do |label, value, url| %>
+        <dt><%= label %></dt>
+        <dd><%= url.present? ? link_to(value, url, target: "_blank", rel: "noopener") : value %></dd>
+      <% end %>
+    </dl>
+    <% Array(drift&.dig(:indicators) || step["agent_modified_indicators"]).each do |indicator| %>
+      <p>Recent changes by <%= indicator.with_indifferent_access[:agent_name] %> — <%= Array(indicator.with_indifferent_access[:actions]).map { |a| admin_mcp_action_label(a) }.to_sentence %></p>
+    <% end %>
+    <% if step["error"].present? %><p class="assistant-warning assistant-error"><%= inline_icon "important", size: 20 %><%= step["error"] %></p><% end %>
+    <details class="assistant-extra">
+      <summary><span>Technical details</span><%= admin_mcp_caret %></summary>
+      <pre><%= JSON.pretty_generate({ requested: step["params"], current: snapshot, result: step["result"]&.except("revealed_fields") }.compact) %></pre>
+    </details>
+  </div>
+</li>
