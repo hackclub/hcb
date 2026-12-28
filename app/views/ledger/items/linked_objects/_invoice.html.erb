@@ -49,7 +49,7 @@
 <article class="ledger-item">
   <%= render "ledger/items/heading", ledger_item: ledger_item, render_status: false do %>
     <span>
-      <%= sponsor.name %>
+      <span class="ph-mask"><%= sponsor.name %></span>
       <span class="regular muted"> invoiced for </span>
       <span class="regular"><%= render_money invoice.item_amount %></span>
     </span>
@@ -106,7 +106,7 @@
       <p>
         <strong>Contact</strong>
         <span>
-          <%= link_to sponsor.name, sponsor_path(sponsor), data: { turbo_frame: "_top" } %>
+          <%= link_to sponsor.name, sponsor_path(sponsor), class: "ph-mask", data: { turbo_frame: "_top" } %>
           <% if allowed_to?(:edit?, sponsor) %>
             <span class="muted">·</span>
             <%= link_to "Edit", edit_sponsor_path(sponsor), class: "muted", data: { turbo_frame: "_top" } %>
@@ -117,7 +117,7 @@
     <p>
       <strong>Billed to</strong>
       <% if allowed_to?(:view_sponsor_details?, invoice) %>
-        <span><%= mail_to sponsor.contact_email.downcase %></span>
+        <span class="ph-no-capture"><%= mail_to sponsor.contact_email.downcase %></span>
       <% else %>
         <span><strong><%= restricted_detail_label %></strong></span>
       <% end %>
@@ -138,7 +138,7 @@
     <p>
       <strong>Address</strong>
       <% if allowed_to?(:view_sponsor_details?, invoice) %>
-        <span>
+        <span class="ph-no-capture">
         <%= sponsor.address_line1 %><br>
         <% if sponsor.address_line2.present? %>
           <%= sponsor.address_line2 %><br>
@@ -152,7 +152,7 @@
     </p>
     <p>
       <strong>Memo</strong>
-      <span><%= invoice.memo %></span>
+      <span class="ph-mask"><%= invoice.memo %></span>
     </p>
     <%= render "ledger/items/repayments", ledger_item: %>
     <%= render "ledger/items/tags_detail", item: ledger_item %>
@@ -168,7 +168,7 @@
     </thead>
     <tbody>
       <tr>
-        <td style="white-space: normal"><%= invoice.item_description %></td>
+        <td style="white-space: normal" class="ph-mask"><%= invoice.item_description %></td>
         <td class="<%= width_css_class %>"><%= render_money invoice.item_amount %></td>
       </tr>
       <tr class="border-none">
@@ -216,7 +216,7 @@
 <% if invoice.paid_v2? or invoice.deposited? %>
   <article class="card pb0 mt3 mb2">
     <h2 class="h2 mt0 border-none">
-      <%= sponsor.name %>
+      <span class="ph-mask"><%= sponsor.name %></span>
       <span class="regular muted"> paid </span>
       <% unless invoice.manually_marked_as_paid? %>
         <span class="regular"><%= render_money invoice.amount_paid %></span>
@@ -260,10 +260,10 @@
       <section class="mt2 mb1">
         <div>
           <p>
-            This invoice was manually marked as paid by <%= invoice.manually_marked_as_paid_user.name %>.
+            This invoice was manually marked as paid by <span class="ph-mask"><%= invoice.manually_marked_as_paid_user.name %></span>.
           </p>
           <p>
-            Reason given: "<%= invoice.manually_marked_as_paid_reason %>"
+            Reason given: "<span class="ph-mask"><%= invoice.manually_marked_as_paid_reason %></span>"
           </p>
           <% if invoice.manually_marked_as_paid_attachment.attached? %>
             <p><%= link_to "Download provided attachment", invoice.manually_marked_as_paid_attachment if allowed_to?(:view_sponsor_details?, invoice) %></p>
@@ -278,7 +278,7 @@
         <p>
           <strong>Recipient email</strong>
           <% if allowed_to?(:view_sponsor_details?, invoice) %>
-            <%= mail_to sponsor.contact_email, sponsor.contact_email.downcase %>
+            <%= mail_to sponsor.contact_email, sponsor.contact_email.downcase, class: "ph-no-capture" %>
           <% else %>
             <strong><%= restricted_detail_label %></strong>
           <% end %>

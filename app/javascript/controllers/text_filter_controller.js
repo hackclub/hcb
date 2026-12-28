@@ -3,8 +3,8 @@
 import { Controller } from '@hotwired/stimulus'
 
 // Connect to an <input type="text"> or <input type="search"> element, making
-// sure that its [aria-controls] attribute references an element with
-// [role="listbox"], and to declare a [data-filter-attribute-value] attribute to
+// sure that its [aria-controls] attribute is the id (not a selector) of an
+// element with [role="listbox"], and to declare a [data-filter-attribute-value] attribute to
 // instruct the controller on how to filter the descendants of the referenced
 // [role="listbox"] element.
 //
@@ -60,9 +60,9 @@ export default class extends Controller {
   }
 
   get listboxElement() {
-    const listbox = this.comboboxElement.getAttribute('aria-controls')
+    const id = this.comboboxElement.getAttribute('aria-controls')
 
-    return document.querySelector(listbox)
+    return id ? document.getElementById(id) : null
   }
 
   get optionElements() {

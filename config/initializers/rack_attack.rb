@@ -106,16 +106,23 @@ class Rack::Attack
     csp_report.call(req) && req.content_length.to_i > Rails.configuration.constants[:csp_violation_report_max_bytes]
   end
 
+  posthog_proxy = ->(req) { PosthogService.proxy_path?(req.path) }
+
+  blocklist("oversized posthog proxy payloads") do |req|
+    posthog_proxy.call(req) && req.content_length.to_i > Rails.configuration.constants[:posthog_proxy_max_bytes]
+  end
+
   # Throttle all requests by IP (60rpm)
   #
   # Key: "rack::attack:#{Time.now.to_i/:period}:req/ip:#{req.ip}"
   throttle("req/ip", limit: 1000, period: 5.minutes) do |req|
-    # Browsers, not users, decide CSP report volume; throttled separately below.
+    # Browsers, not users, decide CSP report and PostHog replay volume; throttled separately below.
     req.ip unless req.path.start_with?("/assets") ||
                   req.path.start_with?("/admin") ||
                   req.path.start_with?("/stats") ||
                   csp_report.call(req) ||
-                  mcp_with_token.call(req)
+                  mcp_with_token.call(req) ||
+                  posthog_proxy.call(req)
   end
 
   # Key: "rack::attack:#{Time.now.to_i/:period}:csp-reports/ip:#{req.ip}"
@@ -129,6 +136,14 @@ class Rack::Attack
   # would suppress the reports this rollout depends on.
   throttle("csp-reports/global", limit: 3_000, period: 1.minute) do |req|
     "global" if csp_report.call(req)
+  end
+
+  throttle("posthog-proxy/ip", limit: 300, period: 1.minute) do |req|
+    req.ip if posthog_proxy.call(req)
+  end
+
+  throttle("posthog-proxy/global", limit: 15_000, period: 1.minute) do |req|
+    "global" if posthog_proxy.call(req)
   end
 
   ### Prevent Brute-Force Login Attacks ###

@@ -1,6 +1,6 @@
 <h1>Link a bank account</h1>
 
-<%= form_for :auth, url: "/bank_accounts", html: { id: "authForm", class: "fs-exclude" } do |f| %>
+<%= form_for :auth, url: "/bank_accounts", html: { id: "authForm", class: "ph-no-capture" } do |f| %>
   <%= f.hidden_field :public_token %>
   <%= f.hidden_field :account_id %>
   <%= f.hidden_field :account_name %>

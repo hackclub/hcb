@@ -7,7 +7,7 @@
     <% if content_for?(:nav) %>
       <a class="skip-to-main" href="#main-content" data-turbo="false">Skip to content</a>
     <% end %>
-    <div id="tooltip-container"></div>
+    <div id="tooltip-container" class="ph-mask"></div>
     <%= react_component "tour/TourOverlay",
                         tour: @tour&.name,
                         id: @tour&.id,

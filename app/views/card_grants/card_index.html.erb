@@ -39,7 +39,7 @@
               <td>
                 <%= user_mention card_grant.user %>
               </td>
-              <td>
+              <td class="ph-mask">
                 <%= link_to card_grant.purpose.presence || card_grant.disbursement.local_hcb_code.memo, spending_card_grant_path(card_grant), data: { turbo_frame: "_top" } %>
               </td>
               <td>

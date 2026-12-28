@@ -171,6 +171,8 @@ group :development, :test do
 
   gem "rspec-rails", "~> 7.1.1"
 
+  gem "ferrum"
+
   # Lets you set a breakpoint with a REPL using binding.pry
   gem "pry-byebug", require: ENV["EXCLUDE_PRY"] != "true"
   gem "pry-rails", require: ENV["EXCLUDE_PRY"] != "true"
