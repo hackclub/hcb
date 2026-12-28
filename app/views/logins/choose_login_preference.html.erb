@@ -1,63 +1,38 @@
-<% title "Choose login method" %>
-<% content_for(:page_class) %>
-
-<div class="login-step <%= "login-step--enter" unless flash[:error].present? %> flex flex-col flex-1 justify-center <%= @login.for_application? ? "card apply-login mx-auto" : "max-w-md" %> w-full">
-  <%= render "logins/header" do %>
-    How would you like to sign in?
-  <% end %>
-
-  <%= render "logins/badge", user: @login.user %>
-  <%= render partial: "users/login_code_auth_notice" %>
-
-  <%= form_with url: set_login_preference_login_path(@login), method: :post, data: @login.webauthn_available? ? { "controller" => "webauthn-auth", "webauthn-auth-target" => "authForm", "action" => "webauthn-auth#submit", webauthn_auth_login_id_value: @login.hashid } : {} do |form| %>
-    <div data-webauthn-auth-target="error" class="mb2 display-none">
-      <div class="absolute top-7 left-1/2 transform -translate-x-1/2 z-10">
-        <p class="flash error mb1 mx-auto">Passkey or security key authentication failed.</p>
-      </div>
-    </div>
-
-    <div class="field field--options max-w-full w-full mt-1 <%= "trio" if @login.available_factors.excluding(:backup_code).length == 3 %>">
-      <% if @login.webauthn_available? %>
-        <button type="submit" name="login_preference" value="webauthn" data-webauthn-auth-target="continueButton">
-          <%= inline_icon "fingerprint", size: 28, style: "padding: 3px" %>
-          <strong>Passkey or security key</strong>
-        </button>
-      <% end %>
-
-      <% if @login.totp_available? %>
-        <button type="submit" name="login_preference" value="totp">
-          <%= inline_icon "clock", size: 28 %>
-          <strong>TOTP</strong>
-        </button>
-      <% end %>
-
-      <% if @login.email_available? %>
-        <button type="submit" name="login_preference" value="email">
-          <%= inline_icon "email", size: 28 %>
-          <strong>Email code</strong>
-        </button>
-      <% end %>
-
-      <% if @login.sms_available? %>
-        <button type="submit" name="login_preference" value="sms">
-          <%= inline_icon "message", size: 28 %>
-          <strong>SMS code</strong>
-        </button>
-      <% end %>
-    </div>
-
-    <%= form.hidden_field :email, value: @email, data: { "webauthn-auth-target" => "loginEmailInput" } %>
-
-    <div class="flex flex-row justify-between items-center my-4">
-      <%= link_to "Cancel", logout_users_path, data: { turbo_method: :delete }, class: "no-underline block" %>
-    </div>
-
-    <% if @login.backup_code_available? %>
-      <%= link_to "Don't have access to any of these? Use a Backup Code", backup_code_login_path(@login) %>
+<%= render "logins/step", heading: "Sign-in options" do %>
+  <%= form_with url: set_login_preference_login_path(@login), method: :post, class: "login-methods", data: @login.webauthn_available? ? { controller: "webauthn-auth", webauthn_auth_target: "authForm", action: "webauthn-auth#submit", webauthn_auth_login_id_value: @login.hashid } : {} do |form| %>
+    <%= form.hidden_field :email, value: @email, data: { webauthn_auth_target: "loginEmailInput" } %>
+    <% if @login.webauthn_available? %>
+      <button class="login-button" type="submit" name="login_preference" value="webauthn" data-webauthn-auth-target="continueButton">
+        <%= inline_icon "fingerprint", size: 20 %>
+        <span>Passkey or security key</span>
+      </button>
     <% end %>
+
+    <% if @login.totp_available? %>
+      <button class="login-button" type="submit" name="login_preference" value="totp">
+        <%= inline_icon "clock", size: 24 %>
+        <span>Authenticator app</span>
+      </button>
+    <% end %>
+
+    <% if @login.email_available? %>
+      <button class="login-button" type="submit" name="login_preference" value="email">
+        <%= inline_icon "email", size: 24 %>
+        <span>Email code</span>
+      </button>
+    <% end %>
+
+    <% if @login.sms_available? %>
+      <button class="login-button" type="submit" name="login_preference" value="sms">
+        <%= inline_icon "message", size: 24 %>
+        <span>Text message</span>
+      </button>
+    <% end %>
+    <p data-webauthn-auth-target="error" class="login-error display-none" role="alert">Passkey or security key authentication failed.</p>
   <% end %>
 
-  <%= render partial: "logins/environment_banner" %>
-</div>
-
-<%= render partial: "logins/footer" %>
+  <% if @login.backup_code_available? %>
+    <%= link_to "Use a backup code", backup_code_login_path(@login), class: "login-links" %>
+  <% end %>
+  <%= link_to "Cancel", logout_users_path, data: { turbo_method: :delete }, class: "login-links" %>
+<% end %>

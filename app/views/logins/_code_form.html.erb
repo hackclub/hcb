@@ -1,0 +1,38 @@
+<%# locals: (method:, field:, resend_path: nil) %>
+<% numeric = method != :backup_code %>
+<% label = numeric ? "6-digit code" : "Backup code" %>
+<% error = flash[:error] if flash[:error].is_a?(String) && !@login.for_application? %>
+<%= form_tag complete_login_path(@login), id: "login", data: { controller: numeric ? "fingerprint login-code" : "fingerprint", action: "submit->fingerprint#submit" } do %>
+  <%= text_field_tag field, "",
+                     placeholder: label,
+                     aria: { label:, describedby: "code-error", invalid: error.present? },
+                     autocomplete: numeric ? "one-time-code" : "off",
+                     required: true,
+                     autofocus: true,
+                     inputmode: numeric ? "numeric" : "text",
+                     data: {
+                       "op-ignore": resend_path.present? || nil,
+                       "login-code-target": numeric ? "input" : nil,
+                       action: numeric ? "input->login-code#input" : nil
+                     } %>
+  <%= invisible_captcha :remember_me %>
+  <%= hidden_field_tag :method, method %>
+  <%= render "logins/fingerprint_info" %>
+
+  <p class="login-code-error" id="code-error" role="alert"><%= error %></p>
+  <button type="submit" class="login-button login-button--primary" data-login-code-target="submit" data-1p-ignore>
+    <span>Continue</span>
+  </button>
+<% end %>
+
+<% if resend_path %>
+  <%= render "logins/resend_code", path: resend_path %>
+<% end %>
+
+<div class="login-links">
+  <% if @login.available_factors.excluding(method).any? %>
+    <%= link_to "Sign in another way", choose_login_preference_login_path(@login) %>
+  <% else %>
+    <%= link_to "Use a different email", auth_users_path(return_to: @login.return_to, purpose: @login.purpose, referral: @login.referral_link&.slug) %>
+  <% end %>
+</div>

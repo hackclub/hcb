@@ -10,7 +10,7 @@ RSpec.describe "Choosing how to sign in", type: :system do
     fill_in "email", with: user.email
     click_button "Continue"
     click_link "Sign in another way"
-    expect(page).to have_text("How would you like to sign in?")
+    expect(page).to have_text("Sign-in options")
   end
 
   def add_passkey
@@ -21,7 +21,7 @@ RSpec.describe "Choosing how to sign in", type: :system do
     choose_method
     expect(page).to have_no_button("Continue")
 
-    click_button "TOTP"
+    click_button "Authenticator app"
     expect(page).to have_field("code")
 
     click_link "Sign in another way"

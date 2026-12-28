@@ -26,10 +26,25 @@ RSpec.describe "Signing in with a code", type: :system do
     expect(Login::Attempt.count).to eq(1)
   end
 
+  it "keeps a long address on screen and lets you change it on a phone" do
+    original_size = page.current_window.size
+    page.current_window.resize_to(320, 568)
+    user.update!(email: "#{"a" * 50}@example.com")
+    start_login
+
+    expect(page).to have_text(user.email)
+    expect(evaluate_script("document.documentElement.scrollWidth <= window.innerWidth")).to be(true)
+    click_link "Use a different email"
+    expect(page).to have_field("Email address", with: "")
+  ensure
+    page.current_window.resize_to(*original_size) if original_size
+  end
+
   it "lets you correct a wrong code" do
     start_login
     fill_in "login_code", with: (@code == "111-111" ? "222222" : "111111")
-    expect(page).to have_text("Invalid login code")
+    expect(page).to have_css("[role=alert]", text: "Invalid login code")
+    expect(page).to have_css("#login_code[aria-invalid=true]")
 
     fill_in "login_code", with: @code
     expect(page).to have_no_field("login_code")

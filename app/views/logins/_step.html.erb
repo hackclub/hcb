@@ -1,0 +1,14 @@
+<%# locals: (heading:, code_entry: false) %>
+<% title heading %>
+<div class="login-step <%= "login-step--enter" if @login&.persisted? && flash[:error].blank? %> <%= "card apply-login mx-auto" if @login&.for_application? %>">
+  <h1><%= heading %></h1>
+  <% if @login&.persisted? %>
+    <%= render "logins/badge", user: @login.user %>
+    <%= render "users/login_code_auth_notice" %>
+  <% end %>
+  <%= render "application/flash" unless @hide_flash || @login&.for_application? || (code_entry && flash[:error].is_a?(String)) %>
+  <%= yield %>
+  <% if @login&.for_application? %>
+    <%= render "logins/environment_banner" %>
+  <% end %>
+</div>

@@ -200,22 +200,20 @@ RSpec.describe "LoginsController", type: :request do
   end
 
   describe "GET /logins/:id" do
-    # Backup codes are a link under the boxes, so they don't take up a column
-    it "gives each sign-in method a column, without counting backup codes" do
+    it "offers available sign-in methods and a separate backup code link" do
       user = create(:user)
       user.create_totp!
       user.backup_codes.create!(code: "backup-code").mark_active!
       login = create(:login, user:)
-      options = -> { Nokogiri::HTML(response.body).at_css(".field--options") }
+      options = -> { Nokogiri::HTML(response.body).css("button[name=login_preference]").map { |button| button["value"] } }
 
       get "/logins/#{login.hashid}"
-      expect(options.call.css("button").length).to eq(2)
-      expect(options.call[:class].split).not_to include("trio")
+      expect(options.call).to contain_exactly("email", "totp")
+      expect(response.body).to include(backup_code_login_path(login))
 
       user.webauthn_credentials.create!(webauthn_id: "AQID", name: "Key", public_key: "x", sign_count: 0, authenticator_type: :platform)
       get "/logins/#{login.hashid}"
-      expect(options.call.css("button").length).to eq(3)
-      expect(options.call[:class].split).to include("trio")
+      expect(options.call).to contain_exactly("email", "totp", "webauthn")
     end
   end
 end

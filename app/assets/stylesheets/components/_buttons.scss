@@ -269,8 +269,7 @@ input[type='submit'],
 }
 
 .btn.bg-info,
-input[type='submit'],
-.btn-submit {
+input[type='submit'] {
   background-color: lighten(map-get($palette, info), 15%);
   color: darken(map-get($palette, info), 25%) !important;
 
