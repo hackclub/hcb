@@ -116,8 +116,11 @@ class Login < ApplicationRecord
   end
 
   def authentication_factors_count
-    # Having the key is one factor, and being verified by it is another
-    methods_used_count + (user_verified_credential&.trusted_as_both_factors? ? 1 : 0)
+    # Having the key is one factor. Being verified by it is another, but only for
+    # someone who chose that.
+    passkey_is_both_factors = user&.use_passkey_as_both_factors? && user_verified_credential&.trusted_as_both_factors?
+
+    methods_used_count + (passkey_is_both_factors ? 1 : 0)
   end
 
   def ensure_browser_token
@@ -174,7 +177,8 @@ class Login < ApplicationRecord
   end
 
   # Using a key alongside a different method shows that the person it verifies
-  # is the account's owner, so from the next login it's enough by itself.
+  # is the account's owner, so from the next login it can be enough by itself.
+  # Recorded even if the user hasn't turned that on, so it works once they do.
   def trust_user_verified_credential
     return unless authenticated_with_webauthn && methods_used_count >= 2
 

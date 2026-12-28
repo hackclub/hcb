@@ -98,8 +98,10 @@ RSpec.describe ProcessLoginService do
     describe "with 2fa on" do
       let(:user) { create(:user) }
 
-      def add_key(trusted: false)
-        create_webauthn_credential(user:, trusted:).tap { user.update!(use_two_factor_authentication: true) }
+      def add_key(trusted: false, both_factors: true)
+        create_webauthn_credential(user:, trusted:).tap do
+          user.update!(use_two_factor_authentication: true, use_passkey_as_both_factors: both_factors)
+        end
       end
 
       def use_key(login, user_verified:)
@@ -117,6 +119,27 @@ RSpec.describe ProcessLoginService do
         expect(login).to be_complete
         expect(login.authentication_factors).to eq({ "webauthn" => true })
         expect(user.preferred_login_methods).to eq([:webauthn])
+      end
+
+      it "needs another factor by default, but still records that the key is trusted" do
+        key = create_webauthn_credential(user:)
+        user.update!(use_two_factor_authentication: true)
+        login = use_key(create(:login, user:), user_verified: true)
+        expect(login).not_to be_complete
+
+        login.update!(authenticated_with_email: true)
+        expect(key.reload).to be_trusted_as_both_factors
+        expect(use_key(create(:login, user:), user_verified: true)).not_to be_complete
+
+        user.update!(use_passkey_as_both_factors: true)
+        expect(use_key(create(:login, user:), user_verified: true)).to be_complete
+      end
+
+      it "needs another factor again once the setting is turned off" do
+        add_key(trusted: true)
+        user.update!(use_passkey_as_both_factors: false)
+
+        expect(use_key(create(:login, user:), user_verified: true)).not_to be_complete
       end
 
       it "needs another factor when a trusted key didn't verify the user" do

@@ -670,10 +670,10 @@ RSpec.describe LoginsController do
   end
 
   describe "#passkey" do
-    def passkey_user(two_factor: false, trusted: false)
+    def passkey_user(two_factor: false, trusted: false, both_factors: true)
       user = create(:user, phone_number: "+18556254225")
       create_webauthn_credential(user:, trusted:)
-      user.update!(use_two_factor_authentication: true) if two_factor
+      user.update!(use_two_factor_authentication: true, use_passkey_as_both_factors: both_factors) if two_factor
       user
     end
 
@@ -750,13 +750,14 @@ RSpec.describe LoginsController do
     end
 
     [
-      # trusted, user_verified
-      [false, true],
-      [false, false],
-      [true, false],
-    ].each do |trusted, user_verified|
-      it "asks a 2fa user for another factor when #{trusted ? "a trusted" : "an untrusted"} passkey #{user_verified ? "verified" : "didn't verify"} them" do
-        user = passkey_user(two_factor: true, trusted:)
+      # both_factors, trusted, user_verified
+      [false, true, true],
+      [true, false, true],
+      [true, false, false],
+      [true, true, false],
+    ].each do |both_factors, trusted, user_verified|
+      it "asks a 2fa user for another factor when #{trusted ? "a trusted" : "an untrusted"} passkey #{user_verified ? "verified" : "didn't verify"} them and the setting is #{both_factors ? "on" : "off"}" do
+        user = passkey_user(two_factor: true, trusted:, both_factors:)
         challenge = request_passkey_challenge
         credential = get_passkey_credential(user:, challenge:, user_verified:)
 

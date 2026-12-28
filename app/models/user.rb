@@ -31,6 +31,7 @@
 #  slug                               :string
 #  subscribed_to_loops_at             :datetime
 #  teenager                           :boolean
+#  use_passkey_as_both_factors        :boolean          default(FALSE), not null
 #  use_two_factor_authentication      :boolean          default(FALSE)
 #  verified                           :boolean          default(FALSE), not null
 #  created_at                         :datetime         not null
@@ -289,6 +290,11 @@ class User < ApplicationRecord
   after_save do
     if use_two_factor_authentication_previously_changed?
       change = use_two_factor_authentication? ? "Two-factor authentication was enabled" : "Two-factor authentication was disabled"
+      User::SecurityMailer.security_configuration_changed(user: self, change:).deliver_later
+    end
+
+    if use_passkey_as_both_factors_previously_changed?
+      change = "Signing in with only a passkey when two-factor authentication is on was #{use_passkey_as_both_factors? ? "enabled" : "disabled"}"
       User::SecurityMailer.security_configuration_changed(user: self, change:).deliver_later
     end
 

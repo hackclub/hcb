@@ -439,7 +439,7 @@ class UsersController < ApplicationController
 
     payout_method_type = params.dig(:user, :payout_method_type)
 
-    if @user.use_two_factor_authentication_changed?
+    if @user.use_two_factor_authentication_changed? || @user.use_passkey_as_both_factors_changed?
       return unless enforce_sudo_mode # rubocop:disable Style/SoleNestedConditional
     end
 
@@ -629,6 +629,7 @@ class UsersController < ApplicationController
       :sessions_reported,
       :session_validity_preference,
       :use_two_factor_authentication,
+      :use_passkey_as_both_factors,
       # notifications
       :comment_notifications,
       :charge_notifications,

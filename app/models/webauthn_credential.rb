@@ -35,7 +35,8 @@ class WebauthnCredential < ApplicationRecord
   validates :public_key, presence: true
   validates :sign_count, presence: true
 
-  # Whether this key can satisfy 2FA by itself when it verifies its user. Never
+  # Whether this key can satisfy 2FA by itself when it verifies its user, if the
+  # user has turned on `use_passkey_as_both_factors`. Never
   # true of a key that was only just added: adding one takes no more than a
   # signed-in session, which mustn't be enough to get past 2FA from then on.
   # See Login#trust_user_verified_credential for how a key earns this.

@@ -63,8 +63,8 @@ class ProcessLoginService
 
     ActiveRecord::Base.transaction do
       stored_credential.update!(sign_count: webauthn_credential.sign_count)
-      # Some password managers report this just for being unlocked. We accept
-      # that: unlocking one is itself a check on who's using it.
+      # Some password managers report this just for being unlocked, so it only
+      # counts for users who turned on `use_passkey_as_both_factors`.
       login.user_verified_credential_id = stored_credential.id if webauthn_credential.response.authenticator_data.user_verified?
       login.update!(authenticated_with_webauthn: true)
     end

@@ -15,8 +15,10 @@
     </p>
 
     <%= turbo_frame_tag :sms_auth_card do %>
-      <% second_factor_available = @user.phone_number_verified? || @user.totp.present? || @user.webauthn_credentials.any? %>
+      <% has_passkey = @user.webauthn_credentials.any? %>
+      <% second_factor_available = @user.phone_number_verified? || @user.totp.present? || has_passkey %>
       <% two_factor_disabled = disabled || (!@user.use_two_factor_authentication? && !second_factor_available) %>
+      <% passkey_disabled = disabled || (!@user.use_passkey_as_both_factors? && !has_passkey) %>
       <div class="card border mb3">
         <%= form_with(model: @user, local: true, data: { turbo_frame: "_top" }) do |form| %>
           <div class="field field--checkbox mt0">
@@ -35,6 +37,26 @@
                 <%= form.check_box :use_two_factor_authentication,
                   switch: true,
                   disabled: two_factor_disabled %>
+                <span class="slider"></span>
+              <% end %>
+            </div>
+          </div>
+          <div class="field field--checkbox mt0">
+            <div class="flex flex-col">
+              <span style="font-weight: 700">Skip the second method with a passkey</span>
+              <p class="h5 muted m0">
+                <% if has_passkey %>
+                  First, sign in once with the passkey and another method. The passkey must verify your fingerprint, face, or PIN.
+                <% else %>
+                  Add a passkey first to use this option.
+                <% end %>
+              </p>
+            </div>
+            <div class="field--checkbox--switch ml-auto" style="flex-shrink:0">
+              <%= form.label :use_passkey_as_both_factors do %>
+                <%= form.check_box :use_passkey_as_both_factors,
+                  switch: true,
+                  disabled: passkey_disabled %>
                 <span class="slider"></span>
               <% end %>
             </div>
@@ -86,7 +108,7 @@
               </span>
             </div>
           </div>
-          <%= form.submit "Update preferences", disabled: two_factor_disabled %>
+          <%= form.submit "Update preferences", disabled: two_factor_disabled && passkey_disabled %>
         <% end %>
       </div>
     <% end %>

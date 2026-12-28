@@ -840,6 +840,14 @@ RSpec.describe User, type: :model do
         }.to have_enqueued_mail(User::SecurityMailer, :security_configuration_changed)
       end
 
+      it "sends an email when a passkey is allowed to count as both factors" do
+        user = create(:user)
+
+        expect {
+          user.update!(use_passkey_as_both_factors: true)
+        }.to have_enqueued_mail(User::SecurityMailer, :security_configuration_changed)
+      end
+
       it "does not send an email when use_two_factor_authentication is not changed" do
         user = create(:user, phone_number: "+18556254225")
         user.update!(phone_number_verified: true)

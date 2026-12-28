@@ -590,6 +590,19 @@ RSpec.describe UsersController do
       expect(user.reload.use_two_factor_authentication).to eq(false)
     end
 
+    it "requires sudo mode in order to let a passkey count as both factors" do
+      user = create(:user)
+      Flipper.enable(:sudo_mode_2015_07_21, user)
+      create_session(user, verified: true)
+
+      travel_to(3.hours.from_now)
+
+      patch(:update, params: { id: user.id, user: { use_passkey_as_both_factors: true } })
+
+      expect(response).to have_http_status(:unauthorized)
+      expect(user.reload.use_passkey_as_both_factors).to eq(false)
+    end
+
     it "does not require sudo mode unless the feature flag is enabled" do
       user = create(:user, phone_number: "+18556254225")
       user.update!(phone_number_verified: true)
