@@ -484,7 +484,7 @@ class ReceiptsController < ApplicationController
 
     # Update the receipt count on the item's ledger row, if it's on the page
     if ledger_item.present?
-      streams.append(turbo_stream.replace([ledger_item, :badges], partial: "ledger/items/badges", locals: { item: ledger_item }))
+      streams.append(turbo_stream.replace_all(".#{helpers.dom_id(ledger_item, :badges)}", partial: "ledger/items/badges", locals: { item: ledger_item }))
     end
 
     unless params[:upload_method].to_s.delete_suffix("_drag_and_drop") == "transaction_page"

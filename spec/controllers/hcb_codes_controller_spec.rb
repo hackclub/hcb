@@ -116,7 +116,7 @@ RSpec.describe HcbCodesController, type: :controller do
     # behind it picks up the new comment count.
     it "updates the counts on the item's ledger row when shown in a popover" do
       item_hcb_code = create(:canonical_pending_transaction, event:, amount_cents: -1000).local_hcb_code
-      target = "turbo-stream[action='replace'][target='badges_ledger_item_#{item_hcb_code.ledger_item.id}']"
+      target = "turbo-stream[action='replace'][targets='.badges_ledger_item_#{item_hcb_code.ledger_item.id}']"
 
       get :show, params: { id: item_hcb_code.hashid, frame: true }
       expect(Nokogiri::HTML5(response.body).at_css(target)).to be_present

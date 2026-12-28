@@ -346,7 +346,7 @@ RSpec.describe EventsController do
 
         get(:ledger, params: { event_id: event.slug })
 
-        badges = Nokogiri::HTML5(response.body).at_css("tr.transaction ##{ActionView::RecordIdentifier.dom_id(hcb_code.ledger_item, :badges)}")
+        badges = Nokogiri::HTML5(response.body).at_css("tr.transaction .#{ActionView::RecordIdentifier.dom_id(hcb_code.ledger_item, :badges)}")
         expect(badges).to be_present
         expect(badges.at_css(".list-badge[aria-label='1 comment']")).to be_present
       end

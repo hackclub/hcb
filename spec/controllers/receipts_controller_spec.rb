@@ -99,7 +99,7 @@ RSpec.describe ReceiptsController do
              file: [fixture_file_upload("receipt.png", "image/png")]
            }, format: :turbo_stream)
 
-      stream = Nokogiri::HTML5.fragment(response.body).at_css("turbo-stream[target='badges_ledger_item_#{ledger_item.id}']")
+      stream = Nokogiri::HTML5.fragment(response.body).at_css("turbo-stream[targets='.badges_ledger_item_#{ledger_item.id}']")
       expect(stream["action"]).to eq("replace")
       expect(stream.inner_html).to include('aria-label="1 receipt"')
     end
