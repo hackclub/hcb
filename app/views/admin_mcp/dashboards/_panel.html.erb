@@ -1,0 +1,36 @@
+<%# locals: (panel:, data:, problem:) %>
+
+<%= turbo_frame_tag dom_id(panel) do %>
+  <% if problem %>
+    <p class="mb-1"><strong>This panel isn't working.</strong> Ask your agent to fix it.</p>
+    <p class="muted text-sm"><%= problem %></p>
+  <% elsif data.rows.empty? %>
+    <p class="muted">Nothing matches right now.</p>
+  <% elsif data.shows == "number" %>
+    <div class="flex flex-wrap gap-x-8 gap-y-3 my-2">
+      <% data.columns.each_with_index do |column, index| %>
+        <div>
+          <div class="text-3xl bold"><%= panel_value(column, data.rows.first[index]) %></div>
+          <div class="muted text-sm"><%= panel_label(column) %></div>
+        </div>
+      <% end %>
+    </div>
+  <% elsif data.shows == "table" %>
+    <%= render "admin_mcp/dashboards/table", data: %>
+  <% else %>
+    <%= react_component "admin_mcp/PanelChart", panel_chart(data), { camelize_props: false } %>
+  <% end %>
+
+  <p class="muted text-sm mt-2 mb-0">
+    Updated <%= local_time Time.current, format: "%-l:%M %P" %>
+    <% if data&.truncated? %>&middot; Only the first <%= data.rows.size %> rows<% end %>
+    <% if data&.filtered? %>&middot; Limited to what <%= panel.connection.name %> can see (<%= data.mode %>)<% end %>
+  </p>
+  <details class="text-sm">
+    <summary class="muted">Where this comes from</summary>
+    <% if data && data.shows.in?(%w[line bar]) && data.rows.any? %>
+      <%= render "admin_mcp/dashboards/table", data: %>
+    <% end %>
+    <pre class="whitespace-pre-wrap break-words mb-0"><%= panel.sql.strip_heredoc.strip %></pre>
+  </details>
+<% end %>

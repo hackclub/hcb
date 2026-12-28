@@ -20,6 +20,13 @@ Rails.application.config.middleware.insert_before 0, Rack::Cors do
              headers: :any,
              methods: %i[get post delete options],
              expose: ["WWW-Authenticate", "Mcp-Session-Id", "MCP-Protocol-Version"]
+    resource "/admin/mcp",
+             headers: :any,
+             methods: %i[get post delete options],
+             expose: ["WWW-Authenticate", "Mcp-Session-Id", "MCP-Protocol-Version"]
+    resource "/admin/mcp/oauth/register", headers: :any, methods: %i[post options]
+    resource "/.well-known/oauth-protected-resource/admin/mcp", headers: :any, methods: %i[get options]
+    resource "/.well-known/oauth-authorization-server/admin/mcp", headers: :any, methods: %i[get options]
     resource "/mcp/oauth/register", headers: :any, methods: %i[post options]
     resource "/.well-known/oauth-protected-resource", headers: :any, methods: %i[get options]
     resource "/.well-known/oauth-protected-resource/mcp", headers: :any, methods: %i[get options]

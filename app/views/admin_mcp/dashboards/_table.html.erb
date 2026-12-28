@@ -1,0 +1,23 @@
+<%# locals: (data:) %>
+
+<% table = panel_table(data) %>
+<div class="overflow-auto" style="max-height: 32rem">
+  <table>
+    <thead>
+      <tr>
+        <% table[:headings].each do |heading| %>
+          <th><%= heading %></th>
+        <% end %>
+      </tr>
+    </thead>
+    <tbody>
+      <% table[:rows].each do |row| %>
+        <tr>
+          <% row.each do |cell| %>
+            <td class="<%= "whitespace-nowrap tabular-nums" if cell[:number] %>" style="<%= "white-space: normal; min-width: 14rem" if cell[:long] %>"><%= cell[:href] ? link_to(cell[:text], cell[:href]) : cell[:text] %></td>
+          <% end %>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+</div>

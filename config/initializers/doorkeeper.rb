@@ -198,7 +198,7 @@ Doorkeeper.configure do
   #
   # default_scopes  :public
   # :mcp is for the MCP server (McpController) only; the v4 API refuses tokens with it.
-  optional_scopes :read, :write, :"admin:read", :"admin:write", :"admin:comments:read", :"admin:comments:write", :mcp
+  optional_scopes :read, :write, :"admin:read", :"admin:write", :"admin:comments:read", :"admin:comments:write", :mcp, :admin_mcp
 
   # Allows to restrict only certain scopes for grant_type.
   # By default, all the scopes will be available for all the grant types.
@@ -241,7 +241,7 @@ Doorkeeper.configure do
   #
   # force_ssl_in_redirect_uri !Rails.env.development?
   #
-  force_ssl_in_redirect_uri { |uri| uri.host != "localhost" }
+  force_ssl_in_redirect_uri { |uri| McpService::OauthApplication::LOOPBACK_HOSTS.exclude?(uri.host) }
 
   # Specify what redirect URI's you want to block during Application creation.
   # Any redirect URI is allowed by default.
@@ -316,10 +316,10 @@ Doorkeeper.configure do
   #
   grant_flows %w[authorization_code client_credentials device_code]
 
-  # The shared MCP application has no secret and only signs in through the
-  # consent screen, so it can't use the device or client credentials flows.
+  # The MCP applications have no secret and only sign in through the consent
+  # screen, so they can't use the device or client credentials flows.
   allow_grant_flow_for_client do |grant_flow, client|
-    client.uid != McpService::OauthApplication::UID || grant_flow.to_s == "authorization_code"
+    (client.uid != McpService::OauthApplication::UID && !AdminMcp::OauthApplication.ours?(client)) || grant_flow.to_s == "authorization_code"
   end
 
   # Allows to customize OAuth grant flows that +each+ application support.
@@ -360,9 +360,10 @@ Doorkeeper.configure do
   #
   # Be default all Resource Owners are authorized to any Client (application).
   #
-  # Block locked users from authorizing OAuth applications
+  # Block locked users from authorizing OAuth applications, and everyone but
+  # staff from connecting an agent to the admin MCP server
   authorize_resource_owner_for_client do |client, resource_owner|
-    !resource_owner.locked?
+    !resource_owner.locked? && (!AdminMcp::OauthApplication.ours?(client) || resource_owner.auditor?(override_pretend: true))
   end
 
   # Allows additional data fields to be sent while granting access to an application,
@@ -442,6 +443,11 @@ Doorkeeper.configure do
        !McpService::OauthApplication.resource_allowed?(controller.params[:resource])
       raise Doorkeeper::Errors::InvalidTarget, Doorkeeper::OAuth::ErrorResponse.new(name: :invalid_target)
     end
+    if controller.is_a?(Doorkeeper::TokensController) &&
+       controller.params[:client_id].to_s.start_with?(AdminMcp::OauthApplication::UID_PREFIX) &&
+       !AdminMcp::OauthApplication.resource_allowed?(controller.params[:resource])
+      raise Doorkeeper::Errors::InvalidTarget, Doorkeeper::OAuth::ErrorResponse.new(name: :invalid_target)
+    end
 
     case controller.params[:grant_type]
     when "refresh_token"
@@ -455,7 +461,7 @@ Doorkeeper.configure do
       # Every MCP client shares one public application (McpService::OauthApplication),
       # so each code must be bound with PKCE to the client that asked for it.
       grant = Doorkeeper::AccessGrant.by_token(controller.params[:code].to_s)
-      if grant&.scopes&.include?("mcp") && grant.code_challenge.blank?
+      if (grant&.scopes&.include?("mcp") || grant&.scopes&.include?(AdminMcp::SCOPE)) && grant.code_challenge.blank?
         raise Doorkeeper::Errors::InvalidGrant, Doorkeeper::OAuth::ErrorResponse.new(name: :invalid_grant)
       end
     end
@@ -531,8 +537,8 @@ end
 # RFC 8707's error for a token asked for some other server (see below).
 Doorkeeper::Errors::InvalidTarget = Class.new(Doorkeeper::Errors::BaseResponseError)
 
-# Sign-in rules for the shared MCP application (McpService::OauthApplication),
-# from the MCP authorization spec.
+# Sign-in rules for the MCP applications (McpService::OauthApplication and
+# AdminMcp::OauthApplication), from the MCP authorization spec.
 Doorkeeper::OAuth::PreAuthorization.prepend(Module.new do
   def self.prepended(base)
     base.validate :resource, error: Doorkeeper::Errors::InvalidTarget
@@ -545,13 +551,23 @@ Doorkeeper::OAuth::PreAuthorization.prepend(Module.new do
 
   private
 
-  def mcp_client?
+  def shared_mcp_client?
     client&.uid == McpService::OauthApplication::UID
   end
 
-  # It takes any well-formed callback instead of a registered list, so MCP
-  # clients never need registering.
+  def admin_mcp_client?
+    AdminMcp::OauthApplication.ours?(client)
+  end
+
+  def mcp_client?
+    shared_mcp_client? || admin_mcp_client?
+  end
+
+  # The shared application takes any well-formed callback instead of a
+  # registered list, so MCP clients never need registering. An admin MCP
+  # application is one agent's, so it only takes the callbacks it registered.
   def validate_redirect_uri
+    return AdminMcp::OauthApplication.redirect_uri_allowed?(client, redirect_uri) if admin_mcp_client?
     return super unless mcp_client?
 
     McpService::OauthApplication.allowed_redirect_uri?(redirect_uri)
@@ -571,6 +587,7 @@ Doorkeeper::OAuth::PreAuthorization.prepend(Module.new do
   # Tokens only for HCB's own MCP server, so a malicious server that points
   # clients at HCB to sign in can't be handed a token that also works here.
   def validate_resource
+    return AdminMcp::OauthApplication.resource_allowed?(@resource) if admin_mcp_client?
     return true unless mcp_client?
 
     McpService::OauthApplication.resource_allowed?(@resource)

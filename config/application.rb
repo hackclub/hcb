@@ -73,6 +73,7 @@ module Bank
           super.merge(resource: resource.is_a?(Array) ? resource.map(&:to_s) : resource&.to_s)
         end
       end)
+      Doorkeeper::AuthorizationsController.prepend(OauthCallbackFormAction)
     end
 
     # Track request IP for all requests
