@@ -130,15 +130,6 @@ class User
       last_authenticated_at >= SUDO_MODE_TTL.ago
     end
 
-    def clear_ip_metadata!
-      update!(
-        ip: nil,
-        latitude: nil,
-        longitude: nil,
-        user_agent: nil,
-      )
-    end
-
     def last_reauthenticated_at
       logins.complete.reauthentication.max_by(&:created_at)&.created_at
     end
