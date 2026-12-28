@@ -1025,6 +1025,7 @@ DEPENDENCIES
   factory_bot_rails
   faker
   faraday (~> 1.10.6)
+  ferrum
   flipper
   flipper-active_record
   flipper-active_support_cache_store
