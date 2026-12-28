@@ -6,7 +6,7 @@
   <h3 class="mb-2">Edit recipient</h3>
   <div class="card mb-4">
     <%= form_with(model: payee, url: event_payee_path(event_id: event.slug, id: payee.hashid), method: :patch, local: true) do |form| %>
-      <%= hidden_field_tag :destination, destination %>
+      <%= hidden_field_tag :destination, destination, id: nil %>
       <div class="flex flex-col gap-3">
         <div>
           <%= form.label :display_name, "Name" %>

@@ -208,7 +208,7 @@
   <h3 class="mb1" id="contact_information_heading">Contact information</h3>
   <div class="card mb3">
     <div class="field">
-      <%= form.fields_for :config do |config| %>
+      <%= form.fields_for :config, include_id: false do |config| %>
         <%= config.label :contact_email, "Organization contact email" %>
         <p class="h5 muted mt0 mb1">
           If you’d prefer for the HCB operations team to reach out to a shared email, configure that here.
