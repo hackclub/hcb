@@ -625,6 +625,27 @@ RSpec.describe EventsController do
       expect(page.at_css("label[for='#{input["id"]}']").text).to include("Goal amount")
     end
 
+    it "gives the banner and logo pickers one id each and says which is which" do
+      event = create(:event)
+      sign_in_organizer_of(event)
+
+      get(:edit, params: { id: event.slug, tab: "details" })
+      page = Nokogiri::HTML5(response.body)
+
+      expect(page.css("[id='event_background_image']").size).to eq(1)
+      expect(page.css("[id='event_logo']").size).to eq(1)
+      # The pickers hand their file to these by id, and these are what the form sends
+      expect(page.at_css("#event_background_image")["name"]).to eq("event[background_image]")
+      expect(page.at_css("#event_logo")["name"]).to eq("event[logo]")
+      expect(page.css("input[data-mirror-files-to-value]").map { |input| input["data-mirror-files-to-value"] })
+        .to eq(%w[event_background_image event_logo])
+
+      expect(page.css(".event_settings__banner button.menu__toggle").map { |button| button["aria-label"] })
+        .to eq(["Change background image", "Change logo"])
+      expect(page.css(".event_settings__banner [data-controller='file-upload']").map { |picker| picker["data-file-upload-placeholder-value"] })
+        .to eq(["Attach background image", "Attach logo"])
+    end
+
     it "shows the organization's API ID on the integrations tab" do
       event = create(:event)
       sign_in_organizer_of(event)
