@@ -1041,7 +1041,7 @@ RSpec.describe UsersController do
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("Missing receipts")
       expect(response.parsed_body.css("tr.transaction").size).to eq(1)
-      expect(response.parsed_body.at_css("[id='#{ActionView::RecordIdentifier.dom_id(charge, :badges)}']")).to be_present
+      expect(response.parsed_body.at_css(".#{ActionView::RecordIdentifier.dom_id(charge, :badges)}")).to be_present
     end
   end
 

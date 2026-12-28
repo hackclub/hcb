@@ -33,6 +33,24 @@ RSpec.describe "My activities", type: :request do
       expect(stream_inside_frame).to eq(signed_name(user, "activities"))
     end
 
+    it "renders the first activities frame only once for a non-staff user" do
+      user = create(:user)
+      sign_in_with(user)
+
+      get my_activities_path
+
+      expect(Nokogiri::HTML(response.body).css("turbo-frame#activities-1").size).to eq(1)
+    end
+
+    it "keeps the sidebar feed on other pages that use the user nav" do
+      user = create(:user)
+      sign_in_with(user)
+
+      get root_path
+
+      expect(Nokogiri::HTML(response.body).css("aside#sidebar turbo-frame#activities-1").size).to eq(1)
+    end
+
     it "subscribes an admin viewing everyone to the admin activities stream" do
       admin = create(:user, :make_admin)
       sign_in_with(admin)
