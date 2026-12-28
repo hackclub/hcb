@@ -95,7 +95,7 @@
              raised_last_year: event_raised_admin_path(event, period: "last_year"),
            }.each do |frame_id, src| %>
           <td class="text-right">
-            <%= turbo_frame_tag frame_id, src:, loading: "lazy" do %>
+            <%= turbo_frame_tag dom_id(event, frame_id), src:, loading: "lazy" do %>
               <span class="muted">–</span>
             <% end %>
           </td>

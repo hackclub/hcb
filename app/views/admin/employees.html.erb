@@ -29,7 +29,7 @@
           <span class="ph-no-capture"><%= employee.user.w9s.any? ? ugc_link_to("View latest W9", employee.user.w9s.order(signed_at: :asc).last.url) : "No W9 in HCB" %></span> <br>
           <% if employee.onboarding? %>
             <%= form_with model: false, local: true, url: employee_onboard_path(employee), method: :post do |form| %>
-              <%= form.text_field :gusto_id, style: "width: 300px;", placeholder: "Gusto ID", class: "ph-no-capture" %>
+              <%= form.text_field :gusto_id, id: dom_id(employee, :gusto_id), style: "width: 300px;", placeholder: "Gusto ID", aria: { label: "Gusto ID" }, class: "ph-no-capture" %>
               <%= form.submit "Onboard", class: "btn bg-success" %>
             <% end %>
           <% end %>
