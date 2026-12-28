@@ -2,8 +2,12 @@
 
 <% disabled = !allowed_to?(:update?, event) %>
 
-<%= form_with(model: event, local: true, class: "mb3") do |form| %>
-  <%= form_errors event, "organization" %>
+<%= form_with(model: event, local: true, class: "mb3", data: autosave_form_data(event)) do |form| %>
+  <% if event.errors.any? %>
+    <div data-autosave-target="errors">
+      <%= form_errors event, "organization" %>
+    </div>
+  <% end %>
   <%= form.hidden_field :tab, value: "card_grants" %>
   <% if event.card_grant_setting.present? %>
 
@@ -86,7 +90,10 @@
           </div>
         </div>
 
-        <%= form.submit "Update", disabled:, class: "mt-4" %>
+        <div class="flex items-center gap-3 flex-wrap mt-4">
+          <%= form.submit "Update", disabled: %>
+          <%= render "application/autosave_status", record: event unless disabled %>
+        </div>
 
       </div>
 
@@ -115,7 +122,10 @@
           <%= card_grant_setting_fields.text_field :support_url, placeholder: "mailto:orpheus@hackclub.com", value: event.card_grant_setting.support_url, disabled: %>
         </div>
 
-        <%= form.submit "Update", disabled:, class: "mt-4" %>
+        <div class="flex items-center gap-3 flex-wrap mt-4">
+          <%= form.submit "Update", disabled: %>
+          <%= render "application/autosave_status", record: event unless disabled %>
+        </div>
       </div>
 
       <h3 class="mb1" id="spending_restrictions_heading">Spending restrictions</h3>
@@ -190,7 +200,10 @@
           </ul>
         </div>
 
-        <%= form.submit "Update", disabled: %>
+        <div class="flex items-center gap-3 flex-wrap">
+          <%= form.submit "Update", disabled: %>
+          <%= render "application/autosave_status", record: event unless disabled %>
+        </div>
 
       </div>
     <% end %>

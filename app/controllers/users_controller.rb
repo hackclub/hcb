@@ -517,6 +517,10 @@ class UsersController < ApplicationController
     @payout_method = payout_update&.payout_method
 
     if saved
+      # Only the notification and session length preferences autosave, so none
+      # of the profile flashes or the Stripe cardholder sync below apply.
+      return head :no_content if params[:autosave] == "true"
+
       confetti! if !@user.seasonal_themes_enabled_before_last_save && @user.seasonal_themes_enabled? # confetti if the user enables seasonal themes
 
       if @user.full_name_before_last_save.blank?
@@ -535,6 +539,8 @@ class UsersController < ApplicationController
 
         redirect_back_or_to edit_user_path(@user)
       end
+    elsif params[:autosave] == "true"
+      render json: { errors: @user.errors.full_messages }, status: :unprocessable_content
     else
       set_onboarding
 

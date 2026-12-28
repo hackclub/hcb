@@ -1,0 +1,3 @@
+<%# locals: (record:) %>
+<%# The autosave controller rewrites this as the form saves (see autosave_controller.js). %>
+<span class="muted text-sm" role="status" data-autosave-target="status"><% if record.errors.any? %>Not saved yet<% else %>Changes save automatically<% end %></span>
