@@ -1,4 +1,5 @@
 import { Controller } from '@hotwired/stimulus'
+import { DESKTOP } from '../breakpoints'
 import { addLayer, removeLayer } from '../layers'
 
 export default class extends Controller {
@@ -7,7 +8,9 @@ export default class extends Controller {
   connect() {
     this.handleResize = this.handleResize.bind(this)
     this.handleSidebarClick = this.handleSidebarClick.bind(this)
-    window.addEventListener('resize', this.handleResize)
+    // Changes to the mobile browser chrome shouldn't dismiss the drawer.
+    this.desktop = window.matchMedia(DESKTOP)
+    this.desktop.addEventListener('change', this.handleResize)
     this.handleResize()
     // Delegated, because the admin nav is rendered into a Turbo Frame after
     // this controller connects, so its items don't exist yet.
@@ -15,7 +18,7 @@ export default class extends Controller {
   }
 
   disconnect() {
-    window.removeEventListener('resize', this.handleResize)
+    this.desktop.removeEventListener('change', this.handleResize)
     this.sidebarTarget.removeEventListener('click', this.handleSidebarClick)
     removeLayer(this)
   }
@@ -28,12 +31,20 @@ export default class extends Controller {
   }
 
   handleResize() {
-    const isDesktop = window.innerWidth >= 1024
+    const isDesktop = this.desktop.matches
     this.sidebarTarget.toggleAttribute('inert', !isDesktop)
     if (isDesktop) {
       this.sidebarTarget.removeAttribute('aria-hidden')
     } else {
       this.sidebarTarget.setAttribute('aria-hidden', 'true')
+      // Menus are rendered in the body, so hiding the sidebar won't hide them.
+      if (
+        this.sidebarTarget.querySelector(
+          '[data-menu-target~="toggle"][aria-expanded="true"]'
+        )
+      ) {
+        document.dispatchEvent(new CustomEvent('hcb:close-menus'))
+      }
     }
     this.overlayTarget.classList.add('overlay--hidden')
     this.sidebarTarget.style.left = isDesktop ? '0' : ''
@@ -54,7 +65,7 @@ export default class extends Controller {
   }
 
   close() {
-    if (window.innerWidth < 1024) {
+    if (!this.desktop.matches) {
       this.sidebarTarget.style.left = `-${this.sidebarTarget.offsetWidth}px`
       this.sidebarTarget.setAttribute('inert', '')
       this.sidebarTarget.setAttribute('aria-hidden', 'true')

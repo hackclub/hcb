@@ -4,6 +4,7 @@ import {
   computePosition,
   flip,
   offset,
+  shift,
   size,
 } from '@floating-ui/dom'
 import gsap from 'gsap'
@@ -15,6 +16,7 @@ export default class extends Controller {
   static values = {
     appendTo: String,
     placement: { type: String, default: 'bottom-start' },
+    shift: Boolean,
     contentId: String,
     updateOnResize: { type: Boolean, default: false }, // See https://github.com/hackclub/hcb/issues/8588
   }
@@ -73,7 +75,9 @@ export default class extends Controller {
       ? modal
       : container || document.body
     ).appendChild(this.content)
-    this.strategy = modal ? 'fixed' : 'absolute'
+    // A menu on the fixed sidebar shouldn't chase the page during momentum scrolling.
+    this.strategy =
+      modal || this.toggleTarget.closest('.sidebar') ? 'fixed' : 'absolute'
     Object.assign(this.content.style, {
       position: this.strategy,
       display: 'block',
@@ -173,8 +177,9 @@ export default class extends Controller {
       middleware: [
         offset(this.placementValue.includes('top') ? 0 : 10),
         flip({ padding: 4 }),
+        this.shiftValue && shift({ padding: 8 }),
         size({
-          padding: 5,
+          padding: this.shiftValue ? 8 : 5,
           apply({ availableHeight, availableWidth, elements }) {
             Object.assign(elements.floating.style, {
               maxHeight: `${availableHeight}px`,
