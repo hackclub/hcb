@@ -109,6 +109,7 @@ class User < ApplicationRecord
   has_many :reader_organizer_positions, -> { where(organizer_positions: { role: :reader }) }, class_name: "OrganizerPosition", inverse_of: :user
   has_many :webauthn_credentials
   has_many :mailbox_addresses
+  has_many :receipt_emails, class_name: "User::ReceiptEmail", inverse_of: :user, dependent: :destroy
   has_many :api_tokens
   has_many :email_updates, class_name: "User::EmailUpdate", inverse_of: :user
   has_many :ledger_items, class_name: "Ledger::Item", inverse_of: :author
@@ -294,6 +295,13 @@ class User < ApplicationRecord
 
     if phone_number_previously_changed? && phone_number.present? && phone_number_previously_was.present?
       User::SecurityMailer.security_configuration_changed(user: self, change: "Phone number was changed to #{phone_number}").deliver_later
+    end
+
+    if verified? && (saved_change_to_email? || saved_change_to_verified?(to: true))
+      User::ReceiptEmail.verified.where(email:).destroy_all
+      receipt_emails.where(email:).destroy_all unless previously_new_record?
+    elsif saved_change_to_email? && !previously_new_record?
+      receipt_emails.where(email:).destroy_all
     end
   end
 
@@ -510,6 +518,15 @@ class User < ApplicationRecord
 
   def was_onboarding?
     full_name_before_last_save.blank? && full_name_previously_changed?
+  end
+
+  def self.find_by_receipt_email(raw_email)
+    email = raw_email.to_s.strip.downcase
+    return nil if email.blank?
+
+    find_by(email:, verified: true) ||
+      User::ReceiptEmail.verified.find_by(email:)&.user ||
+      find_by(email:)
   end
 
   def active_mailbox_address

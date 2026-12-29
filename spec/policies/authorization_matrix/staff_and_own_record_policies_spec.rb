@@ -267,6 +267,26 @@ RSpec.describe MailboxAddressPolicy, type: :policy do
   end
 end
 
+RSpec.describe User::ReceiptEmailPolicy, type: :policy do
+  signed_in = StaffAndOwnRecordMatrix::SIGNED_IN
+  v4_sample = StaffAndOwnRecordMatrix::V4_SAMPLE
+  own = ->(_event, user) { User::ReceiptEmail.new(user:) }
+  someone_elses = ->(_event) { User::ReceiptEmail.new(user: create(:user)) }
+
+  %i[read? create? verify? resend? destroy?].each do |rule|
+    describe "#{rule} on the viewer's own receipt email" do
+      rule_matrix rule, record: own, web: signed_in, personas: signed_in
+      rule_matrix rule, record: own, v4: v4_sample, personas: v4_sample
+    end
+
+    # Staff included: receipt emails are owner-only.
+    describe "#{rule} on someone else's receipt email" do
+      rule_matrix rule, record: someone_elses, web: []
+      rule_matrix rule, record: someone_elses, v4_scopes: "read write admin:read admin:write", v4: [], personas: StaffAndOwnRecordMatrix::STAFF
+    end
+  end
+end
+
 RSpec.describe TourPolicy, type: :policy do
   signed_in = StaffAndOwnRecordMatrix::SIGNED_IN
   v4_sample = StaffAndOwnRecordMatrix::V4_SAMPLE

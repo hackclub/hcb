@@ -28,8 +28,8 @@ RSpec.describe ReceiptBinMailbox do
 
   before do
     extract_service = instance_double(ReceiptService::Extract)
-    expect(extract_service).to receive(:run!).and_return(nil)
-    expect(ReceiptService::Extract).to receive(:new).and_return(extract_service)
+    allow(extract_service).to receive(:run!).and_return(nil)
+    allow(ReceiptService::Extract).to receive(:new).and_return(extract_service)
   end
 
   context "with generic addresses" do
@@ -63,6 +63,35 @@ RSpec.describe ReceiptBinMailbox do
       confirmation_email = sent_emails.sole
       expect(confirmation_email.to).to contain_exactly(user.email)
       expect(confirmation_email.text_part.body.to_s).to include("We got your receipt")
+    end
+
+    it "finds the user based on a verified additional receipt email" do
+      user = create(:user, email: "primary@example.com")
+      user.receipt_emails.create!(email: "work@example.org", verified_at: Time.current)
+
+      sent_emails = capture_emails do
+        receive_email(to: "Receipts@HackClub.com", from: "WORK@example.org")
+      end
+
+      expect(user.receipts.count).to eq(1)
+
+      confirmation_email = sent_emails.sole
+      expect(confirmation_email.to).to contain_exactly("WORK@example.org")
+      expect(confirmation_email.text_part.body.to_s).to include("We got your receipt")
+    end
+
+    it "rejects an unverified additional receipt email" do
+      user = create(:user, email: "primary@example.com")
+      user.receipt_emails.create!(email: "pending@example.org")
+
+      sent_emails = capture_emails do
+        receive_email(to: "receipts@hackclub.com", from: "pending@example.org")
+      end
+
+      expect(ReceiptService::Extract).not_to have_received(:new)
+      expect(user.receipts.count).to eq(0)
+      expect(sent_emails.sole.to).to contain_exactly("pending@example.org")
+      expect(sent_emails.sole.subject).to include("Unknown Receipt Bin inbox")
     end
 
     [RedisClient::CannotConnectError, ConnectionPool::TimeoutError].each do |error|

@@ -1,0 +1,20 @@
+<p>
+  Hey <%= @receipt_email.user.first_name %>,
+</p>
+
+<p>
+  A request was made to add <b>this email</b> (<%= @receipt_email.email %>) to your HCB account (<%= @receipt_email.user.email %>) for forwarding receipts.
+</p>
+
+<p>
+  <%= link_to "Verify this email", verify_receipt_emails_url(token: @receipt_email.verification_token) %>. This link expires in 24 hours.
+</p>
+
+<p>
+  Thanks,<br>
+  The HCB Team
+</p>
+
+<p>
+  <small>If you did not make this request, it can be safely ignored.</small>
+</p>

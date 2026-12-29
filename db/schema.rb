@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_031500) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_28_180000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -3031,6 +3031,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_031500) do
     t.text "wise_recipient_id"
   end
 
+  create_table "user_receipt_emails", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "email", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.datetime "verification_sent_at"
+    t.string "verification_token_bidx"
+    t.text "verification_token_ciphertext"
+    t.datetime "verified_at"
+    t.index ["email"], name: "index_user_receipt_emails_on_verified_email", unique: true, where: "(verified_at IS NOT NULL)"
+    t.index ["user_id", "email"], name: "index_user_receipt_emails_on_user_id_and_email", unique: true
+    t.index ["user_id"], name: "index_user_receipt_emails_on_user_id"
+    t.index ["verification_token_bidx"], name: "index_user_receipt_emails_on_verification_token_bidx", unique: true
+  end
+
   create_table "user_seen_at_histories", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.datetime "period_end_at", null: false
@@ -3461,6 +3476,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_031500) do
   add_foreign_key "user_backup_codes", "users"
   add_foreign_key "user_email_updates", "users"
   add_foreign_key "user_email_updates", "users", column: "updated_by_id"
+  add_foreign_key "user_receipt_emails", "users"
   add_foreign_key "user_seen_at_histories", "users"
   add_foreign_key "user_sessions", "users"
   add_foreign_key "user_sessions", "users", column: "impersonated_by_id"

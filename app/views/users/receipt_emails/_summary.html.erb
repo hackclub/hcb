@@ -1,0 +1,10 @@
+<%# locals: (receipt_emails:) %>
+<% pending_count = receipt_emails.count(&:pending?) %>
+<% label = receipt_emails.any? ? "Additional receipt emails (#{receipt_emails.size})" : "Forward from another email" %>
+
+<div id="receipt_emails_summary" class="flex items-center flex-wrap gap-1 h5 mt2">
+  <%= link_to label, "#", class: "info", data: { modal: "receipt_emails_modal" } %>
+  <% if pending_count.positive? %>
+    <%= badge_for "#{pending_count} pending", class: "bg-muted ml-0" %>
+  <% end %>
+</div>
