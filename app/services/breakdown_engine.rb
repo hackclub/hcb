@@ -37,11 +37,13 @@ module BreakdownEngine
     ["All time", *rolling, *years]
   end
 
-  # The organization's ledger items in a timeframe, across its own ledger and,
-  # unless include_card_grants is false, its card grants' ledgers. Matched by the
-  # same Ledger::Query the ledger page runs. Unordered, since every caller
-  # aggregates.
-  def self.ledger_items(event, start_date: nil, end_date: nil, conditions: [], include_card_grants: true)
+  # The organization's ledger items in a timeframe, matched by the same
+  # Ledger::Query the ledger page runs. Unordered, since every caller aggregates.
+  #
+  # Only its own ledger by default: funding a card grant is already spending
+  # there, so what the grant was then spent on would count that money twice.
+  # include_card_grants adds its card grants' ledgers.
+  def self.ledger_items(event, start_date: nil, end_date: nil, conditions: [], include_card_grants: false)
     ledgers = [event.ledger]
     ledgers += Ledger.where(card_grant: event.card_grants) if include_card_grants
 
@@ -57,7 +59,7 @@ module BreakdownEngine
   # Card spending: pending and settled card charges, joined to their charge
   # for its merchant. Refunds are card charges too, so sums net them out.
   # statuses: nil takes every card charge item, declined ones included.
-  def self.card_charge_items(event, start_date: nil, end_date: nil, statuses: %w[pending settled], include_card_grants: true)
+  def self.card_charge_items(event, start_date: nil, end_date: nil, statuses: %w[pending settled], include_card_grants: false)
     ledger_items(event, start_date:, end_date:, include_card_grants:, conditions: [
       { linked_object_type: "CardCharge" },
       ({ status: { "$in": statuses } } if statuses)

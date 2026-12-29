@@ -16,7 +16,7 @@ module BreakdownEngine
     # carries one of the merchant's charges, whose Stripe merchant name stands in
     # for merchants YellowPages doesn't know.
     def run
-      rows = BreakdownEngine.card_charge_items(@event, start_date: @start_date, end_date: @end_date, include_card_grants: false)
+      rows = BreakdownEngine.card_charge_items(@event, start_date: @start_date, end_date: @end_date)
                             .where.not(card_charges: { merchant_network_id: nil })
                             .group(Arel.sql(NETWORK_ID))
                             .having("#{TOTAL} < 0")

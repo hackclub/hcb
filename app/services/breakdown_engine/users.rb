@@ -14,7 +14,7 @@ module BreakdownEngine
     def run
       positions = @event.organizer_positions.includes(:user).index_by(&:user_id)
 
-      amounts = BreakdownEngine.card_charge_items(@event, start_date: @start_date, end_date: @end_date, include_card_grants: false)
+      amounts = BreakdownEngine.card_charge_items(@event, start_date: @start_date, end_date: @end_date)
                                .where(author_id: positions.keys)
                                .group(:author_id)
                                .sum("ledger_items.amount_cents")
