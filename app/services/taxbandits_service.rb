@@ -60,6 +60,18 @@ class TaxbanditsService
     submissions["WhcertificateRecords"]&.first
   end
 
+  # One page of WhCertificate/List: every certificate (optionally only those
+  # under one PayeeRef, or in one status), with TINs masked by TaxBandits.
+  # Returns the response body: { "WhcertificateRecords" => [...],
+  # "Pagination" => { "TotalPages", "Page", ... } }.
+  # https://developer.taxbandits.com/docs/whcertificate/list
+  def self.list_whcertificates(payee_ref: nil, status: nil, page: 1, page_size: 100)
+    Rails.logger.info("TaxBandits: list_whcertificates (PayeeRef=#{payee_ref || "any"}, page #{page}) by current_user_id=#{Current.user&.id || "nil"}")
+    query = { PayeeRef: payee_ref, WhCertificateStatus: status, Page: page, PageSize: page_size }.compact
+
+    taxbandits_client.get("WhCertificate/List", query).body
+  end
+
   def self.get_status(payee_ref)
     statuses = taxbandits_client.get("WhCertificate/Status?PayeeRef=#{payee_ref}").body
 

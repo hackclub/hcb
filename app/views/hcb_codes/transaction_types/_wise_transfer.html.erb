@@ -14,13 +14,13 @@
     <span>
       <% if @hcb_code.wise_transfer.failed? %>
         <span class="regular muted">Attempted to Wise transfer to</span>
-        <%= @hcb_code.wise_transfer.recipient_name %>
+        <span class="ph-mask"><%= @hcb_code.wise_transfer.recipient_name %></span>
         <span class="regular muted">for</span>
         <span class="regular"><%= Money.from_cents(@hcb_code.wise_transfer.amount_cents, @hcb_code.wise_transfer.currency).format %></span>
         <span class="regular muted">(charged <%= render_money(@hcb_code.amount_cents * -1) %>)</span>
       <% else %>
         <span class="regular muted">Wise transfer to</span>
-        <%= @hcb_code.wise_transfer.recipient_name %>
+        <span class="ph-mask"><%= @hcb_code.wise_transfer.recipient_name %></span>
         <span class="regular muted">for</span>
         <span class="regular"><%= Money.from_cents(@hcb_code.wise_transfer.amount_cents, @hcb_code.wise_transfer.currency).format %> <%= @hcb_code.wise_transfer.currency %></span>
       <% end %>
@@ -47,12 +47,12 @@
     <section class="hcb-code--info">
       <p>
         <strong>Recipient name</strong>
-        <%= @hcb_code.wise_transfer.recipient_name %>
+        <span class="ph-mask"><%= @hcb_code.wise_transfer.recipient_name %></span>
       </p>
 
       <p>
         <strong>Recipient email</strong>
-        <%= @hcb_code.wise_transfer.recipient_email %>
+        <span class="ph-no-capture"><%= @hcb_code.wise_transfer.recipient_email %></span>
       </p>
 
       <p>
@@ -62,7 +62,7 @@
 
       <p>
         <strong>Payment purpose</strong>
-        <%= @hcb_code.wise_transfer.payment_for %>
+        <span class="ph-mask"><%= @hcb_code.wise_transfer.payment_for %></span>
       </p>
 
       <%= render partial: "hcb_codes/associated_payment", locals: { payout: @hcb_code.wise_transfer } %>

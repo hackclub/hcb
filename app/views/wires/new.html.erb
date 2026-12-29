@@ -33,14 +33,16 @@
     <h3 class="mb-2">Recipient details</h3>
     <div class="card mb-4 relative flex flex-col gap-3">
       <div id="wire_name_field" data-controller="menu text-filter" data-menu-content-id-value="payment-recipient-search" data-menu-append-to-value="#wire_name_field" data-text-filter-empty-class="display-none">
+        <% saved_recipients = @event.payment_recipients.where(payment_model: "Wire") %>
+        <% saved_recipients_listed = allowed_to?(:choose_saved_recipients?, @event) && saved_recipients.any? %>
         <%= form.label :recipient_name, "Legal name (use company name if applicable)" %>
         <span class="muted block mb-1">May be used for tax purposes. Match the name on the recipient's account.</span>
         <%= form.text_field :recipient_name,
                             placeholder: "Raviga Capital",
                             required: true,
                             disabled: disabled,
-                            role: "combobox",
-                            "aria-controls": "#payment-recipient-search",
+                            role: ("combobox" if saved_recipients_listed),
+                            aria: ({ controls: "payment-recipient-search", expanded: false } if saved_recipients_listed),
                             data: {
                               action: "
                                 keydown.enter->text-filter#selectFirst
@@ -54,14 +56,13 @@
                             },
                             maxlength: 250,
                             class: "!max-w-full" %>
-        <% saved_recipients = @event.payment_recipients.where(payment_model: "Wire") %>
-        <% if allowed_to?(:choose_saved_recipients?, @event) && saved_recipients.any? %>
+        <% if saved_recipients_listed %>
           <div class="menu__content menu__content--2" data-menu-target="content" role="listbox" style="width: 24rem">
             <% saved_recipients.each do |payment_recipient| %>
               <div data-name="<%= payment_recipient.name %>" class="flex items-center" data-payment-recipient="<%= payment_recipient.hashid %>">
                 <button
                   type="button"
-                  class="menu__action flex justify-between flex-auto mr1 fs-exclude"
+                  class="menu__action flex justify-between flex-auto mr1 ph-no-capture"
                   data-action="input#focus menu#close payment-recipient#select"
                   data-payment-recipient-recipient-param="<%= payment_recipient.to_safe_json %>">
                   <span class="truncate"><%= payment_recipient.name %></span>
@@ -86,8 +87,8 @@
         <button type="button" class="text-muted cursor-pointer select-none tooltipped tooltipped--w bg-transparent border-none absolute top-3 right-3" aria-label="Edit payment details" data-action="payment-recipient#edit" data-payment-recipient-focus-param="wire_address_line1">
           <%= inline_icon "pen", size: 18 %>
         </button>
-        <div><label>SWIFT / BIC code</label><input disabled class="fs-exclude !text-muted bg-transparent" type="text" value="<%= selected_bic_code %>"></div>
-        <div><label>Account number</label><input disabled class="fs-exclude !text-muted bg-transparent" type="text" value="<%= selected_masked_account_number %>"></div>
+        <div><label for="<%= form.field_id(:bic_code, :saved) %>">SWIFT / BIC code</label><input disabled id="<%= form.field_id(:bic_code, :saved) %>" class="ph-no-capture !text-muted bg-transparent" type="text" value="<%= selected_bic_code %>"></div>
+        <div><label for="<%= form.field_id(:account_number, :saved) %>">Account number</label><input disabled id="<%= form.field_id(:account_number, :saved) %>" class="ph-no-capture !text-muted bg-transparent" type="text" value="<%= selected_masked_account_number %>"></div>
       </div>
 
       <%# Not submitted while a saved recipient is picked, so the server fills them in from it. %>

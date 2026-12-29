@@ -6,7 +6,7 @@ class RecurringDonationsController < ApplicationController
   include TurnstileProtection
 
   before_action :set_event, only: [:create, :pay, :finished]
-  before_action :set_recurring_donation_by_hashid, only: [:pay, :finished]
+  before_action :set_event_recurring_donation_by_url_hash, only: [:pay, :finished]
   before_action :set_recurring_donation_by_url_hash, only: [:show, :edit, :update, :cancel]
 
   skip_before_action :signed_in_user
@@ -34,7 +34,7 @@ class RecurringDonationsController < ApplicationController
 
     if @recurring_donation.save
       remember_donor_for_redirect(@recurring_donation)
-      redirect_to pay_event_recurring_donation_path(@event, @recurring_donation)
+      redirect_to pay_event_recurring_donation_path(@event, @recurring_donation.url_hash)
     else
       @monthly = true
       @top_donors = []
@@ -148,8 +148,8 @@ class RecurringDonationsController < ApplicationController
     attributes.merge("amount" => (Monetize.parse(attributes["amount"]).cents if attributes["amount"].present?))
   end
 
-  def set_recurring_donation_by_hashid
-    @recurring_donation = @event.recurring_donations.find_by_hashid!(params[:id])
+  def set_event_recurring_donation_by_url_hash
+    @recurring_donation = @event.recurring_donations.find_by!(url_hash: params[:id])
 
     authorize! @recurring_donation
   end

@@ -96,7 +96,10 @@ class EventsController < ApplicationController
   def categories_chart
     authorize! @event
 
-    @categories = BreakdownEngine::Categories.new(@event, start_date: @start_date, end_date: @end_date).run
+    cache_key = ["categories", @event.id, @start_date&.to_date, @end_date&.to_date]
+    @categories = Rails.cache.fetch(cache_key, expires_in: 5.minutes) do
+      BreakdownEngine::Categories.new(@event, start_date: @start_date, end_date: @end_date).run
+    end
 
     render partial: "events/home/categories_chart", locals: { timeframe: params[:timeframe] }
   end
@@ -307,7 +310,7 @@ class EventsController < ApplicationController
 
     user_ids = @positions.map(&:user_id)
     @active_card_counts = StripeCard.active.where(event: @event).joins(:stripe_cardholder).where(stripe_cardholders: { user_id: user_ids }).group("stripe_cardholders.user_id").count
-    @pending_removal_position_ids = OrganizerPositionDeletionRequest.under_review.where(organizer_position_id: @positions.map(&:id)).pluck(:organizer_position_id)
+    @pending_removal_position_ids = OrganizerPositionDeletionRequest.not_closed.where(organizer_position_id: @positions.map(&:id)).pluck(:organizer_position_id)
     if @positions.any? { |position| allowed_to?(:view_last_active?, position) }
       session_last_seen_at = User::Session.not_impersonated.where(user_id: user_ids).group(:user_id).maximum(:last_seen_at)
       token_last_used_at = ApiToken.from_trusted_application.where(user_id: user_ids).group(:user_id).maximum(:last_used_at)
@@ -451,14 +454,6 @@ class EventsController < ApplicationController
     @event.destroy
     flash[:success] = "Organization deleted."
     redirect_to root_path
-  end
-
-  def toggle_fee_waiver_eligible
-    authorize! @event
-
-    @event.update!(fee_waiver_eligible: !@event.fee_waiver_eligible)
-
-    redirect_back fallback_location: event_promotions_path(@event)
   end
 
   def emburse_card_overview
@@ -1556,7 +1551,7 @@ class EventsController < ApplicationController
 
   def filtered_sub_organizations
     search = params[:q] || params[:search]
-    scoped_tag = Event::ScopedTag.find_by(name: params[:tag])
+    scoped_tag = @event.subevent_scoped_tags.find_by(name: params[:tag])
 
     relation = @event.subevents.where(id: visible_descendant_ids).includes(:scoped_tags, :parent, logo_attachment: :blob, background_image_attachment: :blob, organizer_positions: :user)
     relation = relation.where("name ILIKE ?", "%#{search}%") if search.present?

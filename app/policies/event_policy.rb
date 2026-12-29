@@ -60,7 +60,7 @@ class EventPolicy < ApplicationPolicy
 
   def update? = admin_or_manager?
   alias_rule :remove_header_image?, :remove_background_image?, :remove_logo?, :enable_feature?,
-             :disable_feature?, :toggle_fee_waiver_eligible?, to: :update?
+             :disable_feature?, to: :update?
   # The link that resets when the donation goal starts counting: managers of
   # the org or a parent org, not admins.
   def reset_donation_goal? = Authz::Membership.role_at_least?(user, record, :manager)

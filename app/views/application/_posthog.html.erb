@@ -1,0 +1,30 @@
+<%# locals: () %>
+
+<% if PosthogService.enabled? %>
+  <% tracking_state = defined?(posthog_tracking_state_token) ? posthog_tracking_state_token : "off" %>
+  <%# Forces a full page reload across any consent or identity change before Turbo swaps the DOM. %>
+  <meta name="posthog-state" content="<%= tracking_state %>" data-turbo-track="reload">
+  <% if defined?(posthog_tracking_active?) ? posthog_tracking_active? : false %>
+    <% posthog_config = {
+         apiKey: PosthogService.api_key,
+         apiHost: PosthogService.proxy_path,
+         uiHost: PosthogService.ui_host,
+         user: (
+           if current_user
+             {
+               id: current_user.public_id,
+               name: current_user.full_name,
+               email: current_user.email,
+               admin: current_user.admin?,
+               auditor: current_user.auditor?,
+             }
+           end
+         ),
+         page: (posthog_route_context if defined?(posthog_route_context)),
+         completedAction: (consume_posthog_admin_action if defined?(consume_posthog_admin_action)),
+       } %>
+    <% posthog_config.delete(:page) if posthog_config[:page].nil? %>
+    <% posthog_config.delete(:completedAction) if posthog_config[:completedAction].nil? %>
+    <meta name="posthog-config" content="<%= posthog_config.to_json %>">
+  <% end %>
+<% end %>

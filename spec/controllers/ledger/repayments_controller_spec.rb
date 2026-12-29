@@ -46,7 +46,7 @@ RSpec.describe Ledger::RepaymentsController, type: :controller do
 
         # The memo links to the candidate's popover like a ledger row, and the row ends in the Choose button.
         expect(response.body).to include(ledger_item_path(income.ledger_item))
-        expect(response.body).to include(%(id="#{ActionView::RecordIdentifier.dom_id(income.ledger_item, :badges)}"))
+        expect(response.parsed_body.at_css(".#{ActionView::RecordIdentifier.dom_id(income.ledger_item, :badges)}")).to be_present
         expect(response.body).to include(%(aria-label="Choose #{income.ledger_item.memo}, $100.00 on #{income.ledger_item.datetime.strftime("%b %-d, %Y")}"))
       end
 

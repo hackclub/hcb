@@ -18,4 +18,9 @@ class GSuiteMailerPreview < ActionMailer::Preview
     GSuiteMailer.with(g_suite_id: g_suite.id).notify_operations_of_entering_created_state.deliver_now
   end
 
+  def notify_operations_of_changed_domain
+    g_suite = GSuite.last
+    GSuiteMailer.with(g_suite_id: g_suite.id, previous_domain: "old.example.com").notify_operations_of_entering_created_state
+  end
+
 end

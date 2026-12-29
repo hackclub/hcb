@@ -12,7 +12,7 @@
       data-date-range-picker-name-start-value="start_date"
       data-date-range-picker-name-end-value="end_date"></div>
     <% params.except("start_date", "end_date").each do |k, v| %>
-      <%= hidden_field_tag k, v %>
+      <%= hidden_field_tag k, v, id: nil %>
     <% end %>
   </div>
 </div>

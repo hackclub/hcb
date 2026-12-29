@@ -1,12 +1,14 @@
 <% instance = local_assigns.__id__ %>
 <%# `instance` is only unique within one response; scope by receiptable so a popover (separate request) can't open another transaction's picker %>
 <% link_modal_id = ["link_receipt", (dom_id(receiptable) if defined?(receiptable)), ("popover" if local_assigns[:popover].present?), instance].compact.join("_") %>
+<%# A page can hold several of these forms: one per expense, or a transaction's popover over the Receipt Bin %>
+<% upload_button_id = ["upload_receipt_button", (dom_id(receiptable) if defined?(receiptable)), ("popover" if local_assigns[:popover].present?)].compact.join("_") %>
 <div id="<%= defined?(receiptable) ? "#{receiptable.id}_" : "" %>receipt_upload_form" class="receipt-uploader">
   <div class="<%= "mb3" if local_assigns[:include_spacing] %>" style="position: relative;">
     <%= form_with model: false, url: receipts_path, method: :post, remote: true, class: "flex flex-col justify-center#{" my-inbox-dropzone" if local_assigns[:restricted_dropzone]}", data: {
           turbo: defined?(turbo) ? turbo : "false",
           controller: "file-drop form uploading",
-          "uploading-button-value" => "upload-receipt-button",
+          "uploading-button-value" => upload_button_id,
           # The Receipt Bin's list, where its upload placeholders go; a transaction's go in its gallery
           "uploading-list-value" => ("receipts_list" unless defined?(receiptable)),
           action: "
@@ -101,7 +103,7 @@
           <%= form.label file_field_id,
                          for: file_input_id,
                          class: ["receipt-ticket__main", ("receipt-ticket__main--#{status}" if status), ("receipt-ticket__main--disabled" unless can_upload)].compact.join(" "),
-                         id: "upload-receipt-button",
+                         id: upload_button_id,
                          data: (status ? { controller: "reset-after", reset_after_text_value: "Add a receipt", reset_after_status_class: "receipt-ticket__main--error" } : {}) do %>
             <span class="receipt-ticket__icon" aria-hidden="true">
               <%= inline_icon "plus", size: 36, class: "receipt-ticket__glyph receipt-ticket__glyph--add" %>

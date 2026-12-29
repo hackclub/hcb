@@ -1,6 +1,6 @@
 <% title "Activity" %>
 <% page_md unless allowed_to?(:view_everyones_activity?, :staff) %>
-<%= render "users/nav" unless allowed_to?(:view_everyones_activity?, :staff) %>
+<%= render "users/nav", activity_feed: false unless allowed_to?(:view_everyones_activity?, :staff) %>
 <% @no_app_shell = true if allowed_to?(:view_everyones_activity?, :staff) %>
 
 <h2 class="heading">

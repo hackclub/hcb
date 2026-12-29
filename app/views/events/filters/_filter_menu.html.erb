@@ -83,7 +83,7 @@
               </div>
 
               <% request.query_parameters.except(:minimum_amount, :maximum_amount).each do |key, value| %>
-                <%= hidden_field_tag key, value %>
+                <%= hidden_field_tag key, value, id: nil %>
               <% end %>
             </div>
 
