@@ -193,7 +193,6 @@ class MyController < ApplicationController
 
     all_payments = @legal_entity.payments
 
-
     @failed_payments_counts = Payment.awaiting_retry
                                      .joins(:payee)
                                      .where(payees: { legal_entity_id: @legal_entities.select(:id) })
