@@ -20,7 +20,7 @@ describe AchTransfersController do
   end
 
   describe "cancel" do
-    it "records who canceled the transfer on its activity" do
+    it "logs the cancellation under whoever canceled it, without making them its processor" do
       event = create(:event)
       manager = create(:user)
       create(:organizer_position, user: manager, event:, role: :manager)
@@ -31,7 +31,10 @@ describe AchTransfersController do
       PublicActivity.with_tracking { post(:cancel, params: { id: ach_transfer.id }) }
 
       expect(ach_transfer.reload).to be_rejected
-      expect(PublicActivity::Activity.where(trackable: ach_transfer, key: "ach_transfer.rejected").sole.owner).to eq(manager)
+      expect(ach_transfer.processor).to be_nil
+      activity = PublicActivity::Activity.where(trackable: ach_transfer).sole
+      expect(activity.key).to eq("ach_transfer.canceled")
+      expect(activity.owner).to eq(manager)
     end
   end
 

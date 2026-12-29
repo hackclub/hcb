@@ -75,7 +75,7 @@ class AchTransfersController < ApplicationController
   def cancel
     authorize! @ach_transfer
 
-    @ach_transfer.mark_rejected!(current_user)
+    @ach_transfer.cancel!(current_user)
 
     redirect_to @ach_transfer.local_hcb_code
   end
