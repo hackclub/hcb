@@ -3,28 +3,10 @@
 <%= render "users/nav", selected: :pay %>
 
 <h1 class="heading flex-col sm:flex-row border-0 mb-0">
-  <div class="flex flex-row items-baseline gap-5 flex-wrap">
-    <span>
-      Pay
-    </span>
-
+  <div class="flex flex-col gap-2 max-w-full sm:flex-row sm:gap-5 sm:items-baseline">
+    Pay
     <% if @legal_entities.many? %>
-      <div data-controller="menu" data-menu-placement-value="bottom-start" class="inline-block">
-        <div class="text-white text-base flex items-center -mt-1 gap-0.5 opacity-75 font-[500] cursor-pointer ph-mask"
-                data-menu-target="toggle"
-                data-action="click->menu#toggle">
-          <%= @legal_entity.display_name %>
-          <%= inline_icon "down-caret", size: 20 %>
-                </div>
-        <div class="menu__content menu__content--2 h5 menu__content--compact" data-menu-target="content">
-          <% @legal_entities.each do |le| %>
-            <%= link_to my_pay_path(legal_entity_id: le.id), class: "flex items-center ph-mask#{" bold" if le == @legal_entity}" do %>
-              <%= inline_icon(le.person? ? "person" : "bank-account", size: 24) %>
-              <%= le.display_name %>
-            <% end %>
-          <% end %>
-        </div>
-      </div>
+      <%= render "users/legal_entity_switcher", legal_entities: @legal_entities, legal_entity: @legal_entity %>
     <% end %>
   </div>
   <div class="flex sm:ml-auto gap-2 items-center flex-wrap justify-center">
@@ -66,7 +48,7 @@
 
 <% if @contractor_positions.any? %>
   <% if @tax_form_required %>
-    <div class="card border b--warning warning flex items-center justify-between gap-4 p-4 mb-4">
+    <div class="card border b--warning warning flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 mb-4">
       <span class="flex items-center gap-2">
         <%= inline_icon "important", size: 32, class: "shrink-0" %>
         <span>
@@ -205,8 +187,8 @@
   <h2 class="mt-0 mb-2">Payment history</h2>
 <% end %>
 
-<div class="flex items-center gap-2 flex-col-reverse sm:flex-row mb-2">
-  <%= form_with(model: false, local: true, method: :get, class: "flex-1 w-full sm:w-auto") do |form| %>
+<div class="flex items-center gap-2 mb-2">
+  <%= form_with(model: false, local: true, method: :get, class: "flex-1 min-w-0") do |form| %>
     <%= render "events/filters/search", form: %>
   <% end %>
 
