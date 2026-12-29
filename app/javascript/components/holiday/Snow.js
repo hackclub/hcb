@@ -15,5 +15,9 @@ export default function Snow() {
     return () => showSnow.removeEventListener('change', update)
   }, [])
 
-  return enabled ? <Snowfall snowflakeCount={75} /> : null
+  // The canvas is absolute by default, and its wrapper in _seasonal.html.erb is
+  // 0x0, so it has to be fixed to fill the viewport.
+  return enabled ? (
+    <Snowfall snowflakeCount={75} style={{ position: 'fixed' }} />
+  ) : null
 }
