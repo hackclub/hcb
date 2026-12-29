@@ -1,6 +1,8 @@
 <%= form_with model: @comment&.new_record? ? [@comment.commentable, @comment] : @comment || [commentable, Comment.new], data: { turbo_frame: local_assigns.fetch(:turbo_frame) { turbo_frame_request_id }, controller: "submit-once" } do |form| %>
   <%= form.hidden_field :redirect_url, id: nil, value: url_for(only_path: false) %>
-  <%= form_errors @comment || Comment.new, "message", "We couldn't update your" %>
+  <div id="<%= dom_id(commentable, :comment_errors) %>">
+    <%= form_errors @comment || Comment.new, "comment" %>
+  </div>
 
   <div class="comment__name mt2">
     <%= user_mention current_user if allowed_to?(:view_own_name_on_comments?, @event, with: EventPolicy) %>
