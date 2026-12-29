@@ -42,7 +42,39 @@ RSpec.describe User::Session, type: :model do
       expect(user_session).not_to be_sudo_mode
     end
 
-    it "returns true if the most recently created login is less than 2 hours old" do
+    it "measures the sudo window from login completion rather than creation" do
+      freeze_time do
+        user = create(:user)
+        Flipper.enable(:sudo_mode_2015_07_21, user)
+        user_session = create(:user_session, verified: true, user:)
+        _initial_login = create(
+          :login,
+          user:,
+          user_session:,
+          aasm_state: "complete",
+          authenticated_with_email: true,
+          created_at: 3.hours.ago,
+          completed_at: 2.hours.ago - 1.second,
+        )
+
+        expect(user_session).not_to be_sudo_mode
+
+        _reauth_login = create(
+          :login,
+          is_reauthentication: true,
+          user:,
+          user_session:,
+          aasm_state: "complete",
+          authenticated_with_email: true,
+          created_at: 2.hours.ago - 10.minutes,
+          completed_at: 2.hours.ago,
+        )
+
+        expect(user_session).to be_sudo_mode
+      end
+    end
+
+    it "falls back to created_at for legacy completed logins without completed_at" do
       freeze_time do
         user = create(:user)
         Flipper.enable(:sudo_mode_2015_07_21, user)
@@ -54,6 +86,7 @@ RSpec.describe User::Session, type: :model do
           aasm_state: "complete",
           authenticated_with_email: true,
           created_at: 2.hours.ago - 1.second,
+          completed_at: nil,
         )
 
         expect(user_session).not_to be_sudo_mode
@@ -65,7 +98,8 @@ RSpec.describe User::Session, type: :model do
           user_session:,
           aasm_state: "complete",
           authenticated_with_email: true,
-          created_at: 2.hours.ago
+          created_at: 2.hours.ago,
+          completed_at: nil,
         )
 
         expect(user_session).to be_sudo_mode
@@ -82,7 +116,7 @@ RSpec.describe User::Session, type: :model do
       expect(user_session.last_reauthenticated_at).to be_nil
     end
 
-    it "returns the latest reauthentication time" do
+    it "returns the latest reauthentication completion time" do
       user_session = create(:user_session, verified: true)
       initial_login = create(:login, user: user_session.user, authenticated_with_email: true)
       initial_login.update!(user_session:)
@@ -92,10 +126,31 @@ RSpec.describe User::Session, type: :model do
       reauth1.update!(user_session:)
 
       travel(1.hour)
-      reauth2 = create(:login, user: user_session.user, authenticated_with_email: true, is_reauthentication: true)
+      reauth2 = create(:login, user: user_session.user, is_reauthentication: true)
+      travel(10.minutes)
+      reauth2.update!(authenticated_with_email: true)
       reauth2.update!(user_session:)
 
-      expect(user_session.last_reauthenticated_at).to eq(reauth2.created_at)
+      expect(user_session.last_reauthenticated_at).to eq(reauth2.reload.completed_at)
+      expect(user_session.last_reauthenticated_at).to be > reauth2.created_at
+    end
+
+    it "falls back to created_at when completed_at is nil" do
+      freeze_time do
+        user_session = create(:user_session, verified: true)
+        reauth = create(
+          :login,
+          user: user_session.user,
+          user_session:,
+          aasm_state: "complete",
+          authenticated_with_email: true,
+          is_reauthentication: true,
+          created_at: 1.hour.ago,
+          completed_at: nil,
+        )
+
+        expect(user_session.last_reauthenticated_at).to eq(reauth.created_at)
+      end
     end
   end
 
