@@ -24,6 +24,9 @@ document.addEventListener('turbo:before-cache', () => {
 import './controllers'
 import './confirm'
 import './modal'
+import { startPosthog } from './posthog'
+
+startPosthog()
 
 import { Turbo } from '@hotwired/turbo-rails'
 window.Turbo = Turbo

@@ -37,8 +37,8 @@
             <em>(deleted)</em>
           <% end %>
         </td>
-        <td class="fs-exclude"><%= an.account_number %></td>
-        <td class="fs-exclude"><%= an.routing_number %></td>
+        <td class="ph-no-capture"><%= an.account_number %></td>
+        <td class="ph-no-capture"><%= an.routing_number %></td>
         <td><%= admin_boolean_badge(an.deposit_only) %></td>
       </tr>
     <% end %>

@@ -13,8 +13,10 @@ describe SponsorsController do
     create_session(user, verified: true)
   end
 
-  let(:user) { create(:user) }
-  let(:event) { create(:event, organizers: [user]) }
+  let_it_be(:user) { create(:user) }
+  let_it_be(:event) { create(:event, organizers: [user]) }
+  # Per example: creating a sponsor calls Stripe, which the rspec-mocks stub
+  # above stands in for, and those can't run in before_all.
   let!(:sponsor) { create(:sponsor, event:, name: "Raviga Capital", address_country: "US") }
 
   describe "event_index" do

@@ -4,8 +4,8 @@ require "rails_helper"
 
 # A contract has to start within the lead time, but can end after it.
 RSpec.describe "Contractor position dates", type: :system do
-  let(:manager) { create(:user) }
-  let(:event) { create(:event) }
+  let_it_be(:manager) { create(:user) }
+  let_it_be(:event) { create(:event) }
   let(:position) { create(:payroll_position, payee: create(:payee, event:)) }
   let(:start_max) { Date.current + Payroll::Position::MAX_START_LEAD_TIME }
   let(:start_input) { find("input[aria-label='Start date']") }
@@ -31,6 +31,7 @@ RSpec.describe "Contractor position dates", type: :system do
     # Flipper's instance is thread-local, so enabling it here wouldn't reach the app server
     allow(Flipper).to receive(:enabled?).and_call_original
     allow(Flipper).to receive(:enabled?).with(:payments_contractors_refresh_2026_06_26, event).and_return(true)
+    allow(Flipper).to receive(:enabled?).with(:contractors_2026_12_29, event).and_return(true)
     create(:organizer_position, user: manager, event:, role: :manager, first_time: false)
     sign_in(manager)
     visit edit_payroll_position_path(position)

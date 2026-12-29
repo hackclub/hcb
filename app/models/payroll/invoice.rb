@@ -53,7 +53,8 @@ module Payroll
 
     validates :currency, inclusion: { in: Money::Currency.all.map(&:iso_code) }
     validate :currency_matches_position
-    validates :start_date, :end_date, presence: true, on: :create
+    validate :position_accepting_invoices, on: :create
+    validates :name, :start_date, :end_date, presence: true, on: :create
     validate :end_date_not_before_start_date
     validate :dates_within_position_period, on: :create
 
@@ -172,6 +173,17 @@ module Payroll
       { amount_cents: fee_cents, reason: payout_method.fee_reason }
     end
 
+    def fee_charged?
+      payment&.current_attempt&.fee_cents.present?
+    end
+
+    def charged_fee_details
+      attempt = payment&.current_attempt
+      return nil unless attempt&.fee_cents&.positive?
+
+      { amount_cents: attempt.fee_cents, reason: attempt.payout_method.fee_reason }
+    end
+
     private
 
     # The document the contractor uploaded is the receipt for the payment their
@@ -192,6 +204,14 @@ module Payroll
       return if approved?
 
       Payroll::InvoiceMailer.with(invoice: self).submitted.deliver_later
+    end
+
+    # Backstops Payroll::InvoicePolicy so a position's single post-expiry
+    # final invoice can't be exceeded (e.g. by a double submit).
+    def position_accepting_invoices
+      return if payroll_position.accepting_invoices?
+
+      errors.add(:base, "This position is no longer accepting invoices")
     end
 
     def currency_matches_position

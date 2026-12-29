@@ -15,7 +15,7 @@ RSpec.describe HashedTransaction, type: :model do
 
   describe "#memo" do
     context "source is emburse without memo details and a negative amount_cents" do
-      let(:hashed_transaction) { create(:hashed_transaction, :emburse) }
+      let_it_be(:hashed_transaction) { create(:hashed_transaction, :emburse) }
 
       before do
         hashed_transaction.raw_emburse_transaction.update_column(:amount_cents, -300)

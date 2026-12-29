@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe Api::V3::InvoicePolicy do
-  let(:event) { create(:event) }
-  let(:manager) { create(:user).tap { create(:organizer_position, event:, user: it, role: :manager) } }
+  let_it_be(:event) { create(:event) }
+  let_it_be(:manager) { create(:user).tap { create(:organizer_position, event:, user: it, role: :manager) } }
 
   # ApplicationPolicy has no new? or edit?, and no default rules.
   it "answers only create?" do

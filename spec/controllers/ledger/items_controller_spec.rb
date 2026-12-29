@@ -6,19 +6,22 @@ RSpec.describe Ledger::ItemsController, type: :controller do
   include SessionSupport
   render_views
 
-  let(:event) { create(:event) }
+  let_it_be(:event) { create(:event) }
   let(:ledger) { event.ledger }
-  let(:item) { create(:ledger_item) }
+  let_it_be(:item) { create(:ledger_item) }
 
   before do
     create(:ledger_mapping, :on_primary, ledger:, ledger_item: item)
   end
 
   context "as a member" do
-    let(:member_user) { create(:user) }
+    let_it_be(:member_user) { create(:user) }
+
+    before_all do
+      create(:organizer_position, event:, user: member_user, role: :member)
+    end
 
     before do
-      create(:organizer_position, event:, user: member_user, role: :member)
       create_session(member_user, verified: true)
     end
 
@@ -287,7 +290,7 @@ RSpec.describe Ledger::ItemsController, type: :controller do
 
         expect(response).to be_successful
         expect(response.body).to include("Snacks")
-        expect(response.body).to include(%(id="ledger_item_#{item.hashid}_tag_#{tag.hashid}"))
+        expect(response.parsed_body.at_css(".ledger_item_#{item.hashid}_tag_#{tag.hashid}")).to be_present
         expect(response.body).not_to include("+ Add tag")
       end
 
@@ -322,7 +325,7 @@ RSpec.describe Ledger::ItemsController, type: :controller do
         get :show, params: { id: group.ledger_item.hashid }
 
         expect(response).to be_successful
-        expect(response.body).to include(%(id="ledger_item_#{group.ledger_item.hashid}_tag_#{hcb_tag.hashid}"))
+        expect(response.parsed_body.at_css(".ledger_item_#{group.ledger_item.hashid}_tag_#{hcb_tag.hashid}")).to be_present
       end
     end
 
@@ -360,7 +363,7 @@ RSpec.describe Ledger::ItemsController, type: :controller do
 
     it "updates the counts on the item's ledger row when shown in a popover" do
       create_session(create(:user, :make_auditor), verified: true)
-      target = "turbo-stream[action='replace'][target='badges_ledger_item_#{item.id}']"
+      target = "turbo-stream[action='replace'][targets='.badges_ledger_item_#{item.id}']"
 
       get :show, params: { id: item.hashid, frame: true }
       expect(Nokogiri::HTML5(response.body).at_css(target)).to be_present
@@ -466,15 +469,15 @@ RSpec.describe Ledger::ItemsController, type: :controller do
     end
 
     context "for a transfer staff process by hand" do
-      let(:event) { create(:event, :with_positive_balance) }
+      let_it_be(:event) { create(:event, :with_positive_balance) }
 
-      let(:wire) do
+      let_it_be(:wire) do
         stub_request(:get, "https://api.column.com/institutions/DEUTDEDB")
           .to_return_json(status: 200, body: { country_code: "DE" })
         create(:wire, :pending, event:)
       end
 
-      let(:paypal_transfer) do
+      let_it_be(:paypal_transfer) do
         # New PayPal transfers are refused at validation, so save past it to
         # stand in for one created before that.
         PaypalTransfer.new(
@@ -517,10 +520,13 @@ RSpec.describe Ledger::ItemsController, type: :controller do
   end
 
   context "as a reader (not a member)" do
-    let(:reader_user) { create(:user) }
+    let_it_be(:reader_user) { create(:user) }
+
+    before_all do
+      create(:organizer_position, event:, user: reader_user, role: :reader)
+    end
 
     before do
-      create(:organizer_position, event:, user: reader_user, role: :reader)
       create_session(reader_user, verified: true)
     end
 
@@ -556,6 +562,58 @@ RSpec.describe Ledger::ItemsController, type: :controller do
         expect(page.at_css("#comment-#{comment.hashid}")).to be_present
         expect(page.at_css("form[action='#{ledger_item_comments_path(item)}']")).to be_present
       end
+    end
+  end
+
+  describe "the count of comments on the other side of a transfer" do
+    let(:sender) { create(:event, name: "Sender Org") }
+    let(:recipient) { create(:event, name: "Recipient Org") }
+    let(:transfer) { create(:disbursement, :deposited, source_event: sender, event: recipient, amount: 150_00) }
+    let!(:outgoing) { transfer_item(sender, -150_00, transfer.outgoing_hcb_code, "Disbursement::Outgoing") }
+    let!(:incoming) { transfer_item(recipient, 150_00, transfer.incoming_hcb_code, "Disbursement::Incoming") }
+    let(:member) { create(:user) }
+
+    before do
+      [sender, recipient].each { |org| create(:organizer_position, event: org, user: member, role: :member) }
+      create(:comment, commentable: incoming, admin_only: true)
+    end
+
+    def transfer_item(org, amount_cents, hcb_code, linked_object_type)
+      ct = create(:canonical_transaction, event: org, amount_cents:)
+      item = ct.ledger_item
+      # The transaction gets an HCB code of its own on create, so move it to the transfer's
+      item.hcb_code.update!(ledger_item: nil)
+      ct.update_columns(hcb_code:)
+      HcbCode.find_or_create_by!(hcb_code:).update!(ledger_item: item)
+      item.update_columns(linked_object_type:, linked_object_id: transfer.id)
+      item.reload
+    end
+
+    it "is hidden from a member when every comment is admin-only" do
+      create_session(member, verified: true)
+
+      get :show, params: { id: outgoing.hashid }
+
+      expect(response).to be_successful
+      expect(response.body).not_to match(/other comments? from/)
+    end
+
+    it "leaves admin-only comments out for a member" do
+      create(:comment, commentable: incoming)
+      create_session(member, verified: true)
+
+      get :show, params: { id: outgoing.hashid }
+
+      expect(response.body).to match(/View 1 other comment\s+from Recipient Org/)
+    end
+
+    it "includes admin-only comments for an auditor" do
+      create(:comment, commentable: incoming)
+      create_session(create(:user, :make_auditor), verified: true)
+
+      get :show, params: { id: outgoing.hashid }
+
+      expect(response.body).to match(/View 2 other comments\s+from Recipient Org/)
     end
   end
 end

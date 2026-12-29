@@ -3,7 +3,9 @@
 require "rails_helper"
 
 RSpec.describe PublicIdentifiable do
-  let!(:users) { create_list(:user, 3) }
+  # No example changes these users. Without refind so that reading them inside
+  # `user_query_count` adds no query of its own.
+  let_it_be(:users, refind: false) { create_list(:user, 3) }
   let(:public_ids) { users.map(&:public_id) }
 
   def user_query_count(&block)

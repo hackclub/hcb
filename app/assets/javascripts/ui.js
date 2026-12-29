@@ -24,12 +24,14 @@ document.addEventListener('turbo:before-fetch-response', async event => {
     ?.innerHTML.trim()
   if (!flash) return
 
-  const container = document.getElementById(
-    frame.closest('#shared_popover')
-      ? 'shared_popover_flash'
-      : 'flash-container'
-  )
-  if (container) container.innerHTML = flash
+  // The sidebar layout has a desktop and a mobile copy of the flash; fill both
+  const ids = frame.closest('#shared_popover')
+    ? ['shared_popover_flash']
+    : ['flash-container', 'flash-container-mobile']
+  for (const id of ids) {
+    const container = document.getElementById(id)
+    if (container) container.innerHTML = flash
+  }
 })
 
 // Redirects out of a popover lose its frame, so reload it in place once (so errors can't loop)
@@ -519,9 +521,17 @@ $(document).on(
   'keydown',
   '[data-behavior~=ctrl_enter_submit]',
   function (event) {
-    if ((event.ctrlKey || event.metaKey) && event.key == 'Enter') {
-      $(this).closest('form').get(0).requestSubmit()
-    }
+    if (!(event.ctrlKey || event.metaKey) || event.key != 'Enter') return
+
+    const form = this.form || this.closest('form')
+    if (!form) return
+    event.preventDefault()
+
+    // Submit with the form's default button, as Enter in a text field does,
+    // so its data-turbo-confirm still asks and a disabled one still blocks
+    const submitter = [...form.elements].find(el => el.type === 'submit')
+    if (submitter?.disabled) return
+    form.requestSubmit(submitter)
   }
 )
 

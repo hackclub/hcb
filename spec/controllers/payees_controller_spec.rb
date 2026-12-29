@@ -6,8 +6,8 @@ RSpec.describe PayeesController do
   include SessionSupport
 
   describe "POST #create" do
-    let(:user) { create(:user) }
-    let(:event) { create(:event, organizers: [user]) }
+    let_it_be(:user) { create(:user) }
+    let_it_be(:event) { create(:event, organizers: [user]) }
 
     before do
       Flipper.enable(:payments_contractors_refresh_2026_06_26, event)
@@ -15,10 +15,6 @@ RSpec.describe PayeesController do
     end
 
     context "on the manual path" do
-      before do
-        Flipper.enable(:manual_payees_2026_08_05, event)
-      end
-
       it "creates a payee and a managed legal entity, then redirects with the payee selected" do
         expect do
           post :create, params: {
@@ -79,8 +75,8 @@ RSpec.describe PayeesController do
   describe "GET #index" do
     render_views
 
-    let(:user) { create(:user) }
-    let(:event) { create(:event, organizers: [user]) }
+    let_it_be(:user) { create(:user) }
+    let_it_be(:event) { create(:event, organizers: [user]) }
 
     before do
       Flipper.enable(:payments_contractors_refresh_2026_06_26, event)
@@ -111,8 +107,8 @@ RSpec.describe PayeesController do
   end
 
   describe "GET #check_email" do
-    let(:user) { create(:user) }
-    let(:event) { create(:event, organizers: [user]) }
+    let_it_be(:user) { create(:user) }
+    let_it_be(:event) { create(:event, organizers: [user]) }
 
     before do
       Flipper.enable(:payments_contractors_refresh_2026_06_26, event)
@@ -212,10 +208,12 @@ RSpec.describe PayeesController do
   end
 
   describe "linking a managed payee to the recipient's legal entity" do
-    let(:user) { create(:user) }
-    let(:event) { create(:event) }
-    let(:managed) { create(:legal_entity, :person, managing_event: event) }
-    let!(:payee) { create(:payee, event:, legal_entity: managed, email: user.email, display_name: "Orpheus") }
+    let_it_be(:user) { create(:user) }
+    # Named explicitly: the page HTML-escapes the name, so a generated one with
+    # an apostrophe would not match `include(event.name)`.
+    let_it_be(:event) { create(:event, name: "Payee Linking Test Org") }
+    let_it_be(:managed) { create(:legal_entity, :person, managing_event: event) }
+    let_it_be(:payee) { create(:payee, event:, legal_entity: managed, email: user.email, display_name: "Orpheus") }
 
     before do
       allow(PaymentMailer).to receive(:with).and_return(double.as_null_object)

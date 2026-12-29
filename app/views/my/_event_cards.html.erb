@@ -18,7 +18,7 @@
           <% linkable = allowed_to?(:show?, c) %>
           <tr class="<%= "clickable" if linkable %>">
             <td><%= (c.card_grant.present? ? c.card_grant.purpose : c.name).presence || tag.span("—", class: "muted") %></td>
-            <td class="fs-mask"><%= c.hidden_card_number_with_last_four %></td>
+            <td class="ph-mask"><%= c.hidden_card_number_with_last_four %></td>
             <td><%= c.virtual? ? "Virtual" : "Physical" %></td>
             <td><span class="ml0 badge bg-<%= c.state %>"><%= c.state_text %></span></td>
             <td class="text-right">

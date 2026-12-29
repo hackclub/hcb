@@ -3,11 +3,11 @@
 require "rails_helper"
 
 RSpec.describe LegalEntityPolicy, type: :policy do
-  let(:legal_entity) { create(:legal_entity) }
-  let(:owner) { create(:user).tap { |user| legal_entity.users << user } }
-  let(:stranger) { create(:user) }
-  let(:auditor) { create(:user, access_level: :auditor) }
-  let(:admin) { create(:user, access_level: :admin) }
+  let_it_be(:legal_entity) { create(:legal_entity) }
+  let_it_be(:owner) { create(:user).tap { |user| legal_entity.users << user } }
+  let_it_be(:stranger) { create(:user) }
+  let_it_be(:auditor) { create(:user, access_level: :auditor) }
+  let_it_be(:admin) { create(:user, access_level: :admin) }
 
   describe "#show_masked_tin?" do
     it "lets the taxpayer see their own masked TIN" do

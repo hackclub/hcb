@@ -16,7 +16,7 @@ module Payroll
       invoice = @position.invoices.build
       @can_review = allowed_to?(:approve?, invoice)
       @can_upload_invoice = allowed_to?(:on_behalf?, invoice)
-      @invoices = @position.invoices.includes(:reviewed_by, payment: { current_attempt: { payout: :ledger_item } }).order(created_at: :desc)
+      @invoices = @position.invoices.includes(:reviewed_by, payment: { current_attempt: [:payout_method, { payout: :ledger_item }] }).order(created_at: :desc)
       @payments = @position.payee.payments.order(created_at: :desc)
 
       @position.contract&.party(:organizer)&.sync_with_docuseal
@@ -149,7 +149,7 @@ module Payroll
 
       @position.mark_terminated!
 
-      flash[:success] = "Contractor position successfully terminated"
+      flash[:success] = "Contractor position terminated"
 
       redirect_to payroll_position_path(@position)
     end

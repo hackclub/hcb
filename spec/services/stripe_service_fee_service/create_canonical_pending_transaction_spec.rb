@@ -5,7 +5,7 @@ require "rails_helper"
 RSpec.describe StripeServiceFeeService::CreateCanonicalPendingTransaction, type: :service do
   # The pending transaction is mapped to the Hack Club Bank event, which must
   # exist for the service to succeed.
-  let!(:hack_club_bank) { create(:event, id: EventMappingEngine::EventIds::HACK_CLUB_BANK) }
+  let_it_be(:hack_club_bank) { create(:event, id: EventMappingEngine::EventIds::HACK_CLUB_BANK) }
 
   before do
     # StripeServiceFee creates a StripeTopup on create, which calls the Stripe API.

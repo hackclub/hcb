@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "Application reminder unsubscribe", type: :request do
-  let(:application) { create(:event_application) }
+  let_it_be(:application) { create(:event_application) }
   let(:path) { unsubscribe_application_path(application.signed_id(purpose: :unsubscribe)) }
 
   it "links to a signed, login-free confirmation page and archives only after confirmation" do

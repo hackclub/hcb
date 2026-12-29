@@ -22,12 +22,12 @@
       <%= render "ledger/items/icon", ledger_item: item %>
     </div>
   </td>
-  <td class="hidden sm:table-cell nowrap"><%= time_tag(item.datetime, date) %></td>
+  <td class="hidden ledger-wide:table-cell nowrap"><%= time_tag(item.datetime, date) %></td>
   <td class="transaction__memo transaction__memo--fluid">
-    <div class="flex-wrap sm:flex-nowrap">
-      <div class="contents sm:block flex-auto min-w-0">
+    <div class="flex-wrap ledger-wide:flex-nowrap">
+      <div class="contents ledger-wide:block flex-auto min-w-0">
         <div class="flex items-center gap-[1ch] w-full min-w-0">
-          <%= render "ledger/items/status", ledger_item: item, class_name: "hidden sm:inline-flex" %>
+          <%= render "ledger/items/status", ledger_item: item, class_name: "hidden ledger-wide:inline-flex" %>
           <div class="min-w-0 overflow-hidden text-ellipsis" title="<%= item.memo %>">
             <%= render "ledger/items/memo/memo_text", item: %>
           </div>
@@ -43,8 +43,8 @@
     <span class="flex items-center justify-end tabular-nums"><%= item.amount.format %></span>
     <% if partially_repaid %>
       <%# Shortened on a phone, where this would otherwise take the column's width from the memo. %>
-      <span class="hidden sm:block muted text-sm font-normal"><%= render_money(unrepaid_cents) %> left to repay</span>
-      <span class="block sm:hidden muted text-sm font-normal"><%= render_money(unrepaid_cents) %> left</span>
+      <span class="hidden ledger-wide:block muted text-sm font-normal"><%= render_money(unrepaid_cents) %> left to repay</span>
+      <span class="block ledger-wide:hidden muted text-sm font-normal"><%= render_money(unrepaid_cents) %> left</span>
     <% end %>
   </td>
 </tr>

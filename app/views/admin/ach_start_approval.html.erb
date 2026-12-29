@@ -63,7 +63,7 @@
               </td>
             </tr>
           <% end %>
-          <tr class="fs-exclude">
+          <tr class="ph-no-capture">
             <td style="text-align: right;">Payee Name</td>
             <td><%= @ach_transfer.recipient_name %></td>
             <td>
@@ -73,7 +73,7 @@
             </td>
           </tr>
           <% if @ach_transfer.recipient_tel.present? %>
-            <tr class="fs-exclude">
+            <tr class="ph-no-capture">
               <td style="text-align: right;">Payee Phone Number</td>
               <td><%= @ach_transfer.recipient_tel %></td>
               <td>
@@ -94,6 +94,10 @@
                 <%= render partial: "admin/payment_link", locals: { payout: @ach_transfer } %>
               </td>
             </tr>
+            <tr>
+              <td class="text-right">Entity type</td>
+              <td><%= @ach_transfer.payment.legal_entity&.entity_type&.humanize || "Unknown" %></td>
+            </tr>
           <% end %>
           <% if @ach_transfer.invoiced_at.present? %>
             <tr>
@@ -101,12 +105,12 @@
               <td><%= @ach_transfer.invoiced_at.strftime("%B %-d, %Y") %></td>
             </tr>
           <% end %>
-          <tr class="fs-exclude">
+          <tr class="ph-no-capture">
             <td style="text-align: right;">Bank Name:</td>
             <td><%= @ach_transfer.bank_name %></td>
           </tr>
           <% if allowed_to?(:view_account_routing_numbers?, @ach_transfer) %>
-            <tr class="fs-exclude">
+            <tr class="ph-no-capture">
               <td style="text-align: right;">Account Number:</td>
               <td><%= @ach_transfer.account_number %></td>
               <td>
@@ -115,7 +119,7 @@
                 </span>
               </td>
             </tr>
-            <tr class="fs-exclude">
+            <tr class="ph-no-capture">
               <td style="text-align: right;">Routing Number:</td>
               <td><%= @ach_transfer.routing_number %></td>
               <td>
@@ -144,7 +148,7 @@
             </td>
           </tr>
           <% if @ach_transfer.employee_payment.present? %>
-            <tr class="fs-exclude">
+            <tr class="ph-no-capture">
               <td style="text-align: right;">Employee:</td>
               <td><%= @ach_transfer.employee_payment.employee.user.full_name %></td>
             </tr>
@@ -222,7 +226,7 @@
 
           <div class="field">
             <%= form.label "Reject with a comment", class: "bold mb1" %> <br>
-            <%= form.text_area :comment, style: "width: 400px;", placeholder: "(Markdown supported)" %>
+            <%= form.text_area :comment, "data-behavior": "ctrl_enter_submit", style: "width: 400px;", placeholder: "(Markdown supported)" %>
           </div>
 
           <%= form.submit "Reject", data: { turbo_confirm: "Mark as rejected? This requires you to communicate to the organizer about the reason why.", turbo_confirm_danger: true } %>

@@ -230,7 +230,7 @@
             <% button_hint = capture do %>
               <span class="bold">Your next step:</span> after adding all of your expenses, submit the report to request a review.
               <% if payout_method.present? && user == current_user %>
-                <br>You will be reimbursed via <strong><%= payout_method.payout_summary %></strong>.
+                <br>You will be reimbursed via <strong class="ph-mask"><%= payout_method.payout_summary %></strong>.
               <% end %>
             <% end %>
           <% end %>
@@ -269,7 +269,7 @@
               <% button_hint = capture do %>
                 <span class="bold">Your next step:</span> after adding all of your expenses, submit the report to request a review.
                 <% if payout_method.present? && user == current_user %>
-                  <br>You will be reimbursed via <strong><%= payout_method.payout_summary %></strong>.
+                  <br>You will be reimbursed via <strong class="ph-mask"><%= payout_method.payout_summary %></strong>.
                 <% end %>
               <% end %>
             <% end %>
@@ -281,7 +281,7 @@
             <% button_hint = capture do %>
               <span class="bold">Your next step:</span> after adding all of your expenses, submit the report to request a review.
               <% if payout_method.present? && user == current_user %>
-                <br>You will be reimbursed via <strong><%= payout_method.payout_summary %></strong>.
+                <br>You will be reimbursed via <strong class="ph-mask"><%= payout_method.payout_summary %></strong>.
               <% end %>
             <% end %>
           </button>
@@ -345,13 +345,13 @@
               <% turbo_confirm = ["⚠️ WARNING: This wire is below the $500 minimum. After approving this reimbursement, make sure to send a #{render_money(Wire::SMALL_WIRE_FEE_AMOUNT_CENTS)} disbursement from #{report.event.name} to HCB Operations and leave a comment on it linking to this report.", turbo_confirm].compact.join("\n\n") %>
             <% end %>
             <% if payout_method.is_a?(LegalEntity::PayoutMethod::WiseTransfer) %>
-              <button class="btn bg-info whitespace-nowrap" data-modal="convert_to_wise_transfer" id="submit_button">
+              <button class="btn bg-info whitespace-nowrap" data-modal="convert_to_wise_transfer">
                 <%= inline_icon "thumbsup" %>
                 Approve & send Wise reimbursement
               </button>
               <%= modal "Process Wise reimbursement", id: "convert_to_wise_transfer", size: :wide do %>
 
-                <button class="btn bg-info whitespace-nowrap" data-modal="wise_approval" id="submit_button">
+                <button class="btn bg-info whitespace-nowrap" data-modal="wise_approval">
                   <%= inline_icon "attachment" %>
                   Preferred: Process as reimbursement report
                 </button>

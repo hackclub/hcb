@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "GET /admin/emails", type: :request do
-  let(:admin) { create(:user, :make_admin) }
+  let_it_be(:admin) { create(:user, :make_admin) }
 
   before do
     admin_session = create(:user_session, user: admin, verified: true, expiration_at: 1.hour.from_now)

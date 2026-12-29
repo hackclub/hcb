@@ -5,7 +5,7 @@ require "rails_helper"
 RSpec.describe User::SendSmsJob do
   # `phone_number_verified` is force-reset to false whenever `phone_number` changes
   # (see User#on_phone_number_update), so it must be set in a separate update.
-  let(:user) do
+  let_it_be(:user) do
     create(:user, phone_number: "+18556254225").tap { |u| u.update!(phone_number_verified: true) }
   end
 

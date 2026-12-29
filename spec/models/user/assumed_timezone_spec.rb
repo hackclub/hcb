@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe User, type: :model do
-  let(:user) { create(:user) }
+  let_it_be(:user) { create(:user) }
 
   def session_with(timezone, last_seen_at:)
     create(:user_session, user:, timezone:, last_seen_at:)

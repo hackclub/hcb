@@ -5,13 +5,13 @@ require "base64"
 require "digest"
 
 RSpec.describe "MCP file uploads (io.modelcontextprotocol/files)", type: :request do
-  let(:user) { create(:user) }
-  let(:event) { create(:event, name: "Hack Club HQ") }
+  let_it_be(:user) { create(:user) }
+  let_it_be(:event) { create(:event, name: "Hack Club HQ") }
   let(:token) { create(:api_token, user:, scopes: "mcp", expires_in: 1.hour) }
   let(:receipt_bytes) { file_fixture("receipt.png").binread }
   let(:receipt_digest) { Base64.urlsafe_encode64(Digest::SHA256.digest(receipt_bytes), padding: false) }
 
-  before { create(:organizer_position, user:, event:) }
+  before_all { create(:organizer_position, user:, event:) }
 
   def modern_meta(extensions: { "io.modelcontextprotocol/files" => { upload: {} } })
     {

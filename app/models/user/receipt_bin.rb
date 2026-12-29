@@ -9,12 +9,13 @@ class User
     def suggested_receipt_pairings(receipt: nil)
       receipts = Receipt.in_receipt_bin.where(user: @user)
       receipts = receipts.where(id: receipt.id) if receipt
+      receipt_ids = receipts.ids
       # Don't suggest receipts ignored more than twice
-      ineligible_receipt_ids = SuggestedPairing.ignored.group("receipt_id").having("COUNT(*) >= 2").pluck(:receipt_id)
+      ineligible_receipt_ids = SuggestedPairing.ignored.where(receipt_id: receipt_ids).group("receipt_id").having("COUNT(*) >= 2").pluck(:receipt_id)
 
       SuggestedPairing
         .unreviewed
-        .where(receipt_id: receipts.ids - ineligible_receipt_ids)
+        .where(receipt_id: receipt_ids - ineligible_receipt_ids)
         .where("distance <= ?", ReceiptService::Match::MAX_DISTANCE)
         # Only get the closest pairing for each receipt
         .closest_eligible_first

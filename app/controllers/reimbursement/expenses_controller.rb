@@ -75,7 +75,7 @@ module Reimbursement
       if @expense.save
         respond_to do |format|
           format.turbo_stream { render turbo_stream: on_update_streams }
-          format.html { redirect_to @expense.report, flash: { success: "Expense successfully updated." } }
+          format.html { redirect_to @expense.report, flash: { success: "Expense updated." } }
         end
       else
         redirect_to @expense.report, flash: { error: @expense.errors.full_messages.to_sentence }
@@ -110,7 +110,7 @@ module Reimbursement
       if @expense.delete
         respond_to do |format|
           format.turbo_stream { render turbo_stream: on_delete_streams }
-          format.html { redirect_to @expense.report, flash: { success: "Expense successfully deleted." } }
+          format.html { redirect_to @expense.report, flash: { success: "Expense deleted." } }
         end
       else
         redirect_to @expense.report, flash: { error: @expense.errors.full_messages.to_sentence }

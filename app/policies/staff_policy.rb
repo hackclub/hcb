@@ -31,6 +31,9 @@ class StaffPolicy < ApplicationPolicy
   # Pages behind `signed_in_admin`, like the admin namespace. An org URL that
   # matches nothing sends these viewers to the admin org search, not home.
   alias_rule :open_admin_pages?, to: :auditor?
+  # Finding the org behind a Stripe charge ID, on the bookkeeping page in the
+  # admin namespace.
+  alias_rule :look_up_stripe_charges?, to: :auditor?
   # Org URLs with the org's database ID (`/123`), not only its slug.
   alias_rule :look_up_organizations_by_id?, to: :auditor?
   # Rack::MiniProfiler on every page.
