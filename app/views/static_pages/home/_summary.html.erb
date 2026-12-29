@@ -1,0 +1,32 @@
+<%# locals: () %>
+<%# Missing receipts live in the To do list, with what's at stake; they aren't repeated here. %>
+
+<% this_month = @home.spent_this_month_cents %>
+<% last_month_to_date = @home.spent_last_month_to_date_cents %>
+<% last_month = @home.spent_last_month_cents %>
+<% charges = @home.charges_this_month_count %>
+<% delta = this_month - last_month_to_date %>
+<% last_month_name = 1.month.ago.strftime("%B") %>
+
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+  <div class="card card--breakdown flex flex-col gap-1">
+    <span class="muted font-medium">Spent in <%= Date.current.strftime("%B") %> so far</span>
+    <span class="text-3xl font-bold tabular-nums"><%= render_money this_month %></span>
+    <span class="muted text-sm">
+      <%= pluralize charges, "charge" %>
+      <% if last_month_to_date > 0 || this_month > 0 %>
+        &bull;
+        <% if delta.zero? %>
+          same as this point in <%= last_month_name %>
+        <% else %>
+          <%= render_money delta.abs %> <%= delta.positive? ? "more" : "less" %> than this point in <%= last_month_name %>
+        <% end %>
+      <% end %>
+    </span>
+  </div>
+  <div class="card card--breakdown flex flex-col gap-1">
+    <span class="muted font-medium">Spent in <%= last_month_name %></span>
+    <span class="text-3xl font-bold tabular-nums"><%= render_money last_month %></span>
+    <span class="muted text-sm">The whole month</span>
+  </div>
+</div>

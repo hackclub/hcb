@@ -1,0 +1,18 @@
+<%# locals: (count:, urgency:) %>
+<%# The receipts to-do, saying what's at stake once card locking applies to the user. %>
+
+<% receipts = pluralize(count, "receipt") %>
+<% due_in = CardLocking.time_remaining_in_words(@home.next_receipt_due_at) %>
+
+<% title, subtitle, badge = case urgency
+                            when :locked
+                              ["Your cards are locked", "Upload #{receipts} to unlock them in seconds", "error"]
+                            when :overdue
+                              ["#{receipts.capitalize} overdue", "Upload #{count == 1 ? "it" : "them"} now or your cards will lock", "error"]
+                            when :due_soon
+                              ["#{receipts.capitalize} due#{" in #{due_in}" if due_in}", "Upload #{count == 1 ? "it" : "them"} before your cards lock", "warning"]
+                            else
+                              ["#{pluralize count, "transaction"} #{count == 1 ? "needs" : "need"} a receipt", "Upload receipts for charges on your cards", "warning"]
+                            end %>
+
+<%= render "static_pages/home/todo_row", href: my_inbox_path, badge:, title:, subtitle:, cta: "Upload" %>

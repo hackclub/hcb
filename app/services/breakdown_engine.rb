@@ -55,11 +55,27 @@ module BreakdownEngine
   # Card spending: pending and settled card charges, joined to their charge
   # for its merchant. Refunds are card charges too, so sums net them out.
   # statuses: nil takes every card charge item, declined ones included.
-  def self.card_charge_items(event, start_date: nil, end_date: nil, statuses: %w[pending settled])
-    ledger_items(event, start_date:, end_date:, conditions: [
+  #
+  # owner is an organization (its own and its card grants' charges) or a user
+  # (the charges on cards in their name, across every organization and grant).
+  def self.card_charge_items(owner, start_date: nil, end_date: nil, statuses: %w[pending settled])
+    return cardholder_card_charge_items(owner, start_date:, end_date:, statuses:) if owner.is_a?(User)
+
+    ledger_items(owner, start_date:, end_date:, conditions: [
       { linked_object_type: "CardCharge" },
       ({ status: { "$in": statuses } } if statuses)
     ].compact).joins("INNER JOIN card_charges ON card_charges.id = ledger_items.linked_object_id")
+  end
+
+  # The same timeframe and status bounds as an organization's, over the
+  # charges on a user's own cards. Ledger::Item.card_charges already joins
+  # card_charges, and each charge's primary ledger (ledgers, card_grants).
+  def self.cardholder_card_charge_items(user, start_date: nil, end_date: nil, statuses: %w[pending settled])
+    items = Ledger::Item.card_charges_for_cardholder(user.id)
+    items = items.where(ledger_items: { datetime: start_date.to_date.beginning_of_day.. }) if start_date.present?
+    items = items.where(ledger_items: { datetime: ...end_date.to_date.next_day.beginning_of_day }) if end_date.present?
+    items = items.where(ledger_items: { status: statuses }) if statuses
+    items
   end
 
 end

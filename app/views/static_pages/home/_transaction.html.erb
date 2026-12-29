@@ -1,0 +1,47 @@
+<%# locals: (item:) %>
+<%# One charge on the user's own card: on the homepage and on /my/transactions. %>
+<%# The date and receipt flag sit under the amount, so a narrow screen truncates the organization name, not them. %>
+
+<% ledger = item.primary_ledger %>
+<% card_grant = ledger&.card_grant %>
+<% event = card_grant&.event || ledger&.event %>
+
+<%= link_to ledger_item_path(item),
+      style: "min-height:60px",
+      class: "homepage-transaction clickable items-center gap-3",
+      data: ledger_item_popover_data(item) do %>
+  <% if card_grant %>
+    <span class="shrink-0 w-8 h-8 rounded-lg bg-smoke dark:bg-dark flex items-center justify-center muted" role="img" aria-label="Grant card">
+      <%= inline_icon "bag", size: 20 %>
+    </span>
+  <% elsif event&.logo&.attached? %>
+    <%= image_tag event.logo, width: 32, height: 32, class: "shrink-0 rounded-lg", alt: "" %>
+  <% else %>
+    <span class="shrink-0 w-8 h-8 rounded-lg bg-smoke dark:bg-dark flex items-center justify-center muted" aria-hidden="true">
+      <%= inline_icon "card", size: 20 %>
+    </span>
+  <% end %>
+
+  <div class="min-w-0 flex-1">
+    <span class="truncate block"><%= item.memo %></span>
+    <div class="muted truncate text-sm">
+      <% unless item.settled? %>
+        <span class="<%= "error" if item.declined? %>"><%= item.status_text %></span> &bull;
+      <% end %>
+      <%= card_grant ? "#{card_grant.purpose.presence || "Grant"} (#{event&.name})" : event&.name %>
+    </div>
+  </div>
+
+  <div class="shrink-0 flex flex-col items-end gap-0.5">
+    <span class="text-sm font-bold tabular-nums <%= item.declined? || item.reversed? ? "muted line-through" : ("success" if item.amount_cents > 0) %>">
+      <%= render_money item.amount_cents %>
+    </span>
+    <span class="muted text-xs flex items-center gap-1 whitespace-nowrap">
+      <% if item.missing_receipt? %>
+        <%= inline_icon "receipt", size: 14, class: "warning" %>
+        <span class="sr-only">Missing a receipt,</span>
+      <% end %>
+      <%= item.datetime > 24.hours.ago ? "Today" : "#{time_ago_in_words(item.datetime)} ago" %>
+    </span>
+  </div>
+<% end %>

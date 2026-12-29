@@ -15,6 +15,15 @@
           user: @user
         } %>
 
+    <%= render partial: "features/preview", locals: {
+          id: "user-homepage",
+          feature_flag: :user_homepage_2026_12_16,
+          name: "New homepage",
+          description: "Opting into this preview turns your HCB homepage into an overview: what you've spent on your cards this month, your recent card transactions, where your money went, and anything that needs your attention. Your organizations and grants also get their own pages.",
+          footer: "This feature is an early preview. Please let us know what you think!",
+          user: @user
+        } %>
+
     <details>
       <summary class="mb2">Past feature previews</summary>
       <%= render partial: "features/preview", locals: {

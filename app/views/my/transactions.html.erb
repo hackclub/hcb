@@ -1,0 +1,22 @@
+<% title "Card transactions" %>
+<% page_md %>
+<%= render "users/nav", selected: :home %>
+
+<h1 class="heading border-0 mb-1">Card transactions</h1>
+<p class="muted mt-0 mb-4">
+  Every charge on cards in your name, across your organizations and grants.
+  Each organization's full ledger is on its own page.
+</p>
+
+<% if @transactions.any? %>
+  <div class="card p-0 py-1 flex flex-col">
+    <% @transactions.each do |item| %>
+      <%= render "static_pages/home/transaction", item: %>
+    <% end %>
+  </div>
+  <div class="mt-4">
+    <%= paginate @transactions %>
+  </div>
+<% else %>
+  <%= blankslate "You haven't made any card transactions yet." %>
+<% end %>
