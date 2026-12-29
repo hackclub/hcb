@@ -350,11 +350,12 @@ class ReceiptsController < ApplicationController
     end
 
     if @receipt
-      if @frame
-        streams.append(turbo_stream.remove("modal_receipt_#{@receipt.id}"))
-      else
-        streams.append(turbo_stream.remove("receipt_#{@receipt.id}"))
-      end
+      # Every picker loaded on the page lists the receipt, so they're matched
+      # with a selector: an id only reaches the first element that has it.
+      streams.append(turbo_stream.remove_all("[data-picker-receipt='#{@receipt.id}']"))
+      # A second time, as the Receipt Bin page can show the card twice (the
+      # suggested pairing above the list has the same id).
+      streams.append(turbo_stream.remove("receipt_#{@receipt.id}")) unless @frame
     end
 
     if current_user
@@ -484,7 +485,7 @@ class ReceiptsController < ApplicationController
 
     # Update the receipt count on the item's ledger row, if it's on the page
     if ledger_item.present?
-      streams.append(turbo_stream.replace([ledger_item, :badges], partial: "ledger/items/badges", locals: { item: ledger_item }))
+      streams.append(turbo_stream.replace_all(".#{helpers.dom_id(ledger_item, :badges)}", partial: "ledger/items/badges", locals: { item: ledger_item }))
     end
 
     unless params[:upload_method].to_s.delete_suffix("_drag_and_drop") == "transaction_page"

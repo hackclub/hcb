@@ -104,7 +104,7 @@
                 <p class="m-auto muted"><%= 30 - account.g_suite_aliases.size %> / 30 aliases remaining</p>
               </div>
               <div class="alias-form" data-behavior="autohide">
-                <%= form_with(url: g_suite_account_g_suite_aliases_path(g_suite_account_id: account.id), method: :post, data: { turbo: false }) do |form| %>
+                <%= form_with(url: g_suite_account_g_suite_aliases_path(g_suite_account_id: account.id), method: :post, namespace: dom_id(account), data: { turbo: false }) do |form| %>
                   <div class="flex flex-row m-auto">
                     <div class="field m-2">
                       <div class="flex items-center">

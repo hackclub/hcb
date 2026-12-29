@@ -33,7 +33,7 @@
           submit to PayeesController on Continue. On the manual path this also creates a
           managed legal entity, then the page reloads with ?payee_id= selected. %>
       <%= form_with(url: event_payees_path(event_id: event.slug), local: true, id: "new-payee-form", html: { class: "contents" }) do %>
-        <%= hidden_field_tag :destination, destination %>
+        <%= hidden_field_tag :destination, destination, id: nil %>
         <input type="hidden" name="manual" value="true" disabled="<%= selected_mode != "manual" %>">
       <% end %>
 
