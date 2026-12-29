@@ -50,5 +50,6 @@ module AdminMcp
         format.json { render json: { friction_report: @friction, recent_logs: @logs.as_json } }
       end
     end
+
   end
 end

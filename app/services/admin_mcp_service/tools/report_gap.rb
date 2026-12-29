@@ -52,7 +52,9 @@ module AdminMcpService
             message: "Gap report logged for HCB Admin MCP review (L3/L4)."
           }
         end
+
       end
+
     end
   end
 end

@@ -118,7 +118,7 @@ module AdminMcpService
       return nil unless record.respond_to?(fname)
 
       record.public_send(fname)
-    rescue StandardError
+    rescue
       nil
     end
 
@@ -184,7 +184,7 @@ module AdminMcpService
         amount_cents:,
         user: @context.effective_user
       ).may_approve?
-    rescue StandardError
+    rescue
       false
     end
 
@@ -204,12 +204,12 @@ module AdminMcpService
         users_by_id = User.where(id: records.flat_map { |d| [d.requested_by_id, d.fulfilled_by_id] }.compact.uniq).index_by(&:id)
 
         pair_counts = Disbursement
-          .where(source_event_id: event_ids, event_id: event_ids)
-          .group(:source_event_id, :event_id)
-          .pluck(:source_event_id, :event_id, Arel.sql("COUNT(*)"), Arel.sql("COALESCE(SUM(amount), 0)"), Arel.sql("MAX(created_at)"))
-          .each_with_object({}) do |(src, dst, cnt, total, last_at), h|
-            h[[src, dst]] = { count: cnt, total_cents: total.to_i, last_transfer_at: last_at&.iso8601 }
-          end
+                      .where(source_event_id: event_ids, event_id: event_ids)
+                      .group(:source_event_id, :event_id)
+                      .pluck(:source_event_id, :event_id, Arel.sql("COUNT(*)"), Arel.sql("COALESCE(SUM(amount), 0)"), Arel.sql("MAX(created_at)"))
+                      .each_with_object({}) do |(src, dst, cnt, total, last_at), h|
+                        h[[src, dst]] = { count: cnt, total_cents: total.to_i, last_transfer_at: last_at&.iso8601 }
+                      end
 
         recent_outgoing = Disbursement.where("created_at >= ?", 30.days.ago).where(source_event_id: event_ids).group(:source_event_id).count
         recent_incoming = Disbursement.where("created_at >= ?", 30.days.ago).where(event_id: event_ids).group(:event_id).count
@@ -243,29 +243,33 @@ module AdminMcpService
         requester = users_by_id[record.requested_by_id]
 
         pair_history = if batch_ctx&.dig(:pair_counts)
-          forward = batch_ctx[:pair_counts][[record.source_event_id, record.event_id]] || { count: 0, total_cents: 0, last_transfer_at: nil }
-          reverse = batch_ctx[:pair_counts][[record.event_id, record.source_event_id]] || { count: 0, total_cents: 0, last_transfer_at: nil }
-          { source_to_destination: forward, destination_to_source: reverse }
-        else
-          fwd_rel = Disbursement.where(source_event_id: record.source_event_id, event_id: record.event_id)
-          rev_rel = Disbursement.where(source_event_id: record.event_id, event_id: record.source_event_id)
-          {
-            source_to_destination: { count: fwd_rel.count, total_cents: fwd_rel.sum(:amount).to_i, last_transfer_at: fwd_rel.maximum(:created_at)&.iso8601 },
-            destination_to_source: { count: rev_rel.count, total_cents: rev_rel.sum(:amount).to_i, last_transfer_at: rev_rel.maximum(:created_at)&.iso8601 }
-          }
-        end
+                         forward = batch_ctx[:pair_counts][[record.source_event_id, record.event_id]] || { count: 0, total_cents: 0, last_transfer_at: nil }
+                         reverse = batch_ctx[:pair_counts][[record.event_id, record.source_event_id]] || { count: 0, total_cents: 0, last_transfer_at: nil }
+                         { source_to_destination: forward, destination_to_source: reverse }
+                       else
+                         fwd_rel = Disbursement.where(source_event_id: record.source_event_id, event_id: record.event_id)
+                         rev_rel = Disbursement.where(source_event_id: record.event_id, event_id: record.source_event_id)
+                         {
+                           source_to_destination: { count: fwd_rel.count, total_cents: fwd_rel.sum(:amount).to_i, last_transfer_at: fwd_rel.maximum(:created_at)&.iso8601 },
+                           destination_to_source: { count: rev_rel.count, total_cents: rev_rel.sum(:amount).to_i, last_transfer_at: rev_rel.maximum(:created_at)&.iso8601 }
+                         }
+                       end
 
         {
           source_organization: batch_ctx&.dig(:org_summaries, record.source_event_id) || summarize_org_for_context(src),
           destination_organization: batch_ctx&.dig(:org_summaries, record.event_id) || summarize_org_for_context(dst),
           history_between_organizations: pair_history,
-          requester: requester ? {
-            id: requester.try(:public_id) || requester.id,
-            untrusted_name: requester.name,
-            on_source_team: src.present? && Authz::Membership.role_at_least?(requester, src, :reader),
-            on_destination_team: dst.present? && Authz::Membership.role_at_least?(requester, dst, :reader),
-            hcb_url: ResourceRegistry.build_hcb_url(requester, @context.base_url)
-          } : nil
+          requester: if requester
+                       {
+                         id: requester.try(:public_id) || requester.id,
+                         untrusted_name: requester.name,
+                         on_source_team: src.present? && Authz::Membership.role_at_least?(requester, src, :reader),
+                         on_destination_team: dst.present? && Authz::Membership.role_at_least?(requester, dst, :reader),
+                         hcb_url: ResourceRegistry.build_hcb_url(requester, @context.base_url)
+                       }
+                     else
+                       nil
+                     end
         }
       when AchTransfer
         events_by_id = batch_ctx&.dig(:events_by_id) || Event.where(id: [record.event_id].compact).includes(:event_tags).index_by(&:id)
@@ -318,7 +322,7 @@ module AdminMcpService
 
     def build_org_review_context(org)
       recent_disb = ResourceRegistry.authorized_relation(ResourceRegistry.find!("disbursements"), @context)
-        .where("source_event_id = ? OR event_id = ?", org.id, org.id).order(created_at: :desc).limit(6).to_a
+                                    .where("source_event_id = ? OR event_id = ?", org.id, org.id).order(created_at: :desc).limit(6).to_a
       positions = org.organizer_positions.includes(:user).limit(11).to_a
       more = {}
       more[:organizers] = "Open the organization’s team in HCB." if positions.size > 10
@@ -381,10 +385,10 @@ module AdminMcpService
     def changes_for(records)
       keys = records.map { |record| "#{record.class.base_class.name}:#{record.id}" }
       AdminMcp::Request.includes(:connection)
-        .where(status: %w[completed partially_failed undone])
-        .where("executed_at >= ?", 30.days.ago)
-        .where("EXISTS (SELECT 1 FROM jsonb_array_elements(steps) s WHERE s->>'affected_record' IN (?))", keys)
-        .order(executed_at: :desc).to_a
+                       .where(status: %w[completed partially_failed undone])
+                       .where("executed_at >= ?", 30.days.ago)
+                       .where("EXISTS (SELECT 1 FROM jsonb_array_elements(steps) s WHERE s->>'affected_record' IN (?))", keys)
+                       .order(executed_at: :desc).to_a
     end
 
     def agent_modified_indicators(record)
@@ -404,5 +408,6 @@ module AdminMcpService
         }
       end
     end
+
   end
 end

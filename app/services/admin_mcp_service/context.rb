@@ -75,5 +75,6 @@ module AdminMcpService
     def base_url
       (Current.request_base_url.presence || Rails.application.routes.url_helpers.root_url).chomp("/")
     end
+
   end
 end

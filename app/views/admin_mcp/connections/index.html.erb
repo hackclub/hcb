@@ -35,7 +35,7 @@
         <footer>
           <details>
             <summary><span>Manage access</span><%= admin_mcp_caret %></summary>
-            <%= render "settings", connection: %>
+            <%= render "admin_mcp/connections/settings", connection: %>
           </details>
           <%= button_to "Disconnect", disconnect_admin_mcp_connection_path(connection), method: :post,
                 class: "btn btn-small btn--destroy", data: { turbo_confirm: "Disconnect #{connection.name}? This stops access and cancels pending requests." } %>
@@ -43,9 +43,9 @@
       <% end %>
     </section>
   <% end %>
-  <details class="card" <% if @connections.empty? %>open<% end %>>
+  <%= tag.details class: "card", open: @connections.empty? do %>
     <summary><span>Connect an assistant</span><%= admin_mcp_caret %></summary>
     <p>In your AI app, add a custom connector or MCP server. Paste this address, then sign in to HCB and review the access request.</p>
     <%= text_field_tag :connector, admin_mcp_url, readonly: true, aria: { label: "HCB connector address" } %>
-  </details>
+  <% end %>
 </div>

@@ -48,5 +48,6 @@ module AdminMcp
         redirect_to root_path, flash: { error: "Admin MCP settings and approvals cannot be accessed during user impersonation." }
       end
     end
+
   end
 end

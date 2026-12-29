@@ -82,7 +82,7 @@ module AdminMcpService
       return false unless src && dst
 
       !Disbursement.exists?(source_event_id: src.id, event_id: dst.id)
-    rescue StandardError
+    rescue
       false
     end
 
@@ -94,7 +94,7 @@ module AdminMcpService
         .where("requester_id = ? OR approver_id = ?", user.id, user.id)
         .where("steps @> ?", [{ action: action }].to_json)
         .exists?
-    rescue StandardError
+    rescue
       false
     end
   end

@@ -7,5 +7,6 @@ module AdminMcp
       @recent_requests = visible_requests.where.not(status: "pending").order(updated_at: :desc).limit(5)
       @connections = AdminMcp::Connection.where(user: current_user).active.includes(:api_token).order(created_at: :desc).select(&:active?)
     end
+
   end
 end

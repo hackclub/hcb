@@ -12,5 +12,6 @@ module AdminMcp
     rescue AdminMcpService::Errors::BaseError
       raise ActiveRecord::RecordNotFound
     end
+
   end
 end

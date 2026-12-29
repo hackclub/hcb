@@ -15,7 +15,7 @@ module AdminMcpService
     STEP_REF_REGEX = /\A\$([a-zA-Z0-9_-]+)\.([a-zA-Z0-9_]+)\z/
 
     # Builds a rich preview + before_snapshot for one action step when proposed.
-    def preview_step(step_id:, action_name:, params:, depends_on: nil, atomic_group: nil, context:)
+    def preview_step(step_id:, action_name:, params:, context:, depends_on: nil, atomic_group: nil)
       action_def = ActionRegistry.find!(action_name)
       validate_required_params!(action_def, params)
 
@@ -24,22 +24,22 @@ module AdminMcpService
       agent_indicators = collect_agent_indicators(action_name, params, context)
 
       {
-        "step_id" => step_id,
-        "action" => action_name,
-        "category" => action_def.category,
-        "internal_and_reversible" => action_def.internal_and_reversible?,
-        "undoable" => action_def.undoable,
-        "params" => params,
-        "depends_on" => depends_on,
-        "atomic_group" => atomic_group,
-        "before_snapshot" => before_snapshot,
-        "live_target_summary" => live_summary,
+        "step_id"                   => step_id,
+        "action"                    => action_name,
+        "category"                  => action_def.category,
+        "internal_and_reversible"   => action_def.internal_and_reversible?,
+        "undoable"                  => action_def.undoable,
+        "params"                    => params,
+        "depends_on"                => depends_on,
+        "atomic_group"              => atomic_group,
+        "before_snapshot"           => before_snapshot,
+        "live_target_summary"       => live_summary,
         "agent_modified_indicators" => agent_indicators,
-        "status" => "pending",
-        "result" => nil,
-        "error" => nil,
-        "undo_payload" => nil,
-        "undone_at" => nil
+        "status"                    => "pending",
+        "result"                    => nil,
+        "error"                     => nil,
+        "undo_payload"              => nil,
+        "undone_at"                 => nil
       }
     end
 
@@ -141,12 +141,12 @@ module AdminMcpService
       end
 
       final_status = if failed.zero? && skipped.zero?
-        "completed"
-      elsif succeeded.positive?
-        "partially_failed"
-      else
-        "failed"
-      end
+                       "completed"
+                     elsif succeeded.positive?
+                       "partially_failed"
+                     else
+                       "failed"
+                     end
 
       request.update!(
         steps: updated_steps,
@@ -179,6 +179,7 @@ module AdminMcpService
         unless can_actor_execute_step?(step, actor:, connection: request.connection)
           raise Errors::NotAuthorized, "You no longer have permission for this change."
         end
+
         undo_step!(step, actor:)
         step["undone_at"] = Time.current.iso8601
         step["undone_by_id"] = actor.id
@@ -198,12 +199,12 @@ module AdminMcpService
 
     def material_change?(action, keys)
       fields = case action
-      when "approve_disbursement", "reject_disbursement" then %w[amount_cents source_event_id destination_event_id aasm_state]
-      when "approve_ach_transfer" then %w[amount_cents event_id recipient_name aasm_state updated_at]
-      when "create_disbursement" then %w[source_event_id destination_event_id]
-      when "add_transaction_tag", "remove_transaction_tag" then %w[tag_label amount_cents]
-      else %w[event_id target_id record_id]
-      end
+               when "approve_disbursement", "reject_disbursement" then %w[amount_cents source_event_id destination_event_id aasm_state]
+               when "approve_ach_transfer" then %w[amount_cents event_id recipient_name aasm_state updated_at]
+               when "create_disbursement" then %w[source_event_id destination_event_id]
+               when "add_transaction_tag", "remove_transaction_tag" then %w[tag_label amount_cents]
+               else %w[event_id target_id record_id]
+               end
       keys.intersect?(fields)
     end
 
@@ -215,7 +216,7 @@ module AdminMcpService
           raise Errors::InvalidPlan, "A required step was skipped." unless step["status"] == "completed"
         end
       end
-    rescue StandardError => e
+    rescue => e
       indices.each do |idx|
         step = updated_steps[idx]
         step["status"] = "failed"
@@ -248,6 +249,7 @@ module AdminMcpService
         if !connection.active? || requesting_user.locked? || mode == "block" || (auto_executed && mode != "allow")
           raise Errors::NotAuthorized, "The assistant no longer has permission. Submit a new request."
         end
+
         verify_target!(step, resolved_params)
         unless [approver, requesting_user].all? { |user| can_actor_execute_step?(resolved, actor: user, connection:) }
           raise Errors::NotAuthorized, "Permissions changed. Submit a new request."
@@ -262,7 +264,7 @@ module AdminMcpService
       step["undo_payload"] = outcome[:undo_payload]
       step["executed_at"] = Time.current.iso8601
       step_outputs[step["step_id"].to_s] = { status: "completed", data: outcome[:result] }
-    rescue StandardError => e
+    rescue => e
       step["status"] = "failed"
       step["error"] = e.message
       step_outputs[step["step_id"].to_s] = { status: "failed", error: e.message }
@@ -274,42 +276,42 @@ module AdminMcpService
     def verify_target!(step, params)
       before = step.fetch("before_snapshot")
       unchanged = case step["action"]
-      when "approve_disbursement", "reject_disbursement"
-        transfer = Disbursement.lock.find(before.fetch("disbursement_id"))
-        params["id"] = transfer.id
-        transfer.amount == before["amount_cents"] && transfer.aasm_state == before["aasm_state"] &&
-          transfer.source_event_id == before["source_event_id"] && transfer.event_id == before["destination_event_id"]
-      when "approve_ach_transfer"
-        transfer = AchTransfer.lock.find(before.fetch("ach_transfer_id"))
-        params["id"] = transfer.id
-        transfer.amount == before["amount_cents"] && transfer.aasm_state == before["aasm_state"] &&
-          transfer.event_id == before["event_id"] && transfer.recipient_name == before["recipient_name"] &&
-          transfer.updated_at.iso8601(6) == before["updated_at"]
-      when "create_disbursement"
-        %w[source_event_id destination_event_id].all? do |field|
-          next true if step["params"][field].to_s.match?(STEP_REF_REGEX)
+                  when "approve_disbursement", "reject_disbursement"
+                    transfer = Disbursement.lock.find(before.fetch("disbursement_id"))
+                    params["id"] = transfer.id
+                    transfer.amount == before["amount_cents"] && transfer.aasm_state == before["aasm_state"] &&
+                    transfer.source_event_id == before["source_event_id"] && transfer.event_id == before["destination_event_id"]
+                  when "approve_ach_transfer"
+                    transfer = AchTransfer.lock.find(before.fetch("ach_transfer_id"))
+                    params["id"] = transfer.id
+                    transfer.amount == before["amount_cents"] && transfer.aasm_state == before["aasm_state"] &&
+                    transfer.event_id == before["event_id"] && transfer.recipient_name == before["recipient_name"] &&
+                    transfer.updated_at.iso8601(6) == before["updated_at"]
+                  when "create_disbursement"
+                    %w[source_event_id destination_event_id].all? do |field|
+                      next true if step["params"][field].to_s.match?(STEP_REF_REGEX)
 
-          event = ResourceRegistry.resolve_record(Event, params[field])
-          params[field] = event&.id
-          event && event.id == before[field]
-        end
-      when "add_event_tag", "remove_event_tag", "toggle_event_freeze"
-        return if step["params"]["event_id"].to_s.match?(STEP_REF_REGEX)
+                      event = ResourceRegistry.resolve_record(Event, params[field])
+                      params[field] = event&.id
+                      event && event.id == before[field]
+                    end
+                  when "add_event_tag", "remove_event_tag", "toggle_event_freeze"
+                    return if step["params"]["event_id"].to_s.match?(STEP_REF_REGEX)
 
-        event = ResourceRegistry.resolve_record(Event, params["event_id"])
-        params["event_id"] = event&.id
-        event && event.id == before["event_id"]
-      when "add_transaction_tag", "remove_transaction_tag"
-        tag = Tag.lock.find(params["tag_id"])
-        item = Ledger::Item.lock.find(params["ledger_item_id"])
-        tag.label == before["tag_label"] && item.amount_cents == before["amount_cents"]
-      when "reveal_sensitive", "add_comment"
-        record = ResourceRegistry.find!(params["resource"]).id_resolver.call(params["id"])
-        params["id"] = record&.id
-        record && record.id == (before["record_id"] || before["target_id"])
-      else
-        true
-      end
+                    event = ResourceRegistry.resolve_record(Event, params["event_id"])
+                    params["event_id"] = event&.id
+                    event && event.id == before["event_id"]
+                  when "add_transaction_tag", "remove_transaction_tag"
+                    tag = Tag.lock.find(params["tag_id"])
+                    item = Ledger::Item.lock.find(params["ledger_item_id"])
+                    tag.label == before["tag_label"] && item.amount_cents == before["amount_cents"]
+                  when "reveal_sensitive", "add_comment"
+                    record = ResourceRegistry.find!(params["resource"]).id_resolver.call(params["id"])
+                    params["id"] = record&.id
+                    record && record.id == (before["record_id"] || before["target_id"])
+                  else
+                    true
+                  end
       raise Errors::InvalidPlan, "The target or transfer details changed. Submit a new request." unless unchanged
     end
 
@@ -339,6 +341,7 @@ module AdminMcpService
       case action_name
       when "add_event_tag", "remove_event_tag"
         return false unless actor.admin?
+
         ev = resolve_or_allow_ref(Event, params["event_id"], allow_unresolved_refs)
         return true if ev == :deferred_ref
 
@@ -636,77 +639,77 @@ module AdminMcpService
         return {} unless ev
 
         {
-          "event_id" => ev.id,
-          "slug" => ev.slug,
-          "name" => ev.name,
-          "balance_cents" => ev.try(:balance_v2_cents),
+          "event_id"                => ev.id,
+          "slug"                    => ev.slug,
+          "name"                    => ev.name,
+          "balance_cents"           => ev.try(:balance_v2_cents),
           "available_balance_cents" => ev.try(:balance_available_v2_cents),
-          "financially_frozen" => ev.try(:financially_frozen?),
-          "event_tags" => ev.event_tags.pluck(:name).sort,
-          "hcb_url" => ResourceRegistry.build_hcb_url(ev, context.base_url)
+          "financially_frozen"      => ev.try(:financially_frozen?),
+          "event_tags"              => ev.event_tags.pluck(:name).sort,
+          "hcb_url"                 => ResourceRegistry.build_hcb_url(ev, context.base_url)
         }
       when "approve_disbursement", "reject_disbursement"
         d = ResourceRegistry.resolve_record(Disbursement, params["id"])
         return {} unless d
 
         {
-          "disbursement_id" => d.id,
-          "source_event_id" => d.source_event_id,
-          "destination_event_id" => d.event_id,
-          "aasm_state" => d.aasm_state,
-          "amount_cents" => d.amount,
-          "source_event_name" => d.source_event&.name,
-          "source_event" => d.source_event&.slug,
-          "destination_event_name" => d.destination_event&.name,
-          "destination_event" => d.destination_event&.slug,
-          "source_balance_cents" => d.source_event&.try(:balance_v2_cents),
+          "disbursement_id"                => d.id,
+          "source_event_id"                => d.source_event_id,
+          "destination_event_id"           => d.event_id,
+          "aasm_state"                     => d.aasm_state,
+          "amount_cents"                   => d.amount,
+          "source_event_name"              => d.source_event&.name,
+          "source_event"                   => d.source_event&.slug,
+          "destination_event_name"         => d.destination_event&.name,
+          "destination_event"              => d.destination_event&.slug,
+          "source_balance_cents"           => d.source_event&.try(:balance_v2_cents),
           "source_available_balance_cents" => d.source_event&.try(:balance_available_v2_cents),
-          "requester" => d.requested_by&.name,
-          "hcb_url" => ResourceRegistry.build_hcb_url(d, context.base_url),
-          "source_org_url" => d.source_event ? ResourceRegistry.build_hcb_url(d.source_event, context.base_url) : nil,
-          "destination_org_url" => d.destination_event ? ResourceRegistry.build_hcb_url(d.destination_event, context.base_url) : nil,
-          "updated_at" => d.updated_at&.iso8601
+          "requester"                      => d.requested_by&.name,
+          "hcb_url"                        => ResourceRegistry.build_hcb_url(d, context.base_url),
+          "source_org_url"                 => d.source_event ? ResourceRegistry.build_hcb_url(d.source_event, context.base_url) : nil,
+          "destination_org_url"            => d.destination_event ? ResourceRegistry.build_hcb_url(d.destination_event, context.base_url) : nil,
+          "updated_at"                     => d.updated_at&.iso8601
         }.compact
       when "approve_ach_transfer"
         a = ResourceRegistry.resolve_record(AchTransfer, params["id"])
         return {} unless a
 
         {
-          "ach_transfer_id" => a.id,
-          "event_id" => a.event_id,
-          "bank_name" => a.bank_name,
-          "aasm_state" => a.aasm_state,
-          "amount_cents" => a.amount,
-          "recipient_name" => a.recipient_name,
-          "event" => a.event&.slug,
+          "ach_transfer_id"     => a.id,
+          "event_id"            => a.event_id,
+          "bank_name"           => a.bank_name,
+          "aasm_state"          => a.aasm_state,
+          "amount_cents"        => a.amount,
+          "recipient_name"      => a.recipient_name,
+          "event"               => a.event&.slug,
           "event_balance_cents" => a.event&.try(:balance_v2_cents),
-          "hcb_url" => ResourceRegistry.build_hcb_url(a, context.base_url),
-          "updated_at" => a.updated_at&.iso8601(6)
+          "hcb_url"             => ResourceRegistry.build_hcb_url(a, context.base_url),
+          "updated_at"          => a.updated_at&.iso8601(6)
         }
       when "create_disbursement"
         src = ResourceRegistry.resolve_record(Event, params["source_event_id"])
         dst = ResourceRegistry.resolve_record(Event, params["destination_event_id"])
         {
-          "source_event_id" => src&.id,
-          "destination_event_id" => dst&.id,
-          "source_event_name" => src&.name,
-          "source_event" => src&.slug || params["source_event_id"].to_s,
-          "source_balance_cents" => src&.try(:balance_v2_cents),
+          "source_event_id"        => src&.id,
+          "destination_event_id"   => dst&.id,
+          "source_event_name"      => src&.name,
+          "source_event"           => src&.slug || params["source_event_id"].to_s,
+          "source_balance_cents"   => src&.try(:balance_v2_cents),
           "destination_event_name" => dst&.name,
-          "destination_event" => dst&.slug || params["destination_event_id"].to_s,
-          "amount_cents" => params["amount_cents"].to_i,
-          "source_org_url" => src ? ResourceRegistry.build_hcb_url(src, context.base_url) : nil,
-          "destination_org_url" => dst ? ResourceRegistry.build_hcb_url(dst, context.base_url) : nil
+          "destination_event"      => dst&.slug || params["destination_event_id"].to_s,
+          "amount_cents"           => params["amount_cents"].to_i,
+          "source_org_url"         => src ? ResourceRegistry.build_hcb_url(src, context.base_url) : nil,
+          "destination_org_url"    => dst ? ResourceRegistry.build_hcb_url(dst, context.base_url) : nil
         }.compact
       when "add_transaction_tag", "remove_transaction_tag"
         item = Ledger::Item.find(params["ledger_item_id"])
         tag = Tag.find(params["tag_id"])
         {
           "ledger_item_id" => item.id,
-          "amount_cents" => item.amount_cents,
-          "tag_label" => tag.label,
-          "attached" => Ledger::Item::Tag.exists?(ledger_item: item, tag: tag),
-          "hcb_url" => ResourceRegistry.build_hcb_url(item, context.base_url)
+          "amount_cents"   => item.amount_cents,
+          "tag_label"      => tag.label,
+          "attached"       => Ledger::Item::Tag.exists?(ledger_item: item, tag: tag),
+          "hcb_url"        => ResourceRegistry.build_hcb_url(item, context.base_url)
         }
       when "create_organization"
         slug = params["slug"].presence || params["name"].to_s.parameterize
@@ -715,19 +718,19 @@ module AdminMcpService
         res_def = ResourceRegistry.find(params["resource"])
         rec = res_def&.id_resolver&.call(params["id"])
         {
-          "target_resource" => params["resource"].to_s,
-          "target_id" => rec&.id || params["id"].to_s,
-          "existing_comment_count" => rec&.respond_to?(:comments) ? rec.comments.count : nil,
-          "hcb_url" => rec ? ResourceRegistry.build_hcb_url(rec, context.base_url) : nil
+          "target_resource"        => params["resource"].to_s,
+          "target_id"              => rec&.id || params["id"].to_s,
+          "existing_comment_count" => rec.respond_to?(:comments) ? rec.comments.count : nil,
+          "hcb_url"                => rec ? ResourceRegistry.build_hcb_url(rec, context.base_url) : nil
         }.compact
       when "reveal_sensitive"
         res_def = ResourceRegistry.find(params["resource"])
         rec = res_def&.id_resolver&.call(params["id"])
         {
-          "resource" => params["resource"],
+          "resource"  => params["resource"],
           "record_id" => rec&.id || params["id"],
-          "fields" => Array(params["fields"]).map(&:to_s),
-          "hcb_url" => rec ? ResourceRegistry.build_hcb_url(rec, context.base_url) : nil
+          "fields"    => Array(params["fields"]).map(&:to_s),
+          "hcb_url"   => rec ? ResourceRegistry.build_hcb_url(rec, context.base_url) : nil
         }.compact
       else
         raise Errors::InvalidPlan, "No review details available for this action."
@@ -767,38 +770,39 @@ module AdminMcpService
 
     def affected_record(action, params, result)
       model, id = case action
-      when "add_comment" then [ResourceRegistry.find!(params["resource"]).model_class.base_class.name, params["id"]]
-      when "add_event_tag", "remove_event_tag", "toggle_event_freeze" then ["Event", result[:event_id]]
-      when "add_transaction_tag", "remove_transaction_tag" then ["Ledger::Item", params["ledger_item_id"]]
-      when "create_organization" then ["Event", result[:db_id]]
-      when "create_disbursement", "approve_disbursement", "reject_disbursement" then ["Disbursement", result[:db_id]]
-      when "approve_ach_transfer" then ["AchTransfer", result[:db_id]]
-      else return
-      end
+                  when "add_comment" then [ResourceRegistry.find!(params["resource"]).model_class.base_class.name, params["id"]]
+                  when "add_event_tag", "remove_event_tag", "toggle_event_freeze" then ["Event", result[:event_id]]
+                  when "add_transaction_tag", "remove_transaction_tag" then ["Ledger::Item", params["ledger_item_id"]]
+                  when "create_organization" then ["Event", result[:db_id]]
+                  when "create_disbursement", "approve_disbursement", "reject_disbursement" then ["Disbursement", result[:db_id]]
+                  when "approve_ach_transfer" then ["AchTransfer", result[:db_id]]
+                  else return
+                  end
       "#{model}:#{id}"
     end
 
     def collect_agent_indicators(action_name, params, context)
       target = case action_name.to_s
-      when "approve_disbursement", "reject_disbursement"
-        ResourceRegistry.resolve_record(Disbursement, params["id"])
-      when "add_event_tag", "remove_event_tag", "toggle_event_freeze"
-        ResourceRegistry.resolve_record(Event, params["event_id"])
-      when "add_comment", "reveal_sensitive"
-        ResourceRegistry.find!(params["resource"]).id_resolver.call(params["id"])
-      when "add_transaction_tag", "remove_transaction_tag"
-        Ledger::Item.find_by(id: params["ledger_item_id"])
-      when "approve_ach_transfer"
-        ResourceRegistry.resolve_record(AchTransfer, params["id"])
-      end
+               when "approve_disbursement", "reject_disbursement"
+                 ResourceRegistry.resolve_record(Disbursement, params["id"])
+               when "add_event_tag", "remove_event_tag", "toggle_event_freeze"
+                 ResourceRegistry.resolve_record(Event, params["event_id"])
+               when "add_comment", "reveal_sensitive"
+                 ResourceRegistry.find!(params["resource"]).id_resolver.call(params["id"])
+               when "add_transaction_tag", "remove_transaction_tag"
+                 Ledger::Item.find_by(id: params["ledger_item_id"])
+               when "approve_ach_transfer"
+                 ResourceRegistry.resolve_record(AchTransfer, params["id"])
+               end
       return [] unless target
 
       res_def = ResourceRegistry.find(ResourceRegistry.resource_name_for_model(target.class))
       return [] unless res_def
 
       Serializer.new(context:, resource_def: res_def).send(:agent_modified_indicators, target)
-    rescue StandardError
+    rescue
       []
     end
+
   end
 end

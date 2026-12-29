@@ -45,6 +45,7 @@ module AdminMcpService
           unless existing.steps.first&.dig("plan_fingerprint") == fingerprint
             raise Errors::InvalidPlan, "This key already belongs to a different plan. Use a new key."
           end
+
           next serialize_request_response(existing, idempotent_replay: true)
         end
         execute_plan(steps, reason:, idempotency_key: key, fingerprint:)
@@ -62,33 +63,35 @@ module AdminMcpService
         unless step_id.is_a?(String) && !seen.include?(step_id)
           raise Errors::InvalidPlan, "Step names must be unique strings."
         end
+
         seen << step_id
         op = raw_step["op"].to_s.downcase
         step = substitute_read_refs(raw_step, read_outputs)
 
         if READ_OPS.include?(op)
           result = case op
-          when "fetch" then @query_engine.execute_fetch(step)
-          when "search" then @query_engine.execute_search(step)
-          when "aggregate" then @query_engine.execute_aggregate(step)
-          when "history" then @query_engine.execute_history(step)
-          when "triage_queue" then @query_engine.execute_triage_queue(step)
-          end
+                   when "fetch" then @query_engine.execute_fetch(step)
+                   when "search" then @query_engine.execute_search(step)
+                   when "aggregate" then @query_engine.execute_aggregate(step)
+                   when "history" then @query_engine.execute_history(step)
+                   when "triage_queue" then @query_engine.execute_triage_queue(step)
+                   end
 
           read_outputs[step_id] = result
           read_results << { step_id:, op:, status: "completed", data: result }
         elsif WRITE_OPS.include?(op)
           action_name = op == "reveal_sensitive" ? "reveal_sensitive" : step["action"].to_s
           params = if op == "reveal_sensitive"
-            { "resource" => step["resource"], "id" => step["id"], "fields" => Array(step["fields"]) }
-          else
-            (step["params"] || {}).deep_stringify_keys
-          end
+                     { "resource" => step["resource"], "id" => step["id"], "fields" => Array(step["fields"]) }
+                   else
+                     (step["params"] || {}).deep_stringify_keys
+                   end
 
           dependency = step["depends_on"]
           if dependency.present? && pending_action_steps.none? { |prior| prior[:step_id] == dependency }
             raise Errors::InvalidPlan, "A dependency must name an earlier action."
           end
+
           params.each_value do |value|
             ref = value.match(ActionExecutor::STEP_REF_REGEX) if value.is_a?(String)
             if ref && ref[1] != dependency
@@ -239,7 +242,7 @@ module AdminMcpService
 
       resource = ResourceRegistry.find!(result.fetch("resource"))
       record = ResourceRegistry.authorized_relation(resource, @context).find_by(id: grant.record_id)
-      return metadata unless record && record.class.name == grant.record_type && @context.connection.allows_record_scope?(record)
+      return metadata unless record && record.model_name.name == grant.record_type && @context.connection.allows_record_scope?(record)
 
       values = grant.fields.each_with_object({}) do |field, data|
         next unless FieldClassifier.classify(record.class, field, policy_class: resource.policy_class) == :sensitive
@@ -282,14 +285,15 @@ module AdminMcpService
       end
 
       next_val = if data.is_a?(Hash)
-        data[key.to_sym] || data[key.to_s]
-      elsif data.is_a?(Array) && key.match?(/\A\d+\z/)
-        data[key.to_i]
-      end
+                   data[key.to_sym] || data[key.to_s]
+                 elsif data.is_a?(Array) && key.match?(/\A\d+\z/)
+                   data[key.to_i]
+                 end
 
       return nil if next_val.nil?
 
       resolve_path(next_val, rest)
     end
+
   end
 end

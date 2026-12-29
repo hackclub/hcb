@@ -57,9 +57,9 @@ module AdminMcp
       return McpService::Client::UNKNOWN unless token&.application_id.present?
 
       grant = Doorkeeper::AccessGrant
-        .where(resource_owner_id: user.id, application_id: token.application_id)
-        .order(created_at: :desc)
-        .first
+              .where(resource_owner_id: user.id, application_id: token.application_id)
+              .order(created_at: :desc)
+              .first
       return McpService::Client::UNKNOWN unless grant&.redirect_uri.present?
 
       McpService::Client.for_redirect_uri(grant.redirect_uri)
@@ -207,5 +207,6 @@ module AdminMcp
       unknown_keys = record_scopes.keys.map(&:to_s) - SCOPE_KEYS
       errors.add(:record_scopes, "contains unsupported scope keys: #{unknown_keys.join(', ')}") if unknown_keys.any?
     end
+
   end
 end

@@ -117,6 +117,7 @@ module AdminMcpService
 
           associations = klass.reflect_on_all_associations.filter_map do |a|
             next if a.polymorphic?
+
             target_klass = a.klass rescue nil
             next unless target_klass && !FieldClassifier.forbidden_model?(target_klass)
 
@@ -189,7 +190,9 @@ module AdminMcpService
             end
           }
         end
+
       end
+
     end
   end
 end

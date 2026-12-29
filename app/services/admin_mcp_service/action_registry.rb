@@ -29,7 +29,7 @@ module AdminMcpService
 
     ACTIONS = {
       # === Internal & Reversible (A2: no approval by default; 1-click Undo per A16) ===
-      "add_event_tag" => ActionDef.new(
+      "add_event_tag"          => ActionDef.new(
         name: "add_event_tag",
         category: "organization_tagging",
         internal_and_reversible: true,
@@ -39,7 +39,7 @@ module AdminMcpService
         optional_params: %w[purpose],
         undoable: true
       ),
-      "remove_event_tag" => ActionDef.new(
+      "remove_event_tag"       => ActionDef.new(
         name: "remove_event_tag",
         category: "organization_tagging",
         internal_and_reversible: true,
@@ -49,7 +49,7 @@ module AdminMcpService
         optional_params: %w[],
         undoable: true
       ),
-      "add_transaction_tag" => ActionDef.new(
+      "add_transaction_tag"    => ActionDef.new(
         name: "add_transaction_tag",
         category: "transaction_tagging",
         internal_and_reversible: true,
@@ -71,7 +71,7 @@ module AdminMcpService
       ),
 
       # === Sensitive Data Reveal (R7: always requires human approval in HCB) ===
-      "reveal_sensitive" => ActionDef.new(
+      "reveal_sensitive"       => ActionDef.new(
         name: "reveal_sensitive",
         category: "sensitive_data",
         internal_and_reversible: false,
@@ -83,7 +83,7 @@ module AdminMcpService
       ),
 
       # === External / Irreversible / Money Movement (A2: always requires human approval) ===
-      "create_organization" => ActionDef.new(
+      "create_organization"    => ActionDef.new(
         name: "create_organization",
         category: "organizations",
         internal_and_reversible: false,
@@ -93,7 +93,7 @@ module AdminMcpService
         optional_params: %w[slug description demo_mode is_public],
         undoable: false
       ),
-      "create_disbursement" => ActionDef.new(
+      "create_disbursement"    => ActionDef.new(
         name: "create_disbursement",
         category: "money_movement",
         internal_and_reversible: false,
@@ -103,7 +103,7 @@ module AdminMcpService
         optional_params: %w[should_charge_fee],
         undoable: false
       ),
-      "approve_disbursement" => ActionDef.new(
+      "approve_disbursement"   => ActionDef.new(
         name: "approve_disbursement",
         category: "money_movement",
         internal_and_reversible: false,
@@ -113,7 +113,7 @@ module AdminMcpService
         optional_params: %w[],
         undoable: false
       ),
-      "reject_disbursement" => ActionDef.new(
+      "reject_disbursement"    => ActionDef.new(
         name: "reject_disbursement",
         category: "money_movement",
         internal_and_reversible: false,
@@ -123,7 +123,7 @@ module AdminMcpService
         optional_params: %w[rejection_note],
         undoable: false
       ),
-      "approve_ach_transfer" => ActionDef.new(
+      "approve_ach_transfer"   => ActionDef.new(
         name: "approve_ach_transfer",
         category: "money_movement",
         internal_and_reversible: false,
@@ -133,7 +133,7 @@ module AdminMcpService
         optional_params: %w[],
         undoable: false
       ),
-      "toggle_event_freeze" => ActionDef.new(
+      "toggle_event_freeze"    => ActionDef.new(
         name: "toggle_event_freeze",
         category: "organizations",
         internal_and_reversible: false,
@@ -143,7 +143,7 @@ module AdminMcpService
         optional_params: %w[],
         undoable: false
       ),
-      "add_comment" => ActionDef.new(
+      "add_comment"            => ActionDef.new(
         name: "add_comment",
         category: "communications",
         internal_and_reversible: false,
@@ -155,7 +155,7 @@ module AdminMcpService
       ),
 
       # === Strictly Prohibited (A15: Account Takeover / Impersonation Prevention) ===
-      "impersonate_user" => ActionDef.new(
+      "impersonate_user"       => ActionDef.new(
         name: "impersonate_user",
         category: "prohibited",
         internal_and_reversible: false,
@@ -165,7 +165,7 @@ module AdminMcpService
         optional_params: %w[],
         undoable: false
       ),
-      "bypass_login" => ActionDef.new(
+      "bypass_login"           => ActionDef.new(
         name: "bypass_login",
         category: "prohibited",
         internal_and_reversible: false,
@@ -175,7 +175,7 @@ module AdminMcpService
         optional_params: %w[],
         undoable: false
       ),
-      "change_user_auth" => ActionDef.new(
+      "change_user_auth"       => ActionDef.new(
         name: "change_user_auth",
         category: "prohibited",
         internal_and_reversible: false,
@@ -185,7 +185,7 @@ module AdminMcpService
         optional_params: %w[],
         undoable: false
       ),
-      "change_access_level" => ActionDef.new(
+      "change_access_level"    => ActionDef.new(
         name: "change_access_level",
         category: "prohibited",
         internal_and_reversible: false,

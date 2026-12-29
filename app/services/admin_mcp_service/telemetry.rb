@@ -39,7 +39,7 @@ module AdminMcpService
       )
 
       result
-    rescue StandardError => e
+    rescue => e
       duration_ms = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started_at) * 1000).round
       AdminMcp::ToolLog.create!(
         connection: context.connection,
@@ -80,7 +80,7 @@ module AdminMcpService
       traces = logs.group(:connection_id, :session_trace_id).count
       # Silence after an error is a signal, never proof that someone gave up.
       last_calls = logs.select("DISTINCT ON (connection_id, session_trace_id) admin_mcp_tool_logs.*")
-        .reorder(:connection_id, :session_trace_id, created_at: :desc, id: :desc)
+                       .reorder(:connection_id, :session_trace_id, created_at: :desc, id: :desc)
       stalled = last_calls.filter_map do |log|
         next unless log.status.in?(%w[error blocked]) && log.created_at < 30.minutes.ago
 
@@ -108,14 +108,14 @@ module AdminMcpService
 
     def detect_retry?(context:, tool_name:, sanitized_args:)
       recent = AdminMcp::ToolLog
-        .where(connection: context.connection, session_trace_id: context.session_trace_id, tool_name:)
-        .where("created_at >= ?", 2.minutes.ago)
-        .order(created_at: :desc)
-        .first
+               .where(connection: context.connection, session_trace_id: context.session_trace_id, tool_name:)
+               .where("created_at >= ?", 2.minutes.ago)
+               .order(created_at: :desc)
+               .first
       return false unless recent
 
       recent.status.in?(%w[error blocked]) || recent.arguments_summary == sanitized_args
-    rescue StandardError
+    rescue
       false
     end
 

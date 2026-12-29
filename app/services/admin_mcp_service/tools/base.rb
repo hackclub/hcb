@@ -60,7 +60,9 @@ module AdminMcpService
           payload = { error: code, message: }
           MCP::Tool::Response.new([{ type: "text", text: payload.to_json }], error: true)
         end
+
       end
+
     end
   end
 end

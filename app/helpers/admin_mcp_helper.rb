@@ -2,27 +2,27 @@
 
 module AdminMcpHelper
   ACTION_LABELS = {
-    "add_event_tag" => "Tag an organization",
-    "remove_event_tag" => "Remove organization tag",
-    "add_transaction_tag" => "Tag a transaction",
+    "add_event_tag"          => "Tag an organization",
+    "remove_event_tag"       => "Remove organization tag",
+    "add_transaction_tag"    => "Tag a transaction",
     "remove_transaction_tag" => "Remove transaction tag",
-    "reveal_sensitive" => "Reveal sensitive fields",
-    "create_organization" => "Create an organization",
-    "create_disbursement" => "Create org-to-org transfer",
-    "approve_disbursement" => "Approve org-to-org transfer",
-    "reject_disbursement" => "Reject org-to-org transfer",
-    "approve_ach_transfer" => "Approve outbound ACH transfer",
-    "toggle_event_freeze" => "Freeze or unfreeze organization",
-    "add_comment" => "Post a comment"
+    "reveal_sensitive"       => "Reveal sensitive fields",
+    "create_organization"    => "Create an organization",
+    "create_disbursement"    => "Create org-to-org transfer",
+    "approve_disbursement"   => "Approve org-to-org transfer",
+    "reject_disbursement"    => "Reject org-to-org transfer",
+    "approve_ach_transfer"   => "Approve outbound ACH transfer",
+    "toggle_event_freeze"    => "Freeze or unfreeze organization",
+    "add_comment"            => "Post a comment"
   }.freeze
 
   ACTION_CATEGORY_LABELS = {
     "organization_tagging" => "Organization tagging",
-    "transaction_tagging" => "Transaction tagging",
-    "money_movement" => "Money movement",
-    "organizations" => "Organizations",
-    "communications" => "Comments & notifications",
-    "sensitive_data" => "Sensitive data access"
+    "transaction_tagging"  => "Transaction tagging",
+    "money_movement"       => "Money movement",
+    "organizations"        => "Organizations",
+    "communications"       => "Comments & notifications",
+    "sensitive_data"       => "Sensitive data access"
   }.freeze
 
   def admin_mcp_caret
@@ -31,10 +31,10 @@ module AdminMcpHelper
 
   def admin_mcp_tool_label(tool)
     {
-      "discover" => "Check available actions",
-      "run" => "Work on a request",
+      "discover"      => "Check available actions",
+      "run"           => "Work on a request",
       "check_request" => "Check a decision",
-      "report_gap" => "Report a missing feature"
+      "report_gap"    => "Report a missing feature"
     }.fetch(tool, tool.to_s.humanize)
   end
 
@@ -54,9 +54,9 @@ module AdminMcpHelper
     icon_size = (size * 0.64).round
 
     content_tag(:span,
-      inline_icon(icon, size: icon_size),
-      class: "inline-flex flex-shrink-0 items-center justify-center rounded-md text-white",
-      style: "width: #{size}px; height: #{size}px; background: #{bg};")
+                inline_icon(icon, size: icon_size),
+                class: "inline-flex flex-shrink-0 items-center justify-center rounded-md text-white",
+                style: "width: #{size}px; height: #{size}px; background: #{bg};")
   end
 
   # Avoids repeating "Claude (Claude)" when connection.name matches client_info.name.
@@ -112,12 +112,12 @@ module AdminMcpHelper
 
     snapshot = step["before_snapshot"] || {}
     target = case step["action"]
-    when /disbursement/
-      %w[source destination].map { |side| snapshot["#{side}_event_name"] || snapshot["#{side}_event"] }.compact.join(" → ")
-    when "approve_ach_transfer" then snapshot["recipient_name"]
-    when "create_organization" then step.dig("params", "name")
-    else snapshot["name"]
-    end
+             when /disbursement/
+               %w[source destination].map { |side| snapshot["#{side}_event_name"] || snapshot["#{side}_event"] }.compact.join(" → ")
+             when "approve_ach_transfer" then snapshot["recipient_name"]
+             when "create_organization" then step.dig("params", "name")
+             else snapshot["name"]
+             end
     label = [admin_mcp_step_title(step, snapshot), target.presence].compact.join(" · ")
     item.steps.size > 1 ? "#{label} + #{item.steps.size - 1} more" : label
   end

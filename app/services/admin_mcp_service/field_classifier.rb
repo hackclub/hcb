@@ -77,6 +77,7 @@ module AdminMcpService
       if encrypted_attrs.include?(fname)
         # Comment#content is encrypted UGC, not a credential; anything else encrypted defaults to sensitive
         return :ugc if model_class == Comment && fname == "content"
+
         return :sensitive
       end
 
@@ -119,7 +120,7 @@ module AdminMcpService
     end
 
     def field_rule_for(policy_class, field_sym)
-      return nil unless policy_class && policy_class.respond_to?(:field_rules)
+      return nil unless policy_class.respond_to?(:field_rules)
 
       policy_class.field_rules[field_sym]
     end

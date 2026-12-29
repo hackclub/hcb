@@ -103,7 +103,7 @@ module AdminMcp
     def summary_title
       actions = steps.map { |s| s["action"] }.uniq
       if steps.size == 1
-        "#{actions.first.to_s.humanize}"
+        actions.first.to_s.humanize.to_s
       else
         "#{steps.size} actions (#{actions.first(3).map(&:humanize).join(', ')}#{actions.size > 3 ? ', ...' : ''})"
       end
@@ -115,5 +115,6 @@ module AdminMcp
       self.request_uid ||= "mcpr_#{SecureRandom.urlsafe_base64(16)}"
       self.expires_at ||= DEFAULT_TTL.from_now if requires_approval?
     end
+
   end
 end

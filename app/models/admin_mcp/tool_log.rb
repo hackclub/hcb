@@ -50,5 +50,6 @@ module AdminMcp
     scope :retries, -> { where(is_retry: true) }
     scope :with_gaps, -> { where.not(gap_report: nil) }
     scope :for_trace, ->(trace_id) { where(session_trace_id: trace_id).order(:created_at) }
+
   end
 end

@@ -42,4 +42,5 @@ class AdminMcpOauthController < ActionController::API
   def issuer
     root_url.chomp("/")
   end
+
 end

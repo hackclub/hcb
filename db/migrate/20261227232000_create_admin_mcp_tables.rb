@@ -82,4 +82,5 @@ class CreateAdminMcpTables < ActiveRecord::Migration[8.1]
     add_index :admin_mcp_tool_logs, :session_trace_id
     add_index :admin_mcp_tool_logs, :status
   end
+
 end

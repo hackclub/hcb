@@ -23,8 +23,8 @@ RSpec.describe "HCB Admin MCP (Plan Mode)", type: :request do
 
   def admin_mcp(method, params = {}, token: admin_token, trace_id: "trace-spec-1")
     headers = {
-      "Content-Type" => "application/json",
-      "Accept" => "application/json, text/event-stream",
+      "Content-Type"   => "application/json",
+      "Accept"         => "application/json, text/event-stream",
       "X-MCP-Trace-Id" => trace_id
     }
     headers["Authorization"] = "Bearer #{token.plaintext_token}" if token
@@ -37,7 +37,7 @@ RSpec.describe "HCB Admin MCP (Plan Mode)", type: :request do
     text = res.dig("content", 0, "text")
     parsed = begin
       JSON.parse(text)
-    rescue StandardError
+    rescue
       text
     end
     { raw: res, is_error: res["isError"] == true, data: parsed }
@@ -440,9 +440,9 @@ RSpec.describe "HCB Admin MCP (Plan Mode)", type: :request do
 
       # Admin action add_event_tag is denied while pretending
       tag_attempt = call_tool("run", {
-        steps: [{ op: "action", action: "add_event_tag", params: { event_id: org_a.id, tag_name: "Hackathon" } }],
-        reason: "Tagging org"
-      })
+                                steps: [{ op: "action", action: "add_event_tag", params: { event_id: org_a.id, tag_name: "Hackathon" } }],
+                                reason: "Tagging org"
+                              })
       expect(tag_attempt[:is_error]).to be(true)
       expect(tag_attempt[:data]["error"]).to eq("not_authorized")
     end
@@ -474,9 +474,9 @@ RSpec.describe "HCB Admin MCP (Plan Mode)", type: :request do
       expect(read_res[:is_error]).to be(false)
 
       write_res = call_tool("run", {
-        steps: [{ op: "action", action: "add_event_tag", params: { event_id: org_b.id, tag_name: "Climate" } }],
-        reason: "Auditor attempting write"
-      }, token: auditor_token)
+                              steps: [{ op: "action", action: "add_event_tag", params: { event_id: org_b.id, tag_name: "Climate" } }],
+                              reason: "Auditor attempting write"
+                            }, token: auditor_token)
       expect(write_res[:is_error]).to be(true)
       expect(write_res[:data]["error"]).to eq("not_authorized")
     end
@@ -500,9 +500,9 @@ RSpec.describe "HCB Admin MCP (Plan Mode)", type: :request do
 
       # Action on org_b is rejected
       act = call_tool("run", {
-        steps: [{ op: "action", action: "add_event_tag", params: { event_id: org_b.id, tag_name: "Climate" } }],
-        reason: "Out of scope org"
-      })
+                        steps: [{ op: "action", action: "add_event_tag", params: { event_id: org_b.id, tag_name: "Climate" } }],
+                        reason: "Out of scope org"
+                      })
       expect(act[:is_error]).to be(true)
     end
 
@@ -520,9 +520,9 @@ RSpec.describe "HCB Admin MCP (Plan Mode)", type: :request do
       conn.save!
 
       res = call_tool("run", {
-        steps: [{ op: "action", action: "add_event_tag", params: { event_id: org_a.id, tag_name: "Robotics Team" } }],
-        reason: "Tagging robotics org"
-      })
+                        steps: [{ op: "action", action: "add_event_tag", params: { event_id: org_a.id, tag_name: "Robotics Team" } }],
+                        reason: "Tagging robotics org"
+                      })
       expect(res[:is_error]).to be(false)
       expect(res[:data]["status"]).to eq("approval_required")
       expect(org_a.reload.event_tags.pluck(:name)).not_to include("Robotics Team")
@@ -530,9 +530,9 @@ RSpec.describe "HCB Admin MCP (Plan Mode)", type: :request do
       # Can block add_event_tag entirely
       conn.update!(action_policies: { "add_event_tag" => "block" })
       blocked = call_tool("run", {
-        steps: [{ op: "action", action: "add_event_tag", params: { event_id: org_a.id, tag_name: "Climate" } }],
-        reason: "Blocked tag"
-      })
+                            steps: [{ op: "action", action: "add_event_tag", params: { event_id: org_a.id, tag_name: "Climate" } }],
+                            reason: "Blocked tag"
+                          })
       expect(blocked[:is_error]).to be(true)
       expect(blocked[:data]["message"]).to include("blocked")
     end
@@ -556,9 +556,9 @@ RSpec.describe "HCB Admin MCP (Plan Mode)", type: :request do
 
       # Agent requests reveal_sensitive via unified `run` tool
       req_res = call_tool("run", {
-        steps: [{ op: "reveal_sensitive", resource: "ach_transfers", id: ach.id.to_s, fields: %w[account_number routing_number] }],
-        reason: "Need to verify bank details against vendor invoice #42"
-      })
+                            steps: [{ op: "reveal_sensitive", resource: "ach_transfers", id: ach.id.to_s, fields: %w[account_number routing_number] }],
+                            reason: "Need to verify bank details against vendor invoice #42"
+                          })
       expect(req_res[:is_error]).to be(false)
       expect(req_res[:data]["status"]).to eq("approval_required")
       uid = req_res[:data]["request_uid"]
@@ -593,17 +593,17 @@ RSpec.describe "HCB Admin MCP (Plan Mode)", type: :request do
       request.sensitive_grants.update_all(expires_at: 1.second.ago)
       expect(call_tool("check_request", { request_uid: uid })[:data].to_json).not_to include("9876543210")
       replay = call_tool("run", {
-        steps: [{ op: "reveal_sensitive", resource: "ach_transfers", id: ach.id.to_s, fields: %w[account_number routing_number] }],
-        reason: "Retry"
-      })
+                           steps: [{ op: "reveal_sensitive", resource: "ach_transfers", id: ach.id.to_s, fields: %w[account_number routing_number] }],
+                           reason: "Retry"
+                         })
       expect(replay[:data].to_json).not_to include("9876543210")
       expect(call_tool("run", { steps: [{ op: "fetch", resource: "ach_transfers", id: ach.id.to_s }] })[:data].to_json).not_to include("9876543210")
     end
 
     it "prevents filtering or grouping on R7 sensitive columns in aggregate queries" do
       bad_agg = call_tool("run", {
-        steps: [{ op: "aggregate", resource: "ach_transfers", group_by: ["account_number"] }]
-      })
+                            steps: [{ op: "aggregate", resource: "ach_transfers", group_by: ["account_number"] }]
+                          })
       expect(bad_agg[:is_error]).to be(true)
       expect(bad_agg[:data]["error"]).to eq("not_authorized")
     end
@@ -628,8 +628,8 @@ RSpec.describe "HCB Admin MCP (Plan Mode)", type: :request do
 
       # 1 call for 20 transfers with full org missions, balances, and org-pair history!
       batch = call_tool("run", {
-        steps: [{ op: "fetch", resource: "disbursements", lens: "review_context", limit: 20 }]
-      })
+                          steps: [{ op: "fetch", resource: "disbursements", lens: "review_context", limit: 20 }]
+                        })
       expect(batch[:is_error]).to be(false)
       records = batch[:data]["results"][0]["data"]["records"]
       expect(records.size).to eq(20)
@@ -665,17 +665,17 @@ RSpec.describe "HCB Admin MCP (Plan Mode)", type: :request do
       create(:disbursement, source_event: org_a, event: org_b, amount: 7_500, transfer_type: "transfer")
 
       agg = call_tool("run", {
-        steps: [{
-          op: "aggregate",
-          resource: "disbursements",
-          where: [{ field: "created_at", op: "after", value: "-30d" }],
-          group_by: ["transfer_type", { field: "created_at", bucket: "week", as: "week" }],
-          metrics: [
-            { op: "count", as: "transfer_count" },
-            { op: "sum", field: "amount_cents", as: "total_cents" }
-          ]
-        }]
-      })
+                        steps: [{
+                          op: "aggregate",
+                          resource: "disbursements",
+                          where: [{ field: "created_at", op: "after", value: "-30d" }],
+                          group_by: ["transfer_type", { field: "created_at", bucket: "week", as: "week" }],
+                          metrics: [
+                            { op: "count", as: "transfer_count" },
+                            { op: "sum", field: "amount_cents", as: "total_cents" }
+                          ]
+                        }]
+                      })
 
       expect(agg[:is_error]).to be(false)
       row = agg[:data]["results"][0]["data"]["rows"].first
@@ -685,11 +685,11 @@ RSpec.describe "HCB Admin MCP (Plan Mode)", type: :request do
 
       # Multi-step chaining: aggregate -> fetch top org in ONE call!
       chained = call_tool("run", {
-        steps: [
-          { step_id: "orgs", op: "fetch", resource: "organizations", where: { slug: org_a.slug }, limit: 1 },
-          { step_id: "transfers", op: "fetch", resource: "disbursements", where: [{ field: "source_event_id", op: "in", value: "$orgs.ids" }] }
-        ]
-      })
+                            steps: [
+                              { step_id: "orgs", op: "fetch", resource: "organizations", where: { slug: org_a.slug }, limit: 1 },
+                              { step_id: "transfers", op: "fetch", resource: "disbursements", where: [{ field: "source_event_id", op: "in", value: "$orgs.ids" }] }
+                            ]
+                          })
       expect(chained[:is_error]).to be(false)
       expect(chained[:data]["results"][1]["data"]["records"].size).to eq(2)
 
@@ -710,10 +710,10 @@ RSpec.describe "HCB Admin MCP (Plan Mode)", type: :request do
   describe "A1–A17: Reversible auto-actions + 1-click Undo, Approvals, Batches, Dependent Plans, Drift, Risk, Idempotency, Disconnect, A15" do
     it "auto-executes internal reversible add_event_tag, records audit trail (A13), and supports 1-click Undo (A16)" do
       res = call_tool("run", {
-        steps: [{ op: "action", action: "add_event_tag", params: { event_id: org_a.slug, tag_name: "Robotics Team" } }],
-        reason: "Org mission describes FRC robotics team",
-        idempotency_key: "tag-robotics-1"
-      })
+                        steps: [{ op: "action", action: "add_event_tag", params: { event_id: org_a.slug, tag_name: "Robotics Team" } }],
+                        reason: "Org mission describes FRC robotics team",
+                        idempotency_key: "tag-robotics-1"
+                      })
       expect(res[:is_error]).to be(false)
       expect(res[:data]["status"]).to eq("completed")
       expect(res[:data]["auto_executed"]).to be(true)
@@ -721,10 +721,10 @@ RSpec.describe "HCB Admin MCP (Plan Mode)", type: :request do
 
       # A17 Idempotency: repeating with same key does not create a second request
       replay = call_tool("run", {
-        steps: [{ op: "action", action: "add_event_tag", params: { event_id: org_a.slug, tag_name: "Robotics Team" } }],
-        reason: "Retry after timeout",
-        idempotency_key: "tag-robotics-1"
-      })
+                           steps: [{ op: "action", action: "add_event_tag", params: { event_id: org_a.slug, tag_name: "Robotics Team" } }],
+                           reason: "Retry after timeout",
+                           idempotency_key: "tag-robotics-1"
+                         })
       expect(replay[:data]["idempotent_replay"]).to be(true)
       expect(replay[:data]["request_uid"]).to eq(res[:data]["request_uid"])
 
@@ -739,24 +739,24 @@ RSpec.describe "HCB Admin MCP (Plan Mode)", type: :request do
     it "supports A8 dependent multi-step plan (create org -> fund it) with High Risk gate (A9) and standalone approval UI (A5, A6)" do
       org_a
       res = call_tool("run", {
-        steps: [
-          { step_id: "new_org", op: "action", action: "create_organization", params: { name: "Space Robotics Club", slug: "space-robotics-club" } },
-          {
-            step_id: "seed_funds",
-            op: "action",
-            action: "create_disbursement",
-            depends_on: "new_org",
-            params: {
-              source_event_id: org_a.id,
-              destination_event_id: "$new_org.db_id",
-              amount_cents: 100_000,
-              name: "Starting grant funds"
-            }
-          }
-        ],
-        reason: "Onboarding new robotics club and funding starting grant",
-        idempotency_key: "onboard-space-robotics"
-      })
+                        steps: [
+                          { step_id: "new_org", op: "action", action: "create_organization", params: { name: "Space Robotics Club", slug: "space-robotics-club" } },
+                          {
+                            step_id: "seed_funds",
+                            op: "action",
+                            action: "create_disbursement",
+                            depends_on: "new_org",
+                            params: {
+                              source_event_id: org_a.id,
+                              destination_event_id: "$new_org.db_id",
+                              amount_cents: 100_000,
+                              name: "Starting grant funds"
+                            }
+                          }
+                        ],
+                        reason: "Onboarding new robotics club and funding starting grant",
+                        idempotency_key: "onboard-space-robotics"
+                      })
 
       expect(res[:is_error]).to be(false)
       expect(res[:data]["status"]).to eq("approval_required")
@@ -792,13 +792,13 @@ RSpec.describe "HCB Admin MCP (Plan Mode)", type: :request do
       bad_disb = create(:disbursement, source_event: org_a, event: org_b, amount: 3_000, aasm_state: "reviewing")
 
       res = call_tool("run", {
-        steps: [
-          { step_id: "s1", op: "action", action: "approve_disbursement", params: { id: bad_disb.id } },
-          { step_id: "s2", op: "action", action: "add_comment", depends_on: "s1", params: { resource: "disbursements", id: bad_disb.id.to_s, content: "Approved!", admin_only: true } },
-          { step_id: "s3", op: "action", action: "approve_disbursement", params: { id: good_disb.id } }
-        ],
-        reason: "Batch transfer approvals"
-      })
+                        steps: [
+                          { step_id: "s1", op: "action", action: "approve_disbursement", params: { id: bad_disb.id } },
+                          { step_id: "s2", op: "action", action: "add_comment", depends_on: "s1", params: { resource: "disbursements", id: bad_disb.id.to_s, content: "Approved!", admin_only: true } },
+                          { step_id: "s3", op: "action", action: "approve_disbursement", params: { id: good_disb.id } }
+                        ],
+                        reason: "Batch transfer approvals"
+                      })
       uid = res[:data]["request_uid"]
 
       # Simulate live state drift BEFORE approval: bad_disb is already rejected! (A6 + A10)
@@ -822,9 +822,9 @@ RSpec.describe "HCB Admin MCP (Plan Mode)", type: :request do
     it "supports rejecting a request with a reason visible to the agent via check_request (A11, A12)" do
       disb = create(:disbursement, source_event: org_a, event: org_b, amount: 1_500, aasm_state: "reviewing")
       res = call_tool("run", {
-        steps: [{ op: "action", action: "approve_disbursement", params: { id: disb.id } }],
-        reason: "Looks normal"
-      })
+                        steps: [{ op: "action", action: "approve_disbursement", params: { id: disb.id } }],
+                        reason: "Looks normal"
+                      })
       uid = res[:data]["request_uid"]
 
       sign_in_browser(admin)
@@ -838,9 +838,9 @@ RSpec.describe "HCB Admin MCP (Plan Mode)", type: :request do
     it "blocks A15 prohibited account takeover actions" do
       %w[impersonate_user bypass_login change_user_auth change_access_level].each do |action|
         res = call_tool("run", {
-          steps: [{ op: "action", action:, params: {} }],
-          reason: "Testing A15"
-        })
+                          steps: [{ op: "action", action:, params: {} }],
+                          reason: "Testing A15"
+                        })
         expect(res[:is_error]).to be(true)
         expect(res[:data]["error"]).to eq("prohibited_action")
       end
@@ -849,9 +849,9 @@ RSpec.describe "HCB Admin MCP (Plan Mode)", type: :request do
     it "immediately revokes token and cancels pending requests on one-click Disconnect (A14)" do
       disb = create(:disbursement, source_event: org_a, event: org_b, amount: 2_000, aasm_state: "reviewing")
       res = call_tool("run", {
-        steps: [{ op: "action", action: "approve_disbursement", params: { id: disb.id } }],
-        reason: "Pending before disconnect"
-      })
+                        steps: [{ op: "action", action: "approve_disbursement", params: { id: disb.id } }],
+                        reason: "Pending before disconnect"
+                      })
       uid = res[:data]["request_uid"]
       conn = AdminMcp::Connection.find_by!(api_token: admin_token)
 
@@ -898,11 +898,11 @@ RSpec.describe "HCB Admin MCP (Plan Mode)", type: :request do
       call_tool("run", { steps: [{ op: "fetch", resource: "nonexistent_table" }], intent: "Find widgets" }, trace_id: "trace-l1")
       call_tool("run", { steps: [{ op: "fetch", resource: "nonexistent_table" }], intent: "Retry finding widgets" }, trace_id: "trace-l1")
       call_tool("report_gap", {
-        what_was_needed: "Needed window function to rank orgs by monthly spend delta",
-        workaround_used: "Fetched monthly totals and ranked client-side",
-        suggested_improvement: "Add rank/delta window metric to aggregate op",
-        intent: "Monthly spend anomalies"
-      }, trace_id: "trace-l1")
+                  what_was_needed: "Needed window function to rank orgs by monthly spend delta",
+                  workaround_used: "Fetched monthly totals and ranked client-side",
+                  suggested_improvement: "Add rank/delta window metric to aggregate op",
+                  intent: "Monthly spend anomalies"
+                }, trace_id: "trace-l1")
 
       logs = AdminMcp::ToolLog.for_trace("trace-l1")
       expect(logs.count).to eq(4)

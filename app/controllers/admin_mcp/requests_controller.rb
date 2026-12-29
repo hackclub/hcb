@@ -7,11 +7,11 @@ module AdminMcp
     def index
       @filter = params[:filter].presence_in(%w[pending completed failed rejected undone]) || "all"
       scope = case @filter
-      when "pending" then visible_requests.awaiting_review.order(:expires_at, :id)
-      when "failed" then visible_requests.where(status: %w[failed partially_failed])
-      when "all" then visible_requests
-      else visible_requests.where(status: @filter)
-      end
+              when "pending" then visible_requests.awaiting_review.order(:expires_at, :id)
+              when "failed" then visible_requests.where(status: %w[failed partially_failed])
+              when "all" then visible_requests
+              else visible_requests.where(status: @filter)
+              end
       @page = [params[:page].to_i, 1].max
       @requests = scope.recent.order(id: :desc).offset((@page - 1) * 25).limit(26).to_a
       @more = @requests.length > 25
@@ -48,10 +48,10 @@ module AdminMcp
       executor.execute_request!(@request, approver: current_user, decision_note: note)
 
       msg = case @request.status
-      when "completed" then "Approved. All requested actions are complete."
-      when "partially_failed" then "Approved, but some steps failed or were skipped. See per-step outcomes below."
-      else "Approved, but execution failed. See error details below."
-      end
+            when "completed" then "Approved. All requested actions are complete."
+            when "partially_failed" then "Approved, but some steps failed or were skipped. See per-step outcomes below."
+            else "Approved, but execution failed. See error details below."
+            end
 
       redirect_to admin_mcp_request_path(@request), notice: msg
     rescue AdminMcpService::Errors::BaseError => e
@@ -98,12 +98,13 @@ module AdminMcp
 
       # Only the requester, staff, or someone who could approve the request (A3) may view it.
       can_view = @request.requester_id == current_user.id ||
-        current_user.auditor? ||
-        AdminMcpService::ActionExecutor.new.approver_can_approve_request?(@request, approver: current_user)
+                 current_user.auditor? ||
+                 AdminMcpService::ActionExecutor.new.approver_can_approve_request?(@request, approver: current_user)
 
       unless can_view
         redirect_to root_path, flash: { error: "You do not have permission to view that MCP request." }
       end
     end
+
   end
 end

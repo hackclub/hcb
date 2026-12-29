@@ -19,7 +19,7 @@ module AdminMcpService
     # don't hit schema drift errors across HCB's inconsistent money column naming.
     COLUMN_ALIASES = {
       "Disbursement" => { "amount_cents" => "amount" },
-      "AchTransfer" => { "amount_cents" => "amount" }
+      "AchTransfer"  => { "amount_cents" => "amount" }
     }.freeze
 
     def initialize(context:)
@@ -149,28 +149,31 @@ module AdminMcpService
       metric_specs = Array(step["metrics"]).presence || [{ "op" => "count", "as" => "count" }]
       limit = [[(step["limit"] || 50).to_i, 1].max, 200].min
 
-      select_sqls = []
-      group_sqls = []
+      select_nodes = []
+      group_nodes = []
       column_labels = []
+      alias_nodes = {}
 
-      group_specs.each_with_index do |g, idx|
+      group_specs.each do |g|
         if g.is_a?(Hash)
           field = g["field"].to_s
           bucket = g["bucket"].to_s
           raise Errors::InvalidPlan, "Unsupported date bucket '#{bucket}'. Allowed: #{ALLOWED_BUCKETS.join(', ')}" unless ALLOWED_BUCKETS.include?(bucket)
 
-          col_sql = resolve_safe_column_sql(klass, field, resource_def.policy_class)
+          col = resolve_safe_arel_column(klass, field, resource_def.policy_class)
           alias_name = g["as"].presence || "#{field.tr('.', '_')}_#{bucket}"
-          expr = "DATE_TRUNC('#{bucket}', #{col_sql})"
-          select_sqls << "#{expr} AS #{quote_alias(alias_name)}"
-          group_sqls << expr
+          expr = Arel::Nodes::NamedFunction.new("DATE_TRUNC", [Arel::Nodes.build_quoted(bucket), col])
+          select_nodes << expr.as(quote_alias(alias_name))
+          group_nodes << expr
           column_labels << alias_name
+          alias_nodes[alias_name] = expr
         else
-          col_sql = resolve_safe_column_sql(klass, g.to_s, resource_def.policy_class)
+          col = resolve_safe_arel_column(klass, g.to_s, resource_def.policy_class)
           alias_name = g.to_s.tr(".", "_")
-          select_sqls << "#{col_sql} AS #{quote_alias(alias_name)}"
-          group_sqls << col_sql
+          select_nodes << col.as(quote_alias(alias_name))
+          group_nodes << col
           column_labels << alias_name
+          alias_nodes[alias_name] = col
         end
       end
 
@@ -179,50 +182,50 @@ module AdminMcpService
         alias_name = m["as"].presence || "#{op}_#{m['field'] || 'rows'}".tr(".", "_")
 
         expr = case op
-        when "count"
-          "COUNT(*)"
-        when "count_distinct"
-          col_sql = resolve_safe_column_sql(klass, m["field"].to_s, resource_def.policy_class)
-          "COUNT(DISTINCT #{col_sql})"
-        when "sum"
-          col_sql = resolve_safe_column_sql(klass, m["field"].to_s, resource_def.policy_class)
-          "COALESCE(SUM(#{col_sql}), 0)"
-        when "avg"
-          col_sql = resolve_safe_column_sql(klass, m["field"].to_s, resource_def.policy_class)
-          "AVG(#{col_sql})"
-        when "min"
-          col_sql = resolve_safe_column_sql(klass, m["field"].to_s, resource_def.policy_class)
-          "MIN(#{col_sql})"
-        when "max"
-          col_sql = resolve_safe_column_sql(klass, m["field"].to_s, resource_def.policy_class)
-          "MAX(#{col_sql})"
-        when "avg_duration_hours"
-          start_sql = resolve_safe_column_sql(klass, m["start_field"].to_s, resource_def.policy_class)
-          end_sql = resolve_safe_column_sql(klass, m["end_field"].to_s, resource_def.policy_class)
-          "AVG(EXTRACT(EPOCH FROM (#{end_sql} - #{start_sql})) / 3600.0)"
-        else
-          raise Errors::InvalidPlan, "Unsupported metric op '#{op}'. Allowed: count, count_distinct, sum, avg, min, max, avg_duration_hours."
-        end
+               when "count"
+                 Arel.star.count
+               when "count_distinct"
+                 resolve_safe_arel_column(klass, m["field"].to_s, resource_def.policy_class).count(true)
+               when "sum"
+                 col = resolve_safe_arel_column(klass, m["field"].to_s, resource_def.policy_class)
+                 Arel::Nodes::NamedFunction.new("COALESCE", [col.sum, Arel::Nodes.build_quoted(0)])
+               when "avg"
+                 resolve_safe_arel_column(klass, m["field"].to_s, resource_def.policy_class).average
+               when "min"
+                 resolve_safe_arel_column(klass, m["field"].to_s, resource_def.policy_class).minimum
+               when "max"
+                 resolve_safe_arel_column(klass, m["field"].to_s, resource_def.policy_class).maximum
+               when "avg_duration_hours"
+                 start_col = resolve_safe_arel_column(klass, m["start_field"].to_s, resource_def.policy_class)
+                 end_col = resolve_safe_arel_column(klass, m["end_field"].to_s, resource_def.policy_class)
+                 epoch = Arel::Nodes::Extract.new(Arel::Nodes::Subtraction.new(end_col, start_col), :epoch)
+                 Arel::Nodes::NamedFunction.new("AVG", [Arel::Nodes::Division.new(epoch, Arel::Nodes.build_quoted(3600.0))])
+               else
+                 raise Errors::InvalidPlan, "Unsupported metric op '#{op}'. Allowed: count, count_distinct, sum, avg, min, max, avg_duration_hours."
+               end
 
-        select_sqls << "#{expr} AS #{quote_alias(alias_name)}"
+        select_nodes << expr.as(quote_alias(alias_name))
         column_labels << alias_name
+        alias_nodes[alias_name] = expr
       end
 
-      agg_rel = rel.reorder(nil).select(Arel.sql(select_sqls.join(", ")))
-      agg_rel = agg_rel.group(Arel.sql(group_sqls.join(", "))) if group_sqls.any?
+      agg_rel = rel.reorder(nil).select(*select_nodes)
+      agg_rel = agg_rel.group(*group_nodes) if group_nodes.any?
 
       if step["order_by"].present?
         order_col = step["order_by"]["field"].to_s
-        order_dir = step["order_by"]["direction"].to_s.downcase == "asc" ? "ASC" : "DESC"
-        if column_labels.include?(order_col)
-          agg_rel = agg_rel.order(Arel.sql("#{quote_alias(order_col)} #{order_dir} NULLS LAST"))
+        order_dir = step["order_by"]["direction"].to_s.downcase == "asc" ? :asc : :desc
+        if (order_expr = alias_nodes[order_col])
+          direction_node = order_dir == :asc ? Arel::Nodes::Ascending.new(order_expr) : Arel::Nodes::Descending.new(order_expr)
+          agg_rel = agg_rel.order(Arel::Nodes::NullsLast.new(direction_node))
         end
-      elsif group_sqls.any?
-        agg_rel = agg_rel.order(Arel.sql("#{quote_alias(column_labels.last)} DESC NULLS LAST"))
+      elsif group_nodes.any?
+        default_expr = alias_nodes[column_labels.last]
+        agg_rel = agg_rel.order(Arel::Nodes::NullsLast.new(Arel::Nodes::Descending.new(default_expr)))
       end
 
       offset = [step["offset"].to_i, 0].max
-      group_sqls.each { |group| agg_rel = agg_rel.order(Arel.sql(group)) }
+      group_nodes.each { |group| agg_rel = agg_rel.order(group) }
       rows = ActiveRecord::Base.connection.select_all(agg_rel.offset(offset).limit(limit + 1).to_sql).to_a
       truncated = rows.size > limit
       rows = rows.first(limit)
@@ -259,7 +262,7 @@ module AdminMcpService
       klass = resource_def.model_class
       offset = [step["offset"].to_i, 0].max
       versions = PaperTrail::Version.where(item_type: klass.base_class.name, item_id: rel.reorder(nil).select(:id))
-        .order(created_at: :desc, id: :desc)
+                                    .order(created_at: :desc, id: :desc)
       versions = versions.where(event: step["event"].to_s) if step["event"].present?
       page = versions.offset(offset).limit(limit + 1).to_a
       records = rel.where(id: page.map(&:item_id)).index_by(&:id)
@@ -299,14 +302,14 @@ module AdminMcpService
       ach_def = ResourceRegistry.find!("ach_transfers")
 
       pending_disb = ResourceRegistry.authorized_relation(disb_def, @context)
-        .where(aasm_state: %w[reviewing pending])
-        .order(amount: :desc, created_at: :asc, id: :asc)
-        .offset(offset).limit(15)
+                                     .where(aasm_state: %w[reviewing pending])
+                                     .order(amount: :desc, created_at: :asc, id: :asc)
+                                     .offset(offset).limit(15)
 
       pending_ach = ResourceRegistry.authorized_relation(ach_def, @context)
-        .where(aasm_state: %w[pending reviewing])
-        .order(amount: :desc, created_at: :asc, id: :asc)
-        .offset(offset).limit(15)
+                                    .where(aasm_state: %w[pending reviewing])
+                                    .order(amount: :desc, created_at: :asc, id: :asc)
+                                    .offset(offset).limit(15)
 
       summary = {
         pending_disbursements_count: pending_disb.except(:order, :limit, :offset).count,
@@ -390,10 +393,10 @@ module AdminMcpService
 
       klass = resource_def.model_class
       filter_list = if filters.is_a?(Hash)
-        filters.map { |k, v| { "field" => k.to_s, "op" => "eq", "value" => v } }
-      else
-        Array(filters)
-      end
+                      filters.map { |k, v| { "field" => k.to_s, "op" => "eq", "value" => v } }
+                    else
+                      Array(filters)
+                    end
 
       filter_list.each do |f|
         field = f["field"].to_s
@@ -405,6 +408,7 @@ module AdminMcpService
           unless op == "eq" && [true, false].include?(val)
             raise Errors::InvalidPlan, "Use true or false for has_restrictions."
           end
+
           ids = rel.reorder(nil).includes(:card_grant_setting).find_each.filter_map do |grant|
             grant.id if ResourceRegistry.grant_restricted?(grant) == val
           end
@@ -412,21 +416,21 @@ module AdminMcpService
           next
         end
 
-        col_sql = resolve_safe_column_sql(klass, field, resource_def.policy_class)
+        col = resolve_safe_arel_column(klass, field, resource_def.policy_class)
 
         rel = case op
-        when "eq" then val.nil? ? rel.where("#{col_sql} IS NULL") : rel.where("#{col_sql} = ?", val)
-        when "neq" then val.nil? ? rel.where("#{col_sql} IS NOT NULL") : rel.where("#{col_sql} != ?", val)
-        when "gt", "after" then rel.where("#{col_sql} > ?", val)
-        when "gte" then rel.where("#{col_sql} >= ?", val)
-        when "lt", "before" then rel.where("#{col_sql} < ?", val)
-        when "lte" then rel.where("#{col_sql} <= ?", val)
-        when "in" then rel.where("#{col_sql} IN (?)", Array(val))
-        when "not_in" then rel.where("#{col_sql} NOT IN (?)", Array(val))
-        when "contains" then rel.where("#{col_sql} ILIKE ?", "%#{ActiveRecord::Base.sanitize_sql_like(val.to_s)}%")
-        when "is_null" then rel.where("#{col_sql} IS NULL")
-        when "not_null" then rel.where("#{col_sql} IS NOT NULL")
-        end
+              when "eq" then rel.where(col.eq(val))
+              when "neq" then rel.where(col.not_eq(val))
+              when "gt", "after" then rel.where(col.gt(val))
+              when "gte" then rel.where(col.gteq(val))
+              when "lt", "before" then rel.where(col.lt(val))
+              when "lte" then rel.where(col.lteq(val))
+              when "in" then rel.where(col.in(Array(val)))
+              when "not_in" then rel.where(col.not_in(Array(val)))
+              when "contains" then rel.where(col.matches("%#{ActiveRecord::Base.sanitize_sql_like(val.to_s)}%"))
+              when "is_null" then rel.where(col.eq(nil))
+              when "not_null" then rel.where(col.not_eq(nil))
+              end
       end
 
       rel
@@ -435,9 +439,9 @@ module AdminMcpService
     def apply_ordering(rel, resource_def, order_by)
       klass = resource_def.model_class
       if order_by.is_a?(Hash) && order_by["field"].present?
-        col_sql = resolve_safe_column_sql(klass, order_by["field"].to_s, resource_def.policy_class)
-        dir = order_by["direction"].to_s.downcase == "asc" ? "ASC" : "DESC"
-        rel.reorder(Arel.sql("#{col_sql} #{dir} NULLS LAST")).order(:id)
+        col = resolve_safe_arel_column(klass, order_by["field"].to_s, resource_def.policy_class)
+        order_node = order_by["direction"].to_s.downcase == "asc" ? col.asc : col.desc
+        rel.reorder(Arel::Nodes::NullsLast.new(order_node)).order(:id)
       elsif klass.column_names.include?("created_at")
         rel.reorder(created_at: :desc, id: :desc)
       else
@@ -447,7 +451,7 @@ module AdminMcpService
 
     # Validates a column reference (either `col` or `assoc.col`) against schema + R2/R7 field guards.
     # Prevents SQL injection AND prevents filtering/grouping on forbidden/sensitive columns!
-    def resolve_safe_column_sql(klass, field_ref, policy_class)
+    def resolve_safe_arel_column(klass, field_ref, policy_class)
       if field_ref.include?(".")
         assoc_name, col_name = field_ref.split(".", 2)
         assoc = klass.reflect_on_association(assoc_name.to_sym)
@@ -457,11 +461,11 @@ module AdminMcpService
         col_name = COLUMN_ALIASES.dig(target_klass.name, col_name.to_s) || col_name.to_s
         target_policy = FieldClassifier.policy_class_for(target_klass)
         validate_column_safe!(target_klass, col_name, target_policy)
-        "#{ActiveRecord::Base.connection.quote_table_name(target_klass.table_name)}.#{ActiveRecord::Base.connection.quote_column_name(col_name)}"
+        target_klass.arel_table[col_name]
       else
         col_name = COLUMN_ALIASES.dig(klass.name, field_ref.to_s) || field_ref.to_s
         validate_column_safe!(klass, col_name, policy_class)
-        "#{ActiveRecord::Base.connection.quote_table_name(klass.table_name)}.#{ActiveRecord::Base.connection.quote_column_name(col_name)}"
+        klass.arel_table[col_name]
       end
     end
 
@@ -484,7 +488,7 @@ module AdminMcpService
     def did_you_mean(input, candidates)
       checker = DidYouMean::SpellChecker.new(dictionary: candidates)
       checker.correct(input).first(3)
-    rescue StandardError
+    rescue
       []
     end
 
@@ -533,5 +537,6 @@ module AdminMcpService
         redacted_changed_fields: redacted_changed.presence
       }.compact
     end
+
   end
 end

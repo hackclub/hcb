@@ -547,7 +547,7 @@ Doorkeeper::OAuth::PreAuthorization.prepend(Module.new do
   private
 
   def mcp_client?
-    client&.uid == McpService::OauthApplication::UID || client&.uid == AdminMcpService::OauthApplication::UID
+    [McpService::OauthApplication::UID, AdminMcpService::OauthApplication::UID].include?(client&.uid)
   end
 
   # It takes any well-formed callback instead of a registered list, so MCP

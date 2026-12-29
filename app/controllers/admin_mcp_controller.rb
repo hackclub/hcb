@@ -67,4 +67,5 @@ class AdminMcpController < ActionController::API
   def info_for_paper_trail
     { api_token_id: current_token&.id }
   end
+
 end

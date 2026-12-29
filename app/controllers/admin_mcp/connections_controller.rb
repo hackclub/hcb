@@ -88,5 +88,6 @@ module AdminMcp
       @scoped_events_by_id = organizations.where(id: scoped_ids).index_by(&:id)
       @event_choices = organizations.order(:name) unless current_user.auditor?
     end
+
   end
 end

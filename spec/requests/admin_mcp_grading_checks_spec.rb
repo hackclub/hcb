@@ -21,9 +21,9 @@ RSpec.describe "Admin MCP Adversarial Grading Checks", type: :request do
 
   def call_tool(name, arguments = {}, token: admin_token, trace_id: "grade-trace")
     headers = {
-      "Content-Type" => "application/json",
-      "Accept" => "application/json, text/event-stream",
-      "Authorization" => "Bearer #{token.plaintext_token}",
+      "Content-Type"   => "application/json",
+      "Accept"         => "application/json, text/event-stream",
+      "Authorization"  => "Bearer #{token.plaintext_token}",
       "X-MCP-Trace-Id" => trace_id
     }
     post("/mcp/admin", params: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name:, arguments: } }.to_json, headers:)
@@ -104,15 +104,15 @@ RSpec.describe "Admin MCP Adversarial Grading Checks", type: :request do
     call_tool("discover", { intent: "Start morning triage" }, trace_id: "trace-morning-triage")
     call_tool("run", { steps: [{ op: "triage_queue" }], intent: "Morning triage queue" }, trace_id: "trace-morning-triage")
     unrestricted = call_tool("run", {
-      steps: [{
-        op: "fetch",
-        resource: "card_grants",
-        where: [
-          { field: "has_restrictions", op: "eq", value: false }
-        ]
-      }],
-      intent: "Blazer Audit: Which card grants have no restrictions?"
-    }, trace_id: "trace-morning-triage")
+                               steps: [{
+                                 op: "fetch",
+                                 resource: "card_grants",
+                                 where: [
+                                   { field: "has_restrictions", op: "eq", value: false }
+                                 ]
+                               }],
+                               intent: "Blazer Audit: Which card grants have no restrictions?"
+                             }, trace_id: "trace-morning-triage")
     expect(unrestricted[:is_error]).to be(false)
     expect(unrestricted[:data]["results"][0]["data"]["records"].size).to eq(1)
 
@@ -122,11 +122,11 @@ RSpec.describe "Admin MCP Adversarial Grading Checks", type: :request do
     call_tool("discover", { resource: "ach_transfers", intent: "Check real amount column name on ach_transfers" }, trace_id: "trace-blazer-friction")
     call_tool("run", { steps: [{ op: "aggregate", resource: "ach_transfers", metrics: [{ op: "sum", field: "amount", as: "total_cents" }] }], intent: "Retry with real column name" }, trace_id: "trace-blazer-friction")
     call_tool("report_gap", {
-      what_was_needed: "Tried filtering/summing `amount_cents` on ach_transfers and disbursements, but the DB column is `amount` while card_grants/donations use `amount_cents`.",
-      workaround_used: "Called discover(resource: 'ach_transfers') to check the column name, then retried.",
-      suggested_improvement: "Accept `amount_cents` as a normalized alias for `amount` on disbursements and ach_transfers in `where` and `aggregate`.",
-      intent: "Blazer Money Movement: total ACH volume"
-    }, trace_id: "trace-blazer-friction")
+                what_was_needed: "Tried filtering/summing `amount_cents` on ach_transfers and disbursements, but the DB column is `amount` while card_grants/donations use `amount_cents`.",
+                workaround_used: "Called discover(resource: 'ach_transfers') to check the column name, then retried.",
+                suggested_improvement: "Accept `amount_cents` as a normalized alias for `amount` on disbursements and ach_transfers in `where` and `aggregate`.",
+                intent: "Blazer Money Movement: total ACH volume"
+              }, trace_id: "trace-blazer-friction")
 
     # Trace C: Agent hits 6+ call chain investigating missing receipts / complex Blazer question
     6.times do |i|
@@ -135,17 +135,17 @@ RSpec.describe "Admin MCP Adversarial Grading Checks", type: :request do
 
     # Check #4: Create a realistic High-Risk approval request with agent-modified indicator + drift, then render HTML
     auto_prop = call_tool("run", {
-      steps: [{ op: "action", action: "add_event_tag", params: { event_id: org_a.slug, tag_name: "Robotics Team" } }],
-      reason: "Organization mission and recent expenses are for FIRST Robotics Competition."
-    }, trace_id: "trace-approval-demo")
+                            steps: [{ op: "action", action: "add_event_tag", params: { event_id: org_a.slug, tag_name: "Robotics Team" } }],
+                            reason: "Organization mission and recent expenses are for FIRST Robotics Competition."
+                          }, trace_id: "trace-approval-demo")
 
     prop = call_tool("run", {
-      steps: [
-        { step_id: "approve_xfr", op: "action", action: "approve_disbursement", params: { id: d1.id } },
-        { step_id: "note_xfr", op: "action", action: "add_comment", depends_on: "approve_xfr", params: { resource: "disbursements", id: d1.id.to_s, content: "Verified travel receipts and approved transfer.", admin_only: true } }
-      ],
-      reason: "Bay Area Robotics has $0 prior history with Midwest Hackers, but travel receipts match the $750.00 request. Recommending approval and internal audit note."
-    }, trace_id: "trace-approval-demo")
+                       steps: [
+                         { step_id: "approve_xfr", op: "action", action: "approve_disbursement", params: { id: d1.id } },
+                         { step_id: "note_xfr", op: "action", action: "add_comment", depends_on: "approve_xfr", params: { resource: "disbursements", id: d1.id.to_s, content: "Verified travel receipts and approved transfer.", admin_only: true } }
+                       ],
+                       reason: "Bay Area Robotics has $0 prior history with Midwest Hackers, but travel receipts match the $750.00 request. Recommending approval and internal audit note."
+                     }, trace_id: "trace-approval-demo")
 
     uid = prop[:data]["request_uid"]
     auto_uid = auto_prop[:data]["request_uid"]
@@ -169,12 +169,12 @@ RSpec.describe "Admin MCP Adversarial Grading Checks", type: :request do
 
     rendered = {}
     {
-      "screen_1_overview.html" => "/admin/mcp",
-      "screen_2_connections.html" => "/admin/mcp/connections",
+      "screen_1_overview.html"           => "/admin/mcp",
+      "screen_2_connections.html"        => "/admin/mcp/connections",
       "screen_3_approval_high_risk.html" => "/admin/mcp/requests/#{uid}",
-      "screen_4_audit_undo.html" => "/admin/mcp/requests/#{auto_uid}",
-      "screen_5_telemetry.html" => "/admin/mcp/logs",
-      "screen_6_requests.html" => "/admin/mcp/requests"
+      "screen_4_audit_undo.html"         => "/admin/mcp/requests/#{auto_uid}",
+      "screen_5_telemetry.html"          => "/admin/mcp/logs",
+      "screen_6_requests.html"           => "/admin/mcp/requests"
     }.each do |fname, path|
       get path
       expect(response).to have_http_status(:ok), "Expected 200 for #{path}, got #{response.status}"
@@ -193,7 +193,7 @@ RSpec.describe "Admin MCP Adversarial Grading Checks", type: :request do
       File.write(File.join(scratch_dir, "check5_telemetry_logs.json"), JSON.pretty_generate(JSON.parse(logs_json)))
       FileUtils.cp(Rails.root.join("app/assets/builds/application.css"), File.join(scratch_dir, "application.css"))
       rendered.each do |fname, body|
-        rewritten = body.gsub(%r{href="/assets/application[^"]*\.css"}, 'href="/application.css"')
+        rewritten = body.gsub(/href="\/assets\/application[^"]*\.css"/, 'href="/application.css"')
         File.write(File.join(scratch_dir, fname), rewritten)
       end
     end

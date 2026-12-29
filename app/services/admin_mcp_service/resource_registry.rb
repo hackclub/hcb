@@ -22,70 +22,70 @@ module AdminMcpService
     )
 
     CURATED_SPECS = {
-      "organizations" => {
+      "organizations"  => {
         model: "Event",
         description: "HCB organizations (internally `events`). Accepts numeric ID, org_... public_id, slug, or HCB URL.",
         searchable_columns: %w[name slug],
         default_columns: %w[id slug name created_at updated_at demo_mode is_public is_indexable hidden_at transparent fee_percentage],
         lenses: %w[summary detail review_context]
       },
-      "users" => {
+      "users"          => {
         model: "User",
         description: "HCB users, organizers, auditors, and admins. Accepts ID, usr_... public_id, or email.",
         searchable_columns: %w[full_name email],
         default_columns: %w[id full_name email access_level verified locked_at birthday phone_number address created_at],
         lenses: %w[summary detail review_context]
       },
-      "disbursements" => {
+      "disbursements"  => {
         model: "Disbursement",
         description: "Transfers between HCB organizations. Supports `review_context` lens hydrating both orgs' missions, balances, recent activity, and org-pair history in 1 call.",
         searchable_columns: %w[name aasm_state transfer_type],
         default_columns: %w[id name amount aasm_state transfer_type source_event_id event_id requested_by_id fulfilled_by_id scheduled_on should_charge_fee created_at updated_at],
         lenses: %w[summary detail review_context]
       },
-      "ach_transfers" => {
+      "ach_transfers"  => {
         model: "AchTransfer",
         description: "Outbound ACH transfers. Bank account_number and routing_number are R7 sensitive and redacted until approved in HCB.",
         searchable_columns: %w[recipient_name bank_name payment_for aasm_state],
         default_columns: %w[id recipient_name recipient_email recipient_tel bank_name payment_for amount aasm_state account_number routing_number event_id created_at updated_at],
         lenses: %w[summary detail review_context]
       },
-      "transactions" => {
+      "transactions"   => {
         model: "CanonicalTransaction",
         description: "Canonical ledger transactions across HCB organizations (amounts in cents; negative = money leaving).",
         searchable_columns: %w[memo custom_memo],
         default_columns: %w[id amount_cents date memo custom_memo pending transaction_type created_at updated_at],
         lenses: %w[summary detail]
       },
-      "card_grants" => {
+      "card_grants"    => {
         model: "CardGrant",
         description: "Filter has_restrictions with true or false to include inherited and grant-specific controls. Includes restriction fields (merchant_lock, category_lock, keyword_lock, one_time_use, pre_authorization_required) and R7-gated grantee email.",
         searchable_columns: %w[purpose status],
         default_columns: %w[id amount_cents purpose instructions invite_message email status event_id user_id merchant_lock category_lock keyword_lock one_time_use pre_authorization_required expiration_at created_at updated_at],
         lenses: %w[summary detail]
       },
-      "stripe_cards" => {
+      "stripe_cards"   => {
         model: "StripeCard",
         description: "Stripe Issuing cards held by HCB users.",
         searchable_columns: %w[name status last4],
         default_columns: %w[id name status last4 card_type event_id user_id created_at updated_at],
         lenses: %w[summary detail]
       },
-      "donations" => {
+      "donations"      => {
         model: "Donation",
         description: "Donations made to HCB organizations.",
         searchable_columns: %w[name email message],
         default_columns: %w[id amount_cents name email message anonymous recurring event_id created_at updated_at],
         lenses: %w[summary detail]
       },
-      "invoices" => {
+      "invoices"       => {
         model: "Invoice",
         description: "Invoices sent by HCB organizations to sponsors.",
         searchable_columns: %w[description status],
         default_columns: %w[id amount_cents status description due_date event_id sponsor_id created_at updated_at],
         lenses: %w[summary detail]
       },
-      "checks" => {
+      "checks"         => {
         model: "IncreaseCheck",
         description: "Outbound checks sent via Increase.",
         searchable_columns: %w[recipient_name memo aasm_state],
@@ -106,35 +106,35 @@ module AdminMcpService
         default_columns: %w[id status event_id user_id created_at updated_at],
         lenses: %w[summary detail]
       },
-      "contracts" => {
+      "contracts"      => {
         model: "Contract",
         description: "Fiscal sponsorship and other HCB contracts.",
         searchable_columns: %w[type aasm_state],
         default_columns: %w[id type aasm_state event_id cosigner_email created_at updated_at],
         lenses: %w[summary detail]
       },
-      "comments" => {
+      "comments"       => {
         model: "Comment",
         description: "Comments on HCB records (respects admin_only visibility).",
         searchable_columns: %w[commentable_type],
         default_columns: %w[id commentable_type commentable_id user_id admin_only action content created_at updated_at],
         lenses: %w[summary detail]
       },
-      "event_tags" => {
+      "event_tags"     => {
         model: "EventTag",
         description: "Internal admin tags used to categorize organizations (e.g., Robotics Team, Hackathon, Climate).",
         searchable_columns: %w[name purpose description],
         default_columns: %w[id name purpose description created_at],
         lenses: %w[summary detail]
       },
-      "tags" => {
+      "tags"           => {
         model: "Tag",
         description: "Organization-level transaction tags.",
         searchable_columns: %w[label],
         default_columns: %w[id label emoji color event_id created_at],
         lenses: %w[summary detail]
       },
-      "ledger_audits" => {
+      "ledger_audits"  => {
         model: "LedgerAudit",
         description: "Admin ledger audits.",
         searchable_columns: %w[status],
@@ -144,27 +144,27 @@ module AdminMcpService
     }.freeze
 
     ALIASES = {
-      "events" => "organizations",
-      "orgs" => "organizations",
-      "organization" => "organizations",
-      "event" => "organizations",
-      "user" => "users",
-      "disbursement" => "disbursements",
-      "transfers" => "disbursements",
-      "ach_transfer" => "ach_transfers",
-      "transaction" => "transactions",
+      "events"                 => "organizations",
+      "orgs"                   => "organizations",
+      "organization"           => "organizations",
+      "event"                  => "organizations",
+      "user"                   => "users",
+      "disbursement"           => "disbursements",
+      "transfers"              => "disbursements",
+      "ach_transfer"           => "ach_transfers",
+      "transaction"            => "transactions",
       "canonical_transactions" => "transactions",
-      "card_grant" => "card_grants",
-      "card" => "stripe_cards",
-      "cards" => "stripe_cards",
-      "stripe_card" => "stripe_cards",
-      "donation" => "donations",
-      "invoice" => "invoices",
-      "check" => "checks",
-      "check_deposit" => "check_deposits",
-      "reimbursement" => "reimbursements",
-      "contract" => "contracts",
-      "comment" => "comments"
+      "card_grant"             => "card_grants",
+      "card"                   => "stripe_cards",
+      "cards"                  => "stripe_cards",
+      "stripe_card"            => "stripe_cards",
+      "donation"               => "donations",
+      "invoice"                => "invoices",
+      "check"                  => "checks",
+      "check_deposit"          => "check_deposits",
+      "reimbursement"          => "reimbursements",
+      "contract"               => "contracts",
+      "comment"                => "comments"
     }.freeze
 
     module_function
@@ -225,11 +225,11 @@ module AdminMcpService
         next if registry.key?(key)
 
         registry[key] = build_resource_def(key, klass, tier: :auto, spec: {
-          description: "Auto-introspected HCB model (#{klass.name}) guarded by #{policy.name}.",
-          searchable_columns: klass.columns.select { |c| c.type.in?(%i[string text]) }.map(&:name).reject { |n| FieldClassifier.classify(klass, n, policy_class: policy).in?(%i[forbidden sensitive]) }.first(5),
-          default_columns: klass.column_names.reject { |n| FieldClassifier.classify(klass, n, policy_class: policy) == :forbidden },
-          lenses: %w[summary detail]
-        })
+                                             description: "Auto-introspected HCB model (#{klass.name}) guarded by #{policy.name}.",
+                                             searchable_columns: klass.columns.select { |c| c.type.in?(%i[string text]) }.map(&:name).reject { |n| FieldClassifier.classify(klass, n, policy_class: policy).in?(%i[forbidden sensitive]) }.first(5),
+                                             default_columns: klass.column_names.reject { |n| FieldClassifier.classify(klass, n, policy_class: policy) == :forbidden },
+                                             lenses: %w[summary detail]
+                                           })
         registered_classes << klass
       end
     end
@@ -270,6 +270,7 @@ module AdminMcpService
       if klass == Event
         return Event.find_by(id: id_str) if id_str.match?(/\A\d+\z/)
         return Event.find_by_public_id(id_str) if id_str.start_with?("org_") && Event.respond_to?(:find_by_public_id)
+
         return Event.find_by(slug: id_str) || Event.find_by("LOWER(slug) = ?", id_str.downcase)
       end
 
@@ -298,19 +299,19 @@ module AdminMcpService
 
     def build_hcb_url(record, base_url, resource: nil)
       path = case record
-      when Event then "/#{record.slug}"
-      when Disbursement then "/disbursements/#{record.to_param}"
-      when AchTransfer then "/ach_transfers/#{record.to_param}"
-      when CardGrant then "/grants/#{record.to_param}"
-      when StripeCard then "/stripe_cards/#{record.to_param}"
-      when Donation then "/donations/#{record.to_param}"
-      when Invoice then "/invoices/#{record.to_param}"
-      when AdminMcp::Request then "/admin/mcp/requests/#{record.request_uid}"
-      else
-        # A browser-only record view for resources without a native show route.
-        resource ||= resource_name_for_model(record.class.base_class)
-        Rails.application.routes.url_helpers.admin_mcp_record_path(resource:, id: record.id)
-      end
+             when Event then "/#{record.slug}"
+             when Disbursement then "/disbursements/#{record.to_param}"
+             when AchTransfer then "/ach_transfers/#{record.to_param}"
+             when CardGrant then "/grants/#{record.to_param}"
+             when StripeCard then "/stripe_cards/#{record.to_param}"
+             when Donation then "/donations/#{record.to_param}"
+             when Invoice then "/invoices/#{record.to_param}"
+             when AdminMcp::Request then "/admin/mcp/requests/#{record.request_uid}"
+             else
+               # A browser-only record view for resources without a native show route.
+               resource ||= resource_name_for_model(record.class.base_class)
+               Rails.application.routes.url_helpers.admin_mcp_record_path(resource:, id: record.id)
+             end
 
       "#{base_url}#{path}"
     end
@@ -410,8 +411,8 @@ module AdminMcpService
         applications = Event::Application.where(event_id: event_ids).select(:id)
         positions = Payroll::Position.joins(:payee).merge(Payee.where(event_id: event_ids)).select(:id)
         rel.where(contractable_type: "OrganizerPositionInvite", contractable_id: invites)
-          .or(rel.where(contractable_type: "Event::Application", contractable_id: applications))
-          .or(rel.where(contractable_type: "Payroll::Position", contractable_id: positions))
+           .or(rel.where(contractable_type: "Event::Application", contractable_id: applications))
+           .or(rel.where(contractable_type: "Payroll::Position", contractable_id: positions))
       when "Disbursement"
         return rel.none if event_ids.empty?
 

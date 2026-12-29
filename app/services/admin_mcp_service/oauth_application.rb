@@ -8,7 +8,7 @@ module AdminMcpService
     UID = "hcb-admin-mcp"
     NAME = "HCB Admin MCP"
 
-    module_function
+    extend self
 
     def find_or_create!
       Doorkeeper::Application.create_with(
@@ -22,9 +22,7 @@ module AdminMcpService
       retry
     end
 
-    def allowed_redirect_uri?(value)
-      McpService::OauthApplication.allowed_redirect_uri?(value)
-    end
+    delegate :allowed_redirect_uri?, to: :'McpService::OauthApplication'
 
     def resource_allowed?(resource)
       return true if resource.blank?
