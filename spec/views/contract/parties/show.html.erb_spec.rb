@@ -71,4 +71,17 @@ RSpec.describe "contract/parties/show" do
       expect(rendered).not_to include("md:col-span-2")
     end
   end
+
+  context "when HCB signs an application's agreement" do
+    it "labels every field in the activation form" do
+      application = create(:event_application, user: signee)
+      contract = Contract::FiscalSponsorship.create!(contractable: application, include_videos: false, external_template_id: standard_template, prefills: { "name" => "Orpheus Robotics" })
+      render_page(contract.party(:hcb))
+
+      form = Capybara.string(rendered).find("form[action='#{admin_activate_application_path(application)}']")
+
+      expect(form).to have_select("Tags")
+      expect(form).to have_select("Risk level")
+    end
+  end
 end

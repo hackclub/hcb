@@ -19,6 +19,7 @@
         <div data-controller="menu" class="z-[1] event_settings__banner--edit">
           <button
             type="button"
+            aria-label="Change background image"
             data-action="menu#toggle"
             data-menu-target="toggle"
             class="pop menu__toggle">
@@ -26,8 +27,8 @@
           </button>
 
           <div data-menu-target="content" class="menu__content menu__content--2 text-sm">
-            <div data-controller="file-upload" class="justify-center">
-              <%= form.file_field :background_image, accept: "image/png,image/jpeg,image/webp,image/gif", data: { file_upload_target: "input", controller: "mirror-files", action: "input->mirror-files#mirror", mirror_files_to_value: "event_background_image" } %>
+            <div data-controller="file-upload" data-file-upload-placeholder-value="Attach background image" class="justify-center">
+              <%= form.file_field :background_image, id: nil, accept: "image/png,image/jpeg,image/webp,image/gif", data: { file_upload_target: "input", controller: "mirror-files", action: "input->mirror-files#mirror", mirror_files_to_value: "event_background_image" } %>
               <button data-file-upload-target="preview" type="button"></button>
               <div data-file-upload-target="clear"></div>
             </div>
@@ -52,14 +53,15 @@
           <div data-controller="menu" class="event_settings__logo--edit z-[1]">
             <button
               type="button"
+              aria-label="Change logo"
               data-action="menu#toggle"
               data-menu-target="toggle"
               class="pop menu__toggle">
               <%= inline_icon "photo", size: 24 %>
             </button>
             <div data-menu-target="content" class="menu__content menu__content--2 text-sm">
-              <div data-controller="file-upload" class="justify-center">
-                <%= form.file_field :logo, accept: "image/png,image/jpeg", disabled:, data: { file_upload_target: "input", controller: "mirror-files", action: "input->mirror-files#mirror", mirror_files_to_value: "event_logo" } %>
+              <div data-controller="file-upload" data-file-upload-placeholder-value="Attach logo" class="justify-center">
+                <%= form.file_field :logo, id: nil, accept: "image/png,image/jpeg", disabled:, data: { file_upload_target: "input", controller: "mirror-files", action: "input->mirror-files#mirror", mirror_files_to_value: "event_logo" } %>
                 <button data-file-upload-target="preview" type="button"></button>
                 <div data-file-upload-target="clear"></div>
               </div>
@@ -208,7 +210,7 @@
   <h3 class="mb1" id="contact_information_heading">Contact information</h3>
   <div class="card mb3">
     <div class="field">
-      <%= form.fields_for :config do |config| %>
+      <%= form.fields_for :config, include_id: false do |config| %>
         <%= config.label :contact_email, "Organization contact email" %>
         <p class="h5 muted mt0 mb1">
           If you’d prefer for the HCB operations team to reach out to a shared email, configure that here.

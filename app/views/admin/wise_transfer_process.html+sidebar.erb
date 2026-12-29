@@ -33,6 +33,7 @@
         <%= render "admin/review_fact", label: "Payment for", value: transfer.payment_for %>
         <% if transfer.payment.present? %>
           <%= render "admin/review_fact", label: "Payment", value: render(partial: "admin/payment_link", locals: { payout: transfer }) %>
+          <%= render "admin/review_fact", label: "Entity type", value: transfer.payment.legal_entity&.entity_type&.humanize || "Unknown" %>
         <% end %>
         <%= render "admin/review_fact", label: "Requested", value: format_datetime(transfer.created_at) %>
         <%= render "admin/review_fact", label: "Amount (#{transfer.currency})", value: Money.from_cents(transfer.amount_cents, transfer.currency).format %>

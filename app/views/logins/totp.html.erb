@@ -16,12 +16,16 @@
       For additional security, e<% else %>E<% end %>nter the code from your authenticator app:
   </p>
 
-  <%= form_tag complete_login_path(@login) do %>
+  <%= form_tag complete_login_path(@login), id: "totp-login" do %>
+    <%= label_tag "one-time-code", "One-time code", class: "sr-only" %>
     <%= text_field_tag(
           :code,
           "",
-          placeholder: "Enter your one time password code",
+          id: "one-time-code",
+          placeholder: "6-digit code",
           autocomplete: "one-time-code",
+          inputmode: "numeric",
+          maxlength: 6,
           class: "text-left mb2 !max-w-full w-max",
           required: true,
           autofocus: true
@@ -35,7 +39,7 @@
       <% if @login.available_factors.excluding(:totp).any? %>
         <%= link_to "Sign in another way", choose_login_preference_login_path(@login, return_to: @login.return_to), class: "block mt0 no-underline" %>
       <% end %>
-      <button type="submit" class="gap-2 btn" data-1p-ignore>
+      <button type="submit" class="gap-2 btn">
         Continue
       </button>
     </div>

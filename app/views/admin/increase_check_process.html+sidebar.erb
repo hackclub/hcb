@@ -24,6 +24,7 @@
         <%= render "admin/review_fact", label: "Payment for", value: check.payment_for %>
         <% if check.payment.present? %>
           <%= render "admin/review_fact", label: "Payment", value: render(partial: "admin/payment_link", locals: { payout: check }) %>
+          <%= render "admin/review_fact", label: "Entity type", value: check.payment.legal_entity&.entity_type&.humanize || "Unknown" %>
         <% end %>
         <%= render "admin/review_fact", label: "Memo", value: check.memo %>
         <%= render "admin/review_fact", label: "Requested", value: format_datetime(check.created_at) %>
