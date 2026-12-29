@@ -19,6 +19,22 @@ describe AchTransfersController do
     end
   end
 
+  describe "cancel" do
+    it "records who canceled the transfer on its activity" do
+      event = create(:event)
+      manager = create(:user)
+      create(:organizer_position, user: manager, event:, role: :manager)
+      create(:canonical_pending_transaction, amount_cents: 1000, event:, fronted: true)
+      ach_transfer = create(:ach_transfer, event:)
+      create_session(manager, verified: true)
+
+      PublicActivity.with_tracking { post(:cancel, params: { id: ach_transfer.id }) }
+
+      expect(ach_transfer.reload).to be_rejected
+      expect(PublicActivity::Activity.where(trackable: ach_transfer, key: "ach_transfer.rejected").sole.owner).to eq(manager)
+    end
+  end
+
   describe "reverse" do
     # Funded, then sent, once for the group; each example reverses a refound
     # copy, which rolls back.
