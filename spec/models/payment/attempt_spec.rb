@@ -218,6 +218,17 @@ RSpec.describe Payment::Attempt, type: :model do
         expect(attempt.payment.reload).to be_sent
       end
 
+      context "when the attempt fails before its transfer is created" do
+        let(:attempt) { create(:payment_attempt, aasm_state: "pending") }
+
+        it "leaves the payment pending the legal entity" do
+          expect(attempt.payment).to be_pending_legal_entity
+          attempt.mark_failed!
+          expect(attempt).to be_failed
+          expect(attempt.payment.reload).to be_pending_legal_entity
+        end
+      end
+
       context "when the attempt fails while under review" do
         let(:attempt) { create(:payment_attempt, aasm_state: "under_review") }
 
