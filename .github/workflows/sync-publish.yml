@@ -1,0 +1,146 @@
+# Publishes hcb-private/main to public hackclub/hcb.
+#
+# Runs on every push to private main (i.e. every merge-queue merge). If public
+# main is an ancestor, public is fast-forwarded. Otherwise private's new commits
+# are rebased onto public main, pushed to public, and private main is realigned
+# with --force-with-lease. A rebase conflict fails the job and alerts Slack; see
+# the break-glass runbook in the sync design doc.
+#
+# This file is also present in public hcb, where the job is skipped.
+name: Sync - publish to public
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish
+    if: github.repository == 'hackclub/hcb-private'
+    runs-on: ubuntu-24.04
+    environment: "Publish to Public Repo"
+    timeout-minutes: 15
+    steps:
+      # Two tokens, each narrowed to one repo. `workflows: write` is required
+      # to push commits that touch .github/workflows.
+      - name: Mint hcb token
+        id: public-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.SYNC_APP_ID }}
+          private-key: ${{ secrets.SYNC_APP_KEY }}
+          owner: hackclub
+          repositories: hcb
+          permission-contents: write
+          permission-workflows: write
+
+      - name: Mint hcb-private token
+        id: private-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.SYNC_APP_ID }}
+          private-key: ${{ secrets.SYNC_APP_KEY }}
+          owner: hackclub
+          repositories: hcb-private
+          permission-contents: write
+          permission-workflows: write
+
+      # Check out the latest main rather than the pushed SHA: runs are
+      # serialized, so a queued run should publish whatever is newest.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Configure git
+        env:
+          GH_TOKEN: ${{ steps.private-token.outputs.token }}
+          APP_SLUG: ${{ steps.private-token.outputs.app-slug }}
+          PRIVATE_TOKEN: ${{ steps.private-token.outputs.token }}
+          PUBLIC_TOKEN: ${{ steps.public-token.outputs.token }}
+        run: |
+          user_id="$(gh api "/users/${APP_SLUG}%5Bbot%5D" --jq .id)"
+          git config user.name "${APP_SLUG}[bot]"
+          git config user.email "${user_id}+${APP_SLUG}[bot]@users.noreply.github.com"
+          git remote set-url origin "https://x-access-token:${PRIVATE_TOKEN}@github.com/hackclub/hcb-private.git"
+          git remote add public "https://x-access-token:${PUBLIC_TOKEN}@github.com/hackclub/hcb.git"
+
+      - name: Publish
+        run: |
+          set -euo pipefail
+          old_sha="$(git rev-parse HEAD)"
+          echo "Private main: ${old_sha}"
+
+          # Retry if public main moves between our fetch and our push.
+          for attempt in 1 2 3; do
+            git reset --quiet --hard "$old_sha"
+            git fetch --quiet --no-tags public main
+            public_sha="$(git rev-parse public/main)"
+            echo "Attempt ${attempt}: public main is ${public_sha}"
+
+            if git merge-base --is-ancestor HEAD public/main; then
+              echo "Public main already contains private main; nothing to publish."
+              exit 0
+            fi
+
+            if git merge-base --is-ancestor public/main HEAD; then
+              echo "Fast-forwarding public main."
+              if git push public HEAD:refs/heads/main; then
+                exit 0
+              fi
+              echo "::warning::Fast-forward push to public was rejected; retrying."
+              continue
+            fi
+
+            echo "Diverged; rebasing private commits onto public main."
+            if ! git rebase --empty=drop public/main; then
+              git rebase --abort || true
+              echo "::error::Rebase of private main onto public main hit a conflict. Break glass to resolve."
+              exit 1
+            fi
+
+            if ! git push public HEAD:refs/heads/main; then
+              echo "::warning::Push to public was rejected; retrying."
+              continue
+            fi
+            echo "Published $(git rev-parse HEAD) to public main."
+
+            if git push --force-with-lease="refs/heads/main:${old_sha}" origin HEAD:refs/heads/main; then
+              echo "Realigned private main."
+              exit 0
+            fi
+
+            # A lease failure means something else moved private main (a new
+            # merge, or down-sync). The next publish run will rebase again and
+            # drop already-published patches, so this is not an error.
+            git fetch --quiet --no-tags origin main
+            if [ "$(git rev-parse origin/main)" != "$old_sha" ]; then
+              echo "::notice::Private main moved during publish; realignment superseded by the next run."
+              exit 0
+            fi
+            echo "::error::Failed to realign private main after publishing."
+            exit 1
+          done
+
+          echo "::error::Public main kept moving; gave up after 3 attempts."
+          exit 1
+
+      # Link only: commit titles are deliberately not posted.
+      - name: Alert Slack
+        if: failure()
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SYNC_SLACK_WEBHOOK_URL }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          jq -n --arg url "$RUN_URL" \
+            '{text: ":rotating_light: hcb-private → hcb publish failed. Private main is not published and down-sync is paused until this is fixed. Break glass if needed: \($url)"}' \
+            | curl -sSf -X POST -H 'Content-Type: application/json' --data @- "$SLACK_WEBHOOK_URL"

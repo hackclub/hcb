@@ -3,20 +3,21 @@
 <script src="https://cdn.docuseal.com/js/form.js"></script>
 
 <% content_for :info_pane do %>
-  <div class="flex flex-col">
-    <h2 class="text-4xl">
-      <%= @application.contract.reissue? ? "Resign the HCB agreement" : "Sign the HCB agreement" %>
-    </h2>
+  <div class="app-begin__pitch mb-6">
+    <h1 class="border-0 p-0 m-0 text-balance">
+      <%= @application.contract.reissue? ? "Re-sign" : "Sign" %> the HCB agreement.
+    </h1>
 
-    <p class="mt-0 text-lg muted">
-      This agreement formalizes the relationship between your project and HCB<% if @application.teen_led? %>, but it is not finalized until we review and approve your application<% end %>
+    <p class="mt-3 mb-0 text-slate dark:text-smoke">
+      This agreement formalizes the relationship between your project and HCB<% if @application.teen_led? %>, but it is not finalized until we review and approve your application<% end %>.
     </p>
 
-    <%= render partial: "contract/parties/fs_contract_faq", locals: { contract: @application.contract, no_questions: true, klass: "h-[40vh]" } %>
+    <%= render partial: "contract/parties/fs_contract_faq", locals: { contract: @application.contract, no_questions: true, klass: "mt-5 max-h-[40vh] overflow-auto" } %>
   </div>
 <% end %>
 
 <div data-controller="contract" data-contract-advance-path-value="<%= application_path(@application) %>">
+  <p class="agreement-loading muted text-center" role="status">Loading agreement…</p>
   <%= render partial: "contract/parties/docuseal_embed", locals: { party: @party } %>
 </div>
 

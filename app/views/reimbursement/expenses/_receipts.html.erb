@@ -11,7 +11,7 @@
   <% else %>
     <div class="receipts-gallery">
       <%= render "receipts/list_v2", receipts: expense.receipts_for_display, list_id: dom_id(expense, :receipts_list), show_delete_button: !expense.report.locked?, turbo_for_deletion: true %>
-      <% if policy(expense).update? %>
+      <% if allowed_to?(:update?, expense) %>
         <%= render partial: "receipts/form_v3", locals: {
               receiptable: expense,
               enable_linking: true,

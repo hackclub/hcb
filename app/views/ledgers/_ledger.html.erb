@@ -1,4 +1,4 @@
-<%# locals: (ledger: nil, items:, frame_id: ledger.present? ? dom_id(ledger) : "ledger", table_only: true, filter: nil, show_fee: false, show_author: true, receipt_upload_button: false, show_event_name: false, show_pagination: true, blankslate_text: "This ledger has no items yet", running_balances: nil, lazy_tag_menu: false) %>
+<%# locals: (ledger: nil, items:, frame_id: ledger.present? ? dom_id(ledger) : "ledger", table_only: true, filter: nil, show_fee: false, show_author: true, receipt_upload_button: false, show_event_name: false, show_pagination: true, blankslate_text: "This ledger has no items yet", running_balances: nil, lazy_tag_menu: true) %>
 
 <%#
   `frame_id: nil` renders the table without a turbo frame, for pages that put
@@ -55,11 +55,11 @@
         <thead>
           <tr>
             <th><%# icon %></th>
-            <th class="hidden sm:table-cell">Date</th>
+            <th class="hidden ledger-wide:table-cell">Date</th>
             <th>Memo</th>
             <th class="text-right">Amount</th>
-            <% if running_balances %><th class="text-right hidden sm:table-cell">Running balance</th><% end %>
-            <% if show_author %><th class="hidden sm:table-cell"><%# user avatar %></th><% end %>
+            <% if running_balances %><th class="text-right hidden ledger-wide:table-cell">Running balance</th><% end %>
+            <% if show_author %><th class="hidden ledger-wide:table-cell"><%# user avatar %></th><% end %>
             <% if receipt_upload_button %><th><%# receipt buttons %></th><% end %>
           </tr>
         </thead>

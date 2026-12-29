@@ -41,11 +41,11 @@
             data-action="change->invoice-form#selectSponsor"
             name="invoice[sponsor_id]"
             id="invoice_sponsor_id"
-            class="max-w-full"
-            <% if @event.sponsors.empty? %> disabled hidden<% end %>>
+            class="max-w-full ph-mask"
+            <% if @event.sponsors.excluding_personal_transaction_spenders.empty? %> disabled hidden<% end %>>
             <option value="default" <% unless invalid_submission %> selected<% end %> disabled>Select…</option>
             <option value="" <% if invalid_submission && sponsor.id.blank? %> selected<% end %>>+⠀New contact…</option>
-            <% @event.sponsors.select(:id, :name, :contact_email, :address_line1, :address_line2, :address_city, :address_state, :address_postal_code, :address_country).each do |option_sponsor| %>
+            <% @event.sponsors.excluding_personal_transaction_spenders.select(:id, :name, :contact_email, :address_line1, :address_line2, :address_city, :address_state, :address_postal_code, :address_country).each do |option_sponsor| %>
               <option value="<%= option_sponsor.id %>" data-json="<%= option_sponsor.to_json %>" <% if invalid_submission && sponsor.id == option_sponsor.id %> selected<% end %>><%= option_sponsor.name %></option>
             <% end %>
           </select>
@@ -56,8 +56,8 @@
           data-invoice-form-target="sponsorCollapsible">
           <summary class="list-none select-none flex !hidden items-center bg-gray-100 hover:bg-gray-200 active:bg-gray-300 dark:bg-neutral-800 dark:hover:bg-neutral-700 dark:active:bg-neutral-600 transition-colors px-7 p-4" data-invoice-form-target="sponsorPreview">
             <div class="flex flex-col">
-              <span class="font-bold text-lg" data-invoice-form-target="sponsorPreviewName"></span>
-              <span class="opacity-60 text-xs" data-invoice-form-target="sponsorPreviewEmail"></span>
+              <span class="font-bold text-lg ph-mask" data-invoice-form-target="sponsorPreviewName"></span>
+              <span class="opacity-60 text-xs ph-no-capture" data-invoice-form-target="sponsorPreviewEmail"></span>
             </div>
             <span class="muted ml-auto">Edit</span>
           </summary>
@@ -110,7 +110,6 @@
         </details>
         <button
           type="button"
-          id="invoice"
           data-invoice-form-target="continueButton"
           class="btn bg-accent mt-4 w-full"
           data-action="click->invoice-form#continue"
@@ -155,7 +154,7 @@
           <%= form.date_field :due_date, min: 3.days.from_now, value: invoice.due_date || 30.days.from_now, class: "!max-w-full", disabled: @event.demo_mode? %>
         </div>
         <div class="actions tooltipped tooltipped--n inline-block" aria-label="Your invoice will immediately be emailed to the contact">
-          <%= form.submit "Send invoice now", disabled: !organizer_signed_in? || @event.demo_mode? %>
+          <%= form.submit "Send invoice now", disabled: !allowed_to?(:submit_invoice_form?, @event) || @event.demo_mode? %>
         </div>
       </div>
     </div>

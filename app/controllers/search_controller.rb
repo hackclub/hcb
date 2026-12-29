@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class SearchController < ApplicationController
-  skip_after_action :verify_authorized # do not force pundit
+  skip_verify_authorized
   # GET /search
   def index
     begin

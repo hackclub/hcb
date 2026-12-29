@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Wraps a User for the Pundit policy context in the v4 API with respect to admin scopes and admin privileges
+# Wraps a User in the v4 API with respect to admin scopes and admin privileges
 class ApiAdminContext
   delegate_missing_to :@user
 
@@ -26,7 +26,6 @@ class ApiAdminContext
     @user.admin_override_pretend? && admin_scope?("read")
   end
 
-  # For Authz policies (see Authz.context_from_pundit).
   def principal = @user
   def api_access = Authz::ApiAccess.new(token: @token, resource: @resource)
 

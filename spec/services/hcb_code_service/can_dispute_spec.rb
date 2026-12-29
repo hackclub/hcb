@@ -44,7 +44,7 @@ describe HcbCodeService::CanDispute do
   end
 
   context "when it's a bank transaction older than 90 days" do
-    let(:ct) { create(:canonical_transaction, date: Date.today - 91.days, amount_cents: -1) }
+    let_it_be(:ct) { create(:canonical_transaction, date: Date.today - 91.days, amount_cents: -1) }
 
     it "returns false" do
       hcb_code = ct.local_hcb_code
@@ -80,7 +80,7 @@ describe HcbCodeService::CanDispute do
   end
 
   context "when transaction is a bank transaction newer than 90 days" do
-    let(:ct) { create(:canonical_transaction, date: Date.today - 90.days, amount_cents: -1) }
+    let_it_be(:ct) { create(:canonical_transaction, date: Date.today - 90.days, amount_cents: -1) }
 
     it "returns true" do
       hcb_code = ct.local_hcb_code

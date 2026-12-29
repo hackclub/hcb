@@ -1,5 +1,5 @@
 <%# leaving current_user just so we don't get a NilClassPolicy error ever %>
-<% disabled = !policy(local_assigns[:event] || local_assigns[:user] || current_user).update? %>
+<% disabled = !allowed_to?(:update?, local_assigns[:event] || local_assigns[:user] || current_user) %>
 
 <% if !defined?(unlisted) || !defined?(@shown_private_feature_previews) || @shown_private_feature_previews&.include?(local_assigns[:id]) || Flipper.enabled?(local_assigns[:feature_flag], local_assigns[:event] || local_assigns[:user]) %>
   <div class="card pb0 mb3" id="<%= local_assigns[:id] %>">

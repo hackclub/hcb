@@ -1,0 +1,15 @@
+<%# locals: (payee:) %>
+<% business = payee_business_entity(payee) %>
+<% if business && !business.name.to_s.strip.casecmp?(payee.display_name.to_s.strip) %>
+  <% kind = business.corporation? ? "corporation" : "business" %>
+  <p class="text-sm m-0 mt-1 flex items-center gap-1">
+    <%= inline_icon "briefcase", size: 18, class: "shrink-0" %>
+    <span class="ph-mask">
+      <% if business.name.present? %>
+        Paid to <strong><%= business.name %></strong> (<%= kind %>)
+      <% else %>
+        Paid to a <%= kind %>
+      <% end %>
+    </span>
+  </p>
+<% end %>

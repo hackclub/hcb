@@ -3,11 +3,6 @@ import './popover_history'
 import $ from 'jquery'
 import ReactRailsUJS from 'react_ujs'
 
-// Initialize Intl polyfill globally before any components load
-// This prevents "IntlPolyfill is not defined" errors
-import 'intl'
-import 'intl/locale-data/jsonp/en-US'
-
 // Explicitly import home components to ensure they're in the bundle
 // This prevents race conditions when loading via turbo frames
 import './components/home'
@@ -29,6 +24,9 @@ document.addEventListener('turbo:before-cache', () => {
 import './controllers'
 import './confirm'
 import './modal'
+import { startPosthog } from './posthog'
+
+startPosthog()
 
 import { Turbo } from '@hotwired/turbo-rails'
 window.Turbo = Turbo

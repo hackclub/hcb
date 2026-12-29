@@ -245,6 +245,20 @@ class Contract < ApplicationRecord
     reissue_of_id.present?
   end
 
+  def latest_reissued_contract
+    current = reissued_contract
+    seen = Set[id]
+
+    while current && seen.add?(current.id)
+      next_contract = current.reissued_contract
+      return current if next_contract.nil?
+
+      current = next_contract
+    end
+
+    nil
+  end
+
   def inline_documents?
     prefills&.dig("documents").present?
   end

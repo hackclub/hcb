@@ -12,7 +12,7 @@
   </div>
 <% end %>
 
-<% if policy(@event).create_payment? %>
+<% if allowed_to?(:create_payment?, @event) %>
   <% content_for :sidebar_footer do %>
     <%= render "events/transfers/modal" %>
     <%= link_to "Send transfer manually", "#", class: "btn mt2", data: { modal: "send_transfer" } %>

@@ -13,12 +13,12 @@
   </span>
 
   <% if @active_control %>
-    <% new_allowance_button = link_to "#", class: "btn bg-success", data: { modal: "new" }, disabled: !policy(@provisional_allowance).new? do %>
+    <% new_allowance_button = link_to "#", class: "btn bg-success", data: { modal: "new" }, disabled: !allowed_to?(:new?, @provisional_allowance) do %>
       <%= inline_icon "plus" %>
       New
     <% end %>
 
-    <% if policy(@provisional_allowance).new? %>
+    <% if allowed_to?(:new?, @provisional_allowance) %>
       <%= new_allowance_button %>
     <% else %>
       <div class="flex tooltipped tooltipped--w" aria-label="You can't create a new allowance">
@@ -54,11 +54,11 @@
 <% if @organizer_position.member? %>
   <% spending_controls_callout_footer = capture do %>
     <% if @active_control %>
-      <% control_disable_button = link_to event_organizer_position_spending_control_path(@event, @organizer_position, @active_control), class: "btn btn-small bg-error tooltipped tooltipped--e", disabled: !policy(@provisional_control).destroy?, data: { turbo_method: :delete } do %>
+      <% control_disable_button = link_to event_organizer_position_spending_control_path(@event, @organizer_position, @active_control), class: "btn btn-small bg-error tooltipped tooltipped--e", disabled: !allowed_to?(:destroy?, @provisional_control), data: { turbo_method: :delete } do %>
         Disable controls for <%= @organizer_position.user.first_name %>
       <% end %>
 
-      <% if policy(@provisional_control).destroy? %>
+      <% if allowed_to?(:destroy?, @provisional_control) %>
         <%= control_disable_button %>
       <% else %>
         <div class="w-fit tooltipped tooltipped--e" aria-label="You're not allowed to remove your spending controls as a member.">
@@ -66,11 +66,11 @@
         </div>
       <% end %>
     <% else %>
-      <% control_enable_button = link_to event_organizer_position_spending_controls_path(@event, @organizer_position), class: "btn btn-small bg-info tooltipped tooltipped--e", disabled: !policy(@provisional_control).new?, data: { turbo_method: :post } do %>
+      <% control_enable_button = link_to event_organizer_position_spending_controls_path(@event, @organizer_position), class: "btn btn-small bg-info tooltipped tooltipped--e", disabled: !allowed_to?(:new?, @provisional_control), data: { turbo_method: :post } do %>
         Enable controls for <%= @organizer_position.user.first_name %>
       <% end %>
 
-      <% if policy(@provisional_control).new? %>
+      <% if allowed_to?(:new?, @provisional_control) %>
         <%= control_enable_button %>
       <% else %>
         <div class="w-fit tooltipped tooltipped--e" aria-label="You're not allowed to set spending controls on <%= @provisional_control.organizer_position.user == current_user ? "yourself" : "this user" %>.">

@@ -12,7 +12,7 @@
       <% end %>
 
       <% if et.receipts.any? %>
-        <% if organizer_signed_in? %>
+        <% if allowed_to?(:view_receipts?, et) %>
           <span class="tooltipped tooltipped--e" aria-label="<%= et.category_name.presence || "Not categorized" %>">
             <%= link_to et, target: "_blank", class: "text-decoration-none" do %>
               <%= inline_icon "receipt", size: 16, class: "ml1" %>

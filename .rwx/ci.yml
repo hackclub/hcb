@@ -19,7 +19,12 @@ on:
       status-checks:
         name: CI
     push:
-      - if: ${{ event.git.branch == 'main' || starts-with(event.git.branch, 'gh-readonly-queue/') }}
+      # Merge-queue branches run in both repos (they are the queue's required
+      # check). Pushes to main run only in public hcb: every commit on
+      # hcb-private main either already passed the private queue or was
+      # synced down from public main, where it ran, so a run there would be a
+      # duplicate.
+      - if: ${{ starts-with(event.git.branch, 'gh-readonly-queue/') || (event.git.branch == 'main' && event.github.push.repository.clone_url != 'https://github.com/hackclub/hcb-private.git') }}
         init:
           commit-sha: ${{ event.git.sha }}
           pull-request: false

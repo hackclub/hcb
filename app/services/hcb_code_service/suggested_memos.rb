@@ -230,6 +230,7 @@ module HcbCodeService
                                   }
                                 })
                 .with_pg_search_rank
+                .includes(:local_hcb_code)
                 .limit(10)
     end
 

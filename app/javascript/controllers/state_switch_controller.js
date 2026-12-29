@@ -26,16 +26,33 @@ export default class extends Controller {
     useState(this)
 
     this.listeners = new Map()
+    this.attempts = 0
+    this.start()
+  }
+
+  start() {
+    this.frame = null
+
+    if (!this.state.scope) {
+      if (this.attempts++ < 120) {
+        this.frame = requestAnimationFrame(() => this.start())
+      }
+      return
+    }
+
+    this.started = true
     this.caseTargets.forEach(target => this.watch(target))
   }
 
   disconnect() {
+    if (this.frame) cancelAnimationFrame(this.frame)
     this.listeners?.forEach(unsubscribe => unsubscribe())
     this.listeners = null
+    this.started = false
   }
 
   caseTargetConnected(target) {
-    if (this.listeners) this.watch(target)
+    if (this.started) this.watch(target)
   }
 
   watch(target) {

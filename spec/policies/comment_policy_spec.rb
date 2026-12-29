@@ -21,9 +21,34 @@ RSpec.describe CommentPolicy, type: :policy do
 
         hcb_code = create_hcb_code_for_event(child_event)
         comment = create(:comment, commentable: hcb_code)
-        policy = described_class.new(direct_user, comment)
+        policy = described_class.new(comment, user: direct_user)
 
         expect(policy.send(:users)).to include(direct_user, ancestor_user)
+      end
+    end
+
+    context "when commentable is a Ledger::Item" do
+      it "includes both direct users and ancestor users of the item's event" do
+        parent_event = create(:event)
+        ancestor_user = create(:user)
+        create(:organizer_position, event: parent_event, user: ancestor_user)
+
+        child_event = create(:event, parent: parent_event)
+        direct_user = create(:user)
+        create(:organizer_position, event: child_event, user: direct_user)
+
+        item = create(:ledger_item)
+        create(:ledger_mapping, :on_primary, ledger: child_event.ledger, ledger_item: item)
+        comment = create(:comment, commentable: item)
+        policy = described_class.new(comment, user: direct_user)
+
+        expect(policy.send(:users)).to include(direct_user, ancestor_user)
+      end
+
+      it "returns no users for an unmapped item" do
+        comment = create(:comment, commentable: create(:ledger_item))
+
+        expect(described_class.new(comment, user: create(:user)).send(:users)).to be_empty
       end
     end
 
@@ -36,7 +61,7 @@ RSpec.describe CommentPolicy, type: :policy do
         report = create(:reimbursement_report, user: report_user, event: event)
 
         comment = create(:comment, commentable: report)
-        policy = described_class.new(report_user, comment)
+        policy = described_class.new(comment, user: report_user)
 
         expect(policy.send(:users)).to include(report_user, organizer)
       end
@@ -55,7 +80,7 @@ RSpec.describe CommentPolicy, type: :policy do
         invoice = position.invoices.create!(name: "Hours", amount_cents: 50_00, start_date: position.start_date, end_date: position.start_date)
 
         comment = create(:comment, commentable: invoice)
-        users = described_class.new(organizer, comment).send(:users)
+        users = described_class.new(comment, user: organizer).send(:users)
 
         expect(users).to include(organizer)
         expect(users).not_to include(contractor)
@@ -81,7 +106,7 @@ RSpec.describe CommentPolicy, type: :policy do
         disbursement = create(:disbursement, source_event: source_event, event: destination_event)
 
         comment = create(:comment, commentable: disbursement)
-        policy = described_class.new(source_user, comment)
+        policy = described_class.new(comment, user: source_user)
 
         expect(policy.send(:users)).to include(source_user, destination_user, source_ancestor_user, destination_ancestor_user)
       end
@@ -94,7 +119,7 @@ RSpec.describe CommentPolicy, type: :policy do
         create(:organizer_position, event: event, user: user)
 
         comment = create(:comment, commentable: event)
-        policy = described_class.new(user, comment)
+        policy = described_class.new(comment, user: user)
 
         expect(policy.send(:users)).to be_empty
       end
@@ -108,7 +133,7 @@ RSpec.describe CommentPolicy, type: :policy do
         ach_transfer = create(:ach_transfer, event: event)
 
         comment = create(:comment, commentable: ach_transfer)
-        policy = described_class.new(user, comment)
+        policy = described_class.new(comment, user: user)
 
         expect(policy.send(:users)).to include(user)
       end
@@ -121,7 +146,7 @@ RSpec.describe CommentPolicy, type: :policy do
         hcb_code = disbursement.outgoing_disbursement.local_hcb_code
 
         comment = create(:comment, commentable: hcb_code)
-        policy = described_class.new(author, comment)
+        policy = described_class.new(comment, user: author)
 
         expect(policy.send(:users)).to include(author)
       end
@@ -136,25 +161,33 @@ RSpec.describe CommentPolicy, type: :policy do
 
       hcb_code = create_hcb_code_for_event(event)
       comment = create(:comment, commentable: hcb_code, admin_only: false)
-      policy = described_class.new(user, comment)
+      policy = described_class.new(comment, user: user)
 
-      expect(policy.show?).to eq(true)
+      expect(policy.apply(:show?)).to eq(true)
     end
 
     context "on a payment" do
-      let(:organizer) { create(:user) }
-      let(:event) { create(:event, :with_positive_balance, organizers: [organizer]) }
-      let(:legal_entity) { create(:legal_entity, :business) }
-      let(:payee) { create(:payee, event:, legal_entity:) }
-      let(:payee_user) { create(:user) }
-      let(:unrelated_user) { create(:user) }
-      let(:payment) { create(:payment, :rejected, payee:) }
-      let(:wire) { create(:wire, account_number: "DE89370400440532013000", event:) }
+      let_it_be(:organizer) { create(:user) }
+      let_it_be(:event) { create(:event, :with_positive_balance, organizers: [organizer]) }
+      let_it_be(:legal_entity) { create(:legal_entity, :business) }
+      let_it_be(:payee) { create(:payee, event:, legal_entity:) }
+      let_it_be(:payee_user) { create(:user) }
+      let_it_be(:unrelated_user) { create(:user) }
+      let_it_be(:payment) { create(:payment, :rejected, payee:) }
+      # A wire looks its bank's country up when saved; WebMock clears stubs
+      # after each example, so the stub is set here and again below.
+      let_it_be(:wire) do
+        stub_request(:get, /api\.column\.com\/institutions/).to_return_json(status: 200, body: { country_code: "DE" })
+        create(:wire, account_number: "DE89370400440532013000", event:)
+      end
       let(:payout_hcb_code) { HcbCode.find_by!(hcb_code: wire.hcb_code) }
+
+      before_all { create(:legal_entity_user, legal_entity:, user: payee_user) }
 
       before do
         stub_request(:get, /api\.column\.com\/institutions/).to_return_json(status: 200, body: { country_code: "DE" })
-        create(:legal_entity_user, legal_entity:, user: payee_user)
+        # Per example: the attempt factory stubs `create_transfer!`, which
+        # rspec-mocks allows only inside an example.
         create(:payment_attempt, :wire, payment:, payout: wire, aasm_state: "rejected", payout_method: create(:legal_entity_payout_method_wire, details: build(:wire_payout_method_details, account_number: "DE89370400440532013000", bic_code: "DEUTDEDB", recipient_country: :DE, address_city: "Berlin", address_postal_code: "10115", address_state: "Berlin")))
       end
 
@@ -165,27 +198,27 @@ RSpec.describe CommentPolicy, type: :policy do
       it "allows the payee and the organization to view comments on the payment" do
         comment = create(:comment, commentable: payment, admin_only: false)
 
-        expect(described_class.new(payee_user, comment).show?).to eq(true)
-        expect(described_class.new(organizer, comment).show?).to eq(true)
+        expect(described_class.new(comment, user: payee_user).apply(:show?)).to eq(true)
+        expect(described_class.new(comment, user: organizer).apply(:show?)).to eq(true)
       end
 
       it "shows comments on the payout hcb_code to the organization but not the payee" do
         comment = payout_comment
 
-        expect(described_class.new(organizer, comment).show?).to eq(true)
-        expect(described_class.new(payee_user, comment).show?).to eq(false)
+        expect(described_class.new(comment, user: organizer).apply(:show?)).to eq(true)
+        expect(described_class.new(comment, user: payee_user).apply(:show?)).to eq(false)
       end
 
       it "hides admin_only comments from the payee" do
         comment = payout_comment(admin_only: true)
 
-        expect(described_class.new(payee_user, comment).show?).to eq(false)
-        expect(described_class::Scope.new(payee_user, Comment.all).resolve).not_to include(comment)
+        expect(described_class.new(comment, user: payee_user).apply(:show?)).to eq(false)
+        expect(Authz.for(payee_user).authorized_scope(Comment.all)).not_to include(comment)
       end
 
       it "does not allow unrelated users to view comments" do
-        expect(described_class.new(unrelated_user, payout_comment).show?).to eq(false)
-        expect(described_class.new(unrelated_user, create(:comment, commentable: payment, admin_only: false)).show?).to eq(false)
+        expect(described_class.new(payout_comment, user: unrelated_user).apply(:show?)).to eq(false)
+        expect(described_class.new(create(:comment, commentable: payment, admin_only: false), user: unrelated_user).apply(:show?)).to eq(false)
       end
     end
   end
@@ -198,9 +231,9 @@ RSpec.describe CommentPolicy, type: :policy do
 
       hcb_code = create_hcb_code_for_event(event)
       comment = build(:comment, commentable: hcb_code, admin_only: false)
-      policy = described_class.new(user, comment)
+      policy = described_class.new(comment, user: user)
 
-      expect(policy.create?).to eq(true)
+      expect(policy.apply(:create?)).to eq(true)
     end
   end
 end

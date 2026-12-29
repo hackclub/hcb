@@ -1,12 +1,13 @@
 <tr>
   <td>
     <%= format_date(organizer_position.created_at) %>
-    <% if auditor_signed_in? %>
+    <% if allowed_to?(:view_last_active?, organizer_position) %>
       <br>
       <div class="warning m0">
         Last active:
-        <% if organizer_position.user.last_seen_at.present? %>
-          <%= format_date(organizer_position.user.last_seen_at) %>
+        <% last_seen_at = local_assigns[:last_seen_at_by_user_id] ? last_seen_at_by_user_id[organizer_position.user_id] : organizer_position.user.last_seen_at %>
+        <% if last_seen_at.present? %>
+          <%= format_date(last_seen_at) %>
         <% else %>
           unknown
         <% end %>
@@ -14,13 +15,14 @@
     <% end %>
   </td>
   <td><%= user_mention organizer_position.user %></td>
-  <td><%= render "organizer_positions/role_selector", organizer_position:, label_class: "m0", caret_class: "muted" %></td>
-  <td class="text-right">
-    <%= copy_to_clipboard(organizer_signed_in? ? organizer_position.user.email : "user@example.com", class: "#{organizer_signed_in? ? "" : "pointer-events-none"} inline-flex items-center g1 line-height-0") do %>
+  <td><%= render "organizer_positions/role_selector", organizer_position:, active_card_count: local_assigns[:active_card_counts]&.fetch(organizer_position.user_id, 0), label_class: "m0", caret_class: "muted" %></td>
+  <td class="text-right ph-no-capture">
+    <% can_view_email = allowed_to?(:view_email?, organizer_position) %>
+    <%= copy_to_clipboard(can_view_email ? organizer_position.user.email : "user@example.com", class: "#{can_view_email ? "" : "pointer-events-none"} inline-flex items-center g1 line-height-0") do %>
       <%= inline_icon("email", size: 20) %>
-      <%= organizer_signed_in? ? organizer_position.user.email : "Hidden" %>
+      <%= can_view_email ? organizer_position.user.email : "Hidden" %>
     <% end %>
-    <% if auditor_signed_in? %>
+    <% if allowed_to?(:view_phone?, organizer_position) %>
       <p class="warning m0">
         <%= copy_to_clipboard(organizer_position.user.phone_number, class: "inline-flex items-center g1 line-height-0") do %>
           <%= inline_icon("message-simple", size: 20) %>
@@ -31,7 +33,7 @@
   </td>
   <td>
     <div class="flex items-center gap-2 justify-end">
-      <% if admin_signed_in? %>
+      <% if allowed_to?(:manage_contract?, organizer_position) %>
         <div class="line-height-0 tooltipped tooltipped--w" aria-label="<%= (organizer_position.fiscal_sponsorship_contract.present? ? organizer_position.fiscal_sponsorship_contract.signed? ? "Contract signee" : "Pending signature, click to manage." : "No contract signature") %>">
           <div class="warning">
             <% if organizer_position.fiscal_sponsorship_contract&.signed? %>
@@ -65,7 +67,7 @@
           </div>
         </div>
       <% end %>
-      <%= render "organizer_positions/actions", organizer_position: %>
+      <%= render "organizer_positions/actions", organizer_position:, pending_removal: local_assigns[:pending_removal_position_ids]&.include?(organizer_position.id) %>
     </div>
   </td>
 </tr>

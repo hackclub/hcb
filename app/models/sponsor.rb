@@ -46,6 +46,12 @@ class Sponsor < ApplicationRecord
   pg_search_scope :search_name, against: [:name, :contact_email]
 
   scope :not_null_slugs, -> { where.not(slug: nil) }
+  # Sponsors made by "Invoice as personal transaction" hold the cardholder's
+  # own name, email and billing address, so the invoice form doesn't offer
+  # them to the rest of the team.
+  scope :excluding_personal_transaction_spenders, -> {
+    where.not(id: Invoice.joins(:personal_transaction).where.not(sponsor_id: nil).select(:sponsor_id))
+  }
 
   friendly_id :slug_candidates, use: :slugged
 

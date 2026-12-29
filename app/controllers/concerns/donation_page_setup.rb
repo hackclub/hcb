@@ -24,8 +24,8 @@ module DonationPageSetup
     @show_tiers = event.donation_tiers_enabled? && @tiers.any?
 
     @donation = Donation.new(
-      name: params[:name] || (organizer_signed_in? ? nil : current_user&.name),
-      email: params[:email] || (organizer_signed_in? ? nil : current_user&.email),
+      name: params[:name] || (allowed_to?(:skip_donor_prefill?, event) ? nil : current_user&.name),
+      email: params[:email] || (allowed_to?(:skip_donor_prefill?, event) ? nil : current_user&.email),
       amount: params[:amount],
       message: params[:message],
       fee_covered: params[:fee_covered],

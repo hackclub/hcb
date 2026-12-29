@@ -4,8 +4,8 @@ require "rails_helper"
 
 RSpec.describe UsersHelper, type: :helper do
   describe "#user_mention" do
-    let(:auditor) { create(:user, :make_admin) }
-    let(:mentioned_user) { create(:user) }
+    let_it_be(:auditor) { create(:user, :make_admin) }
+    let_it_be(:mentioned_user) { create(:user) }
 
     before { allow(helper).to receive(:current_user).and_return(auditor) }
 
@@ -46,7 +46,7 @@ RSpec.describe UsersHelper, type: :helper do
     end
 
     describe "impersonate menu item" do
-      let(:admin) { create(:user, :make_admin) }
+      let_it_be(:admin) { create(:user, :make_admin) }
       let(:session) { nil }
 
       before do
@@ -89,7 +89,7 @@ RSpec.describe UsersHelper, type: :helper do
   end
 
   describe "#show_wrapped_nudge?" do
-    let(:user) { create(:user) }
+    let_it_be(:user) { create(:user) }
 
     before { create(:reimbursement_report, user:) }
 
@@ -157,6 +157,65 @@ RSpec.describe UsersHelper, type: :helper do
       Flipper.enable(:bank_wrapped_discoverability)
 
       expect(helper.show_wrapped_nudge?(nil)).to be(false)
+    end
+  end
+
+  describe "activity contact details" do
+    let_it_be(:user) { create(:user, full_name: "Jane Doe") }
+    let_it_be(:admin) { create(:user, :make_admin) }
+    let(:own_activity) { PublicActivity::Activity.new(owner: user, recipient: user) }
+    let(:admin_activity) { PublicActivity::Activity.new(owner: admin, recipient: user) }
+
+    describe "#activity_email" do
+      it "shows the full address to the user the activity is about" do
+        expect(helper.activity_email("jane@example.com", activity: own_activity, viewer: user)).to eq("jane@example.com")
+      end
+
+      it "shows only the domain to anyone else" do
+        expect(helper.activity_email("jane@example.com", activity: own_activity, viewer: admin)).to eq("…@example.com")
+      end
+
+      it "shows only the domain when there's no viewer, e.g. in a broadcast without a user" do
+        expect(helper.activity_email("jane@example.com", activity: own_activity, viewer: nil)).to eq("…@example.com")
+      end
+    end
+
+    describe "#masked_phone_number" do
+      it "shows only the last four digits" do
+        expect(helper.masked_phone_number("1234")).to eq("••• 1234")
+      end
+    end
+
+    describe "#activity_recipient_possessive" do
+      it "is 'your' for the user the activity is about" do
+        expect(helper.activity_recipient_possessive(admin_activity, viewer: user)).to eq("your")
+      end
+
+      it "is 'their' when the user did it themself" do
+        expect(helper.activity_recipient_possessive(own_activity, viewer: admin)).to eq("their")
+      end
+
+      it "names the user when someone else did it to them" do
+        expect(helper.activity_recipient_possessive(admin_activity, viewer: admin)).to eq("Jane Doe's")
+      end
+    end
+  end
+
+  describe "#admin_tool" do
+    include AuthorizationMatrix::Helpers
+
+    AuthorizationMatrix::PERSONAS.each do |persona|
+      [false, true].each do |override_pretend|
+        it "shows the box as before for #{persona.to_s.tr("_", " ")}#{" with override_pretend" if override_pretend}" do
+          user = authz_user(persona, authz_org)
+          allow(helper).to receive(:current_user).and_return(user)
+          shown_before = user.present? && (user.auditor? || (override_pretend && user.admin_override_pretend?))
+
+          html = helper.capture { helper.admin_tool(override_pretend:) { "tools" } }
+
+          expect(html.to_s.include?("admin-tools")).to eq(shown_before)
+        end
+      end
     end
   end
 end

@@ -1,10 +1,6 @@
 # frozen_string_literal: true
 
-module Referral
-  class ProgramPolicy < ApplicationPolicy
-    def create?
-      user.auditor?
-    end
+class Referral::ProgramPolicy < ApplicationPolicy
+  def create? = staff?(:read)
 
-  end
 end

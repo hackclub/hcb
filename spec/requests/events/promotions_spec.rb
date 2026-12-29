@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe "Event promotions", type: :request do
-  let(:event) { create(:event, country: "US") }
-  let(:user) { create(:user) }
+  let_it_be(:event) { create(:event, country: "US") }
+  let_it_be(:user) { create(:user) }
 
   def sign_in_with(session)
     allow_any_instance_of(SessionsHelper)

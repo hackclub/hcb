@@ -11,7 +11,7 @@ require "rails_helper"
 RSpec.describe UsersController do
   include SessionSupport
 
-  let(:user) { create(:user, phone_number: "+18005550100") }
+  let_it_be(:user) { create(:user, phone_number: "+18005550100") }
   let(:token) { "0.turnstile-token" }
   let(:enroll_service) { instance_double(UserService::EnrollSmsAuth, start_verification: nil) }
 

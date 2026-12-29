@@ -2,7 +2,7 @@
 <%# herb:slots client %>
 <%# herb:state (selected_payment_recipient_id: initial_recipient_id, selected_editing: initial_editing, selected_email: initial_email, selected_bank_name: initial_bank_name, selected_routing_number: initial_routing_number, selected_masked_account_number: initial_masked_account_number) %>
 
-<% disabled = !policy(ach_transfer.event).create_transfer? %>
+<% disabled = !allowed_to?(:create_transfer?, ach_transfer.event) %>
 
 <%= form_with(model: ach_transfer, local: true, url: event_ach_transfers_path(ach_transfer.event), data: {
                 controller: "input payment-recipient",
@@ -23,6 +23,8 @@
   <h3 class="mb-2">Recipient details</h3>
   <div class="card mb-4 relative flex flex-col gap-3">
     <div id="ach_transfer_name_field" data-controller="menu text-filter" data-menu-content-id-value="payment-recipient-search" data-menu-append-to-value="#ach_transfer_name_field" data-text-filter-empty-class="display-none">
+      <% saved_recipients = ach_transfer.event.payment_recipients.where(payment_model: "AchTransfer") %>
+      <% saved_recipients_listed = allowed_to?(:choose_saved_recipients?, ach_transfer.event) && saved_recipients.any? %>
       <%= form.label :recipient_name, "Legal name" %>
       <span class="muted mb-1 block">May be used for tax purposes. Match the name on the recipient's account.</span>
       <%= form.text_field :recipient_name,
@@ -30,8 +32,8 @@
                           required: true,
                           disabled:,
                           class: "!max-w-full",
-                          role: "combobox",
-                          "aria-controls": "#payment-recipient-search",
+                          role: ("combobox" if saved_recipients_listed),
+                          aria: ({ controls: "payment-recipient-search", expanded: false } if saved_recipients_listed),
                           data: {
                             action: "
                               keydown.enter->text-filter#selectFirst
@@ -44,12 +46,11 @@
                             payment_recipient_target: "name",
                           } %>
 
-      <% saved_recipients = ach_transfer.event.payment_recipients.where(payment_model: "AchTransfer") %>
-      <% if organizer_signed_in? && saved_recipients.any? %>
+      <% if saved_recipients_listed %>
         <div class="menu__content menu__content--2" data-menu-target="content" role="listbox" style="width: 24rem">
           <% saved_recipients.each do |payment_recipient| %>
             <div data-name="<%= payment_recipient.name %>" class="flex items-center" data-payment-recipient="<%= payment_recipient.hashid %>">
-              <button type="button" class="menu__action flex justify-between flex-auto mr1" data-action="input#focus menu#close payment-recipient#select" data-payment-recipient-recipient-param="<%= payment_recipient.to_safe_json %>">
+              <button type="button" class="menu__action flex justify-between flex-auto mr1 ph-no-capture" data-action="input#focus menu#close payment-recipient#select" data-payment-recipient-recipient-param="<%= payment_recipient.to_safe_json %>">
                 <span class="truncate"><%= payment_recipient.name %></span>
                 <span class="muted ml1">••••<%= payment_recipient.account_number.slice(-4, 4) %></span>
               </button>
@@ -77,8 +78,8 @@
     </fieldset>
 
     <div class="flex items-center" hidden="<%= selected_payment_recipient_id.empty? || selected_editing %>">
-      <label>Recipient email</label>
-      <input disabled class="!text-muted bg-transparent" type="text" value="<%= selected_email %>">
+      <label for="<%= form.field_id(:recipient_email, :saved) %>">Recipient email</label>
+      <input disabled id="<%= form.field_id(:recipient_email, :saved) %>" class="!text-muted bg-transparent" type="text" value="<%= selected_email %>">
     </div>
   </div>
   </div>
@@ -98,14 +99,14 @@
           data-external-validation-url-value="<%= validate_routing_number_ach_transfers_path %>">
           <div class="sm:flex items-center justify-between">
             <%= form.label :routing_number %>
-            <%= form.text_field :routing_number, placeholder: "123456789", required: true, disabled:, class: "fs-mask !max-w-[250px]", data: { action: "input->external-validation#validate" } %>
+            <%= form.text_field :routing_number, placeholder: "123456789", required: true, disabled:, class: "ph-mask !max-w-[250px]", data: { action: "input->external-validation#validate" } %>
           </div>
           <span class="muted text-sm mt-1 block muted text-center bg-gray-100 dark:bg-neutral-700 rounded-sm py-2 empty:hidden" data-external-validation-target="hint"></span>
         </div>
 
         <div class="sm:flex items-center justify-between">
           <%= form.label :account_number %>
-          <%= form.text_field :account_number, placeholder: "0913338883", required: true, disabled:, class: "fs-mask !max-w-[250px]" %>
+          <%= form.text_field :account_number, placeholder: "0913338883", required: true, disabled:, class: "ph-mask !max-w-[250px]" %>
         </div>
       </div>
     </fieldset>
@@ -115,9 +116,9 @@
         <%= inline_icon "pen", size: 18 %>
       </button>
 
-      <div class="sm:flex items-center"><label>Bank name</label><input disabled class="!text-muted bg-transparent" type="text" value="<%= selected_bank_name %>"></div>
-      <div class="sm:flex items-center"><label>Routing number</label><input disabled class="!text-muted bg-transparent" type="text" value="<%= selected_routing_number %>"></div>
-      <div class="sm:flex items-center"><label>Account number</label><input disabled class="!text-muted bg-transparent" type="text" value="<%= selected_masked_account_number %>"></div>
+      <div class="sm:flex items-center"><label for="<%= form.field_id(:bank_name, :saved) %>">Bank name</label><input disabled id="<%= form.field_id(:bank_name, :saved) %>" class="!text-muted bg-transparent" type="text" value="<%= selected_bank_name %>"></div>
+      <div class="sm:flex items-center"><label for="<%= form.field_id(:routing_number, :saved) %>">Routing number</label><input disabled id="<%= form.field_id(:routing_number, :saved) %>" class="ph-no-capture !text-muted bg-transparent" type="text" value="<%= selected_routing_number %>"></div>
+      <div class="sm:flex items-center"><label for="<%= form.field_id(:account_number, :saved) %>">Account number</label><input disabled id="<%= form.field_id(:account_number, :saved) %>" class="ph-no-capture !text-muted bg-transparent" type="text" value="<%= selected_masked_account_number %>"></div>
     </div>
   </div>
 

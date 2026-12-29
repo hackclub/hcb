@@ -2,13 +2,13 @@
 
 require "rails_helper"
 
-# Authz policies as controllers reach them: who the policy sees, which token
+# Policies as controllers reach them: who the policy sees, which token
 # scopes count, and what a request remembers between checks.
-RSpec.describe "Authz policies in controllers" do
+RSpec.describe "Policies in controllers" do
   include SessionSupport
 
-  policy = Class.new(Authz::ApplicationPolicy) do
-    def self.name = "Authz::TestPolicy"
+  policy = Class.new(ApplicationPolicy) do
+    def self.name = "TestPolicy"
 
     def staff_read? = staff?(:read)
     def staff_write? = staff?(:write)
@@ -25,6 +25,11 @@ RSpec.describe "Authz policies in controllers" do
         render json: %i[staff_read? staff_write?].index_with { allowed_to?(it, :thing, with: policy) }
       end
 
+      define_method(:superadmin) do
+        skip_verify_authorized!
+        render json: allowed_to?(:superadmin?, :thing, with: policy)
+      end
+
       # One answer per org, each for a record that isn't saved yet.
       define_method(:new_records) do
         skip_verify_authorized!
@@ -37,6 +42,13 @@ RSpec.describe "Authz policies in controllers" do
         before = allowed_to?(:show?, event, with: policy)
         event.demo_mode = true
         render json: [before, allowed_to?(:show?, event, with: policy)]
+      end
+
+      # Signs someone in partway through, as logins do.
+      define_method(:sign_in_then_ask) do
+        skip_verify_authorized!
+        create_session(user: User.find(params[:id]), verified: true)
+        render json: allowed_to?(:staff_read?, :thing, with: policy)
       end
 
       # authorize! and allowance_to skip `apply` and go straight to apply_r.
@@ -55,7 +67,7 @@ RSpec.describe "Authz policies in controllers" do
 
     before do
       routes.draw do
-        %w[staff new_records changed_record changed_record_authorize].each { get it, to: "anonymous##{it}" }
+        %w[staff superadmin new_records changed_record changed_record_authorize sign_in_then_ask].each { get it, to: "anonymous##{it}" }
       end
     end
 
@@ -81,6 +93,24 @@ RSpec.describe "Authz policies in controllers" do
       expect(staff_answers(create(:user, :make_admin, pretend_is_not_admin: true))).to eq(staff_read?: false, staff_write?: false)
     end
 
+    describe "the signed-in session" do
+      let(:superadmin) { create(:user, access_level: :superadmin) }
+
+      it "reaches policies, so a superadmin on their own session is one" do
+        create_session(superadmin, verified: true)
+        get :superadmin
+
+        expect(response.parsed_body).to be(true)
+      end
+
+      it "reaches policies, so an admin impersonating a superadmin isn't one" do
+        create_session(superadmin, verified: true).update!(impersonated_by: create(:user, :make_admin))
+        get :superadmin
+
+        expect(response.parsed_body).to be(false)
+      end
+    end
+
     it "answers for each unsaved record, not for the first one of its kind" do
       mine = create(:event)
       theirs = create(:event)
@@ -93,7 +123,15 @@ RSpec.describe "Authz policies in controllers" do
       expect(response.parsed_body).to eq([false, true])
     end
 
-    it "asks the rule again after the record changes, as Pundit does" do
+    # The checks every request runs before the action (MiniProfiler's) mustn't
+    # fix who the policy sees.
+    it "asks about the user the request signed in" do
+      get :sign_in_then_ask, params: { id: create(:user, :make_auditor).id }
+
+      expect(response.parsed_body).to be(true)
+    end
+
+    it "asks the rule again after the record changes" do
       get :changed_record, params: { id: create(:event).id }
 
       expect(response.parsed_body).to eq([true, false])
@@ -104,6 +142,17 @@ RSpec.describe "Authz policies in controllers" do
 
       expect(response.parsed_body).to eq([true, false, "unauthorized"])
     end
+
+    it "asks again with Action Policy's per-thread cache on, as outside tests" do
+      ActionPolicy::PerThreadCache.enabled = true
+
+      get :changed_record, params: { id: create(:event).id }
+
+      expect(response.parsed_body).to eq([true, false])
+    ensure
+      ActionPolicy::PerThreadCache.enabled = false
+      ActionPolicy::PerThreadCache.clear_all
+    end
   end
 
   describe Api::V4::ApplicationController, type: :controller do
@@ -113,13 +162,21 @@ RSpec.describe "Authz policies in controllers" do
         render json: %i[staff_read? staff_write?].index_with { allowed_to?(it, :thing, with: policy) }
       end
 
+      define_method(:superadmin) do
+        skip_verify_authorized!
+        render json: allowed_to?(:superadmin?, :thing, with: policy)
+      end
+
       private
 
       define_method(:admin_scope_resource) { params[:resource] }
     end
 
     before do
-      routes.draw { get "staff", to: "api/v4/application#staff" }
+      routes.draw do
+        get "staff", to: "api/v4/application#staff"
+        get "superadmin", to: "api/v4/application#superadmin"
+      end
     end
 
     def staff_answers(user, scopes, resource: nil)
@@ -158,6 +215,14 @@ RSpec.describe "Authz policies in controllers" do
 
       expect(staff_answers(admin, "admin:read admin:write")).to eq(staff_read?: true, staff_write?: true)
       expect(staff_answers(admin, "")).to eq(staff_read?: false, staff_write?: false)
+    end
+
+    it "has no session to pass, so no one is a superadmin" do
+      superadmin = create(:user, access_level: :superadmin)
+      request.headers["Authorization"] = "Bearer #{create(:api_token, user: superadmin, scopes: "read write admin:read admin:write").token}"
+      get :superadmin
+
+      expect(response.parsed_body).to be(false)
     end
 
     it "agrees with can_admin?, the controllers' own gate" do

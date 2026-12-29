@@ -80,6 +80,7 @@
 #  index_invoices_on_slug                             (slug) UNIQUE
 #  index_invoices_on_sponsor_id                       (sponsor_id)
 #  index_invoices_on_status                           (status)
+#  index_invoices_on_stripe_charge_id                 (stripe_charge_id)
 #  index_invoices_on_stripe_invoice_id                (stripe_invoice_id) UNIQUE
 #  index_invoices_on_voided_by_id                     (voided_by_id)
 #
@@ -168,10 +169,22 @@ class Invoice < ApplicationRecord
     event :mark_void do
       after_commit :refresh_ledger_item
       transitions from: :open_v2, to: :void_v2
+      # Manually marking an invoice as paid voids it on Stripe too
+      # (see InvoicesController#manually_mark_as_paid), which logs
+      # `invoice.manually_marked_paid` instead, so it passes `false` here.
+      after do |log_activity = true|
+        create_activity(key: "invoice.void", owner: voided_by) if log_activity
+      end
     end
 
     event :mark_refunded do
       transitions from: :paid_v2, to: :refunded_v2
+      # `refunded_by` and `amount_cents` are nil when the refund came from
+      # Stripe's `charge.refunded` webhook (e.g. a refund made in the Stripe
+      # dashboard) rather than InvoiceService::Refund.
+      after do |refunded_by = nil, amount_cents = nil|
+        create_activity(key: "invoice.refunded", owner: refunded_by, parameters: { amount_cents: }.compact)
+      end
     end
   end
 
@@ -207,7 +220,7 @@ class Invoice < ApplicationRecord
   # definition order, and the notification email links to the ledger item, so
   # it has to exist before the mail job is enqueued.
   after_create_commit -> {
-    unless OrganizerPosition.role_at_least?(creator, event, :manager)
+    unless Authz.for(creator).allowed_to?(:send_without_notifying_managers?, self)
       InvoiceMailer.with(invoice: self).notify_organizers_sent.deliver_later
     end
   }
@@ -372,7 +385,8 @@ class Invoice < ApplicationRecord
   has_hcb_code TransactionGroupingEngine::Calculate::HcbCode::INVOICE_CODE
 
   def canonical_pending_transactions
-    return [] unless raw_pending_invoice_transaction
+    # A relation (not `[]`) so callers can `find_each` over it, e.g. when refunding.
+    return ::CanonicalPendingTransaction.none unless raw_pending_invoice_transaction
 
     @canonical_pending_transactions ||= ::CanonicalPendingTransaction.where(raw_pending_invoice_transaction_id: raw_pending_invoice_transaction)
   end

@@ -3,7 +3,7 @@
 <%# herb:state (selected_currency: initial_currency, selected_account_type: initial_account_type) %>
 
 <%# Each currency's fields, and fields only some account types ask for, are shown and enabled by the state-switch controller. %>
-<div data-controller="state-switch">
+<div class="ph-no-capture" data-controller="state-switch">
   <% HasWiseRecipient::UNSUPPORTED_CURRENCIES.keys.group_by { |currency| HasWiseRecipient::UNSUPPORTED_CURRENCIES[currency] }.each do |reason, currencies| %>
     <%= tag.div class: "flex items-start gap-1 warning mb2", hidden: !initial_currency.in?(currencies),
                 data: { state_switch_target: "case", state_switch_name: "selected_currency", state_switch_when: currencies.join(" ") } do %>
@@ -30,12 +30,15 @@
             <fieldset class="contents" <% unless shown %> hidden disabled <% end %> data-state-switch-target="case" data-state-switch-name="selected_account_type" data-state-switch-unless="<%= hidden_for.join(" ") %>">
           <% end %>
             <div class="field <%= "flex flex-row-reverse items-center justify-end gap-2" if field[:type] == :check_box %>">
-              <%= form.label field[:key], field[:label], (field[:label_options] || {}).merge(for: id) %>
+              <%# A date's hidden input can't take focus, so its label points at the first box %>
+              <%= form.label field[:key], field[:label], (field[:label_options] || {}).merge(for: field[:type] == :segmented_date ? "#{id}_month" : id) %>
               <% if field[:type] == :select %>
                 <%= form.select field[:key], field[:options].to_a, { disabled:, prompt: "Select one..." },
                                 { id:, data: ({ herb_set: "selected_account_type=$value" } if field[:key] == "account_type") } %>
+              <% elsif field[:type] == :segmented_date %>
+                <%= render "wise_transfers/segmented_date_field", form:, field:, input_options: { disabled:, required: field[:required] != false, id: } %>
               <% else %>
-                <%= form.send(field[:type], field[:key], placeholder: field[:placeholder], disabled:, required: field[:required] != false, id:) %>
+                <%= form.send(field[:type], field[:key], placeholder: field[:placeholder], pattern: field[:pattern], disabled:, required: field[:required] != false, id:) %>
               <% end %>
               <% if field[:description].present? || field[:refer_to].present? %>
                 <div class=" muted mt1 ">

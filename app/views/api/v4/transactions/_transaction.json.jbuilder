@@ -41,7 +41,7 @@ object_shape(json, hcb_code, object_name: "transaction", created_at: false) do
     end
   end
 
-  if policy(hcb_code).show?
+  if allowed_to?(:show?, hcb_code)
     json.card_charge    { json.partial! "api/v4/transactions/card_charge",    hcb_code:                                                   } if hcb_code.stripe_card? || hcb_code.stripe_force_capture?
     json.donation       { json.partial! "api/v4/transactions/donation",       donation:       hcb_code.donation                           } if hcb_code.donation?
     json.expense_payout { json.partial! "api/v4/transactions/expense_payout", expense_payout: hcb_code.reimbursement_expense_payout       } if hcb_code.reimbursement_expense_payout?

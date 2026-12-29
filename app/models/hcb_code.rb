@@ -243,23 +243,23 @@ class HcbCode < ApplicationRecord
                 .compact
                 .uniq
 
-        return Event.where(id: ids) unless ids.empty?
+        if ids.empty?
+          ids.concat([
+            invoice.try(:event).try(:id),
+            donation.try(:event).try(:id),
+            ach_transfer.try(:event).try(:id),
+            check.try(:event).try(:id),
+            increase_check.try(:event).try(:id),
+            outgoing_disbursement.try(:event).try(:id),
+            incoming_disbursement.try(:event).try(:id),
+            check_deposit.try(:event).try(:id),
+            bank_fee.try(:event).try(:id),
+          ].compact.uniq)
 
-        ids.concat([
-          invoice.try(:event).try(:id),
-          donation.try(:event).try(:id),
-          ach_transfer.try(:event).try(:id),
-          check.try(:event).try(:id),
-          increase_check.try(:event).try(:id),
-          outgoing_disbursement.try(:event).try(:id),
-          incoming_disbursement.try(:event).try(:id),
-          check_deposit.try(:event).try(:id),
-          bank_fee.try(:event).try(:id),
-        ].compact.uniq)
-
-        ids << EventMappingEngine::EventIds::INCOMING_FEES if incoming_bank_fee?
-        ids << EventMappingEngine::EventIds::HACK_CLUB_BANK if fee_revenue? || stripe_service_fee? || outgoing_fee_reimbursement?
-        ids << EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING if reimbursement_payout_holding?
+          ids << EventMappingEngine::EventIds::INCOMING_FEES if incoming_bank_fee?
+          ids << EventMappingEngine::EventIds::HACK_CLUB_BANK if fee_revenue? || stripe_service_fee? || outgoing_fee_reimbursement?
+          ids << EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING if reimbursement_payout_holding?
+        end
 
         Event.where(id: ids)
       end
@@ -318,7 +318,7 @@ class HcbCode < ApplicationRecord
   end
 
   def stripe_cash_withdrawal?
-    stripe_merchant&.[]("category_code") == "6011"
+    StripeAuthorizationService::CASH_WITHDRAWAL_CATEGORY_CODES.include?(stripe_merchant&.[]("category_code"))
   end
 
   def stripe_atm_fee
@@ -690,6 +690,12 @@ class HcbCode < ApplicationRecord
     self.short_code = ::HcbCodeService::Generate::ShortCode.new.run
   end
 
+  # A transaction's comments live on its ledger item (#14105); a code without
+  # one keeps its own.
+  def all_comments
+    ledger_item ? ledger_item.all_comments : super
+  end
+
   def comment_recipients_for(comment)
     users = []
     users += self.comments.map(&:user)
@@ -713,13 +719,21 @@ class HcbCode < ApplicationRecord
     users = []
     users += self.comments.includes(:user).map(&:user)
     users += self.comments.flat_map(&:mentioned_users)
-    users += self.events.includes(:users).select { |e| !current_user || Pundit.policy(current_user, e).team? }.flat_map(&:users)
+    users += self.events.includes(:users).select { |e| !current_user || Authz.for(current_user).allowed_to?(:team?, e) }.flat_map(&:users)
     users += self.events.includes(:point_of_contact).map(&:point_of_contact)
 
     users.compact.uniq
   end
 
+  # The ledger item caches counts of all_comments (see Ledger::Item#refresh!);
+  # codes without one count their own.
+  def comments_count
+    ledger_item&.comment_count || comments.size
+  end
+
   def not_admin_only_comments_count
+    return ledger_item.not_admin_only_comment_count if ledger_item
+
     # `not_admin_only.count` always issues a new query to the DB because a scope is being applied.
     # However, if comments have been preloaded, it's more likely to be faster to count
     # the non admin comments in memory. The vast majority of HcbCodes have fewer than 4 comments

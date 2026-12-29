@@ -112,12 +112,12 @@ RSpec.describe User::PermissionsOverview do
     def check_against_original_code(user, nodes)
       nodes.each do |node|
         if node.role.nil?
-          expect(OrganizerPosition.role_at_least?(user, node.event, "reader")).to(
+          expect(Authz::Membership.role_at_least?(user, node.event, "reader")).to(
             eq(false),
             "user should not have \"reader\" role on #{node.event.name.inspect}"
           )
         else
-          expect(OrganizerPosition.role_at_least?(user, node.event, node.role)).to(
+          expect(Authz::Membership.role_at_least?(user, node.event, node.role)).to(
             eq(true),
             "user should have at least #{node.role.inspect} for event #{node.event.name.inspect}"
           )

@@ -4,7 +4,7 @@ class ChecksController < ApplicationController
   before_action :set_check
 
   def show
-    authorize @check
+    authorize! @check
 
     redirect_to @check.local_hcb_code
   end

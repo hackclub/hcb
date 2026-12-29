@@ -6,7 +6,7 @@
 
 <%= render partial: "application/admin_viewer", locals: { record: donation.payout } if donation.payout.present? %>
 
-<% admin_tool("mt1") do %>
+<% admin_tool("mt1 flex flex-wrap items-center gap-2") do %>
   <%= link_to "View on Stripe", donation.stripe_dashboard_url, class: "btn bg-accent" %>
   <% unless donation.refunded? %>
     <button class="btn bg-error" data-modal="refund_donation_<%= donation.hashid %>">Issue refund</button>
@@ -14,7 +14,7 @@
   <%= link_to "View recurring donation", recurring_donation_path(donation.recurring_donation.url_hash), class: "btn bg-success" if donation.recurring? %>
 <% end %>
 
-<% if admin_signed_in? %>
+<% if allowed_to?(:refund?, donation) %>
   <%= modal "Issue refund", id: "refund_donation_#{donation.hashid}" do %>
     <%= form_with url: refund_donation_path(donation) do |form| %>
       <div class="field">
@@ -54,7 +54,7 @@
 <article class="ledger-item">
   <%= render "ledger/items/heading", ledger_item: ledger_item, render_status: false do %>
     <span>
-      <%= donation.name(show_anonymous: organizer_signed_in?) %>
+      <span class="ph-mask"><%= donation.name(show_anonymous: allowed_to?(:view_donor_details?, donation)) %></span>
       <% if donation.anonymous? %>
         <div class="line-height-0 mx-1 tooltipped tooltipped--s inline align-bottom" style="margin: 0 2px;" aria-label="Anonymous donor"><%= inline_icon "private-fill", size: 24, class: "muted" %></div>
       <% end %>
@@ -114,8 +114,8 @@
     <% if donation.email.present? %>
       <p>
         <strong>Donor email</strong>
-        <% if organizer_signed_in? %>
-          <%= mail_to donation.email, donation.email.downcase %>
+        <% if allowed_to?(:view_donor_details?, donation) %>
+          <%= mail_to donation.email, donation.email.downcase, class: "ph-no-capture" %>
         <% else %>
           <strong><%= restricted_detail_label %></strong>
         <% end %>
@@ -128,7 +128,7 @@
     <% if donation.message.present? %>
     <p>
       <strong>Message</strong>
-      <%= donation.message %>
+      <span class="ph-mask"><%= donation.message %></span>
     </p>
     <% end %>
     <p>
@@ -167,7 +167,7 @@
 </article>
 
 <% if donation.payment_method_type == 'card' %>
-  <%= modal "Payment details" + content_tag(:span, "", class: "pl2") + donation_payment_method_mention(donation, class: "h3 font-sans regular"), id: "payment_details_#{instance}" do %>
+  <%= modal safe_join(["Payment details", content_tag(:span, "", class: "pl2"), donation_payment_method_mention(donation, class: "h3 font-sans regular")]), id: "payment_details_#{instance}" do %>
 
     <article class="details-horiz">
       <div class="details">
@@ -181,8 +181,8 @@
         </p>
         <p>
           <strong>Expiration</strong>
-          <% if organizer_signed_in? %>
-            <%= donation.payment_method_card_exp_month.to_s.rjust(2, "0") %> / <%= donation.payment_method_card_exp_year %>
+          <% if allowed_to?(:view_donor_details?, donation) %>
+            <span class="ph-mask"><%= donation.payment_method_card_exp_month.to_s.rjust(2, "0") %> / <%= donation.payment_method_card_exp_year %></span>
           <% else %>
             MM / YYYY (<%= restricted_detail_label %>)
           <% end %>

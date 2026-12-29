@@ -1,4 +1,4 @@
-<% disabled = !policy(g_suite_account).create? %>
+<% disabled = !allowed_to?(:create?, g_suite_account) %>
 
 <%= form_with(model: [@g_suite, g_suite_account], local: true) do |form| %>
   <%= form_errors g_suite_account, "account" %>

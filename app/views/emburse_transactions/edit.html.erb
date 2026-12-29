@@ -16,8 +16,8 @@
 
   <div class="field">
     <%= form.label :amount, "Transaction amount (USD)" %>
-    <div class="flex items-center">
-      <span class="bold muted" style="width: 1rem;">$</span>
+    <div class="input input-group">
+      <span class="bold muted shrink-0 select-none">$</span>
       <%= form.number_field :amount, value: @amount, step: 0.01 %>
     </div>
   </div>

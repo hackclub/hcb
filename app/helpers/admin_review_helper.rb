@@ -28,6 +28,13 @@ module AdminReviewHelper
     ].compact_blank.join(", ")
   end
 
+  # The organization manager who approved the contractor invoice a payout
+  # pays, if it pays one.
+  def admin_invoice_approver(payout)
+    invoice = payout.try(:payment)&.payroll_invoice
+    invoice.reviewed_by if invoice&.approved?
+  end
+
   private
 
   def disbursement_state_badge(disbursement)

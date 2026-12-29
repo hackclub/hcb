@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe Payroll::Position::ExpiringSoonNightlyJob, type: :job do
-  let(:payee) { create(:payee) }
+  let_it_be(:payee) { create(:payee) }
 
   it "notifies managers of active contracts ending in a week" do
     create(:payroll_position, payee:, aasm_state: :onboarded, end_date: 7.days.from_now.to_date)

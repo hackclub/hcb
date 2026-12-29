@@ -1,6 +1,6 @@
 <%# locals: (stripe_card:) %>
 
-<% if stripe_card.stripe_status == "active" && policy(stripe_card).update? %>
+<% if stripe_card.stripe_status == "active" && allowed_to?(:update?, stripe_card) %>
   <%= link_to edit_stripe_card_path(stripe_card),
               class: "btn btn--list-item",
               data: { modal: "name_card" } do %>

@@ -1,6 +1,6 @@
 <%# locals: (event:, argosy_grant_amount: nil) %>
 
-<%= form_with(url: event_create_sub_organization_path(event.slug), method: :post, html: { class: "[&_input]:max-w-full [&_textarea]:!max-w-full" }, data: { controller: "scoped-tag-picker", scoped_tag_picker_create_url_value: event_scoped_tags_path(event) }) do |form| %>
+<%= form_with(url: event_create_sub_organization_path(event.slug), method: :post, namespace: "new_sub_organization", html: { class: "[&_input]:max-w-full [&_textarea]:!max-w-full" }, data: { controller: "scoped-tag-picker", scoped_tag_picker_create_url_value: event_scoped_tags_path(event) }) do |form| %>
   <% if argosy_grant_amount.present? %>
     <%= form.hidden_field :argosy_grant_amount, value: argosy_grant_amount %>
   <% end %>
@@ -61,7 +61,8 @@
                        class: "mt-2",
                        role: "combobox",
                        placeholder: "Find or create a tag...",
-                       "aria-controls": "#scoped_tag_menu > .scoped_tag_results",
+                       "aria-controls": "scoped_tag_results",
+                       "aria-expanded": "false",
                        data: {
                          action: "
                                 keydown.enter->text-filter#selectFirst
@@ -77,7 +78,7 @@
                        } %>
 
     <div class="menu__content menu__content--2" data-menu-target="content" style="width: 24rem; max-width: calc(100vw - 2rem)">
-      <div role="listbox" class="scoped_tag_results">
+      <div role="listbox" class="scoped_tag_results" data-menu-clone-id="scoped_tag_results">
         <% event.subevent_scoped_tags.each do |scoped_tag| %>
           <%= render partial: "events/scoped_tags/scoped_tag_option", locals: { scoped_tag: } %>
         <% end %>

@@ -7,11 +7,12 @@
 <% if activity.trackable.card_grant.present? %>
   <%= render layout: "/public_activity/common", locals: { activity:, current_user: } do %>
     rejected a <%= render_money activity.trackable.amount %> card grant on
-    <%= link_to source.name, source %> for
-    <span class="muted"><%= activity.trackable.card_grant.user&.name || activity.trackable.card_grant.email %></span>
+    <%= activity_organization_link(activity, source, viewer: current_user) %> for
+    <% card_grant = activity.trackable.card_grant %>
+    <span class="muted ph-no-capture"><%= card_grant.user&.name || (allowed_to?(:view_email?, card_grant) ? card_grant.email : "its recipient") %></span>
   <% end %>
 <% else %>
   <%= render layout: "/public_activity/common", locals: { activity:, current_user: } do %>
-    rejected a <%= render_money activity.trackable.amount %> transfer from <%= link_to source.name, source %> to <%= link_to destination.name, destination %>
+    rejected a <%= render_money activity.trackable.amount %> transfer from <%= activity_organization_link(activity, source, viewer: current_user) %> to <%= activity_organization_link(activity, destination, viewer: current_user) %>
   <% end %>
 <% end %>

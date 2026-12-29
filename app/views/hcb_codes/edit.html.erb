@@ -1,6 +1,6 @@
 <% page_sm %>
 
-<%= render "events/nav" if @event %>
+<%= render "events/nav" if @event && !@frame %>
 
 <h1 class="h1">
   Rename transaction
@@ -25,7 +25,7 @@
         <span class="mr3 regular"><%= render_money @hcb_code.amount_cents_by_event(@event).abs %></span>
 
         <datalist id="custom-memos">
-          <%= @suggested_memos.each do |s_memo| %>
+          <% @suggested_memos.each do |s_memo| %>
             <option><%= s_memo %></option>
           <% end %>
         </datalist>
@@ -36,20 +36,20 @@
       </div>
     <% end %>
   <% end %>
-<% end %>
+<% else %>
+  <%= form_with model: @hcb_code do |form| %>
+    <div class="field">
+      <%= form.label :memo %>
+      <%= form.text_field :memo, list: "custom-memos", autofocus: true, required: true %>
+      <datalist id="custom-memos">
+        <% @suggested_memos.each do |s_memo| %>
+          <option><%= s_memo %></option>
+        <% end %>
+      </datalist>
+    </div>
 
-<%= form_with model: @hcb_code do |form| %>
-  <div class="field">
-    <%= form.label :memo %>
-    <%= form.text_field :memo, list: "custom-memos", autofocus: true, required: true %>
-    <datalist id="custom-memos">
-      <%= @suggested_memos.each do |s_memo| %>
-        <option><%= s_memo %></option>
-      <% end %>
-    </datalist>
-  </div>
-
-  <div class="actions">
-    <%= form.submit "Rename" %>
-  </div>
+    <div class="actions">
+      <%= form.submit "Rename" %>
+    </div>
+  <% end %>
 <% end %>

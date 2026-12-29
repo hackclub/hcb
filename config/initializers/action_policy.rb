@@ -1,12 +1,12 @@
 # frozen_string_literal: true
 
-# Lets Pundit and Action Policy run side by side while policies move to
-# app/policies/authz. spec/authz/coexistence_spec.rb checks each setting.
+# Policies live in app/policies, the v3 API's in Api::V3.
+# spec/authz/lookup_spec.rb checks each setting.
 
 ActionPolicy.enforce_predicate_rules_naming = true
 
-# Skip Pundit's `policy_class` hook, and let STI subclasses use their parent's
-# policy.
+# Let STI subclasses use their parent's policy. The chain skips Action
+# Policy's `policy_class` probes, so a model can't name its own policy.
 sti_parent_lookup = lambda do |record, namespace: nil, strict_namespace: false, **|
   klass = if record.is_a?(ActiveRecord::Relation) then record.model
           elsif record.is_a?(Module) then record
@@ -20,13 +20,19 @@ sti_parent_lookup = lambda do |record, namespace: nil, strict_namespace: false, 
   end.first
 end
 
-# Every lookup stays in Authz, whoever calls it (controllers, policies,
-# channels, ActionPolicy.lookup), so it never finds a Pundit policy or any
-# other class outside Authz. A namespace inside Authz is kept, and strict, so
-# it doesn't fall back to a broader policy. Wrap any probe added here too.
-in_authz = lambda do |probe|
+# Every lookup is top-level, whoever calls it (controllers, policies,
+# channels, ActionPolicy.lookup), except an explicit Api::V3, which is strict
+# so it never falls back to a top-level policy. Action Policy would otherwise
+# start in the caller's namespace and walk up, so a v4 controller
+# (Api::V4::…) could find an Api::V3 policy. Wrap any probe added here too.
+#
+# Api::V3 is a Grape API, whose DSL defines its own `namespace`, the method
+# Action Policy walks up with. A strict lookup gains nothing from the walk, so
+# it gets a plain module with the same name instead.
+policy_namespaces = { "Api::V3" => Module.new { def self.name = "Api::V3" } }.freeze
+top_level_or_listed = lambda do |probe|
   lambda do |record, namespace: nil, **options|
-    namespace = Authz unless namespace.is_a?(Module) && (namespace == Authz || namespace.name&.start_with?("Authz::"))
+    namespace = namespace.is_a?(Module) ? policy_namespaces[namespace.name] : nil
     probe.call(record, **options, namespace:, strict_namespace: true)
   end
 end
@@ -36,15 +42,7 @@ ActionPolicy::LookupChain.chain = [
   ActionPolicy::LookupChain::CLASSIFY_SYMBOL_LOOKUP,
   ActionPolicy::LookupChain::INFER_FROM_CLASS,
   sti_parent_lookup
-].map(&in_authz)
-
-# Action Policy sets Relation#policy_class to nil, which breaks Pundit's
-# policy_scope. Answer what Pundit would find. Remove with Pundit.
-ActiveSupport.on_load(:active_record) do
-  ActiveRecord::Relation.prepend(Module.new do
-    def policy_class = Pundit::PolicyFinder.new(klass).policy
-  end)
-end
+].map(&top_level_or_listed)
 
 # The railtie includes Action Policy in ActionController::Base only. Include it
 # in ActionController::API too, so its public methods aren't actions of every

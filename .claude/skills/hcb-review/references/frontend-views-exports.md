@@ -22,6 +22,7 @@ Owning guides: `dev-docs/code_style.md`, `dev-docs/guides/herb_views.md`, `dev-d
 
 ## Stimulus & Overlays
 - **Page-wide listeners:** Ledger pages host hundreds of controller instances. `window`/`document` listeners must attach only while active (or delegate once), always detach in `disconnect()`, avoid hijacking events from sibling forms, and never rebind on `turbo:frame-load` or attach whole-page `MutationObserver`s.
+- **Shared controllers:** When a Stimulus controller or view helper used by several views changes behavior (which targets it shows, selects or toggles), grep every `data-controller` / helper consumer and check the new behavior against each one's markup, including duplicated ids and nested instances.
 - **Overlays:** Participate in the Escape stack (`addLayer`/`removeLayer`); anything portaled to `<body>` above modals needs `z-index > 2000` and `data-above-modals`.
 
 ## CSS, Tailwind & Dark Mode
@@ -40,5 +41,5 @@ Owning guides: `dev-docs/code_style.md`, `dev-docs/guides/herb_views.md`, `dev-d
 - **PDFs (`render_pdf`):** Rendered synchronously via an external headless Chrome. Unescaped output in `.pdf.erb` enables HTML injection and document forgery on signed letters, pay stubs, and statements.
 
 ## View Role Parity & Fragment Caches
-- **View gates must be `>=` action policy:** `admin_tool` renders for read-only auditors (`User#auditor?`), `admin_tool_if(cond)` shows content to **everyone** when `cond` is false, and `organizer_signed_in?(as:)` passes auditors as `:reader` and admins as `:member` (not `:manager`). Gate mutating controls on `policy(...)` or `admin_signed_in?`.
+- **View gates must be `>=` action policy:** `admin_tool` renders for read-only auditors (`User#auditor?`), `admin_tool_if(cond)` shows content to **everyone** when `cond` is false, and `organizer_signed_in?(as:)` passes auditors as `:reader` and admins as `:member` (not `:manager`). Gate mutating controls on `allowed_to?(...)` or `admin_signed_in?`.
 - **Fragment caches (`cache ...`):** Must be role-invariant or include viewer role/permissions and org visibility in the cache key.

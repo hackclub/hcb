@@ -3,12 +3,12 @@
 require "rails_helper"
 
 RSpec.describe AchTransfer, type: :model do
-  let(:event) {
+  let_it_be(:event) {
     event = create(:event)
     create(:canonical_pending_transaction, amount_cents: 1000, event:, fronted: true)
     event
   }
-  let(:ach_transfer) { create(:ach_transfer, event:) }
+  let_it_be(:ach_transfer) { create(:ach_transfer, event:) }
 
   context "when created without a payment recipient" do
     it "creates one" do
@@ -135,10 +135,11 @@ RSpec.describe AchTransfer, type: :model do
   end
 
   describe "#reverse!" do
-    let(:ach_transfer) { create(:ach_transfer, event:, column_id: "acht_original", aasm_state: :deposited) }
+    # Funded first, as when the transfer was sent; both shared and refound.
+    before_all { create(:canonical_pending_transaction, amount_cents: 1000, event:, fronted: true) }
+    let_it_be(:ach_transfer) { create(:ach_transfer, event:, column_id: "acht_original", aasm_state: :deposited) }
 
     before do
-      create(:canonical_pending_transaction, amount_cents: 1000, event:, fronted: true)
       allow(ColumnService).to receive(:post).with("/transfers/ach/acht_original/reverse", anything).and_return({ "id" => "acht_reversal" })
     end
 
@@ -253,7 +254,7 @@ RSpec.describe AchTransfer, type: :model do
     end
   end
   describe "scheduled transfers" do
-    let(:event) { create(:event, :with_positive_balance) }
+    let_it_be(:event) { create(:event, :with_positive_balance) }
     let(:scheduled_transfer) { create(:ach_transfer, event:, scheduled_on: 1.week.from_now.to_date) }
 
     def import_pending_transaction(ach_transfer)
@@ -311,7 +312,7 @@ RSpec.describe AchTransfer, type: :model do
   end
 
   describe "ledger" do
-    let(:event) { create(:event, :with_positive_balance) }
+    let_it_be(:event) { create(:event, :with_positive_balance) }
 
     def create_transfer
       create(:ach_transfer, event:)

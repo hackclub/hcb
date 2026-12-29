@@ -50,6 +50,14 @@ module HasWiseRecipient
       }
 
       fields << {
+        type: :segmented_date,
+        key: "recipient_birthday",
+        placeholder: "MM/DD/YYYY",
+        label: "Recipient's date of birth",
+        pattern: "\\d{2}/\\d{2}/\\d{4}"
+      }
+
+      fields << {
         type: :text_field,
         key: "bank_name",
         placeholder: "Silicon Valley Bank",
@@ -98,7 +106,6 @@ module HasWiseRecipient
         fields << { type: :select, key: "account_type", label: "Account type", options: { "M-PESA": "mpesa", "Bank Account": " bank_account" } }
         fields << ACCOUNT_NUMBER_FIELD
       elsif currency == "KRW"
-        fields << { type: :date_field, key: "recipient_birthday", label: "Recipient's date of birth" }
         fields << ACCOUNT_NUMBER_FIELD
       elsif currency == "LKR"
         fields << { type: :text_field, key: "branch_name", label: "Branch name" }
@@ -126,7 +133,6 @@ module HasWiseRecipient
         fields << { type: :text_field, key: "institution_number", label: "Bank code (BIC/SWIFT)", placeholder: "AAAA-BB-CC-123" }
         fields << ACCOUNT_NUMBER_FIELD
       elsif currency == "ZAR"
-        fields << { type: :date_field, key: "recipient_birthday", label: "Recipient's date of birth" }
         fields << ACCOUNT_NUMBER_FIELD
       end
       return fields
@@ -169,6 +175,13 @@ module HasWiseRecipient
     return nil unless wise_recipient_id.present?
 
     "https://wise.com/recipients/#{CGI.escape(wise_recipient_id)}"
+  end
+
+  def recipient_birthday_is_valid_date
+    date = Date.strptime(recipient_birthday, "%m/%d/%Y") # MM/DD/YYYY
+    errors.add(:recipient_birthday, "can't be in the future") if date > Date.current
+  rescue Date::Error
+    errors.add(:recipient_birthday, "must be a valid date in MM/DD/YYYY format")
   end
 
   # Admins paste the recipient's Wise URL (e.g. https://wise.com/recipients/<uuid>?new=undefined),

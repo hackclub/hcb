@@ -24,9 +24,10 @@
       <%= image_tag rails_blob_url(stripe_card.personalization_design.logo), class: "stripe-card__personalization-image" %>
     </div>
   <% end %>
-  <p class="stripe-card__number fs-mask">
+  <p class="stripe-card__number ph-mask">
     <% if stripe_card.user != current_user %>
-      <% if OrganizerPosition.role_at_least?(current_user, stripe_card.event, :reader) %>
+      <%# The card design preview passes a stand-in, which has no policy. %>
+      <% if stripe_card.is_a?(StripeCard) && allowed_to?(:view_card_number?, stripe_card) %>
         <%= stripe_card.hidden_card_number_with_last_four %>
       <% else %>
         <%= stripe_card.hidden_card_number %>

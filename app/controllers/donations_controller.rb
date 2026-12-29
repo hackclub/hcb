@@ -9,7 +9,7 @@ class DonationsController < ApplicationController
   include Rails::Pagination
   include TurnstileProtection
 
-  skip_after_action :verify_authorized, only: [:finish_donation, :finished, :qr_code, :jwks]
+  skip_verify_authorized only: [:finish_donation, :finished, :qr_code, :jwks]
   skip_before_action :signed_in_user, only: [:start_donation, :make_donation, :finish_donation, :finished, :qr_code, :jwks]
   before_action :set_donation, only: [:show, :update]
   before_action :set_event, only: [:start_donation, :make_donation, :qr_code, :export, :export_donors]
@@ -18,8 +18,17 @@ class DonationsController < ApplicationController
   before_action :hide_seasonal_decorations
   skip_before_action :redirect_to_onboarding
 
+  before_action only: [:start_donation, :make_donation] do
+    @force_posthog = true
+  end
+
+  # Donation completion URLs embed an unauthenticated bearer `url_hash` in the
+  # path; never send those URLs or page snapshots to PostHog.
+  before_action only: [:finish_donation, :finished] do
+    @disable_posthog = true
+  end
+
   before_action do
-    @force_fullstory = true
     if (request&.env&.[]("HTTP_ACCEPT_LANGUAGE") && !request&.env&.[]("HTTP_ACCEPT_LANGUAGE")&.include?("-US")) || !@event&.country_US?
       @international = true
     end
@@ -45,7 +54,7 @@ class DonationsController < ApplicationController
 
   # GET /donations/1
   def show
-    authorize @donation
+    authorize! @donation
     @hcb_code = HcbCode.find_or_create_by(hcb_code: @donation.hcb_code)
     redirect_to hcb_code_path(@hcb_code.hashid)
   end
@@ -94,7 +103,7 @@ class DonationsController < ApplicationController
       end
     end
 
-    authorize @donation
+    authorize! @donation
     @hide_flash = true
 
     render "donations/start_donation"
@@ -109,7 +118,7 @@ class DonationsController < ApplicationController
     end
 
     if d_params[:name] == "Test User" || d_params[:email].to_s.strip.downcase.ends_with?("@yopmail.com")
-      skip_authorization
+      skip_verify_authorized!
       redirect_to root_path and return
     end
 
@@ -121,7 +130,7 @@ class DonationsController < ApplicationController
     @donation = Donation.new(d_params.except(:goods).merge({ tax_deductible: }))
     @donation.event = @event
 
-    authorize @donation
+    authorize! @donation
 
     if @donation.save
       remember_donor_for_redirect(@donation)
@@ -185,10 +194,10 @@ class DonationsController < ApplicationController
   def refund
     @donation = Donation.find(params[:id])
 
-    authorize @donation
+    authorize! @donation
 
     if @donation.canonical_transactions.any?
-      ::DonationService::Refund.new(donation_id: @donation.id, amount: Monetize.parse(params[:amount]).cents).run
+      ::DonationService::Refund.new(donation_id: @donation.id, amount: Monetize.parse(params[:amount]).cents, refunded_by: current_user).run
       redirect_to ledger_item_path(@donation.ledger_item), flash: { success: "The refund process has been queued for this donation." }
     else
       Donation::RefundJob.set(wait: 1.day).perform_later(@donation, Monetize.parse(params[:amount]).cents, current_user)
@@ -197,7 +206,7 @@ class DonationsController < ApplicationController
   end
 
   def export
-    authorize @event.donations.build
+    authorize! @event.donations.build
 
     respond_to do |format|
       format.csv do
@@ -210,7 +219,7 @@ class DonationsController < ApplicationController
   end
 
   def export_donors
-    authorize @event.donations.build
+    authorize! @event.donations.build
 
     respond_to do |format|
       format.csv do
@@ -220,14 +229,14 @@ class DonationsController < ApplicationController
   end
 
   def update
-    authorize @donation
+    authorize! @donation
     @hcb_code = HcbCode.find_or_create_by(hcb_code: @donation.hcb_code)
 
     permitted = [:anonymous, :name]
-    permitted << :email if policy(@donation).update_email?
+    permitted << :email if allowed_to?(:update_email?, @donation)
 
     if @donation.update_donor_details(params.require(:donation).permit(*permitted))
-      if params[:resend_receipt] == "1" && policy(@donation).resend_receipt?
+      if params[:resend_receipt] == "1" && allowed_to?(:resend_receipt?, @donation)
         if @donation.receipt_resendable?
           @donation.send_receipt!
           redirect_to hcb_code_path(@hcb_code.hashid), flash: { success: "Edited the donor's details and resent their receipt to #{@donation.email}." }

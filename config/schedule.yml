@@ -225,7 +225,7 @@ user_update_card_locking_recurring:
   class: "User::UpdateCardLocking::RecurringJob"
 
 column_sweep_job:
-  cron: "0 0 * * *" # run every 1 day
+  cron: "0 17 * * 1-5" # every weekday at 17:00 UTC, ahead of Column's 11:30 AM PT same-day ACH cutoff
   class: "Column::SweepJob"
 
 column_operating_balance_job:
@@ -243,10 +243,6 @@ topup_stripe_job:
 events_sync_to_airtable_job:
   cron: "0 0 * * *" # run every 1 day
   class: "Event::SyncToAirtableJob"
-
-events_apply_fee_waiver_job:
-  cron: "0 0 * * *" # run every 1 day
-  class: "Event::ApplyFeeWaiverJob"
 
 monthly_donation_summary_job:
   cron: "0 0 1 * *" # run first day of each month

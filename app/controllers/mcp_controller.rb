@@ -10,14 +10,11 @@ class McpController < ActionController::API
   include PublicActivity::StoreController
 
   SCOPE = "mcp"
-
-  # Receipts arrive as base64 inside the JSON-RPC body, which is 4/3 the file's
-  # size. Leave room for the largest receipt HCB accepts plus the envelope, so
-  # an oversized file reaches upload_receipt's own size check and its message.
-  MAX_REQUEST_BYTES = (Receipt::MAX_FILE_SIZE * 4 / 3) + 1.megabyte
+  SETUP_GUIDE_URL = "https://help.hcb.hackclub.com/en/articles/19098606-how-do-i-connect-my-ai-assistant-to-hcb"
 
   attr_reader :current_user, :current_token
 
+  before_action :send_visitors_to_setup_guide
   before_action :authenticate!
   before_action :set_paper_trail_whodunnit
 
@@ -32,8 +29,7 @@ class McpController < ActionController::API
       serve_subscriptions_listen: false,
       # That check guards servers bound to localhost from DNS rebinding.
       # This endpoint is public and requires a bearer token, so it doesn't apply.
-      dns_rebinding_protection: false,
-      max_request_bytes: MAX_REQUEST_BYTES
+      dns_rebinding_protection: false
     )
 
     status, headers, body = transport.handle_request(request)
@@ -43,15 +39,34 @@ class McpController < ActionController::API
     self.response_body = body
   end
 
+  # Whether `token` may act through the MCP server. McpReceiptsController
+  # checks the same for the token an upload URL was made for.
+  def self.usable_token?(token)
+    token.present? && token.accessible? && token.mcp? && !token.user.locked?
+  end
+
   private
 
-  def authenticate!
-    token = authenticate_with_http_token { |t, _options| ApiToken.find_by(token: t) }
+  # A person or agent opening /mcp as a web page gets the setup guide. Browsers
+  # list text/html first in Accept; MCP clients never ask for it, so they still
+  # get the 401 that starts sign-in.
+  def send_visitors_to_setup_guide
+    return unless (request.get? || request.head?) && request.authorization.blank?
+    return unless request.headers["Accept"].to_s.downcase.split(",").first.to_s.strip.match?(/\Atext\/html(;|\z)/)
 
-    unless token&.accessible? && token.mcp? && !token.user.locked?
+    # Keeps a cache from handing this redirect to an MCP client.
+    response.headers["Vary"] = "Accept, Authorization"
+    response.headers["Cache-Control"] = "no-store"
+    redirect_to SETUP_GUIDE_URL, allow_other_host: true
+  end
+
+  def authenticate!
+    token = authenticate_with_http_token { |t, _options| ApiToken.by_token(t) }
+
+    unless self.class.usable_token?(token)
       # Points MCP clients at the metadata that tells them how to sign in.
       response.headers["WWW-Authenticate"] = %(Bearer resource_metadata="#{mcp_protected_resource_metadata_url}", scope="#{SCOPE}")
-      return render json: { error: "invalid_token" }, status: :unauthorized
+      return render json: { error: "invalid_token", error_description: "Missing or invalid access token. Setup guide: #{SETUP_GUIDE_URL}" }, status: :unauthorized
     end
 
     @current_token = token

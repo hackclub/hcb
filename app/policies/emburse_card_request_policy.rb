@@ -1,16 +1,8 @@
 # frozen_string_literal: true
 
 class EmburseCardRequestPolicy < ApplicationPolicy
-  def index?
-    user&.auditor?
-  end
-
-  def show?
-    user&.auditor?
-  end
-
-  def export?
-    user&.auditor?
-  end
+  def index? = staff?(:read)
+  def show? = staff?(:read)
+  def export? = staff?(:read)
 
 end

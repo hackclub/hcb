@@ -15,7 +15,7 @@ export default class extends Controller {
   static values = {
     enabled: { type: Boolean, default: false },
     locked: { type: Boolean, default: false },
-    memo: { type: String, default: 'Untitled Expense' },
+    memo: { type: String, default: 'Untitled expense' },
   }
 
   connect() {

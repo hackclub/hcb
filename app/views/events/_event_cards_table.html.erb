@@ -13,18 +13,18 @@
       </tr>
       </thead>
       <tbody>
-      <% linkable = organizer_signed_in? && !@event.demo_mode %>
+      <% linkable = allowed_to?(:open_card_page?, @event) && !@event.demo_mode %>
       <% stripe_cards.each do |c| %>
         <tr class="<%= "clickable" if linkable %>">
           <%# Cardholder %>
-          <td>
+          <td class="ph-mask">
             <%= c.user.name || c.stripe_name || c.user.full_name %>
           </td>
 
           <%# Card number %>
-          <td class="fs-mask">
-            <%= c.hidden_card_number_with_last_four if organizer_signed_in? %>
-            <%= c.hidden_card_number unless organizer_signed_in? %>
+          <td class="ph-mask">
+            <%= c.hidden_card_number_with_last_four if allowed_to?(:view_card_number?, @event) %>
+            <%= c.hidden_card_number unless allowed_to?(:view_card_number?, @event) %>
           </td>
 
           <%# Type %>

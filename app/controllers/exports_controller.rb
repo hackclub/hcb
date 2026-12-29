@@ -4,10 +4,10 @@ class ExportsController < ApplicationController
   include SetEvent
   before_action :set_event, only: [:transactions, :reimbursements]
   skip_before_action :signed_in_user
-  skip_after_action :verify_authorized, only: :collect_email
+  skip_verify_authorized only: :collect_email
 
   def transactions
-    authorize @event, :show?
+    authorize! @event, to: :show?
 
     should_queue = @event.canonical_transactions.size > 300
 
@@ -28,19 +28,19 @@ class ExportsController < ApplicationController
                       event_id: @event.id,
                       start_date: @start,
                       end_date: @end,
-                      public_only: !organizer_signed_in?
+                      public_only: !allowed_to?(:export_transaction_details?, @event)
                     )
                   when "json"
                     Export::Event::Transactions::Json.new(
                       requested_by: current_user,
                       event_id: @event.id,
-                      public_only: !organizer_signed_in?
+                      public_only: !allowed_to?(:export_transaction_details?, @event)
                     )
                   when "ledger"
                     Export::Event::Transactions::Ledger.new(
                       requested_by: current_user,
                       event_id: @event.id,
-                      public_only: !organizer_signed_in?
+                      public_only: !allowed_to?(:export_transaction_details?, @event)
                     )
                   end
 
@@ -107,7 +107,7 @@ class ExportsController < ApplicationController
   end
 
   def reimbursements
-    authorize @event, :reimbursements?
+    authorize! @event, to: :reimbursements?
 
     respond_to do |format|
       format.csv do

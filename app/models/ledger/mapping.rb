@@ -65,7 +65,8 @@ class Ledger
 
       mapped_by = nil if mapped_by == Ledger::Mapper::SYSTEM
       if mapped_by.present? && ledger.nil?
-        Ledger::Mapping.find_by(ledger_item:, on_primary_ledger: true)&.destroy! and return
+        Ledger::Mapping.find_by(ledger_item:, on_primary_ledger: true)&.destroy!
+        return
       end
 
       Ledger::Mapping.find_or_initialize_by(ledger_item:, on_primary_ledger: true).tap do |mapping|

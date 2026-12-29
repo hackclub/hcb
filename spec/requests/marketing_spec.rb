@@ -6,7 +6,7 @@ require "rails_helper"
 #
 # Intent/context that isn't obvious from the code or copy:
 # - It lives outside the authenticated app shell: it skips the global sign-in requirement
-#   and Pundit authorization, and renders with the lightweight "marketing" layout.
+#   and policy checks, and renders with the lightweight "marketing" layout.
 # - Unlike the rest of the app (which sends a noindex X-Robots-Tag), this page is
 #   *deliberately* indexable — it's public marketing meant to be found in search.
 # - "HCB by Hack Club": Hack Club (legally The Hack Foundation) is the 501(c)(3); HCB is the

@@ -12,7 +12,7 @@ class Donation
     before_action :hide_seasonal_decorations, only: [:start]
 
     def start
-      authorize @event, :donation_page?
+      authorize! @event, to: :donation_page?
 
       return unless build_donation_page!(event: @event, params:, request:)
 
@@ -24,7 +24,7 @@ class Donation
       tier = Donation::Tier.find_by_hashid!(params[:id])
       return head status: :not_found unless tier
 
-      authorize tier, :update?
+      authorize! tier, to: :update?
 
       index = params[:index]
 
@@ -52,7 +52,7 @@ class Donation
         published: false
       )
 
-      authorize @tier, :create?
+      authorize! @tier, to: :create?
       @tier.save!
 
       announcement = Announcement::Templates::NewDonationTier.new(
@@ -79,7 +79,7 @@ class Donation
         tier = @event.donation_tiers.find_by(id: id)
         next unless tier
 
-        authorize tier, :update?
+        authorize! tier, to: :update?
         tiers << tier
       end
 
@@ -102,7 +102,7 @@ class Donation
 
     def destroy
       @tier = @event.donation_tiers.find(params[:format])
-      authorize @tier, :destroy?
+      authorize! @tier, to: :destroy?
 
       @tier.destroy
       redirect_to edit_event_path(@event.slug, tab: "donations"),

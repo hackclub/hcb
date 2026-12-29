@@ -7,11 +7,11 @@ RSpec.describe HcbCodeMailbox, type: :mailbox do
 
   include ActionMailbox::TestHelper
 
-  let!(:user) { create(:user, access_level: :admin) }
-  let!(:event) { create(:event) }
-  let!(:organizer_position) { create(:organizer_position, event:, user:) }
-  let!(:canonical_transaction) { create(:canonical_transaction, hcb_code: "HCB-600-iauth_1234567890abcdefghijklmn") }
-  let!(:canonical_event_mapping) { create(:canonical_event_mapping, event:, canonical_transaction:) }
+  let_it_be(:user) { create(:user, access_level: :admin) }
+  let_it_be(:event) { create(:event) }
+  let_it_be(:organizer_position) { create(:organizer_position, event:, user:) }
+  let_it_be(:canonical_transaction) { create(:canonical_transaction, hcb_code: "HCB-600-iauth_1234567890abcdefghijklmn") }
+  let_it_be(:canonical_event_mapping) { create(:canonical_event_mapping, event:, canonical_transaction:) }
   let!(:receipt_filepath) { file_fixture("receipt.png") }
   let!(:hcb) { canonical_transaction.local_hcb_code }
 
@@ -56,6 +56,23 @@ RSpec.describe HcbCodeMailbox, type: :mailbox do
     expect(mail_processed).to have_bounced
   end
 
+  it "doesn't repeat the subject or send replies elsewhere when From and To are forged" do
+    mail = Mail.new do |m|
+      m.from "victim@example.com"
+      m.to "receipts+hcb-#{hcb.hashid}@evil.example"
+      m.subject "Verify your card at https://evil.example"
+    end
+
+    expect { expect(process(mail)).to have_bounced }.to have_enqueued_mail(HcbCodeMailer, :bounce_missing_attachment)
+    perform_enqueued_jobs
+
+    bounce = ActionMailer::Base.deliveries.last
+    expect(bounce.to).to eq(["victim@example.com"])
+    expect(bounce.subject).to eq("Missing attachment(s)")
+    expect(bounce.reply_to).to be_nil
+    expect(bounce.encoded).not_to include("evil.example")
+  end
+
   describe "when the sender may not upload to the transaction" do
     let(:mail) do
       Mail.new do |m|
@@ -65,16 +82,9 @@ RSpec.describe HcbCodeMailbox, type: :mailbox do
       end
     end
 
-    it "bounces the email for a Pundit denial" do
+    it "bounces the email for a denial" do
       user.update!(access_level: :user)
       organizer_position.destroy!
-
-      expect { expect(process(mail)).to have_bounced }.not_to change(Receipt, :count)
-    end
-
-    it "bounces the email for an Action Policy denial" do
-      policy = Class.new(ActionPolicy::Base) { authorize :user }.new(hcb, user:)
-      allow_any_instance_of(described_class).to receive(:authorize).and_raise(ActionPolicy::Unauthorized.new(policy, :upload?))
 
       expect { expect(process(mail)).to have_bounced }.not_to change(Receipt, :count)
     end

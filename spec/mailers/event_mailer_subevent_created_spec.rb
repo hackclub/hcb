@@ -4,12 +4,12 @@ require "rails_helper"
 
 RSpec.describe EventMailer, type: :mailer do
   describe "#subevent_created" do
-    let(:parent_event) { create(:event) }
-    let(:subevent) { create(:event, parent: parent_event, name: "New Budget") }
-    let(:creator) { create(:user, full_name: "Member McMemberface") }
+    let_it_be(:parent_event) { create(:event) }
+    let_it_be(:subevent) { create(:event, parent: parent_event, name: "New Budget") }
+    let_it_be(:creator) { create(:user, full_name: "Member McMemberface") }
 
-    let(:manager) { create(:user) }
-    let(:member) { create(:user) }
+    let_it_be(:manager) { create(:user) }
+    let_it_be(:member) { create(:user) }
 
     before do
       allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL))

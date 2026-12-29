@@ -50,9 +50,9 @@ class Tag < ApplicationRecord
 
   # Memoized: every row of a ledger page renders a delete button for each of the
   # event's tags, and they all share the same Tag records.
-  def removal_confirmation_message
+  def removal_confirmation_message(count: nil)
     @removal_confirmation_message ||= begin
-      count = ledger_items.count
+      count ||= ledger_items.count
       removal = count.positive? ? ", and it will be removed from #{pluralize(count, 'transaction')}" : ""
 
       "Are you sure you'd like to delete this tag? This can't be undone#{removal}."

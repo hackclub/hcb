@@ -31,7 +31,7 @@ class Metric
       def calculate
         query = <<~SQL
           SELECT CONCAT(ach_transfers.creator_id, checks.creator_id, increase_checks.user_id, disbursements.requested_by_id, stripe_cardholders.user_id, paypal_transfers.user_id) as user_1, comments.user_id as user_2, COUNT(*) FROM "comments"
-          JOIN "hcb_codes" on commentable_type = 'HcbCode' and hcb_codes.id = commentable_id
+          JOIN "hcb_codes" on (commentable_type = 'HcbCode' and hcb_codes.id = commentable_id) or (commentable_type = 'Ledger::Item' and hcb_codes.ledger_item_id = commentable_id)
           LEFT JOIN "ach_transfers" on hcb_codes.hcb_code = CONCAT('HCB-300-', ach_transfers.id)
           LEFT JOIN "checks" on hcb_codes.hcb_code = CONCAT('HCB-400-', checks.id)
           LEFT JOIN "increase_checks" on hcb_codes.hcb_code = CONCAT('HCB-401-', increase_checks.id)
@@ -42,6 +42,8 @@ class Metric
           LEFT JOIN "paypal_transfers" on hcb_codes.hcb_code = CONCAT('HCB-350-', paypal_transfers.id)
           WHERE
               comments.created_at >= '#{Metric.year}-01-01'
+              AND comments.admin_only = false -- The user may not be allowed to see these
+              AND comments.deleted_at IS NULL
               AND CONCAT(ach_transfers.creator_id, checks.creator_id, increase_checks.user_id, disbursements.requested_by_id, stripe_cardholders.user_id, paypal_transfers.user_id) != '' AND CONCAT(ach_transfers.creator_id, checks.creator_id, increase_checks.user_id, disbursements.requested_by_id, stripe_cardholders.user_id, paypal_transfers.user_id) != CAST(comments.user_id as text)
               AND (CONCAT(ach_transfers.creator_id, checks.creator_id, increase_checks.user_id, disbursements.requested_by_id, stripe_cardholders.user_id, paypal_transfers.user_id) = '#{user.id}' OR comments.user_id = #{user.id})
               AND comments.user_id != 2891 -- This is the HCB user for automated comments

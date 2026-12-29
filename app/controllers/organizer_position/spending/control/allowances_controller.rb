@@ -17,7 +17,7 @@ class OrganizerPosition
 
           @allowance = @active_control.allowances.build(attributes)
 
-          authorize @allowance
+          authorize! @allowance
 
           if @allowance.save
             flash[:success] = "Spending allowance created."

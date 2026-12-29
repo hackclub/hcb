@@ -62,6 +62,12 @@ class Event
       false
     end
 
+    # Organizations on plans that hide income and expenses omit Total revenue,
+    # Total expenses, and Money Flow unless the viewer has the Flipper flag enabled.
+    def hides_income_and_expenses?
+      false
+    end
+
     def was_backfilled?
       created_at < Date.new(2024, 8, 24)
     end

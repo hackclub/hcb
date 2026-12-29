@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe GSuiteAccount, type: :model do
-  let(:g_suite) { create(:g_suite, domain: "example.com") }
-  let(:g_suite_account) { create(:g_suite_account, g_suite:) }
+  let_it_be(:g_suite) { create(:g_suite, domain: "example.com") }
+  let_it_be(:g_suite_account) { create(:g_suite_account, g_suite:) }
 
   describe "#accepted?" do
     it "is true once the account has been accepted" do
@@ -13,6 +13,67 @@ RSpec.describe GSuiteAccount, type: :model do
 
     it "is false while the account is still under review" do
       expect(build(:g_suite_account, g_suite:, accepted_at: nil)).not_to be_accepted
+    end
+  end
+
+  describe "emailing the password when it changes" do
+    include ActiveJob::TestHelper
+
+    before do
+      g_suite_account
+      clear_enqueued_jobs # creating the organization sends invites
+    end
+
+    it "sends the activation email when the first password is set" do
+      perform_enqueued_jobs { g_suite_account.update!(initial_password: "first-pass") }
+
+      mail = ActionMailer::Base.deliveries.last
+      expect(mail.to).to eq([g_suite_account.backup_email])
+      expect(mail.subject).to eq("Your Google Workspace account via HCB is ready!")
+      expect(mail.body.encoded).to include(g_suite_account.address, "first-pass")
+    end
+
+    it "sends the reset email when the password is replaced" do
+      g_suite_account.update!(initial_password: "first-pass")
+      clear_enqueued_jobs
+
+      perform_enqueued_jobs { g_suite_account.update!(initial_password: "second-pass") }
+
+      mail = ActionMailer::Base.deliveries.last
+      expect(mail.to).to eq([g_suite_account.backup_email])
+      expect(mail.subject).to eq("Your HCB Google Workspace password was reset")
+      expect(mail.body.encoded).to include(g_suite_account.address, "second-pass")
+    end
+
+    it "doesn't put either password in the enqueued jobs' arguments" do
+      g_suite_account.update!(initial_password: "first-pass")
+      g_suite_account.update!(initial_password: "second-pass")
+
+      arguments = enqueued_jobs.map { |job| job["arguments"].to_s }
+      expect(arguments).to match([include("notify_user_of_activation"), include("notify_user_of_reset")])
+      expect(arguments.join).not_to include("first-pass")
+      expect(arguments.join).not_to include("second-pass")
+    end
+
+    it "waits for the transaction to commit, so the job can't read the old password" do
+      GSuiteAccount.transaction do
+        g_suite_account.update!(initial_password: "first-pass")
+        expect(enqueued_jobs).to be_empty
+      end
+
+      expect(enqueued_jobs.size).to eq(1)
+    end
+
+    it "sends the current password when it's reset again before the first email goes out" do
+      g_suite_account.update!(initial_password: "first-pass")
+      clear_enqueued_jobs
+      g_suite_account.update!(initial_password: "second-pass")
+      g_suite_account.update!(initial_password: "third-pass")
+
+      perform_enqueued_jobs
+
+      bodies = ActionMailer::Base.deliveries.last(2).map { |mail| mail.body.encoded }
+      expect(bodies).to all(include("third-pass"))
     end
   end
 
