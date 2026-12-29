@@ -518,6 +518,16 @@ RSpec.describe Maintenance::ImportPaymentRecipientPayeesTask, type: :model do
     expect(legal_entity.payout_methods.sole.details.account_number).to eq("222222222")
   end
 
+  it "leaves behind a wire with a legal type Column doesn't support" do
+    stub_column_institution(country_code: "GB")
+    wire = paid_wire
+    wire.update_columns(recipient_information: { "legal_type" => "alien" })
+
+    run_task
+
+    expect(event.payees.sole.legal_entity).to be_nil
+  end
+
   it "leaves behind a wire whose recipient_information isn't a hash" do
     stub_column_institution(country_code: "GB")
     wire = paid_wire
