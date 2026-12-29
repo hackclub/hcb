@@ -74,6 +74,12 @@ RSpec.describe "Group and widget labels", type: :request do
     expect(labelled_by(page.at_css("turbo-frame#mailbox_address input[readonly]"))).to eq("Send in via email")
   end
 
+  it "names the receipt email address on its own page" do
+    get mailbox_address_path(user.mailbox_addresses.create!)
+
+    expect(labelled_by(page.at_css("turbo-frame#mailbox_address input[readonly]"))).to eq("Receipt email address")
+  end
+
   context "as an admin" do
     before do
       user.update!(access_level: :admin)
