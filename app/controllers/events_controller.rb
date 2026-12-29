@@ -946,6 +946,8 @@ class EventsController < ApplicationController
 
   def new_transfer
     authorize! @event
+
+    redirect_to event_payments_path(@event) unless allowed_to?(:new_manual_transfer?, @event)
   end
 
   def promotions

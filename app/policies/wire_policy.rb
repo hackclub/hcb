@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class WirePolicy < ApplicationPolicy
-  def new? = staff?(:read) || reader?
+  def new? = staff?(:read) || (record.event.present? && allowed_to?(:new_manual_transfer?, record.event))
   def show? = staff?(:read)
   # The Process button and the banner it sits in, and the UETR's link to the
   # SWIFT tracking lookup.
@@ -19,7 +19,7 @@ class WirePolicy < ApplicationPolicy
     staff?(:read) || record.reimbursement_payout_holding&.report&.user == user
   end
 
-  def create? = can_transfer?
+  def create? = record.event.present? && allowed_to?(:create_manual_transfer?, record.event)
   def send_wire? = staff?(:write)
   # Rejecting puts the money back in the org's balance. Once a wire is approved
   # the money has left, so only admins can (the process page's "Reject as failed").
