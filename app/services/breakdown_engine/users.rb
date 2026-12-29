@@ -8,12 +8,13 @@ module BreakdownEngine
       @end_date = end_date
     end
 
-    # Card spending by each of the organization's team members: a card
-    # charge's author is the user who holds the card.
+    # Card spending by each of the organization's team members from its own
+    # ledger, leaving out what they spent on card grants: a card charge's author
+    # is the user who holds the card.
     def run
       positions = @event.organizer_positions.includes(:user).index_by(&:user_id)
 
-      amounts = BreakdownEngine.card_charge_items(@event, start_date: @start_date, end_date: @end_date)
+      amounts = BreakdownEngine.card_charge_items(@event, start_date: @start_date, end_date: @end_date, include_card_grants: false)
                                .where(author_id: positions.keys)
                                .group(:author_id)
                                .sum("ledger_items.amount_cents")

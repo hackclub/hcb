@@ -11,11 +11,12 @@ module BreakdownEngine
       @end_date = end_date
     end
 
-    # The merchants with the most net card spending. Each row also carries one
-    # of the merchant's charges, whose Stripe merchant name stands in for
-    # merchants YellowPages doesn't know.
+    # The merchants with the most net card spending from the organization's own
+    # ledger, leaving out what its card grants were spent on. Each row also
+    # carries one of the merchant's charges, whose Stripe merchant name stands in
+    # for merchants YellowPages doesn't know.
     def run
-      rows = BreakdownEngine.card_charge_items(@event, start_date: @start_date, end_date: @end_date)
+      rows = BreakdownEngine.card_charge_items(@event, start_date: @start_date, end_date: @end_date, include_card_grants: false)
                             .where.not(card_charges: { merchant_network_id: nil })
                             .group(Arel.sql(NETWORK_ID))
                             .having("#{TOTAL} < 0")
