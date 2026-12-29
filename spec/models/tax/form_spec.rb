@@ -140,6 +140,19 @@ RSpec.describe Tax::Form, type: :model do
       expect(form.reload.tin_hash).to be_nil
     end
 
+    it "completes the form with a nil fingerprint when TaxBandits returns a masked TIN" do
+      allow(TaxbanditsService).to receive(:get_submission).and_return(w9_submission(tin: "XXX-XX-3233"))
+      expect(Rails.error).to receive(:report).with(an_instance_of(Tax::IdentificationNumber::Hasher::MaskedTinError))
+
+      form.mark_completed!
+
+      expect(form.reload).to be_completed
+      expect(form.tin_hash).to be_nil
+      expect(form.entity_type).to eq("person")
+      expect(form.address_city).to eq("New York")
+      expect(legal_entity.reload.tin_hash).to be_nil
+    end
+
     it "does not put a TIN in the error it raises when the import fails" do
       allow(TaxbanditsService).to receive(:get_submission).and_raise("upstream said 123456789")
 
