@@ -1030,12 +1030,20 @@ class Event < ApplicationRecord
     return 500_00
   end
 
-  # Whether the org gets Payments and Contractors in place of Transfers. An org
-  # that has sent a payment or hired a contractor keeps them after it leaves
-  # the rollout, so its pending payments and contractors aren't stranded.
-  def payments_and_contractors_enabled?
+  # Whether the org gets Payments in place of Transfers. The flag's name predates
+  # Contractors having its own. An org that has sent a payment or hired a
+  # contractor keeps Payments after it leaves the rollout, so its pending
+  # payments and contractors aren't stranded.
+  def payments_enabled?
     Flipper.enabled?(:payments_contractors_refresh_2026_06_26, self) ||
       payments.exists? || payroll_positions.exists?
+  end
+
+  # Whether the org gets Contractors, which also needs Payments. An org that has
+  # hired a contractor keeps it after leaving the rollout.
+  def contractors_enabled?
+    payments_enabled? &&
+      (Flipper.enabled?(:contractors_2026_12_29, self) || payroll_positions.exists?)
   end
 
   def omit_stats?
