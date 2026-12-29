@@ -173,4 +173,24 @@ RSpec.describe GSuiteAccountService::Create, type: :model do
       end
     end
   end
+
+  describe "activity feed" do
+    around { |example| PublicActivity.with_tracking { example.run } }
+
+    it "logs the new address on the domain, owned by the creator" do
+      service.run
+
+      expect(PublicActivity::Activity.where(key: "g_suite.account_created").sole).to have_attributes(
+        trackable: g_suite, owner: current_user, event_id: g_suite.event_id,
+        parameters: { domain: "event.example.com", address: "address@event.example.com" }
+      )
+    end
+
+    it "logs nothing when Google refuses the account" do
+      allow_any_instance_of(::Partners::Google::GSuite::CreateUser).to receive(:run).and_raise(Google::Apis::ClientError.new("Entity already exists."))
+
+      expect { service.run }.to raise_error(Google::Apis::ClientError)
+      expect(PublicActivity::Activity.where(trackable: g_suite)).to be_empty
+    end
+  end
 end

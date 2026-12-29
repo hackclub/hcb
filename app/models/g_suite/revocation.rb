@@ -52,6 +52,8 @@ class GSuite
       end
     end
 
+    after_create_commit :log_scheduled_revocation
+
     after_create_commit do
       return unless pending?
 
@@ -66,6 +68,12 @@ class GSuite
       unless destroyed_by_association.present?
         GSuite::RevocationMailer.with(g_suite_id: g_suite.id).revocation_canceled.deliver_later
       end
+    end
+
+    private
+
+    def log_scheduled_revocation
+      g_suite.record_activity("revocation_scheduled", owner: nil, reason:)
     end
 
   end

@@ -30,6 +30,8 @@ module GSuiteAccountService
       # 4. Send notification (after the commit, since the mailer loads the account)
       GSuiteAccountMailer.with(g_suite_account:).notify_user_of_activation.deliver_later
 
+      @g_suite.record_activity("account_created", owner: @current_user, address: g_suite_account.address)
+
       # 5. return g_suite_account
       g_suite_account
     end

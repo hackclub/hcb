@@ -93,4 +93,12 @@ RSpec.describe GSuite::BulkCreateAccountsJob do
 
     expect { perform([row("jane", 2), row("john", 3)]) }.to change(g_suite.accounts, :count).by(1)
   end
+
+  it "logs each created account in the activity feed, owned by the uploader" do
+    PublicActivity.with_tracking { perform([row("jane", 2), row("john", 3)], skipped_addresses: ["jim@event.example.com"]) }
+
+    activities = PublicActivity::Activity.where(trackable: g_suite, key: "g_suite.account_created")
+    expect(activities.map(&:owner).uniq).to eq([current_user])
+    expect(activities.map { |a| a.parameters[:address] }).to contain_exactly("jane@event.example.com", "john@event.example.com")
+  end
 end

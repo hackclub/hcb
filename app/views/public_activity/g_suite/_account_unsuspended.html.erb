@@ -1,0 +1,7 @@
+<%# locals: (activity:, p:, current_user: nil, **) %>
+
+<% current_user ||= p[:current_user] %>
+
+<%= render layout: "public_activity/g_suite/wrapper", locals: { activity:, current_user: } do %>
+  unsuspended the Google Workspace account <%= activity.parameters[:address] %>
+<% end %>

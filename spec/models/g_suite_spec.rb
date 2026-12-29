@@ -101,4 +101,53 @@ RSpec.describe GSuite, type: :model do
       end
     end
   end
+
+  describe "activity feed" do
+    around { |example| PublicActivity.with_tracking { example.run } }
+
+    let(:g_suite) { create(:g_suite, domain: "example.org", aasm_state: "verifying") }
+
+    def activities(key) = PublicActivity::Activity.where(trackable: g_suite, key: "g_suite.#{key}")
+
+    it "logs one ownerless row for the organization when the domain is verified" do
+      g_suite.mark_verified!
+
+      expect(activities(:verified).sole).to have_attributes(owner: nil, event_id: g_suite.event_id, parameters: { domain: "example.org" })
+    end
+
+    it "logs a verification error that never passed" do
+      g_suite.mark_verification_error!
+
+      expect(activities(:verification_error).sole).to have_attributes(owner: nil, event_id: g_suite.event_id, parameters: { domain: "example.org", previously_verified: false })
+    end
+
+    it "logs a verified domain that stopped passing" do
+      g_suite.mark_verified!
+      g_suite.mark_verification_error!
+
+      expect(activities(:verification_error).sole.parameters).to include(previously_verified: true)
+    end
+
+    it "logs nothing when a scan finds the domain already in error" do
+      g_suite.mark_verification_error!
+
+      expect { g_suite.mark_verification_error! }.to raise_error(AASM::InvalidTransition)
+      expect(activities(:verification_error).count).to eq(1)
+    end
+
+    it "doesn't log the other steps" do
+      g_suite = create(:g_suite)
+      g_suite.mark_configuring!
+      g_suite.mark_verifying!
+
+      expect(PublicActivity::Activity.where(trackable: g_suite)).to be_empty
+    end
+
+    it "still verifies when logging fails" do
+      allow(g_suite).to receive(:create_activity).and_raise("boom")
+
+      expect { g_suite.mark_verified! }.not_to raise_error
+      expect(g_suite.reload).to be_verified
+    end
+  end
 end

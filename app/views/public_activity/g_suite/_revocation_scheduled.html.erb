@@ -1,0 +1,9 @@
+<%# locals: (activity:, p:, current_user: nil, **) %>
+
+<% current_user ||= p[:current_user] %>
+
+<% because = { "accounts_inactive" => "its accounts are inactive", "invalid_dns" => "its DNS records are invalid" }[activity.parameters[:reason].to_s] %>
+
+<%= render layout: "public_activity/g_suite/wrapper", locals: { activity:, current_user:, icon: "important", color: "error", hide_owner: true } do %>
+  Google Workspace for <%= activity.parameters[:domain] %> will be revoked<%= " because #{because}" if because %>
+<% end %>
