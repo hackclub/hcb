@@ -4,9 +4,9 @@ module BreakdownEngine
   # All of the organization's spending by transaction category, from the same
   # totals as the money flow chart's spending side.
   #
-  # Unlike the merchants and users breakdowns, this leaves out card grants' own
-  # ledgers: funding a grant is already spending in the Grants category, so
-  # counting what the grant was then spent on would count that money twice.
+  # Card grants' own ledgers are left out: funding a grant is already spending in
+  # the Grants category, so counting what the grant was then spent on would count
+  # that money twice.
   class Categories
     MIN_SHARE = 0.05
 

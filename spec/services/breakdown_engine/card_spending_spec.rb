@@ -26,6 +26,11 @@ RSpec.describe "BreakdownEngine card spending" do
     item
   end
 
+  def card_grant_ledger
+    allow_any_instance_of(CardGrant).to receive(:transfer_money)
+    create(:card_grant, event:, stripe_card: nil).ledger
+  end
+
   describe BreakdownEngine::Merchants do
     it "totals spending by merchant, net of refunds, largest first" do
       card_charge(amount_cents: -30_00, network_id: "1")
@@ -53,10 +58,9 @@ RSpec.describe "BreakdownEngine card spending" do
       expect(described_class.new(event).run.first[:name]).to eq("Bakery Co")
     end
 
-    it "includes card grant spending and skips other organizations, declined charges and other timeframes" do
-      allow_any_instance_of(CardGrant).to receive(:transfer_money)
-      card_grant = create(:card_grant, event:, stripe_card: nil)
-      card_charge(amount_cents: -20_00, ledger: card_grant.ledger)
+    it "skips card grants, other organizations, declined charges and other timeframes" do
+      card_charge(amount_cents: -20_00)
+      card_charge(amount_cents: -5_00, ledger: card_grant_ledger)
       card_charge(amount_cents: -5_00, ledger: create(:event).ledger)
       card_charge(amount_cents: -5_00, status: "declined")
       card_charge(amount_cents: -5_00, date: 2.years.ago.to_date)
@@ -79,6 +83,14 @@ RSpec.describe "BreakdownEngine card spending" do
 
       result = described_class.new(event).run
       expect(result.map { |user| [user[:name], user[:value]] }).to eq([[bob.initial_name, 40.0], [alice.initial_name, 10.0]])
+    end
+
+    it "skips what a team member spent on a card grant" do
+      alice = create(:organizer_position, event:).user
+      card_charge(amount_cents: -10_00, author: alice)
+      card_charge(amount_cents: -40_00, author: alice, ledger: card_grant_ledger)
+
+      expect(described_class.new(event).run.map { |user| user[:value] }).to eq([10.0])
     end
   end
 end

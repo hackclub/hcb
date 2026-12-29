@@ -1130,7 +1130,7 @@ class Event < ApplicationRecord
   # YellowPages, falling back to what Stripe called the merchant on one of its
   # charges. limit applies in SQL, so only the merchants returned get named.
   def merchants(limit: nil)
-    rows = BreakdownEngine.card_charge_items(self, statuses: nil)
+    rows = BreakdownEngine.card_charge_items(self, statuses: nil, include_card_grants: true)
                           .group("card_charges.merchant_network_id")
                           .order(Arel.sql("COUNT(*) DESC"), "card_charges.merchant_network_id")
                           .limit(limit)
@@ -1151,7 +1151,7 @@ class Event < ApplicationRecord
     name = YellowPages::Merchant.lookup(network_id:).name
     return name if name.present?
 
-    charge_id = BreakdownEngine.card_charge_items(self, statuses: nil).where(card_charges: { merchant_network_id: network_id }).pick("card_charges.id")
+    charge_id = BreakdownEngine.card_charge_items(self, statuses: nil, include_card_grants: true).where(card_charges: { merchant_network_id: network_id }).pick("card_charges.id")
     CardCharge.find(charge_id).stripe_merchant_name if charge_id
   end
 

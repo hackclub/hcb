@@ -88,6 +88,7 @@ RSpec.describe Event, type: :model do
       card_charge(network_id: "3", ledger: create(:event).ledger)
 
       expect(event.merchants.map { |merchant| merchant[:id] }).to contain_exactly("1", "2")
+      expect(event.merchant_name("2")).to eq("Grant Shop")
     end
 
     it "names one merchant without loading the rest" do
