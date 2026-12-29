@@ -2,8 +2,8 @@
 
 require "rails_helper"
 
-# Merchants, Categories and Users all break down the organization's card
-# spending from its ledger.
+# Merchants and Users both break down the organization's card spending from its
+# ledger.
 RSpec.describe "BreakdownEngine card spending" do
   let_it_be(:event) { create(:event) }
 
@@ -11,13 +11,13 @@ RSpec.describe "BreakdownEngine card spending" do
     allow(YellowPages::Merchant).to receive(:lookup).and_return(double(name: nil))
   end
 
-  def card_charge(amount_cents:, network_id: "1234", category: "bakeries", author: nil, ledger: event.ledger,
+  def card_charge(amount_cents:, network_id: "1234", author: nil, ledger: event.ledger,
                   date: Date.current, status: "settled", name: "Corner Bakery")
     raw = create(:raw_pending_stripe_transaction)
-    raw.update_columns(stripe_transaction: raw.stripe_transaction.merge("merchant_data" => { "name" => name, "network_id" => network_id, "category" => category }))
+    raw.update_columns(stripe_transaction: raw.stripe_transaction.merge("merchant_data" => { "name" => name, "network_id" => network_id }))
     # Creating the raw transaction links it to a new card charge
     charge = raw.card_charge
-    charge.update_columns(merchant_network_id: network_id, merchant_category: category)
+    charge.update_columns(merchant_network_id: network_id)
 
     item = create(:ledger_item)
     Ledger::Mapping.create!(ledger:, ledger_item: item, on_primary_ledger: true)
@@ -62,22 +62,6 @@ RSpec.describe "BreakdownEngine card spending" do
       card_charge(amount_cents: -5_00, date: 2.years.ago.to_date)
 
       expect(described_class.new(event, start_date: 1.year.ago).run).to eq([{ name: "Corner Bakery", truncated: "Corner Bakery", value: 20.0 }])
-    end
-  end
-
-  describe BreakdownEngine::Categories do
-    it "groups spending by category, folding small ones and uncategorized charges into Other" do
-      card_charge(amount_cents: -60_00, category: "bakeries")
-      card_charge(amount_cents: -30_00, category: "fast_food_restaurants")
-      card_charge(amount_cents: -38_00, category: "book_stores")
-      card_charge(amount_cents: -2_00, category: "hardware_stores")
-      card_charge(amount_cents: -5_00, category: nil)
-
-      expect(described_class.new(event).run).to contain_exactly(
-        { name: "Food", truncated: "Food", value: 90.0 },
-        { name: "Shopping", truncated: "Shopping", value: 40.0 },
-        { name: "Other", truncated: "Other", value: 5.0 }
-      )
     end
   end
 

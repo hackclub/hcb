@@ -2314,6 +2314,60 @@ RSpec.describe EventsController do
     end
   end
 
+  describe "#categories_chart" do
+    render_views
+
+    def add_spending(event)
+      item = create(:ledger_item)
+      Ledger::Mapping.create!(ledger: event.ledger, ledger_item: item, on_primary_ledger: true)
+      create(:canonical_transaction, ledger_item: item, category_slug: "rent")
+      item.update_columns(amount_cents: -15_30, linked_object_type: "AchTransfer", datetime: Time.current, ct_count: 1)
+    end
+
+    def slices
+      chart = Nokogiri::HTML5.fragment(response.body).at_css("[data-react-class='home/Categories']")
+      JSON.parse(chart["data-react-props"])["data"].map { |slice| slice.values_at("name", "value") }
+    end
+
+    it "renders a public organization's spending by transaction category when signed out" do
+      event = create(:event, is_public: true)
+      add_spending(event)
+
+      get(:categories_chart, params: { event_id: event.slug })
+
+      expect(response).to have_http_status(:ok)
+      expect(slices).to eq([["Rent", 15.3]])
+    end
+
+    [Event::Plan::HackClubHQ, Event::Plan::HackClubAffiliate].each do |plan|
+      it "hides #{plan.name.demodulize} orgs' spending unless the flipper is enabled" do
+        event = create(:event, is_public: true, plan_type: plan)
+        add_spending(event)
+        user = create(:user)
+        create(:organizer_position, user:, event:, role: :manager)
+        create_session(user, verified: true)
+
+        get(:categories_chart, params: { event_id: event.slug })
+        expect(response.body).to eq('<turbo-frame id="categories"></turbo-frame>')
+
+        Flipper.enable_actor(:view_hq_income_and_expenses, user)
+        get(:categories_chart, params: { event_id: event.slug })
+        expect(slices).to eq([["Rent", 15.3]])
+      end
+    end
+
+    it "leaves the chart off the homepage of orgs that hide their expenses" do
+      event = create(:event, is_public: true, plan_type: Event::Plan::HackClubAffiliate)
+      request.headers["Turbo-Frame"] = "insights"
+
+      get(:show, params: { id: event.slug })
+
+      frames = Nokogiri::HTML5.fragment(response.body).css("turbo-frame").map { |frame| frame["id"] }
+      expect(frames).to include("merchants")
+      expect(frames).not_to include("categories", "money_flow")
+    end
+  end
+
   describe "#money_flow_chart" do
     render_views
 

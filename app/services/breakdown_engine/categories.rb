@@ -1,56 +1,36 @@
 # frozen_string_literal: true
 
 module BreakdownEngine
+  # All of the organization's spending by transaction category, from the same
+  # totals as the money flow chart's spending side.
+  #
+  # Unlike the merchants and users breakdowns, this leaves out card grants' own
+  # ledgers: funding a grant is already spending in the Grants category, so
+  # counting what the grant was then spent on would count that money twice.
   class Categories
-    def initialize(event, start_date: nil, end_date: Time.now)
+    MIN_SHARE = 0.05
+
+    def initialize(event, start_date: nil, end_date: Time.current)
       @event = event
       @start_date = start_date
       @end_date = end_date
     end
 
     def run
-      amounts = BreakdownEngine.card_charge_items(@event, start_date: @start_date, end_date: @end_date)
-                               .group("LOWER(TRIM(SPLIT_PART(card_charges.merchant_category, '*', 1)))")
-                               .sum("ledger_items.amount_cents")
+      cents_by_category = MoneyFlow.new(@event, start_date: @start_date, end_date: @end_date).expenses_by_category
+      total_cents = cents_by_category.values.sum
 
-      # Charges Stripe gave no category count towards "Other"
-      other = { name: "Other", truncated: "Other", value: 0 }
+      large, small = cents_by_category.sort_by { |_, cents| -cents }.partition { |_, cents| cents >= total_cents * MIN_SHARE }
 
-      categories = amounts.each_with_object({}) do |(stripe_category, amount_cents), object|
-        value = -amount_cents.to_f / 100
+      slices = large.map { |label, cents| slice(label, cents) }
+      slices << slice("Other", small.sum { |_, cents| cents }) if small.any?
+      slices
+    end
 
-        if stripe_category.blank?
-          other[:value] += value
-          next
-        end
+    private
 
-        categorized = BreakdownEngine::Categorizer.new(stripe_category).run
-
-        if object[categorized]
-          object[categorized][:value] += value
-        else
-          object[categorized] = {
-            truncated: categorized.truncate(25).strip.titleize,
-            name: categorized.titleize,
-            value:
-          }
-        end
-      end.values
-
-      categories.select! { |category| category[:value] > 0 }
-
-      total_sum = categories.sum { |category| category[:value] } + [other[:value], 0].max
-
-      filtered_categories = categories.each_with_object([]) do |category, arr|
-        if category[:value] / total_sum < 0.05
-          other[:value] += category[:value]
-        else
-          arr << category
-        end
-      end
-
-      filtered_categories << other if other[:value] > 0
-      filtered_categories
+    def slice(label, cents)
+      { name: label, truncated: label, value: cents / 100.0 }
     end
 
   end
