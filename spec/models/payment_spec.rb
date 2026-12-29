@@ -421,6 +421,20 @@ RSpec.describe Payment, type: :model do
       expect(Payment.awaiting_retry).to contain_exactly(payment)
     end
 
+    it "treats the last attempt created as the latest when timestamps are identical" do
+      created_at = 1.hour.ago
+
+      failed_last = payment_in("sent")
+      attempt_for(failed_last, "rejected", created_at:)
+      attempt_for(failed_last, "failed", created_at:)
+
+      failed_first = payment_in("sent")
+      attempt_for(failed_first, "failed", created_at:)
+      attempt_for(failed_first, "sent", created_at:)
+
+      expect(Payment.awaiting_retry).to contain_exactly(failed_last)
+    end
+
     it "excludes payments whose latest attempt was rejected" do
       payment = payment_in("pending_legal_entity")
       attempt_for(payment, "failed", created_at: 2.hours.ago)

@@ -68,7 +68,7 @@ class Payment < ApplicationRecord
   scope :awaiting_retry, -> {
     latest_attempt_state = Payment::Attempt
                            .where(Payment::Attempt.arel_table[:payment_id].eq(arel_table[:id]))
-                           .order(created_at: :desc)
+                           .order(created_at: :desc, id: :desc)
                            .limit(1)
                            .select(:aasm_state)
 
