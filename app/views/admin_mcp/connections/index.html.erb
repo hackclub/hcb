@@ -1,0 +1,51 @@
+<% title "My assistants" %>
+<%= render "admin_mcp/subnav" %>
+<div class="assistant-ui assistant-stack">
+  <p>Choose what each assistant can do with your HCB account. Only you can change these settings.</p>
+  <% @connections.each do |connection| %>
+    <section class="card assistant-connection">
+      <header>
+        <div class="assistant-line">
+          <%= admin_mcp_client_icon(connection, size: 38) %>
+          <div>
+            <h3><%= admin_mcp_agent_attribution(connection) %></h3>
+            <span class="muted">
+              <% if connection.disconnected? %>
+                Disconnected <%= time_ago_in_words(connection.disconnected_at) %> ago
+              <% elsif connection.api_token&.last_used_at %>
+                Last used <%= time_ago_in_words(connection.api_token.last_used_at) %> ago
+              <% else %>
+                Connected <%= time_ago_in_words(connection.created_at) %> ago
+              <% end %>
+            </span>
+          </div>
+        </div>
+        <% if connection.active? %>
+          <%= admin_status_badge("Connected", "success") %>
+        <% else %>
+          <%= admin_status_badge(connection.disconnected? ? "Disconnected" : "Inactive", "muted") %>
+        <% end %>
+      </header>
+      <% unless connection.disconnected? %>
+        <p>
+          <%= connection.pretend_is_not_admin? ? "No admin access" : "Uses your permissions" %>
+          · <%= connection.record_scoped? ? "Limited records" : "All records you can access" %>
+          · <%= pluralize(@actions_by_category.values.flatten.count { |action| connection.effective_policy_for(action.name) == "allow" }, "automatic action") %>
+        </p>
+        <footer>
+          <details>
+            <summary><span>Manage access</span><%= admin_mcp_caret %></summary>
+            <%= render "admin_mcp/connections/settings", connection: %>
+          </details>
+          <%= button_to "Disconnect", disconnect_admin_mcp_connection_path(connection), method: :post,
+                class: "btn btn-small btn--destroy", data: { turbo_confirm: "Disconnect #{connection.name}? This stops access and cancels pending requests." } %>
+        </footer>
+      <% end %>
+    </section>
+  <% end %>
+  <%= tag.details class: "card", open: @connections.empty? do %>
+    <summary><span>Connect an assistant</span><%= admin_mcp_caret %></summary>
+    <p>In your AI app, add a custom connector or MCP server. Paste this address, then sign in to HCB and review the access request.</p>
+    <%= text_field_tag :connector, admin_mcp_url, readonly: true, aria: { label: "HCB connector address" } %>
+  <% end %>
+</div>

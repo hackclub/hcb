@@ -1,0 +1,36 @@
+<% title "AI assistants" %>
+<%= render "admin_mcp/subnav" %>
+<div class="assistant-ui assistant-columns">
+  <div class="assistant-stack">
+    <section>
+      <header>
+        <h3>Waiting for review</h3>
+        <%= link_to "View queue", admin_mcp_requests_path(filter: "pending") if @pending_requests.size > 5 %>
+      </header>
+      <%= render "admin_mcp/requests/list", requests: @pending_requests.first(5), empty: "You’re all caught up. New requests will appear here." %>
+    </section>
+    <section>
+      <header>
+        <h3>Recent decisions</h3>
+        <%= link_to "All requests", admin_mcp_requests_path %>
+      </header>
+      <%= render "admin_mcp/requests/list", requests: @recent_requests, empty: "Decisions and automatic changes will appear here." %>
+    </section>
+  </div>
+  <aside class="card">
+    <header><h3>My assistants</h3></header>
+    <% @connections.first(5).each do |connection| %>
+      <div class="assistant-line">
+        <%= admin_mcp_client_icon(connection, size: 32) %>
+        <div>
+          <strong><%= admin_mcp_agent_attribution(connection) %></strong>
+          <div class="muted"><%= connection.pretend_is_not_admin? ? "No admin access" : "Uses your permissions" %><%= " · Limited records" if connection.record_scoped? %></div>
+        </div>
+      </div>
+    <% end %>
+    <% if @connections.empty? %>
+      <p class="muted">Connect an assistant to let it work in HCB with your permission.</p>
+    <% end %>
+    <%= link_to @connections.empty? ? "How to connect" : "Manage access", admin_mcp_connections_path %>
+  </aside>
+</div>

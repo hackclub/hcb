@@ -197,8 +197,9 @@ Doorkeeper.configure do
   # https://doorkeeper.gitbook.io/guides/ruby-on-rails/scopes
   #
   # default_scopes  :public
-  # :mcp is for the MCP server (McpController) only; the v4 API refuses tokens with it.
-  optional_scopes :read, :write, :"admin:read", :"admin:write", :"admin:comments:read", :"admin:comments:write", :mcp
+  # :mcp is for the MCP server (McpController) and :"mcp:admin" is for AdminMcpController;
+  # the v4 API refuses tokens with either scope.
+  optional_scopes :read, :write, :"admin:read", :"admin:write", :"admin:comments:read", :"admin:comments:write", :mcp, :"mcp:admin"
 
   # Allows to restrict only certain scopes for grant_type.
   # By default, all the scopes will be available for all the grant types.
@@ -455,7 +456,7 @@ Doorkeeper.configure do
       # Every MCP client shares one public application (McpService::OauthApplication),
       # so each code must be bound with PKCE to the client that asked for it.
       grant = Doorkeeper::AccessGrant.by_token(controller.params[:code].to_s)
-      if grant&.scopes&.include?("mcp") && grant.code_challenge.blank?
+      if (grant&.scopes&.include?("mcp") || grant&.scopes&.include?("mcp:admin")) && grant.code_challenge.blank?
         raise Doorkeeper::Errors::InvalidGrant, Doorkeeper::OAuth::ErrorResponse.new(name: :invalid_grant)
       end
     end
@@ -546,7 +547,7 @@ Doorkeeper::OAuth::PreAuthorization.prepend(Module.new do
   private
 
   def mcp_client?
-    client&.uid == McpService::OauthApplication::UID
+    [McpService::OauthApplication::UID, AdminMcpService::OauthApplication::UID].include?(client&.uid)
   end
 
   # It takes any well-formed callback instead of a registered list, so MCP
@@ -573,6 +574,10 @@ Doorkeeper::OAuth::PreAuthorization.prepend(Module.new do
   def validate_resource
     return true unless mcp_client?
 
-    McpService::OauthApplication.resource_allowed?(@resource)
+    if client&.uid == AdminMcpService::OauthApplication::UID
+      AdminMcpService::OauthApplication.resource_allowed?(@resource)
+    else
+      McpService::OauthApplication.resource_allowed?(@resource)
+    end
   end
 end)

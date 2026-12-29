@@ -1,0 +1,35 @@
+<div class="card assistant-list">
+  <% if requests.empty? %>
+    <p class="muted"><%= empty %></p>
+  <% end %>
+  <% requests.each do |item| %>
+    <%= link_to admin_mcp_request_path(item), class: "assistant-row" do %>
+      <%= admin_mcp_client_icon(item.connection, size: 34) %>
+      <div>
+        <strong><%= admin_mcp_request_headline(item) %></strong>
+        <div class="muted">
+          <%= admin_mcp_agent_attribution(item.connection) %> for <%= item.requester.name %>
+          <% if item.actionable? && item.expires_at %>
+            · Expires in <%= distance_of_time_in_words(Time.current, item.expires_at) %>
+          <% else %>
+            · <%= time_ago_in_words(item.updated_at) %> ago
+          <% end %>
+          <% if item.auto_executed? %>
+            · Automatic
+          <% elsif item.approver %>
+            · Decision by <%= item.approver.name %>
+          <% end %>
+        </div>
+      </div>
+      <span class="assistant-result">
+        <% if item.actionable? %>
+          <%= admin_mcp_risk_badge(item.risk_level) unless item.risk_level == "low" %>
+          <span class="assistant-link">Review →</span>
+        <% else %>
+          <%= admin_status_badge(admin_mcp_status(item)) %>
+          <% if item.undoable? && item.requester_id == current_user.id %><span class="assistant-link">View &amp; undo</span><% end %>
+        <% end %>
+      </span>
+    <% end %>
+  <% end %>
+</div>

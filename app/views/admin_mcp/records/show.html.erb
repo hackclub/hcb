@@ -1,0 +1,18 @@
+<% title "#{@record[:resource].singularize.humanize} ##{@record[:db_id]}" %>
+<div class="assistant-ui assistant-stack">
+  <% { "HCB record" => @record[:facts], "User-provided content" => @record[:untrusted_content] }.each do |label, fields| %>
+    <% next if fields.empty? %>
+    <section class="card">
+      <h3><%= label %></h3>
+      <dl>
+        <% fields.each do |name, value| %>
+          <dt><%= name.to_s.humanize %></dt>
+          <dd><%= value.nil? ? "—" : value.to_s %></dd>
+        <% end %>
+      </dl>
+    </section>
+  <% end %>
+  <% if @record[:redacted_fields].present? %>
+    <p>Hidden fields — <%= @record[:redacted_fields].map { |field| field[:field].humanize }.to_sentence %></p>
+  <% end %>
+</div>

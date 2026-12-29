@@ -1,0 +1,14 @@
+<% title "Assistant requests" %>
+<%= render "admin_mcp/subnav" %>
+<div class="assistant-ui">
+  <nav class="assistant-filters" aria-label="Filter requests">
+    <% { all: "All", pending: "Waiting for review", completed: "Completed", rejected: "Rejected", failed: "Failed", undone: "Undone" }.each do |filter, label| %>
+      <%= link_to label, admin_mcp_requests_path(filter: filter), aria: { current: @filter == filter.to_s ? "page" : nil } %>
+    <% end %>
+  </nav>
+  <%= render "admin_mcp/requests/list", requests: @requests, empty: "No requests match this view." %>
+  <nav class="assistant-filters" aria-label="Request pages">
+    <%= link_to "Previous page", admin_mcp_requests_path(filter: @filter, page: @page - 1) if @page > 1 %>
+    <%= link_to "Next page", admin_mcp_requests_path(filter: @filter, page: @page + 1) if @more %>
+  </nav>
+</div>

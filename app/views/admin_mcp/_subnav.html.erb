@@ -1,0 +1,7 @@
+<% links = [["Overview", admin_mcp_root_path], ["Requests", admin_mcp_requests_path], ["My assistants", admin_mcp_connections_path]] %>
+<% links << ["Activity", admin_mcp_logs_path] if current_user.auditor? %>
+<nav class="assistant-tabs" aria-label="AI assistants">
+  <% links.each do |label, path| %>
+    <%= link_to label, path, aria: { current: current_page?(path) ? "page" : nil } %>
+  <% end %>
+</nav>

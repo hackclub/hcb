@@ -23,6 +23,34 @@ Rails.application.routes.draw do
   get ".well-known/oauth-protected-resource", to: "mcp_oauth#protected_resource"
   get ".well-known/oauth-authorization-server", to: "mcp_oauth#authorization_server"
 
+  # Admin MCP server ("Plan Mode"): see AdminMcpService::Server and AdminMcpController.
+  match "mcp/admin", to: "admin_mcp#handle", via: [:get, :post, :delete], as: :admin_mcp
+  post "mcp/admin/oauth/register", to: "admin_mcp_oauth#register", as: :admin_mcp_oauth_register
+  get ".well-known/oauth-protected-resource/mcp/admin", to: "admin_mcp_oauth#protected_resource", as: :admin_mcp_protected_resource_metadata
+
+  # Human-in-the-loop control plane, approval UI, and audit logs for Admin MCP (R6, R8, A4-A16).
+  # Mounted outside AdminConstraint so any user who can approve an action (A3) or manage their
+  # own agent connection (even while pretending not to be an admin, R8) can access it.
+  namespace :admin_mcp, path: "admin/mcp" do
+    root to: "dashboard#index"
+    get "records/:resource/:id", to: "records#show", as: :record
+    resources :connections, only: [:index, :update] do
+      member do
+        post :disconnect
+      end
+    end
+    resources :requests, only: [:index, :show], param: :request_uid do
+      member do
+        post :approve
+        post :reject
+        post :undo
+      end
+    end
+    resources :logs, only: [:index] do
+      post :review, on: :member
+    end
+  end
+
   constraints AdminConstraint do
     mount Sidekiq::Web => "/sidekiq"
     mount MaintenanceTasks::Engine, at: "/maintenance_tasks"
