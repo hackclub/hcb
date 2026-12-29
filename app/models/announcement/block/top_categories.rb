@@ -43,10 +43,6 @@ class Announcement
         end_date = end_date_param
         event = announcement.event
 
-        # The totals add up to the organization's expenses, and an announcement
-        # is emailed to followers, so there's no viewer to authorize here.
-        return [] if event.plan.hides_income_and_expenses?
-
         @categories ||= BreakdownEngine::Categories.new(event, start_date:, end_date:).run
       end
 
