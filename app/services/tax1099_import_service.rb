@@ -45,11 +45,11 @@ class Tax1099ImportService
         if submission_id
           "TaxBandits accepted this form as submission #{submission_id}, but HCB couldn't record that, " \
           "so #{form.public_id} is still saved as sent, not completed. It needs its external_id set " \
-          "to its PayeeRef, #{form.public_id}, and marking completed. Don't import this row again."
+          "to its PayeeRef, #{form.generate_taxbandits_payee_ref}, and marking completed. Don't import this row again."
         else
           "TaxBandits didn't confirm whether it accepted this form, so it has been saved as " \
           "#{form.public_id} (sent, not completed) to keep it from being submitted twice. " \
-          "Look up PayeeRef #{form.public_id} in TaxBandits: if the submission is there, the form " \
+          "Look up PayeeRef #{form.generate_taxbandits_payee_ref} in TaxBandits: if the submission is there, the form " \
           "still needs marking completed; if it isn't, discard #{form.public_id} and import this row again."
         end
       )
@@ -770,7 +770,7 @@ class Tax1099ImportService
   # that TaxBandits accepted it.
   def record_acceptance!(form)
     ActiveRecord::Base.transaction do
-      form.update!(external_id: form.public_id, aasm_state: "completed")
+      form.update!(external_id: form.generate_taxbandits_payee_ref, aasm_state: "completed")
       form.adopt_tin_hash_on_legal_entity!
     end
   end
@@ -804,7 +804,7 @@ class Tax1099ImportService
     {
       "FormType"      => form_type,
       "IsTinMatching" => false,
-      "PayeeRef"      => form.public_id,
+      "PayeeRef"      => form.generate_taxbandits_payee_ref,
       "PdfUrl"        => pdf_url,
     }.merge(
       case form_type

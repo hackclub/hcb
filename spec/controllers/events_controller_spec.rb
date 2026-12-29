@@ -346,7 +346,7 @@ RSpec.describe EventsController do
 
         get(:ledger, params: { event_id: event.slug })
 
-        badges = Nokogiri::HTML5(response.body).at_css("tr.transaction ##{ActionView::RecordIdentifier.dom_id(hcb_code.ledger_item, :badges)}")
+        badges = Nokogiri::HTML5(response.body).at_css("tr.transaction .#{ActionView::RecordIdentifier.dom_id(hcb_code.ledger_item, :badges)}")
         expect(badges).to be_present
         expect(badges.at_css(".list-badge[aria-label='1 comment']")).to be_present
       end
@@ -623,6 +623,27 @@ RSpec.describe EventsController do
 
       input = page.at_css("input[name='amount_cents']")
       expect(page.at_css("label[for='#{input["id"]}']").text).to include("Goal amount")
+    end
+
+    it "gives the banner and logo pickers one id each and says which is which" do
+      event = create(:event)
+      sign_in_organizer_of(event)
+
+      get(:edit, params: { id: event.slug, tab: "details" })
+      page = Nokogiri::HTML5(response.body)
+
+      expect(page.css("[id='event_background_image']").size).to eq(1)
+      expect(page.css("[id='event_logo']").size).to eq(1)
+      # The pickers hand their file to these by id, and these are what the form sends
+      expect(page.at_css("#event_background_image")["name"]).to eq("event[background_image]")
+      expect(page.at_css("#event_logo")["name"]).to eq("event[logo]")
+      expect(page.css("input[data-mirror-files-to-value]").map { |input| input["data-mirror-files-to-value"] })
+        .to eq(%w[event_background_image event_logo])
+
+      expect(page.css(".event_settings__banner button.menu__toggle").map { |button| button["aria-label"] })
+        .to eq(["Change background image", "Change logo"])
+      expect(page.css(".event_settings__banner [data-controller='file-upload']").map { |picker| picker["data-file-upload-placeholder-value"] })
+        .to eq(["Attach background image", "Attach logo"])
     end
 
     it "shows the organization's API ID on the integrations tab" do
@@ -1288,6 +1309,7 @@ RSpec.describe EventsController do
 
     before do
       Flipper.enable(:payments_contractors_refresh_2026_06_26, event)
+      Flipper.enable(:contractors_2026_12_29, event)
       create(:payroll_position, payee: create(:payee, event:, display_name: "Casey Contractor", email: "casey.contractor@example.com"))
     end
 
@@ -2290,6 +2312,41 @@ RSpec.describe EventsController do
         expect(insights.at_css("[data-menu-target='toggle']").text.strip).to eq("All time")
         expect(chart_sources).to all(satisfy { |src| !src.include?("timeframe") })
       end
+    end
+  end
+
+  describe "#categories_chart" do
+    render_views
+
+    def add_spending(event)
+      item = create(:ledger_item)
+      Ledger::Mapping.create!(ledger: event.ledger, ledger_item: item, on_primary_ledger: true)
+      create(:canonical_transaction, ledger_item: item, category_slug: "rent")
+      item.update_columns(amount_cents: -15_30, linked_object_type: "AchTransfer", datetime: Time.current, ct_count: 1)
+    end
+
+    def slices
+      chart = Nokogiri::HTML5.fragment(response.body).at_css("[data-react-class='home/Categories']")
+      JSON.parse(chart["data-react-props"])["data"].map { |slice| slice.values_at("name", "value") }
+    end
+
+    it "renders a public organization's spending by transaction category when signed out" do
+      event = create(:event, is_public: true)
+      add_spending(event)
+
+      get(:categories_chart, params: { event_id: event.slug })
+
+      expect(response).to have_http_status(:ok)
+      expect(slices).to eq([["Rent", 15.3]])
+    end
+
+    it "shows the chart for orgs on plans that hide the money flow chart" do
+      event = create(:event, is_public: true, plan_type: Event::Plan::HackClubAffiliate)
+      add_spending(event)
+
+      get(:categories_chart, params: { event_id: event.slug })
+
+      expect(slices).to eq([["Rent", 15.3]])
     end
   end
 

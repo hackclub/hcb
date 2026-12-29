@@ -17,6 +17,9 @@ module Tax
 
       class HashingError < StandardError; end
 
+      # Reported, never raised: see .hash_tin.
+      class MaskedTinError < StandardError; end
+
       # The same taxpayer has to fingerprint identically no matter how their TIN
       # reached us: imported from a TaxBandits W-9, or keyed in by an organizer on
       # a contractor's behalf. So the namespace describes the TIN, never the source.
@@ -31,9 +34,19 @@ module Tax
       #
       # tin_type and country are required: they namespace the fingerprint, and a
       # caller that forgets them would silently merge an EIN with an identical SSN.
+      #
+      # A masked TIN (XXX-XX-3233) is reported and left without a fingerprint, the
+      # same as an absent one. Everyone sharing its last four digits would get the
+      # same fingerprint, merging unrelated taxpayers.
       def self.hash_tin(tin, tin_type:, country:)
         normalized = normalize(tin)
         return nil if normalized.blank?
+
+        if masked?(tin, normalized, tin_type:)
+          # Leaves the TIN out of the message: even its last four digits are PII.
+          Rails.error.report(MaskedTinError.new("refusing to fingerprint a masked TIN (#{country} #{tin_type})"))
+          return nil
+        end
 
         fingerprint(message_for(normalized, tin_type:, country:))
       end
@@ -51,6 +64,17 @@ module Tax
         tin.to_s.strip.gsub(/[^0-9A-Za-z]/, "").upcase.presence
       end
       private_class_method :normalize
+
+      # A US TIN is all digits, so any X in one is a mask. A foreign TIN can
+      # contain a real X (a Spanish NIE looks like X1234567L), so it only counts as
+      # masked when it's nothing but leading Xs and at most four more characters.
+      def self.masked?(tin, normalized, tin_type:)
+        return true if tin.to_s.include?("*")
+        return normalized.include?("X") unless tin_type == FOREIGN
+
+        normalized.match?(/\AX+.{0,4}\z/)
+      end
+      private_class_method :masked?
 
       def self.fingerprint(message)
         digest = Base64.strict_encode64(mac(message))

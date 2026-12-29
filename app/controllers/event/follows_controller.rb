@@ -30,9 +30,9 @@ class Event
     def destroy
       @event_follow = Event::Follow.find(params[:id])
       authorize! @event_follow
-      slug = @event_follow.event.slug
+      destination = params[:from] == "feed" ? my_feed_path : event_path(@event_follow.event.slug)
       @event_follow.destroy!
-      redirect_to event_path(slug)
+      redirect_to destination
     end
 
   end

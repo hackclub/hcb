@@ -37,6 +37,7 @@
 
         <% if transfer.payment.present? %>
           <%= render "admin/review_fact", label: "Payment", value: render(partial: "admin/payment_link", locals: { payout: transfer }) %>
+          <%= render "admin/review_fact", label: "Entity type", value: transfer.payment.legal_entity&.entity_type&.humanize || "Unknown" %>
         <% end %>
 
         <% if transfer.invoiced_at.present? %>

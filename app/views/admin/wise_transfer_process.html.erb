@@ -98,6 +98,10 @@
               <%= render partial: "admin/payment_link", locals: { payout: @wise_transfer } %>
             </td>
           </tr>
+          <tr>
+            <td>Entity type:</td>
+            <td><%= @wise_transfer.payment.legal_entity&.entity_type&.humanize || "Unknown" %></td>
+          </tr>
         <% end %>
         <% if @wise_transfer.wise_id.present? %>
           <tr>

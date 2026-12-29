@@ -128,6 +128,52 @@ RSpec.describe AdminController, type: :controller do
     end
   end
 
+  describe "the recipient's legal entity type" do
+    # Herb embeds every branch of a page's conditionals in an inert template.
+    def visible_text
+      document = Nokogiri::HTML(response.body)
+      document.css("template, script").remove
+      document.text.squish
+    end
+
+    before do
+      stub_request(:get, /api\.column\.com\/institutions/).to_return_json(status: 200, body: { country_code: "GB" })
+    end
+
+    {
+      ach_start_approval: [:ach_transfer, :ach],
+      increase_check_process: [:increase_check, :check],
+      wire_process: [:wire, :wire],
+      wise_transfer_process: [:wise_transfer, :wise],
+    }.each do |action, (kind, payout_method)|
+      [true, false].each do |sidebar|
+        context "##{action} #{sidebar ? "with" : "without"} the sidebar flag" do
+          before { Flipper.disable(Admin::SidebarLayout::FLAG) unless sidebar }
+
+          it "is shown when the transfer pays out a payment" do
+            transfer = build_transfer(kind)
+            payee = create(:payee, event:, legal_entity: create(:legal_entity, entity_type: :corporation))
+            create(:payment_attempt, payout_method, payment: create(:payment, payee:), payout: transfer)
+
+            get action, params: { id: transfer.id }
+
+            expect(response).to have_http_status(:ok)
+            expect(visible_text).to match(/Entity type:? Corporation/)
+          end
+
+          it "is left out for other transfers" do
+            transfer = build_transfer(kind)
+
+            get action, params: { id: transfer.id }
+
+            expect(response).to have_http_status(:ok)
+            expect(visible_text).not_to include("Entity type")
+          end
+        end
+      end
+    end
+  end
+
   # `data-turbo-method` links only POST if Turbo intercepts the click; a plain
   # GET on this path has no matching route, so it must be a real form.
   it "toggles ACH speed with a POST form, not a link" do

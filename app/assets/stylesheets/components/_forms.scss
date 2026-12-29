@@ -597,6 +597,19 @@ legend {
   &.trio {
     grid-template-columns: repeat(3, 1fr);
     max-width: 36rem;
+
+    @media (max-width: 32em) {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.5rem;
+
+      label {
+        flex-direction: row;
+        justify-content: flex-start;
+        gap: 0.5rem;
+        padding-block: 0.5rem;
+        text-align: left;
+      }
+    }
   }
 
   strong {

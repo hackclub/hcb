@@ -54,6 +54,10 @@
               <%= render partial: "admin/payment_link", locals: { payout: @check } %>
             </td>
           </tr>
+          <tr>
+            <td class="text-right">Entity type:</td>
+            <td><%= @check.payment.legal_entity&.entity_type&.humanize || "Unknown" %></td>
+          </tr>
         <% end %>
         <tr>
           <td style="text-align: right;">Amount:</td>
