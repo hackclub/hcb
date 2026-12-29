@@ -34,7 +34,7 @@ A blocking finding must name the exact line, the request/job/webhook/deploy that
 
 ## What CI Already Owns (Do Not Flag)
 
-Do not spend review budget on checks enforced by `.github/workflows/ci.yml`:
+Do not spend review budget on checks enforced by `.rwx/ci.yml`:
 - The RSpec suite (sharded). Do not re-derive what an existing spec already covers; do check whether *new* behavior has specs.
 - Formatting and lint: RuboCop (including HCB's custom cops in `lib/rubocop/cop/hcb/`, e.g. `Hcb/TurboMethod` and `Hcb/TurboConfirm`), ERB Lint, Herb lint (including `parser-no-errors` on every view, which catches broken template structure), and ESLint/Prettier over `app/javascript/` (Prettier also covers stylesheets).
 - Static Brakeman signatures, `zeitwerk:check`, `annotaterb --frozen`, and reversibility of migrations added in the PR.
