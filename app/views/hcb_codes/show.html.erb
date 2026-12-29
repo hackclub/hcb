@@ -49,6 +49,11 @@
     </div>
   <% end %>
 
+  <% if current_user&.auditor? && (subscription = @hcb_code.ledger_item&.subscription) %>
+    <%= render "ledger/subscriptions/subscription", subscription:, current_ledger_item: @hcb_code.ledger_item %>
+    <%= render partial: "application/admin_viewer", locals: { record: subscription } %>
+  <% end %>
+
   <h3 class="section-title">Comments</h3>
   <%= render "comments/list", comments: @hcb_code.all_comments, viewing_commentable: @hcb_code %>
   <% viewing_disbursement = @hcb_code.outgoing_disbursement || @hcb_code.incoming_disbursement %>

@@ -52,6 +52,7 @@ class Ledger < ApplicationRecord
 
   has_many :canonical_transactions, through: :items
   has_many :canonical_pending_transactions, through: :items
+  has_many :subscriptions, class_name: "Ledger::Subscription"
 
   # These money methods sum ledger items, so they can't hold an invalid value.
   # money-rails would otherwise validate each one on every save, running every
