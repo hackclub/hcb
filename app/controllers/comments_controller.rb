@@ -29,7 +29,7 @@ class CommentsController < ApplicationController
         # Rendering the new page here would replace the page the comment was
         # written on, so only fill in the form's errors.
         format.turbo_stream do
-          render turbo_stream: turbo_stream.update("comment_errors", helpers.form_errors(@comment, "comment")), status: :unprocessable_content
+          render turbo_stream: turbo_stream.update(helpers.dom_id(@form_commentable, :comment_errors), helpers.form_errors(@comment, "comment")), status: :unprocessable_content
         end
         format.html { render :new, status: :unprocessable_content }
       end
@@ -130,6 +130,9 @@ class CommentsController < ApplicationController
 
     # A transaction's comments live on its ledger item (#14105)
     @commentable = @commentable.ledger_item || @commentable if @commentable.is_a?(HcbCode)
+
+    # The record the form was shown for, which its errors' id is based on
+    @form_commentable = @commentable
 
     # On a transfer between two organizations, the form can share the comment
     # with the other side, which puts it on the transfer itself.
