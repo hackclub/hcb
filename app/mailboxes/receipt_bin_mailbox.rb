@@ -40,8 +40,8 @@ class ReceiptBinMailbox < ApplicationMailbox
   RECEIPTS_ADDRESSES = ["receipts@hackclub.com", "receipts@hcb.gg"].freeze
 
   def set_user
-    if mail.recipients.any? { |addr| RECEIPTS_ADDRESSES.include?(addr) }
-      @user = User.find_by(email: mail.from[0])
+    if mail.recipients.any? { |addr| RECEIPTS_ADDRESSES.include?(addr&.downcase) }
+      @user = User.find_by_receipt_email(mail.from&.first)
     else
       @user =
         MailboxAddress

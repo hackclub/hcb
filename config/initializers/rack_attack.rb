@@ -271,6 +271,29 @@ class Rack::Attack
     end
   end
 
+  # Adding or resending an additional receipt email dispatches a verification
+  # email to the address the user entered, so cap sends per session and IP.
+  RECEIPT_EMAIL_SEND_PATH = /\A\/receipt_emails(?:\/[^\/]+\/resend)?\z/
+
+  throttle("receipt_emails/send/user", limit: 10, period: 1.hour) do |req|
+    if req.post? && RECEIPT_EMAIL_SEND_PATH.match?(req.normalized_path)
+      req.cookies["session_token"]
+    end
+  end
+
+  throttle("receipt_emails/send/ip", limit: 20, period: 1.hour) do |req|
+    if req.post? && RECEIPT_EMAIL_SEND_PATH.match?(req.normalized_path)
+      req.ip
+    end
+  end
+
+  throttle("receipt_emails/send/email", limit: 5, period: 1.day) do |req|
+    if req.post? && req.normalized_path == "/receipt_emails"
+      receipt_email = req.rails_params["user_receipt_email"]
+      normalized_inquiry_email(receipt_email["email"]) if receipt_email.is_a?(Hash)
+    end
+  end
+
   # Inquiry forms on the /for/* marketing pages each send email to an address the
   # visitor typed, so cap them per IP and per recipient.
   MARKETING_INQUIRY_PATH = /\A\/for\/[a-z0-9-]+\/inquiry\z/

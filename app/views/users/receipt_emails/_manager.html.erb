@@ -1,0 +1,42 @@
+<%# locals: (user:, receipt_emails:, new_receipt_email: nil) %>
+
+<div id="receipt_emails_manager">
+  <p class="h5 muted mt0 mb-4">
+    Forward receipts from a verified address to <strong>receipts@hackclub.com</strong> or <strong>receipts@hcb.gg</strong>.
+    Only your primary email can be used to sign in.
+  </p>
+
+  <ul class="list-reset m0">
+    <li class="flex items-center flex-wrap gap-2 pb-3">
+      <span class="font-medium break-all ph-no-capture"><%= user.email %></span>
+      <%= badge_for "Primary", class: "bg-muted ml-0" %>
+    </li>
+
+    <% receipt_emails.each do |receipt_email| %>
+      <%= render "users/receipt_emails/receipt_email", receipt_email: %>
+    <% end %>
+  </ul>
+
+  <% if receipt_emails.size < User::ReceiptEmail::MAX_PER_USER %>
+    <% form_record = new_receipt_email || User::ReceiptEmail.new %>
+    <%= form_with model: form_record, url: receipt_emails_path, class: "border-top pt-4" do |form| %>
+      <%= form.label :email, "Add an email address", for: "user_receipt_email_address" %>
+      <div class="flex flex-col sm:flex-row gap-2 mt1">
+        <%= form.email_field :email,
+                             id: "user_receipt_email_address",
+                             required: true,
+                             placeholder: "you@school.edu",
+                             autocomplete: "email",
+                             class: "fit min-w-0 sm:flex-1 ph-no-capture my0" %>
+        <%= form.submit "Send verification", class: "btn my0 shrink-0 self-start" %>
+      </div>
+      <% if form_record.errors.any? %>
+        <p role="alert" class="primary h5 mt1 mb0"><%= form_record.errors.full_messages.to_sentence %></p>
+      <% end %>
+    <% end %>
+  <% else %>
+    <p class="h5 muted mt3 mb0">
+      You've reached the maximum of <%= User::ReceiptEmail::MAX_PER_USER %> additional receipt emails.
+    </p>
+  <% end %>
+</div>

@@ -1,0 +1,35 @@
+<%# locals: (receipt_email:) %>
+
+<% if allowed_to?(:read?, receipt_email) %>
+  <li class="flex items-center gap-2 border-top py-3">
+    <div class="flex items-center flex-wrap gap-2 min-w-0">
+      <span class="font-medium break-all ph-no-capture"><%= receipt_email.email %></span>
+      <span class="inline-flex items-center gap-2">
+        <% if receipt_email.verified? %>
+          <%= badge_for "Verified", class: "bg-success ml-0" %>
+        <% elsif receipt_email.verification_expired? %>
+          <%= badge_for "Expired", class: "bg-warning ml-0" %>
+        <% else %>
+          <%= badge_for "Pending", class: "ml-0" %>
+        <% end %>
+        <% if receipt_email.pending? && allowed_to?(:resend?, receipt_email) %>
+          <%= link_to "Resend", resend_receipt_email_path(receipt_email),
+                      data: { turbo_method: :post },
+                      class: "info h5",
+                      "aria-label": "Resend verification email to #{receipt_email.email}" %>
+        <% end %>
+      </span>
+    </div>
+
+    <% if allowed_to?(:destroy?, receipt_email) %>
+      <%= pop_icon_to "delete", receipt_email_path(receipt_email),
+                      class: "ml-auto shrink-0 tooltipped tooltipped--w",
+                      "aria-label": "Remove #{receipt_email.email}",
+                      data: {
+                        turbo_method: :delete,
+                        turbo_confirm: "Remove #{receipt_email.email}? Receipts forwarded from this address will no longer go to your Receipt Bin.",
+                        turbo_confirm_danger: true
+                      } %>
+    <% end %>
+  </li>
+<% end %>

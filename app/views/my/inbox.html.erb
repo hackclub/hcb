@@ -38,13 +38,13 @@
   <% end %>
 <% end %>
 
-<section class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-1">
+<section class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-1 items-start">
   <div class="flex flex-col">
     <label for="sms_number">Send in via SMS</label>
     <p class="h5 muted mt0 mb1">
       Message photos from your phone.
     </p>
-    <div class="relative block mt-auto flex gap-2" data-controller="clipboard" data-clipboard-text-value="+1-864-548-4225">
+    <div class="relative flex gap-2" data-controller="clipboard" data-clipboard-text-value="+1-864-548-4225">
       <input id="sms_number" type="tel" value="+1-864-548-4225" readonly style="cursor: text;" class="fit select-all">
       <button
         type="button"
@@ -56,15 +56,15 @@
     </div>
   </div>
 
-  <%= form_for current_user do |form| %>
-    <%= form.label :receipt_identifier, "Send in via email" %>
+  <div class="flex flex-col">
+    <div class="font-medium">Send in via email</div>
     <p class="h5 muted mt0 mb1">
       Send from in-store terminals, or forward emails later.
     </p>
 
     <%= turbo_frame_tag "mailbox_address" do %>
       <% if @mailbox_address %>
-        <%= render @mailbox_address %>
+        <%= render "mailbox_addresses/mailbox_address", mailbox_address: @mailbox_address %>
       <% else %>
         <%= link_to "Choose an email address",
             mailbox_addresses_path,
@@ -72,8 +72,17 @@
             data: { turbo: true, "turbo-method" => "post" } %>
       <% end %>
     <% end %>
-  <% end %>
+
+    <%= render "users/receipt_emails/summary", receipt_emails: @receipt_emails %>
+  </div>
 </section>
+
+<%= modal "Receipt emails", id: "receipt_emails_modal" do %>
+  <%= render "users/receipt_emails/manager",
+             user: current_user,
+             receipt_emails: @receipt_emails,
+             new_receipt_email: @new_receipt_email %>
+<% end %>
 
 <%= turbo_stream_from current_user, :receipt_bin %>
 <%= turbo_frame_tag "suggested_pairings", src: suggested_pairings_path %>

@@ -248,6 +248,15 @@ Rails.application.routes.draw do
         get "authorize", to: "email_updates#authorize_change"
       end
     end
+
+    resources :receipt_emails, only: [:create, :destroy] do
+      collection do
+        get "verify"
+      end
+      member do
+        post "resend"
+      end
+    end
   end
 
   resources :logins, only: [:new, :create] do

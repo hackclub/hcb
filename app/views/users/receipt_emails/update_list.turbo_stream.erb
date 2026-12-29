@@ -1,0 +1,14 @@
+<%= turbo_stream.replace "receipt_emails_manager" do %>
+  <%= render "users/receipt_emails/manager",
+             user: current_user,
+             receipt_emails: @receipt_emails,
+             new_receipt_email: @new_receipt_email %>
+<% end %>
+
+<%= turbo_stream.replace "receipt_emails_summary" do %>
+  <%= render "users/receipt_emails/summary", receipt_emails: @receipt_emails %>
+<% end %>
+
+<%= turbo_stream.replace "flash-container" do %>
+  <%= render "application/flash" %>
+<% end %>

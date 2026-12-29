@@ -136,6 +136,8 @@ class MyController < ApplicationController
     end
 
     @mailbox_address = current_user.active_mailbox_address
+    @receipt_emails = current_user.receipt_emails.ordered
+    @new_receipt_email = current_user.receipt_emails.build
     @receipts = Receipt.in_receipt_bin.with_attached_file.preload(:user, :suggested_pairings).where(user: current_user)
 
     if flash[:popover]
