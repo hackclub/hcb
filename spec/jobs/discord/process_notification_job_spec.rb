@@ -89,6 +89,45 @@ RSpec.describe Discord::ProcessNotificationJob do
     expect(sent_messages).to be_empty
   end
 
+  context "with a published announcement" do
+    let(:publisher) { create(:user, full_name: "Orpheus Dino") }
+    let(:announcement) { Announcement.create!(event:, author: create(:user), title: "December Update", content: { type: "doc", content: [] }, aasm_state: :published) }
+    let(:owner) { publisher }
+    let(:activity) { PublicActivity::Activity.create!(trackable: announcement, key: "announcement.published", owner:, event_id: event.id) }
+
+    # An admin, as db/seeds.rb makes them.
+    before { create(:user, :make_admin, id: User::SYSTEM_USER_ID, email: User::SYSTEM_USER_EMAIL) }
+
+    it "posts as the publisher, with a button to read it" do
+      described_class.perform_now(activity.id)
+
+      expect(embed[:author][:name]).to eq("Orpheus Dino")
+      expect(embed[:description]).to eq("Orpheus Dino published the announcement [December Update](#{announcement_url(announcement)}) on [#{event.name}](#{event_url(event)})")
+      expect(buttons.map { |button| button.slice(:label, :url) }).to eq([{ label: "Read announcement", url: announcement_url(announcement) }])
+    end
+
+    context "by the monthly job" do
+      let(:owner) { nil }
+
+      it "posts as HCB" do
+        described_class.perform_now(activity.id)
+
+        expect(embed[:author][:name]).to eq(User.system_user.name)
+        expect(embed[:description]).to start_with("HCB published the announcement [December Update]")
+      end
+    end
+
+    it "falls back to the feed's tombstone if the announcement is already deleted" do
+      activity
+      announcement.destroy!
+
+      described_class.perform_now(activity.id)
+
+      expect(embed[:description]).to include("published _a deleted announcement_")
+      expect(sent_messages.last[7]).to be_empty
+    end
+  end
+
   context "with a transfer to another organization" do
     let(:event) { create(:event, name: "Hack The Seas", is_public: false, discord_guild_id: "555555555555555555", discord_channel_id: "666666666666666666") }
     let(:destination_event) { create(:event, name: "Quiet Org", is_public: false, discord_guild_id: "777777777777777777", discord_channel_id: "888888888888888888") }
