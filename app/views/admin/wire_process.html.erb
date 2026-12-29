@@ -74,6 +74,10 @@
               <%= render partial: "admin/payment_link", locals: { payout: @wire } %>
             </td>
           </tr>
+          <tr>
+            <td>Entity type:</td>
+            <td><%= @wire.payment.legal_entity&.entity_type&.humanize || "Unknown" %></td>
+          </tr>
         <% end %>
         <tr>
           <td>Currency:</td>
