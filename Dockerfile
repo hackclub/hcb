@@ -8,8 +8,9 @@ RUN apt-get -y update -qq
 
 # install postgresql-client for easy importing of production database & vim
 # for easy editing of credentials. libvips draws CSV previews (csv_preview gem).
-RUN apt-get -y install postgresql-client vim poppler-utils libvips
+RUN apt-get -y install postgresql-client vim poppler-utils libvips chromium fonts-noto-color-emoji
 ENV EDITOR=vim
+ENV FERRUM_CHROME_DOCKERIZE=true
 
 # Install node24 & yarn
 

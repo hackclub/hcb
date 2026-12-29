@@ -17,7 +17,7 @@
       html: { class: "m-0" }
     ) do |f| %>
   <% if admin_context %>
-    <%= hidden_field_tag("context", "admin") %>
+    <%= hidden_field_tag("context", "admin", id: nil) %>
   <% end %>
 
   <%# Repayment is hidden, but stays an option on transactions still under it, so the form shows it %>
@@ -29,6 +29,7 @@
           definitions.map { |d| [d.label, d.slug] },
           model.category&.slug,
         ),
+        id: dom_id(model, :category_slug),
         include_blank: "None",
         data: { action: "change->form#submit" },
         class: token_list("m-0", select_class)

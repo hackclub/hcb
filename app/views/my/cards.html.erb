@@ -21,8 +21,8 @@
   </h1>
   <div class="flex items-center gap-2 mt-2">
     <%= form_with(model: false, local: true, method: :get, class: "flex-1") do |form| %>
-      <%= hidden_field_tag :status, @status if @status %>
-      <%= hidden_field_tag :type, @type if @type %>
+      <%= hidden_field_tag :status, @status, id: nil if @status %>
+      <%= hidden_field_tag :type, @type, id: nil if @type %>
       <%= render "events/filters/search", form: %>
     <% end %>
     <% if @filter_applied %>

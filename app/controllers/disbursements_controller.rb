@@ -298,7 +298,7 @@ class DisbursementsController < ApplicationController
     authorize! @disbursement
 
     begin
-      @disbursement.mark_rejected!
+      @disbursement.mark_rejected!(current_user)
     rescue Repayment::Split::NotRejectableError => e
       flash[:error] = e.message
     end

@@ -37,10 +37,10 @@
 
 <div class="border-t px-4 pb-2 -mb-2" hidden="<%= selected_role != "member" %>">
   <div class="flex items-center gap-4 field field--checkbox">
-    <label class="flex flex-col">
+    <%= form.label :enable_controls, class: "flex flex-col" do %>
       <span>Spending controls</span>
       <span class="muted h6">Changes can be made later</span>
-    </label>
+    <% end %>
     <div class="field--checkbox--switch ml-auto" style="flex-shrink:0">
       <%= form.label :enable_controls do %>
         <%= form.check_box :enable_controls, { data: { herb_set: "change->controls_enabled=$value" } }, true, false %>
