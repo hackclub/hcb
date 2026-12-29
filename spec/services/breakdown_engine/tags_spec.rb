@@ -26,10 +26,11 @@ RSpec.describe BreakdownEngine::Tags do
     expect(run_for_year(2025)).to eq([{ name: "🍕 Snacks", truncated: "Snacks", value: 15.0 }])
   end
 
-  it "includes tagged spending on the organization's card grants" do
+  it "skips tagged spending on the organization's card grants" do
     allow_any_instance_of(CardGrant).to receive(:transfer_money)
     card_grant = create(:card_grant, event:, stripe_card: nil)
-    tag_transaction(date: Date.current, amount_cents: -20_00, ledger: card_grant.ledger)
+    tag_transaction(date: Date.current, amount_cents: -20_00)
+    tag_transaction(date: Date.current, amount_cents: -5_00, ledger: card_grant.ledger)
 
     expect(described_class.new(event).run).to eq([{ name: "🍕 Snacks", truncated: "Snacks", value: 20.0 }])
   end

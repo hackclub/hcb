@@ -33,7 +33,7 @@
           submit to PayeesController on Continue. On the manual path this also creates a
           managed legal entity, then the page reloads with ?payee_id= selected. %>
       <%= form_with(url: event_payees_path(event_id: event.slug), local: true, id: "new-payee-form", html: { class: "contents" }) do %>
-        <%= hidden_field_tag :destination, destination %>
+        <%= hidden_field_tag :destination, destination, id: nil %>
         <input type="hidden" name="manual" value="true" disabled="<%= selected_mode != "manual" %>">
       <% end %>
 
@@ -88,19 +88,12 @@
           <button type="submit" form="new-payee-form" class="btn bg-blue w-full gap-2 mt-3">
             Continue <%= inline_icon "view-forward" %>
           </button>
-          <% if Flipper.enabled?(:manual_payees_2026_08_05, event) %>
-            <button type="button" class="!shadow-none btn w-full text-sm font-[500] mt-1" hidden="<%= selected_mode == "manual" %>" data-herb-set="selected_mode=manual">
-              I want to submit payout information on behalf of the recipient
-            </button>
-            <button type="button" class="!shadow-none btn w-full text-sm mt-1" hidden="<%= selected_mode != "manual" %>" data-herb-set="selected_mode=contractor">
-              I'll have the recipient fill this out instead
-            </button>
-          <% else %>
-            <%# Without the flag the manual path is unavailable; say it's on the way rather than showing a dead button. %>
-            <p class="muted text-sm text-center mt-1 mb-0">
-              Entering tax and payout details for the recipient yourself is coming soon.
-            </p>
-          <% end %>
+          <button type="button" class="!shadow-none btn w-full text-sm font-[500] mt-1" hidden="<%= selected_mode == "manual" %>" data-herb-set="selected_mode=manual">
+            I want to submit payout information on behalf of the recipient
+          </button>
+          <button type="button" class="!shadow-none btn w-full text-sm mt-1" hidden="<%= selected_mode != "manual" %>" data-herb-set="selected_mode=contractor">
+            I'll have the recipient fill this out instead
+          </button>
         </div>
       </div>
     </div>

@@ -12,7 +12,7 @@
   </div>
   <div class="field--checkbox--switch ml-auto" style="flex-shrink:0">
     <%= form_with(model: event, local: true, data: { controller: "form", turbo_frame: "_top" }) do |form| %>
-      <%= form.hidden_field :tab, value: "donations" %>
+      <%= form.hidden_field :tab, id: nil, value: "donations" %>
       <%= form.label :show_top_donors do %>
         <%= form.check_box :show_top_donors,
           data: { action: "change->form#submit" },
@@ -34,7 +34,7 @@
   </div>
   <div class="field--checkbox--switch ml-auto" style="flex-shrink:0">
     <%= form_with(model: event, local: true, data: { controller: "form", turbo_frame: "_top" }) do |form| %>
-      <%= form.hidden_field :tab, value: "donations" %>
+      <%= form.hidden_field :tab, id: nil, value: "donations" %>
       <%= form.label :show_recent_donors do %>
         <%= form.check_box :show_recent_donors,
           data: { action: "change->form#submit" },

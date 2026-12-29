@@ -125,7 +125,7 @@
 <% end %>
 
 <%= form_with(model: Reimbursement::Report, class: "display-none", method: :post, url: quick_expense_reimbursement_reports_path, data: { controller: "file-drop form", "file-drop-title-value": "Drop to start a report." }) do |form| %>
-  <%= form.hidden_field :event_id, value: @event.id %>
+  <%= form.hidden_field :event_id, id: nil, value: @event.id %>
   <%= form.label :file, "Choose file", class: "field--fileupload__label", data: {
         action: "
         dragover@window->file-drop#dragover

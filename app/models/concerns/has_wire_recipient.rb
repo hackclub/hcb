@@ -53,8 +53,11 @@ module HasWireRecipient
 
     # see https://column.com/docs/api/#counterparty/create for valid options, under "legal_type"
 
-    validate do
-      if recipient_information[:legal_type].present? && !LEGAL_TYPE_FIELD[:options].values.include?(recipient_information[:legal_type])
+    # Only when it changes, so a record saved with an invalid legal type can
+    # still be approved, rejected or marked as failed.
+
+    validate if: :legal_type_changed? do
+      if legal_type.present? && !LEGAL_TYPE_FIELD[:options].values.include?(legal_type)
         errors.add(:legal_type, "must be #{LEGAL_TYPE_FIELD[:options].keys.map(&:downcase).to_sentence(last_word_connector: ' or ')}.")
       end
     end
@@ -70,7 +73,7 @@ module HasWireRecipient
     # View https://github.com/hackclub/hcb/issues/9037 for context. Limited in India only, at the moment.
 
     validate on: :create do
-      if recipient_information[:purpose_code].present? && RESTRICTED_PURPOSE_CODES[recipient_country.to_sym]&.include?(recipient_information[:purpose_code])
+      if purpose_code.present? && RESTRICTED_PURPOSE_CODES[recipient_country&.to_sym]&.include?(purpose_code)
         errors.add(:purpose_code, "can not be used on HCB, please use a more specific purpose code or contact us.")
       end
     end

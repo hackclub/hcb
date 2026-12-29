@@ -116,7 +116,7 @@ RSpec.describe HcbCodesController, type: :controller do
     # behind it picks up the new comment count.
     it "updates the counts on the item's ledger row when shown in a popover" do
       item_hcb_code = create(:canonical_pending_transaction, event:, amount_cents: -1000).local_hcb_code
-      target = "turbo-stream[action='replace'][target='badges_ledger_item_#{item_hcb_code.ledger_item.id}']"
+      target = "turbo-stream[action='replace'][targets='.badges_ledger_item_#{item_hcb_code.ledger_item.id}']"
 
       get :show, params: { id: item_hcb_code.hashid, frame: true }
       expect(Nokogiri::HTML5(response.body).at_css(target)).to be_present
@@ -513,6 +513,32 @@ RSpec.describe HcbCodesController, type: :controller do
       expect(response).to have_http_status(:ok)
       expect(response.body).not_to include("Private memo")
       expect(response.body).to include("<option>Memo from the receipt</option>")
+    end
+
+    it "lists only the suggestions in the datalist" do
+      create(:organizer_position, user:, event:, role: :member)
+
+      get :edit, params: { id: create_shared_transaction.id }
+
+      datalist = Nokogiri::HTML5(response.body).at_css("datalist")
+      expect(datalist.css("option").map(&:text)).to eq(["Private memo"])
+      expect(datalist.text.strip).to eq("Private memo")
+    end
+
+    it "renders one rename form, wired to one datalist, in the heading's frame" do
+      create(:organizer_position, user:, event:, role: :member)
+      hcb_code = create_shared_transaction
+
+      request.headers["Turbo-Frame"] = ActionView::RecordIdentifier.dom_id(hcb_code)
+      get :edit, params: { id: hcb_code.id }
+
+      doc = Nokogiri::HTML5(response.body)
+      input = doc.css("input[name='hcb_code[memo]']").sole
+      datalist = doc.css("datalist").sole
+      expect(input.ancestors("turbo-frame")).to be_present
+      expect(input["list"]).to eq(datalist["id"])
+      expect(datalist.text.strip).to eq("Private memo")
+      expect(doc.css("[id]").map { |el| el["id"] }.tally.select { |_, n| n > 1 }).to be_empty
     end
   end
 

@@ -323,15 +323,25 @@ RSpec.describe Tax::Form, type: :model do
     end
   end
 
+  describe "#generate_taxbandits_payee_ref" do
+    it "is the form's id, prefixed with whcert_" do
+      expect(build(:tax_form, legal_entity:, id: 812).generate_taxbandits_payee_ref).to eq("whcert_812")
+    end
+
+    it "raises for an unsaved form" do
+      expect { build(:tax_form, legal_entity:).generate_taxbandits_payee_ref }.to raise_error(ArgumentError)
+    end
+  end
+
   describe "#send!" do
-    it "records the form's public_id as its PayeeRef" do
+    it "creates the certificate under a PayeeRef made from the form's id, and records it" do
       form = create(:tax_form, legal_entity:)
       allow(TaxbanditsService).to receive(:create_whcertificate).and_return({ "Url" => "https://example.com/sign?whid=1", "SubmissionId" => "b2a54c3a-37de-4cd7-912c-fad5e8ac713b" })
 
       form.send!
 
-      expect(TaxbanditsService).to have_received(:create_whcertificate).with(id: form.public_id, name: legal_entity.name)
-      expect(form.reload).to have_attributes(external_id: form.public_id, aasm_state: "sent")
+      expect(TaxbanditsService).to have_received(:create_whcertificate).with(id: form.generate_taxbandits_payee_ref, name: legal_entity.name)
+      expect(form.reload).to have_attributes(external_id: form.generate_taxbandits_payee_ref, aasm_state: "sent")
     end
   end
 end

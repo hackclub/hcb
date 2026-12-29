@@ -90,6 +90,29 @@ RSpec.describe AchTransfer, type: :model do
     end
   end
 
+  describe "rejecting and canceling" do
+    def activity = PublicActivity::Activity.where(trackable: ach_transfer).sole
+
+    it "credits a rejection to the staff member who processed it" do
+      admin = create(:user, :make_admin)
+
+      PublicActivity.with_tracking { ach_transfer.mark_rejected!(admin) }
+
+      expect(ach_transfer.processor).to eq(admin)
+      expect(activity).to have_attributes(key: "ach_transfer.rejected", owner: admin)
+    end
+
+    it "logs a cancellation under whoever canceled it, without making them its processor" do
+      canceler = create(:user)
+
+      PublicActivity.with_tracking { ach_transfer.cancel!(canceler) }
+
+      expect(ach_transfer).to be_rejected
+      expect(ach_transfer.processor).to be_nil
+      expect(activity).to have_attributes(key: "ach_transfer.canceled", owner: canceler)
+    end
+  end
+
   describe ".truncate_payment_for" do
     it "shortens text that exceeds the limit" do
       truncated = described_class.truncate_payment_for("a" * 5_000)

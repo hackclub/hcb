@@ -16,7 +16,7 @@
       <div class="flex items-center w-screen">
         <%= form.text_field :memo,
                             value: item.memo,
-                            id: "#{dom_id(item)}_memo",
+                            id: nil,
                             autocomplete: "off",
                             data: { memo_target: "input", action: "blur->memo#save keydown->memo#keydown" },
                             class: "bg-transparent fit",

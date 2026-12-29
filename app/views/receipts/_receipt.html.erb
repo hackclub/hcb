@@ -4,7 +4,8 @@
 <% modal_id = "preview_receipt_#{instance}" %>
 
 <%# When a `style` local is given, browsers keep that first `style` attribute and drop the second. %>
-<div id="receipt_<%= receipt.id %>"
+<%# A picker's card has no id: a page loads one picker per transaction, and the Receipt Bin's card is the one `receipt_<id>` streams are after. %>
+<div <% unless defined?(selectable) %> id="receipt_<%= receipt.id %>"<% end %>
      class="receipt flex flex-col relative mb1 <%= "receipt--pairing" if defined?(pairing) && pairing %> <%= "card receipt--card receipt--zigzag" unless defined?(hide_info) %> <%= "receipt--selectable" if defined?(selectable) %>"
      <% if defined?(textual_content) %> data-textual-content="<%= j receipt.textual_content %>"<% end %>
      <% if defined?(style) %> style="<%= j style %>"<% end %>
