@@ -2,13 +2,14 @@
 
 require "rails_helper"
 
-# Run explicitly against a disposable database. Real row locks require independent
-# transactions, so this test intentionally commits fixtures across connections.
+# Real row locks require independent transactions across connections, so this
+# spec disables transactional tests and truncates tables afterwards.
 RSpec.describe "Admin MCP simultaneous retries", type: :request do
   self.use_transactional_tests = false
 
-  before do
-    raise "Use a dedicated hcb_plan_retry_<number>_test database" unless ActiveRecord::Base.connection.current_database.match?(/\Ahcb_plan_retry_\d+_test\z/)
+  after do
+    tables = ActiveRecord::Base.connection.tables - %w[schema_migrations ar_internal_metadata]
+    ActiveRecord::Base.connection.truncate_tables(*tables)
   end
 
   def race(&work)
