@@ -5,7 +5,11 @@
   ones, even when a badge is hidden at zero. `contents` keeps the badges direct
   flex items of the memo cell.
 
-  Replaced with `turbo_stream.replace [item, :badges]` by:
+  The wrapper is found by class, not id, because a page can list an item twice
+  (a user's admin details has it under both missing receipts and Stripe
+  transactions) and a stream should refresh every copy.
+
+  Replaced with `turbo_stream.replace_all ".#{dom_id(item, :badges)}"` by:
   - ReceiptsController, when one of the item's receipts changes
   - CommentsController#destroy, when one of the item's comments is deleted
   - the transaction popovers, which reload after a comment is posted
@@ -15,7 +19,7 @@
   comments shared with the other side of a transfer, which don't refresh the
   item's count yet.
 %>
-<div id="<%= dom_id(item, :badges) %>" class="contents">
+<div class="contents <%= dom_id(item, :badges) %>">
   <%= list_badge_for allowed_to?(:view_admin_only_comments?, item) ? item.comment_count : item.not_admin_only_comment_count, "comment", "post", optional: true %>
   <%= list_badge_for item.receipt_count, "receipt", "payment-docs", optional: item.receipt_optional?, required: item.missing_receipt? %>
 </div>

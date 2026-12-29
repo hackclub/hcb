@@ -86,7 +86,7 @@ class CommentsController < ApplicationController
                       when HcbCode then commentable.ledger_item
                       end
         if ledger_item.present?
-          streams << turbo_stream.replace([ledger_item, :badges], partial: "ledger/items/badges", locals: { item: ledger_item })
+          streams << turbo_stream.replace_all(".#{helpers.dom_id(ledger_item, :badges)}", partial: "ledger/items/badges", locals: { item: ledger_item })
         end
 
         render turbo_stream: streams
