@@ -54,7 +54,7 @@ module Api
       def destroy
         authorize! @invitation
 
-        unless @invitation.cancel
+        unless @invitation.cancel(cancelled_by: current_user)
           raise ActiveRecord::RecordInvalid.new(@invitation)
         end
 

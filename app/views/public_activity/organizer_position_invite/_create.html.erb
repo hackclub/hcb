@@ -4,5 +4,5 @@
 
 <%= render layout: "/public_activity/common", locals: { activity:, current_user: } do %>
   invited <span class="muted"><%= activity.recipient&.name %></span>
-  to <%= activity.trackable.event.name %>
+  to <%= (activity.trackable&.event || activity.event)&.name %>
 <% end %>

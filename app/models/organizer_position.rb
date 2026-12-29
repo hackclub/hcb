@@ -40,6 +40,9 @@ class OrganizerPosition < ApplicationRecord
   include PublicIdentifiable
   set_public_id_prefix :opn
 
+  include PublicActivity::Model
+  tracked only: []
+
   scope :not_hidden, -> { where(event: { hidden_at: nil }) }
 
   belongs_to :user
@@ -77,6 +80,7 @@ class OrganizerPosition < ApplicationRecord
   attr_accessor :role_changed_by
 
   before_save -> { stripe_cards.active.find_each { |card| card.freeze!(frozen_by: role_changed_by || User.system_user) } }, if: -> { will_save_change_to_role?(to: :reader) }
+  after_update :log_role_change, if: :saved_change_to_role?
   # Clear it so a later save on the same instance doesn't credit them again
   after_save -> { self.role_changed_by = nil }
 
@@ -90,6 +94,13 @@ class OrganizerPosition < ApplicationRecord
     User.find_by(id: versions.where(event: "destroy").last&.whodunnit)
   end
 
+  def remove!(removed_by:)
+    transaction do
+      destroy!
+      create_activity(key: "organizer_position.destroy", owner: removed_by, recipient: user, event_id:)
+    end
+  end
+
   def tourable_options
     {
       demo: event.demo_mode?,
@@ -98,6 +109,13 @@ class OrganizerPosition < ApplicationRecord
   end
 
   private
+
+  def log_role_change
+    return unless public_activity_enabled?
+
+    from, to = saved_change_to_role
+    create_activity(key: "organizer_position.role_changed", owner: role_changed_by || User.system_user, recipient: user, event_id:, parameters: { from:, to: })
+  end
 
   def fs_contract_is_proper_type
     if fiscal_sponsorship_contract.present? && !fiscal_sponsorship_contract.is_a?(::Contract::FiscalSponsorship)

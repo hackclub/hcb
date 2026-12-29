@@ -96,7 +96,7 @@ class OrganizerPositionInvitesController < ApplicationController
   def cancel
     authorize! @invite
 
-    if @invite.cancel
+    if @invite.cancel(cancelled_by: current_user)
       flash[:success] = "#{@invite.user.email}\'s invitation has been canceled."
       redirect_to event_team_path(@invite.event)
     else
