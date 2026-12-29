@@ -63,8 +63,7 @@ class Event
     end
 
     # Organizations on plans that hide income and expenses omit Total revenue,
-    # Total expenses, Money Flow, and Top categories unless the viewer has the
-    # Flipper flag enabled.
+    # Total expenses, and Money Flow unless the viewer has the Flipper flag enabled.
     def hides_income_and_expenses?
       false
     end

@@ -113,8 +113,8 @@ class EventPolicy < ApplicationPolicy
   alias_rule :view_full_history?, to: :auditor_or_reader?
 
   # Organizations on plans that hide income and expenses (Hack Club HQ and
-  # Hack Club Affiliates) omit Total revenue, Total expenses, Money Flow, and
-  # Top categories for everyone except users with the Flipper flag enabled.
+  # Hack Club Affiliates) omit Total revenue, Total expenses, and Money Flow
+  # for everyone except users with the Flipper flag enabled.
   def view_income_and_expenses?
     return false unless show?
     return true unless record.plan&.hides_income_and_expenses?

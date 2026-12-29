@@ -2339,32 +2339,13 @@ RSpec.describe EventsController do
       expect(slices).to eq([["Rent", 15.3]])
     end
 
-    [Event::Plan::HackClubHQ, Event::Plan::HackClubAffiliate].each do |plan|
-      it "hides #{plan.name.demodulize} orgs' spending unless the flipper is enabled" do
-        event = create(:event, is_public: true, plan_type: plan)
-        add_spending(event)
-        user = create(:user)
-        create(:organizer_position, user:, event:, role: :manager)
-        create_session(user, verified: true)
-
-        get(:categories_chart, params: { event_id: event.slug })
-        expect(response.body).to eq('<turbo-frame id="categories"></turbo-frame>')
-
-        Flipper.enable_actor(:view_hq_income_and_expenses, user)
-        get(:categories_chart, params: { event_id: event.slug })
-        expect(slices).to eq([["Rent", 15.3]])
-      end
-    end
-
-    it "leaves the chart off the homepage of orgs that hide their expenses" do
+    it "shows the chart for orgs on plans that hide the money flow chart" do
       event = create(:event, is_public: true, plan_type: Event::Plan::HackClubAffiliate)
-      request.headers["Turbo-Frame"] = "insights"
+      add_spending(event)
 
-      get(:show, params: { id: event.slug })
+      get(:categories_chart, params: { event_id: event.slug })
 
-      frames = Nokogiri::HTML5.fragment(response.body).css("turbo-frame").map { |frame| frame["id"] }
-      expect(frames).to include("merchants")
-      expect(frames).not_to include("categories", "money_flow")
+      expect(slices).to eq([["Rent", 15.3]])
     end
   end
 
