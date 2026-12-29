@@ -217,7 +217,7 @@ RSpec.describe "Non-admin PostHog privacy masking", type: :request do
     end
 
     before do
-      allow_any_instance_of(Event).to receive(:payments_and_contractors_enabled?).and_return(true)
+      allow_any_instance_of(Event).to receive_messages(payments_enabled?: true, contractors_enabled?: true)
     end
 
     it "masks payee names and excludes emails in the payee picker" do

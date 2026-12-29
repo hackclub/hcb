@@ -855,7 +855,7 @@ class EventsController < ApplicationController
   def transfers
     authorize! @event
 
-    if @event.payments_and_contractors_enabled?
+    if @event.payments_enabled?
       redirect_to event_payments_path(@event)
       return
     end

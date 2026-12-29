@@ -2,10 +2,10 @@
 
 require "rails_helper"
 
-RSpec.describe Event, "#payments_and_contractors_enabled?" do
+RSpec.describe Event, "#payments_enabled?" do
   let(:event) { create(:event) }
 
-  subject { event.payments_and_contractors_enabled? }
+  subject { event.payments_enabled? }
 
   it { is_expected.to eq(false) }
 

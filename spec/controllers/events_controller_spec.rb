@@ -1309,6 +1309,7 @@ RSpec.describe EventsController do
 
     before do
       Flipper.enable(:payments_contractors_refresh_2026_06_26, event)
+      Flipper.enable(:contractors_2026_12_29, event)
       create(:payroll_position, payee: create(:payee, event:, display_name: "Casey Contractor", email: "casey.contractor@example.com"))
     end
 
