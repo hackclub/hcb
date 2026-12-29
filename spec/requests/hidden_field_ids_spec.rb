@@ -56,4 +56,30 @@ RSpec.describe "Hidden field ids", type: :request do
     expect(hidden_inputs.pluck("name")).to include("stripe_card[name]")
     expect(repeated_hidden_ids).to be_empty
   end
+
+  # A transaction's popover loads its comment form into pages that already have
+  # one, so a single response never shows the repeat.
+  describe "on the comment form" do
+    let(:user) { create(:user, :make_admin) }
+
+    def comment_form_inputs
+      hidden_inputs.select { |input| input["name"].start_with?("comment[") }
+    end
+
+    it "aren't set when the comment can be shared with the other side of a transfer" do
+      ledger_item = create(:ledger_item, linked_object: create(:disbursement).outgoing_disbursement)
+
+      get ledger_item_path(ledger_item)
+
+      expect(comment_form_inputs.pluck("name")).to include("comment[redirect_url]", "comment[return_to]", "comment[commentable_id]")
+      expect(comment_form_inputs.pluck("id").compact).to be_empty
+    end
+
+    it "aren't set when only admins will see the comment" do
+      get admin_user_path(user)
+
+      expect(comment_form_inputs.pluck("name")).to include("comment[redirect_url]", "comment[admin_only]", "comment[commentable_id]")
+      expect(comment_form_inputs.pluck("id").compact).to be_empty
+    end
+  end
 end
