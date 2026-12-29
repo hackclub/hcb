@@ -36,4 +36,17 @@ RSpec.describe Maintenance::BackfillPaymentAttemptFeesTask do
 
     expect(attempt.reload.fee_cents).to be_nil
   end
+
+  it "skips Wise transfers that only have a quoted USD amount" do
+    attempt = attempt_with_payout(:sent)
+    payout = WiseTransfer.new(quoted_usd_amount_cents: 110_00)
+    allow(attempt).to receive_messages(payout:, calculate_fee_cents: 5_00)
+
+    described_class.process(attempt)
+    expect(attempt.reload.fee_cents).to be_nil
+
+    payout.usd_amount_cents = 112_00
+    described_class.process(attempt)
+    expect(attempt.reload.fee_cents).to eq(5_00)
+  end
 end
