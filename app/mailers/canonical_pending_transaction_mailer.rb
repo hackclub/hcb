@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+# Deprecated: CardChargeMailer sends these emails now. This stays until the
+# emails already in the queue have sent, then it gets removed.
 class CanonicalPendingTransactionMailer < ApplicationMailer
   include HcbCodeHelper # for attach_receipt_url
 
