@@ -36,7 +36,7 @@ class OrganizerPositionInvite
         redirect_to root_path and return
       end
 
-      @organizers = @link.event.organizer_positions
+      @organizers = @link.event.organizer_positions.includes(:user)
     end
 
     def new

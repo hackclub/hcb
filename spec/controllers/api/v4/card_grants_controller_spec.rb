@@ -36,7 +36,7 @@ RSpec.describe Api::V4::CardGrantsController do
       post(:create, params: { event_id: event.friendly_id, **card_grant_params, expand: "disbursements,user,organization" }, as: :json)
 
       expect(response).to have_http_status(:created)
-      card_grant = event.card_grants.sole
+      card_grant = event.card_grants.strict_loading(false).sole
       disbursement = card_grant.disbursement
       recipient = card_grant.user
 

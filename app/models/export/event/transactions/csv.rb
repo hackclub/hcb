@@ -55,7 +55,7 @@ class Export
         private
 
         def transactions
-          tx = event.canonical_transactions.includes(local_hcb_code: [:tags, :ledger_item])
+          tx = event.canonical_transactions.includes(:category, local_hcb_code: [:tags, :comments, :ledger_item])
           tx = tx.where("date >= ?", start_date) if start_date
           tx = tx.where("date <= ?", end_date) if end_date
           tx.order("date desc")

@@ -9,7 +9,7 @@ RSpec.describe "Transaction popovers", type: :system do
     create(:organizer_position_invite, :accepted, event:, user:)
     event.organizer_positions.find_by!(user:).tap { |position| position.update!(first_time: false) }
   end
-  let(:hcb_code) { event.canonical_transactions.sole.local_hcb_code }
+  let(:hcb_code) { event.canonical_transactions.strict_loading(false).sole.local_hcb_code }
   let(:popover) { "#shared_popover" }
 
   def press_escape = page.driver.browser.keyboard.type(:escape)
