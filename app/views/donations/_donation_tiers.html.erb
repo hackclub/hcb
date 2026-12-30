@@ -1,7 +1,7 @@
 <% if @show_tiers %>
   <% if params[:tier_id] %>
     <div class="flex">
-      <%= link_to start_donation_donations_path(@event), class: "mt-10 inline-flex -ml-2 items-center no-underline gap-2" do %>
+      <%= link_to start_donation_donations_path(@event, **donation_appearance), class: "mt-10 inline-flex -ml-2 items-center no-underline gap-2" do %>
         <%= inline_icon "view-back" %>
         Back
       <% end %>
@@ -41,7 +41,7 @@
           Pay a custom amount, one-time or recurring, to support <%= @event.name %>
         </p>
         <div class="flex-1"></div>
-        <%= link_to start_donation_tier_donations_path(@event, "custom"), class: "w-full btn btn-primary mt-auto" do %>
+        <%= link_to start_donation_tier_donations_path(@event, "custom", **donation_appearance), class: "w-full btn btn-primary mt-auto" do %>
           Continue
         <% end %>
       </div>
@@ -54,7 +54,7 @@
             <%= donation_tier.description %>
           </p>
           <div class="flex-1"></div>
-          <%= link_to start_donation_tier_donations_path(@event, donation_tier), class: "w-full btn btn-primary mt-auto" do %>
+          <%= link_to start_donation_tier_donations_path(@event, donation_tier, **donation_appearance), class: "w-full btn btn-primary mt-auto" do %>
             <%= render_money_short donation_tier.amount_cents %><span class="font-bold text-base opacity-60">/month</span>
           <% end %>
         </div>

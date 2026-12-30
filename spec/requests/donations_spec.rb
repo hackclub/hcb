@@ -21,6 +21,95 @@ RSpec.describe "Donations", type: :request do
     }
   end
 
+  describe "embedded checkout" do
+    include DonationSupport
+
+    let(:frame_headers) { { "Turbo-Frame" => "donation" } }
+
+    before do
+      allow_any_instance_of(ApplicationController).to receive(:allow_forgery_protection).and_return(true)
+    end
+
+    def check_embedded_page
+      expect(response).to have_http_status(:ok)
+      expect(response.headers["X-Frame-Options"]).to be_nil
+      expect(response.headers["Content-Security-Policy-Report-Only"]).to include("frame-ancestors *")
+      expect(response.headers["Feature-Policy"]).to include("payment 'self' https://js.stripe.com")
+      expect(response.body).to include('data-dark="true"', "background-color: #182940") unless request.headers["Turbo-Frame"]
+      cookies.to_hash.each_key { |key| cookies.delete(key) }
+    end
+
+    def submit_form(model)
+      check_embedded_page
+      form = response.parsed_body.at_css("turbo-frame#donation form")
+      post form["action"], headers: frame_headers, params: {
+        "cf-turnstile-response" => "0.turnstile-token",
+        dark: form.at_css("input[name=dark]")["value"],
+        background: form.at_css("input[name=background]")["value"],
+        model => { name: "Jane Smith", email: "jane@example.com", amount: "12.00" }
+      }
+      cookies.to_hash.each_key { |key| cookies.delete(key) }
+      follow_redirect!(headers: frame_headers)
+      check_embedded_page
+      stripe = response.parsed_body.at_css('turbo-frame#donation [data-controller="stripe"]')
+      expect(stripe.at_css('[data-stripe-target="element"]')).to be_present
+      expect(stripe["data-stripe-client-secret-value"]).to be_present
+      get stripe["data-stripe-return-url-value"]
+      check_embedded_page
+    end
+
+    it "keeps one-time donors in the frame through the Stripe return" do
+      stub_donation_payment_intent_creation
+      get start_donation_donations_path(event, dark: 1, background: "182940")
+      submit_form(:donation)
+      expect(response.body).to include("Thanks for donating!")
+    end
+
+    def stub_monthly_payment
+      allow(StripeService::Customer).to receive(:create).and_return(Stripe::Customer.construct_from(id: "cus_test"))
+      allow(StripeService::Price).to receive(:create).and_return(Stripe::Price.construct_from(id: "price_test"))
+      subscription = Stripe::Subscription.construct_from(
+        id: "sub_test", customer: "cus_test", status: "incomplete", current_period_end: 1.month.from_now.to_i,
+        latest_invoice: { object: "invoice", payment_intent: { object: "payment_intent", id: "pi_test", client_secret: "pi_test_secret_stub" } },
+        default_payment_method: nil, canceled_at: nil
+      )
+      allow(StripeService::Subscription).to receive(:create).and_return(subscription)
+    end
+
+    it "keeps donors in the frame from the Monthly tab through the Stripe return" do
+      stub_monthly_payment
+      get start_donation_donations_path(event, dark: 1, background: "182940")
+      check_embedded_page
+      get response.parsed_body.at_css('turbo-frame#donation a[href*="monthly=true"]')["href"], headers: frame_headers
+      submit_form(:recurring_donation)
+      expect(response.body).to include("per month</strong> has been started.")
+    end
+
+    context "with donation tiers" do
+      let(:event) { create(:event, donation_tiers_enabled: true) }
+      let!(:tier) { event.donation_tiers.create!(name: "Supporter", amount_cents: 12_00, published: true) }
+
+      it "keeps monthly donors in the frame from tier selection through the Stripe return" do
+        stub_monthly_payment
+        get start_donation_donations_path(event, dark: 1, background: "182940")
+        check_embedded_page
+        get response.parsed_body.at_css("a[href^='#{start_donation_tier_donations_path(event, tier)}']")["href"]
+        submit_form(:recurring_donation)
+        expect(response.body).to include("per month</strong> has been started.")
+      end
+
+      it "shows the tier form to signed-in donors who haven't finished onboarding" do
+        session = create(:user_session, user: create(:user, full_name: nil), expiration_at: 1.hour.from_now)
+        allow_any_instance_of(SessionsHelper).to receive(:find_current_session).and_return(session)
+
+        get start_donation_tier_donations_path(event, tier, dark: 1, background: "182940")
+
+        check_embedded_page
+        expect(response.parsed_body.at_css('turbo-frame#donation input[name="recurring_donation[amount]"]')["value"]).to eq("12.00")
+      end
+    end
+  end
+
   describe "POST make_donation" do
     it "rejects an email Stripe would refuse before reaching Stripe" do
       expect(StripeService::Customer).not_to receive(:create)
