@@ -36,7 +36,7 @@
   }
 }
 
-@media (hover: none) {
+@media (hover: none) and (pointer: coarse) {
   .admin-pin[aria-pressed='false'] {
     pointer-events: none;
   }
