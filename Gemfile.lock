@@ -286,7 +286,7 @@ GEM
       rest-client (>= 2.0.0)
     docile (1.4.0)
     domain_name (0.6.20240107)
-    doorkeeper (5.8.2)
+    doorkeeper (5.9.10)
       railties (>= 5)
     doorkeeper-device_authorization_grant (1.0.3)
       doorkeeper (~> 5.5)
@@ -1015,7 +1015,7 @@ DEPENDENCIES
   cuprite
   diffy
   discordrb
-  doorkeeper (~> 5.8)
+  doorkeeper (~> 5.9.10)
   doorkeeper-device_authorization_grant
   dotenv-rails
   ed25519
