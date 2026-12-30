@@ -29,7 +29,8 @@
       </div>
 
       <div class="field" role="radiogroup" aria-labelledby="<%= form.field_id(:color, :label) %>">
-        <%= form.label :color, "Color", class: "mb-1", for: nil, id: form.field_id(:color, :label) %>
+        <%# Not form.label: on a form with a namespace, `for: nil` comes out as `for="<namespace>"`, which names nothing %>
+        <%= tag.label "Color", class: "mb-1", id: form.field_id(:color, :label) %>
 
         <% Tag::COLORS.each do |color| %>
           <label class="tags__radio w-8 mt-[2px] mx-1">
