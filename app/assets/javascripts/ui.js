@@ -109,7 +109,30 @@ $(document).keydown(function (e) {
 {
   let mutationObserver = null
   let activeTrigger = null
+  let lastTouchTrigger = null
+  let lastTouchAt = 0
   const tooltip = () => document.getElementById('tooltip-container')
+
+  const INTERACTIVE_TOOLTIP_SELECTOR =
+    'a[href]:not(.disabled):not([disabled]), button:not(:disabled):not(.disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, .pointer:not(.disabled):not([disabled]), [role="button"]:not([aria-disabled="true"]):not(.disabled), [data-controller~="clipboard"], [data-action]'
+
+  const isTappableTooltip = (trigger, target = trigger) => {
+    if (!trigger) return false
+    if (trigger.classList.contains('tooltipped--tappable')) return true
+    if (
+      trigger.matches(
+        ':disabled, [disabled], .disabled, [aria-disabled="true"]'
+      )
+    )
+      return true
+    if (
+      target &&
+      target !== trigger &&
+      target.closest?.(INTERACTIVE_TOOLTIP_SELECTOR)
+    )
+      return false
+    return !trigger.closest(INTERACTIVE_TOOLTIP_SELECTOR)
+  }
 
   const removeTooltips = () => {
     const container = tooltip()
@@ -129,22 +152,54 @@ $(document).keydown(function (e) {
     const triggerRect = trigger.getBoundingClientRect()
     const placement =
       [...trigger.classList]
-        .find(c => c.startsWith('tooltipped--'))
-        ?.split('--')[1] || 'n'
+        .map(c => (c.startsWith('tooltipped--') ? c.split('--')[1] : null))
+        .find(dir => ['n', 's', 'e', 'w'].includes(dir)) || 'n'
     const offset = 5
-    const centerX =
-      triggerRect.left + (triggerRect.width - container.offsetWidth) / 2
-    const centerY =
-      triggerRect.top + (triggerRect.height - container.offsetHeight) / 2
+    const margin = 8
+    const width = container.offsetWidth
+    const height = container.offsetHeight
+    const centerX = triggerRect.left + (triggerRect.width - width) / 2
+    const centerY = triggerRect.top + (triggerRect.height - height) / 2
 
     const positions = {
       s: () => [centerX, triggerRect.bottom + offset],
-      n: () => [centerX, triggerRect.top - container.offsetHeight - offset],
+      n: () => [centerX, triggerRect.top - height - offset],
       e: () => [triggerRect.right + offset, centerY],
-      w: () => [triggerRect.left - container.offsetWidth - offset, centerY],
+      w: () => [triggerRect.left - width - offset, centerY],
     }
 
-    const [left, top] = (positions[placement] || positions.n)()
+    let [left, top] = (positions[placement] || positions.n)()
+
+    if (
+      (placement === 'w' && left < margin) ||
+      (placement === 'e' && left + width > window.innerWidth - margin)
+    ) {
+      left = centerX
+      top =
+        triggerRect.top - height - offset >= margin
+          ? triggerRect.top - height - offset
+          : triggerRect.bottom + offset
+    }
+
+    if (
+      placement === 'n' &&
+      top < margin &&
+      triggerRect.bottom + offset + height <= window.innerHeight - margin
+    ) {
+      top = triggerRect.bottom + offset
+    } else if (
+      placement === 's' &&
+      top + height > window.innerHeight - margin &&
+      triggerRect.top - offset - height >= margin
+    ) {
+      top = triggerRect.top - height - offset
+    }
+
+    const maxLeft = Math.max(margin, window.innerWidth - width - margin)
+    const maxTop = Math.max(margin, window.innerHeight - height - margin)
+    left = Math.min(Math.max(left, margin), maxLeft)
+    top = Math.min(Math.max(top, margin), maxTop)
+
     Object.assign(container.style, { left: `${left}px`, top: `${top}px` })
   }
 
@@ -208,7 +263,8 @@ $(document).keydown(function (e) {
   }
 
   document.addEventListener('focusin', ({ target }) => {
-    if (target.matches('.tooltipped--tappable')) showTooltip(target)
+    const trigger = target.closest?.('.tooltipped')
+    if (trigger === target && isTappableTooltip(trigger)) showTooltip(trigger)
   })
   document.addEventListener('focusout', ({ target }) => {
     if (target === activeTrigger) removeTooltips()
@@ -229,15 +285,31 @@ $(document).keydown(function (e) {
     'touchstart',
     ({ target }) => {
       const trigger = target.closest?.('.tooltipped')
-      if (trigger?.classList.contains('tooltipped--tappable'))
+      if (!isTappableTooltip(trigger, target)) return
+      lastTouchTrigger = trigger
+      lastTouchAt = Date.now()
+      if (activeTrigger === trigger) {
+        removeTooltips()
+      } else {
         showTooltip(trigger)
+      }
     },
     { passive: true }
   )
   document.addEventListener('click', ({ target }) => {
-    // Prevent tooltip removal when clicking on a tooltip trigger or the tooltip itself
-    if (!target.closest?.('.tooltipped--tappable, #tooltip-container'))
-      removeTooltips()
+    const trigger = target.closest?.('.tooltipped')
+    if (trigger && isTappableTooltip(trigger, target)) {
+      const fromRecentTouch =
+        trigger === lastTouchTrigger && Date.now() - lastTouchAt < 500
+      if (fromRecentTouch) return
+      if (activeTrigger === trigger) {
+        removeTooltips()
+      } else {
+        showTooltip(trigger)
+      }
+      return
+    }
+    if (!target.closest?.('#tooltip-container')) removeTooltips()
   })
   // Captured so scrolls inside a nested container (a sidebar, a modal)
   // count too; they don't bubble.

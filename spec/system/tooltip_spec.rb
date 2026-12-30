@@ -29,4 +29,28 @@ RSpec.describe "Tooltips", type: :system do
     expect(opened).to eq(["active whitespace-pre-wrap", "Drafts: $5.00\nWith HCB: $1.00"])
     expect(closed).to eq("")
   end
+
+  it "opens tooltips on tap for non-interactive info icons and clamps them inside a 320px viewport" do
+    page.driver.resize(320, 740)
+    visit my_reimbursements_path
+    expect(page).to have_text("No reports found!")
+
+    execute_script(<<~JS)
+      document.body.insertAdjacentHTML(
+        'beforeend',
+        '<a id="info-tip" class="tooltipped tooltipped--w" aria-label="Per IRS guidelines, for a contribution to be tax-deductible, no goods or services may be provided." style="position:fixed;top:120px;left:12px;">i</a>'
+      )
+    JS
+
+    find("#info-tip").click
+    expect(page).to have_css("#tooltip-container.active", text: "Per IRS guidelines")
+
+    rect = find("#tooltip-container").evaluate_script("this.getBoundingClientRect().toJSON()")
+    expect(rect["left"]).to be >= 0
+    expect(rect["right"]).to be <= 320
+
+    # Tapping again closes the tooltip
+    find("#info-tip").click
+    expect(page).to have_no_css("#tooltip-container.active")
+  end
 end
