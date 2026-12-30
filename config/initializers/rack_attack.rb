@@ -106,16 +106,23 @@ class Rack::Attack
     csp_report.call(req) && req.content_length.to_i > Rails.configuration.constants[:csp_violation_report_max_bytes]
   end
 
+  posthog_proxy = ->(req) { PosthogService.proxy_path?(req.path) }
+
+  blocklist("oversized posthog proxy payloads") do |req|
+    posthog_proxy.call(req) && req.content_length.to_i > Rails.configuration.constants[:posthog_proxy_max_bytes]
+  end
+
   # Throttle all requests by IP (60rpm)
   #
   # Key: "rack::attack:#{Time.now.to_i/:period}:req/ip:#{req.ip}"
   throttle("req/ip", limit: 1000, period: 5.minutes) do |req|
-    # Browsers, not users, decide CSP report volume; throttled separately below.
+    # Browsers, not users, decide CSP report and PostHog replay volume; throttled separately below.
     req.ip unless req.path.start_with?("/assets") ||
                   req.path.start_with?("/admin") ||
                   req.path.start_with?("/stats") ||
                   csp_report.call(req) ||
-                  mcp_with_token.call(req)
+                  mcp_with_token.call(req) ||
+                  posthog_proxy.call(req)
   end
 
   # Key: "rack::attack:#{Time.now.to_i/:period}:csp-reports/ip:#{req.ip}"
@@ -131,6 +138,14 @@ class Rack::Attack
     "global" if csp_report.call(req)
   end
 
+  throttle("posthog-proxy/ip", limit: 300, period: 1.minute) do |req|
+    req.ip if posthog_proxy.call(req)
+  end
+
+  throttle("posthog-proxy/global", limit: 15_000, period: 1.minute) do |req|
+    "global" if posthog_proxy.call(req)
+  end
+
   ### Prevent Brute-Force Login Attacks ###
 
   # The most common brute-force login attack is a brute-force password
@@ -142,8 +157,10 @@ class Rack::Attack
 
   # Paths that initiate a Login flow. /logins is the canonical entry point;
   # /first creates a Login on the existing-user branch of the FIRST signup
-  # form. Both should share the same per-IP and per-email throttles.
-  LOGIN_INITIATION_PATHS = ["/logins", "/first"].freeze
+  # form; /logins/passkey creates a verified Login from a passkey. All share
+  # the per-IP throttle. A passkey sign-in sends no email, so the per-email
+  # throttle skips it; its failures count towards the fail2ban below instead.
+  LOGIN_INITIATION_PATHS = ["/logins", "/logins/passkey", "/first"].freeze
 
   # Throttle POST requests to login-initiation paths by IP address
   #
@@ -152,6 +169,14 @@ class Rack::Attack
     if LOGIN_INITIATION_PATHS.include?(req.normalized_path) && req.post?
       req.ip
     end
+  end
+
+  # Throttle /logins/passkey_options by IP address since each call writes a
+  # single-use challenge key to Redis. HEAD runs the action too. Every visit to
+  # the sign-in page asks for a challenge, and a classroom shares one IP and
+  # arrives all at once, so the limit is counted over five minutes, not one.
+  throttle("logins/passkey_options/ip", limit: 300, period: 5.minutes) do |req|
+    req.ip if (req.get? || req.head?) && req.normalized_path == "/logins/passkey_options"
   end
 
   # Throttle POST requests to login-initiation paths by email param
@@ -211,9 +236,9 @@ class Rack::Attack
   end
 
   # Only the app knows whether an attempt failed, so LoginsController#complete
-  # records failures with `Fail2Ban.filter` (LOGIN_COMPLETE_FAIL2BAN) and this
-  # rule turns away an IP once it's banned. Spraying guesses across many
-  # accounts gets past the per-user cap, but not this.
+  # and #passkey record failures with `Fail2Ban.filter` (LOGIN_COMPLETE_FAIL2BAN)
+  # and this rule turns an IP away from both once it's banned. Spraying guesses
+  # across many accounts gets past the per-user cap, but not this.
   LOGIN_COMPLETE_FAIL2BAN = { maxretry: 30, findtime: 15.minutes, bantime: 1.hour }.freeze
 
   def self.login_complete_fail2ban_key(ip)
@@ -222,7 +247,7 @@ class Rack::Attack
 
   blocklist("fail2ban failed login completions") do |req|
     req.post? &&
-      LOGIN_COMPLETE_PATH.match?(req.normalized_path) &&
+      (LOGIN_COMPLETE_PATH.match?(req.normalized_path) || req.normalized_path == "/logins/passkey") &&
       Rack::Attack::Fail2Ban.banned?(login_complete_fail2ban_key(req.ip))
   end
 

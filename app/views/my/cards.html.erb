@@ -2,27 +2,27 @@
 <% page_md %>
 <%= render "users/nav", selected: :cards %>
 <% if @stripe_cards.any? || current_user(allow_unverified: true).verified? %>
-  <h1 class="heading flex items-center flex-col sm:flex-row border-0 mb-0">
-    <span class="flex items-center">
+  <div class="flex flex-wrap items-center justify-between gap-2 sm:mt-5">
+    <h1 class="flex items-center border-0 m-0 pb-0 max-sm:text-2xl">
       Cards
-      <%= badge_for @stripe_cards.active.count + @emburse_cards.count, class: "bg-muted" %>
-    </span>
-    <div class="flex ml-auto gap-3 items-center -mt-3">
+      <%= badge_for @stripe_cards.active.count + @emburse_cards.count, class: "bg-muted max-sm:ml-2" %>
+    </h1>
+    <div class="flex gap-2 sm:gap-3 items-center">
       <%= pop_icon_to @view == "list" ? "grid" : "list",
                       upsert_query_params("view" => @view == "list" ? "grid" : "list"),
-                      class: "mb-1 tooltipped tooltipped--s",
+                      class: "tooltipped tooltipped--s",
                       aria: { label: @view == "list" ? "Grid view" : "List view" },
                       data: { turbo_prefetch: "false" } %>
-      <button class="btn bg-success mb-1" data-modal="order_card" <% if current_user.events.not_demo_mode.where.not(id: current_user.reader_events).none? %> disabled<% end %>>
-        <%= inline_icon "card-add" %>
+      <button class="btn bg-success max-sm:px-3 max-sm:text-sm" data-modal="order_card" <% if current_user.events.not_demo_mode.where.not(id: current_user.reader_events).none? %> disabled<% end %>>
+        <%= inline_icon "card-add", class: "hidden sm:block" %>
         Order a card
       </button>
     </div>
-  </h1>
+  </div>
   <div class="flex items-center gap-2 mt-2">
-    <%= form_with(model: false, local: true, method: :get, class: "flex-1") do |form| %>
-      <%= hidden_field_tag :status, @status if @status %>
-      <%= hidden_field_tag :type, @type if @type %>
+    <%= form_with(model: false, local: true, method: :get, class: "flex-1 min-w-0") do |form| %>
+      <%= hidden_field_tag :status, @status, id: nil if @status %>
+      <%= hidden_field_tag :type, @type, id: nil if @type %>
       <%= render "events/filters/search", form: %>
     <% end %>
     <% if @filter_applied %>

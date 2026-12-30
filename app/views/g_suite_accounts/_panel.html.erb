@@ -58,7 +58,7 @@
                 <% end %>
                 <%= link_to "Delete",
                   account,
-                  data: { turbo_method: :delete, turbo_confirm: "Deleting #{account.address} is *permanent, irreversible, and does not back up any data*. Are you sure you want to continue?", turbo_confirm_danger: true } if allowed_to?(:destroy?, account) %>
+                  data: { turbo_method: :delete, turbo_confirm: "Are you sure you want to delete #{account.address}? This permanently deletes the account without backing up any of its data, and can't be undone.", turbo_confirm_danger: true } if allowed_to?(:destroy?, account) %>
                 <%= link_to "Unmanage",
                   g_suite_account_unmanage_path(account.id, confirm: account.address),
                   data: { turbo_method: :put, turbo_confirm: "Unmanaging #{account.address} removes it and its aliases from HCB, but leaves the Google Workspace account and its aliases intact. This can’t be undone. Are you sure you want to continue?", turbo_confirm_danger: true } if allowed_to?(:unmanage?, account) %>
@@ -104,7 +104,7 @@
                 <p class="m-auto muted"><%= 30 - account.g_suite_aliases.size %> / 30 aliases remaining</p>
               </div>
               <div class="alias-form" data-behavior="autohide">
-                <%= form_with(url: g_suite_account_g_suite_aliases_path(g_suite_account_id: account.id), method: :post, data: { turbo: false }) do |form| %>
+                <%= form_with(url: g_suite_account_g_suite_aliases_path(g_suite_account_id: account.id), method: :post, namespace: dom_id(account), data: { turbo: false }) do |form| %>
                   <div class="flex flex-row m-auto">
                     <div class="field m-2">
                       <div class="flex items-center">

@@ -18,11 +18,11 @@
       <td style="text-align: right;">Requested at:</td>
       <td><%= format_datetime @paypal_transfer.created_at %></td>
     </tr>
-    <tr class="fs-exclude">
+    <tr class="ph-no-capture">
       <td style="text-align: right;">Sent To:</td>
       <td><%= @paypal_transfer.recipient_name %></td>
     </tr>
-    <tr class="fs-exclude">
+    <tr class="ph-no-capture">
       <td style="text-align: right;">PayPal Email:</td>
       <td><%= @paypal_transfer.recipient_email %></td>
     </tr>
@@ -41,7 +41,7 @@
       </tr>
     <% end %>
     <% if @paypal_transfer.employee_payment.present? %>
-      <tr class="fs-exclude">
+      <tr class="ph-no-capture">
         <td style="text-align: right;">Employee:</td>
         <td><%= @paypal_transfer.employee_payment.employee.user.name %></td>
       </tr>

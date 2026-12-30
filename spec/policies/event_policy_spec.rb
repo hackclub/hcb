@@ -214,7 +214,7 @@ RSpec.describe EventPolicy, type: :policy do
     end
   end
 
-  describe "payments and contractors outside the rollout" do
+  describe "payments and contractors rollout" do
     let(:user) { create(:user) }
     let(:event) { create(:event, organizers: [user]) }
     let(:payee) { create(:payee, event:) }
@@ -234,6 +234,21 @@ RSpec.describe EventPolicy, type: :policy do
     end
 
     it "hides them from an org that never used them" do
+      expect(described_class.new(event, user:).apply(:payments?)).to eq(false)
+      expect(described_class.new(event, user:).apply(:contractors?)).to eq(false)
+    end
+
+    it "shows payments but not contractors with only the payments flag" do
+      Flipper.enable(:payments_contractors_refresh_2026_06_26, event)
+
+      expect(described_class.new(event, user:).apply(:payments?)).to eq(true)
+      expect(described_class.new(event, user:).apply(:contractors?)).to eq(false)
+      expect(Payroll::PositionPolicy.new(event, user:).apply(:new?)).to eq(false)
+    end
+
+    it "shows neither with only the contractors flag" do
+      Flipper.enable(:contractors_2026_12_29, event)
+
       expect(described_class.new(event, user:).apply(:payments?)).to eq(false)
       expect(described_class.new(event, user:).apply(:contractors?)).to eq(false)
     end

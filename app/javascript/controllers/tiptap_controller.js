@@ -28,6 +28,7 @@ export default class extends Controller {
     autosave: Boolean,
     followers: Number,
     published: Boolean,
+    labelledBy: String,
   }
 
   editor = null
@@ -80,6 +81,11 @@ export default class extends Controller {
       editorProps: {
         attributes: {
           class: 'outline-none',
+          role: 'textbox',
+          'aria-multiline': 'true',
+          ...(this.labelledByValue && {
+            'aria-labelledby': this.labelledByValue,
+          }),
         },
       },
       content,

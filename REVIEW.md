@@ -27,14 +27,14 @@ PRs that change `REVIEW.md`, `.claude/`, `.github/`, `CLAUDE.md`, `AGENTS.md`, o
   - Concurrency/TOCTOU race, non-atomic or non-idempotent side effect around money movement or external APIs, consuming approval/rate budgets before input validation, or sending notifications with wrong amounts, recipients, or status.
   - Unbounded memory/query work or severe N+1 on tables that grow with organization history, or a CSS/layout regression that breaks a named core flow (e.g. a form that can no longer be submitted).
   - Unsafe schema migration (table lock/rewrite, dropping a live column, non-concurrent index, unvalidated constraint on a high-volume table, or an unbatched data backfill inside a migration). High-volume tables include transactions (raw, canonical, pending), ledger items and mappings, `hcb_codes`, receipts, users, and `versions`.
-- **P2 (Medium — non-blocking):** Secondary edge-case bug, minor UX/dark-mode/accessibility issue, minor inefficiency on a bounded admin view, or **untested critical path**: a new or changed authorization, session, money-movement, or ledger branch with no spec in the PR. Report these as one combined note listing each new or changed branch and the spec file it belongs in. That note is always included and does not count toward the cap of 5 other P2/P3 notes.
+- **P2 (Medium — non-blocking):** Secondary edge-case bug, minor UX/dark-mode/accessibility issue, minor inefficiency on a bounded admin view, or **untested critical path**: a new or changed authorization, session, money-movement, or ledger branch with no spec in the PR. Report these as one combined note listing each new or changed branch and the spec file it belongs in, and only after reading the PR's specs and searching the existing ones for that branch. That note is always included and does not count toward the cap of 5 other P2/P3 notes.
 - **P3 (Low — omit unless genuinely helpful):** Small cleanup, convention, or doc fix. Do not spam style nits.
 
 A blocking finding must name the exact line, the request/job/webhook/deploy that triggers it, and the wrong outcome. If you cannot name all three, it is not blocking.
 
 ## What CI Already Owns (Do Not Flag)
 
-Do not spend review budget on checks enforced by `.github/workflows/ci.yml`:
+Do not spend review budget on checks enforced by `.rwx/ci.yml`:
 - The RSpec suite (sharded). Do not re-derive what an existing spec already covers; do check whether *new* behavior has specs.
 - Formatting and lint: RuboCop (including HCB's custom cops in `lib/rubocop/cop/hcb/`, e.g. `Hcb/TurboMethod` and `Hcb/TurboConfirm`), ERB Lint, Herb lint (including `parser-no-errors` on every view, which catches broken template structure), and ESLint/Prettier over `app/javascript/` (Prettier also covers stylesheets).
 - Static Brakeman signatures, `zeitwerk:check`, `annotaterb --frozen`, and reversibility of migrations added in the PR.

@@ -98,6 +98,10 @@
               <%= render partial: "admin/payment_link", locals: { payout: @wise_transfer } %>
             </td>
           </tr>
+          <tr>
+            <td>Entity type:</td>
+            <td><%= @wise_transfer.payment.legal_entity&.entity_type&.humanize || "Unknown" %></td>
+          </tr>
         <% end %>
         <% if @wise_transfer.wise_id.present? %>
           <tr>
@@ -110,7 +114,7 @@
       </tbody>
     </table>
 
-    <table class="w-full table-fixed border-box max-w-[500px] min-w-0 fs-exclude">
+    <table class="w-full table-fixed border-box max-w-[500px] min-w-0 ph-no-capture">
       <tbody>
         <tr>
           <td>Sent To:</td>
@@ -211,7 +215,7 @@
             <%= form.label(:wise_recipient_id, "Wise recipient ID", class: "bold mb1") %> <br>
             <%= form.text_field(
                   :wise_recipient_id,
-                  class: "w-[400px] fs-exclude",
+                  class: "w-[400px] ph-no-capture",
                   placeholder: "https://wise.com/recipients/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
                   data: {
                     controller: "strip-prefix",

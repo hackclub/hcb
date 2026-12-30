@@ -92,27 +92,27 @@
               </td>
               <td>
                 <span class="flex items-center gap-1">
-                  <strong><%= contractor.payee.display_name %></strong>
+                  <strong class="ph-mask"><%= contractor.payee.display_name %></strong>
                   <% if pending.positive? %>
                     <span class="contractor-review-badge"><%= pending %></span>
                   <% end %>
                 </span>
                 <% if show_details %>
-                  <span class="muted block"><%= contractor.payee.email %></span>
+                  <span class="muted block ph-no-capture"><%= contractor.payee.email %></span>
                 <% end %>
               </td>
               <td><%= contractor.period_label %></td>
               <% if show_details %>
                 <td><%= "#{render_money_short(contractor.rate_cents)}#{contractor.rate_suffix}" %></td>
               <% end %>
-              <td style="max-width: 25ch;" class="overflow-hidden truncate" title="<%= contractor.description %>">
+              <td style="max-width: 25ch;" class="overflow-hidden truncate ph-mask" title="<%= contractor.description %>">
                 <%= contractor.description %>
               </td>
               <% if show_details %>
                 <td class="text-right">
                   <%= render_money contractor.payee.total_paid_cents %>
                   <%= link_to "", payroll_position_path(contractor),
-                        class: "stretched-link",
+                        class: "stretched-link ph-mask",
                         data: contractor_popover_data(contractor) %>
                 </td>
               <% end %>
