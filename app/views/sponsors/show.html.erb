@@ -47,7 +47,7 @@
   <% end %>
 </h2>
 
-<% invoices = @sponsor.invoices.order(created_at: :desc) %>
+<% invoices = @sponsor.invoices.includes(:ledger_item).order(created_at: :desc) %>
 <% if invoices.any? %>
   <article class="table-container">
     <table>
