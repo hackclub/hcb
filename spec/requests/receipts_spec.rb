@@ -84,4 +84,64 @@ RSpec.describe "Receipts", type: :request do
       expect(response.body).not_to include("Upload method")
     end
   end
+
+  describe "files on a contractor's invoice" do
+    let(:event) { create(:event) }
+    let(:legal_entity) { create(:legal_entity) }
+    let(:position) { create(:payroll_position, payee: create(:payee, event:, legal_entity:), aasm_state: :onboarded) }
+    let(:invoice) { position.invoices.create!(name: "Hours", amount_cents: 50_00, start_date: position.start_date, end_date: position.start_date) }
+    let(:contractor) { create(:legal_entity_user, legal_entity:, user: create(:user)).user }
+    let(:member) { create(:organizer_position, event:, role: :member).user }
+
+    def add_files(count, upload_method:, **params)
+      files = Array.new(count) { fixture_file_upload("receipt.png", "image/png") }
+      post receipts_path, params: { receiptable_type: "Payroll::Invoice", receiptable_id: invoice.id, upload_method:, file: files, **params }
+    end
+
+    it "lets the contractor add files from My Pay until the invoice is reviewed" do
+      sign_in_with(contractor)
+
+      add_files(2, upload_method: "contractor_invoice", redirect_url: my_pay_path)
+
+      expect(response).to redirect_to(my_pay_path)
+      expect(invoice.receipts.pluck(:user_id, :upload_method)).to eq([[contractor.id, "contractor_invoice"]] * 2)
+
+      invoice.update_columns(aasm_state: "approved")
+      expect { add_files(1, upload_method: "contractor_invoice", redirect_url: my_pay_path) }.not_to change(Receipt, :count)
+      expect(flash[:error]).to be_present
+    end
+
+    it "lets a member of the organization add and remove files until the invoice is reviewed" do
+      sign_in_with(member)
+
+      # Dropping a file on the invoice's page is its own upload method
+      add_files(1, upload_method: "payroll_invoice_page")
+      add_files(1, upload_method: "payroll_invoice_page_drag_and_drop")
+      expect(invoice.receipts.pluck(:upload_method)).to contain_exactly("payroll_invoice_page", "payroll_invoice_page_drag_and_drop")
+
+      delete receipt_path(invoice.receipts.first, format: :html)
+      expect(invoice.receipts.count).to eq(1)
+
+      invoice.update_columns(aasm_state: "approved")
+      delete receipt_path(invoice.receipts.first, format: :html)
+      add_files(1, upload_method: "payroll_invoice_page")
+      expect(invoice.receipts.count).to eq(1)
+    end
+
+    it "refuses someone with nothing to do with the invoice" do
+      sign_in_with(create(:user))
+
+      expect { add_files(1, upload_method: "contractor_invoice") }.not_to change(Receipt, :count)
+    end
+
+    it "stops at the most files an invoice can hold" do
+      stub_const("Payroll::Invoice::MAX_FILES", 2)
+      sign_in_with(contractor)
+
+      add_files(3, upload_method: "contractor_invoice", redirect_url: my_pay_path)
+
+      expect(invoice.receipts.count).to eq(2)
+      expect(flash[:error]).to be_present
+    end
+  end
 end

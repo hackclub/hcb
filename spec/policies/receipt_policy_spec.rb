@@ -79,4 +79,33 @@ RSpec.describe ReceiptPolicy, type: :policy do
       end
     end
   end
+
+  context "when the receipt is on a contractor's invoice" do
+    let(:event) { create(:event) }
+    let(:legal_entity) { create(:legal_entity) }
+    let(:position) { create(:payroll_position, payee: create(:payee, event:, legal_entity:), aasm_state: :onboarded) }
+    let(:invoice) { position.invoices.create!(name: "Hours", amount_cents: 50_00, start_date: position.start_date, end_date: position.start_date) }
+    let(:contractor) { create(:legal_entity_user, legal_entity:, user: create(:user)).user }
+    let(:member) { create(:organizer_position, event:, role: :member).user }
+    let(:reader) { create(:organizer_position, event:, role: :reader).user }
+    let(:receipt) { Receipt.new(receiptable: invoice, user: contractor) }
+
+    def allowed?(rule, user) = described_class.new(receipt, user:).apply(rule)
+
+    it "lets the organization's members delete it while the invoice awaits review" do
+      expect(allowed?(:destroy?, member)).to be(true)
+      expect(allowed?(:destroy?, reader)).to be(false)
+      expect(allowed?(:destroy?, contractor)).to be(false)
+    end
+
+    %w[approved rejected canceled].each do |state|
+      it "freezes it once the invoice is #{state}" do
+        invoice.update_columns(aasm_state: state)
+
+        expect(allowed?(:destroy?, member)).to be(false)
+        expect(allowed?(:reverse?, contractor)).to be(false)
+        expect(allowed?(:destroy?, create(:user, :make_admin))).to be(true)
+      end
+    end
+  end
 end

@@ -103,6 +103,36 @@ RSpec.describe Payroll::InvoicesController do
 
         expect(response).to have_http_status(:unprocessable_content)
       end
+
+      it "takes several files and hands every one to the payment" do
+        stub_balance(100_00)
+
+        post :create, params: invoice_params(file: Array.new(3) { fixture_file_upload("receipt.png", "image/png") })
+
+        invoice = Payroll::Invoice.sole
+        expect(invoice.receipts.count).to eq(3)
+        expect(invoice.payment.receipts.count).to eq(3)
+      end
+
+      it "rejects more files than an invoice can hold" do
+        files = Array.new(Payroll::Invoice::MAX_FILES + 1) { fixture_file_upload("receipt.png", "image/png") }
+
+        expect { post :create, params: invoice_params(file: files) }.not_to change(Payroll::Invoice, :count)
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(flash[:error]).to eq("An invoice can have up to 10 files.")
+        expect(Receipt.count).to eq(0)
+      end
+
+      it "names the file that couldn't be attached, and creates nothing" do
+        files = [fixture_file_upload("receipt.png", "image/png"), fixture_file_upload("attachment1.txt", "text/plain")]
+
+        expect { post :create, params: invoice_params(file: files) }.not_to change(Payroll::Invoice, :count)
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(flash[:error]).to start_with("attachment1.txt couldn't be attached: ")
+        expect(Receipt.count).to eq(0)
+      end
     end
 
     context "as the contractor themselves" do
@@ -219,6 +249,28 @@ RSpec.describe Payroll::InvoicesController do
         expect(response.body).to include("No preview available for this file.")
       end
 
+      it "offers to add and remove files until the invoice is reviewed" do
+        get :show, params: { id: invoice.hashid }
+
+        expect(response.body).to include("Add a file", 'value="payroll_invoice_page"', receipt_path(receipt, format: :html))
+        expect(response.body).to include("Files added here are shared with #{payee.display_name}")
+
+        invoice.mark_rejected!(organizer)
+        get :show, params: { id: invoice.hashid }
+
+        expect(response.body).not_to include("Add a file")
+        expect(response.body).not_to include(receipt_path(receipt, format: :html))
+      end
+
+      it "says so instead once the invoice holds as many files as it can" do
+        stub_const("Payroll::Invoice::MAX_FILES", 1)
+
+        get :show, params: { id: invoice.hashid }
+
+        expect(response.body).to include("This invoice has 1 files, the most it can hold.")
+        expect(response.body).not_to include("Add a file")
+      end
+
       it "embeds PDFs so every page can be read" do
         receipt.file.blob.update!(content_type: "application/pdf")
 
@@ -240,6 +292,22 @@ RSpec.describe Payroll::InvoicesController do
 
       it "doesn't look invoices up by numeric id" do
         expect { get :show, params: { id: invoice.id } }.to raise_error(ActiveRecord::RecordNotFound)
+      end
+    end
+
+    context "as someone who can only read the organization" do
+      before do
+        reader = create(:user)
+        create(:organizer_position, event:, user: reader, role: :reader)
+        create_session(reader, verified: true)
+      end
+
+      it "shows the files without a way to add or remove one" do
+        get :show, params: { id: invoice.hashid }
+
+        expect(response.body).to include("receipt.png")
+        expect(response.body).not_to include("Add a file")
+        expect(response.body).not_to include(receipt_path(receipt, format: :html))
       end
     end
 

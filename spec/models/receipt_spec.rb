@@ -240,4 +240,45 @@ RSpec.describe Receipt, type: :model do
         .not_to have_enqueued_job(User::UpdateCardLockingJob)
     end
   end
+
+  describe "a receiptable's limit" do
+    let(:uploader) { create(:user) }
+    let(:position) { create(:payroll_position, payee: create(:payee, event: create(:event)), aasm_state: :onboarded) }
+    let(:invoice) { position.invoices.create!(name: "Hours", amount_cents: 50_00, start_date: position.start_date, end_date: position.start_date) }
+
+    def upload(receiptable)
+      Receipt.new(receiptable:, user: uploader, upload_method: :contractor_invoice,
+                  file: { io: file_fixture("receipt.png").open, filename: "receipt.png", content_type: "image/png" })
+    end
+
+    before { stub_const("Payroll::Invoice::MAX_FILES", 2) }
+
+    it "refuses a receipt once the receiptable is full" do
+      2.times { upload(invoice).save! }
+
+      full = upload(invoice)
+      expect(full).not_to be_valid
+      expect(full.errors[:base]).to include("No more than 2 files can be attached here")
+    end
+
+    it "refuses one moved there from the Receipt Bin too" do
+      2.times { upload(invoice).save! }
+      in_bin = upload(nil).tap(&:save!)
+
+      expect(in_bin.update(receiptable: invoice)).to be(false)
+    end
+
+    it "leaves receipts already on a full receiptable editable" do
+      receipts = Array.new(2) { upload(invoice).tap(&:save!) }
+
+      expect(receipts.first.update(suggested_memo: "December hours")).to be(true)
+    end
+
+    it "doesn't limit a receiptable without one" do
+      payment = create(:payment)
+
+      3.times { upload(payment).save! }
+      expect(payment.receipts.count).to eq(3)
+    end
+  end
 end

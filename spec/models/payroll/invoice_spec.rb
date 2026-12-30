@@ -129,4 +129,17 @@ RSpec.describe Payroll::Invoice, type: :model do
       expect(invoice.reviewed_by).to be_nil
     end
   end
+
+  # Approving copies the files to the payment, so they're only open to change before then.
+  describe "#locked?" do
+    it "is false only while the invoice awaits review" do
+      invoice = build_invoice.tap(&:save!)
+      expect(invoice).not_to be_locked
+
+      %w[approved rejected canceled].each do |state|
+        invoice.aasm_state = state
+        expect(invoice).to be_locked
+      end
+    end
+  end
 end

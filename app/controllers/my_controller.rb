@@ -217,7 +217,7 @@ class MyController < ApplicationController
     # duplicating information.
     @invoices = Payroll::Invoice.where(payroll_position: @contractor_positions)
                                 .where(aasm_state: "submitted")
-                                .includes(payroll_position: { payee: :event })
+                                .includes(:receipts, payroll_position: { payee: :event })
                                 .order(created_at: :desc)
   end
 

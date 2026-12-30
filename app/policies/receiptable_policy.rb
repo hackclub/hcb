@@ -8,7 +8,8 @@ class ReceiptablePolicy < ApplicationPolicy
 
   private
 
-  # Only expenses can be locked: once their report has been submitted.
+  # Expenses lock once their report has been submitted, and contractor
+  # invoices once they've been reviewed.
   def unlocked? = !record.try(:locked?)
 
   # A transaction's receipts are attached to its ledger item

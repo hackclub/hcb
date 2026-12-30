@@ -70,4 +70,14 @@ RSpec.describe Metric::User::ContractorsPaid do
 
     expect(described_class.new(subject: user).calculate).to include(invoiceCount: 2, medianApprovalSeconds: 2.hours.to_i)
   end
+
+  it "still times an invoice the reviewer added a file of their own to" do
+    position = create(:payroll_position, payee: create(:payee, event:), aasm_state: :onboarded)
+    june = Time.zone.local(Metric.year, 6, 1, 9)
+    invoice = approved_invoice(position, submitted_at: june, approved_at: june + 2.hours)
+    Receipt.create!(receiptable: invoice, user:, upload_method: :payroll_invoice_page,
+                    file: { io: file_fixture("receipt.png").open, filename: "receipt.png" })
+
+    expect(described_class.new(subject: user).calculate).to include(invoiceCount: 1, medianApprovalSeconds: 2.hours.to_i)
+  end
 end

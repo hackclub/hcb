@@ -40,7 +40,9 @@ class Metric
 
         # Invoices a manager uploads on a contractor's behalf are approved in the
         # same request, so they'd drag "how long you took to sign off" to zero.
-        uploaded_by_reviewer = Receipt.where(receiptable_type: "Payroll::Invoice")
+        # Only the files the invoice was submitted with count: a reviewer can
+        # add one of their own to a contractor's invoice before approving it.
+        uploaded_by_reviewer = Receipt.where(receiptable_type: "Payroll::Invoice", upload_method: :contractor_invoice)
                                       .where("receipts.receiptable_id = payroll_invoices.id AND receipts.user_id = payroll_invoices.reviewed_by_id")
         median_approval_seconds = invoices.where(uploaded_by_reviewer.arel.exists.not).pick(Arel.sql("PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM payroll_invoices.approved_at - payroll_invoices.created_at))"))
 

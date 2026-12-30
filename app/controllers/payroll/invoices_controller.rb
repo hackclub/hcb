@@ -29,6 +29,10 @@ module Payroll
         flash.now[:error] = "Please attach an invoice or supporting document."
         return render_form_error
       end
+      if attachments.size > Payroll::Invoice::MAX_FILES
+        flash.now[:error] = "An invoice can have up to #{Payroll::Invoice::MAX_FILES} files."
+        return render_form_error
+      end
 
       ActiveRecord::Base.transaction do
         # Serializes submissions so an expired position's single final invoice
@@ -59,7 +63,7 @@ module Payroll
         end
       end
     rescue ActiveRecord::RecordInvalid => e
-      flash.now[:error] = e.record.errors.full_messages.to_sentence
+      flash.now[:error] = invalid_record_message(e.record)
       render_form_error
     end
 
@@ -129,6 +133,14 @@ module Payroll
     # The form targets _top so success can redirect; errors re-render only the form, inside its modal.
     def render_form_error
       render turbo_stream: turbo_stream.replace([@position, :invoice_form], template: "payroll/invoices/new"), status: :unprocessable_content
+    end
+
+    # One rejected file fails the whole submission, so say which one it was.
+    def invalid_record_message(record)
+      message = record.errors.full_messages.to_sentence
+      return message unless record.is_a?(Receipt) && record.file.attached?
+
+      "#{record.file.filename} couldn't be attached: #{message}"
     end
 
     def already_reviewed_message

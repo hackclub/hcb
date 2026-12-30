@@ -47,7 +47,8 @@ class ReceiptPolicy < ApplicationPolicy
     end
   end
 
-  # Only expenses can be locked: once their report has been submitted.
+  # Expenses lock once their report has been submitted, and contractor
+  # invoices once they've been reviewed.
   def unlocked? = !record&.receiptable.try(:locked?)
 
 end

@@ -175,7 +175,22 @@
               <td class="nowrap"><%= invoice.period_label || tag.span("—", class: "muted") %></td>
               <td class="text-right"><%= render_money invoice.amount_cents %></td>
               <td class="text-right">
-                <%= button_to "Cancel", cancel_payroll_invoice_path(invoice), class: "btn btn-small bg-muted", data: { turbo_confirm: "Cancel this invoice? #{invoice.event.name} will no longer be able to review it." } %>
+                <%# Wraps so that a long description leaves both actions in view %>
+                <div class="flex flex-wrap items-center justify-end gap-2">
+                  <%# A file left off the invoice can be added until it's reviewed. Picking one sends it straight away. %>
+                  <% if invoice.receipts.size < invoice.receipt_limit %>
+                    <%= form_with url: receipts_path, multipart: true, data: { turbo: false, controller: "form" } do |form| %>
+                      <%= form.hidden_field :receiptable_type, value: invoice.class.name, id: nil %>
+                      <%= form.hidden_field :receiptable_id, value: invoice.id, id: nil %>
+                      <%= form.hidden_field :upload_method, value: "contractor_invoice", id: nil %>
+                      <%= form.hidden_field :redirect_url, value: my_pay_path, id: nil %>
+                      <%= form.file_field :file, id: dom_id(invoice, :file), multiple: true, include_hidden: false, class: "sr-only peer",
+                            accept: "image/*,image/heic,.pdf", data: { action: "change->form#submit" } %>
+                      <%= form.label :file, "Add file", for: dom_id(invoice, :file), class: "btn btn-small bg-muted peer-focus-visible:outline" %>
+                    <% end %>
+                  <% end %>
+                  <%= button_to "Cancel", cancel_payroll_invoice_path(invoice), class: "btn btn-small bg-muted", data: { turbo_confirm: "Cancel this invoice? #{invoice.event.name} will no longer be able to review it." } %>
+                </div>
               </td>
             </tr>
           <% end %>

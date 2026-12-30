@@ -16,7 +16,13 @@
         <div class="card p-0 overflow-hidden">
           <div class="flex items-center justify-between gap-2 px-4 py-2 border-b border-gray-200 dark:border-gray-700">
             <strong class="truncate" title="<%= receipt.file.filename %>"><%= receipt.file.filename %></strong>
-            <%= link_to "Open file", file_path, target: "_blank", class: "text-sm nowrap no-underline" %>
+            <div class="flex items-center gap-3 nowrap">
+              <%= link_to "Open file", file_path, target: "_blank", class: "text-sm no-underline" %>
+              <% if @invoice.submitted? && allowed_to?(:destroy?, receipt) %>
+                <% remove_confirmation = { turbo_method: :delete, turbo_confirm: "Remove #{receipt.file.filename} from this invoice?", turbo_confirm_danger: true } %>
+                <%= link_to "Remove", receipt_path(receipt, format: :html), class: "text-sm no-underline error", data: remove_confirmation %>
+              <% end %>
+            </div>
           </div>
           <%# Embed PDFs so every page can be read before approving, not just the first page's preview %>
           <% if receipt.file.content_type == "application/pdf" %>
@@ -38,6 +44,22 @@
           This invoice was submitted without a file.
           <% if allowed_to?(:approve?, @invoice) && @invoice.submitted? %>Check the details before approving.<% end %>
         </p>
+      </div>
+    <% end %>
+
+    <%# Until the invoice is reviewed: approving it copies its files to the payment, so a later one would be left behind %>
+    <% if @invoice.submitted? && allowed_to?(:upload?, @invoice, with: ReceiptablePolicy) %>
+      <div>
+        <% if @receipts.size < @invoice.receipt_limit %>
+          <%# The contractor sees the invoice's files from My Pay, and on the payment once it's approved %>
+          <p class="muted text-sm mt-0 mb-2">
+            Files added here are shared with <%= @position.payee.display_name %>. Keep internal notes in the comments below.
+          </p>
+          <%= render "receipts/form_v3", receiptable: @invoice, upload_method: "payroll_invoice_page", prompt: "Add a file",
+                turbo: false, redirect_url: payroll_invoice_path(@invoice) %>
+        <% else %>
+          <p class="muted text-sm my-0">This invoice has <%= @invoice.receipt_limit %> files, the most it can hold.</p>
+        <% end %>
       </div>
     <% end %>
 

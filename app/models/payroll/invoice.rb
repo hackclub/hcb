@@ -43,6 +43,9 @@ module Payroll
 
     has_paper_trail
 
+    # The most files one invoice can hold.
+    MAX_FILES = 10
+
     belongs_to :payroll_position, class_name: "Payroll::Position", inverse_of: :invoices
     belongs_to :reviewed_by, class_name: "User", optional: true
     belongs_to :payment, optional: true
@@ -139,6 +142,18 @@ module Payroll
 
     def marked_no_or_lost_receipt_at
       nil
+    end
+
+    # Approval copies the files to the payment (see copy_receipts_to_payment!),
+    # so one added or removed after the review would never reach it.
+    # ReceiptablePolicy and ReceiptPolicy stop both on a locked receiptable.
+    def locked?
+      !submitted?
+    end
+
+    # Checked by Receipt whenever one is put on the invoice.
+    def receipt_limit
+      MAX_FILES
     end
 
     # The thread is the organization's: the contractor never sees it, so they

@@ -715,5 +715,38 @@ RSpec.describe MyController do
       expect(response).to have_http_status(:ok)
       expect(response.body).not_to include("Your payout method needs attention")
     end
+
+    context "with an invoice awaiting review" do
+      let(:user) { sign_in_verified }
+      let(:position) { create(:payroll_position, payee: create(:payee, event: create(:event), legal_entity: user.personal_legal_entity), aasm_state: :onboarded) }
+      let!(:invoice) do
+        position.invoices.create!(name: "December hours", amount_cents: 50_00, start_date: position.start_date, end_date: position.start_date).tap do |invoice|
+          Receipt.create!(receiptable: invoice, user:, upload_method: :contractor_invoice, file: fixture_file_upload("receipt.png", "image/png"))
+        end
+      end
+
+      def add_file_form
+        Nokogiri::HTML5(response.body).at_css("form[action='#{receipts_path}']:has(input[name='receiptable_id'][value='#{invoice.id}'])")
+      end
+
+      it "lets the contractor add a file to it" do
+        get :pay
+
+        expect(add_file_form.at_css("input[name='receiptable_type']")["value"]).to eq("Payroll::Invoice")
+        expect(add_file_form.at_css("input[name='upload_method']")["value"]).to eq("contractor_invoice")
+        expect(add_file_form.at_css("input[name='redirect_url']")["value"]).to eq(my_pay_path)
+        expect(add_file_form.at_css("input[type=file][name='file[]'][multiple]")).to be_present
+        expect(add_file_form.at_css("label").text).to eq("Add file")
+      end
+
+      it "doesn't once the invoice holds as many files as it can" do
+        stub_const("Payroll::Invoice::MAX_FILES", 1)
+
+        get :pay
+
+        expect(response.body).to include("December hours")
+        expect(add_file_form).to be_nil
+      end
+    end
   end
 end
