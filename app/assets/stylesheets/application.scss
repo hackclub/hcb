@@ -612,8 +612,8 @@ summary {
   transform: rotate(180deg);
 }
 
-// Phone number input container
-.iti {
+// Phone number input container (exclude the floating country dropdown portal)
+.iti:not(.iti--container) {
   width: 100%;
 }
 
