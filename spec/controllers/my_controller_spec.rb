@@ -748,5 +748,74 @@ RSpec.describe MyController do
         expect(add_file_form).to be_nil
       end
     end
+
+    # My Pay is the only place a contractor sees what an invoice was sent with.
+    context "with invoices that have files" do
+      let(:user) { sign_in_verified }
+      let(:position) { create(:payroll_position, payee: create(:payee, event: create(:event), legal_entity: user.personal_legal_entity), aasm_state: :onboarded) }
+
+      def invoice_with(*filenames)
+        position.invoices.create!(name: "December hours", amount_cents: 50_00, start_date: position.start_date, end_date: position.start_date).tap do |invoice|
+          filenames.each do |filename|
+            Receipt.create!(receiptable: invoice, user:, upload_method: :contractor_invoice,
+                            file: { io: file_fixture("receipt.png").open, filename:, content_type: "image/png" })
+          end
+        end
+      end
+
+      def file_links(row_text)
+        row = Nokogiri::HTML5(response.body).css("tbody tr").find { |tr| tr.text.include?(row_text) }
+        row.css("a[href*='/rails/active_storage/']").map { |link| link.text.strip }
+      end
+
+      it "lists every file of one awaiting review, oldest first" do
+        invoice = invoice_with("invoice.png", "timesheet.png", "expenses.png")
+        # Not the order they come back in
+        invoice.receipts.find_by!(id: invoice.receipts.minimum(:id)).update_columns(created_at: 1.minute.from_now)
+
+        get :pay
+
+        expect(response.body).to include("View invoice (3 files)")
+        expect(file_links("Submitted")).to eq(["timesheet.png", "expenses.png", "invoice.png"])
+      end
+
+      it "links a single file as the invoice" do
+        invoice_with("invoice.png")
+
+        get :pay
+
+        expect(file_links("Submitted")).to eq(["View invoice"])
+      end
+
+      it "lists every file of a paid one in the payment history" do
+        allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL))
+        allow_any_instance_of(Event).to receive(:balance_available_v2_cents).and_return(100_00)
+        invoice = invoice_with("invoice.png", "timesheet.png")
+        expect(invoice.approve(reviewed_by: create(:user))).to be(true)
+
+        get :pay
+
+        expect(response.body).not_to include("Pending invoices")
+        expect(file_links("December hours")).to eq(["invoice.png", "timesheet.png"])
+      end
+
+      # How many queries a block makes for receipts and their files
+      def file_queries(&)
+        queries = 0
+        count = ->(*, payload) { queries += 1 if payload[:sql].match?(/receipts|active_storage/) }
+        ActiveSupport::Notifications.subscribed(count, "sql.active_record", &)
+        queries
+      end
+
+      it "loads the files of every invoice at once" do
+        invoice_with("invoice.png", "timesheet.png")
+        get :pay # anything loaded once per process
+        for_one_invoice = file_queries { get :pay }
+
+        2.times { invoice_with("invoice.png", "timesheet.png") }
+
+        expect(file_queries { get :pay }).to eq(for_one_invoice)
+      end
+    end
   end
 end
