@@ -409,6 +409,35 @@ $admin-row-shades: (
   }
 }
 
+@media (max-width: 639.98px) {
+  .admin-app {
+    td:not(.text-right):not(.muted) {
+      max-width: 11rem;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    td.wrap {
+      min-width: 0;
+      max-width: 14rem;
+    }
+
+    .table--sticky-actions {
+      > thead > tr > th:last-child,
+      > tbody > tr > td:last-child:not([colspan]) {
+        position: static;
+        right: auto;
+        z-index: auto;
+      }
+
+      > thead > tr > th:last-child::before,
+      > tbody > tr > td:last-child:not([colspan])::before {
+        display: none;
+      }
+    }
+  }
+}
+
 @keyframes admin-table-edge {
   0%,
   98% {

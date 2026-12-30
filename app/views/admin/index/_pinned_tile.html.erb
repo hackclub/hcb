@@ -9,11 +9,11 @@
       <span class="truncate text-xs muted"><%= card[:section] %></span>
     </span>
     <%# The pin takes the badge's place, so it needs no space of its own. The tile's gap spaces the badge, not its own margin. %>
-    <span class="relative shrink-0 flex items-center justify-end min-w-5 h-6 [&_.badge]:ml-0">
+    <span class="admin-pinned-tile__badge-wrap relative shrink-0 flex items-center justify-end min-w-5 h-6 [&_.badge]:ml-0">
       <% if badge %>
-        <span class="flex transition-opacity group-hover:opacity-0 group-focus-within:opacity-0"><%= badge %></span>
+        <span class="admin-pinned-tile__badge flex transition-opacity group-hover:opacity-0 group-focus-within:opacity-0"><%= badge %></span>
       <% end %>
-      <span class="absolute right-0 top-1/2 -translate-y-1/2 flex opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+      <span class="admin-pinned-tile__unpin absolute right-0 top-1/2 -translate-y-1/2 flex opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
         <%= admin_pin_icon card[:id], size: 20 %>
       </span>
     </span>

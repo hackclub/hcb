@@ -35,3 +35,23 @@
     transform: none !important;
   }
 }
+
+@media (hover: none) {
+  .admin-pin[aria-pressed='false'] {
+    pointer-events: none;
+  }
+
+  .admin-pinned-tile__badge-wrap {
+    gap: 0.375rem;
+  }
+
+  .admin-pinned-tile__badge {
+    opacity: 1 !important;
+  }
+
+  .admin-pinned-tile__unpin {
+    position: static !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+}

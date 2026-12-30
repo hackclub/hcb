@@ -13,11 +13,11 @@
   <h1 class="border-b-0">Statement of Activity</h1>
 <% end %>
 
-<div class="flex gap-4 items-center">
+<div class="flex flex-wrap gap-4 items-center">
   <%= form_with(
         method: :get,
         data: { controller: "form" },
-        class: "mb-0 flex-grow flex items-center gap-4"
+        class: "mb-0 flex-grow flex flex-wrap items-center gap-4"
       ) do |form| %>
     <% if date_range %>
       <%# One picker for both ends; submits once the range is picked. %>
@@ -32,7 +32,7 @@
         data-date-range-picker-name-start-value="start"
         data-date-range-picker-name-end-value="end"></div>
     <% else %>
-      <div class="flex gap-2 items-center w-fit text-nowrap">
+      <div class="flex flex-wrap gap-2 items-center w-fit text-nowrap">
         <%= form.label(:start, "From") %>
         <%= form.date_field :start, value: statement_of_activity.start_date, data: { action: "change->form#submit" }, class: "mb-0" %>
         <%= form.label(:end, "To") %>

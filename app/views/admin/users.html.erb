@@ -1,12 +1,12 @@
 <% title "Users" %>
 
 <%= form_with local: true, class: "card overflow-visible", url: users_admin_index_path, method: :get do |form| %>
-  <div class="flex gap-2 items-center">
+  <div class="flex flex-wrap sm:flex-nowrap gap-2 items-center">
     <%= render "events/filters/search", form: %>
     <%= combobox_tag :event_id, event_search_admin_index_path, placeholder: "Event", class: "!max-w-full !min-w-full sm:!min-w-72", selected: @event %>
   </div>
 
-  <div class="flex gap-2 items-center mt-2">
+  <div class="flex flex-wrap sm:flex-nowrap gap-2 items-center mt-2">
     <%= form.select :access_level, User.access_levels.keys.map { |level| [level.humanize, level] }, { include_blank: "All user types", selected: @access_level } %>
     <%= form.select :referral_program_id, @referral_programs.map { |program| [program.name, program.id] }, { include_blank: "No referral filter", selected: @referral_program_id } %>
     <div class="field field--checkbox mb0 shrink-0">
