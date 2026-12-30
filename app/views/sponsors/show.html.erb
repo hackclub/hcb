@@ -53,8 +53,8 @@
     <table>
       <thead>
         <tr>
-          <th>Status</th>
-          <th>Date</th>
+          <th class="hidden sm:table-cell">Status</th>
+          <th class="hidden sm:table-cell">Date</th>
           <th>Description</th>
           <th style="text-align: right;">Amount</th>
         </tr>
@@ -62,12 +62,18 @@
       <tbody>
         <% invoices.each do |invoice| %>
           <tr class="clickable">
-            <td><span class="ml0 badge bg-<%= invoice.state %>"><%= invoice.state_text %></span></td>
-            <td><%= format_date invoice.created_at %></td>
-            <td class="ph-mask"><%= invoice.item_description %></td>
-            <td style="text-align: right;">
+            <td class="hidden sm:table-cell"><span class="ml0 badge bg-<%= invoice.state %>"><%= invoice.state_text %></span></td>
+            <td class="hidden sm:table-cell"><%= format_date invoice.created_at %></td>
+            <td class="whitespace-normal ph-mask">
+              <div><%= invoice.item_description %></div>
+              <div class="sm:hidden flex flex-wrap items-center gap-1.5 mt-0.5 text-xs muted">
+                <span class="ml0 badge bg-<%= invoice.state %>"><%= invoice.state_text %></span>
+                <span><%= invoice.created_at.strftime(invoice.created_at.year == Time.current.year ? "%b %-d" : "%b %-d, %Y") %></span>
+              </div>
+            </td>
+            <td class="nowrap" style="text-align: right;">
               <%= render_money invoice.item_amount %>
-              <%= link_to "", invoice_path(invoice), class: "stretched-link", "aria-label": "View invoice for #{render_money invoice.item_amount}" %>
+              <%= link_to "", invoice.ledger_item.present? ? ledger_item_path(invoice.ledger_item) : invoice_path(invoice), class: "stretched-link", "aria-label": "View invoice for #{render_money invoice.item_amount}" %>
             </td>
           </tr>
         <% end %>

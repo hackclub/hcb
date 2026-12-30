@@ -3,7 +3,7 @@
 <%= render "events/nav", selected: :invoices %>
 
 <% if @invoices.total_count > 0 || params[:q].present? || @has_filter || !allowed_to?(:view_get_started_guides?, @event) %>
-  <h1 class="heading gap-2 flex-col sm:flex-row border-0 mb-2">
+  <h1 class="heading gap-2 border-0 mb-2">
     <span class="flex items-center">
       Invoices
       <%= badge_for @invoices.total_count, class: "bg-muted" %>
