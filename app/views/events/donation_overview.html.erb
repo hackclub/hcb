@@ -46,32 +46,37 @@
       <table>
         <thead>
           <tr>
-            <th>Status</th>
+            <th class="hidden sm:table-cell">Status</th>
             <th>Name</th>
-            <th>Started on</th>
+            <th class="hidden sm:table-cell">Started on</th>
             <th class="text-right">Amount</th>
-            <th class="text-right">Total donated</th>
+            <th class="text-right hidden sm:table-cell">Total donated</th>
           </tr>
         </thead>
         <tbody>
           <% @recurring_donations.each do |recurring_donation| %>
             <tr>
-              <td style="width: 1%"><span class="ml0 mr1 badge bg-success"><%= recurring_donation.stripe_status.humanize %></span></td>
-              <td class="leading-[1.25] ph-mask">
+              <td class="hidden sm:table-cell" style="width: 1%"><span class="ml0 mr1 badge bg-success"><%= recurring_donation.stripe_status.humanize %></span></td>
+              <td class="leading-[1.25] whitespace-normal ph-mask">
                 <% if recurring_donation.is_a? RecurringDonation %>
                   <%= recurring_donation.name(show_anonymous: allowed_to?(:view_donor_details?, @event)) %><br>
                 <% else %>
                   <%= recurring_donation.name %>
                 <% end %>
                 <% if allowed_to?(:view_donor_details?, @event) %>
-                  <%= mail_to recurring_donation.email, class: "muted h5 ph-no-capture" %>
+                  <%= mail_to recurring_donation.email, class: "muted h5 ph-no-capture [overflow-wrap:anywhere]" %>
                 <% end %>
+                <div class="sm:hidden flex flex-wrap items-center gap-1.5 mt-1 text-xs muted">
+                  <span class="ml0 badge bg-success"><%= recurring_donation.stripe_status.humanize %></span>
+                  <span><%= recurring_donation.created_at.strftime(recurring_donation.created_at.year == Time.current.year ? "%b %-d" : "%b %-d, %Y") %></span>
+                  <span>&middot; <%= render_money recurring_donation.total_donated %> total</span>
+                </div>
               </td>
-              <td><%= format_date recurring_donation.created_at %></td>
-              <td class="text-right">
+              <td class="hidden sm:table-cell"><%= format_date recurring_donation.created_at %></td>
+              <td class="text-right nowrap">
                 <strong><%= render_money recurring_donation.amount %></strong><span class="muted">/mo</span>
               </td>
-              <td class="text-right">
+              <td class="text-right hidden sm:table-cell">
                 <%= render_money recurring_donation.total_donated %>
               </td>
               <% if recurring_donation.is_a?(RecurringDonation) && allowed_to?(:cancel_for_donor?, recurring_donation) %>
@@ -122,8 +127,8 @@
     <table>
       <thead>
         <tr>
-          <th>Status</th>
-          <th>Date</th>
+          <th class="hidden sm:table-cell">Status</th>
+          <th class="hidden sm:table-cell">Date</th>
           <th>From</th>
           <th class="text-right">Amount</th>
         </tr>
@@ -132,29 +137,37 @@
       <tbody>
         <% @donations.each do |d| %>
           <tr class="clickable">
-            <td>
+            <td class="hidden sm:table-cell">
               <span class="ml0 badge bg-<%= d.state %>"><%= d.state_text %></span>
             </td>
-            <td>
+            <td class="hidden sm:table-cell">
               <%= format_date d.created_at %>
             </td>
-            <td class="flex items-center ph-mask">
-              <% if d.is_a? Donation %>
-                <%= d.name(show_anonymous: allowed_to?(:view_donor_details?, @event)) %>
-              <% else %>
-                <%= d.name %>
-              <% end %>
-              <% if d.recurring? %>
-                <div class="line-height-0 ml1 tooltipped tooltipped--n" aria-label="Monthly donor"><%= inline_icon "support-recurring", size: 24, class: "muted" %></div>
-              <% end %>
-              <% if d.in_person? %>
-                <div class="line-height-0 ml1 tooltipped tooltipped--n" aria-label="In-person donor"><%= inline_icon "card", size: 24, class: "muted" %></div>
-              <% end %>
-              <% if d.anonymous? %>
-                <div class="line-height-0 ml1 tooltipped tooltipped--n" aria-label="Anonymous donor"><%= inline_icon "private-fill", size: 24, class: "muted" %></div>
-              <% end %>
+            <td class="whitespace-normal ph-mask">
+              <div class="flex items-center flex-wrap">
+                <span>
+                  <% if d.is_a? Donation %>
+                    <%= d.name(show_anonymous: allowed_to?(:view_donor_details?, @event)) %>
+                  <% else %>
+                    <%= d.name %>
+                  <% end %>
+                </span>
+                <% if d.recurring? %>
+                  <div class="line-height-0 ml1 tooltipped tooltipped--n" aria-label="Monthly donor"><%= inline_icon "support-recurring", size: 24, class: "muted" %></div>
+                <% end %>
+                <% if d.in_person? %>
+                  <div class="line-height-0 ml1 tooltipped tooltipped--n" aria-label="In-person donor"><%= inline_icon "card", size: 24, class: "muted" %></div>
+                <% end %>
+                <% if d.anonymous? %>
+                  <div class="line-height-0 ml1 tooltipped tooltipped--n" aria-label="Anonymous donor"><%= inline_icon "private-fill", size: 24, class: "muted" %></div>
+                <% end %>
+              </div>
+              <div class="sm:hidden flex flex-wrap items-center gap-1.5 mt-0.5 text-xs muted">
+                <span class="ml0 badge bg-<%= d.state %>"><%= d.state_text %></span>
+                <span><%= d.created_at.strftime(d.created_at.year == Time.current.year ? "%b %-d" : "%b %-d, %Y") %></span>
+              </div>
             </td>
-            <td style="text-align: right;">
+            <td class="nowrap" style="text-align: right;">
               <%= render_money(d.amount) %>
               <% if allowed_to?(:view_donor_details?, @event) %>
                 <% popover_title = "#{d.name} donated #{render_money(d.amount)}" %>

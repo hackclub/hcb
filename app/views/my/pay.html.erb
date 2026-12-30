@@ -154,11 +154,11 @@
       <table>
         <thead>
           <tr>
-            <th>Status</th>
-            <th>Date</th>
+            <th class="hidden sm:table-cell">Status</th>
+            <th class="hidden sm:table-cell">Date</th>
             <th>Organization</th>
-            <th>Description</th>
-            <th>Period</th>
+            <th class="hidden sm:table-cell">Description</th>
+            <th class="hidden sm:table-cell">Period</th>
             <th class="text-right">Amount</th>
             <th><span class="sr-only">Actions</span></th>
           </tr>
@@ -166,14 +166,20 @@
         <tbody>
           <% @invoices.each do |invoice| %>
             <tr>
-              <td><span class="badge ml-0 bg-<%= invoice.state_color %>"><%= invoice.aasm_state.humanize %></span></td>
-              <td><%= format_date invoice.created_at %></td>
-              <td><strong><%= invoice.event.name %></strong></td>
-              <td style="max-width: 25ch;" class="overflow-hidden truncate ph-mask" title="<%= invoice.name %>">
+              <td class="hidden sm:table-cell"><span class="badge ml-0 bg-<%= invoice.state_color %>"><%= invoice.aasm_state.humanize %></span></td>
+              <td class="hidden sm:table-cell"><%= format_date invoice.created_at %></td>
+              <td class="whitespace-normal">
+                <strong><%= invoice.event.name %></strong>
+                <div class="sm:hidden flex flex-wrap items-center gap-1.5 mt-0.5 text-xs muted">
+                  <span class="badge ml-0 bg-<%= invoice.state_color %>"><%= invoice.aasm_state.humanize %></span>
+                  <span><%= invoice.created_at.strftime(invoice.created_at.year == Time.current.year ? "%b %-d" : "%b %-d, %Y") %></span>
+                </div>
+              </td>
+              <td style="max-width: 25ch;" class="hidden sm:table-cell overflow-hidden truncate ph-mask" title="<%= invoice.name %>">
                 <%= invoice.name %>
               </td>
-              <td class="nowrap"><%= invoice.period_label || tag.span("—", class: "muted") %></td>
-              <td class="text-right"><%= render_money invoice.amount_cents %></td>
+              <td class="hidden sm:table-cell nowrap"><%= invoice.period_label || tag.span("—", class: "muted") %></td>
+              <td class="text-right nowrap"><%= render_money invoice.amount_cents %></td>
               <td class="text-right">
                 <%= button_to "Cancel", cancel_payroll_invoice_path(invoice), class: "btn btn-small bg-muted", data: { turbo_confirm: "Cancel this invoice? #{invoice.event.name} will no longer be able to review it." } %>
               </td>
@@ -202,32 +208,46 @@
     <table>
       <thead>
         <tr>
-          <th>Status</th>
-          <th>Date</th>
+          <th class="hidden sm:table-cell">Status</th>
+          <th class="hidden sm:table-cell">Date</th>
           <th>Organization</th>
-          <th>For</th>
+          <th class="hidden sm:table-cell">For</th>
           <th class="text-right">Amount</th>
         </tr>
       </thead>
       <tbody>
         <% @payments.each do |payment| %>
           <% payout = payment.latest_payout %>
+          <% invoice_receipt = payment.payroll_invoice&.receipts&.first %>
           <tr class="clickable">
-            <td>
+            <td class="hidden sm:table-cell">
               <span class="ml0 badge bg-<%= payment.state_color %>">
                 <%= payment.aasm_state.humanize %>
               </span>
             </td>
-            <td><%= format_date payment.created_at %></td>
-            <td><%= payment.event.name %></td>
-            <td style="max-width: 25ch;">
+            <td class="hidden sm:table-cell"><%= format_date payment.created_at %></td>
+            <td class="whitespace-normal">
+              <div><%= payment.event.name %></div>
+              <% if payment.purpose.present? %>
+                <div class="sm:hidden text-xs muted truncate max-w-[24ch] ph-mask"><%= payment.purpose %></div>
+              <% end %>
+              <% if invoice_receipt&.file&.attached? %>
+                <div class="sm:hidden">
+                  <%= link_to "View invoice", url_for(invoice_receipt.file), class: "muted text-xs relative z-10", data: { turbo_frame: "_top" } %>
+                </div>
+              <% end %>
+              <div class="sm:hidden flex flex-wrap items-center gap-1.5 mt-0.5 text-xs muted">
+                <span class="ml0 badge bg-<%= payment.state_color %>"><%= payment.aasm_state.humanize %></span>
+                <span><%= payment.created_at.strftime(payment.created_at.year == Time.current.year ? "%b %-d" : "%b %-d, %Y") %></span>
+              </div>
+            </td>
+            <td class="hidden sm:table-cell" style="max-width: 25ch;">
               <div class="overflow-hidden truncate ph-mask" title="<%= payment.purpose %>"><%= payment.purpose %></div>
-              <% invoice_receipt = payment.payroll_invoice&.receipts&.first %>
               <% if invoice_receipt&.file&.attached? %>
                 <%= link_to "View invoice", url_for(invoice_receipt.file), class: "muted text-xs relative z-10", data: { turbo_frame: "_top" } %>
               <% end %>
             </td>
-            <td class="text-right">
+            <td class="text-right nowrap">
               <%= render_money payment.amount_cents %>
 
               <% if payout.present? && allowed_to?(:show?, payout.ledger_item) %>
