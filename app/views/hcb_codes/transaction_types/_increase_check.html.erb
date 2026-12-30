@@ -28,17 +28,15 @@
 
 <article class="hcb-code">
   <%= render "hcb_codes/heading", hcb_code: @hcb_code do %>
-    <div class="flex items-center justify-between" style="gap: 8px">
-      <span class="flex-auto mr1">
-        <span class="regular muted">Check to</span>
-        <span class="ph-mask"><%= @hcb_code.increase_check.recipient_name %></span>
-        <span class="regular muted">for</span>
-        <span class="regular"><%= render_money @hcb_code.increase_check.amount %></span>
-      </span>
-      <span class="badge h4 nowrap bg-<%= @hcb_code.increase_check.state %>">
-        <%= @hcb_code.increase_check.state_text %>
-      </span>
-    </div>
+    <span>
+      <span class="regular muted">Check to</span>
+      <span class="ph-mask"><%= @hcb_code.increase_check.recipient_name %></span>
+      <span class="regular muted">for</span>
+      <span class="regular"><%= render_money @hcb_code.increase_check.amount %></span>
+    </span>
+    <span class="badge h4 nowrap bg-<%= @hcb_code.increase_check.state %>">
+      <%= @hcb_code.increase_check.state_text %>
+    </span>
   <% end %>
 
   <section class="hcb-code--details">

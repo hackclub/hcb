@@ -728,3 +728,16 @@ summary {
 .scroll-fade.is-bottom-overflowing {
   --bottom-mask-size: 48px !important;
 }
+
+@media (hover: hover) and (pointer: fine) {
+  footer {
+    .footer-extras {
+      visibility: hidden;
+    }
+
+    &:hover .footer-extras,
+    &:focus-within .footer-extras {
+      visibility: visible;
+    }
+  }
+}
