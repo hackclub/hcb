@@ -1119,6 +1119,21 @@ RSpec.describe EventsController do
       expect(select["data-invite-default"]).to eq(manager.public_id)
     end
 
+    it "counts every matching report in the heading, not just the current page" do
+      event = create(:event)
+      sign_in_organizer_of(event)
+      create_list(:reimbursement_report, 2, event:)
+      create(:reimbursement_report, event:).update_columns(aasm_state: :rejected)
+
+      heading_count = -> { Nokogiri::HTML5(response.body).at_css("h1 .badge").text }
+
+      get(:reimbursements, params: { event_id: event.slug, per: 1 })
+      expect(heading_count.call).to eq("3")
+
+      get(:reimbursements, params: { event_id: event.slug, status: "rejected" })
+      expect(heading_count.call).to eq("1")
+    end
+
     it "shows each report's own amount on every page when reports share a created_at" do
       event = create(:event)
       sign_in_organizer_of(event)
