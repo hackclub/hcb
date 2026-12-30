@@ -22,4 +22,15 @@ RSpec.describe "Mobile sidebar", type: :system do
 
     expect(page).to have_css("[aria-label='Open navigation'][aria-expanded=false]")
   end
+
+  it "opens the command bar from Jump to... inside an organization on mobile" do
+    user.organizer_positions.update_all(first_time: false)
+    page.driver.resize(390, 844)
+    visit event_path(event)
+
+    find("[aria-label='Open navigation']").click
+    within("#sidebar") { click_button "Jump to..." }
+
+    expect(page).to have_css("[role='combobox']", wait: 5)
+  end
 end

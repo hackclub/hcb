@@ -1,12 +1,30 @@
+<% org_title = render("events/title") %>
+
 <% content_for(:header) do %>
   <div class="flex items-center gap-3 mb-2 pt-4">
     <%= render partial: "application/logo" %>
     <span class="-mx-1.5 text-xl opacity-40">/</span>
-    <%= render "events/title" %>
+    <%= org_title %>
   </div>
 <% end %>
 
+<% content_for(:mobile_header) do %>
+  <%= org_title %>
+<% end %>
+
 <% content_for(:nav) do %>
+  <% if signed_in? %>
+    <div class="mt-3 mb-3 lg:hidden">
+      <button
+        type="button"
+        class="command-bar-trigger"
+        style="border-radius: 8px;box-shadow: none;"
+        data-behavior="command_bar_trigger">
+        <span class="flex-grow text-left font-medium opacity-75">Jump to...</span>
+      </button>
+    </div>
+  <% end %>
+
   <% if !@event&.demo_mode? %>
     <%= render partial: "ledger/items/create_tag", locals: { button: false } %>
   <% end %>
