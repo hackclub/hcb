@@ -347,11 +347,11 @@
             <% if payout_method.is_a?(LegalEntity::PayoutMethod::WiseTransfer) %>
               <button class="btn bg-info whitespace-nowrap" data-modal="convert_to_wise_transfer">
                 <%= inline_icon "thumbsup" %>
-                Approve & send Wise reimbursement
+                <span>Approve <span class="hidden sm:inline">&amp; send Wise </span>reimbursement</span>
               </button>
               <%= modal "Process Wise reimbursement", id: "convert_to_wise_transfer", size: :wide do %>
 
-                <button class="btn bg-info whitespace-nowrap" data-modal="wise_approval">
+                <button class="btn bg-info sm:whitespace-nowrap !h-auto min-h-9 py-1.5 text-left" data-modal="wise_approval">
                   <%= inline_icon "attachment" %>
                   Preferred: Process as reimbursement report
                 </button>
@@ -376,10 +376,10 @@
 
                 This reimbursement must be sent via Wise at the same time it is approved to prevent fee fluctuations.
 
-                <div class="flex flex-row items-center justify-between gap-2 mt-4">
-                  <div class="flex flex-row items-start justify-start gap-2">
+                <div class="flex flex-row flex-wrap sm:flex-nowrap items-center justify-between gap-2 mt-4">
+                  <div class="flex flex-row items-start justify-start gap-2 min-w-0 flex-1">
                     <span class="w-7 h-7 flex-shrink-0 rounded-full flex items-center justify-center text-xs font-bold border-2 border-solid border-smoke">1</span>
-                    <strong class="m-0 flex-shrink-0">
+                    <strong class="m-0 min-w-0">
                       Input the following transfer details into Wise
                     </strong>
                   </div>
@@ -436,7 +436,7 @@
             <% else %>
               <%= link_to reimbursement_report_admin_approve_path(report_id: report.id), class: "btn bg-info whitespace-nowrap", data: { turbo_method: :post, turbo_confirm: } do %>
                 <%= inline_icon "thumbsup" %>
-                Approve <%= "#{payout_method.human_kind} " if payout_method %>reimbursement
+                <span>Approve <% if payout_method %><span class="hidden sm:inline"><%= payout_method.human_kind %> </span><% end %>reimbursement</span>
               <% end %>
             <% end %>
           <% end %>
