@@ -26,6 +26,8 @@ class StaffPolicy < ApplicationPolicy
   # Everyone's activity, not only the viewer's: the feed's toggle and
   # `scope=everyone`, and the activity page's full-width staff layout.
   alias_rule :view_everyones_activity?, to: :auditor?
+  # "Show in ledger" on a transaction, and the `locate` param it links to.
+  alias_rule :locate_ledger_items?, to: :auditor?
   # "ID: n" badges on combobox options.
   alias_rule :view_record_ids?, to: :admin?
   # Pages behind `signed_in_admin`, like the admin namespace. An org URL that

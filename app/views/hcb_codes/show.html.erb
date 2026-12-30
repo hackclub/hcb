@@ -80,6 +80,7 @@
     <h3 class="my-2">Quickly go to</h3>
     <div class="flex flex-wrap gap-2">
       <% if @hcb_code.ledger_item.present? %>
+        <%= render "ledger/items/locate", item: @hcb_code.ledger_item %>
         <%= link_to "Ledger::Item #{@hcb_code.ledger_item.hashid}", ledger_item_path(@hcb_code.ledger_item), class: "btn btn--secondary" %>
       <% end %>
       <% @hcb_code.canonical_transactions.each do |tx| %>
