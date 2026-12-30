@@ -37,7 +37,7 @@ RSpec.describe "Sending a payment to another organization", type: :system do
     within("fieldset[data-type='payment']") do
       attach_file "Attach a receipt or invoice", file_fixture("receipt.png"), make_visible: true
 
-      expect(page).to have_button("receipt.png")
+      expect(page).to have_css(".file-upload__name", text: "receipt.png")
     end
   end
 end
