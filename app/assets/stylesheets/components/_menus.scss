@@ -101,6 +101,10 @@
     top: calc(100% + 5px);
   }
 
+  .card &[data-behavior~='menu_content'] {
+    right: 0;
+  }
+
   @media (min-width: 32em) {
     width: 16rem;
     padding: 0.5rem;
@@ -114,32 +118,8 @@
     }
   }
 
-  &:not(.menu__content--2) {
-    @media (min-width: 32em) and (max-width: 64em) {
-      top: auto;
-      right: 0;
-      bottom: 0;
-    }
-  }
-
   @media screen and (max-width: 32em) {
     padding: 0.5rem;
-    &:not(.menu__content--2) {
-      border-radius: $sheet-radius;
-      padding: 1rem 0.5rem 3rem;
-      position: fixed;
-      top: auto;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      margin: 0;
-      border: 0;
-      font-size: 1rem;
-      z-index: 999;
-      @supports (padding: calc(env(safe-area-inset-bottom))) {
-        padding-bottom: calc(2rem + env(safe-area-inset-bottom));
-      }
-    }
   }
 
   hr {

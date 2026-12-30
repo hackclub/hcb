@@ -44,4 +44,20 @@ RSpec.describe "Date range filter", type: :system do
 
     expect(page).to have_current_path(/created_after=2026-06-30/, wait: 10)
   end
+
+  it "keeps the filter menu and submit button inside a 320px viewport" do
+    page.driver.resize(320, 844)
+    visit event_reimbursements_path(event, q: "lunch")
+
+    find("button[aria-label='Add filters']").click
+    find(".filter-menu__tab", text: /Date created/i).click
+
+    menu = find(".menu__content[style*='display: block']")
+    menu_rect = menu.evaluate_script("this.getBoundingClientRect().toJSON()")
+    submit_rect = menu.find_button("Filter").evaluate_script("this.getBoundingClientRect().toJSON()")
+
+    expect(menu_rect["left"]).to be >= 0
+    expect(menu_rect["right"]).to be <= 321
+    expect(submit_rect["right"]).to be <= menu_rect["right"] + 1
+  end
 end
