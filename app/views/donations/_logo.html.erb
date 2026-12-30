@@ -25,7 +25,7 @@
                 </div>
             <% end %>
         <% end %>
-        <%= image_tag @event.logo, class: "rounded max-w-full h-auto max-h-[72px]" %>
+        <%= image_tag @event.logo, class: "rounded h-[72px] w-auto max-w-full object-contain" %>
     </div>
     <% if @event.logo.variable? %>
         <% content_for :favicon do %>
