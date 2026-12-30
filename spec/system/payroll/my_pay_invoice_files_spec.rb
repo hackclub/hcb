@@ -17,15 +17,22 @@ RSpec.describe "Invoice files on My Pay", type: :system do
     end
   end
 
-  # Whether a click on the element reaches it, rather than something on top of it
+  # Whether a click on the element reaches it, rather than something on top of it.
+  # Waits, as a row that has just grown isn't hit-tested at its new size until the next frame.
   def takes_clicks?(element)
-    element.evaluate_script(<<~JS)
-      (() => {
-        const box = this.getBoundingClientRect()
-        const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
-        return this.contains(hit)
-      })()
-    JS
+    page.document.synchronize do
+      hit = element.evaluate_script(<<~JS)
+        (() => {
+          const box = this.getBoundingClientRect()
+          const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
+          return this.contains(hit)
+        })()
+      JS
+      raise Capybara::ElementNotFound, "something else is at the element's click point" unless hit
+    end
+    true
+  rescue Capybara::ElementNotFound
+    false
   end
 
   before do
