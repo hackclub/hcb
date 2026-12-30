@@ -1,5 +1,7 @@
-.payout-form--managed .actions {
-  display: none;
+@media (min-width: 640px) {
+  .payout-form--managed .actions {
+    display: none;
+  }
 }
 
 .payout-methods {
