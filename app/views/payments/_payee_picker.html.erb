@@ -47,7 +47,7 @@
           <% end %>
           <input type="text" name="name" id="name" value="<%= selected_name %>" placeholder="Orpheus" required form="new-payee-form">
         </div>
-        <div class="flex justify-between flex-col sm:flex-row items-center gap-2">
+        <div class="flex justify-between flex-col sm:flex-row sm:items-center gap-2">
           <%= label_tag :email, "Email" %>
           <input type="email" name="email" id="email" value="<%= selected_email %>" placeholder="orpheus@hackclub.com" required form="new-payee-form" data-action="input->payee-duplicate-check#check">
         </div>
@@ -59,7 +59,7 @@
           <% end %>
         </div>
         <fieldset class="contents" hidden="<%= selected_mode != "manual" %>" disabled="<%= selected_mode != "manual" %>">
-          <div class="flex justify-between flex-col sm:flex-row items-center gap-2">
+          <div class="flex justify-between flex-col sm:flex-row sm:items-center gap-2">
             <%= label_tag :payee_entity_type, "Recipient type" %>
             <%= select_tag :payee_entity_type,
                 options_for_select([
