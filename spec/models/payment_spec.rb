@@ -164,6 +164,54 @@ RSpec.describe Payment, type: :model do
     end
   end
 
+  describe "initial email" do
+    before { allow(PaymentMailer).to receive(:with).and_call_original }
+
+    let(:legal_entity) { create(:legal_entity, :person) }
+
+    context "when the payment doesn't require a tax form" do
+      it "asks a recipient without a legal entity to choose one" do
+        payee = create(:payee, legal_entity: nil)
+
+        expect { create(:payment, payee:, classification: :goods) }
+          .to have_enqueued_mail(PaymentMailer, :missing_legal_entity).once
+          .and(have_enqueued_mail(PaymentMailer).once)
+      end
+
+      it "asks a recipient without a tax form for a payout method" do
+        payee = create(:payee, legal_entity:)
+
+        expect { create(:payment, payee:, classification: :goods) }
+          .to have_enqueued_mail(PaymentMailer, :missing_payout_method).once
+          .and(have_enqueued_mail(PaymentMailer).once)
+      end
+
+      it "doesn't ask a banned recipient for anything" do
+        legal_entity.update!(banned_reason: "confirmed fraud")
+        payee = create(:payee, legal_entity:)
+
+        expect { create(:payment, payee:, classification: :goods) }
+          .not_to have_enqueued_mail(PaymentMailer)
+      end
+    end
+
+    context "when the payment requires a tax form" do
+      it "asks a recipient without a legal entity for tax information" do
+        payee = create(:payee, legal_entity: nil)
+
+        expect { create(:payment, payee:, classification: :general_services) }
+          .to have_enqueued_mail(PaymentMailer, :missing_tax_information).once
+      end
+
+      it "asks a recipient without a tax form for tax information" do
+        payee = create(:payee, legal_entity:)
+
+        expect { create(:payment, payee:, classification: :general_services) }
+          .to have_enqueued_mail(PaymentMailer, :missing_tax_information).once
+      end
+    end
+  end
+
   describe "#requires_tax_form" do
     it "is true for a tax reportable payment, regardless of amount" do
       payment = build(:payment, amount_cents: 1_00, classification: :general_services)
