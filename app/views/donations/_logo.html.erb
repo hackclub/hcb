@@ -1,7 +1,7 @@
 <%# locals: () %>
 
 <% if @event.logo.attached? %>
-    <div class="relative donations-logo">
+    <div class="relative donations-logo max-w-full">
         <% if allowed_to?(:update?, @event) %>
             <%= form_with model: @event, data: { "controller" => "form" }, class: "embedded-display-none" do |form| %>
                 <%= form.file_field :logo, required: true, class: "display-none", accept: "image/png,image/jpeg", data: { action: "change->form#submit" } %>
@@ -25,7 +25,7 @@
                 </div>
             <% end %>
         <% end %>
-        <%= image_tag @event.logo, height: 72, class: "rounded" %>
+        <%= image_tag @event.logo, class: "rounded h-[72px] w-auto max-w-full object-contain" %>
     </div>
     <% if @event.logo.variable? %>
         <% content_for :favicon do %>

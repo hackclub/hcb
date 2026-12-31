@@ -47,19 +47,15 @@
     </div>
   </div>
 
-  <div class="mt-[-0.25rem] mb-4 rounded-b-lg h-2 border-solid border-smoke dark:border-slate border-t-0 w-full relative">
-    <div class="absolute max-w-full w-max bottom-0 left-1/2 bg-white dark:bg-darkless px-2 muted text-sm -translate-x-1/2 translate-y-1/2">Changes made here will also update this user's HCB profile</div>
-  </div>
+  <p class="text-sm muted mt-0 mb-4">Changes made here will also update this user's HCB profile.</p>
 
-  <hr class="col-span-2 mt-5 invisible mb-4">
-
-  <div>
+  <div class="mt-6">
     <h4 class="text-lg my-0 mb-4">Address</h4>
 
     <%= form.label :address_line1 do %>
       Street address <span class="text-primary">*</span>
     <% end %>
-    <div class="grid grid-cols-2 gap-3 mb-2">
+    <div class="grid sm:grid-cols-2 gap-3 mb-2">
       <div class="field mb-0">
         <%= form.text_field :address_line1, placeholder: "8605 Santa Monica Blvd", required: true %>
       </div>

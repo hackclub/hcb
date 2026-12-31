@@ -1,27 +1,29 @@
 <h1>Stripe cards</h1>
 
-<table>
-  <thead>
-    <tr>
-      <th>Last 4</th>
-      <th>User</th>
-      <th>Event</th>
-      <th>Type</th>
-      <th>Created at</th>
-      <th class="text-right">Available balance</th>
-    </tr>
-  </thead>
-
-  <tbody>
-    <% @cards.each do |card| %>
+<article class="table-container">
+  <table>
+    <thead>
       <tr>
-        <td class="ph-mask"><%= link_to card.last4, card %></td>
-        <td><%= user_mention card.user %></td>
-        <td><%= link_to card.event.name, card.event %></td>
-        <td><%= card.virtual? ? "Virtual" : "Physical" %></td>
-        <td><%= format_datetime card.created_at %></td>
-        <td class="text-right"><%= render_money card.event.balance %></td>
+        <th>Last 4</th>
+        <th>User</th>
+        <th>Event</th>
+        <th>Type</th>
+        <th>Created at</th>
+        <th class="text-right">Available balance</th>
       </tr>
-    <% end %>
-  </tbody>
-</table>
+    </thead>
+
+    <tbody>
+      <% @cards.each do |card| %>
+        <tr>
+          <td class="ph-mask"><%= link_to card.last4, card %></td>
+          <td><%= user_mention card.user %></td>
+          <td><%= link_to card.event.name, card.event %></td>
+          <td><%= card.virtual? ? "Virtual" : "Physical" %></td>
+          <td><%= format_datetime card.created_at %></td>
+          <td class="text-right"><%= render_money card.event.balance %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+</article>

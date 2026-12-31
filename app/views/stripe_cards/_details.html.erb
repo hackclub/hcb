@@ -181,7 +181,7 @@
     </div>
   <% end %>
 
-  <section class="flex flex-wrap max-[56em]:flex-col gap-4 items-end pt2">
+  <section class="flex flex-col lg:flex-row lg:flex-wrap gap-4 items-start lg:items-end pt2">
     <div class="stat tooltipped tooltipped--s" aria-label="This is your account balance">
       <strong class="stat__label">Spending limit</strong>
       <span class="stat__value"><%= render_money_amount stripe_card.balance_available %></span>
