@@ -99,10 +99,17 @@
     <% end %>
   </article>
 
-  <% if @payment.aasm_state == "pending_legal_entity" %>
+  <% if (expires_at = @payment.expires_at).present? %>
+    <% days_remaining = [(expires_at.to_date - Date.current).to_i, 0].max %>
+  <% end %>
+
+  <% if @payment.pending_legal_entity? && expires_at.present? %>
     <%= render "application/callout", type: "info", title: "Payee setup required", class: "mt-4" do %>
-      <% days_remaining = [90 - (Date.current - @payment.created_at.to_date).to_i, 0].max %>
-      <span class="ph-mask"><%= @payment.payee.display_name %></span> has <%= pluralize(days_remaining, "day") %> left to provide their payout information until this payment is canceled. We've sent them an email with instructions.
+      <span class="ph-mask"><%= @payment.payee.display_name %></span> has <%= pluralize(days_remaining, "day") %> left to provide their payout information until this payment expires. We've sent them an email with instructions.
+    <% end %>
+  <% elsif expires_at.present? %>
+    <%= render "application/callout", type: "warning", title: "Payment failed to send", class: "mt-4" do %>
+      This payment will expire in <%= pluralize(days_remaining, "day") %> unless it's retried. We've emailed <span class="ph-mask"><%= @payment.payee.display_name %></span> about updating their payout information.
     <% end %>
   <% end %>
 
@@ -126,7 +133,7 @@
     </div>
   <% end %>
 
-  <% if @payment.attempts.any? && !@payment.attempts.any?(&:active?) && allowed_to?(:retry?, @payment) %>
+  <% if (@payment.pending_legal_entity? || @payment.sent?) && @payment.attempts.any? && !@payment.attempts.any?(&:active?) && allowed_to?(:retry?, @payment) %>
     <%= button_to "Retry payment", retry_payment_path(@payment), class: "btn mt-2" %>
   <% end %>
 

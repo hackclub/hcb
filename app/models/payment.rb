@@ -65,6 +65,14 @@ class Payment < ApplicationRecord
   scope :paid_in_year, ->(year) { paid.where(sent_at: Time.zone.local(year).all_year) }
   scope :pending_or_under_review, -> { where(aasm_state: ["pending_legal_entity", "under_review"]) }
 
+  # A cheap first pass for `Payment::ExpireNightlyJob`; `past_expiration?` has the final say.
+  scope :possibly_expired, -> {
+    where(aasm_state: ["pending_legal_entity", "sent"], created_at: ..EXPIRATION_PERIOD.ago)
+      .where.not(Payment::Attempt.active.where("payment_attempts.payment_id = payments.id").arel.exists)
+  }
+
+  # How long a payment can go without a new attempt before it expires.
+  EXPIRATION_PERIOD = 90.days
   ACCEPTANCE_REMINDER_DAYS = [1, 2, 7, 14, 30, 60, 80, 85, 89].freeze
 
   aasm timestamps: true do
@@ -74,6 +82,7 @@ class Payment < ApplicationRecord
     state :successful
     state :rejected
     state :canceled
+    state :expired # Automatically closed after EXPIRATION_PERIOD without a new attempt
 
     event :mark_under_review do
       transitions from: [:pending_legal_entity, :sent], to: :under_review
@@ -105,6 +114,14 @@ class Payment < ApplicationRecord
       transitions from: [:pending_legal_entity, :under_review, :sent], to: :canceled, if: -> { current_attempt.nil? || current_attempt.may_mark_canceled? }
       after do |canceled_by = nil|
         current_attempt&.mark_canceled!(canceled_by)
+      end
+    end
+
+    event :mark_expired do
+      transitions from: [:pending_legal_entity, :sent], to: :expired, if: -> { past_expiration? }
+      after_commit do
+        PaymentMailer.with(payment: self).expired_payee.deliver_later
+        PaymentMailer.with(payment: self).expired_creator.deliver_later
       end
     end
   end
@@ -180,6 +197,33 @@ class Payment < ApplicationRecord
     create_payment_attempt!
   end
 
+  # When this payment will expire if no new attempt is made, or nil if it
+  # isn't waiting on one. The clock restarts when an attempt fails, not when it
+  # was created: a mailed check can fail months after it was sent.
+  def expires_at
+    return unless pending_legal_entity? || sent?
+
+    latest_attempt = attempts.first
+    return if latest_attempt.nil? && sent?
+    return if latest_attempt&.active?
+
+    # Only failures have their own timestamp. Attempts can't be updated once
+    # they've ended, so for the rest `updated_at` is when that happened.
+    waiting_since = latest_attempt ? (latest_attempt.failed_at || latest_attempt.updated_at) : created_at
+    waiting_since + EXPIRATION_PERIOD
+  end
+
+  def past_expiration? = expires_at&.past? || false
+
+  def expire!
+    # Locked so that this can't race with a retry (see `create_payment_attempt!`).
+    with_lock do
+      next unless may_mark_expired?
+
+      mark_expired! || raise(ActiveRecord::RecordInvalid, self)
+    end
+  end
+
   def receipt_required?
     true
   end
@@ -194,7 +238,7 @@ class Payment < ApplicationRecord
     return "success" if aasm_state == "successful"
     return "error" if aasm_state == "rejected"
 
-    "muted" # aasm_state == "canceled"
+    "muted" # canceled or expired
   end
 
   def state_text
@@ -247,6 +291,7 @@ class Payment < ApplicationRecord
     self.with_lock do
       raise ArgumentError, "this payment was rejected" if rejected?
       raise ArgumentError, "this payment was canceled" if canceled?
+      raise ArgumentError, "this payment expired" if expired?
       raise ArgumentError, "all attempts must be failed, rejected, or canceled" if attempts.any?(&:active?)
       raise ArgumentError, "the default payout method is missing, unsupported, or incomplete" unless legal_entity.default_payout_method_ready?
 

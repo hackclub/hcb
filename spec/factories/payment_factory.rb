@@ -37,6 +37,14 @@ FactoryBot.define do
       rejected_at { 1.hour.ago }
     end
 
+    trait :canceled do
+      aasm_state { "canceled" }
+    end
+
+    trait :expired do
+      aasm_state { "expired" }
+    end
+
     trait :eur do
       currency { "EUR" }
     end

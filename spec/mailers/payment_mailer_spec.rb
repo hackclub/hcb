@@ -24,4 +24,26 @@ RSpec.describe PaymentMailer, type: :mailer do
       expect(reminder_body).not_to include("Configure your payout method")
     end
   end
+
+  describe "expiration emails" do
+    let_it_be(:payment) { create(:payment) }
+
+    it "tells the payee and the creator that setup wasn't finished" do
+      payee_mail = described_class.with(payment:).expired_payee
+      creator_mail = described_class.with(payment:).expired_creator
+
+      expect(payee_mail.to).to match_array(payment.legal_entity.users.map(&:email))
+      expect(payee_mail.body.encoded).to include("we didn't receive the information")
+      expect(creator_mail.to).to eq([payment.creator.email])
+      expect(creator_mail.body.encoded).to include("finish setting up")
+    end
+
+    it "tells the payee and the creator that a failed payment wasn't retried" do
+      create(:payment_attempt, :failed, payment:)
+      payment.reload
+
+      expect(described_class.with(payment:).expired_payee.body.encoded).to include("wasn't retried")
+      expect(described_class.with(payment:).expired_creator.body.encoded).to include("wasn't retried")
+    end
+  end
 end

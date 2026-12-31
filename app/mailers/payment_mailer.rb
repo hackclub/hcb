@@ -23,6 +23,14 @@ class PaymentMailer < ApplicationMailer
     mail to: @recipients, subject: "[Action Required] Finish setup to receive your payment for \"#{@payment.purpose}\" from #{@payment.event.name}"
   end
 
+  def expired_payee
+    mail to: @recipients, subject: "Your payment for \"#{@payment.purpose}\" from #{@payment.event.name} has expired"
+  end
+
+  def expired_creator
+    mail to: @payment.creator.email_address_with_name, subject: "Your payment to #{@payment.payee.display_name} has expired"
+  end
+
   private
 
   def initial_subject
