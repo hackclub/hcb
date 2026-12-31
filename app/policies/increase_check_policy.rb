@@ -9,6 +9,7 @@ class IncreaseCheckPolicy < ApplicationPolicy
   # The Process button and the banner it sits in.
   alias_rule :view_processing_tools?, to: :auditor?
   def create? = can_transfer?
+  def update? = staff?(:write) && record.pending? && record.payment_attempt.nil? && record.employee_payment.nil?
   def approve? = staff?(:write)
   def stop? = can_transfer? && record.can_stop?
   def reject? = can_transfer?
