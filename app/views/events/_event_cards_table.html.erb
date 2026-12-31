@@ -21,8 +21,8 @@
             <div><%= c.user.name || c.stripe_name || c.user.full_name %></div>
             <div class="sm:hidden flex flex-wrap items-center gap-1.5 mt-0.5 text-xs muted">
               <span><%= allowed_to?(:view_card_number?, @event) ? c.hidden_card_number_with_last_four : c.hidden_card_number %></span>
-              <span>&middot; <%= c.virtual? ? "Virtual" : "Physical" %></span>
-              <span>&middot; <%= c.created_at.strftime(c.created_at.year == Time.current.year ? "%b %-d" : "%b %-d, %Y") %></span>
+              <span><%= c.virtual? ? "Virtual" : "Physical" %></span>
+              <span><%= c.created_at.strftime(c.created_at.year == Time.current.year ? "%b %-d" : "%b %-d, %Y") %></span>
             </div>
           </td>
 

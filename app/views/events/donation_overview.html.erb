@@ -69,7 +69,7 @@
                 <div class="sm:hidden flex flex-wrap items-center gap-1.5 mt-1 text-xs muted">
                   <span class="ml0 badge bg-success"><%= recurring_donation.stripe_status.humanize %></span>
                   <span><%= recurring_donation.created_at.strftime(recurring_donation.created_at.year == Time.current.year ? "%b %-d" : "%b %-d, %Y") %></span>
-                  <span>&middot; <%= render_money recurring_donation.total_donated %> total</span>
+                  <span><%= render_money recurring_donation.total_donated %> total</span>
                 </div>
               </td>
               <td class="hidden sm:table-cell"><%= format_date recurring_donation.created_at %></td>

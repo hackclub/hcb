@@ -170,8 +170,14 @@
               <td class="hidden sm:table-cell"><%= format_date invoice.created_at %></td>
               <td class="whitespace-normal">
                 <strong><%= invoice.event.name %></strong>
+                <% if invoice.name.present? %>
+                  <div class="sm:hidden text-xs muted truncate max-w-[24ch] ph-mask"><%= invoice.name %></div>
+                <% end %>
                 <div class="sm:hidden flex flex-wrap items-center gap-1.5 mt-0.5 text-xs muted">
                   <span class="badge ml-0 bg-<%= invoice.state_color %>"><%= invoice.aasm_state.humanize %></span>
+                  <% if invoice.period_label.present? %>
+                    <span><%= invoice.period_label %></span>
+                  <% end %>
                   <span><%= invoice.created_at.strftime(invoice.created_at.year == Time.current.year ? "%b %-d" : "%b %-d, %Y") %></span>
                 </div>
               </td>

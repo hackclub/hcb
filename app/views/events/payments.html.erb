@@ -147,6 +147,10 @@
                     <%= d.try(:name) || d.payee.display_name %>
                   <% end %>
                 </div>
+                <% payment_for = d.is_a?(Disbursement::Outgoing) ? d.name : (d.try(:payment_for) || d.try(:purpose)) %>
+                <% if payment_for.present? %>
+                  <div class="sm:hidden text-xs muted truncate max-w-[24ch] ph-mask"><%= payment_for %></div>
+                <% end %>
                 <div class="sm:hidden flex flex-wrap items-center gap-1.5 mt-0.5 text-xs muted">
                   <span class="ml0 badge bg-<%= d.try(:state) || d.state_color %>"><%= d.state_text&.capitalize %></span>
                   <span><%= d.created_at.strftime(d.created_at.year == Time.current.year ? "%b %-d" : "%b %-d, %Y") %></span>

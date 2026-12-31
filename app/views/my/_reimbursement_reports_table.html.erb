@@ -36,6 +36,9 @@
             <div class="ph-mask sm:truncate"><%= report.name %></div>
             <div class="sm:hidden flex flex-wrap items-center gap-1.5 mt-0.5 text-xs muted">
               <span class="ml0 badge bg-<%= report.status_color %>"><%= report.status_text %></span>
+              <% if report.user.present? %>
+                <span><%= report.user.initial_name %></span>
+              <% end %>
               <% if report.event.present? %>
                 <span><%= report.event.name %></span>
               <% end %>
