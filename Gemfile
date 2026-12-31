@@ -205,7 +205,7 @@ end
 gem "jbuilder", "~> 2.15"
 
 gem "ledgerjournal"
-gem "doorkeeper", "~> 5.8"
+gem "doorkeeper", "~> 5.9.10"
 gem "doorkeeper-device_authorization_grant"
 
 gem "cssbundling-rails", "~> 1.4"
