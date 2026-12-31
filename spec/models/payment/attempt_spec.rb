@@ -243,6 +243,33 @@ RSpec.describe Payment::Attempt, type: :model do
         expect { attempt.mark_failed!(reason: "Receipt is insufficient for this payment") }.not_to raise_error
       end
     end
+
+    describe "#mark_canceled!" do
+      it "cancels a payment's pending Wise transfer" do
+        payment = create(:payment, :under_review, :gbp)
+        transfer = WiseTransfer.create!(
+          event: payment.event,
+          user: payment.creator,
+          amount_cents: payment.amount_cents,
+          currency: "GBP",
+          recipient_country: "GB",
+          recipient_name: "Fiona Hackworth",
+          recipient_email: "fiona@example.com",
+          payment_for: "Event venue",
+          recipient_birthday: "01/15/1990",
+          # Set so the after_create hook doesn't fetch a live exchange rate.
+          quoted_usd_amount_cents: 130_00
+        )
+        attempt = create(:payment_attempt, :wise, :under_review, payment:, payout: transfer)
+
+        payment.mark_canceled!(payment.creator)
+
+        expect(payment.reload).to be_canceled
+        expect(attempt.reload).to be_canceled
+        expect(transfer.reload).to be_rejected
+        expect(transfer.canonical_pending_transaction).to be_declined
+      end
+    end
   end
 
   describe "#transfer_matches_payout_method validation" do
