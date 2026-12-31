@@ -28,4 +28,20 @@ RSpec.describe "public_activity/wire/_create" do
     expect(hrefs).to include(ledger_item_path(wire.ledger_item))
     expect(hrefs).not_to include(a_string_matching(/\/hcb\//))
   end
+
+  it "says \"You\" to the activity's owner" do
+    activity = PublicActivity::Activity.create!(trackable: wire.reload, key: "wire.create", owner: user)
+
+    render partial: "public_activity/wire/create", locals: { activity:, p: {}, current_user: user }
+
+    expect(Nokogiri::HTML(rendered).text.squish).to start_with("You sent")
+  end
+
+  it "doesn't say \"You\" to a signed-out viewer when the activity has no owner" do
+    activity = PublicActivity::Activity.create!(trackable: wire.reload, key: "wire.create", owner: nil)
+
+    render partial: "public_activity/wire/create", locals: { activity:, p: {}, current_user: nil }
+
+    expect(Nokogiri::HTML(rendered).text.squish).to start_with("A user sent")
+  end
 end

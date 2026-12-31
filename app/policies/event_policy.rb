@@ -133,7 +133,7 @@ class EventPolicy < ApplicationPolicy
   alias_rule :view_get_started_guides?, to: :auditor_or_reader?
 
   def payments?
-    show? && record.plan.transfers_enabled? && record.payments_and_contractors_enabled?
+    show? && record.plan.transfers_enabled? && record.payments_enabled?
   end
 
   # The contractors list is visible in transparency mode (public events),
@@ -141,7 +141,7 @@ class EventPolicy < ApplicationPolicy
   # details (email, rate, totals, invoices) are gated by contractor_details?.
   def contractors?
     show? && record.plan.transfers_enabled? && record.plan.contractors_enabled? &&
-      record.payments_and_contractors_enabled?
+      record.contractors_enabled?
   end
 
   # Contractor PII, pay rates, payment totals, and invoices — org members only.

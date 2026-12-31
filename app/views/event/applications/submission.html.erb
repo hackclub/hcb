@@ -131,7 +131,7 @@
                 <% rejection_message_title = { legal: "Legal/Political" }.fetch(key, key.to_s.humanize.titleize) %>
                 <summary><%= rejection_message_title %> rejection message</summary>
 
-                <%= form_with model: false, url: admin_reject_application_path(@application), method: :post, class: "card mt-2" do |form| %>
+                <%= form_with model: false, url: admin_reject_application_path(@application), method: :post, namespace: "reject_#{key}", class: "card mt-2" do |form| %>
                   <div class="field">
                     <div class="flex flex-row items-center justify-between">
                       <%= form.label :rejection_message, "Rejection message" %>

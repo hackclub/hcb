@@ -96,7 +96,10 @@ class EventsController < ApplicationController
   def categories_chart
     authorize! @event
 
-    @categories = BreakdownEngine::Categories.new(@event, start_date: @start_date, end_date: @end_date).run
+    cache_key = ["categories", @event.id, @start_date&.to_date, @end_date&.to_date]
+    @categories = Rails.cache.fetch(cache_key, expires_in: 5.minutes) do
+      BreakdownEngine::Categories.new(@event, start_date: @start_date, end_date: @end_date).run
+    end
 
     render partial: "events/home/categories_chart", locals: { timeframe: params[:timeframe] }
   end
@@ -852,7 +855,7 @@ class EventsController < ApplicationController
   def transfers
     authorize! @event
 
-    if @event.payments_and_contractors_enabled?
+    if @event.payments_enabled?
       redirect_to event_payments_path(@event)
       return
     end

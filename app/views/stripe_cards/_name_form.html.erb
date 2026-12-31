@@ -20,6 +20,6 @@
 
 <% if @card.name.present? %>
   <%= form_with(model: @card, id: "clear_card_name") do |form| %>
-    <%= form.hidden_field :name, value: "" %>
+    <%= form.hidden_field :name, id: nil, value: "" %>
   <% end %>
 <% end %>

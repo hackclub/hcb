@@ -85,7 +85,7 @@ class SuggestedPairingsController < ApplicationController
     # ReceiptsController does after an upload.
     if @receiptable
       @receiptable.reload
-      streams.append(turbo_stream.replace([@receiptable, :badges], partial: "ledger/items/badges", locals: { item: @receiptable }))
+      streams.append(turbo_stream.replace_all(".#{helpers.dom_id(@receiptable, :badges)}", partial: "ledger/items/badges", locals: { item: @receiptable }))
       streams.append(turbo_stream.replace([@receiptable, :receipt_action], partial: "ledger/items/receipt_action", locals: { item: @receiptable, updated: true }))
     end
 

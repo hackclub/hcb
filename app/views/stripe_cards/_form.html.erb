@@ -38,11 +38,11 @@
     <section class="grid grid--split">
     <h2 class="grid__fill">Account details</h2>
       <div class="field">
-        <%= form.label :birthday %>
+        <%= date_select_label form, :birthday %>
         <p class="h5 muted mt0 mb1">
           Used for card issuing.
         </p>
-        <%= form.date_select :birthday,
+        <%= date_select_group form, :birthday,
                               { start_year: Date.today.year,
                                 end_year: Date.today.year - 100,
                                 order: [:month, :day, :year],

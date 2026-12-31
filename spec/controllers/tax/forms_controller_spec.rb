@@ -19,6 +19,25 @@ RSpec.describe Tax::FormsController do
     end
   end
 
+  describe "a discarded form" do
+    let(:user) { create(:user) }
+    let(:form) { create(:tax_form, :sent, legal_entity: user.personal_legal_entity, aasm_state: :discarded) }
+
+    before { create_session(user, verified: true) }
+
+    [:show, :completed, :download].each do |action|
+      it "redirects #{action} to the legal entity, without contacting TaxBandits" do
+        expect(TaxbanditsService).not_to receive(:get_submission)
+        expect(TaxbanditsService).not_to receive(:get_status)
+
+        get action, params: { id: form.hashid }
+
+        expect(response).to redirect_to(legal_entity_path(form.legal_entity))
+        expect(flash[:error]).to be_nil
+      end
+    end
+  end
+
   describe "create" do
     def authorized_legal_entity(sudo_mode: false)
       user = create(:user)
@@ -166,11 +185,14 @@ RSpec.describe Tax::FormsController do
 
     before { create_session(user, verified: true) }
 
-    it "shows the consent page" do
+    it "requires acknowledgement only for electronic delivery" do
       get :electronic_consent, params: { id: form.hashid }
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include("Consent to electronic delivery")
+      choices = Nokogiri::HTML5(response.body).at_css("form[action='#{electronic_consent_tax_form_path(form)}']")
+      expect(choices.at_css("input[name='consent_acknowledgement'][required]")).to be_present
+      expect(choices.at_css("button[name='electronic_consent'][value='true']:not([formnovalidate])").text).to eq("Consent to electronic delivery")
+      expect(choices.at_css("button[name='electronic_consent'][value='false'][formnovalidate]").text).to eq("Mail me paper copies")
     end
 
     it "records consent" do

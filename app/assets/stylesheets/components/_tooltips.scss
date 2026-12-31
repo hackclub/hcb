@@ -17,7 +17,7 @@
   font-family: $font-family;
   font-size: 0.875rem;
   font-weight: 500;
-  max-width: 16rem;
+  max-width: min(16rem, calc(100vw - 1rem));
   min-height: 1.25rem;
   pointer-events: none;
   text-align: center;
@@ -36,11 +36,11 @@
   }
 
   &.tooltipped--lg {
-    max-width: 24rem;
+    max-width: min(24rem, calc(100vw - 1rem));
   }
 
   &.tooltipped--xl {
-    max-width: none;
+    max-width: calc(100vw - 1rem);
   }
 
   .tooltip__key {

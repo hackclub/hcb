@@ -128,6 +128,93 @@ RSpec.describe AdminController, type: :controller do
     end
   end
 
+  describe "the small wire fee checkbox" do
+    before do
+      stub_request(:get, /api\.column\.com\/institutions/).to_return_json(status: 200, body: { country_code: "GB" })
+    end
+
+    def fee_checkbox
+      Nokogiri::HTML(response.body).at_css("input[type=checkbox][name=charge_fee]")
+    end
+
+    [true, false].each do |sidebar|
+      context sidebar ? "with the sidebar flag" : "without the sidebar flag" do
+        before { Flipper.disable(Admin::SidebarLayout::FLAG) unless sidebar }
+
+        it "is ticked for a payment's wire under the minimum" do
+          wire = build_transfer(:wire)
+          create(:payment_attempt, :wire, payment: create(:payment, payee: create(:payee, event:)), payout: wire)
+
+          get :wire_process, params: { id: wire.id }
+
+          expect(fee_checkbox["checked"]).to be_present
+        end
+
+        it "is unticked for a payment's wire when the organization is exempt" do
+          Flipper.enable(:exempt_from_wire_minimum, event)
+          wire = build_transfer(:wire)
+          create(:payment_attempt, :wire, payment: create(:payment, payee: create(:payee, event:)), payout: wire)
+
+          get :wire_process, params: { id: wire.id }
+
+          expect(fee_checkbox["checked"]).to be_nil
+        end
+
+        it "is unticked for a wire that isn't for a payment" do
+          get :wire_process, params: { id: build_transfer(:wire).id }
+
+          expect(fee_checkbox["checked"]).to be_nil
+        end
+      end
+    end
+  end
+
+  describe "the recipient's legal entity type" do
+    # Herb embeds every branch of a page's conditionals in an inert template.
+    def visible_text
+      document = Nokogiri::HTML(response.body)
+      document.css("template, script").remove
+      document.text.squish
+    end
+
+    before do
+      stub_request(:get, /api\.column\.com\/institutions/).to_return_json(status: 200, body: { country_code: "GB" })
+    end
+
+    {
+      ach_start_approval: [:ach_transfer, :ach],
+      increase_check_process: [:increase_check, :check],
+      wire_process: [:wire, :wire],
+      wise_transfer_process: [:wise_transfer, :wise],
+    }.each do |action, (kind, payout_method)|
+      [true, false].each do |sidebar|
+        context "##{action} #{sidebar ? "with" : "without"} the sidebar flag" do
+          before { Flipper.disable(Admin::SidebarLayout::FLAG) unless sidebar }
+
+          it "is shown when the transfer pays out a payment" do
+            transfer = build_transfer(kind)
+            payee = create(:payee, event:, legal_entity: create(:legal_entity, entity_type: :corporation))
+            create(:payment_attempt, payout_method, payment: create(:payment, payee:), payout: transfer)
+
+            get action, params: { id: transfer.id }
+
+            expect(response).to have_http_status(:ok)
+            expect(visible_text).to match(/Entity type:? Corporation/)
+          end
+
+          it "is left out for other transfers" do
+            transfer = build_transfer(kind)
+
+            get action, params: { id: transfer.id }
+
+            expect(response).to have_http_status(:ok)
+            expect(visible_text).not_to include("Entity type")
+          end
+        end
+      end
+    end
+  end
+
   # `data-turbo-method` links only POST if Turbo intercepts the click; a plain
   # GET on this path has no matching route, so it must be a real form.
   it "toggles ACH speed with a POST form, not a link" do
