@@ -60,7 +60,7 @@ Match each changed path against this table and load every matching reference. A 
 
 Concerns (`app/models/concerns/**`, `app/controllers/concerns/**`) route by subject: load the reference for the domain the concern serves (e.g. `organizer_position/has_role.rb` → authz, `payoutable` → money). A PR that only touches specs or docs (`*.md`, `dev-docs/`) loads only `false-positives.md`, plus the reference for whatever code its specs exercise. For `.github/` changes, also review workflow security directly: trusted checkout, minimal `permissions`, secrets exposure, and no `${{ }}` expression injection in `run:` steps.
 
-Jobs, mailers and services from one domain often live under another domain's paths (a reimbursement job is under `app/jobs/`). Load the reference for the job's *subject* as well.
+Load references for what a job, mailer or service does as well as its file path. For example, load the money checklist for reimbursement jobs and authenticated provider requests, and the frontend checklist for middleware that rewrites HTML.
 
 ## Step 3: Deep Review & Mandatory Falsification Pass
 
