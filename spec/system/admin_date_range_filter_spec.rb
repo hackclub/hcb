@@ -24,4 +24,15 @@ RSpec.describe "Admin filter bar date range", type: :system do
     expect(page).to have_current_path(/start_date=2026-11-01/)
     expect(page).to have_current_path(/end_date=2026-11-30/)
   end
+
+  it "ends the menu below the calendar on a phone, with no blank panel under it" do
+    page.driver.resize(390, 844)
+    visit "/admin/hcb_codes"
+    click_on "Date"
+
+    menu = find("body > .menu__content")
+    picker = menu.find("[data-controller~='date-range-picker']")
+    menu_bottom, picker_bottom = [menu, picker].map { |node| node.evaluate_script("this.getBoundingClientRect().bottom") }
+    expect(menu_bottom - picker_bottom).to be < 20
+  end
 end
