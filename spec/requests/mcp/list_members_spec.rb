@@ -11,8 +11,8 @@ RSpec.describe "MCP list_members", type: :request do
 
   # The organizer_position factory leaves its invitation pending; a real
   # member's invitation was accepted.
-  def add_member(user, event, **attributes)
-    position = create(:organizer_position, user:, event:, **attributes)
+  def add_member(user, event, *traits, **attributes)
+    position = create(:organizer_position, *traits, user:, event:, **attributes)
     position.organizer_position_invite.update!(accepted_at: Time.current)
     position
   end
@@ -30,7 +30,7 @@ RSpec.describe "MCP list_members", type: :request do
 
   it "lists the organization's members and pending invitations, with emails when asked" do
     teammate = create(:user, full_name: "Orpheus Caesar", email: "orpheus@hackclub.com")
-    add_member(teammate, event, role: :manager, is_signee: true)
+    add_member(teammate, event, :owner)
     create(:organizer_position, user: create(:user), event: create(:event)) # another organization
     removed = add_member(create(:user), event)
     removed.destroy
@@ -47,7 +47,7 @@ RSpec.describe "MCP list_members", type: :request do
     content = result["structuredContent"]
     expect(content.dig("organization", "id")).to eq(event.public_id)
     expect(content["members"]).to contain_exactly(
-      { "slug" => teammate.slug, "name" => "Orpheus Caesar", "email" => "orpheus@hackclub.com", "role" => "manager", "signee" => true, "joined_at" => anything },
+      { "slug" => teammate.slug, "name" => "Orpheus Caesar", "email" => "orpheus@hackclub.com", "role" => "owner", "signee" => true, "joined_at" => anything },
       hash_including("slug" => user.slug, "name" => "Fiona Hack", "role" => "manager", "signee" => false)
     )
     expect(content["has_more"]).to be(false)
