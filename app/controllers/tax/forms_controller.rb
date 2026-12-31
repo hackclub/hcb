@@ -3,7 +3,7 @@
 module Tax
   class FormsController < ApplicationController
     before_action :set_form, only: [:show, :electronic_consent, :update_electronic_consent, :completed, :discard, :download]
-    before_action(only: [:show, :completed]) { redirect_to legal_entity_path(@legal_entity) if @form.discarded? }
+    before_action(only: [:show, :completed, :download]) { redirect_to legal_entity_path(@legal_entity) if @form.discarded? }
 
     def show
       authorize! @form

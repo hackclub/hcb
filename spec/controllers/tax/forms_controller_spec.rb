@@ -25,7 +25,7 @@ RSpec.describe Tax::FormsController do
 
     before { create_session(user, verified: true) }
 
-    [:show, :completed].each do |action|
+    [:show, :completed, :download].each do |action|
       it "redirects #{action} to the legal entity, without contacting TaxBandits" do
         expect(TaxbanditsService).not_to receive(:get_submission)
         expect(TaxbanditsService).not_to receive(:get_status)
@@ -33,6 +33,7 @@ RSpec.describe Tax::FormsController do
         get action, params: { id: form.hashid }
 
         expect(response).to redirect_to(legal_entity_path(form.legal_entity))
+        expect(flash[:error]).to be_nil
       end
     end
   end
