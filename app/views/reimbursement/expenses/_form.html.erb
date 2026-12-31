@@ -1,6 +1,6 @@
 <%# locals: (expense:, new: false) -%>
 
-<%= form_with(model: expense.becomes(Reimbursement::Expense), url: reimbursement_expense_path(expense), class: "h-100 flex flex-col mb-3", style: "max-width: 600px;", local: true, data: { "expense-form-target": "form", turbo: true }) do |form| %>
+<%= form_with(model: expense.becomes(Reimbursement::Expense), url: reimbursement_expense_path(expense), class: "h-100 flex flex-col mb-3", style: "max-width: 600px;", local: true, data: { "expense-form-target": "form", action: "click->expense-form#tapToEdit", turbo: true }) do |form| %>
   <div class="flex flex-row items-center">
     <div style="flex-grow: 1;">
       <%= form.label :memo, "Memo", class: "bold", for: form.field_id(:memo, expense.id) %>
@@ -58,6 +58,17 @@
         ⚠️ Please check these receipts closely, we suspect that their amounts don't match
       </div>
     <% end %>
+  <% end %>
+
+  <% unless expense.report.reimbursed? || expense.is_fee? %>
+    <button
+      type="submit"
+      class="btn bg-success w-full mt-2 sm:hidden"
+      data-expense-form-target="saveButton"
+      <% unless new %> hidden<% end %>>
+      <%= inline_icon "checkmark" %>
+      Save
+    </button>
   <% end %>
 
 <% end %>

@@ -22,18 +22,18 @@
   </div>
   <% if allowed_to?(:view_email?, organizer_position) %>
     <div class="organizer-position__contact-block g1 flex muted ph-no-capture">
-      <p class="m0">
-        <%= copy_to_clipboard(organizer_position.user.email, class: "inline-flex items-center g1 line-height-0", tooltip_direction: "e") do %>
-          <%= inline_icon("email", size: 20) %>
-          <%= organizer_position.user.email %>
+      <p class="m0 min-w-0 [overflow-wrap:anywhere]">
+        <%= copy_to_clipboard(organizer_position.user.email, class: "inline-flex items-start g1", tooltip_direction: "e") do %>
+          <%= inline_icon("email", size: 20, class: "shrink-0 mt-0.5") %>
+          <span class="min-w-0 [overflow-wrap:anywhere]"><%= organizer_position.user.email %></span>
         <% end %>
       </p>
       <% if allowed_to?(:view_phone?, organizer_position) %>
         <p class="organizer-position__contact-block-separator h3 m0 leading-none">•</p>
-        <p class="warning m0">
-          <%= copy_to_clipboard(organizer_position.user.phone_number, class: "inline-flex items-center g1 line-height-0") do %>
-            <%= inline_icon("message-simple", size: 20) %>
-            <%= organizer_position.user.phone_number %>
+        <p class="warning m0 min-w-0 [overflow-wrap:anywhere]">
+          <%= copy_to_clipboard(organizer_position.user.phone_number, class: "inline-flex items-start g1") do %>
+            <%= inline_icon("message-simple", size: 20, class: "shrink-0 mt-0.5") %>
+            <span class="min-w-0 [overflow-wrap:anywhere]"><%= organizer_position.user.phone_number %></span>
           <% end %>
         </p>
       <% end %>

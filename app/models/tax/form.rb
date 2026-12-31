@@ -219,6 +219,8 @@ module Tax
     end
 
     def sync_with_taxbandits
+      return if discarded?
+
       # A manually entered form has no certificate at TaxBandits to sync against.
       return if taxbandits_payee_ref.blank?
 
@@ -296,6 +298,8 @@ module Tax
     # Returns the raw bytes of the completed form PDF.
     # This should only be used in Tax::FormsController#download.
     def pdf_content
+      return nil if discarded?
+
       submission = begin
         remote_taxbandits_submission
       rescue
