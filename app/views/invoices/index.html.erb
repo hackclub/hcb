@@ -100,7 +100,7 @@
               <div><%= i.sponsor.name %></div>
               <div class="sm:hidden flex flex-wrap items-center gap-1.5 mt-0.5 text-xs muted">
                 <span class="ml0 badge bg-<%= i.state %>"><%= i.state_text %></span>
-                <span><%= i.created_at.strftime(i.created_at.year == Time.current.year ? "%b %-d" : "%b %-d, %Y") %></span>
+                <%= format_short_date i.created_at %>
               </div>
             </td>
             <td class="nowrap" style="text-align: right;">

@@ -68,7 +68,7 @@
                 <% end %>
                 <div class="sm:hidden flex flex-wrap items-center gap-1.5 mt-1 text-xs muted">
                   <span class="ml0 badge bg-success"><%= recurring_donation.stripe_status.humanize %></span>
-                  <span><%= recurring_donation.created_at.strftime(recurring_donation.created_at.year == Time.current.year ? "%b %-d" : "%b %-d, %Y") %></span>
+                  <%= format_short_date recurring_donation.created_at %>
                   <span><%= render_money recurring_donation.total_donated %> total</span>
                 </div>
               </td>
@@ -164,7 +164,7 @@
               </div>
               <div class="sm:hidden flex flex-wrap items-center gap-1.5 mt-0.5 text-xs muted">
                 <span class="ml0 badge bg-<%= d.state %>"><%= d.state_text %></span>
-                <span><%= d.created_at.strftime(d.created_at.year == Time.current.year ? "%b %-d" : "%b %-d, %Y") %></span>
+                <%= format_short_date d.created_at %>
               </div>
             </td>
             <td class="nowrap" style="text-align: right;">

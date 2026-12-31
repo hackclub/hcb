@@ -126,7 +126,7 @@ RSpec.describe MyController do
           create_card(name: nil)
           create_card(name: "")
 
-          expect(list_page.css("tbody tr td:first-child").map { |td| td.text.strip }).to eq(%w[— —])
+          expect(list_page.css("tbody tr td:first-child > div:first-child").map { |name| name.text.strip }).to eq(%w[— —])
         end
       end
 
@@ -322,6 +322,18 @@ RSpec.describe MyController do
       get :reimbursements_section, params: { section: "mine" }
 
       expect(table_header_and_names).to eq(["Updated", ["Old, recently edited", "New, untouched"]])
+    end
+
+    it "explains the status in a tooltip on both the desktop and the mobile badge" do
+      user = sign_in_verified
+      event = create(:event, name: "Zebra Club")
+      create(:reimbursement_report, user:, event:, aasm_state: :submitted, submitted_at: 1.day.ago)
+
+      get :reimbursements_section, params: { section: "mine" }
+
+      badges = response.parsed_body.css("tbody .badge")
+      expect(badges.map { |badge| badge["aria-label"] }).to eq(["Review requested from Zebra Club"] * 2)
+      expect(badges).to all(satisfy { |badge| badge.classes.include?("tooltipped") })
     end
   end
 

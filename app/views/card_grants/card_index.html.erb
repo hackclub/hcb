@@ -46,7 +46,7 @@
                   <% if card_grant.user.present? %>
                     <span><%= card_grant.user.initial_name %></span>
                   <% end %>
-                  <span><%= card_grant.created_at.strftime(card_grant.created_at.year == Time.current.year ? "%b %-d" : "%b %-d, %Y") %></span>
+                  <%= format_short_date card_grant.created_at %>
                 </div>
               </td>
               <td class="hidden sm:table-cell">

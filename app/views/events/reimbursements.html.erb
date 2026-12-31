@@ -62,23 +62,17 @@
           <% @reports.each do |report| %>
             <tr class="clickable">
               <td class="hidden sm:table-cell">
-                <% if report.status_description %>
-                  <span class="ml0 badge bg-<%= report.status_color %> tooltipped tooltipped--e tooltipped--xl" aria-label="<%= report.status_description %>">
-                    <%= report.status_text %>
-                  </span>
-                <% else %>
-                  <span class="ml0 badge bg-<%= report.status_color %>"><%= report.status_text %></span>
-                <% end %>
+                <%= render "reimbursement/reports/status_badge", report: %>
               </td>
               <td class="whitespace-normal sm:max-w-[500px] sm:overflow-hidden sm:text-ellipsis">
                 <%= link_to "", report, class: "stretched-link" %>
                 <div class="muted ph-mask sm:truncate"><%= report.name %></div>
                 <div class="sm:hidden flex flex-wrap items-center gap-1.5 mt-0.5 text-xs muted">
-                  <span class="ml0 badge bg-<%= report.status_color %>"><%= report.status_text %></span>
+                  <%= render "reimbursement/reports/status_badge", report: %>
                   <% if report.user.present? %>
                     <span><%= report.user.initial_name %></span>
                   <% end %>
-                  <span><%= report.created_at.strftime(report.created_at.year == Time.current.year ? "%b %-d" : "%b %-d, %Y") %></span>
+                  <%= format_short_date report.created_at %>
                 </div>
               </td>
               <td class="hidden sm:table-cell" style="width: 200px; overflow: hidden; text-overflow: ellipsis;">

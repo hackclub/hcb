@@ -14,7 +14,7 @@
     </div>
     <% created_date = spending_item_created_date(item) %>
     <div class="sm:hidden flex flex-wrap items-center gap-1.5 mt-0.5 text-xs muted">
-      <span><%= created_date.strftime(created_date.year == Time.current.year ? "%b %-d" : "%b %-d, %Y") %></span>
+      <%= format_short_date created_date %>
       <span><%= item_user.name %></span>
     </div>
   </td>

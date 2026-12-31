@@ -22,7 +22,7 @@
             <div class="sm:hidden flex flex-wrap items-center gap-1.5 mt-0.5 text-xs muted">
               <span><%= allowed_to?(:view_card_number?, @event) ? c.hidden_card_number_with_last_four : c.hidden_card_number %></span>
               <span><%= c.virtual? ? "Virtual" : "Physical" %></span>
-              <span><%= c.created_at.strftime(c.created_at.year == Time.current.year ? "%b %-d" : "%b %-d, %Y") %></span>
+              <%= format_short_date c.created_at %>
             </div>
           </td>
 

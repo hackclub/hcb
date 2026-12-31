@@ -178,7 +178,7 @@
                   <% if invoice.period_label.present? %>
                     <span><%= invoice.period_label %></span>
                   <% end %>
-                  <span><%= invoice.created_at.strftime(invoice.created_at.year == Time.current.year ? "%b %-d" : "%b %-d, %Y") %></span>
+                  <%= format_short_date invoice.created_at %>
                 </div>
               </td>
               <td style="max-width: 25ch;" class="hidden sm:table-cell overflow-hidden truncate ph-mask" title="<%= invoice.name %>">
@@ -244,7 +244,7 @@
               <% end %>
               <div class="sm:hidden flex flex-wrap items-center gap-1.5 mt-0.5 text-xs muted">
                 <span class="ml0 badge bg-<%= payment.state_color %>"><%= payment.aasm_state.humanize %></span>
-                <span><%= payment.created_at.strftime(payment.created_at.year == Time.current.year ? "%b %-d" : "%b %-d, %Y") %></span>
+                <%= format_short_date payment.created_at %>
               </div>
             </td>
             <td class="hidden sm:table-cell" style="max-width: 25ch;">

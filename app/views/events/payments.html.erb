@@ -153,7 +153,7 @@
                 <% end %>
                 <div class="sm:hidden flex flex-wrap items-center gap-1.5 mt-0.5 text-xs muted">
                   <span class="ml0 badge bg-<%= d.try(:state) || d.state_color %>"><%= d.state_text&.capitalize %></span>
-                  <span><%= d.created_at.strftime(d.created_at.year == Time.current.year ? "%b %-d" : "%b %-d, %Y") %></span>
+                  <%= format_short_date d.created_at %>
                 </div>
               </td>
               <td style="max-width: 25ch;" class="hidden sm:table-cell overflow-hidden truncate ph-mask">
