@@ -1,0 +1,139 @@
+<%# locals: (ledger_item:, event:, repayable:, personal_repayable:, cardholder: nil, linkable_repayment_modal_id: nil) -%>
+
+<% modal_id = "repay_transaction_#{ledger_item.hashid}" %>
+<% title_id = "#{modal_id}_title" %>
+<% target_event = event || ledger_item.primary_ledger&.card_grant&.event %>
+<% recipient = cardholder || current_user %>
+<% recipient_label = recipient == current_user ? "you" : recipient.name %>
+<% amount = Money.from_cents(ledger_item.amount_cents.abs).format %>
+<% has_chooser = [repayable, personal_repayable, linkable_repayment_modal_id.present?].count(true) >= 2 %>
+<% default_step = has_chooser ? "chooser" : "personal" %>
+<% initial_title = has_chooser ? "Repay this transaction" : "Pay back personally" %>
+
+<%= modal id: modal_id,
+          aria: { labelledby: title_id },
+          data: {
+            controller: "repay-modal",
+            repay_modal_default_step_value: default_step,
+            repay_modal_chooser_title_value: "Repay this transaction",
+            repay_modal_personal_title_value: "Pay back personally",
+            action: "modal:open->repay-modal#reset"
+          } do %>
+  <header class="pb2">
+    <%= modal_close %>
+    <h2 id="<%= title_id %>" class="h1 mt0 mb0 pb0 border-none focus:outline-none" tabindex="-1" data-repay-modal-target="title"><%= initial_title %></h2>
+  </header>
+
+  <% if has_chooser %>
+    <div class="flex flex-col gap-3" data-repay-modal-target="chooser">
+      <% if personal_repayable %>
+        <button type="button"
+                class="card group w-full flex items-center gap-4 m-0 text-left text-black dark:text-snow cursor-pointer border-0 transition-colors hover:bg-blue/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
+                data-action="repay-modal#choosePersonal"
+                data-repay-modal-target="personalOption">
+          <span class="flex items-center justify-center shrink-0 w-10 h-10 rounded-full bg-smoke dark:bg-white/10 text-slate dark:text-smoke transition-colors group-hover:bg-blue/10 group-hover:text-blue">
+            <%= inline_icon "person", size: 22, class: "m-0" %>
+          </span>
+          <span class="flex-1 min-w-0 flex flex-col gap-0.5">
+            <span class="text-base font-medium leading-tight">Pay back personally</span>
+            <span class="muted text-sm leading-snug">
+              Emails <%= recipient_label %> an invoice for <%= amount %> to repay <%= target_event&.name || "this organization" %> out of pocket.
+            </span>
+          </span>
+          <span class="shrink-0 muted opacity-50 transition-opacity group-hover:opacity-100">
+            <%= inline_icon "view-forward", size: 20, class: "m-0" %>
+          </span>
+        </button>
+      <% end %>
+
+      <% if repayable %>
+        <%= link_to new_disbursement_path(event_id: event.slug, repaid_ledger_item_id: ledger_item.hashid),
+                    class: "card group w-full flex items-center gap-4 m-0 text-left no-underline text-black dark:text-snow transition-colors hover:bg-blue/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue",
+                    data: { turbo_frame: "_top" } do %>
+          <span class="flex items-center justify-center shrink-0 w-10 h-10 rounded-full bg-smoke dark:bg-white/10 text-slate dark:text-smoke transition-colors group-hover:bg-blue/10 group-hover:text-blue">
+            <%= inline_icon "transfers-horizontal", size: 22, class: "m-0" %>
+          </span>
+          <span class="flex-1 min-w-0 flex flex-col gap-0.5">
+            <span class="text-base font-medium leading-tight">Transfer from another organization</span>
+            <span class="muted text-sm leading-snug">
+              Sends an HCB transfer from another organization to cover this expense.
+            </span>
+          </span>
+          <span class="shrink-0 muted opacity-50 transition-opacity group-hover:opacity-100">
+            <%= inline_icon "view-forward", size: 20, class: "m-0" %>
+          </span>
+        <% end %>
+      <% end %>
+
+      <% if linkable_repayment_modal_id.present? %>
+        <button type="button"
+                class="card group w-full flex items-center gap-4 m-0 text-left text-black dark:text-snow cursor-pointer border-0 transition-colors hover:bg-blue/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
+                data-action="repay-modal#openLinkedModal"
+                data-repay-modal-target-id-param="<%= linkable_repayment_modal_id %>">
+          <span class="flex items-center justify-center shrink-0 w-10 h-10 rounded-full bg-smoke dark:bg-white/10 text-slate dark:text-smoke transition-colors group-hover:bg-blue/10 group-hover:text-blue">
+            <%= inline_icon "link", size: 22, class: "m-0" %>
+          </span>
+          <span class="flex-1 min-w-0 flex flex-col gap-0.5">
+            <span class="text-base font-medium leading-tight">Link an existing repayment</span>
+            <span class="muted text-sm leading-snug">
+              Match a deposit or HCB transfer that already came into <%= target_event&.name || "this organization" %>.
+            </span>
+          </span>
+          <span class="shrink-0 muted opacity-50 transition-opacity group-hover:opacity-100">
+            <%= inline_icon "view-forward", size: 20, class: "m-0" %>
+          </span>
+        </button>
+      <% end %>
+    </div>
+  <% end %>
+
+  <% if personal_repayable %>
+    <div data-repay-modal-target="personal" <% if has_chooser %>hidden<% end %>>
+      <div class="card flex flex-col gap-3 m-0">
+        <div class="flex items-baseline justify-between gap-4">
+          <span class="muted text-sm shrink-0">Transaction</span>
+          <span class="text-sm font-medium text-right min-w-0 break-words"><%= ledger_item.memo %></span>
+        </div>
+        <div class="flex items-baseline justify-between gap-4">
+          <span class="muted text-sm shrink-0">Amount</span>
+          <span class="text-sm font-medium tabular-nums"><%= amount %></span>
+        </div>
+        <div class="flex items-baseline justify-between gap-4">
+          <span class="muted text-sm shrink-0">Invoice to</span>
+          <span class="text-right min-w-0">
+            <span class="block text-sm font-medium break-words"><%= recipient.name %></span>
+            <span class="block text-sm muted break-all"><%= recipient.email %></span>
+          </span>
+        </div>
+        <% if target_event.present? %>
+          <div class="flex items-baseline justify-between gap-4">
+            <span class="muted text-sm shrink-0">Repays</span>
+            <span class="text-sm font-medium text-right min-w-0 break-words"><%= target_event.name %></span>
+          </div>
+        <% end %>
+      </div>
+
+      <p class="muted text-sm mt-3 mb-0">
+        We'll email this invoice to <%= recipient_label %> and mark the transaction as personal.
+      </p>
+
+      <div class="flex items-center justify-between gap-2 mt-5">
+        <% if has_chooser %>
+          <button type="button" class="btn" data-action="repay-modal#showChooser">Back</button>
+        <% else %>
+          <button type="button" class="btn" data-modal-close>Cancel</button>
+        <% end %>
+
+        <%= form_with url: ledger_item_invoice_as_personal_transaction_path(ledger_item),
+                      method: :post,
+                      data: { turbo_frame: "_top" } do %>
+          <button type="submit"
+                  class="btn bg-blue"
+                  data-turbo-submits-with="Sending...">
+            Send invoice
+          </button>
+        <% end %>
+      </div>
+    </div>
+  <% end %>
+<% end %>

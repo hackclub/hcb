@@ -173,7 +173,7 @@ RSpec.describe HcbCodesController, type: :controller do
       end
     end
 
-    describe "\"Repay this\"" do
+    describe "repayment menu" do
       let(:event) { create(:event) }
       let_it_be(:user) { create(:user) }
       let(:expense) { create(:canonical_transaction, event:, amount_cents: -100_00, memo: "Pizza") }
@@ -184,12 +184,13 @@ RSpec.describe HcbCodesController, type: :controller do
         create_session(user, verified: true)
       end
 
-      it "links to a repayment of an unrepaid expense" do
+      it "links straight to a repayment transfer for a non-card expense" do
         get :show, params: { id: expense.local_hcb_code.hashid }
 
         expect(response).to be_successful
-        expect(response.body).to include("Repay this")
+        expect(response.body).to include("Repay from another organization")
         expect(response.body).to include(%(href="#{ERB::Util.html_escape(repay_link)}"))
+        expect(response.body).not_to include("Pay back personally")
       end
 
       it "is hidden once the expense has been repaid" do
@@ -199,7 +200,8 @@ RSpec.describe HcbCodesController, type: :controller do
         get :show, params: { id: expense.local_hcb_code.hashid }
 
         expect(response).to be_successful
-        expect(response.body).not_to include("Repay this")
+        expect(response.body).not_to include("Repay from another organization")
+        expect(response.body).not_to include("Repay transaction")
       end
 
       it "is hidden for income" do
@@ -208,7 +210,26 @@ RSpec.describe HcbCodesController, type: :controller do
         get :show, params: { id: income.local_hcb_code.hashid }
 
         expect(response).to be_successful
-        expect(response.body).not_to include("Repay this")
+        expect(response.body).not_to include("Repay from another organization")
+        expect(response.body).not_to include("Repay transaction")
+      end
+
+      it "does not offer personal repayment when the user is not authorized on the primary ledger" do
+        grant_event = create(:event, :with_positive_balance)
+        create(:organizer_position, event: grant_event, user:, role: :manager)
+        card_grant = create(:card_grant, event: grant_event)
+        card_grant.stripe_card.update_columns(last4: "4242", event_id: grant_event.id)
+        rpst = create(:raw_pending_stripe_transaction, stripe_card: card_grant.stripe_card, stripe_merchant_category_code: "5462")
+        charge = create(:canonical_pending_transaction, event: grant_event, amount_cents: -15_00, raw_pending_stripe_transaction: rpst)
+        charge_item = charge.local_hcb_code.ledger_item
+        charge_item.ledger_mappings.where(on_primary_ledger: true).delete_all
+        create(:ledger_mapping, :on_primary, ledger: card_grant.ledger, ledger_item: charge_item)
+
+        get :show, params: { id: charge.local_hcb_code.hashid }
+
+        expect(response).to be_successful
+        expect(response.body).not_to include("Pay back personally")
+        expect(response.body).not_to include("Repay personally")
       end
     end
 
@@ -234,12 +255,14 @@ RSpec.describe HcbCodesController, type: :controller do
         expect(response.body).to include(candidates_ledger_item_repayment_path(income.ledger_item))
       end
 
-      it "offers an expense a match with income of the same amount" do
+      it "offers an expense a match with income of the same amount inside the repay modal" do
         income
 
         get :show, params: { id: expense.local_hcb_code.hashid }
 
-        expect(response.body).to include("Mark as repaid")
+        expect(response.body).to include("Repay transaction")
+        expect(response.body).to include("Link an existing repayment")
+        expect(response.body).to include(candidates_ledger_item_repayment_path(expense.ledger_item))
       end
 
       it "is hidden when nothing has an amount that fits" do
@@ -247,6 +270,7 @@ RSpec.describe HcbCodesController, type: :controller do
 
         get :show, params: { id: expense.local_hcb_code.hashid }
 
+        expect(response.body).not_to include("Link an existing repayment")
         expect(response.body).not_to include("Mark as repaid")
       end
 
@@ -256,6 +280,7 @@ RSpec.describe HcbCodesController, type: :controller do
 
         get :show, params: { id: expense.local_hcb_code.hashid }
 
+        expect(response.body).not_to include("Link an existing repayment")
         expect(response.body).not_to include("Mark as repaid")
       end
 
