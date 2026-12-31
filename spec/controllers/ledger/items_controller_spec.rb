@@ -233,9 +233,88 @@ RSpec.describe Ledger::ItemsController, type: :controller do
         expect(response).to be_successful
         expect(response.body).to include("Dispute this transaction")
         expect(response.body).to include(ledger_item_dispute_path(charge_item))
-        expect(response.body).to include("Flag as personal transaction")
+        expect(response.body).to include("Repay transaction")
+        expect(response.body).to include("Pay back personally")
+        expect(response.body).to include("Transfer from another organization")
         expect(response.body).to include(ledger_item_invoice_as_personal_transaction_path(charge_item))
+        expect(response.body).not_to include("Flag as personal transaction")
         expect(response.body).not_to include(dispute_hcb_code_path(charge.local_hcb_code))
+      end
+
+      it "does not offer personal repayment for card charges under $1" do
+        create_session(create(:user, :make_admin), verified: true)
+        stripe_card = create(:stripe_card, :with_stripe_id, event:)
+        charge = create(:canonical_pending_transaction, event:, amount_cents: -50, raw_pending_stripe_transaction: create(:raw_pending_stripe_transaction, stripe_card:, stripe_merchant_category_code: "5462"))
+        charge_item = charge.local_hcb_code.ledger_item
+
+        get :show, params: { id: charge_item.hashid }
+
+        expect(response).to be_successful
+        expect(response.body).to include("Repay from another organization")
+        expect(response.body).not_to include("Pay back personally")
+      end
+
+      it "includes linking an existing repayment in the repay modal when a matching deposit exists" do
+        create_session(create(:user, :make_admin), verified: true)
+        stripe_card = create(:stripe_card, :with_stripe_id, event:)
+        charge = create(:canonical_pending_transaction, event:, amount_cents: -1000, raw_pending_stripe_transaction: create(:raw_pending_stripe_transaction, stripe_card:, stripe_merchant_category_code: "5462"))
+        charge_item = charge.local_hcb_code.ledger_item
+        create(:canonical_transaction, event:, amount_cents: 1000, memo: "Venmo repayment")
+
+        get :show, params: { id: charge_item.hashid }
+
+        expect(response).to be_successful
+        expect(response.body).to include("Repay transaction")
+        expect(response.body).to include("Pay back personally")
+        expect(response.body).to include("Transfer from another organization")
+        expect(response.body).to include("Link an existing repayment")
+        expect(response.body).not_to include("Mark as repaid")
+      end
+
+      it "hides personal repayment for a partially repaid card charge" do
+        create_session(create(:user, :make_admin), verified: true)
+        stripe_card = create(:stripe_card, :with_stripe_id, event:)
+        charge = create(:canonical_pending_transaction, event:, amount_cents: -100_00, raw_pending_stripe_transaction: create(:raw_pending_stripe_transaction, stripe_card:, stripe_merchant_category_code: "5462"))
+        charge_item = charge.local_hcb_code.ledger_item
+        disbursement = create(:disbursement, event:)
+        disbursement.build_repayment(repaid_ledger_item: charge_item, amount_cents: 40_00).save!(validate: false)
+
+        get :show, params: { id: charge_item.hashid }
+
+        expect(response).to be_successful
+        expect(response.body).to include("Repay from another organization")
+        expect(response.body).not_to include("Pay back personally")
+      end
+
+      it "hides all repayment actions for a fully repaid card charge" do
+        create_session(create(:user, :make_admin), verified: true)
+        stripe_card = create(:stripe_card, :with_stripe_id, event:)
+        charge = create(:canonical_pending_transaction, event:, amount_cents: -100_00, raw_pending_stripe_transaction: create(:raw_pending_stripe_transaction, stripe_card:, stripe_merchant_category_code: "5462"))
+        charge_item = charge.local_hcb_code.ledger_item
+        disbursement = create(:disbursement, event:)
+        disbursement.build_repayment(repaid_ledger_item: charge_item, amount_cents: 100_00).save!(validate: false)
+
+        get :show, params: { id: charge_item.hashid }
+
+        expect(response).to be_successful
+        expect(response.body).not_to include("Repay transaction")
+        expect(response.body).not_to include("Repay from another organization")
+        expect(response.body).not_to include("Repay personally")
+        expect(response.body).not_to include("Pay back personally")
+      end
+
+      it "hides personal repayment for a declined card charge" do
+        create_session(create(:user, :make_admin), verified: true)
+        stripe_card = create(:stripe_card, :with_stripe_id, event:)
+        charge = create(:canonical_pending_transaction, event:, amount_cents: -1000, raw_pending_stripe_transaction: create(:raw_pending_stripe_transaction, stripe_card:, stripe_merchant_category_code: "5462"))
+        charge_item = charge.local_hcb_code.ledger_item
+        charge_item.update!(status: :declined)
+
+        get :show, params: { id: charge_item.hashid }
+
+        expect(response).to be_successful
+        expect(response.body).not_to include("Pay back personally")
+        expect(response.body).not_to include("Repay personally")
       end
 
       it "shows a grant card charge's merchant and card to a manager of the grant's organization" do

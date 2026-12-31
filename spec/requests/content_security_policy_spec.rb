@@ -77,6 +77,13 @@ RSpec.describe "Content Security Policy", type: :request do
     )
   end
 
+  it "allows the Intercom chat widget" do
+    get root_path
+
+    expect(sources_for("script-src")).to include("https://widget.intercom.io", "https://js.intercomcdn.com")
+    expect(sources_for("connect-src")).to include("https://api-iam.intercom.io", "wss://nexus-websocket-a.intercom.io")
+  end
+
   it "carries neither unsafe keyword in script-src" do
     get start_donation_donations_path(event.slug)
 

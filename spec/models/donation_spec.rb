@@ -72,6 +72,36 @@ RSpec.describe Donation, type: :model do
     end.not_to have_enqueued_mail(DonationMailer, :first_donation_notification)
   end
 
+  describe "#referrer_domain" do
+    it "returns the referrer's host" do
+      donation = create(:donation, referrer: "https://hackclub.com/donate?ref=1")
+
+      expect(donation.referrer_domain).to eq("hackclub.com")
+      expect(donation.referrer_favicon_url).to include("url=https://hackclub.com&")
+    end
+
+    it "is nil without a referrer" do
+      donation = create(:donation, referrer: nil)
+
+      expect(donation.referrer_domain).to be_nil
+      expect(donation.referrer_favicon_url).to be_nil
+    end
+
+    [
+      "http://example.com:70000/",
+      "http://[127.0.0.1]/",
+      "http://a:b:80/",
+      "http://",
+    ].each do |referrer|
+      it "is nil for the malformed referrer #{referrer}" do
+        donation = create(:donation, referrer:)
+
+        expect(donation.referrer_domain).to be_nil
+        expect(donation.referrer_favicon_url).to be_nil
+      end
+    end
+  end
+
   describe "activities" do
     around { |example| PublicActivity.with_tracking { example.run } }
 

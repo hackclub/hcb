@@ -19,6 +19,25 @@ RSpec.describe Tax::FormsController do
     end
   end
 
+  describe "a discarded form" do
+    let(:user) { create(:user) }
+    let(:form) { create(:tax_form, :sent, legal_entity: user.personal_legal_entity, aasm_state: :discarded) }
+
+    before { create_session(user, verified: true) }
+
+    [:show, :completed, :download].each do |action|
+      it "redirects #{action} to the legal entity, without contacting TaxBandits" do
+        expect(TaxbanditsService).not_to receive(:get_submission)
+        expect(TaxbanditsService).not_to receive(:get_status)
+
+        get action, params: { id: form.hashid }
+
+        expect(response).to redirect_to(legal_entity_path(form.legal_entity))
+        expect(flash[:error]).to be_nil
+      end
+    end
+  end
+
   describe "create" do
     def authorized_legal_entity(sudo_mode: false)
       user = create(:user)
