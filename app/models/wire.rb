@@ -117,7 +117,9 @@ class Wire < ApplicationRecord
   validates_email_format_of :recipient_email, if: :recipient_email_changed?
   normalizes :recipient_email, with: ->(recipient_email) { recipient_email.strip.downcase }
 
-  validate on: :create do
+  # A payment's wire can be any amount: below the minimum, the organization is
+  # charged a fee instead (see Payment::Attempt#calculate_fee_cents).
+  validate on: :create, if: -> { payment_attempt.nil? } do
     if !user.admin? && usd_amount_cents < Event.find(event.id).minimum_wire_amount_cents
       errors.add(:amount, " must be more than or equal to #{ApplicationController.helpers.render_money event.minimum_wire_amount_cents} (USD).")
     end

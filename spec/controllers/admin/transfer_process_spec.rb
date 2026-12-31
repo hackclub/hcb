@@ -128,6 +128,47 @@ RSpec.describe AdminController, type: :controller do
     end
   end
 
+  describe "the small wire fee checkbox" do
+    before do
+      stub_request(:get, /api\.column\.com\/institutions/).to_return_json(status: 200, body: { country_code: "GB" })
+    end
+
+    def fee_checkbox
+      Nokogiri::HTML(response.body).at_css("input[type=checkbox][name=charge_fee]")
+    end
+
+    [true, false].each do |sidebar|
+      context sidebar ? "with the sidebar flag" : "without the sidebar flag" do
+        before { Flipper.disable(Admin::SidebarLayout::FLAG) unless sidebar }
+
+        it "is ticked for a payment's wire under the minimum" do
+          wire = build_transfer(:wire)
+          create(:payment_attempt, :wire, payment: create(:payment, payee: create(:payee, event:)), payout: wire)
+
+          get :wire_process, params: { id: wire.id }
+
+          expect(fee_checkbox["checked"]).to be_present
+        end
+
+        it "is unticked for a payment's wire when the organization is exempt" do
+          Flipper.enable(:exempt_from_wire_minimum, event)
+          wire = build_transfer(:wire)
+          create(:payment_attempt, :wire, payment: create(:payment, payee: create(:payee, event:)), payout: wire)
+
+          get :wire_process, params: { id: wire.id }
+
+          expect(fee_checkbox["checked"]).to be_nil
+        end
+
+        it "is unticked for a wire that isn't for a payment" do
+          get :wire_process, params: { id: build_transfer(:wire).id }
+
+          expect(fee_checkbox["checked"]).to be_nil
+        end
+      end
+    end
+  end
+
   describe "the recipient's legal entity type" do
     # Herb embeds every branch of a page's conditionals in an inert template.
     def visible_text
