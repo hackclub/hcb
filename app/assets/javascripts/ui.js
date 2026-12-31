@@ -299,14 +299,11 @@ $(document).keydown(function (e) {
   document.addEventListener('click', ({ target }) => {
     const trigger = target.closest?.('.tooltipped')
     if (trigger && isTappableTooltip(trigger, target)) {
+      // touchstart already toggled it. A mouse click only opens it, as hover or
+      // focus may have just done, so it never closes under the pointer.
       const fromRecentTouch =
         trigger === lastTouchTrigger && Date.now() - lastTouchAt < 500
-      if (fromRecentTouch) return
-      if (activeTrigger === trigger) {
-        removeTooltips()
-      } else {
-        showTooltip(trigger)
-      }
+      if (!fromRecentTouch) showTooltip(trigger)
       return
     }
     if (!target.closest?.('#tooltip-container')) removeTooltips()
