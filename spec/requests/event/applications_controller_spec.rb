@@ -110,8 +110,8 @@ RSpec.describe "Event::ApplicationsController", type: :request do
     end
   end
 
-  describe "budget labels" do
-    it "points at the budget and committed amount inputs on the project info and edit pages" do
+  describe "project info labels" do
+    it "points at the budget, committed amount, website and political activity inputs on the project info and edit pages" do
       application = create(:event_application, teen_led: false)
       admin = create(:user, :make_admin)
 
@@ -130,6 +130,10 @@ RSpec.describe "Event::ApplicationsController", type: :request do
         expect(page.at_css("input#annual_budget_field")).to be_present
         expect(page.at_css("label[for='committed_amount_field']").text.squish).to eq("Committed amount *")
         expect(page.at_css("input#committed_amount_field")).to be_present
+        expect(page.at_css("label[for='website_url_field']").text.squish).to eq("Website URL *")
+        expect(page.at_css("input#website_url_field")).to be_present
+        expect(page.at_css("label[for='political_description_field']").text.squish).to eq("Please describe the political activity your project is involved in *")
+        expect(page.at_css("textarea#political_description_field")).to be_present
       end
     end
   end

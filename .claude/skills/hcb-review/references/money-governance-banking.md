@@ -45,4 +45,4 @@ Rails: `AchTransfer`, `Wire`, `IncreaseCheck` (Column checks), `WiseTransfer` (s
 | **TaxBandits** | IP + HMAC (client ID + timestamp) | Not rescued | Webhook is a poke; pull authoritative state from API |
 
 - **No swallowed errors as business outcomes:** Never let bare `rescue`/`safely`/`Rails.error.handle` in payout loops or webhooks turn an unexpected exception into "failed, email user invalid bank details" or a silently dropped event.
-- **Outbound URL interpolation:** User-controlled IDs interpolated into any outbound API path must pass central validation/encoding against path traversal.
+- For **authenticated provider requests**, trace caller-supplied identifiers through validation and the final URL builder. Verify each stays within its intended path segment. If a caller can direct a more privileged client outside the authorized operation, that is an authorization bypass (`P0`), even for staff or read-only requests. Check upstream constraints and client encoding before reporting it. A missing format check alone is insufficient evidence.

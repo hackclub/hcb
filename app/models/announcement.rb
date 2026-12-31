@@ -38,6 +38,12 @@ class Announcement < ApplicationRecord
   has_paper_trail
   acts_as_paranoid
 
+  # Only publishing is logged, by hand from `mark_published`. Opening the "New
+  # announcement" page already saves a blank draft, and stale drafts are
+  # destroyed in bulk, so create and destroy callbacks would flood the feed.
+  include PublicActivity::Model
+  tracked owner: proc { |controller, _record| controller&.current_user }, event_id: proc { |_controller, record| record.event_id }, only: []
+
   aasm timestamps: true do
     # When we create a template and prompt it to users, it's in this
     # `template_draft` so that it's "unlisted" on the index page.
@@ -50,6 +56,9 @@ class Announcement < ApplicationRecord
       transitions from: :draft, to: :published
 
       after do
+        # The owner is whoever published it, who isn't always the author. It's
+        # nil when Announcement::MonthlyJob publishes, as no one is signed in.
+        create_activity(key: "announcement.published")
         Announcement::PublishedJob.perform_later(announcement: self)
       end
     end

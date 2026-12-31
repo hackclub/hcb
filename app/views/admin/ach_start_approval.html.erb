@@ -94,6 +94,10 @@
                 <%= render partial: "admin/payment_link", locals: { payout: @ach_transfer } %>
               </td>
             </tr>
+            <tr>
+              <td class="text-right">Entity type</td>
+              <td><%= @ach_transfer.payment.legal_entity&.entity_type&.humanize || "Unknown" %></td>
+            </tr>
           <% end %>
           <% if @ach_transfer.invoiced_at.present? %>
             <tr>

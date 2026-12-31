@@ -1,6 +1,6 @@
 <%= turbo_frame_tag :card_grant_card_overview do %>
-  <div class="flex items-center gap-2 flex-col-reverse sm:flex-row mb-2">
-    <%= form_with(model: false, local: true, method: :get, class: "flex-1 w-full sm:w-auto") do |form| %>
+  <div class="flex items-center gap-2 mb-2">
+    <%= form_with(model: false, local: true, method: :get, class: "flex-1 min-w-0") do |form| %>
       <%= render "events/filters/search", form: %>
       <% if @has_filter %>
         <%= form.hidden_field :status, value: params[:status] %>
@@ -39,7 +39,7 @@
               <td>
                 <%= user_mention card_grant.user %>
               </td>
-              <td>
+              <td class="ph-mask">
                 <%= link_to card_grant.purpose.presence || card_grant.disbursement.local_hcb_code.memo, spending_card_grant_path(card_grant), data: { turbo_frame: "_top" } %>
               </td>
               <td>

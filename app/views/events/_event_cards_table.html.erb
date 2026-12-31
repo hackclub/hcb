@@ -17,7 +17,7 @@
       <% stripe_cards.each do |c| %>
         <tr class="<%= "clickable" if linkable %>">
           <%# Cardholder %>
-          <td>
+          <td class="ph-mask">
             <%= c.user.name || c.stripe_name || c.user.full_name %>
           </td>
 

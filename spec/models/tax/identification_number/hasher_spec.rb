@@ -64,6 +64,39 @@ RSpec.describe Tax::IdentificationNumber::Hasher, type: :model do
     end
   end
 
+  describe "masked TINs" do
+    it "reports a masked TIN and returns nil instead of fingerprinting it" do
+      ["XXX-XX-3233", "xxx-xx-3233", "XXXXX3233", "XX-XXX3233", "***-**-3233"].each do |tin|
+        expect(Rails.error).to receive(:report).with(an_instance_of(described_class::MaskedTinError)) do |error|
+          expect(error.message).not_to include("3233")
+        end
+
+        expect(hash_tin(tin)).to be_nil
+      end
+    end
+
+    it "catches a masked EIN and a masked foreign TIN" do
+      expect(Rails.error).to receive(:report).with(an_instance_of(described_class::MaskedTinError)).twice
+
+      expect(hash_tin("XX-XXX3233", tin_type: entity)).to be_nil
+      expect(hash_tin("XXXXXX234F", tin_type: foreign, country: "IN")).to be_nil
+    end
+
+    it "still fingerprints a foreign TIN that really contains an X" do
+      expect(Rails.error).not_to receive(:report)
+
+      expect(hash_tin("X1234567L", tin_type: foreign, country: "SP")).to be_present
+      expect(hash_tin("XAXX010101000", tin_type: foreign, country: "MX")).to be_present
+    end
+
+    it "does not report an absent or unmasked TIN" do
+      expect(Rails.error).not_to receive(:report)
+
+      hash_tin(nil)
+      hash_tin("123-45-6789")
+    end
+  end
+
   describe ".tin_type_for" do
     it "maps a person to the individual TIN space and a business to the entity one" do
       expect(described_class.tin_type_for(entity_type: "person")).to eq(individual)

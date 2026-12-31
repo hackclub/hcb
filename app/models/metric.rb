@@ -76,9 +76,10 @@ class Metric < ApplicationRecord
 
   def geocode(location)
     loc_array = location.split(" - ")
+    country_code = loc_array.first
     zip = loc_array.last
-    unless zip == "000000"
-      geocode = Geocoder.search(location)[0]
+    if loc_array.length > 1 && zip.present? && zip != "000000"
+      geocode = Geocoder.search(zip, params: { country: country_code.downcase, types: "postcode" })[0]
       if geocode&.data.present? && (context = geocode.data["context"]).present?
         place = context.find { |c| c["id"]&.start_with?("place") }&.[]("text")
         region = context.find { |c| c["id"]&.start_with?("region") }&.[]("text")

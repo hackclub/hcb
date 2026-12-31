@@ -140,6 +140,19 @@ RSpec.describe Tax::Form, type: :model do
       expect(form.reload.tin_hash).to be_nil
     end
 
+    it "completes the form with a nil fingerprint when TaxBandits returns a masked TIN" do
+      allow(TaxbanditsService).to receive(:get_submission).and_return(w9_submission(tin: "XXX-XX-3233"))
+      expect(Rails.error).to receive(:report).with(an_instance_of(Tax::IdentificationNumber::Hasher::MaskedTinError))
+
+      form.mark_completed!
+
+      expect(form.reload).to be_completed
+      expect(form.tin_hash).to be_nil
+      expect(form.entity_type).to eq("person")
+      expect(form.address_city).to eq("New York")
+      expect(legal_entity.reload.tin_hash).to be_nil
+    end
+
     it "does not put a TIN in the error it raises when the import fails" do
       allow(TaxbanditsService).to receive(:get_submission).and_raise("upstream said 123456789")
 
@@ -171,6 +184,23 @@ RSpec.describe Tax::Form, type: :model do
       expect(TaxbanditsService).not_to receive(:get_list_entry)
 
       expect(form.masked_tin).to be_nil
+    end
+  end
+
+  describe "a discarded form" do
+    let_it_be(:form) { create(:tax_form, :completed, legal_entity:, aasm_state: :discarded) }
+
+    it "never contacts TaxBandits to sync" do
+      expect(TaxbanditsService).not_to receive(:get_submission)
+      expect(TaxbanditsService).not_to receive(:get_status)
+
+      expect { form.sync_with_taxbandits }.not_to(change { form.reload.attributes })
+    end
+
+    it "never contacts TaxBandits for its PDF" do
+      expect(TaxbanditsService).not_to receive(:get_submission)
+
+      expect(form.pdf_content).to be_nil
     end
   end
 
@@ -323,15 +353,25 @@ RSpec.describe Tax::Form, type: :model do
     end
   end
 
+  describe "#generate_taxbandits_payee_ref" do
+    it "is the form's id, prefixed with whcert_" do
+      expect(build(:tax_form, legal_entity:, id: 812).generate_taxbandits_payee_ref).to eq("whcert_812")
+    end
+
+    it "raises for an unsaved form" do
+      expect { build(:tax_form, legal_entity:).generate_taxbandits_payee_ref }.to raise_error(ArgumentError)
+    end
+  end
+
   describe "#send!" do
-    it "records the form's public_id as its PayeeRef" do
+    it "creates the certificate under a PayeeRef made from the form's id, and records it" do
       form = create(:tax_form, legal_entity:)
       allow(TaxbanditsService).to receive(:create_whcertificate).and_return({ "Url" => "https://example.com/sign?whid=1", "SubmissionId" => "b2a54c3a-37de-4cd7-912c-fad5e8ac713b" })
 
       form.send!
 
-      expect(TaxbanditsService).to have_received(:create_whcertificate).with(id: form.public_id, name: legal_entity.name)
-      expect(form.reload).to have_attributes(external_id: form.public_id, aasm_state: "sent")
+      expect(TaxbanditsService).to have_received(:create_whcertificate).with(id: form.generate_taxbandits_payee_ref, name: legal_entity.name)
+      expect(form.reload).to have_attributes(external_id: form.generate_taxbandits_payee_ref, aasm_state: "sent")
     end
   end
 end

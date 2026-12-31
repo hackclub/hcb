@@ -24,12 +24,14 @@ document.addEventListener('turbo:before-fetch-response', async event => {
     ?.innerHTML.trim()
   if (!flash) return
 
-  const container = document.getElementById(
-    frame.closest('#shared_popover')
-      ? 'shared_popover_flash'
-      : 'flash-container'
-  )
-  if (container) container.innerHTML = flash
+  // The sidebar layout has a desktop and a mobile copy of the flash; fill both
+  const ids = frame.closest('#shared_popover')
+    ? ['shared_popover_flash']
+    : ['flash-container', 'flash-container-mobile']
+  for (const id of ids) {
+    const container = document.getElementById(id)
+    if (container) container.innerHTML = flash
+  }
 })
 
 // Redirects out of a popover lose its frame, so reload it in place once (so errors can't loop)

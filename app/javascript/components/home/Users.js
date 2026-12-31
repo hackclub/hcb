@@ -15,14 +15,15 @@ import { generateColor, useDarkMode } from './utils'
 
 export default function Users({ data }) {
   const isDark = useDarkMode()
+  const longestName = Math.max(...data.map(d => (d.name || '').length), 0)
+  const yAxisWidth = Math.min(
+    140,
+    Math.max(75, Math.ceil(longestName * 7.5 + 14))
+  )
 
   return (
-    <ResponsiveContainer
-      width="100%"
-      height={420}
-      padding={{ top: 32, left: 40 }}
-    >
-      <BarChart data={data} layout="vertical" margin={{ left: 15 }}>
+    <ResponsiveContainer width="100%" height={420}>
+      <BarChart data={data} layout="vertical" margin={{ left: 4, right: 12 }}>
         <XAxis
           type="number"
           tickFormatter={n => {
@@ -34,19 +35,13 @@ export default function Users({ data }) {
             }
             return USDollarNoCents.format(n)
           }}
-          width={
-            USDollarNoCents.format(Math.max(data.map(d => d['value']))).length *
-            18
-          }
         />
         <YAxis
           type="category"
           dataKey="name"
-          textAnchor="end"
-          verticalAnchor="start"
+          width={yAxisWidth}
           interval={0}
-          height={80}
-          tickFormatter={v => ` ${v}`}
+          tick={{ fontSize: 12 }}
         />
         <Tooltip content={CustomTooltip} cursor={{ fill: 'transparent' }} />
         <Bar dataKey="value" radius={[0, 5, 5, 0]}>

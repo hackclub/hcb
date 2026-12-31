@@ -47,6 +47,83 @@ RSpec.describe Wire, type: :model do
     end
   end
 
+  describe "the wire minimum" do
+    let_it_be(:event) { create(:event, :with_positive_balance) }
+
+    before { allow(ColumnService).to receive(:get).and_return("country_code" => "DE") }
+
+    it "applies to a wire that isn't for a payment" do
+      wire = build(:wire, event:, amount_cents: 499_99)
+
+      expect(wire).not_to be_valid
+      expect(wire.errors[:amount]).to include(/must be more than or equal to \$500/)
+    end
+
+    it "doesn't apply to a payment's wire" do
+      expect(build(:wire, event:, amount_cents: 1_00, payment_attempt: Payment::Attempt.new)).to be_valid
+    end
+  end
+
+  describe "legal_type" do
+    let_it_be(:event) { create(:event, :with_positive_balance) }
+
+    before { allow(ColumnService).to receive(:get).and_return("country_code" => "DE") }
+
+    it "rejects a value Column doesn't support" do
+      wire = build(:wire, event:, recipient_information: { "legal_type" => "alien" })
+
+      expect(wire).not_to be_valid
+      expect(wire.errors[:legal_type]).to include("must be business, nonprofit, individual or sole proprietor.")
+    end
+
+    it "accepts every value the form offers, and a blank one" do
+      [*HasWireRecipient::LEGAL_TYPE_FIELD[:options].values, "", nil].each do |legal_type|
+        expect(build(:wire, event:, legal_type:)).to be_valid
+      end
+    end
+
+    it "rejects changing a saved wire to an unsupported value" do
+      wire = create(:wire, event:, legal_type: "business")
+
+      expect(wire.update(legal_type: "alien")).to be(false)
+      expect(wire.errors[:legal_type]).to be_present
+    end
+
+    it "doesn't block a wire already saved with an unsupported value from being rejected" do
+      wire = create(:wire, event:)
+      wire.update_columns(recipient_information: { "legal_type" => "alien" })
+
+      Wire.find(wire.id).mark_rejected!
+
+      expect(wire.reload).to be_rejected
+    end
+  end
+
+  describe "purpose_code" do
+    let_it_be(:event) { create(:event, :with_positive_balance) }
+
+    before { allow(ColumnService).to receive(:get).and_return("country_code" => "IN") }
+
+    def build_wire(purpose_code, **attrs)
+      build(:wire, event:, recipient_country: :IN, address_postal_code: "110001", recipient_information: { "purpose_code" => purpose_code }, **attrs)
+    end
+
+    it "rejects a restricted code for the recipient's country" do
+      wire = build_wire("P1302")
+
+      expect(wire).not_to be_valid
+      expect(wire.errors[:purpose_code]).to include("can not be used on HCB, please use a more specific purpose code or contact us.")
+    end
+
+    it "accepts an unrestricted code" do
+      expect(build_wire("P0802")).to be_valid
+    end
+
+    it "doesn't raise when the recipient's country is missing" do
+      expect { build_wire("P1302", recipient_country: nil).valid? }.not_to raise_error
+    end
+  end
+
   describe "#beneficiary_phone" do
     # Column rejects E.164 and space-separated numbers; it wants `+CC-...`.
     def beneficiary_phone_for(country, phone)
