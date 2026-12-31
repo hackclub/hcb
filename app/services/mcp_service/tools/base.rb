@@ -6,9 +6,14 @@ module McpService
     # allowed, invalid input) into an MCP tool error the model can read and
     # act on, instead of a JSON-RPC internal error.
     class Base < MCP::Tool
+      # PostHog::MCP adds these to every tool for users it tracks, and removes them before the tool runs.
+      # Clients keep using the tools they listed after tracking stops (the user opts out, PostHog is turned off),
+      # when only we are left to remove them.
+      ANALYTICS_ARGUMENTS = %i[context llm_model conversation_id].freeze
+
       class << self
         def call(server_context:, **arguments)
-          result = perform(server_context[:hcb], **arguments)
+          result = perform(server_context[:hcb], **arguments.except(*ANALYTICS_ARGUMENTS))
           MCP::Tool::Response.new([{ type: "text", text: result.to_json }], structured_content: result)
         rescue ActiveRecord::RecordNotFound
           error_response("Not found. Check the ID and that you have access to it.")
