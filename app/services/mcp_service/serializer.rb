@@ -179,13 +179,20 @@ module McpService
       { last4: (card.last4 if card.initially_activated?) }
     end
 
-    def receipt(receipt)
+    # Given `url_expires_at`, includes a link that downloads the file, without
+    # signing in, until then.
+    def receipt(receipt, url_expires_at: nil)
       {
         id: receipt.public_id,
         filename: receipt.file.blob&.filename&.to_s,
         content_type: receipt.file.blob&.content_type,
-        uploaded_at: receipt.created_at.iso8601
+        uploaded_at: receipt.created_at.iso8601,
+        **(receipt_url(receipt, expires_at: url_expires_at) if url_expires_at && receipt.file.attached?).to_h
       }
+    end
+
+    def receipt_url(receipt, expires_at:)
+      { url: url_helpers.rails_blob_url(receipt.file, expires_at:), url_expires_at: expires_at.iso8601 }
     end
 
     # `amount_cents` is Reimbursement::Report#amount_cents, passed in so a list
