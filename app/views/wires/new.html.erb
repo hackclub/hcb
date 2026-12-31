@@ -117,7 +117,7 @@
       <div class="flex items-center gap-2 justify-between">
         <%= form.label :amount, "Currency & amount" %>
         <div class="flex items-center gap-2">
-          <div style="width: 72px">
+          <div class="shrink-0" style="width: 72px">
             <%= form.select :currency, Wire::AVAILABLE_CURRENCIES, required: true, default: "USD", disabled: disabled %>
           </div>
           <div class="flex flex-col flex-grow">

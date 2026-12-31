@@ -3,7 +3,7 @@
 <%= render "events/nav", selected: :reimbursements %>
 
 <% if @reports.any? || !allowed_to?(:view_get_started_guides?, @event) || params[:q].present? || @has_filter %>
-  <h1 class="heading gap-2 flex-col sm:flex-row mb-0 border-0">
+  <h1 class="heading gap-2 mb-0 border-0">
     <span class="flex-grow flex items-center">
       Reimbursements
       <%= badge_for @reports.total_count, class: "bg-muted" %>

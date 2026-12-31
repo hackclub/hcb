@@ -171,6 +171,17 @@ RSpec.describe "OAuth token activities", type: :request do
       expect(token.reload).to be_revoked
     end
 
+    it "lets an app without a secret, like HCB Mobile, sign out with only its client ID" do
+      application.update!(confidential: false)
+
+      post "/api/v4/oauth/revoke", params: { token: token.plaintext_refresh_token }
+      expect(token.reload).not_to be_revoked
+
+      post "/api/v4/oauth/revoke", params: { token: token.plaintext_refresh_token, client_id: application.uid }
+      expect(token.reload).to be_revoked
+      expect(token_activities.sole).to have_attributes(key: "api_token.signed_out", trackable_id: token.id)
+    end
+
     it "doesn't log a revoke for a token it doesn't know" do
       expect { revoke("not-a-real-token") }.not_to change(PublicActivity::Activity, :count)
     end

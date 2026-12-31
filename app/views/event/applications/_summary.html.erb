@@ -31,7 +31,7 @@
       <p class="text-sm muted mb-1">Website</p>
       <p class="mb-0"><%= application.website_url.present? ? "Yes" : "No" %></p>
       <% if application.website_url.present? %>
-        <p class="mb-0 whitespace-pre-wrap"><%= application.website_url %></p>
+        <p class="mb-0 whitespace-pre-wrap [overflow-wrap:anywhere]"><%= application.website_url %></p>
       <% end %>
     </div>
     <div>
@@ -62,7 +62,7 @@
         <p class="text-sm muted mb-1">Team size</p>
         <p class="mb-0 whitespace-pre-wrap"><%= application.team_size.present? ? application.team_size : missing %></p>
       </div>
-      <div class="grid grid-cols-2 gap-4">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <p class="text-sm muted mb-1 mt-0">Annual budget</p>
           <p class="mb-0 whitespace-pre-wrap"><%= application.annual_budget.present? ? application.annual_budget.format : missing %></p>
@@ -107,14 +107,14 @@
     <% end %>
   </div>
   <div class="card card--breakdown p-4 space-y-4 mb-6 ph-no-capture">
-    <div class="grid grid-cols-2 gap-4">
-      <div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div class="min-w-0">
         <p class="text-sm muted mb-1 mt-0">Full name</p>
         <p class="mb-0"><%= application.user.full_name.present? ? application.user.full_name : missing %></p>
       </div>
-      <div>
+      <div class="min-w-0">
         <p class="text-sm muted mb-1 mt-0">Email</p>
-        <p class="mb-0"><%= application.user.email.present? ? application.user.email : missing %></p>
+        <p class="mb-0 [overflow-wrap:anywhere]"><%= application.user.email.present? ? application.user.email : missing %></p>
       </div>
       <div>
         <p class="text-sm muted mb-1">Phone number</p>
@@ -126,7 +126,7 @@
       </div>
     </div>
 
-    <div class="grid grid-cols-2 gap-4">
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
       <div>
         <p class="text-sm muted mb-1">Street address</p>
         <p class="mb-0"><%= application.address_line1.present? ? application.address_line1 : missing %></p>
@@ -153,7 +153,7 @@
       </div>
     </div>
 
-    <div class="grid grid-cols-2 gap-4">
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
       <div>
         <p class="text-sm muted mb-1">How did you hear about HCB?</p>
         <p class="mb-0"><%= application.referrer.present? ? application.referrer : missing %></p>
@@ -176,7 +176,7 @@
     <% if application.user.is_minor? %>
       <div>
         <p class="text-sm muted mb-1">Parent email</p>
-        <p class="mb-0">
+        <p class="mb-0 [overflow-wrap:anywhere]">
           <% if application.cosigner_email.present? && application.cosigner_email == application.user.email %>
             <span class="text-primary"><%= application.cosigner_email %></span> - <em>you cannot use your own email</em>
           <% else %>

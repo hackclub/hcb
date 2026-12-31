@@ -243,6 +243,33 @@ RSpec.describe Payment::Attempt, type: :model do
         expect { attempt.mark_failed!(reason: "Receipt is insufficient for this payment") }.not_to raise_error
       end
     end
+
+    describe "#mark_canceled!" do
+      it "cancels a payment's pending Wise transfer" do
+        payment = create(:payment, :under_review, :gbp)
+        transfer = WiseTransfer.create!(
+          event: payment.event,
+          user: payment.creator,
+          amount_cents: payment.amount_cents,
+          currency: "GBP",
+          recipient_country: "GB",
+          recipient_name: "Fiona Hackworth",
+          recipient_email: "fiona@example.com",
+          payment_for: "Event venue",
+          recipient_birthday: "01/15/1990",
+          # Set so the after_create hook doesn't fetch a live exchange rate.
+          quoted_usd_amount_cents: 130_00
+        )
+        attempt = create(:payment_attempt, :wise, :under_review, payment:, payout: transfer)
+
+        payment.mark_canceled!(payment.creator)
+
+        expect(payment.reload).to be_canceled
+        expect(attempt.reload).to be_canceled
+        expect(transfer.reload).to be_rejected
+        expect(transfer.canonical_pending_transaction).to be_declined
+      end
+    end
   end
 
   describe "#transfer_matches_payout_method validation" do
@@ -336,6 +363,35 @@ RSpec.describe Payment::Attempt, type: :model do
         expect(hcb_code.ledger_item).to be_present
         expect(hcb_code.ledger_item.receipts.count).to eq(1)
         expect(Receipt.where(receiptable: hcb_code)).to be_empty
+      end
+    end
+
+    context "with a wire under the wire minimum" do
+      let(:payout_method) { create(:legal_entity_payout_method_wire, details: build(:wire_payout_method_details)) }
+
+      before do
+        allow_any_instance_of(Event).to receive(:balance_available_v2_cents).and_return(1_000_000)
+        allow(ColumnService).to receive(:get).and_return({ "country_code" => "GB" })
+      end
+
+      it "creates the wire and charges the small wire fee" do
+        expect(payment.creator).not_to be_admin
+        expect(payment.amount_cents).to be < payment.event.minimum_wire_amount_cents
+
+        attempt = create_attempt.reload
+
+        expect(attempt).to be_under_review
+        expect(attempt.payout).to be_a(Wire)
+        expect(attempt.calculate_fee_cents).to eq(Wire::SMALL_WIRE_FEE_AMOUNT_CENTS)
+      end
+
+      it "has no fee when the organization is exempt from the minimum" do
+        Flipper.enable(:exempt_from_wire_minimum, payment.event)
+
+        attempt = create_attempt.reload
+
+        expect(attempt.payout).to be_a(Wire)
+        expect(attempt.calculate_fee_cents).to eq(0)
       end
     end
 

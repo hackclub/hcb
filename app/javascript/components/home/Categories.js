@@ -27,7 +27,7 @@ export default function Categories({ data }) {
           nameKey="truncated"
           cx="50%"
           cy="50%"
-          outerRadius={115}
+          outerRadius="65%"
           fill="#82ca9d"
           label={({ percent }) =>
             percent > 0.1 ? `${(percent * 100).toFixed(0)}%` : ''
