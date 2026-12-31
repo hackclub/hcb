@@ -38,4 +38,12 @@ RSpec.describe "Mobile account settings", type: :system do
       expect(page).to have_button("Edit")
     end
   end
+
+  it "shows the bottom Save button when editing a Wise payout method on phones" do
+    create(:legal_entity_payout_method_wise, legal_entity: user.personal_legal_entity, default: true)
+    visit settings_payouts_path
+
+    click_button "Edit"
+    expect(page).to have_css(".payout-form--managed .actions input[type='submit'][value='Save']", visible: true)
+  end
 end
