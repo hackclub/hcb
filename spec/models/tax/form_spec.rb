@@ -187,6 +187,23 @@ RSpec.describe Tax::Form, type: :model do
     end
   end
 
+  describe "a discarded form" do
+    let_it_be(:form) { create(:tax_form, :completed, legal_entity:, aasm_state: :discarded) }
+
+    it "never contacts TaxBandits to sync" do
+      expect(TaxbanditsService).not_to receive(:get_submission)
+      expect(TaxbanditsService).not_to receive(:get_status)
+
+      expect { form.sync_with_taxbandits }.not_to(change { form.reload.attributes })
+    end
+
+    it "never contacts TaxBandits for its PDF" do
+      expect(TaxbanditsService).not_to receive(:get_submission)
+
+      expect(form.pdf_content).to be_nil
+    end
+  end
+
   describe "#masked_tin" do
     let_it_be(:form) { create(:tax_form, :completed, legal_entity:) }
 
