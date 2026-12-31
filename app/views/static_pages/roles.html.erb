@@ -33,12 +33,12 @@
 
   <h2>Detailed breakdown</h2>
 
-  <div class="overflow-x-auto p2">
-    <table>
+  <div class="overflow-x-auto sm:p2">
+    <table class="roles-table">
       <tr style="border-bottom-width: 3px">
         <th><%# permission %></th>
         <% OrganizerPosition.roles.keys.each do |role| %>
-          <th><%= role.pluralize.titleize %></th>
+          <th class="text-center"><%= role.pluralize.titleize %></th>
         <% end %>
       </tr>
       <%= render_permissions(@perms) %>

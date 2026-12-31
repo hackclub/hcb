@@ -30,11 +30,11 @@
     </div>
 
     <div class="field">
-      <%= form.label :tags, "Tags" %>
+      <%= form.label :tags, "Tags", for: nil, id: "event_tags_label" %>
       <span class="block text-sm muted leading-snug">Optional. Used for reporting and partner filtering.</span>
       <%# Mirrors what a multi-select would send, so `tags` is always present. %>
       <%= hidden_field_tag "tags[]", "", id: nil %>
-      <div class="flex flex-wrap gap-2 mt-1">
+      <div class="flex flex-wrap gap-2 mt-1" role="group" aria-labelledby="event_tags_label">
         <% EventTag::Tags::ALL.each do |tag| %>
           <label class="checkbox-pill">
             <%= check_box_tag "tags[]", tag, Array(params[:tags]).include?(tag), id: nil %>

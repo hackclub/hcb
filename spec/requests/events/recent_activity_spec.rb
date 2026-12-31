@@ -94,6 +94,35 @@ RSpec.describe "Event recent activity", type: :request do
     end
   end
 
+  describe "an ACH transfer" do
+    let(:canceler) { create(:user, full_name: "Casey Canceler") }
+    let(:ach_transfer) do
+      create(:canonical_pending_transaction, amount_cents: 1000, event:, fronted: true)
+      create(:ach_transfer, event:, recipient_name: "Origenity")
+    end
+
+    it "doesn't tell a signed-out visitor that they rejected it when nobody is credited" do
+      PublicActivity.with_tracking { ach_transfer.mark_rejected! }
+
+      expect(feed_text).to include("A user rejected a #{ach_transfer.amount_money.format} ACH transfer to Origenity")
+      expect(feed_text).not_to include("You rejected")
+    end
+
+    it "names whoever canceled it to a signed-out visitor" do
+      PublicActivity.with_tracking { ach_transfer.cancel!(canceler) }
+
+      expect(feed_text).to include("Casey Canceler canceled a #{ach_transfer.amount_money.format} ACH transfer to Origenity")
+    end
+
+    it "says \"You\" to whoever canceled it" do
+      create(:organizer_position, user: canceler, event:)
+      PublicActivity.with_tracking { ach_transfer.cancel!(canceler) }
+      sign_in_as(canceler)
+
+      expect(feed_text).to include("You canceled a #{ach_transfer.amount_money.format} ACH transfer to Origenity")
+    end
+  end
+
   it "fills the public feed with older activity in place of rejected transfers" do
     transfer(source_event: private_org, event:, amount: 12_34)
     # Two activities each, so they'd take up all seven places.

@@ -119,11 +119,43 @@ RSpec.describe OrganizerPositionDeletionRequestPolicy, type: :policy do
                           }
   end
 
-  describe "create? for the viewer, with a request under review" do
+  describe "create? for someone else whose open request is assigned to an admin" do
+    rule_matrix :create?, web: %i[admin], v4: [],
+                          record: lambda { |event|
+                            position = create(:organizer_position, event:, role: :member)
+                            OrganizerPositionDeletionRequest.create!(organizer_position: position, submitted_by: create(:user), reason: "Left the team", assignee: create(:user, :make_admin))
+                            OrganizerPositionDeletionRequest.new(organizer_position: position)
+                          }
+  end
+
+  describe "create? for the viewer" do
     rule_matrix :create?, personas: %i[reader member manager], web: %i[reader member manager], v4: %i[reader member manager],
+                          record: ->(event, user) { OrganizerPositionDeletionRequest.new(organizer_position: OrganizerPosition.find_by!(event:, user:)) }
+  end
+
+  describe "create? for the viewer, with a request under review" do
+    rule_matrix :create?, personas: %i[reader member manager], web: [], v4: [],
                           record: lambda { |event, user|
                             position = OrganizerPosition.find_by!(event:, user:)
                             OrganizerPositionDeletionRequest.create!(organizer_position: position, submitted_by: create(:user), reason: "Left the team")
+                            OrganizerPositionDeletionRequest.new(organizer_position: position)
+                          }
+  end
+
+  describe "create? for the viewer, with an open request assigned to an admin" do
+    rule_matrix :create?, personas: %i[reader member manager], web: [], v4: [],
+                          record: lambda { |event, user|
+                            position = OrganizerPosition.find_by!(event:, user:)
+                            OrganizerPositionDeletionRequest.create!(organizer_position: position, submitted_by: create(:user), reason: "Left the team", assignee: create(:user, :make_admin))
+                            OrganizerPositionDeletionRequest.new(organizer_position: position)
+                          }
+  end
+
+  describe "create? for the viewer, whose earlier request was assigned and then closed" do
+    rule_matrix :create?, personas: %i[reader member manager], web: %i[reader member manager], v4: %i[reader member manager],
+                          record: lambda { |event, user|
+                            position = OrganizerPosition.find_by!(event:, user:)
+                            OrganizerPositionDeletionRequest.create!(organizer_position: position, submitted_by: create(:user), reason: "Left the team", assignee: create(:user, :make_admin), closed_at: Time.current)
                             OrganizerPositionDeletionRequest.new(organizer_position: position)
                           }
   end

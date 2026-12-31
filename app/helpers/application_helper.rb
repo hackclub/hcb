@@ -9,6 +9,7 @@ module ApplicationHelper
   include AdminTablesHelper
   include AuditLogHelper
   include ComboboxHelper
+  include DateSelectHelper
   include CommentsHelper
   include DateFormatHelper
   include DisputesHelper
@@ -40,6 +41,15 @@ module ApplicationHelper
   # Flash keys that aren't messages, and so are never rendered as one.
   def renderable_flash
     flash.to_h.except("confetti", "confetti_emojis", "popover", "success_link")
+  end
+
+  # The sidebar layout renders the flash twice (sidebar on desktop, main column
+  # below lg), so a stream has to replace both. Each passes its own id, or the
+  # replaced mobile copy would come back as a second #flash-container.
+  def flash_turbo_streams
+    %w[flash-container flash-container-mobile].map do |id|
+      turbo_stream.replace(id, partial: "application/flash", locals: { id: })
+    end
   end
 
   # Inline image for PDF templates; the renderer can't reach our asset host from dev.

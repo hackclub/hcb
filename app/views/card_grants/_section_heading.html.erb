@@ -4,8 +4,10 @@
   <% if own && !icon.empty? %>
     <span class="grant-section__icon" aria-hidden="true"><%= icon %></span>
   <% end %>
-  <%= title %>
-  <% if badge %>
-    <span class="badge ml-0 bg-warning"><%= badge %></span>
-  <% end %>
+  <span class="flex flex-wrap items-center gap-2 min-w-0">
+    <span><%= title %></span>
+    <% if badge %>
+      <span class="badge ml-0 bg-warning"><%= badge %></span>
+    <% end %>
+  </span>
 </h2>

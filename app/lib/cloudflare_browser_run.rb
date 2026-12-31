@@ -21,6 +21,8 @@ module CloudflareBrowserRun
   def self.render(html, scale: 1)
     # emails with no declared charset arrive as raw bytes, which the JSON encoder rejects
     html = html.dup.force_encoding(Encoding::UTF_8).scrub if html.encoding == Encoding::BINARY
+    return render_locally(html, scale:) if Rails.env.development? && Credentials.fetch(:CLOUDFLARE, :BROWSER_RUN_API_TOKEN).blank?
+
     connection.post("/client/v4/accounts/#{Credentials.fetch(:CLOUDFLARE, :ACCOUNT_ID)}/browser-rendering/pdf", {
                       html:,
                       # emailed receipts are untrusted HTML, and none of our templates need scripts
@@ -32,6 +34,18 @@ module CloudflareBrowserRun
                     }).body
   end
   private_class_method :render
+
+  def self.render_locally(html, scale:)
+    margin = 10 / 25.4
+    browser = Ferrum::Browser.new(timeout: 60, process_timeout: 60)
+    browser.page.disable_javascript
+    browser.content = html
+    browser.network.wait_for_idle!
+    browser.pdf(encoding: :binary, format: :letter, print_background: true, scale:, margin_top: margin, margin_right: margin, margin_bottom: margin, margin_left: margin)
+  ensure
+    browser&.quit
+  end
+  private_class_method :render_locally
 
   def self.connection
     Faraday.new(url: "https://api.cloudflare.com") do |f|

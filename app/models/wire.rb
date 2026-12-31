@@ -41,6 +41,7 @@
 #  index_wires_on_event_id              (event_id)
 #  index_wires_on_ledger_id             (ledger_id)
 #  index_wires_on_payment_recipient_id  (payment_recipient_id)
+#  index_wires_on_uetr                  (uetr)
 #  index_wires_on_user_id               (user_id)
 #
 # Foreign Keys

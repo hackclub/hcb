@@ -44,6 +44,8 @@ class OrganizerPositionDeletionRequest < ApplicationRecord
   has_one :event, through: :organizer_position
 
   scope :under_review, -> { where(closed_at: nil, assignee_id: nil) }
+  # Under review, or assigned to an admin who hasn't closed it yet
+  scope :not_closed, -> { where(closed_at: nil) }
 
   after_create_commit { OrganizerPositionDeletionRequestMailer.with(opdr: self).notify_operations.deliver_later }
 

@@ -1,0 +1,3 @@
+A charge of <%= render_money @cpt.amount_cents %> at '<%= @cpt.memo %>' occurred on your card for <%= @cpt.stripe_card.event.name %> ending in <%= @cpt.stripe_card.last4 %>.
+
+<%= render partial: "card_charge_mailer/attach_receipt", locals: { hcb_code: @cpt.local_hcb_code, ledger_item: @cpt.ledger_item, upload_url: @upload_url } %>

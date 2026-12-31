@@ -25,9 +25,16 @@ RSpec.describe WebauthnCredentialsController do
       get(:register_options, params: { user_id: owner.friendly_id, type: "platform" }, format: :json)
       expect(response).to have_http_status(:ok)
       expect(response.parsed_body["challenge"]).to be_present
+      expect(response.parsed_body.dig("user", "id")).to eq(owner.reload.webauthn_id)
+      expect(response.parsed_body.dig("authenticatorSelection", "residentKey")).to eq("preferred")
+      expect(response.parsed_body.dig("authenticatorSelection", "userVerification")).to eq("preferred")
 
       expect { register(owner) }.to change { owner.webauthn_credentials.count }.by(1)
-      expect(flash[:success]).to eq("Registered security key!")
+      expect(flash[:success]).to eq("Passkey or security key registered!")
+
+      get(:register_options, params: { user_id: owner.friendly_id, type: "platform" }, format: :json)
+      excluded_ids = response.parsed_body.fetch("excludeCredentials").map { |cred| cred["id"] }
+      expect(excluded_ids).to include(owner.webauthn_credentials.last.webauthn_id)
     end
   end
 
@@ -65,11 +72,18 @@ RSpec.describe WebauthnCredentialsController do
   context "as an admin" do
     before { create_session(create(:user, :make_admin), verified: true) }
 
-    include_examples "can register a security key"
+    include_examples "cannot register a security key"
   end
 
   context "as an auditor" do
     before { create_session(create(:user, :make_auditor), verified: true) }
+
+    include_examples "cannot register a security key"
+  end
+
+  # A passkey signs in on its own, so one added here would outlast the impersonation.
+  context "as an admin impersonating the account owner" do
+    before { create_session(owner, verified: true).update!(impersonated_by: create(:user, :make_admin)) }
 
     include_examples "cannot register a security key"
   end
@@ -101,11 +115,43 @@ RSpec.describe WebauthnCredentialsController do
       }
 
       expect(&register).to change { user.webauthn_credentials.count }.by(1)
-      expect(flash[:success]).to eq("Registered security key!")
+      expect(flash[:success]).to eq("Passkey or security key registered!")
 
       expect(&register).not_to(change { user.webauthn_credentials.count })
       expect(response).to have_http_status(:redirect)
-      expect(flash[:error]).to eq("Something went wrong registering a security key.")
+      expect(flash[:error]).to eq("Something went wrong registering a passkey or security key.")
+    end
+
+    it "turns away a malformed credential" do
+      user = create(:user)
+      create_session(user, verified: true)
+
+      [nil, "not json", "[]", "{}", JSON.dump({ type: "public-key", id: "a", rawId: "a", response: {} })].each do |credential|
+        get(:register_options, params: { user_id: user.id, type: "platform" })
+
+        expect {
+          post(:create, params: { user_id: user.id, type: "platform", credential: })
+        }.not_to change(WebauthnCredential, :count)
+        expect(response).to have_http_status(:redirect), credential.inspect
+        expect(flash[:error]).to eq("Something went wrong registering a passkey or security key.")
+      end
+    end
+
+    # Once caught by the validation, once by the unique index, as when two requests race
+    [true, false].each do |validated|
+      it "turns away a key that's already registered, caught by the #{validated ? "validation" : "index"}" do
+        user = create(:user)
+        create_session(user, verified: true)
+        get(:register_options, params: { user_id: user.id, type: "platform" })
+        credential = webauthn_client.create(challenge: session[:webauthn_challenge])
+        create(:user).webauthn_credentials.create!(webauthn_id: credential["id"], public_key: "key", sign_count: 0, name: "Theirs", authenticator_type: "platform")
+        allow_any_instance_of(WebauthnCredential).to receive(:valid?).and_return(true) unless validated
+
+        expect {
+          post(:create, params: { user_id: user.id, type: "platform", credential: JSON.dump(credential) })
+        }.not_to change(WebauthnCredential, :count)
+        expect(flash[:error]).to eq("That passkey or security key is already set up on an HCB account.")
+      end
     end
   end
 end

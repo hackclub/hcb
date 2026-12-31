@@ -27,3 +27,15 @@
     }
   }
 }
+
+.payout-info-table {
+  width: 100%;
+
+  td {
+    white-space: normal;
+  }
+
+  td:last-child {
+    overflow-wrap: anywhere;
+  }
+}

@@ -39,7 +39,7 @@
 <% valid_contracts = current_user.contracts.sent.select { |contract| contract.party(:signee).present? } %>
 <% if valid_contracts.any? %>
   <h2 class="user-home-section mt-4 mb-2 w-full">Pending forms</h2>
-  <p class="text-left my0 w-100 muted">Forms are sent to your HCB email, currently set to <%= mail_to current_user.email %>.</p>
+  <p class="text-left my0 w-100 muted">Forms are sent to your HCB email, currently set to <%= mail_to current_user.email, class: "ph-no-capture" %>.</p>
   <div class="grid grid--narrow grid-cols-1 text-left w-full mt-2">
     <%= render partial: "contracts/contract", collection: valid_contracts, as: :contract %>
   </div>
@@ -52,7 +52,7 @@
       <div class="card mx-auto text-center sm:text-left flex items-center flex-col sm:flex-row w-full">
         <div class="flex-1">
           <p class="my-0 text-lg font-[700]">You have a grant invitation from <%= grant.event.name %></p>
-          <p class="my-0 text-md"><%= render_money grant.amount %><% if grant.purpose.present? %> for <strong><%= grant.purpose %></strong><% end %></p>
+          <p class="my-0 text-md"><%= render_money grant.amount %><% if grant.purpose.present? %> for <strong class="ph-mask"><%= grant.purpose %></strong><% end %></p>
         </div>
         <div class="flex flex-col items-center gap-1">
           <%= link_to "Activate my grant", grant, class: "btn" %>
@@ -91,7 +91,7 @@
         <li class="overflow-visible card card--hover flex flex-row justify-between items-center gap-2">
           <span>
             <%= status_badge "info" %>
-            <strong><%= payment.amount.format(with_currency: true) %> from <%= payment.event.name %> for "<%= payment.purpose %>"</strong>
+            <strong><%= payment.amount.format(with_currency: true) %> from <%= payment.event.name %> for "<span class="ph-mask"><%= payment.purpose %></span>"</strong>
           </span>
         </li>
       <% end %>

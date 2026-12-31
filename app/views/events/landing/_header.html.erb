@@ -60,7 +60,7 @@
     <% end %>
 
     <div
-      class="donations-header-image py-20 relative overflow-hidden"
+      class="donations-header-image py-10 sm:py-20 relative overflow-hidden"
       data-header-image-crop-target="frame"
       data-action="pointerdown->header-image-crop#grab pointermove->header-image-crop#drag pointerup->header-image-crop#release pointercancel->header-image-crop#release keydown->header-image-crop#nudge">
       <% if @has_header_image || can_edit_header %>
@@ -92,9 +92,9 @@
             <span
               class="h3 caps block <%= @has_header_image ? "muted" : "secondary" %>"
               data-header-image-crop-target="lead"><%= defined?(lead) ? lead : "Donate to" %></span>
-            <div class="flex justify-center items-center mt1">
+            <div class="flex flex-col sm:flex-row justify-center items-center gap-2 sm:gap-3 mt1">
               <%= render "donations/logo" %>
-              <span class="ml2"><%= @event.name %></span>
+              <span><%= @event.name %></span>
             </div>
           </h1>
         </div>
@@ -159,5 +159,4 @@
   <% end %>
 <% end %>
 
-<%= render "application/fullstory" %>
 <%= render "application/flash", klass: "mb1" %>

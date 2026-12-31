@@ -9,7 +9,7 @@
     rejected a <%= render_money activity.trackable.amount %> card grant on
     <%= activity_organization_link(activity, source, viewer: current_user) %> for
     <% card_grant = activity.trackable.card_grant %>
-    <span class="muted"><%= card_grant.user&.name || (allowed_to?(:view_email?, card_grant) ? card_grant.email : "its recipient") %></span>
+    <span class="muted ph-no-capture"><%= card_grant.user&.name || (allowed_to?(:view_email?, card_grant) ? card_grant.email : "its recipient") %></span>
   <% end %>
 <% else %>
   <%= render layout: "/public_activity/common", locals: { activity:, current_user: } do %>

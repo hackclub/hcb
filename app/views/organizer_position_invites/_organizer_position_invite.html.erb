@@ -1,7 +1,7 @@
 <div class="card pt1 pb1">
   <div class="flex g2 justify-between items-center">
     <% if allowed_to?(:view_email?, organizer_position_invite) %>
-      <p class="h4 m0">
+      <p class="h4 m0 ph-no-capture min-w-0 [overflow-wrap:anywhere]">
         <strong>
           <%= copy_to_clipboard(organizer_position_invite.user.email, tooltip_direction: "e") do %>
             <%= organizer_position_invite.user.email %>
@@ -9,12 +9,12 @@
         </strong>
       </p>
     <% else %>
-      <p class="h4 m0 overflow-auto" style="filter: blur(0.15em)">
+      <p class="h4 m0 min-w-0 overflow-auto" style="filter: blur(0.15em)">
         <strong>user@example.com</strong>
       </p>
     <% end %>
 
-    <div class="flex g1 items-center">
+    <div class="flex g1 items-center shrink-0">
       <% if allowed_to?(:manage_contract?, organizer_position_invite) %>
         <% contract = organizer_position_invite.contract %>
         <% if contract&.pending? || contract&.sent? %>
@@ -111,6 +111,6 @@
     <% if organizer_position_invite.initial_control_allowance_amount_cents.present? && !organizer_position_invite.initial_control_allowance_amount_cents.zero? %>
       with a <%= render_money organizer_position_invite.initial_control_allowance_amount_cents %> allowance
     <% end %>
-    by <%= organizer_position_invite.sender.name %>
+    by <span class="ph-mask"><%= organizer_position_invite.sender.name %></span>
   </div>
 </div>

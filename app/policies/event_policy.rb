@@ -60,7 +60,7 @@ class EventPolicy < ApplicationPolicy
 
   def update? = admin_or_manager?
   alias_rule :remove_header_image?, :remove_background_image?, :remove_logo?, :enable_feature?,
-             :disable_feature?, :toggle_fee_waiver_eligible?, to: :update?
+             :disable_feature?, to: :update?
   # The link that resets when the donation goal starts counting: managers of
   # the org or a parent org, not admins.
   def reset_donation_goal? = Authz::Membership.role_at_least?(user, record, :manager)
@@ -133,7 +133,7 @@ class EventPolicy < ApplicationPolicy
   alias_rule :view_get_started_guides?, to: :auditor_or_reader?
 
   def payments?
-    show? && record.plan.transfers_enabled? && record.payments_and_contractors_enabled?
+    show? && record.plan.transfers_enabled? && record.payments_enabled?
   end
 
   # The contractors list is visible in transparency mode (public events),
@@ -141,7 +141,7 @@ class EventPolicy < ApplicationPolicy
   # details (email, rate, totals, invoices) are gated by contractor_details?.
   def contractors?
     show? && record.plan.transfers_enabled? && record.plan.contractors_enabled? &&
-      record.payments_and_contractors_enabled?
+      record.contractors_enabled?
   end
 
   # Contractor PII, pay rates, payment totals, and invoices — org members only.

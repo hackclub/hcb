@@ -28,10 +28,10 @@
         <span class="regular muted">
           withdrawal from
         </span>
-        <%= humanized_merchant_name @hcb_code.stripe_merchant %>
+        <span class="ph-mask"><%= humanized_merchant_name @hcb_code.stripe_merchant %></span>
       <% else %>
         <span class="regular muted">Purchase at </span>
-        <%= humanized_merchant_name @hcb_code.stripe_merchant %>
+        <span class="ph-mask"><%= humanized_merchant_name @hcb_code.stripe_merchant %></span>
         <span class="regular muted"> <%= @hcb_code.stripe_refund? ? "refunded" : "for" %> </span>
         <span class="regular"><%= render_money(renderable_amount_cents) %></span>
       <% end %>
@@ -128,11 +128,11 @@
           <details>
             <summary class="inline-flex no-select">
               <%= country_to_emoji(@hcb_code.stripe_merchant["country"]) if @hcb_code.stripe_merchant["country"] %>
-              <%= humanized_merchant_name @hcb_code.stripe_merchant %>
+              <span class="ph-mask"><%= humanized_merchant_name @hcb_code.stripe_merchant %></span>
               <%= inline_icon "down-caret", size: 24, class: "muted flip-when-open", 'aria-label': "Icon indicating click for more" %>
             </summary>
 
-            <div class="details mb2 mt2">
+            <div class="details mb2 mt2 ph-mask">
               <p>
                 <strong>Name</strong>
                 <span>
@@ -194,7 +194,7 @@
           <action data-modal="merchant_details_<%= instance %>" class="pointer" tabindex="0">
             <span class="inline-flex">
               <%= country_to_emoji(@hcb_code.stripe_merchant["country"]) if @hcb_code.stripe_merchant["country"] %>
-              <%= humanized_merchant_name @hcb_code.stripe_merchant %>
+              <span class="ph-mask"><%= humanized_merchant_name @hcb_code.stripe_merchant %></span>
               <%= inline_icon "external", size: 24, class: "muted", 'aria-label': "Icon indicating click for more" %>
             </span>
           </action>
@@ -292,7 +292,7 @@
   <% if charge_details %>
     <%= modal "Merchant details", id: "merchant_details_#{instance}" do %>
 
-      <div class="details mb2">
+      <div class="details mb2 ph-mask">
         <p>
           <strong>Name</strong>
           <span>

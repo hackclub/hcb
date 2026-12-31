@@ -13,6 +13,7 @@ RSpec.describe Payroll::InvoicesController do
 
   before do
     Flipper.enable(:payments_contractors_refresh_2026_06_26, event)
+    Flipper.enable(:contractors_2026_12_29, event)
     allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL))
   end
 
@@ -334,6 +335,7 @@ RSpec.describe Payroll::InvoicesController do
       end
 
       it "still can't once the position is no longer active" do
+        invoice # submitted while the position was active
         position.update_column(:aasm_state, "terminated")
 
         expect { approve! }.not_to change(Payment, :count)

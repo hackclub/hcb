@@ -21,7 +21,7 @@ RSpec.describe SuborganizationsController do
     end
 
     def name_field_value(body)
-      Nokogiri::HTML5(body).at_css("input#name")&.[]("value")
+      Nokogiri::HTML5(body).at_css("input#new_sub_organization_name")&.[]("value")
     end
 
     it "prefills the name field with the configured prefix" do
