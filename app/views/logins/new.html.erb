@@ -15,14 +15,14 @@
     <%= email_field_tag :email, @prefill_email, placeholder: "you@example.com", autofocus: true, autocomplete: "username webauthn", required: true %>
     <%= invisible_captcha :remember_me %>
 
-    <button type="submit" class="login-button login-button--primary">
+    <button type="submit" class="btn bg-blue mt-4">
       <span>Continue</span>
     </button>
 
     <% unless @login.for_application? || @signup %>
       <div data-passkey-auth-target="option">
         <div class="login-divider">or</div>
-        <button type="button" class="login-button" data-action="passkey-auth#signIn">
+        <button type="button" class="btn" data-action="passkey-auth#signIn">
           <%= inline_icon "fingerprint", size: 20 %>
           <span>Sign in with a passkey</span>
         </button>

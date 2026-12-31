@@ -2,28 +2,28 @@
   <%= form_with url: set_login_preference_login_path(@login), method: :post, class: "login-methods", data: @login.webauthn_available? ? { controller: "webauthn-auth", webauthn_auth_target: "authForm", action: "webauthn-auth#submit", webauthn_auth_login_id_value: @login.hashid } : {} do |form| %>
     <%= form.hidden_field :email, value: @email, data: { webauthn_auth_target: "loginEmailInput" } %>
     <% if @login.webauthn_available? %>
-      <button class="login-button" type="submit" name="login_preference" value="webauthn" data-webauthn-auth-target="continueButton">
+      <button class="btn" type="submit" name="login_preference" value="webauthn" data-webauthn-auth-target="continueButton">
         <%= inline_icon "fingerprint", size: 20 %>
         <span>Passkey or security key</span>
       </button>
     <% end %>
 
     <% if @login.totp_available? %>
-      <button class="login-button" type="submit" name="login_preference" value="totp">
+      <button class="btn" type="submit" name="login_preference" value="totp">
         <%= inline_icon "clock", size: 24 %>
         <span>Authenticator app</span>
       </button>
     <% end %>
 
     <% if @login.email_available? %>
-      <button class="login-button" type="submit" name="login_preference" value="email">
+      <button class="btn" type="submit" name="login_preference" value="email">
         <%= inline_icon "email", size: 24 %>
         <span>Email code</span>
       </button>
     <% end %>
 
     <% if @login.sms_available? %>
-      <button class="login-button" type="submit" name="login_preference" value="sms">
+      <button class="btn" type="submit" name="login_preference" value="sms">
         <%= inline_icon "message", size: 24 %>
         <span>Text message</span>
       </button>

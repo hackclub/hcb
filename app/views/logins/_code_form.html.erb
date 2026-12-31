@@ -25,7 +25,7 @@
   <%= render "logins/fingerprint_info" %>
 
   <p class="login-code-error" id="code-error" role="alert"><%= error %></p>
-  <%= tag.button type: "submit", class: "login-button login-button--primary", data: { "login-code-target": "submit", "1p-ignore": !totp || nil } do %>
+  <%= tag.button type: "submit", class: "btn bg-blue", data: { "login-code-target": "submit", "1p-ignore": !totp || nil } do %>
     <span>Continue</span>
   <% end %>
 <% end %>
