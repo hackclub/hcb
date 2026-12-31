@@ -7,6 +7,7 @@
                 controller: "tiptap",
                 "tiptap-target": "form",
                 "tiptap-content-value": announcement.content,
+                "tiptap-labelled-by-value": "announcement_content_label",
                 "tiptap-announcement-id-value": announcement.id,
                 "tiptap-autosave-value": autosave,
                 "tiptap-followers-value": @event.followers.size,
@@ -19,7 +20,7 @@
   </div>
 
   <div class="field">
-    <%= form.label :content, class: "text-lg" %>
+    <%= form.label :content, class: "text-lg", for: nil, id: "announcement_content_label", data: { action: "click->tiptap#focus" } %>
     <%= form.hidden_field :json_content, data: { "tiptap-target": "contentInput" } %>
     <div class="editor-field border-smoke dark:border-0 border-[1px] border-solid rounded-md mt-1 relative dark:border-gray-700" style="border-width:1px;">
       <div class="bg-white dark:bg-darkless flex px-2 py-1 rounded-md rounded-b-none dark:border-b-dark border-b-smoke border-b-[1px] border-solid border-0">

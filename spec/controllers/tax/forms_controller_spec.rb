@@ -166,11 +166,14 @@ RSpec.describe Tax::FormsController do
 
     before { create_session(user, verified: true) }
 
-    it "shows the consent page" do
+    it "requires acknowledgement only for electronic delivery" do
       get :electronic_consent, params: { id: form.hashid }
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include("Consent to electronic delivery")
+      choices = Nokogiri::HTML5(response.body).at_css("form[action='#{electronic_consent_tax_form_path(form)}']")
+      expect(choices.at_css("input[name='consent_acknowledgement'][required]")).to be_present
+      expect(choices.at_css("button[name='electronic_consent'][value='true']:not([formnovalidate])").text).to eq("Consent to electronic delivery")
+      expect(choices.at_css("button[name='electronic_consent'][value='false'][formnovalidate]").text).to eq("Mail me paper copies")
     end
 
     it "records consent" do

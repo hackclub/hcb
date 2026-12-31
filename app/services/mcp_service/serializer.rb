@@ -5,6 +5,11 @@ module McpService
   # than the v4 API's views: tool results end up in a model's context window,
   # so we only include what's useful for reasoning about a transaction.
   module Serializer
+    EXPENSE_TYPES = {
+      "Reimbursement::Expense::Mileage" => "mileage",
+      "Reimbursement::Expense::Fee"     => "fee"
+    }.freeze
+
     module_function
 
     def organization(event, role: nil, include_balance: false)
@@ -67,6 +72,46 @@ module McpService
         organization: event && { id: event.public_id, name: event.name },
         url: url_helpers.hcb_code_url(hcb_code)
       }
+    end
+
+    # `balance_cents` is the grant's ledger balance (see card_grant_balances),
+    # and `card_last4` the last 4 digits of its card when the caller may see them.
+    # Mirrors api/v4/card_grants/_card_grant, minus the address the grant was sent to.
+    # A slug can be the start of that address, so `show_slug` is whether the caller may see it.
+    def card_grant(grant, balance_cents:, show_slug:, card_last4: nil)
+      {
+        id: grant.public_id,
+        amount_cents: grant.amount_cents,
+        amount: money(grant.amount_cents),
+        balance_cents:,
+        balance: money(balance_cents),
+        status: grant.status,
+        # What the web calls the grant's status, e.g. "Converted to reimbursement"
+        state: grant.state_text.parameterize(separator: "_"),
+        purpose: grant.purpose,
+        recipient: grant.user && (show_slug ? user(grant.user) : user(grant.user).except(:slug)),
+        organization: grant.event && { id: grant.event.public_id, name: grant.event.name },
+        card: grant.stripe_card && { id: grant.stripe_card.public_id, last4: card_last4 }.compact,
+        one_time_use: !!grant.one_time_use,
+        pre_authorization_required: grant.pre_authorization_required,
+        allowed_merchants: grant.allowed_merchants.map { |network_id| merchant(network_id, YellowPages::Merchant.lookup(network_id:).name) },
+        allowed_categories: grant.allowed_categories.map { |key| { key:, name: YellowPages::Category.lookup(key:).name } },
+        keyword_lock: grant.keyword_lock.presence,
+        expires_on: grant.expiration_at&.iso8601,
+        created_at: grant.created_at.iso8601,
+        url: url_helpers.card_grant_url(grant)
+      }.compact
+    end
+
+    # Each grant's balance, as CardGrant#balance_cents (Ledger#balance_cents)
+    # sums it, for all the grants in one query.
+    def card_grant_balances(grants)
+      ledgers = grants.filter_map(&:ledger)
+      items = Ledger::Query.new({ "$and": [] }).execute(ledgers:).unscope(:order, :preload)
+      sums = Ledger::Mapping.where(ledger: ledgers, ledger_item_id: items.select(:id))
+                            .joins(:ledger_item).group(:ledger_id).sum("ledger_items.amount_cents")
+
+      grants.index_with { |grant| sums.fetch(grant.ledger&.id, 0).to_i }
     end
 
     # The shapes below are what list_transactions' filters take, so a value
@@ -143,7 +188,59 @@ module McpService
       }
     end
 
-    def money(cents)
+    # `amount_cents` is Reimbursement::Report#amount_cents, passed in so a list
+    # can work it out for every report at once (Report.amount_cents_by_id).
+    # Payout details (the reimbursee's payout method, bank details, address)
+    # are left out: Reimbursement::ReportPolicy#payout_methods? guards them.
+    def reimbursement_report(report, amount_cents:)
+      event = report.event
+
+      {
+        id: report.public_id,
+        name: report.name,
+        status: report.aasm_state,
+        status_label: report.status_text,
+        currency: report.currency,
+        amount_cents:,
+        amount: money(amount_cents, report.currency),
+        maximum_amount_cents: report.maximum_amount_cents,
+        creator: user(report.user),
+        reviewer: report.reviewer && user(report.reviewer),
+        organization: event && { id: event.public_id, name: event.name },
+        created_at: report.created_at.iso8601,
+        submitted_at: report.submitted_at&.iso8601,
+        reimbursement_requested_at: report.reimbursement_requested_at&.iso8601,
+        reimbursement_approved_at: report.reimbursement_approved_at&.iso8601,
+        reimbursed_at: report.reimbursed_at&.iso8601,
+        rejected_at: report.rejected_at&.iso8601,
+        url: url_helpers.reimbursement_report_url(report)
+      }.compact
+    end
+
+    # `expense` is a Reimbursement::Expense with its report and receipts loaded.
+    def reimbursement_expense(expense)
+      category = TransactionCategory::Definition::ALL[expense.transaction_category_slug]
+
+      {
+        id: expense.public_id,
+        memo: expense.memo,
+        description: expense.description.presence,
+        type: EXPENSE_TYPES.fetch(expense.type, "standard"),
+        miles: (expense.value.to_f if expense.type == "Reimbursement::Expense::Mileage"),
+        currency: expense.currency,
+        amount_cents: expense.amount_cents,
+        amount: money(expense.amount_cents, expense.currency),
+        category: category && self.category(category),
+        status: expense.rejected? ? "rejected" : expense.aasm_state,
+        has_receipt: expense.receipts.any?,
+        receipt_count: expense.receipts.size,
+        created_at: expense.created_at.iso8601
+      }.compact
+    end
+
+    def money(cents, currency = "USD")
+      return Money.from_cents(cents, currency).format unless currency == "USD"
+
       ApplicationController.helpers.render_money(cents)
     end
 

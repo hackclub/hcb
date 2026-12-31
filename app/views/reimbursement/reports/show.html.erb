@@ -108,8 +108,8 @@
     to the report. <span class="bold">If you have specific changes you'd like to see made, list them below:</span>
   </p>
   <%= form_with url: reimbursement_report_request_changes_path(report_id: @report.id), model: [@report, Comment.new] do |form| %>
-    <%= form.hidden_field :commentable_type, value: @commentable.class %>
-    <%= form.hidden_field :commentable_id, value: @report.id %>
+    <%= form.hidden_field :commentable_type, id: nil, value: @commentable.class %>
+    <%= form.hidden_field :commentable_id, id: nil, value: @report.id %>
     <text-expander keys="@">
       <%= form.text_area :content, class: "card mb2 overflow-visible", placeholder: "Describe your requested changes…", "data-behavior": "ctrl_enter_submit", style: "min-height: 100px" %>
     </text-expander>
@@ -120,8 +120,8 @@
 
 <%= modal "Submit report", id: "submit" do %>
   <%= form_with url: reimbursement_report_submit_path(report_id: @report.id), model: [@report, Comment.new] do |form| %>
-    <%= form.hidden_field :commentable_type, value: @commentable.class %>
-    <%= form.hidden_field :commentable_id, value: @report.id %>
+    <%= form.hidden_field :commentable_type, id: nil, value: @commentable.class %>
+    <%= form.hidden_field :commentable_id, id: nil, value: @report.id %>
     <%= form.text_area :content, class: "card mb2 overflow-visible", placeholder: "(Optional) Describe your changes…", "data-behavior": "ctrl_enter_submit", style: "min-height: 100px" %>
     <% if @report.event.present? && @report.reviewer_selectable? && !allowed_to?(:skip_choosing_reviewer?, @report) && !@report.reviewer.present? %>
       <% if @report.assigned_reviewer_required? %>

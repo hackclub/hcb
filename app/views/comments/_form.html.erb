@@ -1,6 +1,8 @@
 <%= form_with model: @comment&.new_record? ? [@comment.commentable, @comment] : @comment || [commentable, Comment.new], data: { turbo_frame: local_assigns.fetch(:turbo_frame) { turbo_frame_request_id }, controller: "submit-once" } do |form| %>
-  <%= form.hidden_field :redirect_url, value: url_for(only_path: false) %>
-  <%= form_errors @comment || Comment.new, "message", "We couldn't update your" %>
+  <%= form.hidden_field :redirect_url, id: nil, value: url_for(only_path: false) %>
+  <div id="<%= dom_id(commentable, :comment_errors) %>">
+    <%= form_errors @comment || Comment.new, "comment" %>
+  </div>
 
   <div class="comment__name mt2">
     <%= user_mention current_user if allowed_to?(:view_own_name_on_comments?, @event, with: EventPolicy) %>
@@ -45,7 +47,7 @@
 
       <% admin_tool("inline-flex", "span") do %>
         <% if defined?(admin_only) %>
-          <%= form.hidden_field :admin_only, value: true %>
+          <%= form.hidden_field :admin_only, id: nil, value: true %>
           This comment will only be shown to admins.
         <% else %>
           <div class="field field--checkbox mb0">
@@ -59,9 +61,9 @@
     <% if commentable.shared_commentable? && !@comment&.persisted? %>
       <% shared_label = shared_commentable_label(commentable) %>
       <div>
-        <%= form.hidden_field :commentable_type, value: commentable.class.to_s %>
-        <%= form.hidden_field :commentable_id, value: commentable.id %>
-        <%= form.hidden_field :return_to, value: url_for(only_path: false) %>
+        <%= form.hidden_field :commentable_type, id: nil, value: commentable.class.to_s %>
+        <%= form.hidden_field :commentable_id, id: nil, value: commentable.id %>
+        <%= form.hidden_field :return_to, id: nil, value: url_for(only_path: false) %>
         <%= dropdown_button form:,
                             options: [
                               ["Add comment", "private", "Only visible to #{Comment.activity_event_for(commentable)&.name || 'this organization'}"],
@@ -74,8 +76,8 @@
                             button_options: { disabled: !allowed_to?(:create?, commentable.comments.build) } %>
       </div>
     <% else %>
-      <%= form.hidden_field :commentable_type, value: commentable&.class %>
-      <%= form.hidden_field :commentable_id, value: commentable&.id %>
+      <%= form.hidden_field :commentable_type, id: nil, value: commentable&.class %>
+      <%= form.hidden_field :commentable_id, id: nil, value: commentable&.id %>
       <%= form.button type: "submit", name: "commit", value: local_assigns[:submit_text] || "Add comment", class: "btn bg-info", disabled: !allowed_to?(:create?, commentable.comments.build) do %>
         <%= inline_icon "send" %>
         <span><%= local_assigns[:submit_text] || "Add comment" %></span>
