@@ -244,6 +244,17 @@ module Reimbursement
       type == "Reimbursement::Expense::Fee"
     end
 
+    def is_mileage?
+      type == "Reimbursement::Expense::Mileage"
+    end
+
+    def expense_type_name
+      return "mileage" if is_mileage?
+      return "fee" if is_fee?
+
+      "standard"
+    end
+
     delegate :currency, to: :report
 
     def missing_category?

@@ -92,7 +92,10 @@ Returns `201` with the [receipt object](#the-receipt-object). The upload is reco
 ```
 GET /api/v4/receipts                          # the current user's Receipt Bin (unattached)
 GET /api/v4/receipts?transaction_id=txn_abc   # receipts attached to a transaction
+GET /api/v4/receipts?receiptable_id=rme_abc   # receipts attached to a reimbursement expense
 ```
+
+`receiptable_id` also accepts a `txn_…` ID, and takes precedence over `transaction_id` when both are sent.
 
 **Required scope:** `receipts:read`
 

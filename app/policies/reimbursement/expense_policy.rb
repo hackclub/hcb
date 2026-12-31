@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class Reimbursement::ExpensePolicy < ApplicationPolicy
+  def show? = allowed_to?(:show?, record.report)
+
   def create? = unlocked? && (manager? || creator?)
   def update? = create? && !record.is_fee?
   alias_rule :destroy?, to: :update?
