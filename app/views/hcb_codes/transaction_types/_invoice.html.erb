@@ -176,12 +176,12 @@
     </table>
   </section>
 
-  <section class="card__banner border-top flex flex-wrap">
+  <section class="card__banner border-top flex flex-wrap gap-2">
     <% if @invoice.open_v2? && allowed_to?(:void?, @invoice) %>
       <%= link_to "Void",
         invoice_void_path(@invoice.id),
         data: { turbo_method: :post, turbo_confirm: "Are you sure you want to void this invoice? Voided invoices can't be paid, and this can't be undone.", turbo_confirm_danger: true },
-        class: "btn bg-error mr1 right" %>
+        class: "btn bg-error right" %>
     <% end %>
     <% if !@invoice.void_v2? && allowed_to?(:archive?, @invoice) %>
       <%= link_to (@invoice.archived? ? "Un-archive" : "Archive"),
