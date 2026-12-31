@@ -25,4 +25,40 @@ RSpec.describe PersonalTransaction, type: :model do
       expect(charge.hcb_code.reload.marked_no_or_lost_receipt_at).to be_within(1.second).of(now)
     end
   end
+
+  describe "validations and .eligible?" do
+    let(:charge) { create_settled_card_charge(user:, settled_at: 1.day.ago, amount_cents: -50_00) }
+
+    it "is eligible for a settled unrepaid card charge of $1 or more" do
+      expect(described_class.eligible?(charge)).to be true
+    end
+
+    it "rejects a card charge that already has a live repayment" do
+      disbursement = create(:disbursement, event: charge.primary_ledger.event)
+      disbursement.build_repayment(repaid_ledger_item: charge, amount_cents: 20_00).save!(validate: false)
+
+      expect(described_class.eligible?(charge)).to be false
+
+      pt = described_class.new(ledger_item: charge, reporter: user)
+      expect(pt).not_to be_valid
+      expect(pt.errors[:base]).to include("This transaction already has a repayment.")
+    end
+
+    it "still allows a card charge whose only repayment was rejected" do
+      disbursement = create(:disbursement, event: charge.primary_ledger.event, aasm_state: "rejected")
+      disbursement.build_repayment(repaid_ledger_item: charge, amount_cents: 20_00).save!(validate: false)
+
+      expect(described_class.eligible?(charge)).to be true
+    end
+
+    it "rejects a declined card charge" do
+      charge.update!(status: :declined)
+
+      expect(described_class.eligible?(charge)).to be false
+
+      pt = described_class.new(ledger_item: charge, reporter: user)
+      expect(pt).not_to be_valid
+      expect(pt.errors[:base]).to include("Invoices can only be generated for pending or settled charges.")
+    end
+  end
 end

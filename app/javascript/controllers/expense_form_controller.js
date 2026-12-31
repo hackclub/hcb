@@ -11,6 +11,7 @@ export default class extends Controller {
     'memoField',
     'card',
     'lightbox',
+    'saveButton',
   ]
   static values = {
     enabled: { type: Boolean, default: false },
@@ -89,6 +90,19 @@ export default class extends Controller {
     }
   }
 
+  tapToEdit(e) {
+    if (this.enabledValue || this.lockedValue) return
+    if (!window.matchMedia('(hover: none)').matches) return
+    if (e.target.closest('a, button')) return
+
+    const targetField =
+      e.target.closest('input, textarea, select') ||
+      e.target.closest('.field')?.querySelector('input, textarea, select')
+
+    this.edit()
+    targetField?.focus()
+  }
+
   edit(e) {
     if (this.enabledValue || this.lockedValue) return
     this.enabledValue = true
@@ -121,6 +135,9 @@ export default class extends Controller {
   }
 
   #buttons() {
+    if (this.hasSaveButtonTarget) {
+      this.saveButtonTarget.hidden = !(this.enabledValue && !this.lockedValue)
+    }
     if (!this.hasButtonTarget) {
       return
     }
@@ -173,6 +190,7 @@ export default class extends Controller {
 
   #addTooltip(field, label) {
     if (!label || this.lockedValue || this.enabledValue) return
+    if (window.matchMedia('(hover: none)').matches) return
 
     const fieldWrapper = document.createElement('div')
     field.parentNode.insertBefore(fieldWrapper, field)
@@ -185,6 +203,7 @@ export default class extends Controller {
 
   #removeTooltip(field) {
     const fieldWrapper = field.parentNode
+    if (!fieldWrapper?.classList?.contains('tooltipped')) return
     fieldWrapper.parentNode.insertBefore(field, fieldWrapper)
     fieldWrapper.remove()
   }
