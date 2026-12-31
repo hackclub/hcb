@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_23_045519) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -221,6 +221,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045519) do
   end
 
   create_table "api_tokens", force: :cascade do |t|
+    t.bigint "access_grant_id"
     t.bigint "application_id"
     t.datetime "created_at", null: false
     t.integer "expires_in"
@@ -234,6 +235,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045519) do
     t.text "token_ciphertext"
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
+    t.index ["access_grant_id"], name: "index_api_tokens_on_access_grant_id"
     t.index ["application_id"], name: "index_api_tokens_on_application_id"
     t.index ["ip_address"], name: "index_api_tokens_on_ip_address"
     t.index ["last_used_at"], name: "index_api_tokens_on_last_used_at"
@@ -560,6 +562,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045519) do
     t.string "increase_status"
     t.string "rejection_reason"
     t.datetime "updated_at", null: false
+    t.index ["column_id"], name: "index_check_deposits_on_column_id", unique: true
     t.index ["created_by_id"], name: "index_check_deposits_on_created_by_id"
     t.index ["event_id"], name: "index_check_deposits_on_event_id"
     t.index ["increase_id"], name: "index_check_deposits_on_increase_id", unique: true
@@ -1007,6 +1010,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045519) do
     t.text "title", null: false
     t.datetime "updated_at", null: false
     t.index ["employee_id"], name: "index_employee_payments_on_employee_id"
+    t.index ["payout_type", "payout_id"], name: "index_employee_payments_on_payout_type_and_payout_id"
     t.index ["reviewed_by_id"], name: "index_employee_payments_on_reviewed_by_id"
   end
 
@@ -1194,8 +1198,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045519) do
     t.text "donation_thank_you_message"
     t.boolean "donation_tiers_enabled", default: false, null: false
     t.string "emburse_department_id"
-    t.boolean "fee_waiver_applied", default: false, null: false
-    t.boolean "fee_waiver_eligible", default: false, null: false
     t.boolean "financially_frozen", default: false, null: false
     t.datetime "hidden_at", precision: nil
     t.boolean "holiday_features", default: true, null: false
@@ -1824,6 +1826,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045519) do
     t.string "aasm_state", null: false
     t.jsonb "authentication_factors"
     t.text "browser_token_ciphertext"
+    t.datetime "completed_at"
     t.datetime "created_at", null: false
     t.boolean "is_reauthentication", default: false, null: false
     t.bigint "referral_link_id"
@@ -1940,9 +1943,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045519) do
     t.datetime "revoked_at"
     t.string "scopes", default: "", null: false
     t.string "token", null: false
+    t.bigint "user_session_id"
     t.index ["application_id"], name: "index_oauth_access_grants_on_application_id"
     t.index ["resource_owner_id"], name: "index_oauth_access_grants_on_resource_owner_id"
     t.index ["token"], name: "index_oauth_access_grants_on_token", unique: true
+    t.index ["user_session_id"], name: "index_oauth_access_grants_on_user_session_id"
   end
 
   create_table "oauth_applications", force: :cascade do |t|
@@ -2101,6 +2106,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045519) do
     t.bigint "legal_entity_id"
     t.datetime "updated_at", null: false
     t.index ["archived_at"], name: "index_payees_on_archived_at"
+    t.index ["email"], name: "index_payees_on_email"
     t.index ["event_id"], name: "index_payees_on_event_id"
     t.index ["legal_entity_id", "event_id"], name: "index_payees_on_legal_entity_id_and_event_id_not_archived", unique: true, where: "(archived_at IS NULL)"
     t.index ["legal_entity_id"], name: "index_payees_on_legal_entity_id"
@@ -2111,6 +2117,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045519) do
     t.datetime "created_at", null: false
     t.datetime "deleted_at"
     t.datetime "failed_at"
+    t.integer "fee_cents"
     t.bigint "payment_id", null: false
     t.bigint "payout_id"
     t.bigint "payout_method_id", null: false
@@ -2197,6 +2204,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045519) do
     t.string "currency", default: "USD", null: false
     t.text "description", null: false
     t.date "end_date", null: false
+    t.datetime "expired_at"
     t.bigint "manager_id"
     t.datetime "onboarded_at"
     t.datetime "onboarding_at"
@@ -2246,6 +2254,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045519) do
     t.text "description"
     t.integer "transaction_index"
     t.datetime "updated_at", null: false
+    t.index "((column_transaction ->> 'account_number_id'::text))", name: "index_raw_column_transactions_on_account_number_id"
     t.index ["column_report_id", "transaction_index"], name: "index_raw_column_txs_on_report_and_index"
   end
 
@@ -2428,6 +2437,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045519) do
     t.datetime "updated_at", null: false
     t.index "(((stripe_transaction -> 'card'::text) ->> 'id'::text))", name: "index_raw_stripe_transactions_on_card_id_text", using: :hash
     t.index "((stripe_transaction ->> 'card'::text))", name: "index_raw_stripe_transactions_on_card"
+    t.index "((stripe_transaction ->> 'cardholder'::text))", name: "index_raw_stripe_transactions_on_cardholder"
     t.index ["stripe_authorization_id"], name: "index_raw_stripe_transactions_on_stripe_authorization_id"
     t.index ["stripe_transaction_id"], name: "index_raw_stripe_transactions_on_stripe_transaction_id"
     t.index ["updated_at"], name: "index_raw_stripe_transactions_on_updated_at"
@@ -2843,6 +2853,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045519) do
     t.string "tin_type"
     t.boolean "tin_verified", default: false, null: false
     t.datetime "updated_at", null: false
+    t.index ["external_id"], name: "index_tax_forms_unique_live_taxbandits_external_id", unique: true, where: "(((external_service)::text = 'taxbandits'::text) AND ((aasm_state)::text <> 'discarded'::text) AND (deleted_at IS NULL))"
     t.index ["legal_entity_id"], name: "index_tax_forms_on_legal_entity_id"
     t.index ["tin_hash"], name: "index_tax_forms_on_tin_hash"
     t.index ["tin_hash"], name: "index_tax_forms_unique_live_tax1099_tin_hash", unique: true, where: "(((source)::text = 'tax1099'::text) AND ((aasm_state)::text <> 'discarded'::text) AND (deleted_at IS NULL))"
@@ -2938,6 +2949,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045519) do
     t.text "twilio_account_sid"
     t.text "twilio_sid"
     t.datetime "updated_at", null: false
+    t.index ["to"], name: "index_twilio_messages_on_to"
   end
 
   create_table "user_backup_codes", force: :cascade do |t|
@@ -3111,6 +3123,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045519) do
     t.string "webauthn_id"
     t.index ["discord_id"], name: "index_users_on_discord_id", unique: true
     t.index ["email"], name: "index_users_on_email", unique: true
+    t.index ["phone_number"], name: "index_users_on_phone_number"
     t.index ["slug"], name: "index_users_on_slug", unique: true
     t.index ["updated_at"], name: "index_users_on_updated_at"
   end
@@ -3151,6 +3164,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045519) do
     t.bigint "user_id", null: false
     t.string "webauthn_id"
     t.index ["user_id"], name: "index_webauthn_credentials_on_user_id"
+    t.index ["webauthn_id"], name: "index_webauthn_credentials_on_webauthn_id", unique: true
   end
 
   create_table "wires", force: :cascade do |t|
@@ -3187,6 +3201,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045519) do
     t.index ["event_id"], name: "index_wires_on_event_id"
     t.index ["ledger_id"], name: "index_wires_on_ledger_id"
     t.index ["payment_recipient_id"], name: "index_wires_on_payment_recipient_id"
+    t.index ["uetr"], name: "index_wires_on_uetr"
     t.index ["user_id"], name: "index_wires_on_user_id"
   end
 
@@ -3235,6 +3250,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045519) do
   add_foreign_key "announcement_blocks", "announcements"
   add_foreign_key "announcements", "events"
   add_foreign_key "announcements", "users", column: "author_id"
+  add_foreign_key "api_tokens", "oauth_access_grants", column: "access_grant_id", on_delete: :nullify
   add_foreign_key "api_tokens", "users"
   add_foreign_key "bank_fees", "events"
   add_foreign_key "canonical_event_mappings", "canonical_transactions"
@@ -3371,6 +3387,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_045519) do
   add_foreign_key "lost_receipt_statements", "receipts"
   add_foreign_key "lost_receipt_statements", "users", column: "submitter_id"
   add_foreign_key "mailbox_addresses", "users"
+  add_foreign_key "oauth_access_grants", "user_sessions", on_delete: :nullify
   add_foreign_key "oauth_device_grants", "oauth_applications", column: "application_id"
   add_foreign_key "organizer_position_deletion_requests", "organizer_positions"
   add_foreign_key "organizer_position_deletion_requests", "users", column: "closed_by_id"

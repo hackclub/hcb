@@ -186,7 +186,7 @@
   <% end %>
 
   <% admin_tool "p-3" do %>
-    <h3 id="admin_fees" class="mb2 mt1">Custom fees</h3>
+    <h3 id="custom_fees" class="mb2 mt1">Custom fees</h3>
     <%= form_with(model: [event, Fee], local: true, class: "mb3", data: { turbo_frame: "_top", turbo_confirm: "Are you sure you want to charge a fee to #{event.name}?", turbo_confirm_danger: true }) do |form| %>
       <div class="field">
         <%= form.label :memo %>
@@ -212,7 +212,7 @@
 
   <% unless event.plan.exempt_from_wire_minimum? %>
     <% admin_tool "p-3" do %>
-      <h3 id="admin_fees" class="mb2 mt1">Wire minimum exemption</h3>
+      <h3 id="wire_minimum_exemption" class="mb2 mt1">Wire minimum exemption</h3>
       <% if Flipper.enabled?(:exempt_from_wire_minimum, event) %>
         <%= link_to "Disable", disable_feature_path(feature: :exempt_from_wire_minimum, event_id: event.id), class: "btn bg-accent", data: { turbo_method: :post }, disabled: %>
       <% else %>

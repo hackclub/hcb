@@ -10,6 +10,7 @@ RSpec.describe "Authorization matrix: payments, contractors and payroll", type: 
   org_members = %i[reader member manager parent_reader parent_member parent_manager auditor admin]
   managers = %i[manager parent_manager admin]
   payments_flags = %i[payments_contractors_refresh_2026_06_26]
+  contractors_flags = %i[payments_contractors_refresh_2026_06_26 contractors_2026_12_29]
 
   before { allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL)) }
 
@@ -58,35 +59,35 @@ RSpec.describe "Authorization matrix: payments, contractors and payroll", type: 
   end
 
   describe "GET /:id/payroll_positions/new" do
-    role_matrix(interface: :web, allowed: org_members, flags: payments_flags,
+    role_matrix(interface: :web, allowed: org_members, flags: contractors_flags,
                 authorizes: ->(event) { [:new?, event] }) do |_user, event|
       get new_event_payroll_position_path(event)
     end
   end
 
   describe "GET /payroll_positions/:id" do
-    role_matrix(interface: :web, allowed: org_members, flags: payments_flags,
+    role_matrix(interface: :web, allowed: org_members, flags: contractors_flags,
                 authorizes: ->(_event) { [:show?, @position] }) do |_user, event|
       get payroll_position_path(@position = create(:payroll_position, payee: create(:payee, event:)))
     end
   end
 
   describe "GET /payroll_positions/:id/edit" do
-    role_matrix(interface: :web, allowed: managers, flags: payments_flags,
+    role_matrix(interface: :web, allowed: managers, flags: contractors_flags,
                 authorizes: ->(_event) { [:edit?, @position] }) do |_user, event|
       get edit_payroll_position_path(@position = create(:payroll_position, payee: create(:payee, event:)))
     end
   end
 
   describe "POST /payroll_positions/:id/terminate" do
-    role_matrix(interface: :web, allowed: managers, flags: payments_flags, allowed_redirect: /\/contractors|\/payroll_positions\//,
+    role_matrix(interface: :web, allowed: managers, flags: contractors_flags, allowed_redirect: /\/contractors|\/payroll_positions\//,
                 authorizes: ->(_event) { [:terminate?, @position] }) do |_user, event|
       post terminate_payroll_position_path(@position = create(:payroll_position, payee: create(:payee, event:)))
     end
   end
 
   describe "GET /payroll_invoices/:id" do
-    role_matrix(interface: :web, allowed: org_members, flags: payments_flags,
+    role_matrix(interface: :web, allowed: org_members, flags: contractors_flags,
                 authorizes: ->(_event) { [:show?, @invoice] }) do |_user, event|
       position = create(:payroll_position, payee: create(:payee, event:), aasm_state: :onboarded)
       @invoice = position.invoices.create!(name: "Hours", amount_cents: 50_00, currency: "USD",
@@ -96,7 +97,7 @@ RSpec.describe "Authorization matrix: payments, contractors and payroll", type: 
   end
 
   describe "POST /payroll_invoices/:id/reject" do
-    role_matrix(interface: :web, allowed: managers, flags: payments_flags, allowed_redirect: /\A\/payroll_invoices\//,
+    role_matrix(interface: :web, allowed: managers, flags: contractors_flags, allowed_redirect: /\A\/payroll_invoices\//,
                 authorizes: ->(_event) { [:reject?, @invoice] }) do |_user, event|
       position = create(:payroll_position, payee: create(:payee, event:), aasm_state: :onboarded)
       @invoice = position.invoices.create!(name: "Hours", amount_cents: 50_00, currency: "USD",

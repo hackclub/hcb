@@ -186,13 +186,20 @@ class AchTransfer < ApplicationRecord
     end
 
     event :mark_rejected do
-      after do |processed_by = nil|
+      # `processed_by` is the staff member who rejected it. Canceling (see
+      # #cancel!) isn't processing: it gives `canceled_by` instead, and is
+      # logged as a cancellation rather than a rejection.
+      after do |processed_by = nil, canceled_by = nil|
         canonical_pending_transaction&.decline!
         # A scheduled transfer has no pending transaction to decline, so its
         # intended ledger item learns of the rejection here instead.
         ledger_item&.refresh! if canonical_pending_transaction.nil?
         update!(processor: processed_by) if processed_by.present?
-        create_activity(key: "ach_transfer.rejected", owner: processed_by)
+        if canceled_by.present?
+          create_activity(key: "ach_transfer.canceled", owner: canceled_by)
+        else
+          create_activity(key: "ach_transfer.rejected", owner: processed_by)
+        end
         employee_payment&.mark_rejected!(send_email: false) # Operations will manually reach out
         payment_attempt.mark_rejected! if payment_attempt&.may_mark_rejected?
       end
@@ -332,7 +339,7 @@ class AchTransfer < ApplicationRecord
   end
 
   def cancel!(canceled_by = nil)
-    mark_rejected!(canceled_by)
+    mark_rejected!(nil, canceled_by)
   end
 
   def reversed?

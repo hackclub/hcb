@@ -222,7 +222,7 @@ class MyController < ApplicationController
     @contractor_positions = Payroll::Position.joins(payee: { legal_entity: :legal_entity_users })
                                              .where(legal_entity_users: { user_id: current_user.id })
                                              .where(payees: { legal_entity_id: @legal_entity.id })
-                                             .includes(:event, payee: [:event, :legal_entity])
+                                             .includes(:event, :invoices, payee: [:event, :legal_entity])
                                              .order(created_at: :desc)
                                              .load
     @tax_form_required = @contractor_positions.any? && !@legal_entity.completed_tax_form?
@@ -290,11 +290,9 @@ class MyController < ApplicationController
     return unless signed_in?
 
     @my_reports = current_user.reimbursement_reports
-    # Managers can't approve their own reports, so those only appear under @my_reports
-    @reports_assigned_to_me = current_user.assigned_reimbursement_reports.submitted.where.not(user: current_user)
-    reviewing_events = Event::ReimbursementReviewer::OptIn.joins(:organizer_position).where(organizer_positions: { user_id: current_user.id }).select(:event_id)
-    @unassigned_reports_to_review = Reimbursement::Report.submitted.where(event_id: reviewing_events, reviewer_id: nil).where.not(user: current_user)
-    @reports_to_review = @reports_assigned_to_me.or(@unassigned_reports_to_review)
+    @reports_assigned_to_me = Reimbursement::Report.assigned_to_review(current_user)
+    @unassigned_reports_to_review = Reimbursement::Report.unassigned_to_review(current_user)
+    @reports_to_review = Reimbursement::Report.to_review(current_user)
   end
 
   def reimbursement_sections

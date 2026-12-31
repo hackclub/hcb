@@ -12,6 +12,25 @@ RSpec.describe "CheckDepositsController#index", type: :request do
     allow_any_instance_of(SessionsHelper).to receive(:find_current_session).and_return(session)
   end
 
+  it "shows how many deposits the organization has in the heading" do
+    [event, event, create(:event)].each do |deposit_event|
+      CheckDeposit.create!(
+        event: deposit_event,
+        created_by: user,
+        amount_cents: 25_00,
+        front: { io: file_fixture("receipt.png").open, filename: "front.png", content_type: "image/png" },
+        back: { io: file_fixture("receipt.png").open, filename: "back.png", content_type: "image/png" }
+      )
+    end
+
+    get event_check_deposits_path(event)
+
+    heading = Nokogiri::HTML(response.body).at_css("h1.heading")
+
+    expect(heading.text.squish).to eq("Check deposits 2")
+    expect(heading.at_css(".badge").text).to eq("2")
+  end
+
   it "links each deposit to its ledger item" do
     check_deposit = CheckDeposit.create!(
       event:,

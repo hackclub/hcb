@@ -16,11 +16,13 @@
 #  token_ciphertext         :text
 #  created_at               :datetime         not null
 #  updated_at               :datetime         not null
+#  access_grant_id          :bigint
 #  application_id           :bigint
 #  user_id                  :bigint           not null
 #
 # Indexes
 #
+#  index_api_tokens_on_access_grant_id     (access_grant_id)
 #  index_api_tokens_on_application_id      (application_id)
 #  index_api_tokens_on_ip_address          (ip_address)
 #  index_api_tokens_on_last_used_at        (last_used_at)
@@ -30,6 +32,7 @@
 #
 # Foreign Keys
 #
+#  fk_rails_...  (access_grant_id => oauth_access_grants.id) ON DELETE => nullify
 #  fk_rails_...  (user_id => users.id)
 #
 class ApiToken < ApplicationRecord
@@ -60,6 +63,9 @@ class ApiToken < ApplicationRecord
   blind_index :refresh_token
 
   belongs_to :user
+  # The approval this token came from (see the Doorkeeper initializer). Tokens
+  # from before we recorded it, and from the device flow, have none.
+  belongs_to :access_grant, class_name: "Doorkeeper::AccessGrant", optional: true
 
   def self.generate(options = {})
     token_size = options.delete(:size) || SIZE

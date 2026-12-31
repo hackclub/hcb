@@ -5,7 +5,7 @@
 <div class="row">
   <div class="col-md-8">
     <h4>Point of contact:</h4>
-    <p>
+    <p class="ph-no-capture">
       <% if @application.owner %>
         <%= link_to @application.owner.name, edit_user_path(@application.owner) %> (<%= @application.owner.email %>)
       <% else %>
@@ -25,7 +25,7 @@
       <% if secret.blank? && Doorkeeper.config.application_secret_hashed? %>
         <p class="font-italic text-muted" id="secret"><%= t(".secret_hashed") %></p>
       <% else %>
-        <p><code class="bg-light" id="secret"><%= secret %></code></p>
+        <p class="ph-no-capture"><code class="bg-light" id="secret"><%= secret %></code></p>
       <% end %>
     <% end %>
 

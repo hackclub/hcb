@@ -5,21 +5,21 @@ module Reimbursement
     include RepliesToInboundMail
 
     def bounce_missing_user
-      mail subject: @inbound_mail&.mail&.subject || "Unknown Receipt Bin inbox"
+      mail subject: "Unknown email address"
     end
 
     def bounce_missing_attachment
-      mail subject: @inbound_mail&.mail&.subject || "Missing attachment(s)"
+      mail subject: "Missing attachment(s)"
     end
 
     def bounce_success
       @report = params[:report]
       @receipts_count = params[:receipts_count]
-      mail subject: @inbound_mail&.mail&.subject || "We've created your reimbursement report!"
+      mail subject: "We've created your reimbursement report!"
     end
 
     def bounce_error
-      mail subject: @inbound_mail&.mail&.subject || "An unknown error occurred"
+      mail subject: "An unknown error occurred"
     end
 
 

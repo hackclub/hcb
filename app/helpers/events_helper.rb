@@ -155,7 +155,7 @@ module EventsHelper
       tooltip: "Send & transfer money",
       icon: "payment-transfer",
       symbol: :transfers,
-      available_proc: ->(event) { allowed_to?(:transfers?, event) && !event.payments_and_contractors_enabled? }
+      available_proc: ->(event) { allowed_to?(:transfers?, event) && !event.payments_enabled? }
     },
     {
       name: "Payments",

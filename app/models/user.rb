@@ -42,10 +42,11 @@
 #
 # Indexes
 #
-#  index_users_on_discord_id  (discord_id) UNIQUE
-#  index_users_on_email       (email) UNIQUE
-#  index_users_on_slug        (slug) UNIQUE
-#  index_users_on_updated_at  (updated_at)
+#  index_users_on_discord_id    (discord_id) UNIQUE
+#  index_users_on_email         (email) UNIQUE
+#  index_users_on_phone_number  (phone_number)
+#  index_users_on_slug          (slug) UNIQUE
+#  index_users_on_updated_at    (updated_at)
 #
 class User < ApplicationRecord
   has_paper_trail skip: [:birthday] # ciphertext columns will still be tracked
@@ -356,7 +357,8 @@ class User < ApplicationRecord
   end
 
   def initial_name
-    @initial_name ||= if name.strip.split(" ").count == 1
+    # A name without any letters ("- -") has no first or last name
+    @initial_name ||= if name.strip.split(" ").count == 1 || (first_name || last_name).nil?
                         name
                       else
                         "#{(first_name || last_name)[0..20]} #{(last_name || first_name)[0, 1]}"

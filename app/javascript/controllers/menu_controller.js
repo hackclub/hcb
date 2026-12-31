@@ -59,6 +59,11 @@ export default class extends Controller {
     this.content = source.cloneNode(true)
     this.content.dataset.turboTemporary = true
     if (this.hasContentIdValue) this.content.id = this.contentIdValue
+    // An id written inside the menu would be on the page twice, since the
+    // source stays. Named with [data-menu-clone-id], only the clone gets it.
+    this.content
+      .querySelectorAll('[data-menu-clone-id]')
+      .forEach(element => (element.id = element.dataset.menuCloneId))
     // Outside the modal it opens from, a menu would be under it; fixed, the modal can't clip it
     const modal = this.toggleTarget.closest('dialog')
     const container = this.appendToValue
