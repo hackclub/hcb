@@ -1,4 +1,4 @@
-<% @home_size = 56 %>
+<% @home_size = 50 %>
 <!DOCTYPE html>
 <html lang="en" data-dark="<%= @is_dark %>">
   <head>
@@ -9,7 +9,7 @@
     <main class="login-page__panel">
       <div class="login-page__content">
         <div class="login-page__logo">
-          <%= render "application/logo", menu_placement: "top" %>
+          <%= render "application/logo" %>
         </div>
         <%= yield %>
       </div>

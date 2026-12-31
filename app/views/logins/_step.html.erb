@@ -1,7 +1,7 @@
 <%# locals: (heading:, code_entry: false) %>
 <% title heading %>
 <div class="login-step <%= "login-step--enter" if @login&.persisted? && flash[:error].blank? %> <%= "card apply-login mx-auto" if @login&.for_application? %>">
-  <h1><%= heading %></h1>
+  <h1><%= highlight(heading, "HCB") { |brand| tag.span(brand, class: "primary") } %></h1>
   <% if @login&.persisted? %>
     <%= render "logins/badge", user: @login.user %>
     <%= render "users/login_code_auth_notice" %>

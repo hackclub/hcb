@@ -21,7 +21,7 @@ RSpec.describe LoginsController do
     it "renders a login form when logged out" do
       get(:new)
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include("Sign in to HCB")
+      assert_select "h1", text: "Sign in to HCB"
     end
   end
 
