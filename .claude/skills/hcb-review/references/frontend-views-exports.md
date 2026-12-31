@@ -5,6 +5,7 @@ Owning guides: `dev-docs/code_style.md`, `dev-docs/guides/herb_views.md`, `dev-d
 ## Partials & Code Style (`dev-docs/code_style.md`)
 - **Strict locals:** Partials declare `<%# locals: (...) %>`; optional locals get a `nil` (or literal) default. Adding, renaming or removing a required local raises at render time for every caller that does not pass it, so grep every `render` of a changed partial (including Turbo Stream, mailer and jbuilder callers). A missing required local on a reachable path is `P1`. New partials without strict locals, or using `local_assigns`/instance variables instead, are `P3`.
 - **Full-path render calls:** `render "events/nav"` and `render "stripe_cards/stripe_card", stripe_card: @stripe_card`, not `render "nav"` or `render @record` / collection shorthand (Herb lint only catches the short-string form).
+- When a template has a **`+sidebar` variant**, trace which version each role renders. Check both versions for changes to shared actions, permission checks and privacy masks.
 - **Small conventions (`P3`, mention at most once):** prefer `.presence` over `present? ? x : nil`; sentence case in UI copy; an empty `<th>` gets a comment saying what the column is for.
 
 ## Herb / ReActionView & Helpers
@@ -34,6 +35,10 @@ Owning guides: `dev-docs/code_style.md`, `dev-docs/guides/herb_views.md`, `dev-d
 - **CSP is not an XSS backstop (`config/initializers/secure_headers.rb`):** Review output escaping as if no CSP existed. Reject any new inline event handler (`on*=`) or un-nonced `<script>`.
 - **Audit every raw output & JS sink:** Inspect every `.html_safe`, `<%==`, `raw`, `erb_lint:disable ErbSafety`, new `config/brakeman.ignore` entry, and JS `innerHTML`/`insertAdjacentHTML` sink (including TipTap nodes). Avoid caching role- or user-sensitive HTML in `localStorage` across user switches on shared browsers.
 - **Markdown (`app/services/markdown_service.rb`, `app/services/markdown_scrubber.rb`):** Rendered Markdown goes through `MarkdownScrubber`. Flag new Markdown or rich-text rendering that bypasses the scrubber, and any widening of its allowed tags, attributes or URL protocols.
+
+## Analytics & Session Replay
+- When analytics or **session replay** reaches a new page or audience, trace who gets recorded through `ApplicationController#posthog_tracking_active?`, including opt-outs, impersonation and `@force_posthog`. Check what personal or financial data the page renders and what reaches the provider. Confirmed disclosure of private data is `P0`.
+- Verify **autocapture and replay separately** in `app/javascript/posthog.js`. Replay masks inputs, `ph-mask` masks text and `ph-no-capture` blocks a subtree. Check titles, URLs, attributes, click properties and network requests against their own sanitizers before claiming a leak or assuming they are safe.
 
 ## CSV & PDF Exports
 - **CSV formula injection (`app/lib/safe_csv.rb`):** Sanitization is opt-in. Flag new or changed CSV output of user-controlled strings that does not go through `SafeCsv`. Changes to `SafeCsv` itself need specs for every formula-trigger case it is meant to block.
