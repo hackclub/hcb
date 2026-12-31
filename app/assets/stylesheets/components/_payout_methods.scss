@@ -1,3 +1,25 @@
+.payout-form--managed .actions {
+  display: block;
+  width: 100%;
+
+  input[type='submit'] {
+    width: 100%;
+    background-color: map-get($palette, success);
+    color: darken(map-get($palette, success), 40%) !important;
+
+    &:hover {
+      background-color: darken(map-get($palette, success), 5%);
+      color: darken(map-get($palette, success), 40%) !important;
+    }
+
+    &:active,
+    &:focus-visible {
+      background-color: darken(map-get($palette, success), 10%);
+      color: darken(map-get($palette, success), 40%) !important;
+    }
+  }
+}
+
 @media (min-width: 640px) {
   .payout-form--managed .actions {
     display: none;

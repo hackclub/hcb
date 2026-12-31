@@ -21,8 +21,8 @@
 </h1>
 
 <% if @applications.any? %>
-  <div class="flex flex-row flex-wrap w-full justify-between items-center gap-2">
-    <h2 class="user-home-section mb-2">Applications</h2>
+  <div class="flex flex-row flex-wrap w-full justify-between items-center gap-2 mb-2">
+    <h2 class="user-home-section">Applications</h2>
     <%= link_to applications_path, class: "flex items-center shrink-0 no-underline" do %>
       View all applications
       <%= inline_icon "view-forward" %>
