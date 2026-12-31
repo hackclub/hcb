@@ -32,7 +32,7 @@
         data-date-range-picker-name-start-value="start"
         data-date-range-picker-name-end-value="end"></div>
     <% else %>
-      <div class="flex flex-wrap gap-2 items-center w-fit text-nowrap">
+      <div class="flex flex-wrap sm:flex-nowrap gap-2 items-center w-fit text-nowrap">
         <%= form.label(:start, "From") %>
         <%= form.date_field :start, value: statement_of_activity.start_date, data: { action: "change->form#submit" }, class: "mb-0" %>
         <%= form.label(:end, "To") %>

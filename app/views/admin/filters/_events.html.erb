@@ -56,7 +56,8 @@
 
   <%= render "admin/filters/select", form:, name: :sort_by, label: "Sort by",
         choices: [["Balance ascending", "balance_asc"], ["Balance descending", "balance_desc"], ["Date descending", "date_desc"]],
-        options: { selected: filters[:sort_by] } %>
+        options: { selected: filters[:sort_by] },
+        wrapper_class: "col-span-full sm:col-span-1" %>
 
   <%= yield %>
 </div>
