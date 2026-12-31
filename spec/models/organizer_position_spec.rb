@@ -118,6 +118,22 @@ RSpec.describe OrganizerPosition, type: :model do
       expect(manager.update(role: :member)).to be(true)
     end
 
+    it "allows demoting a sub-organization's last manager when its parent has a manager" do
+      parent = create(:event)
+      create(:organizer_position, event: parent, role: :manager)
+      manager = create(:organizer_position, event: create(:event, parent:), role: :manager)
+
+      expect(manager.update(role: :member)).to be(true)
+    end
+
+    it "prevents demoting a sub-organization's last manager when its parent has none" do
+      parent = create(:event)
+      create(:organizer_position, event: parent, role: :member)
+      manager = create(:organizer_position, event: create(:event, parent:), role: :manager)
+
+      expect(manager.update(role: :member)).to be(false)
+    end
+
     it "allows promoting a member in an organization without managers" do
       member = create(:organizer_position, event:, role: :member)
 

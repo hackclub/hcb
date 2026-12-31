@@ -121,14 +121,15 @@ class OrganizerPosition < ApplicationRecord
   end
 
   # Prevent the last manager (or owner) from being demoted, which would leave
-  # the organization without anyone who can manage it
+  # the organization without anyone who can manage it. Managers of a parent
+  # organization manage this one too, so they count.
   def at_least_one_manager
     return unless will_save_change_to_role?
 
     previous_role = role_in_database
     return if previous_role.nil? || self.class.roles[previous_role] < self.class.roles[:manager]
     return if manager_access?
-    return if event.organizer_positions.where.not(id:).manager_access.exists?
+    return if event.ancestor_organizer_positions.where.not(id:).manager_access.exists?
 
     errors.add(:event, "must have at least one manager")
   end
