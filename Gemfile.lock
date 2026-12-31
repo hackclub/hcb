@@ -535,7 +535,7 @@ GEM
       rb-fsevent (~> 0.10, >= 0.10.3)
       rb-inotify (~> 0.9, >= 0.9.10)
     local_time (3.0.3)
-    lockbox (2.0.1)
+    lockbox (2.3.0)
     logger (1.7.0)
     lograge (0.14.0)
       actionpack (>= 4)
@@ -846,7 +846,7 @@ GEM
       marcel (>= 1.0, < 3)
       schematist (~> 1.1)
       zeitwerk (~> 2)
-    rubyzip (2.4.1)
+    rubyzip (3.9.0)
     safely_block (1.0.0)
     safety_net_attestation (0.5.0)
       jwt (>= 2.0, < 4.0)
@@ -1103,7 +1103,6 @@ DEPENDENCIES
   rubocop-rails (~> 2.30)
   ruby-limiter
   ruby_llm (~> 2.2.3)
-  rubyzip (>= 2.3.0, < 3.0)
   safely_block
   secure_headers
   sidekiq (~> 8.1.7)
