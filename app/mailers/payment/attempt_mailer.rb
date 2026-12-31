@@ -10,7 +10,14 @@ class Payment
 
     def failed_payee
       @reason = params[:reason]
+      # Passed in because this can render before the failure is committed.
+      @expires_at = params[:expires_at]
       mail to: @recipients, subject: "We couldn't send your payment for #{@payment.purpose} from #{@payment.event.name}"
+    end
+
+    def failure_reminder
+      @expires_at = @payment.expires_at
+      mail to: @recipients, subject: "[Action Required] Your payment for \"#{@payment.purpose}\" from #{@payment.event.name} still can't be sent"
     end
 
     def sent_with_fee

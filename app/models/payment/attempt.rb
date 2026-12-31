@@ -32,6 +32,9 @@ class Payment
       LegalEntity::PayoutMethod::WiseTransfer => WiseTransfer
     }.freeze
 
+    # Days after a failure to remind the payee, ahead of Payment::EXPIRATION_PERIOD.
+    FAILURE_REMINDER_DAYS = [7, 30, 60, 85].freeze
+
     include AASM
     acts_as_paranoid
 
@@ -94,7 +97,11 @@ class Payment
         transitions from: [:pending, :sent], to: :failed
         after do |reason: nil|
           Payment::AttemptMailer.with(attempt: self).failed_creator.deliver_later
-          Payment::AttemptMailer.with(attempt: self, reason:).failed_payee.deliver_later
+          Payment::AttemptMailer.with(attempt: self, reason:, expires_at: Payment::EXPIRATION_PERIOD.from_now).failed_payee.deliver_later
+
+          FAILURE_REMINDER_DAYS.each do |days|
+            Payment::FailureReminderJob.set(wait: days.days).perform_later(self)
+          end
         end
       end
 

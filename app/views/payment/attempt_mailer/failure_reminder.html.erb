@@ -1,0 +1,24 @@
+<p>Hello <%= @payment.legal_entity.name %>,</p>
+
+<p>
+  We still haven't been able to send your payment of <%= @payment.amount.format(with_currency: true) %>
+  from <%= @payment.event.name %> for <i>"<%= @payment.purpose %>"</i>, because our last attempt failed.
+</p>
+
+<p>
+  Please <%= link_to "update your payout information on HCB", legal_entity_url(@payment.legal_entity) %> so we can try again.
+</p>
+
+<%= render "payment/attempt_mailer/deadline", expires_at: @expires_at %>
+
+<p>
+  If you have any questions about this payment, please contact <%= @payment.event.name %>.
+</p>
+
+<p>
+  Sincerely,
+  <br><br>
+  The HCB Team
+</p>
+
+<p><i class="muted"><%= @payment.event.name %> is fiscally sponsored by The Hack Foundation (d.b.a. HCB), a 501(c)(3) nonprofit (EIN: 81-2908499).</i></p>
