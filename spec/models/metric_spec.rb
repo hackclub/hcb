@@ -21,4 +21,28 @@ RSpec.describe Metric do
       expect(metric.sum_by_geocoded_location(rows)).to eq("Vermont - Burlington" => 1_250, "California - San Francisco" => 500)
     end
   end
+
+  describe "#geocode" do
+    let(:metric) { Metric::User::SpendingByLocation.new }
+
+    it "looks up only the postcode, inside the merchant's country" do
+      result = double(data: {
+                        "context" => [
+                          { "id" => "place.1", "text" => "San Francisco" },
+                          { "id" => "region.2", "text" => "California" },
+                          { "id" => "country.3", "text" => "United States", "short_code" => "us" },
+                        ]
+                      })
+      allow(Geocoder).to receive(:search).with("94111", params: { country: "us", types: "postcode" }).and_return([result])
+
+      expect(metric.geocode("US - CA - 94111")).to eq("California - San Francisco")
+    end
+
+    it "falls back to the country and state when the postcode isn't found" do
+      allow(Geocoder).to receive(:search).and_return([])
+
+      expect(metric.geocode("DE - 60546")).to eq("DE")
+      expect(metric.geocode("US - CA - 99999")).to eq("US - CA")
+    end
+  end
 end

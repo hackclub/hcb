@@ -368,6 +368,11 @@ input[type='search']::-webkit-search-decoration {
     min-width: 0;
   }
 
+  .field--checkbox {
+    flex-direction: row;
+    align-items: center;
+  }
+
   label {
     color: inherit;
     font-weight: 600;
