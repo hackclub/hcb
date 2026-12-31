@@ -147,6 +147,21 @@ RSpec.describe OrganizerPosition, type: :model do
     end
   end
 
+  describe "owners' contracts" do
+    it "are required to be signed to become an owner" do
+      position = create(:organizer_position, role: :manager)
+
+      expect(position.update(role: :owner)).to be(false)
+      expect(position.errors[:base]).to include("owners must have an associated signed contract")
+    end
+
+    it "aren't checked again once someone is an owner" do
+      position = create(:organizer_position, :owner)
+
+      expect(position.update(first_time: false)).to be(true)
+    end
+  end
+
   describe "Authz::Membership.role_at_least? for owners" do
     let(:parent) { create(:event) }
     let(:event) { create(:event, parent:) }

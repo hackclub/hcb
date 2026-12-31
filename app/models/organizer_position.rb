@@ -55,7 +55,9 @@ class OrganizerPosition < ApplicationRecord
   validate :user_must_be_verified, on: :create
   validate :fs_contract_is_proper_type, if: -> { fiscal_sponsorship_contract_changed? }
   validate :at_least_one_manager, on: :update
-  validate :owner_has_signed_contract
+  # Only when someone becomes an owner, so an owner set in the database
+  # without one can still dismiss onboarding and the like
+  validate :owner_has_signed_contract, if: -> { will_save_change_to_role?(to: "owner") }
 
   delegate :initial?, to: :organizer_position_invite, allow_nil: true
   has_many :stripe_cards, ->(organizer_position) { where event_id: organizer_position.event.id }, through: :user
