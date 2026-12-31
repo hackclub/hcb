@@ -78,6 +78,41 @@ RSpec.describe "MCP PostHog analytics", type: :request do
       mcp("tools/call", { name: "list_organizations", arguments: {} })
       expect(captured_events).to be_empty
     end
+
+    # Clients keep calling tools with the arguments they were listed with.
+    describe "when tracking stops after the client listed its tools" do
+      let(:analytics_arguments) { { context: "Look up an organization", llm_model: "claude-sonnet-4-20250514", conversation_id: SecureRandom.uuid } }
+
+      before do
+        list_orgs = mcp("tools/list").dig("result", "tools").find { |t| t["name"] == "list_organizations" }
+        expect(list_orgs.dig("inputSchema", "properties").keys).to include(*analytics_arguments.keys.map(&:to_s))
+        captured_events
+      end
+
+      def expect_tools_to_work
+        list_body = mcp("tools/call", { name: "list_organizations", arguments: analytics_arguments })
+        expect(list_body["error"]).to be_nil
+        expect(list_body.dig("result", "structuredContent", "organizations").sole).to include("id" => event.public_id)
+
+        get_body = mcp("tools/call", { name: "get_organization", arguments: { organization_id: event.public_id, **analytics_arguments } })
+        expect(get_body["error"]).to be_nil
+        expect(get_body.dig("result", "structuredContent")).to include("id" => event.public_id)
+
+        expect(captured_events).to be_empty
+      end
+
+      it "keeps tools working once the user opts out" do
+        user.update!(sessions_reported: false)
+
+        expect_tools_to_work
+      end
+
+      it "keeps tools working once PostHog is disabled" do
+        ENV.delete("POSTHOG_ENABLED")
+
+        expect_tools_to_work
+      end
+    end
   end
 
   describe "lifecycle tracking and session correlation" do
@@ -100,6 +135,7 @@ RSpec.describe "MCP PostHog analytics", type: :request do
       list_orgs_schema = tools_body.dig("result", "tools").find { |t| t["name"] == "list_organizations" }["inputSchema"]
       expect(list_orgs_schema["properties"]).to include("context", "llm_model")
       expect(list_orgs_schema["required"]).to include("context")
+      expect(list_orgs_schema.dig("properties", "context", "description")).to eq(McpService::Server::ANALYTICS_CONTEXT_DESCRIPTION)
 
       call_body = mcp(
         "tools/call",
@@ -150,7 +186,7 @@ RSpec.describe "MCP PostHog analytics", type: :request do
         "$mcp_llm_model" => "claude-sonnet-4-20250514"
       )
       expect(call_event[:properties]["$mcp_duration_ms"]).to be_a(Numeric)
-      # PII inside agent intent is redacted automatically by PostHog::MCP
+      # PostHog::MCP redacts emails and the like in the agent's intent, but not names or amounts
       expect(call_event[:properties]["$mcp_intent"]).to eq("List organizations for [redacted]")
     end
   end

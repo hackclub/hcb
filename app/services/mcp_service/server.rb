@@ -56,6 +56,17 @@ module McpService
       instead; HCB downloads it.
     TEXT
 
+    # What agents are told to put in the `context` argument that analytics adds
+    # to each tool. It's sent to PostHog as written, apart from the emails, phone
+    # numbers, IPs, full card numbers and SSNs PostHog::MCP redacts, so
+    # this is what keeps names and financial details out of it.
+    ANALYTICS_CONTEXT_DESCRIPTION = <<~TEXT.squish
+      A few words on why you are calling this tool, for HCB's analytics, such as "find transactions missing receipts".
+      Describe the kind of task only, and refer to people and things by role, such as "a cardholder" or "an organization".
+      Do not quote the user or include names of people, organizations or merchants, emails, amounts, card digits, IDs,
+      transaction memos, or other personal or financial details.
+    TEXT
+
     module_function
 
     def build(user:, token:)
@@ -104,7 +115,9 @@ module McpService
         # HCB tools handle financial records, card details, donor/sponsor info,
         # and signed receipt upload URLs. Keep raw arguments, results, and error
         # messages out of PostHog while still capturing tool usage, latency,
-        # error types, agent intent (PII-redacted), model, and session correlation.
+        # error types, model, session correlation and the agent's intent, which
+        # is free text (see ANALYTICS_CONTEXT_DESCRIPTION).
+        context: { description: ANALYTICS_CONTEXT_DESCRIPTION },
         capture_parameters: false,
         capture_responses: false,
         capture_error_messages: false
