@@ -8,9 +8,18 @@ RSpec.describe "Send a contract form", type: :system do
 
   before { sign_in(admin) }
 
+  # The form opens from Owner in the person's role menu
+  def open_contract_form(invite)
+    owner = find("[data-modal='send_contract_#{invite.id}']", visible: false)
+    menu = owner.ancestor("[data-controller='menu']")
+    (menu.matches_css?("[data-menu-target='toggle']") ? menu : menu.find("[data-menu-target='toggle']", match: :first)).click
+    # The menu moves its content when it opens, so look for it again
+    find("[data-modal='send_contract_#{invite.id}']").click
+  end
+
   # Each label should act on the field in its own modal, not another person's
   def expect_labels_to_stay_in_modal(invite)
-    find("[data-modal='send_contract_#{invite.id}']").click
+    open_contract_form(invite)
 
     within "#send_contract_#{invite.id}" do
       find("label", text: "include the onboarding videos").click
