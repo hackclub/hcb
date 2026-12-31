@@ -268,6 +268,9 @@ class OrganizerPositionInvite < ApplicationRecord
 
   def on_contract_voided(contract)
     if contract.is_a?(Contract::FiscalSponsorship)
+      # An invite becomes an owner's when its contract is sent. Without one
+      # (reissuing doesn't come through here), it's back to a manager's.
+      update(role: :manager) if owner? && !accepted?
       organizer_position&.update(fiscal_sponsorship_contract: nil)
     end
   end

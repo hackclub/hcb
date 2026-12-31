@@ -83,6 +83,22 @@ RSpec.describe OrganizerPositionInvite, type: :model do
       expect(invite.reject).to be false
     end
 
+    context "when the contract is voided" do
+      let(:invite) { create(:organizer_position_invite, role: :owner) }
+
+      it "makes the invite a manager's again" do
+        contract.mark_voided!
+
+        expect(invite.reload).to be_manager
+      end
+
+      it "keeps the invite an owner's when the contract is being reissued" do
+        contract.mark_voided!(reissuing: true)
+
+        expect(invite.reload).to be_owner
+      end
+    end
+
     context "for an existing team member" do
       let(:invite) { create(:organizer_position_invite, :accepted) }
 
