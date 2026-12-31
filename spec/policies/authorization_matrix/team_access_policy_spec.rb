@@ -48,6 +48,13 @@ RSpec.describe OrganizerPositionPolicy, type: :policy do
     rule_matrix :change_position_role?, record: ->(event) { create(:organizer_position, :owner, event:) }, web: [], v4: []
   end
 
+  # Not even an owner can step down: HCB staff change it in the database.
+  it "denies an owner changing their own role" do
+    position = create(:organizer_position, :owner, event: authz_org)
+
+    expect(described_class.new(position, user: position.user).apply(:change_position_role?)).to be(false)
+  end
+
   describe "change_position_role? on the viewer's own position" do
     rule_matrix :change_position_role?, record: own, personas: %i[reader member manager], web: %i[manager], v4: %i[manager]
   end
