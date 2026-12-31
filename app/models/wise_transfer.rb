@@ -293,7 +293,7 @@ class WiseTransfer < ApplicationRecord
     pending?
   end
 
-  def cancel!
+  def cancel!(_canceled_by = nil)
     mark_rejected!
   end
 
