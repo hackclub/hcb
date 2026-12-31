@@ -49,7 +49,7 @@
     }
 
     & .command-bar-trigger {
-      @apply h-10 shadow-none w-100 justify-start px-3 flex items-center cursor-pointer border-none;
+      @apply h-10 rounded-lg shadow-none w-100 justify-start px-3 flex items-center cursor-pointer border-none;
       color: inherit;
       font-size: 15px;
       transition: background 0.2s ease-in-out;

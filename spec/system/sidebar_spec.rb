@@ -31,6 +31,17 @@ RSpec.describe "Mobile sidebar", type: :system do
     find("[aria-label='Open navigation']").click
     within("#sidebar") { click_button "Jump to..." }
 
-    expect(page).to have_css("[role='combobox']", wait: 5)
+    # Clicking fails if the open sidebar or its overlay covers the command bar
+    find("[role='combobox']", wait: 5).click
+  end
+
+  it "shows the organization's name once while the sidebar is open on mobile" do
+    user.organizer_positions.update_all(first_time: false)
+    page.driver.resize(390, 844)
+    visit event_path(event)
+
+    find("[aria-label='Open navigation']").click
+
+    expect(page).to have_link(event.name, count: 1)
   end
 end
