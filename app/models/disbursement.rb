@@ -236,11 +236,16 @@ class Disbursement < ApplicationRecord
     approve_without_split(user)
   end
 
+  # Card grants (same source and destination) and repayment splits (which move
+  # no net money) don't count toward the approving admin's transfer limit.
+  def subject_to_admin_transfer_limit?
+    source_event != destination_event && repayment_split.nil?
+  end
+
+  # This method is also used to auto-approve card grants and repayment splits,
+  # even when not sent by admins.
   def approve_without_split(user)
-    # Don't check admin transfer limits for card grants or repayment splits
-    # (which move no net money). This method is also used to auto-approve both,
-    # even when not sent by admins.
-    unless source_event == destination_event || repayment_split.present?
+    if subject_to_admin_transfer_limit?
       GovernanceService::Admin::Transfer::Approval.new(
         transfer: self,
         amount_cents: amount,

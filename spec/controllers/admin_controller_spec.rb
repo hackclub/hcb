@@ -344,6 +344,35 @@ RSpec.describe AdminController do
       expect(rows[2]).to include("Approved", "$123.45", approver.initial_name)
       expect(rows[2]).not_to include("Re-approved", "Denied")
     end
+
+    [true, false].each do |sidebar|
+      context "when the transfer is above the admin's remaining limit, #{sidebar ? "with" : "without"} the sidebar layout" do
+        let(:limit) { create(:governance_admin_transfer_limit, amount_cents: 400_00) }
+
+        before do
+          sidebar ? Flipper.enable(Admin::SidebarLayout::FLAG, limit.user) : Flipper.disable(Admin::SidebarLayout::FLAG)
+          create_session(limit.user, verified: true)
+        end
+
+        it "warns them before they approve it" do
+          disbursement = create(:disbursement, amount: 500_00)
+
+          get :disbursement_process, params: { id: disbursement.id }
+
+          expect(response.body).to include("Approve disbursement", "is above your remaining limit")
+        end
+
+        it "doesn't mention their limit for a repayment split's transfer, which skips it" do
+          split = Repayment::Split.create!(original_disbursement: create(:disbursement, :deposited))
+          disbursement = create(:disbursement, amount: 500_00, repayment_split: split)
+
+          get :disbursement_process, params: { id: disbursement.id }
+
+          expect(response.body).to include("Approve disbursement")
+          expect(response.body).not_to include("remaining limit", "transfer limit")
+        end
+      end
+    end
   end
 
   describe "#disbursement_reject, for one of a repayment split's transfers" do
