@@ -38,13 +38,16 @@ class Ledger
       def self.parse(query)
         raise Ledger::Query::Error.new("Query must be an object") unless query.is_a?(Hash)
 
-        clauses = query.keys == ["$and"] && query["$and"].is_a?(Array) ? query["$and"] : [query]
-        values = clauses.each_with_object({}) do |clause, recognized|
+        values = clauses(query).each_with_object({}) do |clause, recognized|
           filter, value = recognize(clause)
           recognized[filter] = value if filter
         end
 
         new(values, query:)
+      end
+
+      def self.clauses(query)
+        query.keys == ["$and"] && query["$and"].is_a?(Array) ? query["$and"] : [query]
       end
 
       def self.clause(filter, value)
@@ -90,6 +93,10 @@ class Ledger
 
       def empty?
         !any?
+      end
+
+      def custom?
+        any? && self.class.clauses(query).size > values.size
       end
 
       def merge(changes)

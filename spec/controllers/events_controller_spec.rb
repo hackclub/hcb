@@ -374,6 +374,23 @@ RSpec.describe EventsController do
         end
       end
 
+      it "labels the part of a query the filter menu can't show, and removes only that part" do
+        known = { "amount_cents" => { "$lt" => 0 } }
+        get(:ledger, params: { event_id: event.slug, query: { "$and": [known, { amount_cents: { "$lte": -1_000 } }] }.to_json })
+
+        chips = Nokogiri::HTML5(response.body).css(".filter-menu__chips .badge")
+        expect(chips.map { |chip| chip.text.squish }).to eq(["Expenses", "Custom filter"])
+        query = Rack::Utils.parse_query(URI(chips.last.at_css("a")["href"]).query)["query"]
+        expect(JSON.parse(query)).to eq({ "$and" => [known] })
+      end
+
+      it "doesn't label a query the filter menu can show as custom" do
+        get(:ledger, params: { event_id: event.slug, query: { amount_cents: { "$lt": 0 } }.to_json })
+
+        chips = Nokogiri::HTML5(response.body).css(".filter-menu__chips .badge")
+        expect(chips.map { |chip| chip.text.squish }).to eq(["Expenses"])
+      end
+
       it "shows the applied tag as a chip and marks it active in the menu" do
         tag = create(:tag, event:, label: "Hardware")
         tagged = create(:ledger_item, custom_memo: "Soldering iron", datetime: Time.current)
