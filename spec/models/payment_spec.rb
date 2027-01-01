@@ -374,6 +374,17 @@ RSpec.describe Payment, type: :model do
     end
   end
 
+  describe "#latest_payout" do
+    it "returns the newest attempt's payout after a failed transfer is retried" do
+      payment.save!
+      failed_payout, retried_payout = create_list(:ach_transfer, 2, event: create(:event, :with_positive_balance))
+      create(:payment_attempt, :ach, :failed, payment:, payout: failed_payout, created_at: 2.days.ago)
+      create(:payment_attempt, :ach, :under_review, payment:, payout: retried_payout, created_at: 1.day.ago)
+
+      expect(payment.reload.latest_payout).to eq(retried_payout)
+    end
+  end
+
   describe "validations" do
     it "is valid with a positive amount and a purpose" do
       expect(payment).to be_valid
