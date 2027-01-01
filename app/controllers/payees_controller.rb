@@ -28,7 +28,8 @@ class PayeesController < ApplicationController
 
     redirect_to helpers.new_recipient_transfer_path(params[:destination], @event, payee_id: payee.hashid)
   rescue ActiveRecord::RecordInvalid, PayeeService::Create::Error => e
-    flash[:error] = e.message
+    # A record's own messages, without RecordInvalid's "Validation failed:".
+    flash[:error] = e.try(:record)&.errors&.full_messages&.to_sentence.presence || e.message
     redirect_to helpers.new_recipient_transfer_path(params[:destination], @event)
   end
 

@@ -30,9 +30,6 @@ class LegalEntity
 
       include HasWireRecipient
 
-      # Only some countries' account numbers have a format to check against.
-      validates :account_number, presence: true
-
       def self.permitted_attributes
         [:address_line1, :address_line2, :address_city, :address_state, :address_postal_code,
          :recipient_country, :recipient_name, :bic_code, :account_number] +

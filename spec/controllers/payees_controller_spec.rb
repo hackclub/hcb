@@ -69,6 +69,15 @@ RSpec.describe PayeesController do
           new_event_payment_path(event_id: event.slug, payee_id: payee.hashid)
         )
       end
+
+      it "says what's wrong in the same words as editing a recipient does" do
+        [{}, { manual: "true", payee_entity_type: "person" }].each do |path|
+          expect { post :create, params: { event_id: event.slug, name: " ", email: "orpheus@hackclub.com", **path } }
+            .not_to change(Payee, :count)
+
+          expect(flash[:error]).to eq("Name can't be blank")
+        end
+      end
     end
   end
 

@@ -16,8 +16,11 @@ module HasWireRecipient
       end
     end
 
+    # Only some countries' account numbers have a format to check against.
+    validates :account_number, presence: true
+
     validate do
-      if bank_country && IBAN_FORMATS[bank_country.to_sym] && !account_number.to_s.match(IBAN_FORMATS[bank_country.to_sym])
+      if account_number.present? && bank_country && IBAN_FORMATS[bank_country.to_sym] && !account_number.match(IBAN_FORMATS[bank_country.to_sym])
         errors.add(:account_number, "does not meet the required format for this country")
       end
     end

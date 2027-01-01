@@ -353,8 +353,12 @@ RSpec.describe Api::V4::PaymentsController do
         wire = { type: "international_wire", address_line1: "1 Main St", address_city: "Berlin", address_state: "Berlin", address_postal_code: "10115", recipient_country: "DE", recipient_name: "Orpheus", bic_code: "DEUTDEFF", account_number: "DE89370400440532013000" }
         wise = { type: "wise_transfer", address_line1: "1 Main St", address_city: "Berlin", address_state: "Berlin", address_postal_code: "10115", recipient_country: "DE", recipient_name: "Orpheus", currency: "EUR", recipient_birthday: "01/01/1990" }
 
-        expect_refusal("Account number does not meet the required format for this country") { create_payment(managed_payee, payout_method: wire.except(:account_number)) }
-        expect_refusal("Account number can't be blank") { create_payment(managed_payee, payout_method: wire.except(:account_number).merge(recipient_country: "CA", bic_code: "NOSCCATT")) }
+        # With or without a format to check against (Germany has one), and never both messages.
+        [wire.except(:account_number), wire.merge(account_number: " "), wire.except(:account_number).merge(recipient_country: "CA", bic_code: "NOSCCATT")].each do |details|
+          expect_refusal("Account number can't be blank") { create_payment(managed_payee, payout_method: details) }
+          expect(response.parsed_body["messages"].grep(/Account number/)).to eq(["Account number can't be blank"])
+        end
+        expect_refusal("Account number does not meet the required format for this country") { create_payment(managed_payee, payout_method: wire.merge(account_number: "12345")) }
         expect_refusal("Address postal code does not meet the required format for this country") { create_payment(managed_payee, payout_method: wire.except(:address_postal_code)) }
         expect_refusal("Address postal code can't be blank") { create_payment(managed_payee, payout_method: wise.except(:address_postal_code)) }
       end
