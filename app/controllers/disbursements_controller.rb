@@ -200,8 +200,7 @@ class DisbursementsController < ApplicationController
         raise DisbursementService::Create::UserError, "You can repay up to #{MAX_REPAID_EXPENSES_PER_REQUEST} expenses at a time."
       end
 
-      # Sorted so transfers repaying overlapping transactions lock them in the same order.
-      @repaid_ledger_items = Repayment.unrepaid_ledger_items(@destination_event).where_hashid(hashids).order(:id).to_a
+      @repaid_ledger_items = Repayment.unrepaid_ledger_items(@destination_event).where_hashid(hashids).to_a
       unrepaid_cents = Repayment.unrepaid_cents_by_item(@repaid_ledger_items)
       @repaid_cents = repaid_cents_by_item(unrepaid_cents)
       if @repaid_ledger_items.size != hashids.size
@@ -221,45 +220,32 @@ class DisbursementsController < ApplicationController
     # admin overrode, is manual.
     category_assignment_strategy = transfer_type == "transfer" && source_transaction_category_slug.nil? && destination_transaction_category_slug.nil? ? "automatic" : "manual"
 
-    # Each repayment repays one transaction, so each is repaid by a transfer
-    # of its own, which takes that transaction's category, for the amount
-    # chosen for it.
-    repaid_items = @repaid_ledger_items.presence || [nil] # nil: not a repayment
-    separated = repaid_items.size > 1
-    if @repaid_ledger_items.present? && Monetize.parse(disbursement_params[:amount])&.cents != @repaid_cents.values.sum
-      raise DisbursementService::Create::UserError, "Amount must match the selected expense total. Review your selection and try again."
-    end
+    create_args = {
+      name: disbursement_params[:name],
+      destination_event_id: @destination_event.id,
+      source_event_id: @source_event.id,
+      amount: disbursement_params[:amount],
+      scheduled_on:,
+      requested_by_id: current_user.id,
+      should_charge_fee: disbursement_params[:should_charge_fee] == "1",
+      fronted: Disbursement.frontable?(source_event: @source_event, destination_event: @destination_event, requested_by: current_user),
+      source_transaction_category_slug:,
+      destination_transaction_category_slug:,
+      payment_category_slug: disbursement_params[:payment_category_slug].presence,
+      category_assignment_strategy:
+    }
 
-    if separated
-      total_cents = @repaid_cents.values.sum
-      # Each transfer checks the balance for itself, but the balance doesn't
-      # go down until they're all committed, so the total is checked here.
-      unless Shared::AmpleBalance.ample_balance?(total_cents, @source_event) || allowed_to?(:skip_balance_check?, @disbursement)
-        raise DisbursementService::Create::UserError, "You don't have enough money to send these transfers."
-      end
-    end
-
-    # All or nothing: one of them failing (e.g. not enough money) undoes the rest.
-    disbursements = ActiveRecord::Base.transaction do
-      repaid_items.map do |item|
-        DisbursementService::Create.new(
-          name: separated ? "Repaying #{item.memo}".truncate(60) : disbursement_params[:name], # the name field's limit
-          destination_event_id: @destination_event.id,
-          source_event_id: @source_event.id,
-          amount: item ? format("%.2f", @repaid_cents[item.id] / 100.0) : disbursement_params[:amount],
-          scheduled_on:,
-          requested_by_id: current_user.id,
-          should_charge_fee: disbursement_params[:should_charge_fee] == "1",
-          fronted: Disbursement.frontable?(source_event: @source_event, destination_event: @destination_event, requested_by: current_user),
-          source_transaction_category_slug:,
-          destination_transaction_category_slug:,
-          payment_category_slug: disbursement_params[:payment_category_slug].presence,
-          category_assignment_strategy:,
-          transfer_type:,
-          repaid_ledger_item_id: item&.id
-        ).run
-      end
-    end
+    disbursements = if transfer_type == "repayment"
+                      DisbursementService::CreateRepayments.new(
+                        repaid_ledger_items: @repaid_ledger_items,
+                        repaid_cents: @repaid_cents,
+                        skip_balance_check: allowed_to?(:skip_balance_check?, @disbursement),
+                        **create_args
+                      ).run
+                    else
+                      [DisbursementService::Create.new(**create_args, transfer_type:).run]
+                    end
+    separated = disbursements.size > 1
 
     if disbursement_params[:file]
       ledger_items = disbursements.flat_map do |disbursement|
