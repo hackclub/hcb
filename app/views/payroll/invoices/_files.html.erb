@@ -1,0 +1,20 @@
+<%# locals: (invoice:) %>
+
+<%# The files an invoice was sent with, for the contractor: My Pay is where they see them, as the invoice's page holds the organization's own comments. %>
+<%# Sorted here, oldest first like on that page, so a list of invoices can preload them. %>
+<% files = invoice.receipts.select { |receipt| receipt.file.attached? }.sort_by { |receipt| [receipt.created_at, receipt.id] } %>
+<%# In the payment history the whole row is a link, and its cells let clicks through to it (tr.clickable): these take their own %>
+<% if files.one? %>
+  <%= link_to "View invoice", url_for(files.first.file), target: "_blank", class: "muted text-xs relative z-10 pointer-events-auto", data: { turbo_frame: "_top" } %>
+<% elsif files.any? %>
+  <details class="muted text-xs relative z-10 pointer-events-auto">
+    <summary class="cursor-pointer">View files (<%= files.size %>)</summary>
+    <ul class="list-none pl-0 my-1">
+      <% files.each do |receipt| %>
+        <li class="mt-0">
+          <%= link_to receipt.file.filename, url_for(receipt.file), target: "_blank", class: "muted ph-mask block truncate py-1", title: receipt.file.filename, data: { turbo_frame: "_top" } %>
+        </li>
+      <% end %>
+    </ul>
+  </details>
+<% end %>

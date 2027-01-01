@@ -169,8 +169,9 @@
               <td><span class="badge ml-0 bg-<%= invoice.state_color %>"><%= invoice.aasm_state.humanize %></span></td>
               <td><%= format_date invoice.created_at %></td>
               <td><strong><%= invoice.event.name %></strong></td>
-              <td style="max-width: 25ch;" class="overflow-hidden truncate ph-mask" title="<%= invoice.name %>">
-                <%= invoice.name %>
+              <td style="max-width: 25ch;">
+                <div class="overflow-hidden truncate ph-mask" title="<%= invoice.name %>"><%= invoice.name %></div>
+                <%= render "payroll/invoices/files", invoice: %>
               </td>
               <td class="nowrap"><%= invoice.period_label || tag.span("—", class: "muted") %></td>
               <td class="text-right"><%= render_money invoice.amount_cents %></td>
@@ -237,10 +238,7 @@
             <td><%= payment.event.name %></td>
             <td style="max-width: 25ch;">
               <div class="overflow-hidden truncate ph-mask" title="<%= payment.purpose %>"><%= payment.purpose %></div>
-              <% invoice_receipt = payment.payroll_invoice&.receipts&.first %>
-              <% if invoice_receipt&.file&.attached? %>
-                <%= link_to "View invoice", url_for(invoice_receipt.file), class: "muted text-xs relative z-10", data: { turbo_frame: "_top" } %>
-              <% end %>
+              <%= render "payroll/invoices/files", invoice: payment.payroll_invoice if payment.payroll_invoice %>
             </td>
             <td class="text-right">
               <%= render_money payment.amount_cents %>
