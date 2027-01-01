@@ -30,6 +30,18 @@
   }
 }
 
+.comment__image {
+  display: inline-block;
+  max-width: 100%;
+
+  img {
+    display: block;
+    max-width: 100%;
+    max-height: 20rem;
+    border-radius: 0.5rem;
+  }
+}
+
 .comments .autolink {
 }
 

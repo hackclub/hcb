@@ -50,7 +50,13 @@
       </div>
       <% if comment.has_attached_file? %>
         <div class="border-top card__banner">
-          <%= link_to "📎 attachment", url_for(comment.file), target: "_blank" %>
+          <% if comment.file.variable? %>
+            <%= link_to url_for(comment.file), target: "_blank", class: "comment__image" do %>
+              <%= image_tag comment.file.representation(resize_to_limit: [1200, 640]), alt: comment.file.filename.to_s, loading: :lazy, class: "ph-no-capture" %>
+            <% end %>
+          <% else %>
+            <%= link_to "📎 attachment", url_for(comment.file), target: "_blank" %>
+          <% end %>
         </div>
       <% end %>
         <%# if comment.edited? %>
