@@ -105,9 +105,6 @@ prefixes:
   evt:
     model: ApiEvent
     object: event
-  cnf:
-    model: ApiConfirmation
-    object: confirmation
   ann:
     model: Announcement
     object: announcement
@@ -143,7 +140,7 @@ prefixes:
     object: receipt_mailbox
   ppl:
     model: PaypalTransfer
-    object: paypal_transfer
+    object: outgoing_payment
   rcp:
     model: PaymentRecipient
     object: saved_recipient
@@ -332,10 +329,6 @@ objects:
     collection: wise_quotes
     id: wsq_
     scope: wise_transfers
-  paypal_transfer:
-    collection: paypal_transfers
-    id: ppl_
-    scope: paypal_transfers
   check_deposit:
     collection: check_deposits
     id: cdp_
@@ -508,8 +501,6 @@ objects:
   event:
     collection: events
     id: evt_
-  confirmation:
-    id: cnf_
   file:
     id: none
 scopes:
@@ -540,8 +531,6 @@ scopes:
   wires:
     group: Sending money
   wise_transfers:
-    group: Sending money
-  paypal_transfers:
     group: Sending money
   check_deposits:
     group: Receiving money
@@ -576,8 +565,6 @@ platform_scopes:
   exports:write: Create and download exports
   uploads:write: Upload files
   payment_details:read: See bank account and routing numbers
-marker_scopes:
-- mcp
 error_codes:
   invalid_request:
   - 400
@@ -594,18 +581,6 @@ error_codes:
   not_authorized:
   - 403
   payment_limit_exceeded:
-  - 403
-  confirmation_required:
-  - 403
-  confirmation_pending:
-  - 403
-  confirmation_denied:
-  - 403
-  confirmation_expired:
-  - 403
-  confirmation_mismatch:
-  - 403
-  confirmation_used:
   - 403
   not_found:
   - 404
@@ -639,14 +614,6 @@ error_codes:
   - 500
   service_unavailable:
   - 503
-  unknown_operation:
-  - mcp
-  wrong_tool:
-  - mcp
-  missing_path_param:
-  - mcp
-  result_too_large:
-  - mcp
 entry_codes:
 - missing
 - invalid
@@ -702,8 +669,6 @@ event_types:
 - wire.updated
 - wise_transfer.created
 - wise_transfer.updated
-- paypal_transfer.created
-- paypal_transfer.updated
 - check_deposit.created
 - check_deposit.updated
 - saved_recipient.created
@@ -768,8 +733,6 @@ rate_classes:
 - export
 flags:
 - api_v5_2026
-- mcp_v5_2026
-- mcp_v5_enabled
 - payments_contractors_refresh_2026_06_26
 - manual_payees_2026_08_05
 - google_workspace

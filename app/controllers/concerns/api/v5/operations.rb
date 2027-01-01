@@ -5,17 +5,15 @@ module Api
     # Declares what each action of a controller is. Everything enforced before
     # the action runs is read from here:
     #
-    #   operation :update, "tags.update", scope: "tags:write", confirmation: :none, rule: :update?
+    #   operation :update, "tags.update", scope: "tags:write", rule: :update?
     #
     # scope:         the scope a token needs, or :none
     # also_requires: "payment_details:read", when the whole response is bank details
     # anonymous:     whether it works without a token (GET only)
     # first_party:   only HCB's own apps may call it
     # secret:        returns a short-lived secret, so it's never stored or logged
-    # confirmation:  whether an AI app needs its user's approval. Every write says
     # idempotency:   :required for a new payment, :optional for other POSTs
     # idempotency_resource: the model that keeps the key of a payment for good
-    # mcp:           false keeps it from AI apps; say why in mcp_reason:
     # rate:          which rate limit it counts towards
     # paginated:, sortable:, expand: what the list or object supports
     # rule:          the policy rule, asked by `load!` and for `permissions`

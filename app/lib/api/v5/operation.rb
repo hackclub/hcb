@@ -8,11 +8,11 @@ module Api
     class Operation
       RATES = %i[read list write money upload export].freeze
       OPTIONS = %i[
-        also_requires anonymous first_party secret confirmation idempotency idempotency_resource mcp mcp_reason rate
+        also_requires anonymous first_party secret idempotency idempotency_resource rate
         paginated sortable expand rule state noop_if permission payment_amount feature organization
       ].freeze
 
-      attr_reader :action, :id, :controller, :scope, :also_requires, :confirmation, :idempotency, :mcp_reason, :rate,
+      attr_reader :action, :id, :controller, :scope, :also_requires, :idempotency, :rate,
                   :expand, :rule, :state, :noop_if, :permission, :payment_amount, :feature, :organization,
                   :method, :path_template
 
@@ -53,10 +53,8 @@ module Api
       def anonymous? = @anonymous
       def first_party? = @first_party
       def secret? = @secret
-      def mcp? = @mcp
       def paginated? = @paginated
       def sortable? = @sortable
-      def confirmed? = confirmation == :required
 
       def get? = method == "GET"
       # Acts on one record, named in the path or by being the caller's own
@@ -90,13 +88,9 @@ module Api
         @rule = symbol(:rule)
         @payment_amount = symbol(:payment_amount)
         @idempotency_resource = @options[:idempotency_resource]&.to_s
-        @confirmation = @options[:confirmation]
-        @mcp = !@first_party && @options.fetch(:mcp, true)
-        @mcp_reason = @options[:mcp_reason] || ("Only HCB's own apps can use this." if @first_party)
       end
 
       def check_scopes
-        refuse("say why with mcp_reason:") if !mcp? && mcp_reason.blank?
         return if scope == :none && resource.in?(%w[token openapi])
 
         [scope, *expand.values].each do |name|
@@ -105,19 +99,16 @@ module Api
       end
 
       def check_secret
-        refuse("a secret can't be confirmed or idempotent") if @options.values_at(:confirmation, :idempotency).any? { |value| value&.!= :none }
+        refuse("a secret can't be idempotent") unless @options.fetch(:idempotency, :none) == :none
         refuse("a secret is rate: :write") unless @options.fetch(:rate, :write) == :write
-        @confirmation = :none
       end
 
       def check_read
-        refuse("a GET can't ask for confirmation") if confirmation
         refuse("only a POST can return a secret") if secret?
         refuse("only a POST can have an idempotency key") if idempotency != :none
       end
 
       def check_write
-        refuse("declare confirmation: :required or :none") unless confirmation.in?(%i[required none])
         refuse("only a GET can be anonymous") if anonymous?
         refuse("only a GET can be paginated") if paginated?
         refuse("declare rule:") if rule.nil? && member?
@@ -132,7 +123,6 @@ module Api
         refuse("rate: :money and idempotency: :required go together") if (rate == :money) != required
         return unless required
 
-        refuse("idempotency: :required needs confirmation: :required") unless confirmed?
         refuse("idempotency: :required needs idempotency_resource:") if @idempotency_resource.nil?
         refuse("declare payment_amount: (a method, or :none)") if payment_amount.nil?
       end

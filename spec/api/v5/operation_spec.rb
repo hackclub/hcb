@@ -4,24 +4,22 @@ require "rails_helper"
 
 RSpec.describe Api::V5::Operation do
   def declare(id = "tags.create", method: "POST", path_template: "/api/v5/tags", scope: "tags:write", **options)
-    options[:confirmation] ||= :none unless method == "GET" || options.key?(:confirmation)
-
     Api::V5::Operation.new(Api::V5::ApplicationController, id.split(".").last, id, scope:, **options).apply_route!(method:, path_template:)
   end
 
   def read(**) = declare("tags.retrieve", method: "GET", path_template: "/api/v5/tags/{id}", scope: "tags:read", **)
-  def pay(**) = declare("transfers.create", scope: "transfers:write", **{ confirmation: :required, idempotency: :required, idempotency_resource: "Disbursement", payment_amount: :amount }, **)
+  def pay(**) = declare("transfers.create", scope: "transfers:write", **{ idempotency: :required, idempotency_resource: "Disbursement", payment_amount: :amount }, **)
 
   it "fills in what isn't declared" do
-    expect(declare).to have_attributes(idempotency: :optional, rate: :write, rule: :create?, permission: false, mcp?: true, organization: :required)
+    expect(declare).to have_attributes(idempotency: :optional, rate: :write, rule: :create?, permission: false, organization: :required)
     expect(read).to have_attributes(idempotency: :none, rate: :read, rule: :api_show?, permission: false)
     expect(declare("tags.list", method: "GET", scope: "tags:read", paginated: true)).to have_attributes(rate: :list)
     expect(declare("tags.update", method: "PATCH", path_template: "/api/v5/tags/{id}", rule: :update?)).to have_attributes(idempotency: :none, permission: :update)
-    expect(pay).to have_attributes(rate: :money, confirmed?: true)
+    expect(pay).to have_attributes(rate: :money)
   end
 
-  it "keeps a secret first-party, unconfirmed and out of the idempotency store" do
-    expect(declare(secret: true, confirmation: nil)).to have_attributes(first_party?: true, mcp?: false, confirmation: :none, idempotency: :none, rate: :write)
+  it "keeps a secret first-party and out of the idempotency store" do
+    expect(declare(secret: true)).to have_attributes(first_party?: true, idempotency: :none, rate: :write)
     expect { declare(secret: true, idempotency: :optional) }.to raise_error(ArgumentError)
     expect { declare(secret: true, rate: :read) }.to raise_error(ArgumentError)
   end
@@ -37,15 +35,11 @@ RSpec.describe Api::V5::Operation do
       "a lambda as the state"          => -> { declare(state: ->(tag) { tag }) },
       "a state that isn't a predicate" => -> { declare(state: :archived) },
       "a list of rules"                => -> { declare(rule: [:create?]) },
-      "no reason for leaving out MCP"  => -> { declare(mcp: false) },
-      "no confirmation on a write"     => -> { declare(confirmation: nil) },
       "no rule on a member write"      => -> { declare("tags.update", method: "PATCH", path_template: "/api/v5/tags/{id}") },
       "an anonymous write"             => -> { declare(anonymous: true) },
       "a paginated write"              => -> { declare(paginated: true) },
-      "a confirmed read"               => -> { read(confirmation: :none) },
       "a secret read"                  => -> { read(secret: true) },
       "an idempotent PATCH"            => -> { declare(method: "PATCH", idempotency: :optional) },
-      "an unconfirmed payment"         => -> { pay(confirmation: :none) },
       "a payment that stores no key"   => -> { pay(idempotency_resource: nil) },
       "a payment with no amount"       => -> { pay(payment_amount: nil) },
       "a payment at another rate"      => -> { pay(rate: :write) },
@@ -80,7 +74,7 @@ RSpec.describe Api::V5::Operation do
       described_class.reset!
       expect { described_class.all }.to raise_error(described_class::Mismatch, "GET /api/v5/fixtures/{id} has no operation")
 
-      extra = Api::V5::Operation.new(Api::V5::FixturesController, :destroy, "fixtures.delete", scope: "tags:write", confirmation: :none)
+      extra = Api::V5::Operation.new(Api::V5::FixturesController, :destroy, "fixtures.delete", scope: "tags:write")
       allow(Api::V5::FixturesController).to receive(:operations).and_return(operations.merge(destroy: extra))
       described_class.reset!
       expect { described_class.all }.to raise_error(described_class::Mismatch, "fixtures.delete has no route")
@@ -96,7 +90,7 @@ RSpec.describe Api::V5::Operation do
     it "has every name once" do
       counts = registry.slice("prefixes", "objects", "scopes", "platform_scopes", "error_codes", "entry_codes", "event_types", "rate_classes").transform_values(&:size)
 
-      expect(counts).to eq("prefixes" => 62, "objects" => 84, "scopes" => 29, "platform_scopes" => 4, "error_codes" => 33, "entry_codes" => 7, "event_types" => 103, "rate_classes" => 6)
+      expect(counts).to eq("prefixes" => 61, "objects" => 82, "scopes" => 28, "platform_scopes" => 4, "error_codes" => 23, "entry_codes" => 7, "event_types" => 101, "rate_classes" => 6)
       expect(registry["event_types"]).to eq(registry["event_types"].uniq)
     end
 

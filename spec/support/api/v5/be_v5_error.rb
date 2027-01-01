@@ -13,8 +13,6 @@ module BeV5Error
     "idempotency_key_reused"  => %w[resource_id],
     "insufficient_scope"      => %w[required_scope],
     "payment_limit_exceeded"  => %w[limit_cents],
-    "confirmation_required"   => %w[confirmation],
-    "confirmation_pending"    => %w[confirmation],
     "invalid_state"           => %w[status],
     "user_profile_incomplete" => %w[missing],
     "report_not_ready"        => %w[reasons],

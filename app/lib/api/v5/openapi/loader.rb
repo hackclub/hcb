@@ -25,7 +25,7 @@ module Api
           # Every scope a token can have.
           def scopes
             @scopes ||= registry["scopes"].keys.flat_map { |name| ["#{name}:read", "#{name}:write"] } +
-                        registry["platform_scopes"].keys + registry["marker_scopes"]
+                        registry["platform_scopes"].keys
           end
 
           def object_for(resource)
