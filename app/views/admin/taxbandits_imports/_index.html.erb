@@ -1,0 +1,59 @@
+<%# locals: () %>
+<p class="muted mt-0">
+  Completed W-9s and W-8s on TaxBandits that HCB has no tax form for: ones ops sent from TaxBandits directly, or that were loaded into TaxBandits by hand.
+  Importing one attaches it to a legal entity you choose. The payee isn't emailed.
+</p>
+
+<%= form_with local: true, url: admin_taxbandits_imports_path, method: :get, class: "card flex items-center gap-2 mb-4" do |form| %>
+  <%= form.label :status, "TaxBandits status", class: "m-0" %>
+  <%= form.select :status, Tax::TaxbanditsImportService::IMPORTABLE_STATUSES.map { [_1.humanize, _1] }, { selected: @status } %>
+  <%= form.submit "Show", class: "btn btn-small" %>
+<% end %>
+
+<% if @error %>
+  <div class="card"><p class="m-0"><%= @error %></p></div>
+<% else %>
+  <div class="table-container">
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Form</th>
+            <th>Status</th>
+            <th class="w-32">Requested</th>
+            <th>PayeeRef</th>
+            <th><span class="sr-only">Import</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <% if @page.certificates.empty? %>
+            <tr><td colspan="7" class="muted">Nothing to import on this page.</td></tr>
+          <% end %>
+          <% @page.certificates.each do |certificate| %>
+            <tr>
+              <td><%= certificate.name || "—" %></td>
+              <td><%= certificate.email || "—" %></td>
+              <td><%= certificate.form_type || "—" %></td>
+              <td><%= certificate.status&.humanize || "—" %></td>
+              <td><%= certificate.requested_at&.strftime("%Y-%m-%d") || "—" %></td>
+              <td><code><%= certificate.payee_ref %></code></td>
+              <td><%= link_to "Import", new_admin_taxbandits_import_path(payee_ref: certificate.payee_ref), class: "btn btn-small" %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+
+    <%= render layout: "admin/table_footer", locals: { collection: nil } do %>
+      TaxBandits page <%= @page.page %> of <%= @page.total_pages %><%= ", #{pluralize(@page.already_on_hcb_count, "certificate")} on it already on HCB" if @page.already_on_hcb_count.positive? %>.
+      <% if @page.page > 1 %>
+        <%= link_to "Previous", admin_taxbandits_imports_path(status: @status, page: @page.page - 1) %>
+      <% end %>
+      <% if @page.page < @page.total_pages %>
+        <%= link_to "Next", admin_taxbandits_imports_path(status: @status, page: @page.page + 1) %>
+      <% end %>
+    <% end %>
+  </div>
+<% end %>

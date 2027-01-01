@@ -398,6 +398,11 @@ module Admin
             name: "Tax1099 Import",
             match_title: "Tax1099 → TaxBandits import",
             path: new_admin_tax1099_import_path
+          ),
+          make_item(
+            name: "TaxBandits Import",
+            match_title: ["TaxBandits Import", "Import a TaxBandits form"],
+            path: admin_taxbandits_imports_path
           )
         ]
       )
