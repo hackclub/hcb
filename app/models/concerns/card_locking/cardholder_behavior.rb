@@ -4,9 +4,8 @@ module CardLocking
   # All card-locking behavior for a cardholder (User): the lock decision, trust
   # assessment, and the outstanding/overdue queries.
   #
-  # All of these intentionally consider every cardholder the user owns
-  # (stripe_cardholders has no DB uniqueness on user_id), so the lock decision can
-  # never diverge from the notification/candidate set.
+  # The lock decision and the notification/candidate set both select charges by
+  # the cardholder's user_id, so they can never diverge.
   module CardholderBehavior
     extend ActiveSupport::Concern
 
