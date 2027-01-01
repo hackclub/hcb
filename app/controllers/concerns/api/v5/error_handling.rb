@@ -20,6 +20,11 @@ module Api
           render_api_error(Api::V5::Error.invalid_request)
         end
 
+        # A number too big for its column
+        rescue_from ActiveModel::RangeError do
+          render_api_error(Api::V5::Error.validation_failed([{ param: nil, code: "out_of_range", message: "A number in this request is too large." }]))
+        end
+
         rescue_from ActionController::ParameterMissing do |e|
           render_api_error(Api::V5::Error.invalid_request("A required parameter is missing.", param: e.param.to_s))
         end
@@ -60,7 +65,7 @@ module Api
       # Attributes the caller may be told about: the ones `param_names` lists,
       # and the ones they sent under the same name.
       def public_param_names
-        sent = params.keys - %w[controller action format id]
+        sent = (v5_params || {}).keys
 
         sent.index_by { |name| name.to_sym }.merge(param_names)
       end
@@ -85,7 +90,11 @@ module Api
       end
 
       def render_api_error(error, exception: error)
-        Rails.error.report(exception) if error.status >= 500
+        Rails.error.report(exception) if error.status >= 500 || Api::V5::ProviderErrors.report?(exception)
+
+        @error_code = error.code
+        error.headers.each { |name, value| response.headers[name] = value }
+        response.headers["WWW-Authenticate"] = "Bearer" if error.status == 401
 
         # Not `render`, which refuses to replace a body: a callback can fail after
         # the action has rendered

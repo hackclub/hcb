@@ -1,0 +1,38 @@
+object: upload
+prefix: upl
+schema:
+  type: object
+  description: A file to use in another request, by its ID. It can be used once and lasts an hour.
+  required: [id, object, status, filename, content_type, byte_size, expires_at, created_at]
+  properties:
+    id: { $ref: "components/common.yml#/id", example: upl_x8Hk2 }
+    object: { type: string, const: upload, description: Always `upload`., example: upload }
+    status: { type: string, enum: [waiting_for_file, ready, consumed, expired], description: "`ready` once the file has arrived. `consumed` once a request has used it.", example: ready }
+    filename: { type: string, description: The file's name., example: receipt.pdf }
+    content_type: { type: string, description: The file's type., example: application/pdf }
+    byte_size: { type: integer, description: The file's size in bytes., example: 48213 }
+    upload_url: { type: string, description: "Where to PUT the file's bytes, without a token. Only on the response that creates the upload.", example: 'https://storage.example.com/upload' }
+    upload_headers: { type: object, additionalProperties: { type: string }, description: The headers to send with the PUT., example: { Content-Type: application/pdf } }
+    expires_at: { $ref: "components/common.yml#/timestamp", description: When the upload stops being usable. }
+    created_at: { $ref: "components/common.yml#/timestamp", description: When the upload was made. }
+operations:
+  uploads.create:
+    summary: Upload a file
+    description: Send the file as multipart/form-data in a part named `file`, or describe it in JSON and PUT its bytes to the `upload_url` you get back.
+    keywords: [file, attachment, receipt, document]
+    request:
+      required: [filename, content_type, byte_size]
+      properties:
+        filename: { type: string, minLength: 1, maxLength: 255, description: The file's name., example: receipt.pdf }
+        content_type: { type: string, minLength: 1, maxLength: 255, description: The file's type., example: application/pdf }
+        byte_size: { type: integer, minimum: 1, maximum: 52428800, description: The file's size in bytes., example: 48213 }
+        sha256: { type: string, pattern: '^[0-9a-fA-F]{64}$', description: The SHA-256 of the file in hex. The upload is refused if it doesn't match., example: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08 }
+    response: { object: upload, status: 201 }
+    errors: [validation_failed]
+    example: { filename: receipt.pdf, content_type: application/pdf, byte_size: 48213 }
+  uploads.retrieve:
+    summary: Get an upload
+    description: Shows whether the file has arrived.
+    response: { object: upload }
+    errors: [not_found]
+    example: {}

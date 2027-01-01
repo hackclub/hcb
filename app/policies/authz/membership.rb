@@ -24,6 +24,25 @@ module Authz
       cache[key] = lookup(user, event, role)
     end
 
+    # The IDs of every organization where `role_at_least?` is true for the user,
+    # in one query, for scoping a list. `within` narrows it to a set of IDs, such
+    # as the organizations an API token is limited to.
+    def self.event_ids_with_role(user, role, within: nil)
+      role = check_role!(role)
+      return [] if user.nil?
+
+      cache = (Current.role_at_least_cache ||= {})
+      ids = cache[[:event_ids, user.id, role]] ||= begin
+        positions = OrganizerPosition.where(user:)
+        roots = (role == "reader" ? positions.reader_access : positions.manager_access).select(:event_id)
+        events = Event.where(id: Event.self_and_descendant_ids(roots))
+        events = events.or(Event.where(id: positions.member_access.select(:event_id))) if role == "member"
+        events.reorder(nil).pluck(:id)
+      end
+
+      within ? ids.select { |id| within.include?(id) } : ids
+    end
+
     def self.lookup(user, event, role)
       case role
       when "reader" then event.ancestor_organizer_positions.reader_access.exists?(user:)

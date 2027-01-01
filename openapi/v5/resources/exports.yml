@@ -1,0 +1,46 @@
+object: export
+prefix: exp
+schema:
+  type: object
+  description: A file made from a list. It's made in the background, so get it again until it's `completed`.
+  required: [id, object, status, type, format, organization_id, filters, file, created_at, completed_at, failed_at]
+  properties:
+    id: { $ref: "components/common.yml#/id", example: exp_x8Hk2 }
+    object: { type: string, const: export, description: Always `export`., example: export }
+    status: { type: string, enum: [processing, completed, failed], x-terminal: [completed, failed], description: Whether the file is ready., example: completed }
+    type: { type: string, description: What was exported., example: transactions }
+    format: { type: string, enum: [csv, json, ledger, pdf], description: The kind of file., example: csv }
+    organization_id: { type: [string, 'null'], description: The organization it's about. Null when it covers several., example: org_h1izp }
+    filters: { type: object, additionalProperties: true, description: The filters it was made with., example: { search: travel } }
+    file: { oneOf: [{ $ref: "#/components/schemas/file" }, { type: 'null' }], description: The file. Null until it's ready., example: null }
+    created_at: { $ref: "components/common.yml#/timestamp", description: When it was asked for. }
+    completed_at: { $ref: "components/common.yml#/nullable_timestamp", description: When the file was ready. }
+    failed_at: { $ref: "components/common.yml#/nullable_timestamp", description: When making it failed. }
+operations:
+  exports.list:
+    summary: List exports
+    description: The exports you asked for, newest first.
+    parameters:
+      - { name: status, in: query, required: false, description: Only exports with this status., schema: { type: string, enum: [processing, completed, failed] } }
+    response: { list_of: export }
+    example: {}
+  exports.retrieve:
+    summary: Get an export
+    description: Shows an export, with its file once it's ready.
+    response: { object: export }
+    errors: [not_found]
+    example: {}
+  exports.create:
+    summary: Export a list to a file
+    description: Starts making a file with everything a list would return to you, with the same filters.
+    keywords: [download, csv, spreadsheet, report]
+    request:
+      required: [type, format]
+      properties:
+        type: { type: string, enum: [transactions, statements, donations, donors, invoices, reimbursements], description: What to export., example: transactions }
+        format: { type: string, enum: [csv, json, ledger, pdf], description: The kind of file. Not every type comes in every format., example: csv }
+        organization_id: { type: string, description: Only export this organization., example: org_h1izp }
+        filters: { type: object, additionalProperties: true, description: Any filters of the matching list., example: { search: travel } }
+    response: { object: export, status: 201 }
+    errors: [not_found]
+    example: { type: transactions, format: csv, organization_id: org_h1izp }

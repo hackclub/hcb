@@ -13,6 +13,8 @@ class ApplicationPolicy < Authz::Base
   #   sensitive :email, with: :view_email?  whoever that rule allows
   #   secret :token                         never shown back once issued
   #
+  # `scope:` on a sensitive field also asks for that scope of a v5 API token.
+  #
   # A secret still leaves once, where it's issued (the OAuth token response,
   # an emailed link), and models read it for their own methods.
   #
@@ -21,15 +23,23 @@ class ApplicationPolicy < Authz::Base
   # sensitive_fields.rb for a view that shows a sensitive one its rule
   # didn't allow.
   class_attribute :field_rules, instance_writer: false, default: {}.freeze
+  class_attribute :field_scopes, instance_writer: false, default: {}.freeze
+
+  # The <resource> of the `admin:<resource>:<level>` token scopes that cover this
+  # policy's records in the v5 API.
+  class_attribute :admin_resource_name, instance_writer: false
 
   class << self
     def public_field(*fields) = declare_fields(fields, :public)
     def secret(*fields) = declare_fields(fields, :secret)
 
-    def sensitive(*fields, with:)
+    def admin_resource(name) = self.admin_resource_name = name.to_s
+
+    def sensitive(*fields, with:, scope: nil)
       raise ArgumentError, "with: must name a rule, like :view_email?" unless with.is_a?(Symbol) && with.end_with?("?")
 
       declare_fields(fields, with)
+      self.field_scopes = field_scopes.except(*fields).merge(scope ? fields.index_with { scope } : {}).freeze
     end
 
     # The model whose fields this policy declares. Override when the
@@ -61,6 +71,24 @@ class ApplicationPolicy < Authz::Base
   # they're pretending not to be admin. No one without a session (v4, Authz.for).
   def superadmin? = user.present? && user.superadmin? && user_session.present? && !user_session.impersonated?
 
+  # Whether the v5 API may say that the record exists, and show its public
+  # fields. Usually that's who can open its page. Override it where the API shows
+  # a public version of a record whose page is private.
+  def api_show? = show?
+
+  # A v5 token limited to some organizations is no one anywhere else, even for
+  # rules about the person: a cardholder, an invitee, whoever filed a report.
+  prepend(Module.new do
+    def user
+      return super unless api&.organization_limited?
+      return super if @asking_token_organizations
+
+      # The record may have changed organization since the last rule
+      events = asking_token_organizations { token_organizations }
+      events.empty? || events.any? { |event| api.organization_allowed?(event) } ? super : nil
+    end
+  end)
+
   # `allowed_to?` inside a rule looks up top-level policies, even from an
   # Api::V3 policy.
   def authorization_namespace = nil
@@ -72,7 +100,9 @@ class ApplicationPolicy < Authz::Base
     case rule
     when :public then true
     when :secret then false
-    else apply(rule)
+    else
+      scope = field_scopes[field]
+      apply(rule) && (scope.nil? || api.nil? || api.scope?(scope))
     end
   end
 
@@ -85,7 +115,7 @@ class ApplicationPolicy < Authz::Base
     return false if user.nil?
 
     has_role = access == :write ? user.admin?(override_pretend: api.present?) : user.auditor?(override_pretend: api.present?)
-    has_role && (api.nil? || api.admin_scope?(access))
+    has_role && (api.nil? || api.admin_scope?(access, admin_resource_name))
   end
 
   # Admins hold every role, but nobody holds one on a record with no org,
@@ -98,9 +128,30 @@ class ApplicationPolicy < Authz::Base
   def member?(event = membership_event) = role?(event, :member)
   def manager?(event = membership_event) = role?(event, :manager)
 
-  def role?(event, role) = event.present? && (staff?(:write) || Authz::Membership.role_at_least?(user, event, role))
+  def role?(event, role)
+    return false if event.blank?
+    return false if api && !api.organization_allowed?(event)
+
+    staff?(:write) || Authz::Membership.role_at_least?(user, event, role)
+  end
 
   def membership_event = record.event
+
+  # The organizations the record belongs to, for a token limited to some of them.
+  # Override it for a record with none, like a user, or with two, like a transfer.
+  def token_organizations
+    return [] if record.nil? || record.is_a?(Class) || record.is_a?(ActiveRecord::Relation)
+    return [record] if record.is_a?(Event)
+
+    [membership_event].compact
+  end
+
+  def asking_token_organizations
+    @asking_token_organizations = true
+    yield
+  ensure
+    @asking_token_organizations = false
+  end
 
   # The user for model methods that check staff themselves (Event#visible_subevents
   # asks auditor?). In v4 that's an ApiAdminContext, whose staff checks need the

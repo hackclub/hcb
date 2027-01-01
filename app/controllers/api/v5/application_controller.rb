@@ -4,23 +4,37 @@ module Api
   module V5
     # Every v5 request passes the callbacks below in this order, so a caller who
     # fails one check never sees the result of a later one. Resource controllers
-    # never add, skip or reorder callbacks.
+    # never add, skip or reorder callbacks. They declare each action with
+    # `operation` and fill in `prepare_<action>` and `validate_<action>`.
     class ApplicationController < ActionController::API
       include ActionController::HttpAuthentication::Token::ControllerMethods
       include ActionPolicy::Controller
+      include ActiveStorage::SetCurrent
+      # So that activities know who did it
+      include PublicActivity::StoreController
       include Api::V5::ErrorHandling
+      include Api::V5::Operations
+      include Api::V5::Authentication
+      include Api::V5::RateLimiting
+      include Api::V5::ScopeEnforcement
+      include Api::V5::RequestValidation
+      include Api::V5::Loading
+      include Api::V5::Uploads
+      include Api::V5::Idempotency
+      include Api::V5::PaymentLimit
+      include Api::V5::Confirmation
+      include Api::V5::Pagination
+      include Api::V5::RequestLogging
 
       # Marks a request built in-process by the MCP dispatcher. It's compared by
       # identity, so nothing that arrives from outside can match it.
       MCP_ORIGIN = Object.new.freeze
 
-      # `policy_user` and `authz_api_access` aren't defined yet, on purpose: a
-      # policy check raises until they are. A nil `api` would mean "on the web",
-      # where policies don't look at token scopes.
       authorize :user, through: :policy_user
       authorize :api, through: :authz_api_access
 
-      helper_method :allowed_to?, :authorized_scope, :current_operation, :api_access
+      helper Api::V5::ApplicationHelper
+      helper_method :allowed_to?, :authorized_scope, :current_operation, :api_access, :policy_user, :policy_for, :expand_names, :feature_enabled?
 
       before_action :assign_request_context
       before_action :authenticate!
@@ -36,7 +50,6 @@ module Api
       around_action :record_idempotent_result
       after_action :verify_authorized
       after_action :verify_list_scoped
-      after_action :set_response_headers
 
       private
 
@@ -45,22 +58,29 @@ module Api
         request.env.delete_if { |key, _| key.start_with?("hcb.mcp.") } unless from_dispatcher
 
         Current.api_transport = request.env["hcb.mcp.dispatch"] ? :mcp : :http
+        # Rails draws one beside every PATCH, and the API has none
+        raise Api::V5::Error.not_found if request.put?
+
+        tag_request
       end
 
-      # Checks that aren't built yet. Delete a stub when including the concern
-      # that implements it, or the stub wins.
-      def authenticate! = nil
-      def rate_limit! = nil
-      def enforce_scope! = nil
-      def parse_and_validate_request! = nil
-      def prepare_operation! = nil
-      def idempotency_replay! = nil
-      def validate_operation! = nil
-      def enforce_payment_limit! = nil
-      def require_confirmation! = nil
-      def record_idempotent_result = yield
-      def verify_list_scoped = nil
-      def set_response_headers = nil
+      # Policies for this API are the app's own, never ones inside Api::V5
+      def authorization_namespace = nil
+
+      # Every response gets these, errors included.
+      def set_response_headers
+        response.headers["Vary"] = "Authorization"
+        response.headers["Cache-Control"] =
+          if @current_operation&.secret? then "no-store"
+          elsif request.authorization.present? then "private, no-store"
+          else "public, no-cache"
+          end
+      end
+
+      def process_action(...)
+        super
+        set_response_headers
+      end
 
     end
   end

@@ -1,0 +1,31 @@
+object: token
+schema:
+  type: object
+  description: What the token making the request can do. Never the token itself.
+  required: [object, authorization_id, kind, name, user_id, scopes, all_organizations, organization_ids, payment_limit_cents, expires_at, revoked_at, created_at]
+  properties:
+    object: { type: string, const: token, description: Always `token`., example: token }
+    authorization_id: { type: string, description: What the user approved. It stays the same when the token is refreshed., example: aut_x8Hk2 }
+    kind: { type: string, enum: [oauth, personal_access_token], description: Whether an app or the user themselves got the token., example: oauth }
+    name: { type: [string, 'null'], description: The app's name, or the name the user gave the token., example: HCB Mobile }
+    user_id: { type: string, description: Who the token acts as., example: usr_Ldt5x }
+    scopes: { type: array, items: { type: string }, description: What the token may be used for., example: ["transactions:read"] }
+    all_organizations: { type: boolean, description: Whether it works in all of the user's organizations., example: false }
+    organization_ids: { type: array, items: { type: string }, description: The organizations it's limited to. Their sub-organizations count too. Empty when it isn't limited., example: [org_h1izp] }
+    payment_limit_cents: { type: [integer, 'null'], description: The most one payment can be. Null when there's no limit., example: 50000 }
+    expires_at: { $ref: "components/common.yml#/nullable_timestamp", description: When the user's approval ends. Null when it doesn't. }
+    revoked_at: { $ref: "components/common.yml#/nullable_timestamp", description: When it was revoked. }
+    created_at: { $ref: "components/common.yml#/timestamp", description: When the user approved it. }
+operations:
+  token.retrieve:
+    summary: Get the current token
+    description: Shows the scopes, organizations and limits of the token making the request.
+    keywords: [scopes, limit, whoami]
+    response: { object: token }
+    example: {}
+  token.revoke:
+    summary: Revoke the current token
+    description: Ends the user's approval and every token that came from it.
+    keywords: [sign out, log out, disconnect]
+    response: { object: token }
+    example: {}

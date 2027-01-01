@@ -73,6 +73,33 @@ RSpec.describe Api::V5::ApplicationController, type: :controller do
     end
   end
 
+  describe "the response headers" do
+    def cache_headers = response.headers.values_at("Vary", "Cache-Control")
+
+    it "lets only anonymous responses be stored" do
+      get :index
+      expect(cache_headers).to eq(["Authorization", "public, no-cache"])
+
+      request.headers["Authorization"] = "Bearer token"
+      get :index
+      expect(cache_headers).to eq(["Authorization", "private, no-store"])
+    end
+
+    it "are on errors too" do
+      request.headers["Authorization"] = "Bearer token"
+      raising(Api::V5::Error.not_found)
+
+      expect(cache_headers).to eq(["Authorization", "private, no-store"])
+    end
+
+    it "keep what Vary already has" do
+      perform { controller.response.headers["Vary"] = "Accept" }
+      get :index
+
+      expect(response.headers["Vary"]).to eq("Accept, Authorization")
+    end
+  end
+
   describe "the transport" do
     it "is http, and drops MCP keys that don't come from the dispatcher" do
       request.env.merge!("hcb.mcp.dispatch" => true, "hcb.mcp.confirmation_id" => "cnf_1", "hcb.mcp.origin" => Object.new)
@@ -146,6 +173,14 @@ RSpec.describe Api::V5::ApplicationController, type: :controller do
 
       expect(raising(Stripe::CardError.new("Declined", nil))).to be_v5_error(422, "provider_declined")
       expect(Rails.error).not_to have_received(:report)
+    end
+
+    it "reports a request the provider calls invalid, since that can be our bug" do
+      allow(Rails.error).to receive(:report)
+      exception = Stripe::InvalidRequestError.new("Missing required param: amount", "amount")
+
+      expect(raising(exception)).to be_v5_error(422, "provider_declined")
+      expect(Rails.error).to have_received(:report).with(exception)
     end
 
     it "renders anything else as internal_error and reports it, but raises in the test environment" do

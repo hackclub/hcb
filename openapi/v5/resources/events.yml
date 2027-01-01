@@ -1,0 +1,28 @@
+object: event
+prefix: evt
+schema:
+  type: object
+  description: Says that an object changed. Get the object to see how.
+  required: [id, object, type, resource_type, resource_id, organization_id, created_at]
+  properties:
+    id: { $ref: "components/common.yml#/id", example: evt_9dKq2 }
+    object: { type: string, const: event, description: Always `event`., example: event }
+    type: { type: string, description: "The type of object and `created`, `updated` or `deleted`.", example: ach_transfer.updated }
+    resource_type: { type: string, description: The type of object that changed., example: ach_transfer }
+    resource_id: { type: string, description: The ID of the object that changed., example: ach_x9f3k }
+    organization_id: { type: [string, 'null'], description: The organization it belongs to. Null when it only belongs to a person., example: org_h1izp }
+    created_at: { $ref: "components/common.yml#/timestamp", description: When it changed. }
+operations:
+  events.list:
+    summary: List events
+    description: |
+      Everything that changed in the last 30 days that the token can read, oldest first. Keep `next_cursor` and pass it as `after` next time to get only what's new. Start with `after=now` to skip what already happened.
+    keywords: [changes, feed, sync, poll, webhook]
+    parameters:
+      - { name: organization_id, in: query, required: false, description: Only events of this organization., schema: { type: string } }
+      - { name: type, in: query, required: false, description: Only these types of event., style: form, explode: false, schema: { type: array, items: { type: string } } }
+      - { name: resource_type, in: query, required: false, description: Only events about these types of object., style: form, explode: false, schema: { type: array, items: { type: string } } }
+      - { name: resource_id, in: query, required: false, description: Only events about this object., schema: { type: string } }
+    response: { list_of: event }
+    errors: [not_found]
+    example: { after: now }

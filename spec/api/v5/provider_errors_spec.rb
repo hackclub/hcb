@@ -21,6 +21,12 @@ RSpec.describe Api::V5::ProviderErrors do
     end
   end
 
+  it "reports only the errors that can be a bug on our side" do
+    expect(described_class.report?(Stripe::InvalidRequestError.new("Missing param", nil))).to be(true)
+    expect(described_class.report?(Stripe::CardError.new("Declined", nil))).to be(false)
+    expect(described_class.report?(StandardError.new)).to be(false)
+  end
+
   it "maps nothing else" do
     expect(described_class.call(Stripe::PermissionError.new)).to be_nil
     expect(described_class.call(StandardError.new)).to be_nil
@@ -28,11 +34,11 @@ RSpec.describe Api::V5::ProviderErrors do
 
   describe ".register" do
     around do |example|
-      kinds = described_class.instance_variable_get(:@kinds)
-      described_class.instance_variable_set(:@kinds, kinds.dup)
+      registrations = described_class.instance_variable_get(:@registrations)
+      described_class.instance_variable_set(:@registrations, registrations.dup)
       example.run
     ensure
-      described_class.instance_variable_set(:@kinds, kinds)
+      described_class.instance_variable_set(:@registrations, registrations)
     end
 
     it "adds another provider's errors, and the closest class wins" do

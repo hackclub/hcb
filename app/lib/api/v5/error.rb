@@ -31,13 +31,37 @@ module Api
         @extra = extra
       end
 
+      # Sent with the response, like Retry-After.
+      def headers = @headers ||= {}
+
       def as_json(*)
         { error: { code:, message:, param:, errors: errors&.map(&:compact).presence, **extra }.compact }.as_json
       end
 
       class << self
-        def invalid_request(message = "The request is malformed.", param: nil, errors: nil)
-          new(400, "invalid_request", message, param:, errors:)
+        def invalid_request(message = "The request is malformed.", param: nil, errors: nil, status: 400)
+          new(status, "invalid_request", message, param:, errors:)
+        end
+
+        # From a list of { param:, code:, message: }.
+        def invalid_request_entries(entries)
+          first = entries.first
+
+          invalid_request(first[:message], param: first[:param], errors: (entries if entries.pluck(:param).uniq.many?))
+        end
+
+        def invalid_auth
+          new(401, "invalid_auth", "Send a valid token in the Authorization header.")
+        end
+
+        def insufficient_scope(required_scope)
+          new(403, "insufficient_scope", "This token needs the #{required_scope} scope.", required_scope:)
+        end
+
+        def rate_limited(retry_after:, anonymous: false)
+          message = "Too many requests. Try again in #{retry_after} seconds."
+          message += " Requests with a token have a higher limit." if anonymous
+          new(429, "rate_limited", message).tap { |error| error.headers["Retry-After"] = retry_after.to_s }
         end
 
         def not_authorized

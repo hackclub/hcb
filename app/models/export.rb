@@ -20,6 +20,17 @@
 #  fk_rails_...  (requested_by_id => users.id)
 #
 class Export < ApplicationRecord
+  include PublicIdentifiable
+  include ApiEventEmitting
+
+  set_public_id_prefix :exp
+
+  has_one_attached :file
+
+  enum :status, { processing: "processing", completed: "completed", failed: "failed" }
+
+  emits_api_events as: "export", user: :requested_by, audience: :user, watch: %i[status], only: %i[updated], if: -> { api_authorization_id.present? }
+
   belongs_to :requested_by, class_name: "User", optional: true
   validates_presence_of :requested_by, if: -> { async? }
 

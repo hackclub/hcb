@@ -67,6 +67,10 @@ class ApiToken < ApplicationRecord
   # from before we recorded it, and from the device flow, have none.
   belongs_to :access_grant, class_name: "Doorkeeper::AccessGrant", optional: true
 
+  # What the user approved, for tokens of the v5 API. The v4 API refuses a token
+  # that has one, and v5 refuses a token that doesn't.
+  belongs_to :api_authorization, optional: true
+
   def self.generate(options = {})
     token_size = options.delete(:size) || SIZE
     PREFIX + SecureRandom.urlsafe_base64(token_size)

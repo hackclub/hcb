@@ -1,0 +1,6 @@
+operations:
+  openapi.retrieve:
+    summary: Get this description
+    description: The OpenAPI document that describes every operation.
+    response: { schema: { type: object, additionalProperties: true } }
+    example: {}

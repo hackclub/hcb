@@ -8,7 +8,7 @@ module Api
                          :parse_and_validate_request!, :set_paper_trail_whodunnit, :prepare_operation!,
                          :idempotency_replay!, :validate_operation!, :enforce_payment_limit!, :require_confirmation!
       skip_around_action :record_idempotent_result
-      skip_after_action :verify_authorized, :verify_list_scoped, :set_response_headers
+      skip_after_action :verify_authorized, :verify_list_scoped
 
       def show
         raise Api::V5::Error.not_found
