@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
+ActiveRecord::Schema[8.1].define(version: 2027_01_01_032100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -2746,13 +2746,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
     t.text "stripe_shipping_address_line2"
     t.text "stripe_shipping_address_postal_code"
     t.text "stripe_shipping_address_state"
+    t.string "stripe_shipping_carrier"
+    t.datetime "stripe_shipping_eta"
     t.text "stripe_shipping_name"
+    t.string "stripe_shipping_status"
+    t.string "stripe_shipping_tracking_number"
     t.text "stripe_status"
     t.bigint "subledger_id"
     t.datetime "updated_at", null: false
+    t.index ["event_id", "created_at", "id"], name: "index_stripe_cards_on_event_id_and_created_at_and_id"
     t.index ["event_id"], name: "index_stripe_cards_on_event_id"
     t.index ["last_frozen_by_id"], name: "index_stripe_cards_on_last_frozen_by_id"
     t.index ["replacement_for_id"], name: "index_stripe_cards_on_replacement_for_id"
+    t.index ["stripe_cardholder_id", "created_at", "id"], name: "idx_on_stripe_cardholder_id_created_at_id_332cf52cf0"
     t.index ["stripe_cardholder_id"], name: "index_stripe_cards_on_stripe_cardholder_id"
     t.index ["stripe_id"], name: "index_stripe_cards_on_stripe_id", unique: true
     t.index ["subledger_id"], name: "index_stripe_cards_on_subledger_id", unique: true

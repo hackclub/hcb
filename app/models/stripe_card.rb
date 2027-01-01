@@ -25,7 +25,11 @@
 #  stripe_shipping_address_line2         :text
 #  stripe_shipping_address_postal_code   :text
 #  stripe_shipping_address_state         :text
+#  stripe_shipping_carrier               :string
+#  stripe_shipping_eta                   :datetime
 #  stripe_shipping_name                  :text
+#  stripe_shipping_status                :string
+#  stripe_shipping_tracking_number       :string
 #  stripe_status                         :text
 #  created_at                            :datetime         not null
 #  updated_at                            :datetime         not null
@@ -39,13 +43,15 @@
 #
 # Indexes
 #
-#  index_stripe_cards_on_event_id              (event_id)
-#  index_stripe_cards_on_last_frozen_by_id     (last_frozen_by_id)
-#  index_stripe_cards_on_replacement_for_id    (replacement_for_id)
-#  index_stripe_cards_on_stripe_cardholder_id  (stripe_cardholder_id)
-#  index_stripe_cards_on_stripe_id             (stripe_id) UNIQUE
-#  index_stripe_cards_on_subledger_id          (subledger_id) UNIQUE
-#  index_stripe_cards_on_updated_at            (updated_at)
+#  idx_on_stripe_cardholder_id_created_at_id_332cf52cf0  (stripe_cardholder_id,created_at,id)
+#  index_stripe_cards_on_event_id                        (event_id)
+#  index_stripe_cards_on_event_id_and_created_at_and_id  (event_id,created_at,id)
+#  index_stripe_cards_on_last_frozen_by_id               (last_frozen_by_id)
+#  index_stripe_cards_on_replacement_for_id              (replacement_for_id)
+#  index_stripe_cards_on_stripe_cardholder_id            (stripe_cardholder_id)
+#  index_stripe_cards_on_stripe_id                       (stripe_id) UNIQUE
+#  index_stripe_cards_on_subledger_id                    (subledger_id) UNIQUE
+#  index_stripe_cards_on_updated_at                      (updated_at)
 #
 # Foreign Keys
 #
