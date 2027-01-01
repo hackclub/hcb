@@ -31,6 +31,11 @@ class Ledger
       belongs_to :tag, class_name: "::Tag"
       has_one :event, through: :tag
 
+      # Tags are on the ledger row but not in ledger_items, so the item's own
+      # broadcast doesn't cover them. Tag deletion and Ledger::Item#prune_tags_outside_event!
+      # use delete_all, which skips this.
+      after_commit { ledger_item.broadcast_to_ledgers }
+
     end
 
   end

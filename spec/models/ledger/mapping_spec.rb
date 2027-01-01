@@ -445,4 +445,44 @@ RSpec.describe Ledger::Mapping, type: :model do
       expect(Ledger::Mapping.mapped_by_system).to contain_exactly(system)
     end
   end
+
+  describe "broadcasting to ledgers" do
+    let(:user) { create(:user) }
+    let(:ledger_item) { create(:ledger_item) }
+    let(:ledger) { create(:event).ledger }
+
+    def items_stream(ledger) = "#{ledger.to_gid_param}:items"
+
+    def refresh_of(item) = a_string_including('action="refresh_ledger_items"', %(item="#{item.hashid}"))
+
+    it "tells the ledger an item joins" do
+      expect { Ledger::Mapping.map_primary!(ledger:, ledger_item:, mapped_by: user) }
+        .to have_broadcasted_to(items_stream(ledger)).with(refresh_of(ledger_item)).at_least(:once)
+    end
+
+    it "tells the ledger an item leaves" do
+      mapping = Ledger::Mapping.map_primary!(ledger:, ledger_item:, mapped_by: user)
+
+      expect { mapping.destroy! }.to have_broadcasted_to(items_stream(ledger)).with(refresh_of(ledger_item))
+    end
+
+    # map_primary! moves the item by changing the mapping's ledger_id, and the
+    # item's own broadcast only reaches the ledger it's on now
+    it "tells both ledgers when an item moves between them" do
+      Ledger::Mapping.map_primary!(ledger:, ledger_item:, mapped_by: user)
+      other_ledger = create(:event).ledger
+
+      expect { Ledger::Mapping.map_primary!(ledger: other_ledger, ledger_item:, mapped_by: user) }
+        .to have_broadcasted_to(items_stream(ledger)).with(refresh_of(ledger_item))
+        .and have_broadcasted_to(items_stream(other_ledger)).with(refresh_of(ledger_item)).at_least(:once)
+    end
+
+    it "tells the ledger when an item is pinned" do
+      mapping = Ledger::Mapping.map_primary!(ledger:, ledger_item:, mapped_by: user)
+      # Only an item with transactions can be pinned (Ledger::Item#pinnable?)
+      ledger_item.update_columns(ct_count: 1)
+
+      expect { mapping.update!(pinned_at: Time.current) }.to have_broadcasted_to(items_stream(ledger)).with(refresh_of(ledger_item)).at_least(:once)
+    end
+  end
 end
