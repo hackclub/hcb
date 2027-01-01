@@ -460,7 +460,7 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
     "EventPolicy#search_recipient_emails?"        => [->(event) { organizer_signed_in?(event) }, ->(event, user) { EventPolicy.new(event, user:).apply(:search_recipient_emails?) }],
     "AchTransferPolicy#permitted_attributes"      => [
       # AchTransfersController#ach_transfer_params before it asked the policy.
-      ->(_event) { [:routing_number, :account_number, :recipient_email, :bank_name, :recipient_name, :amount_money, :payment_for, :send_email_notification, { file: [] }, :payment_recipient_id, :invoiced_at] + (admin_signed_in? ? [:scheduled_on] : []) },
+      ->(_event) { [:routing_number, :account_number, :recipient_email, :bank_name, :recipient_name, :amount_money, :payment_for, :send_email_notification, { file: [] }, :payment_recipient_id, :invoiced_at, :transaction_category_slug] + (admin_signed_in? ? [:scheduled_on] : []) },
       ->(_event, user) { AchTransferPolicy.new(AchTransfer, user:).permitted_attributes },
     ],
     "WiseTransferPolicy#permitted_attributes"     => [
@@ -469,7 +469,7 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
       lambda do |_event|
         [:memo, :amount, :payment_for, :recipient_name, :recipient_email, :account_number, :institution_number, :branch_number,
          :recipient_country, :currency, :address_line1, :address_line2, :address_city, :address_postal_code, :address_state,
-         :wise_id, :wise_recipient_id, { file: [] }] + WiseTransfer.recipient_information_accessors + (current_user&.admin? ? [:usd_amount] : [])
+         :wise_id, :wise_recipient_id, :transaction_category_slug, { file: [] }] + WiseTransfer.recipient_information_accessors + (current_user&.admin? ? [:usd_amount] : [])
       end,
       ->(_event, user) { WiseTransferPolicy.new(WiseTransfer, user:).permitted_attributes },
     ],

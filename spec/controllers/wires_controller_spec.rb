@@ -23,6 +23,7 @@ RSpec.describe WiresController do
         address_city: "Ottawa",
         address_postal_code: "K1A 0A6",
         address_state: "Ontario",
+        transaction_category_slug: "food-fun",
       }
     end
 
@@ -63,6 +64,8 @@ RSpec.describe WiresController do
       expect(wire.address_city).to eq("Ottawa")
       expect(wire.address_postal_code).to eq("K1A 0A6")
       expect(wire.address_state).to eq("Ontario")
+      expect(wire.transaction_category_slug).to eq("food-fun")
+      expect(wire.canonical_pending_transaction.category.slug).to eq("food-fun")
     end
 
     it "requires sudo mode" do

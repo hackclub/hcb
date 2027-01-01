@@ -61,7 +61,7 @@ class LegalEntity
       end
 
       # See LegalEntity::PayoutMethod for the shared `create_transfer` contract.
-      def create_transfer(event, amount:, payment_for:, recipient_name:, recipient_email:, user:, company_entry_description: nil, send_email_notification: false, **)
+      def create_transfer(event, amount:, payment_for:, recipient_name:, recipient_email:, user:, company_entry_description: nil, send_email_notification: false, transaction_category_slug: nil, **)
         bank_name = ColumnService.get("/institutions/#{routing_number}")["full_name"] rescue "Bank Account"
 
         event.ach_transfers.build(
@@ -77,6 +77,7 @@ class LegalEntity
           recipient_email:,
           company_entry_description:,
           send_email_notification:,
+          transaction_category_slug:,
         )
       end
 

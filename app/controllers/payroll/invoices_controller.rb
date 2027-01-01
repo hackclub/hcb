@@ -30,6 +30,11 @@ module Payroll
         return render_form_error
       end
 
+      if @on_behalf && transaction_category_slug.nil?
+        flash.now[:error] = "Choose a category for this payment."
+        return render_form_error
+      end
+
       ActiveRecord::Base.transaction do
         # Serializes submissions so an expired position's single final invoice
         # can't be exceeded by concurrent requests.
@@ -42,7 +47,7 @@ module Payroll
           receiptable: @invoice
         ).run!
 
-        if @on_behalf && !@invoice.approve(reviewed_by: current_user)
+        if @on_behalf && !@invoice.approve(reviewed_by: current_user, transaction_category_slug:)
           @invoice.errors.add(:base, insufficient_balance_message(@position.event))
           raise ActiveRecord::RecordInvalid.new(@invoice)
         end
@@ -75,7 +80,12 @@ module Payroll
     def approve
       authorize! @invoice
 
-      if @invoice.approve(reviewed_by: current_user)
+      if transaction_category_slug.nil?
+        flash[:error] = "Choose a category for this payment."
+        return redirect_to payroll_invoice_path(@invoice)
+      end
+
+      if @invoice.approve(reviewed_by: current_user, transaction_category_slug:)
         flash[:success] = "Invoice approved! #{helpers.possessive(@invoice.payroll_position.payee.display_name)} payment will be sent after HCB review."
       elsif !@invoice.submitted?
         flash[:error] = already_reviewed_message
@@ -146,7 +156,14 @@ module Payroll
     end
 
     def invoice_params
-      params.require(:payroll_invoice).permit(:name, :amount, :description, :start_date, :end_date, file: [])
+      params.require(:payroll_invoice).permit(:name, :amount, :description, :start_date, :end_date, :transaction_category_slug, file: [])
+    end
+
+    # The category the approver picked for the payment, or nil if they didn't
+    # pick one an organizer can choose.
+    def transaction_category_slug
+      slug = params.dig(:payroll_invoice, :transaction_category_slug)
+      slug if TransactionCategory::Definition.payment_selectable.key?(slug)
     end
 
   end

@@ -127,6 +127,7 @@ RSpec.describe IncreaseChecksController do
         address_state: "VT",
         address_zip: "05482",
         send_email_notification: "false",
+        transaction_category_slug: "food-fun",
       }
     end
 
@@ -159,6 +160,8 @@ RSpec.describe IncreaseChecksController do
       expect(check.address_state).to eq("VT")
       expect(check.address_zip).to eq("05482")
       expect(check.send_email_notification).to eq(false)
+      expect(check.transaction_category_slug).to eq("food-fun")
+      expect(check.canonical_pending_transaction.category.slug).to eq("food-fun")
     end
 
     it "saves the company with the recipient and fills it in when the recipient is picked again" do

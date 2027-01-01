@@ -148,6 +148,7 @@ class WiresController < ApplicationController
        :address_state,
        :payment_recipient_id,
        :send_email_notification,
+       :transaction_category_slug,
        { file: [] }] + Wire.recipient_information_accessors
     )
     @wire_params ||= scope_payment_recipient!(permitted)

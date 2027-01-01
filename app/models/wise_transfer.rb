@@ -24,6 +24,7 @@
 #  recipient_phone_number           :text
 #  return_reason                    :text
 #  sent_at                          :datetime
+#  transaction_category_slug        :string
 #  usd_amount_cents                 :integer
 #  created_at                       :datetime         not null
 #  updated_at                       :datetime         not null
@@ -103,12 +104,16 @@ class WiseTransfer < ApplicationRecord
   after_create do
     generate_quote!
 
-    create_canonical_pending_transaction!(
+    cpt = create_canonical_pending_transaction!(
       event:,
       amount_cents: -quoted_usd_amount_cents,
       memo: "Wise to #{recipient_name} (#{Money.from_cents(amount_cents, currency).format} #{currency})",
       date: created_at
     )
+
+    if transaction_category_slug
+      TransactionCategoryService.new(model: cpt).set!(slug: transaction_category_slug, assignment_strategy: "manual")
+    end
   end
 
   after_update do
@@ -122,6 +127,8 @@ class WiseTransfer < ApplicationRecord
   validate :recipient_birthday_is_valid_date, on: :create, if: -> { recipient_birthday.present? }
   validates_email_format_of :recipient_email, if: :recipient_email_changed?
   normalizes :recipient_email, with: ->(recipient_email) { recipient_email.strip.downcase }
+  normalizes :transaction_category_slug, with: ->(slug) { slug.presence }
+  validates :transaction_category_slug, inclusion: { in: TransactionCategory::Definition.payment_selectable.keys }, allow_nil: true
 
   # Flowchart: https://www.figma.com/board/Hf3wy2qhR8rH9OAYUCrkoQ/Wise-transfer-flowchart?node-id=0-1&t=nBQqJBuASTxeCObj-1
   aasm timestamps: true, whiny_persistence: true do

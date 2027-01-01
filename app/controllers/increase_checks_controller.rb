@@ -96,6 +96,7 @@ class IncreaseChecksController < ApplicationController
       :send_email_notification,
       :address_zip,
       :payment_recipient_id,
+      :transaction_category_slug,
       file: []
     )
     @check_params ||= scope_payment_recipient!(permitted)

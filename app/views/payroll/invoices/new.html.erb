@@ -74,6 +74,12 @@
         <%= form.text_area :description, rows: 2, placeholder: (@on_behalf ? "Anything HCB should know" : "Anything the organizer or HCB should know") %>
       </div>
 
+      <% if @on_behalf %>
+        <div class="menu__divider my-0"></div>
+
+        <%= render "events/transfers/transaction_category", form:, required: true, hint: "The payment's transaction gets this category", selected: params.dig(:payroll_invoice, :transaction_category_slug) %>
+      <% end %>
+
       <div class="menu__divider my-0"></div>
 
       <%= render "events/transfers/attach_receipt", form:, event: @position.event, required: true,
