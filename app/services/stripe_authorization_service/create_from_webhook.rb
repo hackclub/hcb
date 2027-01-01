@@ -37,6 +37,9 @@ module StripeAuthorizationService
           if user.sms_charge_notifications_enabled?
             CanonicalPendingTransaction::SendTwilioReceiptMessageJob.perform_later(cpt_id: cpt.id, user_id: user.id)
           end
+          if Flipper.enabled?(:receipt_push_notifications, user)
+            CanonicalPendingTransaction::SendReceiptPushNotificationJob.perform_later(cpt)
+          end
 
           if cpt.local_hcb_code&.stripe_cash_withdrawal?
             AdminMailer.with(hcb_code: cpt.local_hcb_code).cash_withdrawal_notification.deliver_later
