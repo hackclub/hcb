@@ -1,0 +1,8 @@
+<% title "Your new token" %>
+<% page_sm %>
+
+<h1><%= @authorization.name %></h1>
+<p>Copy the token now. You won't be able to see it again.</p>
+<p><code class="break-all"><%= @token %></code></p>
+<p class="muted">Anyone who has it can use HCB as you. It expires <%= format_date @authorization.expires_at %>.</p>
+<%= link_to "Done", api_authorizations_path, class: "btn" %>

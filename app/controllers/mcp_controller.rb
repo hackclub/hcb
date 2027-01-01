@@ -19,10 +19,10 @@ class McpController < ActionController::API
   before_action :set_paper_trail_whodunnit
 
   def handle
-    server = McpService::Server.build(user: current_user, token: current_token)
+    return render_unavailable if current_token.api_authorization && !Flipper.enabled?(:mcp_v5_enabled)
 
     transport = MCP::Server::Transports::StreamableHTTPTransport.new(
-      server,
+      build_server,
       # A fresh transport per request can't hold sessions or open SSE streams.
       stateless: true,
       enable_json_response: true,
@@ -42,10 +42,21 @@ class McpController < ActionController::API
   # Whether `token` may act through the MCP server. McpReceiptsController
   # checks the same for the token an upload URL was made for.
   def self.usable_token?(token)
-    token.present? && token.accessible? && token.mcp? && !token.user.locked?
+    token.present? && token.accessible? && token.mcp? && !token.user.locked? &&
+      (token.api_authorization.nil? || token.api_authorization.active?)
   end
 
   private
+
+  # A token someone approved for the v5 API gets the v5 tools. Any other gets
+  # the ones from before it.
+  def build_server
+    return McpService::Server.build(user: current_user, token: current_token) if current_token.api_authorization.nil?
+
+    Api::V5::Mcp::Server.build(
+      Api::V5::Mcp::Dispatcher::Context.new(user: current_user, token: current_token, remote_ip: request.remote_ip, base_url: request.base_url)
+    )
+  end
 
   # A person or agent opening /mcp as a web page gets the setup guide. Browsers
   # list text/html first in Accept; MCP clients never ask for it, so they still
@@ -72,6 +83,10 @@ class McpController < ActionController::API
     @current_token = token
     @current_user = token.user
     token.touch_last_used_at
+  end
+
+  def render_unavailable
+    render json: { error: "temporarily_unavailable", error_description: "HCB's MCP server is turned off right now. Try again later." }, status: :service_unavailable
   end
 
   def info_for_paper_trail

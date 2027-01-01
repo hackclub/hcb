@@ -1,0 +1,14 @@
+<% page_xs %>
+
+<h2 class="border-none center regular mt5 mb2">Connect <strong><%= @device_grant.application.name %></strong> to your HCB account?</h2>
+
+<%= form_with url: oauth_device_authorizations_authorize_path, class: "px-3", data: { turbo: false } do %>
+  <%= hidden_field_tag :user_code, @device_grant.user_code, id: nil %>
+  <%= hidden_field_tag :approve, "true", id: nil %>
+
+  <p>Only connect if the device in front of you shows the code <strong><%= @device_grant.user_code %></strong>.</p>
+  <p class="bold mb1">It will be able to:</p>
+  <%= render "api_authorizations/scopes", scopes: @device_grant.scopes.to_s.split %>
+  <%= render "api_authorizations/choices", authorization: @authorization, limit: !@device_grant.application.first_party? %>
+  <%= submit_tag "Connect", class: "w-full btn bg-success" %>
+<% end %>

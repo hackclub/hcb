@@ -24,7 +24,7 @@ RSpec.describe Authz::Checker do
   let_it_be(:user) { create(:user) }
 
   it "passes the user and API access to the policy" do
-    api = instance_double(Authz::ApiAccess)
+    api = instance_double(Authz::ApiAccess, organization_limited?: false)
 
     expect(Authz.for(user, api:).allowed_to?(:with_api?, :thing, with: allowing)).to be(true)
     expect(Authz.for(user).allowed_to?(:with_api?, :thing, with: allowing)).to be(false)

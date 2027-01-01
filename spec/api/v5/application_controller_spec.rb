@@ -19,12 +19,23 @@ RSpec.describe Api::V5::ApplicationController, type: :controller do
     def param_names = { full_name: "name", index_users_on_email: "email" }
   end
 
+  # What `operation` declares for the action of a real controller
+  before do
+    operation = Api::V5::Operation.new(described_class, :index, "token.retrieve", scope: :none, anonymous: true, organization: :none)
+    operation.apply_route!(method: "GET", path_template: "/api/v5/token")
+    allow(Api::V5::OperationRegistry).to receive(:for).and_return(operation)
+    allow(controller).to receive(:authenticate!)
+  end
+
   def perform(&)
     allow(controller).to receive(:perform, &)
   end
 
   def raising(exception, **params)
-    perform { raise exception }
+    perform do
+      controller.instance_variable_set(:@v5_params, params)
+      raise exception
+    end
     post :create, params:, as: :json
     response
   end
@@ -50,7 +61,6 @@ RSpec.describe Api::V5::ApplicationController, type: :controller do
           [:around, :record_idempotent_result],
           [:after, :verify_authorized],
           [:after, :verify_list_scoped],
-          [:after, :set_response_headers],
         ]
       )
     end
@@ -102,25 +112,25 @@ RSpec.describe Api::V5::ApplicationController, type: :controller do
 
   describe "the transport" do
     it "is http, and drops MCP keys that don't come from the dispatcher" do
-      request.env.merge!("hcb.mcp.dispatch" => true, "hcb.mcp.confirmation_id" => "cnf_1", "hcb.mcp.origin" => Object.new)
+      request.env.merge!("hcb.api.transport" => :mcp, "hcb.api.confirmation_id" => "cnf_1", "hcb.api.origin" => Object.new)
       transport = nil
       perform { transport = Current.api_transport }
 
       get :index
 
       expect(transport).to eq(:http)
-      expect(request.env.keys.grep(/\Ahcb\.mcp\./)).to be_empty
+      expect(request.env.keys.grep(/\Ahcb\.api\./)).to be_empty
     end
 
     it "is mcp for a request the dispatcher built" do
-      request.env.merge!("hcb.mcp.dispatch" => true, "hcb.mcp.tool" => "a_tool", "hcb.mcp.origin" => described_class::MCP_ORIGIN)
+      request.env.merge!("hcb.api.transport" => :mcp, "hcb.api.tool" => "a_tool", "hcb.api.origin" => Api::V5::InternalRequest::ORIGIN)
       transport = nil
       perform { transport = Current.api_transport }
 
       get :index
 
       expect(transport).to eq(:mcp)
-      expect(request.env["hcb.mcp.tool"]).to eq("a_tool")
+      expect(request.env["hcb.api.tool"]).to eq("a_tool")
     end
   end
 

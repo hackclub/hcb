@@ -1,0 +1,17 @@
+<%# locals: (scopes:) %>
+<%# What a set of scopes allows, in words %>
+<% registry = Api::V5::Openapi::Loader.registry %>
+<ul class="list-reset">
+  <% registry["scopes"].each_key do |name| %>
+    <% if scopes.include?("#{name}:write") %>
+      <li>See and change <%= name.humanize(capitalize: false) %></li>
+    <% elsif scopes.include?("#{name}:read") %>
+      <li>See <%= name.humanize(capitalize: false) %></li>
+    <% end %>
+  <% end %>
+  <% registry["platform_scopes"].each do |name, sentence| %>
+    <% if scopes.include?(name) %>
+      <li><%= sentence %></li>
+    <% end %>
+  <% end %>
+</ul>

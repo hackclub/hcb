@@ -6,6 +6,7 @@
 # token without one is a v4 token.
 class ApiAuthorization < ApplicationRecord
   include PublicActivity::Model
+  include Hashid::Rails
   include PublicIdentifiable
 
   set_public_id_prefix :aut
@@ -105,7 +106,7 @@ class ApiAuthorization < ApplicationRecord
   def oauth_rules
     return if application.nil?
 
-    allowed = mcp_application? ? Api::V5::Mcp::SCOPES : application.scopes.to_a
+    allowed = mcp_application? ? Api::V5::Mcp.scopes : application.scopes.to_a
     extra = scope_list - allowed
     errors.add(:scopes, "include #{extra.to_sentence}, which this application can't ask for") if extra.any?
     errors.add(:scopes, "include one only trusted applications can have") if scope_list.intersect?(RESTRICTED_SCOPES) && !application.trusted?

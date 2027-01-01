@@ -1,0 +1,58 @@
+<% unless v5_consent?(@pre_auth.client.application) %>
+  <%= render template: "doorkeeper/authorizations/new" %>
+<% else %>
+  <% page_xs %>
+  <% no_app_shell if params[:no_app_shell] %>
+  <% @hide_footer = true %>
+  <% application = @pre_auth.client.application %>
+  <% ai = application.uid == McpService::OauthApplication::UID %>
+
+  <h2 class="border-none center regular mt5 mb2">
+    Connect <strong><%= ai ? "an AI app" : application.name %></strong> to your HCB account?
+  </h2>
+
+  <%= form_with url: oauth_authorization_path, class: "px-3", data: { turbo: false } do %>
+    <% { client_id: @pre_auth.client.uid, redirect_uri: @pre_auth.redirect_uri, state: @pre_auth.state, response_type: @pre_auth.response_type,
+         response_mode: @pre_auth.response_mode, scope: @pre_auth.scope, code_challenge: @pre_auth.code_challenge,
+         code_challenge_method: @pre_auth.code_challenge_method, resource: params[:resource] }.compact.each do |name, value| %>
+      <%= hidden_field_tag name, value, id: nil %>
+    <% end %>
+
+    <% if ai %>
+      <% redirect_uri = URI.parse(@pre_auth.redirect_uri) %>
+      <p>
+        You'll be sent back to
+        <strong><%= McpService::OauthApplication.loopback?(redirect_uri) ? "an app on this computer" : (redirect_uri.host || "the app that opens #{redirect_uri.scheme}:// links") %></strong>.
+        Only connect if you started this there and trust it.
+      </p>
+      <fieldset class="border-none p0 mb3">
+        <legend class="bold mb1">What can it do?</legend>
+        <% Api::V5::Mcp.presets.each do |preset| %>
+          <label class="block mb1">
+            <%= radio_button_tag :access, preset.name, (params[:access].presence || Api::V5::Mcp.default_preset.name) == preset.name %>
+            <strong><%= preset.title %></strong>. <%= preset.description %>
+          </label>
+        <% end %>
+      </fieldset>
+    <% else %>
+      <p class="bold mb1">It will be able to:</p>
+      <%= render "api_authorizations/scopes", scopes: @pre_auth.scopes.to_a %>
+    <% end %>
+
+    <%= render "api_authorizations/choices", authorization: @authorization, limit: !application.first_party? %>
+    <%= submit_tag "Connect", class: "w-full btn bg-success" %>
+  <% end %>
+
+  <div class="px-3 mt2">
+    <%= button_to "Cancel", oauth_authorization_path, method: :delete, class: "w-full btn bg-muted", params: {
+          client_id: @pre_auth.client.uid, redirect_uri: @pre_auth.redirect_uri, state: @pre_auth.state, response_type: @pre_auth.response_type,
+          response_mode: @pre_auth.response_mode, scope: @pre_auth.scope, code_challenge: @pre_auth.code_challenge,
+          code_challenge_method: @pre_auth.code_challenge_method
+        }, form: { data: { turbo: false } } %>
+  </div>
+
+  <div class="center mt2">
+    <div class="flex items-center justify-center muted">Signed in as <%= user_mention current_user, class: "ml1" %></div>
+    <%= link_to "Switch accounts", auth_users_path(return_to: request.fullpath), class: "center" %>
+  </div>
+<% end %>

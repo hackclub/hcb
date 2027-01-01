@@ -5,9 +5,7 @@ class OrganizerPositionInvite
     before_action :set_request, except: :create
 
     def create
-      link = OrganizerPositionInvite::Link.find_by_url_token!(params[:link_id])
-      raise ActiveRecord::RecordNotFound unless link.active?
-
+      link = OrganizerPositionInvite::Link.find_by_hashid!(params[:link_id])
       authorize! @request = OrganizerPositionInvite::Request.build(requester: current_user, link:)
 
       @request.save!
@@ -28,21 +26,18 @@ class OrganizerPositionInvite
 
       @invite = service.model
 
-      # All or nothing: a failure part way through mustn't leave an invite behind
-      # for a request that's still pending.
-      approved = ActiveRecord::Base.transaction do
-        raise ActiveRecord::Rollback unless service.run
-
-        @request.approve!
+      if service.run
         # Auto-accept when the requester is already verified (existing
         # behavior). Unverified requesters get the OPI delivered via the
         # OPI's `after_create_commit` so they can verify + accept on their
         # own — that's the verification gate enforced at OPI#accept.
-        @invite.accept if @invite.user.verified?
-        true
+        ActiveRecord::Base.transaction do
+          @request.approve!
+          @invite.accept if @invite.user.verified?
+        end
+      else
+        flash[:error] = service.model.errors.full_messages.to_sentence
       end
-
-      flash[:error] = @invite.errors.full_messages.to_sentence unless approved
       redirect_back_or_to event_team_path(link.event)
     end
 

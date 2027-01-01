@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2027_01_01_050015) do
+ActiveRecord::Schema[8.1].define(version: 2027_01_01_060012) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -23,6 +23,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_050015) do
     t.string "account_number_bidx"
     t.text "account_number_ciphertext"
     t.integer "amount"
+    t.bigint "api_authorization_id"
     t.datetime "approved_at", precision: nil
     t.string "bank_name"
     t.datetime "canceled_at"
@@ -36,6 +37,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_050015) do
     t.datetime "deposited_at"
     t.bigint "event_id", null: false
     t.datetime "failed_at"
+    t.string "idempotency_key"
     t.datetime "in_transit_at"
     t.text "increase_id"
     t.date "invoiced_at"
@@ -60,6 +62,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_050015) do
     t.boolean "send_email_notification", default: false
     t.datetime "updated_at", precision: nil, null: false
     t.index ["account_number_bidx"], name: "index_ach_transfers_on_account_number_bidx"
+    t.index ["api_authorization_id", "idempotency_key"], name: "index_ach_transfers_on_api_idempotency", unique: true, where: "(idempotency_key IS NOT NULL)"
     t.index ["canceled_by_id"], name: "index_ach_transfers_on_canceled_by_id"
     t.index ["column_id"], name: "index_ach_transfers_on_column_id", unique: true
     t.index ["creator_id"], name: "index_ach_transfers_on_creator_id"
@@ -233,8 +236,98 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_050015) do
     t.index ["event_id"], name: "index_announcements_on_event_id"
   end
 
+  create_table "api_authorization_organizations", force: :cascade do |t|
+    t.bigint "api_authorization_id", null: false
+    t.datetime "created_at", null: false
+    t.bigint "event_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["api_authorization_id", "event_id"], name: "index_api_authorization_organizations_uniquely", unique: true
+    t.index ["event_id"], name: "index_api_authorization_organizations_on_event_id"
+  end
+
+  create_table "api_authorizations", force: :cascade do |t|
+    t.boolean "all_organizations", default: true, null: false
+    t.bigint "application_id"
+    t.datetime "created_at", null: false
+    t.inet "created_from_ip"
+    t.datetime "expires_at"
+    t.string "kind", null: false
+    t.datetime "last_used_at"
+    t.string "name"
+    t.bigint "payment_limit_cents"
+    t.datetime "revoked_at"
+    t.text "scopes", default: "", null: false
+    t.string "token_last_four"
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["application_id"], name: "index_api_authorizations_on_application_id"
+    t.index ["expires_at"], name: "index_api_authorizations_on_expires_at"
+    t.index ["user_id", "revoked_at"], name: "index_api_authorizations_on_user_id_and_revoked_at"
+    t.check_constraint "(application_id IS NULL) = (kind::text = 'personal_access_token'::text)", name: "api_authorizations_application_matches_kind"
+    t.check_constraint "payment_limit_cents > 0", name: "api_authorizations_payment_limit_positive"
+  end
+
+  create_table "api_confirmations", force: :cascade do |t|
+    t.bigint "api_authorization_id", null: false
+    t.datetime "approved_at"
+    t.bigint "approved_session_id"
+    t.datetime "consumed_at"
+    t.datetime "created_at", null: false
+    t.datetime "denied_at"
+    t.bigint "event_id"
+    t.datetime "expires_at", null: false
+    t.string "operation_id", null: false
+    t.text "request_ciphertext", null: false
+    t.string "request_digest", null: false
+    t.string "status", null: false
+    t.string "summary", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["api_authorization_id", "request_digest"], name: "index_api_confirmations_on_pending_request", unique: true, where: "((status)::text = 'pending'::text)"
+    t.index ["api_authorization_id"], name: "index_api_confirmations_on_api_authorization_id"
+    t.index ["expires_at"], name: "index_api_confirmations_on_expires_at"
+    t.index ["user_id", "status"], name: "index_api_confirmations_on_user_id_and_status"
+  end
+
+  create_table "api_events", force: :cascade do |t|
+    t.string "audience", default: "readers", null: false
+    t.datetime "created_at", null: false
+    t.bigint "event_id"
+    t.string "event_type", null: false
+    t.string "resource_public_id", null: false
+    t.string "resource_type", null: false
+    t.string "rule"
+    t.bigint "subject_id", null: false
+    t.string "subject_type", null: false
+    t.bigint "user_id"
+    t.bigint "xact_id", default: -> { "txid_current()" }, null: false
+    t.index ["created_at"], name: "index_api_events_on_created_at"
+    t.index ["event_id", "xact_id", "id"], name: "index_api_events_on_event_id_and_xact_id_and_id"
+    t.index ["user_id", "xact_id", "id"], name: "index_api_events_on_user_id_and_xact_id_and_id"
+    t.index ["xact_id", "id"], name: "index_api_events_on_xact_id_and_id"
+  end
+
+  create_table "api_idempotency_keys", force: :cascade do |t|
+    t.bigint "api_authorization_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "expires_at", null: false
+    t.string "key", limit: 255, null: false
+    t.datetime "locked_at", null: false
+    t.string "operation_id", null: false
+    t.string "request_fingerprint", null: false
+    t.bigint "resource_id"
+    t.string "resource_type"
+    t.text "response_body_ciphertext"
+    t.integer "response_status"
+    t.string "state", null: false
+    t.datetime "updated_at", null: false
+    t.index ["api_authorization_id", "key"], name: "index_api_idempotency_keys_on_api_authorization_id_and_key", unique: true
+    t.index ["expires_at"], name: "index_api_idempotency_keys_on_expires_at"
+  end
+
   create_table "api_tokens", force: :cascade do |t|
     t.bigint "access_grant_id"
+    t.bigint "api_authorization_id"
     t.bigint "application_id"
     t.datetime "created_at", null: false
     t.integer "expires_in"
@@ -249,12 +342,31 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_050015) do
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
     t.index ["access_grant_id"], name: "index_api_tokens_on_access_grant_id"
+    t.index ["api_authorization_id"], name: "index_api_tokens_on_api_authorization_id"
     t.index ["application_id"], name: "index_api_tokens_on_application_id"
     t.index ["ip_address"], name: "index_api_tokens_on_ip_address"
     t.index ["last_used_at"], name: "index_api_tokens_on_last_used_at"
     t.index ["refresh_token_bidx"], name: "index_api_tokens_on_refresh_token_bidx", unique: true
     t.index ["token_bidx"], name: "index_api_tokens_on_token_bidx", unique: true
     t.index ["user_id"], name: "index_api_tokens_on_user_id"
+  end
+
+  create_table "api_uploads", force: :cascade do |t|
+    t.bigint "api_authorization_id", null: false
+    t.bigint "byte_size", null: false
+    t.datetime "consumed_at"
+    t.string "content_type", null: false
+    t.datetime "created_at", null: false
+    t.datetime "expires_at", null: false
+    t.string "filename", null: false
+    t.string "sha256"
+    t.string "status", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["api_authorization_id"], name: "index_api_uploads_on_api_authorization_id"
+    t.index ["expires_at"], name: "index_api_uploads_on_expires_at"
+    t.index ["user_id"], name: "index_api_uploads_on_user_id"
+    t.check_constraint "byte_size > 0 AND byte_size <= 52428800", name: "api_uploads_byte_size_in_range"
   end
 
   create_table "audits1984_audits", force: :cascade do |t|
@@ -533,6 +645,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_050015) do
 
   create_table "card_grants", force: :cascade do |t|
     t.integer "amount_cents"
+    t.bigint "api_authorization_id"
     t.string "banned_categories"
     t.string "banned_merchants"
     t.string "category_lock"
@@ -541,6 +654,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_050015) do
     t.string "email", null: false
     t.bigint "event_id", null: false
     t.date "expiration_at", null: false
+    t.string "idempotency_key"
     t.text "instructions"
     t.string "invite_message"
     t.string "keyword_lock"
@@ -554,6 +668,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_050015) do
     t.bigint "subledger_id"
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
+    t.index ["api_authorization_id", "idempotency_key"], name: "index_card_grants_on_api_idempotency", unique: true, where: "(idempotency_key IS NOT NULL)"
     t.index ["disbursement_id"], name: "index_card_grants_on_disbursement_id", unique: true
     t.index ["event_id"], name: "index_card_grants_on_event_id"
     t.index ["sent_by_id"], name: "index_card_grants_on_sent_by_id"
@@ -565,6 +680,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_050015) do
 
   create_table "check_deposits", force: :cascade do |t|
     t.integer "amount_cents"
+    t.bigint "api_authorization_id"
     t.string "back_file_id"
     t.string "column_id"
     t.datetime "completed_at"
@@ -573,6 +689,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_050015) do
     t.bigint "event_id", null: false
     t.datetime "failed_at"
     t.string "front_file_id"
+    t.string "idempotency_key"
     t.string "increase_id"
     t.string "increase_status"
     t.datetime "rejected_at"
@@ -580,6 +697,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_050015) do
     t.datetime "returned_at"
     t.datetime "sent_at"
     t.datetime "updated_at", null: false
+    t.index ["api_authorization_id", "idempotency_key"], name: "index_check_deposits_on_api_idempotency", unique: true, where: "(idempotency_key IS NOT NULL)"
     t.index ["column_id"], name: "index_check_deposits_on_column_id", unique: true
     t.index ["created_by_id"], name: "index_check_deposits_on_created_by_id"
     t.index ["event_id", "created_at", "id"], name: "index_check_deposits_on_event_id_and_created_at_and_id"
@@ -741,6 +859,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_050015) do
   create_table "disbursements", force: :cascade do |t|
     t.string "aasm_state", null: false
     t.integer "amount"
+    t.bigint "api_authorization_id"
     t.datetime "canceled_at"
     t.bigint "canceled_by_id"
     t.datetime "created_at", precision: nil, null: false
@@ -751,6 +870,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_050015) do
     t.datetime "errored_at", precision: nil
     t.bigint "event_id"
     t.bigint "fulfilled_by_id"
+    t.string "idempotency_key"
     t.datetime "in_transit_at", precision: nil
     t.string "name"
     t.datetime "pending_at", precision: nil
@@ -766,6 +886,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_050015) do
     t.bigint "source_transaction_category_id"
     t.string "transfer_type", null: false
     t.datetime "updated_at", precision: nil, null: false
+    t.index ["api_authorization_id", "idempotency_key"], name: "index_disbursements_on_api_idempotency", unique: true, where: "(idempotency_key IS NOT NULL)"
     t.index ["canceled_by_id"], name: "index_disbursements_on_canceled_by_id"
     t.index ["destination_ledger_id"], name: "index_disbursements_on_destination_ledger_id"
     t.index ["destination_subledger_id"], name: "index_disbursements_on_destination_subledger_id"
@@ -1260,11 +1381,19 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_050015) do
   end
 
   create_table "exports", force: :cascade do |t|
+    t.bigint "api_authorization_id"
+    t.string "api_type"
+    t.datetime "completed_at"
     t.datetime "created_at", null: false
+    t.bigint "event_id"
+    t.datetime "failed_at"
+    t.string "format"
     t.jsonb "parameters"
     t.bigint "requested_by_id"
+    t.string "status", default: "completed", null: false
     t.text "type"
     t.datetime "updated_at", null: false
+    t.index ["requested_by_id", "created_at", "id"], name: "index_exports_on_requested_by_id_and_created_at_and_id"
     t.index ["requested_by_id"], name: "index_exports_on_requested_by_id"
   end
 
@@ -1557,6 +1686,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_050015) do
     t.string "address_state"
     t.string "address_zip"
     t.integer "amount"
+    t.bigint "api_authorization_id"
     t.datetime "approved_at"
     t.datetime "canceled_at"
     t.bigint "canceled_by_id"
@@ -1569,6 +1699,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_050015) do
     t.datetime "created_at", null: false
     t.bigint "event_id", null: false
     t.datetime "failed_at"
+    t.string "idempotency_key"
     t.string "increase_id"
     t.jsonb "increase_object"
     t.string "increase_status"
@@ -1586,6 +1717,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_050015) do
     t.datetime "updated_at", null: false
     t.bigint "user_id"
     t.index "(((increase_object -> 'deposit'::text) ->> 'transaction_id'::text))", name: "index_increase_checks_on_transaction_id"
+    t.index ["api_authorization_id", "idempotency_key"], name: "index_increase_checks_on_api_idempotency", unique: true, where: "(idempotency_key IS NOT NULL)"
     t.index ["canceled_by_id"], name: "index_increase_checks_on_canceled_by_id"
     t.index ["column_id"], name: "index_increase_checks_on_column_id", unique: true
     t.index ["event_id", "created_at", "id"], name: "index_increase_checks_on_event_id_and_created_at_and_id"
@@ -1974,6 +2106,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_050015) do
   end
 
   create_table "oauth_access_grants", force: :cascade do |t|
+    t.bigint "api_authorization_id"
     t.bigint "application_id", null: false
     t.string "code_challenge"
     t.string "code_challenge_method"
@@ -1985,6 +2118,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_050015) do
     t.string "scopes", default: "", null: false
     t.string "token", null: false
     t.bigint "user_session_id"
+    t.index ["api_authorization_id"], name: "index_oauth_access_grants_on_api_authorization_id"
     t.index ["application_id"], name: "index_oauth_access_grants_on_application_id"
     t.index ["resource_owner_id"], name: "index_oauth_access_grants_on_resource_owner_id"
     t.index ["token"], name: "index_oauth_access_grants_on_token", unique: true
@@ -1992,8 +2126,10 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_050015) do
   end
 
   create_table "oauth_applications", force: :cascade do |t|
+    t.integer "api_version", default: 4, null: false
     t.boolean "confidential", default: true, null: false
     t.datetime "created_at", null: false
+    t.boolean "first_party", default: false, null: false
     t.string "name", null: false
     t.bigint "owner_id"
     t.string "owner_type"
@@ -2008,6 +2144,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_050015) do
   end
 
   create_table "oauth_device_grants", force: :cascade do |t|
+    t.bigint "api_authorization_id"
     t.bigint "application_id", null: false
     t.datetime "created_at", null: false
     t.string "device_code", null: false
@@ -2016,6 +2153,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_050015) do
     t.bigint "resource_owner_id"
     t.string "scopes", default: "", null: false
     t.string "user_code"
+    t.index ["api_authorization_id"], name: "index_oauth_device_grants_on_api_authorization_id"
     t.index ["application_id"], name: "index_oauth_device_grants_on_application_id"
     t.index ["device_code"], name: "index_oauth_device_grants_on_device_code", unique: true
     t.index ["resource_owner_id"], name: "index_oauth_device_grants_on_resource_owner_id"
@@ -2049,8 +2187,6 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_050015) do
     t.bigint "deactivator_id"
     t.bigint "event_id", null: false
     t.integer "expires_in", default: 2592000, null: false
-    t.boolean "legacy_url", default: true, null: false
-    t.string "public_token"
     t.datetime "updated_at", null: false
     t.index ["creator_id"], name: "index_organizer_position_invite_links_on_creator_id"
     t.index ["deactivator_id"], name: "index_organizer_position_invite_links_on_deactivator_id"
@@ -2188,11 +2324,13 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_050015) do
   create_table "payments", force: :cascade do |t|
     t.string "aasm_state", null: false
     t.integer "amount_cents", null: false
+    t.bigint "api_authorization_id"
     t.datetime "canceled_at"
     t.string "classification", default: "general_services", null: false
     t.datetime "created_at", null: false
     t.bigint "creator_id", null: false
     t.string "currency", null: false
+    t.string "idempotency_key"
     t.bigint "payee_id", null: false
     t.string "purpose", null: false
     t.datetime "rejected_at"
@@ -2201,6 +2339,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_050015) do
     t.datetime "successful_at"
     t.datetime "under_review_at"
     t.datetime "updated_at", null: false
+    t.index ["api_authorization_id", "idempotency_key"], name: "index_payments_on_api_idempotency", unique: true, where: "(idempotency_key IS NOT NULL)"
     t.index ["creator_id"], name: "index_payments_on_creator_id"
     t.index ["payee_id"], name: "index_payments_on_payee_id"
   end
@@ -2868,6 +3007,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_050015) do
     t.text "label"
     t.integer "sort_index"
     t.datetime "updated_at", null: false
+    t.index ["event_id", "created_at", "id"], name: "index_tags_on_event_id_and_created_at_and_id"
     t.index ["event_id"], name: "index_tags_on_event_id"
   end
 
@@ -3235,6 +3375,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_050015) do
     t.string "address_postal_code"
     t.string "address_state"
     t.integer "amount_cents", null: false
+    t.bigint "api_authorization_id"
     t.datetime "approved_at"
     t.string "bic_code_bidx", null: false
     t.string "bic_code_ciphertext", null: false
@@ -3246,6 +3387,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_050015) do
     t.datetime "deposited_at"
     t.bigint "event_id", null: false
     t.datetime "failed_at"
+    t.string "idempotency_key"
     t.bigint "ledger_id", null: false
     t.string "memo", null: false
     t.string "payment_for", null: false
@@ -3261,6 +3403,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_050015) do
     t.datetime "updated_at", null: false
     t.integer "usd_amount_cents_estimate"
     t.bigint "user_id", null: false
+    t.index ["api_authorization_id", "idempotency_key"], name: "index_wires_on_api_idempotency", unique: true, where: "(idempotency_key IS NOT NULL)"
     t.index ["canceled_by_id"], name: "index_wires_on_canceled_by_id"
     t.index ["column_id"], name: "index_wires_on_column_id", unique: true
     t.index ["event_id", "created_at", "id"], name: "index_wires_on_event_id_and_created_at_and_id"
@@ -3279,6 +3422,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_050015) do
     t.string "address_postal_code"
     t.string "address_state"
     t.integer "amount_cents", null: false
+    t.bigint "api_authorization_id"
     t.datetime "approved_at"
     t.string "bank_name"
     t.datetime "canceled_at"
@@ -3288,6 +3432,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_050015) do
     t.datetime "deposited_at"
     t.bigint "event_id", null: false
     t.datetime "failed_at"
+    t.string "idempotency_key"
     t.bigint "ledger_id", null: false
     t.string "payment_for", null: false
     t.integer "quoted_usd_amount_cents"
@@ -3305,6 +3450,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_050015) do
     t.text "wise_id"
     t.bigint "wise_quote_id"
     t.text "wise_recipient_id"
+    t.index ["api_authorization_id", "idempotency_key"], name: "index_wise_transfers_on_api_idempotency", unique: true, where: "(idempotency_key IS NOT NULL)"
     t.index ["canceled_by_id"], name: "index_wise_transfers_on_canceled_by_id"
     t.index ["event_id", "created_at", "id"], name: "index_wise_transfers_on_event_id_and_created_at_and_id"
     t.index ["event_id"], name: "index_wise_transfers_on_event_id"
@@ -3325,8 +3471,18 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_050015) do
   add_foreign_key "announcement_blocks", "announcements"
   add_foreign_key "announcements", "events"
   add_foreign_key "announcements", "users", column: "author_id"
+  add_foreign_key "api_authorization_organizations", "api_authorizations"
+  add_foreign_key "api_authorization_organizations", "events"
+  add_foreign_key "api_authorizations", "oauth_applications", column: "application_id"
+  add_foreign_key "api_authorizations", "users"
+  add_foreign_key "api_confirmations", "api_authorizations"
+  add_foreign_key "api_confirmations", "users"
+  add_foreign_key "api_idempotency_keys", "api_authorizations"
+  add_foreign_key "api_tokens", "api_authorizations"
   add_foreign_key "api_tokens", "oauth_access_grants", column: "access_grant_id", on_delete: :nullify
   add_foreign_key "api_tokens", "users"
+  add_foreign_key "api_uploads", "api_authorizations"
+  add_foreign_key "api_uploads", "users"
   add_foreign_key "bank_fees", "events"
   add_foreign_key "canonical_event_mappings", "canonical_transactions"
   add_foreign_key "canonical_event_mappings", "events"
@@ -3464,7 +3620,9 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_050015) do
   add_foreign_key "lost_receipt_statements", "receipts"
   add_foreign_key "lost_receipt_statements", "users", column: "submitter_id"
   add_foreign_key "mailbox_addresses", "users"
+  add_foreign_key "oauth_access_grants", "api_authorizations"
   add_foreign_key "oauth_access_grants", "user_sessions", on_delete: :nullify
+  add_foreign_key "oauth_device_grants", "api_authorizations"
   add_foreign_key "oauth_device_grants", "oauth_applications", column: "application_id"
   add_foreign_key "organizer_position_deletion_requests", "organizer_positions"
   add_foreign_key "organizer_position_deletion_requests", "users", column: "closed_by_id"

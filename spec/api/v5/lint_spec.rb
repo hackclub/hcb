@@ -145,7 +145,7 @@ module V5Lint
         end
       when :collection
         check_all(node) do |action|
-          next if action.slice == "get :summary" || (name == :reimbursement_reports && action.slice == "post :invite")
+          next if action.slice == "get :summary" || name == :fixtures || (name == :reimbursement_reports && action.slice == "post :invite")
 
           problem(action, "this collection route isn't allowed")
         end

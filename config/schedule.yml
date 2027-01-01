@@ -283,3 +283,7 @@ hide_onboarding_messages:
 ledger_assert_requirements_job:
   cron: "0 2 * * *" # run every 1 day
   class: "Ledger::AssertAllRequirementsJob"
+
+api_v5_cleanup_job:
+  cron: "15 9 * * *" # run every 1 day
+  class: "Api::V5::CleanupJob"

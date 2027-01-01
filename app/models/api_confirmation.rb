@@ -3,6 +3,7 @@
 # An AI app asking its user whether it may do something that matters. The user
 # answers on the website; the request only runs when the app sends it again.
 class ApiConfirmation < ApplicationRecord
+  include Hashid::Rails
   include PublicIdentifiable
 
   set_public_id_prefix :cnf

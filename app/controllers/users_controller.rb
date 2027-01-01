@@ -138,13 +138,18 @@ class UsersController < ApplicationController
     # An app whose tokens are all revoked already (say, a second click) has
     # nothing left to revoke, so nothing is logged. Expired tokens still count:
     # they can't be used, but revoking them is still the user cutting off the app.
+    authorizations = current_user.api_authorizations.active.where(application_id: params[:id])
     if params[:client].present?
       # One AI app among those sharing HCB's MCP application (see User::ConnectedApp)
       latest_token = User::ConnectedApp.revoke_client!(current_user, application_id: params[:id], client_key: params[:client]).max_by(&:created_at)
+      # Each AI app has approvals of its own, whose tokens are all revoked now
+      authorizations = authorizations.where.not(id: current_user.api_tokens.not_revoked.select(:api_authorization_id))
+                                     .where(id: current_user.api_tokens.where(application_id: params[:id]).select(:api_authorization_id))
     else
       latest_token = current_user.api_tokens.not_revoked.where(application_id: params[:id]).order(created_at: :desc).first
       Doorkeeper::Application.revoke_tokens_and_grants_for(params[:id], current_user)
     end
+    authorizations.each(&:revoke!)
     # Cutting off the app matters more than the log entry, so a failure to log
     # is reported rather than raised, and never undoes the revoke.
     Rails.error.handle { latest_token&.create_revoked_activity(owner: current_user) }

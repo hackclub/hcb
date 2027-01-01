@@ -50,12 +50,24 @@ module Api
         def each(&)
           after = nil
           loop do
-            page = Internal.call(@operation, authorization: @export.api_authorization, query: { **@export.parameters, limit: PAGE, after: }.compact)
+            page = fetch(after)
             page["data"].each(&)
             break unless page["has_more"]
 
             after = page["next_cursor"]
           end
+        end
+
+        private
+
+        def fetch(after)
+          status, _, body = InternalRequest.call(
+            OperationRegistry.fetch(@operation), query: { **@export.parameters, limit: PAGE, after: }.compact,
+            context: { authorization: @export.api_authorization, rate_limited: true }
+          )
+          raise "Listing #{@operation} for export #{@export.id} returned #{status}" unless status == 200
+
+          JSON.parse(body)
         end
 
       end

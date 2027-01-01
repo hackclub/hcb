@@ -1,0 +1,35 @@
+<% title "Approve a request" %>
+<% page_sm %>
+
+<h1><%= @confirmation.answerable? ? "Approve this?" : "Request from an AI app" %></h1>
+<p>
+  <strong><%= McpService::Client.for_redirect_uri(@confirmation.api_authorization.api_tokens.where.not(access_grant_id: nil).last&.access_grant&.redirect_uri)&.name || "An AI app" %></strong>
+  wants to do this as you<% if @confirmation.event %>, in <strong><%= @confirmation.event.name %></strong><% end %>:
+</p>
+<p class="h3"><%= @confirmation.summary %></p>
+
+<% if allowed_to?(:show?, @confirmation) %>
+  <table class="table">
+    <tbody>
+      <% @parameters.each do |name, value| %>
+        <tr>
+          <th scope="row"><%= name.to_s.humanize %></th>
+          <td class="break-words">
+            <%= value.is_a?(Hash) || value.is_a?(Array) ? value.to_json : value.to_s %>
+            <% if @context.key?(name) %><span class="muted block">Now: <%= @context[name].is_a?(Array) ? @context[name].join(", ") : @context[name].to_s %></span><% end %>
+          </td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% end %>
+
+<% if @confirmation.answerable? %>
+  <p class="muted">You have until <%= @confirmation.expires_at.strftime("%-l:%M %p %Z") %> to answer.</p>
+  <div class="flex gap-2">
+    <%= button_to "Approve", approve_api_confirmation_path(@confirmation.public_id), class: "btn bg-success" %>
+    <%= button_to "Don't allow", deny_api_confirmation_path(@confirmation.public_id), class: "btn bg-error" %>
+  </div>
+<% else %>
+  <p><%= { "approved" => "You approved this.", "executing" => "You approved this.", "consumed" => "You approved this, and it's done.", "denied" => "You didn't allow this." }[@confirmation.status] || "This ran out before you answered." %></p>
+<% end %>

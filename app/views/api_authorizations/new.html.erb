@@ -1,0 +1,46 @@
+<% title "New token" %>
+<% page_sm %>
+
+<h1>New token</h1>
+<p class="muted">A token lets a script or app use HCB's API as you. Give it only what it needs.</p>
+
+<%= form_with url: api_authorizations_path, data: { turbo: false } do %>
+  <div class="field mb3">
+    <%= label_tag :name, "Name", class: "bold" %>
+    <%= text_field_tag :name, params[:name], required: true, maxlength: 100, placeholder: "Budget spreadsheet" %>
+  </div>
+
+  <div class="field mb3">
+    <%= label_tag :expires_in_days, "Expires after", class: "bold" %>
+    <%= select_tag :expires_in_days, options_for_select([["30 days", 30], ["90 days", 90], ["1 year", 365]], params[:expires_in_days] || 30) %>
+  </div>
+
+  <fieldset class="border-none p0 mb3">
+    <legend class="bold mb1">What can it do?</legend>
+    <% registry = Api::V5::Openapi::Loader.registry %>
+    <table class="table table--small">
+      <thead>
+        <tr><th></th><th>See</th><th>Change</th></tr>
+      </thead>
+      <tbody>
+        <% registry["scopes"].each_key do |name| %>
+          <tr>
+            <td><%= name.humanize %></td>
+            <% %w[read write].each do |level| %>
+              <td><%= check_box_tag "scopes[]", "#{name}:#{level}", Array(params[:scopes]).include?("#{name}:#{level}"), id: "scope_#{name}_#{level}", "aria-label": "#{level == "read" ? "See" : "Change"} #{name.humanize(capitalize: false)}" %></td>
+            <% end %>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+    <% registry["platform_scopes"].each do |name, sentence| %>
+      <label class="block mb1">
+        <%= check_box_tag "scopes[]", name, Array(params[:scopes]).include?(name), id: "scope_#{name.tr(":", "_")}" %>
+        <%= sentence %>
+      </label>
+    <% end %>
+  </fieldset>
+
+  <%= render "api_authorizations/choices", authorization: @authorization %>
+  <%= submit_tag "Create token", class: "btn bg-success" %>
+<% end %>

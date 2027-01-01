@@ -765,9 +765,18 @@ Rails.application.routes.draw do
 
   use_doorkeeper scope: "api/v4/oauth" do
     skip_controllers :authorized_applications
-    controllers applications: "oauth_applications", tokens: "oauth_tokens"
+    controllers applications: "oauth_applications", tokens: "oauth_tokens", authorizations: "oauth_authorizations"
   end
-  use_doorkeeper_device_authorization_grant scope: "api/v4/oauth"
+  use_doorkeeper_device_authorization_grant scope: "api/v4/oauth" do
+    controller device_authorizations: "oauth_device_authorizations"
+  end
+  resources :api_authorizations, only: [:index, :new, :create], path: "my/api_access" do
+    post :revoke, on: :member
+  end
+  resources :api_confirmations, only: [:show], path: "confirmations" do
+    post :approve, on: :member
+    post :deny, on: :member
+  end
   post "api/v4/oauth/applications/:id/regenerate_secret", to: "oauth_applications#regenerate_secret", as: :regenerate_secret_oauth_application
 
   namespace :api do

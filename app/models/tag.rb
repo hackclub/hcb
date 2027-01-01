@@ -26,6 +26,9 @@ class Tag < ApplicationRecord
   include PublicIdentifiable
   set_public_id_prefix :tag
 
+  include ApiEventEmitting
+  emits_api_events as: "tag", organization: :event, watch: %i[label color emoji sort_index]
+
   belongs_to :event
   # Legacy rows; tags now live on ledger items (see ledger_item_tags).
   # hcb_codes_tags has no foreign key, so without this a deleted tag orphans
@@ -39,7 +42,7 @@ class Tag < ApplicationRecord
   has_many :ledger_item_tags, class_name: "Ledger::Item::Tag", dependent: :destroy
   has_many :ledger_items, through: :ledger_item_tags, class_name: "Ledger::Item"
 
-  validates :label, presence: true, uniqueness: { scope: :event_id, case_sensitive: false }
+  validates :label, presence: true, length: { maximum: 255 }, uniqueness: { scope: :event_id, case_sensitive: false }
   validate :only_one_valid_emoji
 
   COLORS = %w[muted red orange yellow green cyan blue purple].freeze
@@ -57,6 +60,18 @@ class Tag < ApplicationRecord
 
       "Are you sure you'd like to delete this tag? This can't be undone#{removal}."
     end
+  end
+
+  # Moves the tag to a place in its organization's list, and numbers the others
+  # around it. False when there's no such place.
+  def move_to(position)
+    tags = event.tags.to_a
+    return false unless position.between?(0, tags.size - 1)
+
+    tags.delete(self)
+    tags.insert(position, self)
+    transaction { tags.each_with_index { |tag, index| tag.update!(sort_index: index) } }
+    true
   end
 
   private

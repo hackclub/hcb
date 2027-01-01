@@ -1,0 +1,1907 @@
+{
+  "components": {
+    "schemas": {
+      "deleted": {
+        "description": "Says that the object is gone.",
+        "properties": {
+          "deleted": {
+            "const": true,
+            "description": "Always true.",
+            "example": true,
+            "type": "boolean"
+          },
+          "id": {
+            "description": "The ID the object had.",
+            "example": "tag_x8Hk2",
+            "type": "string"
+          },
+          "object": {
+            "description": "The type of object it was.",
+            "example": "tag",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "object",
+          "deleted"
+        ],
+        "type": "object"
+      },
+      "error": {
+        "properties": {
+          "error": {
+            "additionalProperties": true,
+            "description": "What went wrong.",
+            "properties": {
+              "code": {
+                "description": "A stable name for the problem. Check this one.",
+                "example": "validation_failed",
+                "type": "string"
+              },
+              "errors": {
+                "description": "Every problem, when several parameters are at fault.",
+                "items": {
+                  "properties": {
+                    "code": {
+                      "description": "What is wrong with it.",
+                      "enum": [
+                        "missing",
+                        "invalid",
+                        "unknown",
+                        "already_exists",
+                        "too_long",
+                        "too_short",
+                        "out_of_range"
+                      ],
+                      "example": "missing",
+                      "type": "string"
+                    },
+                    "message": {
+                      "description": "The problem in words.",
+                      "example": "Label can't be blank.",
+                      "type": "string"
+                    },
+                    "param": {
+                      "description": "The parameter at fault.",
+                      "example": "label",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "message": {
+                "description": "The problem in words.",
+                "example": "Label can't be blank.",
+                "type": "string"
+              },
+              "param": {
+                "description": "The parameter at fault.",
+                "example": "label",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "type": "object"
+      },
+      "event": {
+        "description": "Says that an object changed. Get the object to see how.",
+        "properties": {
+          "created_at": {
+            "description": "When it changed.",
+            "example": "2026-11-14T18:00:00.000Z",
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+            "type": "string"
+          },
+          "id": {
+            "description": "The object's ID. It never changes.",
+            "example": "evt_9dKq2",
+            "maxLength": 255,
+            "type": "string"
+          },
+          "object": {
+            "const": "event",
+            "description": "Always `event`.",
+            "example": "event",
+            "type": "string"
+          },
+          "organization_id": {
+            "description": "The organization it belongs to. Null when it only belongs to a person.",
+            "example": "org_h1izp",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "permissions": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "description": "What the caller can do to this object now. Only on a single object, and only with a token.",
+            "type": "object"
+          },
+          "resource_id": {
+            "description": "The ID of the object that changed.",
+            "example": "ach_x9f3k",
+            "type": "string"
+          },
+          "resource_type": {
+            "description": "The type of object that changed.",
+            "example": "ach_transfer",
+            "type": "string"
+          },
+          "type": {
+            "description": "The type of object and `created`, `updated` or `deleted`.",
+            "example": "ach_transfer.updated",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "object",
+          "type",
+          "resource_type",
+          "resource_id",
+          "organization_id",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "export": {
+        "description": "A file made from a list. It's made in the background, so get it again until it's `completed`.",
+        "properties": {
+          "completed_at": {
+            "description": "When the file was ready.",
+            "example": "2026-11-14T18:00:00.000Z",
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "description": "When it was asked for.",
+            "example": "2026-11-14T18:00:00.000Z",
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+            "type": "string"
+          },
+          "failed_at": {
+            "description": "When making it failed.",
+            "example": "2026-11-14T18:00:00.000Z",
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "file": {
+            "description": "The file. Null until it's ready.",
+            "example": null,
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/file"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "filters": {
+            "additionalProperties": true,
+            "description": "The filters it was made with.",
+            "example": {
+              "search": "travel"
+            },
+            "type": "object"
+          },
+          "format": {
+            "description": "The kind of file.",
+            "enum": [
+              "csv",
+              "json",
+              "ledger",
+              "pdf"
+            ],
+            "example": "csv",
+            "type": "string"
+          },
+          "id": {
+            "description": "The object's ID. It never changes.",
+            "example": "exp_x8Hk2",
+            "maxLength": 255,
+            "type": "string"
+          },
+          "object": {
+            "const": "export",
+            "description": "Always `export`.",
+            "example": "export",
+            "type": "string"
+          },
+          "organization_id": {
+            "description": "The organization it's about. Null when it covers several.",
+            "example": "org_h1izp",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "permissions": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "description": "What the caller can do to this object now. Only on a single object, and only with a token.",
+            "type": "object"
+          },
+          "status": {
+            "description": "Whether the file is ready.",
+            "enum": [
+              "processing",
+              "completed",
+              "failed"
+            ],
+            "example": "completed",
+            "type": "string",
+            "x-terminal": [
+              "completed",
+              "failed"
+            ]
+          },
+          "type": {
+            "description": "What was exported.",
+            "example": "transactions",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "object",
+          "status",
+          "type",
+          "format",
+          "organization_id",
+          "filters",
+          "file",
+          "created_at",
+          "completed_at",
+          "failed_at"
+        ],
+        "type": "object"
+      },
+      "file": {
+        "description": "A file, with a link to download it that works for 15 minutes.",
+        "properties": {
+          "byte_size": {
+            "description": "The file's size in bytes.",
+            "example": 48213,
+            "type": "integer"
+          },
+          "content_type": {
+            "description": "The file's type.",
+            "example": "application/pdf",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "filename": {
+            "description": "The file's name.",
+            "example": "receipt.pdf",
+            "type": "string"
+          },
+          "url": {
+            "description": "Downloads the file without a token.",
+            "example": "https://hcb.hackclub.com/file",
+            "type": "string"
+          },
+          "url_expires_at": {
+            "description": "When the link stops working.",
+            "example": "2026-11-14T18:15:00.000Z",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filename",
+          "content_type",
+          "byte_size",
+          "url",
+          "url_expires_at"
+        ],
+        "type": "object"
+      },
+      "tag": {
+        "description": "A label an organization uses to sort its transactions.",
+        "properties": {
+          "color": {
+            "description": "The color it's shown in.",
+            "enum": [
+              "muted",
+              "red",
+              "orange",
+              "yellow",
+              "green",
+              "cyan",
+              "blue",
+              "purple"
+            ],
+            "example": "blue",
+            "type": "string"
+          },
+          "created_at": {
+            "description": "When it was created.",
+            "example": "2026-11-14T18:00:00.000Z",
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+            "type": "string"
+          },
+          "emoji": {
+            "description": "One emoji shown beside the label.",
+            "example": "✈️",
+            "type": "string"
+          },
+          "id": {
+            "description": "The object's ID. It never changes.",
+            "example": "tag_x8Hk2",
+            "maxLength": 255,
+            "type": "string"
+          },
+          "label": {
+            "description": "The tag's name. No other tag of the organization has it, in any case.",
+            "example": "Travel",
+            "type": "string"
+          },
+          "object": {
+            "const": "tag",
+            "description": "Always `tag`.",
+            "example": "tag",
+            "type": "string"
+          },
+          "organization": {
+            "description": "The organization. Only with `expand=organization`.",
+            "example": null,
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/organization"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "organization_id": {
+            "description": "The ID of the organization it belongs to.",
+            "example": "org_h1izp",
+            "type": "string"
+          },
+          "permissions": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "description": "What the caller can do to this object now. Only on a single object, and only with a token.",
+            "type": "object"
+          },
+          "position": {
+            "description": "Its place in the organization's list, from 0. Null until the organization first reorders its tags.",
+            "example": 2,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "object",
+          "organization_id",
+          "label",
+          "color",
+          "emoji",
+          "position",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "token": {
+        "description": "What the token making the request can do. Never the token itself.",
+        "properties": {
+          "all_organizations": {
+            "description": "Whether it works in all of the user's organizations.",
+            "example": false,
+            "type": "boolean"
+          },
+          "authorization_id": {
+            "description": "What the user approved. It stays the same when the token is refreshed.",
+            "example": "aut_x8Hk2",
+            "type": "string"
+          },
+          "created_at": {
+            "description": "When the user approved it.",
+            "example": "2026-11-14T18:00:00.000Z",
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+            "type": "string"
+          },
+          "expires_at": {
+            "description": "When the user's approval ends. Null when it doesn't.",
+            "example": "2026-11-14T18:00:00.000Z",
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "Whether an app or the user themselves got the token.",
+            "enum": [
+              "oauth",
+              "personal_access_token"
+            ],
+            "example": "oauth",
+            "type": "string"
+          },
+          "name": {
+            "description": "The app's name",
+            "example": "HCB Mobile",
+            "or the name the user gave the token.": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "object": {
+            "const": "token",
+            "description": "Always `token`.",
+            "example": "token",
+            "type": "string"
+          },
+          "organization_ids": {
+            "description": "The organizations it's limited to. Their sub-organizations count too. Empty when it isn't limited.",
+            "example": [
+              "org_h1izp"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "payment_limit_cents": {
+            "description": "The most one payment can be. Null when there's no limit.",
+            "example": 50000,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "permissions": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "description": "What the caller can do to this object now. Only on a single object, and only with a token.",
+            "type": "object"
+          },
+          "revoked_at": {
+            "description": "When it was revoked.",
+            "example": "2026-11-14T18:00:00.000Z",
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scopes": {
+            "description": "What the token may be used for.",
+            "example": [
+              "transactions:read"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "user_id": {
+            "description": "Who the token acts as.",
+            "example": "usr_Ldt5x",
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "authorization_id",
+          "kind",
+          "name",
+          "user_id",
+          "scopes",
+          "all_organizations",
+          "organization_ids",
+          "payment_limit_cents",
+          "expires_at",
+          "revoked_at",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "upload": {
+        "description": "A file to use in another request, by its ID. It can be used once and lasts an hour.",
+        "properties": {
+          "byte_size": {
+            "description": "The file's size in bytes.",
+            "example": 48213,
+            "type": "integer"
+          },
+          "content_type": {
+            "description": "The file's type.",
+            "example": "application/pdf",
+            "type": "string"
+          },
+          "created_at": {
+            "description": "When the upload was made.",
+            "example": "2026-11-14T18:00:00.000Z",
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+            "type": "string"
+          },
+          "expires_at": {
+            "description": "When the upload stops being usable.",
+            "example": "2026-11-14T18:00:00.000Z",
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+            "type": "string"
+          },
+          "filename": {
+            "description": "The file's name.",
+            "example": "receipt.pdf",
+            "type": "string"
+          },
+          "id": {
+            "description": "The object's ID. It never changes.",
+            "example": "upl_x8Hk2",
+            "maxLength": 255,
+            "type": "string"
+          },
+          "object": {
+            "const": "upload",
+            "description": "Always `upload`.",
+            "example": "upload",
+            "type": "string"
+          },
+          "permissions": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "description": "What the caller can do to this object now. Only on a single object, and only with a token.",
+            "type": "object"
+          },
+          "status": {
+            "description": "`ready` once the file has arrived. `consumed` once a request has used it.",
+            "enum": [
+              "waiting_for_file",
+              "ready",
+              "consumed",
+              "expired"
+            ],
+            "example": "ready",
+            "type": "string"
+          },
+          "upload_headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The headers to send with the PUT.",
+            "example": {
+              "Content-Type": "application/pdf"
+            },
+            "type": "object"
+          },
+          "upload_url": {
+            "description": "Where to PUT the file's bytes, without a token. Only on the response that creates the upload.",
+            "example": "https://storage.example.com/upload",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "object",
+          "status",
+          "filename",
+          "content_type",
+          "byte_size",
+          "expires_at",
+          "created_at"
+        ],
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "token": {
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "description": "The API of HCB, Hack Club's fiscal sponsorship platform.",
+    "title": "HCB API",
+    "version": "5.0.0"
+  },
+  "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v5/events": {
+      "get": {
+        "description": "Everything that changed in the last 30 days that the token can read, oldest first. Keep `next_cursor` and pass it as `after` next time to get only what's new. Start with `after=now` to skip what already happened.\n",
+        "operationId": "events.list",
+        "parameters": [
+          {
+            "description": "Only events of this organization.",
+            "in": "query",
+            "name": "organization_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only these types of event.",
+            "explode": false,
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Only events about these types of object.",
+            "explode": false,
+            "in": "query",
+            "name": "resource_type",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Only events about this object.",
+            "in": "query",
+            "name": "resource_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "How many objects to return.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The `next_cursor` of the page before, to get the page after it.",
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/event"
+                      },
+                      "type": "array"
+                    },
+                    "has_more": {
+                      "type": "boolean"
+                    },
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "has_more",
+                    "next_cursor"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "It worked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            },
+            "description": "It didn't work. Errors of its own: not_found."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "summary": "List events",
+        "tags": [
+          "events"
+        ],
+        "x-hcb-anonymous": false,
+        "x-hcb-confirmation": "none",
+        "x-hcb-first-party": false,
+        "x-hcb-idempotency": "none",
+        "x-hcb-keywords": [
+          "changes",
+          "feed",
+          "sync",
+          "poll",
+          "webhook"
+        ],
+        "x-hcb-mcp": {
+          "available": true
+        },
+        "x-hcb-rate": "list",
+        "x-hcb-scope": "events:read"
+      }
+    },
+    "/api/v5/exports": {
+      "get": {
+        "description": "The exports you asked for, newest first.",
+        "operationId": "exports.list",
+        "parameters": [
+          {
+            "description": "Only exports with this status.",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "processing",
+                "completed",
+                "failed"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "How many objects to return.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The `next_cursor` of the page before, to get the page after it.",
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/export"
+                      },
+                      "type": "array"
+                    },
+                    "has_more": {
+                      "type": "boolean"
+                    },
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "has_more",
+                    "next_cursor"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "It worked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            },
+            "description": "It didn't work."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "summary": "List exports",
+        "tags": [
+          "exports"
+        ],
+        "x-hcb-anonymous": false,
+        "x-hcb-confirmation": "none",
+        "x-hcb-first-party": false,
+        "x-hcb-idempotency": "none",
+        "x-hcb-mcp": {
+          "available": true
+        },
+        "x-hcb-rate": "list",
+        "x-hcb-scope": "exports:write"
+      },
+      "post": {
+        "description": "Starts making a file with everything a list would return to you, with the same filters.",
+        "operationId": "exports.create",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "format": "csv",
+                "organization_id": "org_h1izp",
+                "type": "transactions"
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "filters": {
+                    "additionalProperties": true,
+                    "description": "Any filters of the matching list.",
+                    "example": {
+                      "search": "travel"
+                    },
+                    "type": "object"
+                  },
+                  "format": {
+                    "description": "The kind of file. Not every type comes in every format.",
+                    "enum": [
+                      "csv",
+                      "json",
+                      "ledger",
+                      "pdf"
+                    ],
+                    "example": "csv",
+                    "type": "string"
+                  },
+                  "organization_id": {
+                    "description": "Only export this organization.",
+                    "example": "org_h1izp",
+                    "type": "string"
+                  },
+                  "type": {
+                    "description": "What to export.",
+                    "enum": [
+                      "transactions",
+                      "statements",
+                      "donations",
+                      "donors",
+                      "invoices",
+                      "reimbursements"
+                    ],
+                    "example": "transactions",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "format"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/export"
+                }
+              }
+            },
+            "description": "It worked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            },
+            "description": "It didn't work. Errors of its own: not_found."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "summary": "Export a list to a file",
+        "tags": [
+          "exports"
+        ],
+        "x-hcb-anonymous": false,
+        "x-hcb-confirmation": "none",
+        "x-hcb-first-party": false,
+        "x-hcb-idempotency": "optional",
+        "x-hcb-keywords": [
+          "download",
+          "csv",
+          "spreadsheet",
+          "report"
+        ],
+        "x-hcb-mcp": {
+          "available": true
+        },
+        "x-hcb-rate": "export",
+        "x-hcb-scope": "exports:write"
+      }
+    },
+    "/api/v5/exports/{id}": {
+      "get": {
+        "description": "Shows an export, with its file once it's ready.",
+        "operationId": "exports.retrieve",
+        "parameters": [
+          {
+            "description": "The ID from the object's `id`.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/export"
+                }
+              }
+            },
+            "description": "It worked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            },
+            "description": "It didn't work. Errors of its own: not_found."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "summary": "Get an export",
+        "tags": [
+          "exports"
+        ],
+        "x-hcb-anonymous": false,
+        "x-hcb-confirmation": "none",
+        "x-hcb-first-party": false,
+        "x-hcb-idempotency": "none",
+        "x-hcb-mcp": {
+          "available": true
+        },
+        "x-hcb-rate": "read",
+        "x-hcb-scope": "exports:write"
+      }
+    },
+    "/api/v5/openapi.json": {
+      "get": {
+        "description": "The OpenAPI document that describes every operation.",
+        "operationId": "openapi.retrieve",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object"
+                }
+              }
+            },
+            "description": "It worked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            },
+            "description": "It didn't work."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "summary": "Get this description",
+        "tags": [
+          "openapi"
+        ],
+        "x-hcb-anonymous": true,
+        "x-hcb-confirmation": "none",
+        "x-hcb-first-party": false,
+        "x-hcb-idempotency": "none",
+        "x-hcb-mcp": {
+          "available": false,
+          "reason": "Use hcb_api_search and hcb_api_details."
+        },
+        "x-hcb-rate": "read",
+        "x-hcb-scope": "none"
+      }
+    },
+    "/api/v5/tags": {
+      "get": {
+        "description": "Tags you can see, newest first. Without a token, give the ID of a public organization.",
+        "operationId": "tags.list",
+        "parameters": [
+          {
+            "description": "Only this organization's tags.",
+            "in": "query",
+            "name": "organization_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only tags whose label contains this.",
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "How many objects to return.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The `next_cursor` of the page before, to get the page after it.",
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Related objects to include, separated by commas.",
+            "explode": false,
+            "in": "query",
+            "name": "expand",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 10,
+              "type": "array"
+            },
+            "style": "form",
+            "x-hcb-expand": {
+              "organization": "organizations:read"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/tag"
+                      },
+                      "type": "array"
+                    },
+                    "has_more": {
+                      "type": "boolean"
+                    },
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "has_more",
+                    "next_cursor"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "It worked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            },
+            "description": "It didn't work. Errors of its own: not_found."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "summary": "List tags",
+        "tags": [
+          "tags"
+        ],
+        "x-hcb-anonymous": true,
+        "x-hcb-confirmation": "none",
+        "x-hcb-first-party": false,
+        "x-hcb-idempotency": "none",
+        "x-hcb-keywords": [
+          "label",
+          "category",
+          "sort transactions"
+        ],
+        "x-hcb-mcp": {
+          "available": true
+        },
+        "x-hcb-rate": "list",
+        "x-hcb-scope": "tags:read"
+      },
+      "post": {
+        "description": "Adds a tag to an organization.",
+        "operationId": "tags.create",
+        "parameters": [
+          {
+            "description": "Related objects to include, separated by commas.",
+            "explode": false,
+            "in": "query",
+            "name": "expand",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 10,
+              "type": "array"
+            },
+            "style": "form",
+            "x-hcb-expand": {
+              "organization": "organizations:read"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "color": "blue",
+                "emoji": "✈️",
+                "label": "Travel",
+                "organization_id": "org_h1izp"
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "color": {
+                    "description": "The color to show it in.",
+                    "enum": [
+                      "muted",
+                      "red",
+                      "orange",
+                      "yellow",
+                      "green",
+                      "cyan",
+                      "blue",
+                      "purple"
+                    ],
+                    "example": "blue",
+                    "type": "string"
+                  },
+                  "emoji": {
+                    "description": "One emoji.",
+                    "example": "✈️",
+                    "maxLength": 32,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "label": {
+                    "description": "The tag's name.",
+                    "example": "Travel",
+                    "maxLength": 255,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "organization_id": {
+                    "description": "The organization to add it to.",
+                    "example": "org_h1izp",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "organization_id",
+                  "label",
+                  "color",
+                  "emoji"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/tag"
+                }
+              }
+            },
+            "description": "It worked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            },
+            "description": "It didn't work. Errors of its own: not_found, validation_failed, organization_frozen."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "summary": "Create a tag",
+        "tags": [
+          "tags"
+        ],
+        "x-hcb-anonymous": false,
+        "x-hcb-confirmation": "none",
+        "x-hcb-first-party": false,
+        "x-hcb-idempotency": "optional",
+        "x-hcb-mcp": {
+          "available": true
+        },
+        "x-hcb-rate": "write",
+        "x-hcb-scope": "tags:write"
+      }
+    },
+    "/api/v5/tags/{id}": {
+      "delete": {
+        "description": "Deletes a tag and takes it off every transaction that has it.",
+        "operationId": "tags.delete",
+        "parameters": [
+          {
+            "description": "The ID from the object's `id`.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/deleted"
+                }
+              }
+            },
+            "description": "It worked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            },
+            "description": "It didn't work. Errors of its own: not_found, organization_frozen."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "summary": "Delete a tag",
+        "tags": [
+          "tags"
+        ],
+        "x-hcb-anonymous": false,
+        "x-hcb-confirmation": "none",
+        "x-hcb-first-party": false,
+        "x-hcb-idempotency": "none",
+        "x-hcb-mcp": {
+          "available": true
+        },
+        "x-hcb-rate": "write",
+        "x-hcb-scope": "tags:write"
+      },
+      "get": {
+        "description": "Returns one tag.",
+        "operationId": "tags.retrieve",
+        "parameters": [
+          {
+            "description": "The ID from the object's `id`.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Related objects to include, separated by commas.",
+            "explode": false,
+            "in": "query",
+            "name": "expand",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 10,
+              "type": "array"
+            },
+            "style": "form",
+            "x-hcb-expand": {
+              "organization": "organizations:read"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/tag"
+                }
+              }
+            },
+            "description": "It worked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            },
+            "description": "It didn't work. Errors of its own: not_found."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "summary": "Get a tag",
+        "tags": [
+          "tags"
+        ],
+        "x-hcb-anonymous": true,
+        "x-hcb-confirmation": "none",
+        "x-hcb-first-party": false,
+        "x-hcb-idempotency": "none",
+        "x-hcb-mcp": {
+          "available": true
+        },
+        "x-hcb-rate": "read",
+        "x-hcb-scope": "tags:read"
+      },
+      "patch": {
+        "description": "Changes a tag, or moves it in the organization's list.",
+        "operationId": "tags.update",
+        "parameters": [
+          {
+            "description": "The ID from the object's `id`.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Related objects to include, separated by commas.",
+            "explode": false,
+            "in": "query",
+            "name": "expand",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 10,
+              "type": "array"
+            },
+            "style": "form",
+            "x-hcb-expand": {
+              "organization": "organizations:read"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "emoji": "🚆",
+                "position": 0
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "color": {
+                    "description": "The new color.",
+                    "enum": [
+                      "muted",
+                      "red",
+                      "orange",
+                      "yellow",
+                      "green",
+                      "cyan",
+                      "blue",
+                      "purple"
+                    ],
+                    "example": "blue",
+                    "type": "string"
+                  },
+                  "emoji": {
+                    "description": "The new emoji.",
+                    "example": "🚆",
+                    "maxLength": 32,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "label": {
+                    "description": "The new name.",
+                    "example": "Travel",
+                    "maxLength": 255,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "position": {
+                    "description": "Its new place in the organization's list. The other tags move around it.",
+                    "example": 0,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/tag"
+                }
+              }
+            },
+            "description": "It worked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            },
+            "description": "It didn't work. Errors of its own: not_found, validation_failed, organization_frozen."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "summary": "Update a tag",
+        "tags": [
+          "tags"
+        ],
+        "x-hcb-anonymous": false,
+        "x-hcb-confirmation": "none",
+        "x-hcb-first-party": false,
+        "x-hcb-idempotency": "none",
+        "x-hcb-keywords": [
+          "rename",
+          "reorder",
+          "move"
+        ],
+        "x-hcb-mcp": {
+          "available": true
+        },
+        "x-hcb-rate": "write",
+        "x-hcb-scope": "tags:write"
+      }
+    },
+    "/api/v5/token": {
+      "get": {
+        "description": "Shows the scopes, organizations and limits of the token making the request.",
+        "operationId": "token.retrieve",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/token"
+                }
+              }
+            },
+            "description": "It worked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            },
+            "description": "It didn't work."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "summary": "Get the current token",
+        "tags": [
+          "token"
+        ],
+        "x-hcb-anonymous": false,
+        "x-hcb-confirmation": "none",
+        "x-hcb-first-party": false,
+        "x-hcb-idempotency": "none",
+        "x-hcb-keywords": [
+          "scopes",
+          "limit",
+          "whoami"
+        ],
+        "x-hcb-mcp": {
+          "available": true
+        },
+        "x-hcb-rate": "read",
+        "x-hcb-scope": "none"
+      }
+    },
+    "/api/v5/token/revoke": {
+      "post": {
+        "description": "Ends the user's approval and every token that came from it.",
+        "operationId": "token.revoke",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/token"
+                }
+              }
+            },
+            "description": "It worked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            },
+            "description": "It didn't work."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "summary": "Revoke the current token",
+        "tags": [
+          "token"
+        ],
+        "x-hcb-anonymous": false,
+        "x-hcb-confirmation": "none",
+        "x-hcb-first-party": false,
+        "x-hcb-idempotency": "optional",
+        "x-hcb-keywords": [
+          "sign out",
+          "log out",
+          "disconnect"
+        ],
+        "x-hcb-mcp": {
+          "available": false,
+          "reason": "This would end the connection. The user can disconnect the app in their HCB settings."
+        },
+        "x-hcb-rate": "write",
+        "x-hcb-scope": "none"
+      }
+    },
+    "/api/v5/uploads": {
+      "post": {
+        "description": "Send the file as multipart/form-data in a part named `file`, or describe it in JSON and PUT its bytes to the `upload_url` you get back.",
+        "operationId": "uploads.create",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "byte_size": 48213,
+                "content_type": "application/pdf",
+                "filename": "receipt.pdf"
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "byte_size": {
+                    "description": "The file's size in bytes.",
+                    "example": 48213,
+                    "maximum": 52428800,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "content_type": {
+                    "description": "The file's type.",
+                    "example": "application/pdf",
+                    "maxLength": 255,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "filename": {
+                    "description": "The file's name.",
+                    "example": "receipt.pdf",
+                    "maxLength": 255,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "sha256": {
+                    "description": "The SHA-256 of the file in hex. The upload is refused if it doesn't match.",
+                    "example": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+                    "pattern": "^[0-9a-fA-F]{64}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "filename",
+                  "content_type",
+                  "byte_size"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/upload"
+                }
+              }
+            },
+            "description": "It worked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            },
+            "description": "It didn't work. Errors of its own: validation_failed."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "summary": "Upload a file",
+        "tags": [
+          "uploads"
+        ],
+        "x-hcb-anonymous": false,
+        "x-hcb-confirmation": "none",
+        "x-hcb-first-party": false,
+        "x-hcb-idempotency": "optional",
+        "x-hcb-keywords": [
+          "file",
+          "attachment",
+          "receipt",
+          "document"
+        ],
+        "x-hcb-mcp": {
+          "available": false,
+          "reason": "Use the hcb_upload_file tool."
+        },
+        "x-hcb-rate": "upload",
+        "x-hcb-scope": "uploads:write"
+      }
+    },
+    "/api/v5/uploads/{id}": {
+      "get": {
+        "description": "Shows whether the file has arrived.",
+        "operationId": "uploads.retrieve",
+        "parameters": [
+          {
+            "description": "The ID from the object's `id`.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/upload"
+                }
+              }
+            },
+            "description": "It worked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            },
+            "description": "It didn't work. Errors of its own: not_found."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "summary": "Get an upload",
+        "tags": [
+          "uploads"
+        ],
+        "x-hcb-anonymous": false,
+        "x-hcb-confirmation": "none",
+        "x-hcb-first-party": false,
+        "x-hcb-idempotency": "none",
+        "x-hcb-mcp": {
+          "available": true
+        },
+        "x-hcb-rate": "read",
+        "x-hcb-scope": "uploads:write"
+      }
+    }
+  },
+  "servers": [
+    {
+      "url": "https://hcb.hackclub.com"
+    }
+  ]
+}

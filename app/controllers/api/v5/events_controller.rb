@@ -30,7 +30,7 @@ module Api
         return if starting_now?
 
         super
-        raise Api::V5::Cursor.unusable if @cursor && @cursor.last.before?(ApiEvent::RETENTION.ago)
+        raise Api::V5::Cursor.unusable if @cursor && Time.iso8601(@cursor.last.to_s).before?(ApiEvent::RETENTION.ago)
 
         @cursor = @cursor&.first(2)
       end

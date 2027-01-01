@@ -1,0 +1,39 @@
+object: fixture
+schema:
+  type: object
+  required: [id, object, organization_id, name, amount_cents, status, created_at]
+  properties:
+    id: { type: string }
+    object: { type: string, const: fixture }
+    organization_id: { type: string }
+    organization: { oneOf: [{ $ref: "#/components/schemas/organization" }, { type: 'null' }] }
+    user_id: { type: [string, 'null'] }
+    name: { type: string }
+    amount_cents: { type: integer }
+    status: { type: string, enum: [active, archived] }
+    account_number: { type: [string, 'null'] }
+    created_at: { type: string }
+operations:
+  fixtures.list:
+    summary: List fixtures
+    description: For specs.
+    parameters:
+      - { name: organization_id, in: query, schema: { type: string } }
+      - { name: names, in: query, schema: { type: array, items: { type: string } } }
+      - { name: archived, in: query, schema: { type: boolean } }
+      - { name: minimum_cents, in: query, schema: { type: integer } }
+    response: { list_of: fixture }
+  fixtures.retrieve: { summary: Get a fixture, description: For specs., response: { object: fixture } }
+  fixtures.create:
+    summary: Create a fixture
+    description: For specs.
+    request: &request
+      required: [organization_id, name, amount_cents]
+      properties:
+        organization_id: { type: string }
+        name: { type: string, minLength: 1, maxLength: 20 }
+        amount_cents: { type: integer, minimum: 1 }
+        details: { type: object, additionalProperties: false, properties: { lines: { type: array, items: { type: object, additionalProperties: false, required: [cents], properties: { cents: { type: integer } } } } } }
+    response: { object: fixture, status: 201 }
+  fixtures.pay: { summary: Pay a fixture, description: For specs., request: *request, response: { object: fixture, status: 201 } }
+  fixtures.archive: { summary: Archive a fixture, description: For specs., response: { object: fixture } }

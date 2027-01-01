@@ -98,6 +98,9 @@ RSpec.configure do |config|
   # arbitrary gems may also be filtered via:
   # config.filter_gems_from_backtrace("gem name")
 
+  # The v5 API's helpers, for its own specs (see spec/support/api/v5)
+  config.define_derived_metadata(file_path: %r{/spec/(requests/api/v5|api/v5)/}) { |metadata| metadata[:v5] = true }
+
   # Use a new in memory version of flipper per test (so every flag is disabled)
   # per instructions at https://www.flippercloud.io/docs/testing#starting-fresh
   config.before(:each) do |example|
@@ -105,6 +108,7 @@ RSpec.configure do |config|
     next if example.metadata[:type] == :system
 
     Flipper.instance = Flipper.new(Flipper::Adapters::Memory.new)
+    [:api_v5_2026, :mcp_v5_enabled].each { |flag| Flipper.enable(flag) } if example.metadata[:v5]
   end
 
   # YJIT pays off over a long run (about 1.6% faster across the suite) but

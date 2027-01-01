@@ -2,10 +2,10 @@
 
 class AddV5FlagsToOauthApplications < ActiveRecord::Migration[8.1]
   def change
-    change_table :oauth_applications, bulk: true do |t|
-      t.boolean :first_party, null: false, default: false
-      t.integer :api_version, null: false, default: 4
-    end
+    # HCB's own apps. Only set by staff, in the console.
+    add_column :oauth_applications, :first_party, :boolean, null: false, default: false
+    # Which version of the API its tokens are for: 4 or 5
+    add_column :oauth_applications, :api_version, :integer, null: false, default: 4
   end
 
 end

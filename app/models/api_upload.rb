@@ -3,6 +3,7 @@
 # A file waiting to be used by another request. Attached to nothing, seen only
 # by the authorization that made it, and used once.
 class ApiUpload < ApplicationRecord
+  include Hashid::Rails
   include PublicIdentifiable
 
   set_public_id_prefix :upl
@@ -14,6 +15,9 @@ class ApiUpload < ApplicationRecord
   belongs_to :user
 
   has_one_attached :file
+
+  # Where to send the file. Only known to the request that makes the upload
+  attr_accessor :upload_url, :upload_headers
 
   enum :status, { waiting_for_file: "waiting_for_file", ready: "ready", consumed: "consumed", expired: "expired" }
 

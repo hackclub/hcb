@@ -40,6 +40,20 @@ module Api
         raise Api::V5::Error.not_found(param:) unless feature_enabled?(flag, organization)
       end
 
+      # An organization in demo mode isn't real yet, so nothing may be set up in it.
+      def refuse_demo!(organization)
+        raise organization_frozen if organization.demo_mode?
+      end
+
+      # No money may leave an organization that's frozen.
+      def refuse_frozen!(organization)
+        raise organization_frozen if organization.demo_mode? || organization.financially_frozen?
+      end
+
+      def organization_frozen
+        Api::V5::Error.new(422, "organization_frozen", "This organization can't do this while it's frozen or in demo mode.")
+      end
+
       def feature_enabled?(flag, organization, actor: current_operation.feature_actor)
         Flipper.enabled?(flag, actor == :user ? policy_user : organization)
       end

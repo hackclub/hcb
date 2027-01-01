@@ -49,15 +49,7 @@ class TagsController < ApplicationController
     authorize! tag, to: :update?
 
     index = Integer(params.require(:index), exception: false)
-    tags = @event.tags.to_a
-    return head :bad_request if index.nil? || !index.between?(0, tags.size - 1)
-
-    tags.delete(tag)
-    tags.insert(index, tag)
-
-    Tag.transaction do
-      tags.each_with_index { |t, i| t.update!(sort_index: i) }
-    end
+    return head :bad_request unless index && tag.move_to(index)
 
     head :no_content
   end

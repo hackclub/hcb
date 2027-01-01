@@ -20,6 +20,7 @@
 #  fk_rails_...  (requested_by_id => users.id)
 #
 class Export < ApplicationRecord
+  include Hashid::Rails
   include PublicIdentifiable
   include ApiEventEmitting
 

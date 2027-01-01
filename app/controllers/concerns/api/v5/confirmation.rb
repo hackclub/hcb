@@ -13,7 +13,7 @@ module Api
       def require_confirmation!
         return if performed? || !current_operation.confirmed? || !api_access.requires_confirmation?
 
-        id = request.env["hcb.mcp.confirmation_id"]
+        id = request.env["hcb.api.confirmation_id"]
         id.present? ? claim_confirmation(id) : ask_for_confirmation
       end
 
@@ -85,7 +85,7 @@ module Api
 
       def confirmation_error(kind, message, confirmation = nil)
         count_confirmation(kind)
-        details = { id: confirmation.public_id, url: api_confirmation_url(confirmation), summary: confirmation.summary, expires_at: confirmation.expires_at.utc.iso8601(3) } if confirmation
+        details = { id: confirmation.public_id, url: api_confirmation_url(confirmation.public_id), summary: confirmation.summary, expires_at: confirmation.expires_at.utc.iso8601(3) } if confirmation
 
         Api::V5::Error.new(403, "confirmation_#{kind}", message, **{ confirmation: details }.compact)
       end

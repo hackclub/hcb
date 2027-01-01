@@ -4,6 +4,7 @@
 # holds a copy of the record, so what a reader learns is decided when they
 # fetch it.
 class ApiEvent < ApplicationRecord
+  include Hashid::Rails
   include PublicIdentifiable
 
   set_public_id_prefix :evt

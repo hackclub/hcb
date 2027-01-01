@@ -64,7 +64,7 @@ module Api
         end
 
         def routes
-          Rails.application.reload_routes_unless_loaded
+          Rails.application.routes_reloader.execute_unless_loaded
           Rails.application.routes.routes.filter_map do |route|
             path = route.path.spec.to_s.delete_suffix("(.:format)")
             controller = route.defaults[:controller]

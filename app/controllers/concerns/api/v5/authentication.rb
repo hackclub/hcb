@@ -20,10 +20,12 @@ module Api
       def anonymous? = current_token.nil? || @downgraded
 
       def authenticate!
-        if request.authorization.blank?
+        if (authorization = request.env["hcb.api.authorization"])
+          authenticate_internally(authorization)
+        elsif request.authorization.blank? && request.env["hcb.api.token"].nil?
           raise Api::V5::Error.invalid_auth unless current_operation.anonymous?
         else
-          token = authenticate_with_http_token { |value, _options| ApiToken.by_token(value) }
+          token = request.env["hcb.api.token"] || authenticate_with_http_token { |value, _options| ApiToken.by_token(value) }
           raise Api::V5::Error.invalid_auth unless token && usable_token?(token)
 
           @current_token = token
@@ -34,6 +36,16 @@ module Api
         end
 
         raise Api::V5::Error.not_found unless api_enabled?
+      end
+
+      # A job acting for someone who asked for it with this authorization earlier.
+      # The token they used may have been refreshed since.
+      def authenticate_internally(authorization)
+        raise Api::V5::Error.invalid_auth unless authorization.active?
+
+        @current_authorization = authorization
+        @current_user = authorization.user
+        @current_token = ApiToken.new(user: authorization.user, api_authorization: authorization, scopes: authorization.scopes)
       end
 
       def usable_token?(token)

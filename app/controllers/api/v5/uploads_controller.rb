@@ -71,11 +71,11 @@ module Api
         # check_for_file! compares the SHA-256 once they've arrived
         blob = ActiveStorage::Blob.create!(
           key: ActiveStorage::Blob.generate_unique_secure_token, filename: @upload.filename, content_type: @upload.content_type,
-          byte_size: @upload.byte_size, checksum: nil, service_name: ActiveStorage::Blob.service.name
+          byte_size: @upload.byte_size, metadata: { composed: true, identified: true, analyzed: true }, service_name: ActiveStorage::Blob.service.name
         )
         @upload.file.attach(blob)
-        @upload_url = blob.service_url_for_direct_upload(expires_in: ApiUpload::URL_LIFETIME)
-        @upload_headers = blob.service_headers_for_direct_upload
+        @upload.upload_url = blob.service_url_for_direct_upload(expires_in: ApiUpload::URL_LIFETIME)
+        @upload.upload_headers = blob.service_headers_for_direct_upload
       end
 
       def param_names = { file: "file" }

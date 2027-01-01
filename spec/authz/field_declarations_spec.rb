@@ -70,7 +70,8 @@ RSpec.describe "Field declarations" do
   it "declares only fields the model has" do
     unknown = declaring_policies.flat_map do |policy|
       model = policy.record_class
-      model.define_attribute_methods # Rails defines column readers on first use
+      # Rails only defines an attribute's reader once something needs one
+      model.define_attribute_methods if model < ApplicationRecord
       policy.field_rules.keys.reject { model.method_defined?(it) }.map { "#{policy.name}: #{model.name}##{it}" }
     end
 

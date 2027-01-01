@@ -6,7 +6,8 @@ module Authz
     # The v5 approval behind the token. Nil for a v4 token.
     def authorization = token&.api_authorization
 
-    def scopes = authorization ? authorization.scope_list : (token&.scopes.to_a || [])
+    # A refreshed token can have been given fewer scopes than the user approved.
+    def scopes = authorization ? authorization.scope_list & token.scopes.to_a : (token&.scopes.to_a || [])
 
     # Whether the token holds an ordinary v5 scope. Writing includes reading.
     #

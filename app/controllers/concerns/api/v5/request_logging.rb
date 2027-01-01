@@ -13,7 +13,7 @@ module Api
         return if operation.nil?
 
         payload[:api] = {
-          api_version: 5, operation_id: operation.id, transport: Current.api_transport, mcp_tool: request.env["hcb.mcp.tool"],
+          api_version: 5, operation_id: operation.id, transport: Current.api_transport, mcp_tool: request.env["hcb.api.tool"],
           authorization_id: current_authorization&.public_id, application: application_name, user_id: current_user&.id,
           organization_id: @acting_organization&.id, rate_class: operation.rate, error_code: @error_code,
           idempotency: @idempotency_outcome || :none, confirmation: @confirmation_outcome || :none, downgraded: @downgraded || false
@@ -31,7 +31,7 @@ module Api
       def tag_request
         operation = current_operation
         Appsignal::Transaction.current.set_action(operation.id)
-        Appsignal.add_tags({ operation_id: operation.id, transport: Current.api_transport, mcp_tool: request.env["hcb.mcp.tool"] }.compact)
+        Appsignal.add_tags({ operation_id: operation.id, transport: Current.api_transport, mcp_tool: request.env["hcb.api.tool"] }.compact)
       end
 
       def process_action(...)

@@ -1,0 +1,37 @@
+<%# locals: (authorization: nil, limit: true) %>
+<%# Which organizations an app or token gets, and how much one payment can be %>
+<% organizations = current_user.events.includes(:parent).order(:name) %>
+<% chosen = Array(params[:organization_ids]) %>
+<% some = params[:all_organizations] == "false" %>
+
+<% if authorization&.errors&.any? %>
+  <p class="error" role="alert"><%= authorization.errors.full_messages.to_sentence %>.</p>
+<% end %>
+
+<fieldset class="border-none p0 mb3">
+  <legend class="bold mb1">Which organizations?</legend>
+  <label class="block mb1">
+    <%= radio_button_tag :all_organizations, "true", !some %>
+    All of them, and any I join later
+  </label>
+  <label class="block mb1">
+    <%= radio_button_tag :all_organizations, "false", some %>
+    Only the ones I choose
+  </label>
+  <div class="ml3 mt1 overflow-y-auto" style="max-height: 240px">
+    <% organizations.each do |event| %>
+      <label class="block mb1">
+        <%= check_box_tag "organization_ids[]", event.public_id, chosen.include?(event.public_id), id: "organization_#{event.public_id}" %>
+        <%= event.name %>
+      </label>
+    <% end %>
+  </div>
+  <p class="h5 muted mt1 mb0">Sub-organizations of the ones you choose are included.</p>
+</fieldset>
+
+<% if limit %>
+  <div class="field mb3">
+    <%= label_tag :payment_limit, "Most that one payment can be, in dollars (optional)", class: "bold" %>
+    <%= text_field_tag :payment_limit, params[:payment_limit], inputmode: "decimal", placeholder: "No limit" %>
+  </div>
+<% end %>

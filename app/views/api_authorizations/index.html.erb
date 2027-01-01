@@ -1,0 +1,32 @@
+<% title "Apps and tokens" %>
+<% page_md %>
+
+<div class="flex items-center justify-between flex-wrap gap-2 mb2">
+  <h1 class="my0">Apps and tokens</h1>
+  <%= link_to "New token", new_api_authorization_path, class: "btn bg-success" %>
+</div>
+<p class="muted">These can use HCB's API as you. Revoke any you don't recognize.</p>
+
+<% if @authorizations.empty? %>
+  <%= blankslate "No apps or tokens can use your account." %>
+<% end %>
+
+<% @authorizations.each do |authorization| %>
+  <div class="card border mb2">
+    <div class="flex items-center justify-between flex-wrap gap-2">
+      <strong><%= authorization.display_name %></strong>
+      <%= button_to "Revoke", revoke_api_authorization_path(authorization.public_id), class: "btn bg-error", form: { data: { turbo_confirm: "Revoke #{authorization.display_name}?" } } %>
+    </div>
+    <p class="h5 muted mb0">
+      <% if authorization.personal_access_token? %>Ends in <%= authorization.token_last_four %>.<% end %>
+      <%= authorization.all_organizations? ? "All of your organizations" : authorization.organizations.map(&:name).to_sentence %>.
+      <% if authorization.payment_limit_cents %>Payments up to <%= render_money authorization.payment_limit_cents %>.<% end %>
+      <%= authorization.last_used_at ? "Last used #{format_date authorization.last_used_at}." : "Never used." %>
+      <% if authorization.expires_at %>Expires <%= format_date authorization.expires_at %>.<% end %>
+    </p>
+    <details class="mt1">
+      <summary>What it can do</summary>
+      <%= render "api_authorizations/scopes", scopes: authorization.scope_list %>
+    </details>
+  </div>
+<% end %>

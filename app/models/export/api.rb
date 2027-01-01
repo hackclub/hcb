@@ -5,9 +5,9 @@
 class Export
   class Api < Export
     belongs_to :api_authorization
-    belongs_to :event, optional: true
+    belongs_to :event, class_name: "::Event", optional: true
 
-    after_initialize -> { self.status ||= :processing }, if: :new_record?
+    attribute :status, default: "processing"
 
     def async? = true
     def label = api_type.humanize

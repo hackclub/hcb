@@ -1,0 +1,65 @@
+object: tag
+prefix: tag
+schema:
+  type: object
+  description: A label an organization uses to sort its transactions.
+  required: [id, object, organization_id, label, color, emoji, position, created_at]
+  properties:
+    id: { $ref: "components/common.yml#/id", example: tag_x8Hk2 }
+    object: { type: string, const: tag, description: Always `tag`., example: tag }
+    organization_id: { $ref: "components/common.yml#/organization_id", example: org_h1izp }
+    organization: { oneOf: [{ $ref: "#/components/schemas/organization" }, { type: 'null' }], description: The organization. Only with `expand=organization`., example: null }
+    label: { type: string, description: "The tag's name. No other tag of the organization has it, in any case.", example: Travel }
+    color: { type: string, enum: [muted, red, orange, yellow, green, cyan, blue, purple], description: The color it's shown in., example: blue }
+    emoji: { type: string, description: One emoji shown beside the label., example: ✈️ }
+    position: { type: [integer, 'null'], description: "Its place in the organization's list, from 0. Null until the organization first reorders its tags.", example: 2 }
+    created_at: { $ref: "components/common.yml#/timestamp", description: When it was created. }
+operations:
+  tags.list:
+    summary: List tags
+    description: Tags you can see, newest first. Without a token, give the ID of a public organization.
+    keywords: [label, category, sort transactions]
+    parameters:
+      - { name: organization_id, in: query, required: false, description: Only this organization's tags., schema: { type: string } }
+      - { name: search, in: query, required: false, description: Only tags whose label contains this., schema: { type: string, minLength: 1, maxLength: 255 } }
+    response: { list_of: tag }
+    errors: [not_found]
+    example: { organization_id: org_h1izp }
+  tags.retrieve:
+    summary: Get a tag
+    description: Returns one tag.
+    response: { object: tag }
+    errors: [not_found]
+    example: {}
+  tags.create:
+    summary: Create a tag
+    description: Adds a tag to an organization.
+    request:
+      required: [organization_id, label, color, emoji]
+      properties:
+        organization_id: { type: string, description: The organization to add it to., example: org_h1izp }
+        label: { type: string, minLength: 1, maxLength: 255, description: The tag's name., example: Travel }
+        color: { type: string, enum: [muted, red, orange, yellow, green, cyan, blue, purple], description: The color to show it in., example: blue }
+        emoji: { type: string, minLength: 1, maxLength: 32, description: One emoji., example: ✈️ }
+    response: { object: tag, status: 201 }
+    errors: [not_found, validation_failed, organization_frozen]
+    example: { organization_id: org_h1izp, label: Travel, color: blue, emoji: ✈️ }
+  tags.update:
+    summary: Update a tag
+    description: Changes a tag, or moves it in the organization's list.
+    keywords: [rename, reorder, move]
+    request:
+      properties:
+        label: { type: string, minLength: 1, maxLength: 255, description: The new name., example: Travel }
+        color: { type: string, enum: [muted, red, orange, yellow, green, cyan, blue, purple], description: The new color., example: blue }
+        emoji: { type: string, minLength: 1, maxLength: 32, description: The new emoji., example: 🚆 }
+        position: { type: integer, minimum: 0, description: Its new place in the organization's list. The other tags move around it., example: 0 }
+    response: { object: tag }
+    errors: [not_found, validation_failed, organization_frozen]
+    example: { emoji: 🚆, position: 0 }
+  tags.delete:
+    summary: Delete a tag
+    description: Deletes a tag and takes it off every transaction that has it.
+    response: { deleted: true }
+    errors: [not_found, organization_frozen]
+    example: {}

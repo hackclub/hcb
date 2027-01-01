@@ -141,6 +141,8 @@ Rails.application.configure do
   config.lograge.ignore_actions = ["Rails::HealthController#show", "CspViolationReportsController#create"]
   config.log_tags = [:request_id]
   config.lograge.custom_payload { |controller| { request_id: controller.request.uuid } }
+  # See Api::V5::RequestLogging
+  config.lograge.custom_options = ->(event) { event.payload[:api] || {} }
   config.lograge.keep_original_rails_log = true
   config.lograge.logger = Appsignal::Logger.new(
     "rails",

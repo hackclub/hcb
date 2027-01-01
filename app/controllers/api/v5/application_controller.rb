@@ -26,10 +26,6 @@ module Api
       include Api::V5::Pagination
       include Api::V5::RequestLogging
 
-      # Marks a request built in-process by the MCP dispatcher. It's compared by
-      # identity, so nothing that arrives from outside can match it.
-      MCP_ORIGIN = Object.new.freeze
-
       authorize :user, through: :policy_user
       authorize :api, through: :authz_api_access
 
@@ -54,10 +50,10 @@ module Api
       private
 
       def assign_request_context
-        from_dispatcher = MCP_ORIGIN.equal?(request.env["hcb.mcp.origin"])
-        request.env.delete_if { |key, _| key.start_with?("hcb.mcp.") } unless from_dispatcher
+        internal = Api::V5::InternalRequest::ORIGIN.equal?(request.env["hcb.api.origin"])
+        request.env.delete_if { |key, _| key.start_with?("hcb.api.") } unless internal
 
-        Current.api_transport = request.env["hcb.mcp.dispatch"] ? :mcp : :http
+        Current.api_transport = request.env["hcb.api.transport"] || :http
         # Rails draws one beside every PATCH, and the API has none
         raise Api::V5::Error.not_found if request.put?
 
@@ -69,16 +65,21 @@ module Api
 
       # Every response gets these, errors included.
       def set_response_headers
-        response.headers["Vary"] = "Authorization"
+        response.headers["Vary"] = [*response.headers["Vary"].to_s.split(/,\s*/), "Authorization"].uniq.join(", ")
         response.headers["Cache-Control"] =
           if @current_operation&.secret? then "no-store"
-          elsif request.authorization.present? then "private, no-store"
+          elsif request.authorization.present? || current_user then "private, no-store"
           else "public, no-cache"
           end
       end
 
       def process_action(...)
         super
+        set_response_headers
+      rescue ActionController::BadRequest, ActionDispatch::Http::Parameters::ParseError
+        # Rails reads the parameters for its log before any handler is in place, and
+        # refuses text that isn't valid UTF-8 there
+        render_api_error(Api::V5::Error.invalid_request)
         set_response_headers
       end
 
