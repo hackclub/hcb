@@ -110,6 +110,22 @@ RSpec.describe Reimbursement::ReportsController do
       Nokogiri::HTML5(body).css("h3 .badge").map { |badge| badge.text.squish }
     end
 
+    it "offers to switch currency, unless the report has mileage" do
+      user = create(:user)
+      wise = user.personal_legal_entity.payout_methods.create!(default: true, details: create(:wise_transfer_payout_method_details, currency: "CAD"))
+      report = create(:reimbursement_report, user:, event: create(:event), legal_entity_payout_method: wise)
+      create_session(user, verified: true)
+
+      get(:show, params: { id: report.id })
+      expect(response.body).to include("Switch to CAD")
+
+      create(:reimbursement_expense, report:, type: "Reimbursement::Expense::Mileage")
+
+      get(:show, params: { id: report.id })
+      expect(response.body).not_to include("Switch to CAD")
+      expect(response.body).to include("Mileage can only be paid in USD")
+    end
+
     it "shows a single review requested badge naming the assigned reviewer" do
       creator = create(:user)
       event = create(:event)

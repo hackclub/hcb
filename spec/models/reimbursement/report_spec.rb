@@ -222,6 +222,21 @@ RSpec.describe Reimbursement::Report, type: :model do
       end
     end
 
+    it "is refused when a report that isn't paid in USD already has mileage" do
+      details = create(:wise_transfer_payout_method_details, currency: "CAD")
+      wise = user.personal_legal_entity.payout_methods.create!(default: true, details:)
+      report = create(:reimbursement_report, user:, legal_entity_payout_method: wise)
+      expense = report.expenses.create!(type: "Reimbursement::Expense::Mileage", value: 10, memo: "Drive", transaction_category_slug: "travel")
+      ReceiptService::Create.new(receiptable: expense, uploader: user, attachments: [file_fixture("receipt.png")], upload_method: :receipts_page).run!
+      report.update_columns(currency: "CAD")
+
+      expect(report.may_mark_submitted?).to be(false)
+
+      expense.update_columns(type: "Reimbursement::Expense")
+
+      expect(Reimbursement::Report.find(report.id).may_mark_submitted?).to be(true)
+    end
+
     it "does not require a category on fees" do
       add_expense(transaction_category_slug: "project-supplies")
       report.expenses.create!(value: 1, memo: "Wise fee", type: Reimbursement::Expense::Fee.name)

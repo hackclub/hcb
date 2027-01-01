@@ -159,7 +159,8 @@ class OrganizerPositionInvite < ApplicationRecord
 
     # Don't send mailer if this is the first organizer
     if self.event.users.size > 1
-      OrganizerPositionInvitesMailer.with(invite: self).accepted.deliver_later
+      # Callers can accept inside their own transaction, so wait until the invite is committed.
+      ActiveRecord.after_all_transactions_commit { OrganizerPositionInvitesMailer.with(invite: self).accepted.deliver_later }
     end
 
     true

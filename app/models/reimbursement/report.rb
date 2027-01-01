@@ -149,7 +149,7 @@ module Reimbursement
           guard do
             payout_method.present? && !user.onboarding? && event && !exceeds_maximum_amount? && !below_minimum_amount? &&
               expenses.any? && !missing_receipts? && !missing_categories? && !event.financially_frozen? && expenses.none? { |e| e.amount.zero? } &&
-              !mismatched_currency? && payout_method_allowed?
+              !mismatched_currency? && !mileage_prevents_currency?(currency) && payout_method_allowed?
           end
         end
         after do

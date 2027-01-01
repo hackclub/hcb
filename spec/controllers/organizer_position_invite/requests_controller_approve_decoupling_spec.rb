@@ -39,6 +39,20 @@ RSpec.describe OrganizerPositionInvite::RequestsController, type: :controller do
         expect(invite&.accepted_at).to be_present, "Verified requesters should auto-accept; OPI was left pending."
         expect(OrganizerPosition.where(user: requester, event:)).to be_present
       end
+
+      it "only enqueues the accepted email once the invite is committed" do
+        request_record = build_request_for(requester:)
+        create_session(manager, verified: true)
+        # Specs run inside a transaction of their own.
+        open_transactions = ActiveRecord::Base.connection.open_transactions
+        depths = []
+        allow_any_instance_of(ActionMailer::MessageDelivery).to receive(:deliver_later) { depths << ActiveRecord::Base.connection.open_transactions }
+
+        post :approve, params: { id: request_record.hashid, role: :member }
+
+        expect(depths).to be_present
+        expect(depths).to all(eq(open_transactions))
+      end
     end
 
     context "when approving fails part way through" do
