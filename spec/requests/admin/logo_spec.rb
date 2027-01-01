@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "The admin logo", type: :request do
-  let(:admin) { create(:user, :make_admin) }
+  let_it_be(:admin) { create(:user, :make_admin) }
   let(:page) { Nokogiri::HTML(response.body) }
   let(:favicons) { page.css("link[rel='icon']").map { |link| link["href"] } }
   let(:sidebar_logo) { page.at_css("img[name='header-logo']")["src"] }

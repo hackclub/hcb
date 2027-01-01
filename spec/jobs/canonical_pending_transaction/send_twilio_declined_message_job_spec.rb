@@ -4,8 +4,8 @@ require "rails_helper"
 
 RSpec.describe CanonicalPendingTransaction::SendTwilioDeclinedMessageJob do
   # `phone_number_verified` is reset whenever `phone_number` changes, so set it separately.
-  let(:user) { create(:user, phone_number: "+18556254225").tap { |u| u.update!(phone_number_verified: true) } }
-  let(:stripe_card) { create(:stripe_card, :with_stripe_id, stripe_cardholder: create(:stripe_cardholder, user:)) }
+  let_it_be(:user) { create(:user, phone_number: "+18556254225").tap { |u| u.update!(phone_number_verified: true) } }
+  let_it_be(:stripe_card) { create(:stripe_card, :with_stripe_id, stripe_cardholder: create(:stripe_cardholder, user:)) }
   let(:authorization_method) { "chip" }
   let(:raw_pending_stripe_transaction) do
     create(:raw_pending_stripe_transaction, amount_cents: -12_34, stripe_transaction: {

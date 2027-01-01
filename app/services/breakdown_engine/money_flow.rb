@@ -55,12 +55,7 @@ module BreakdownEngine
       end
       income = consolidate(cents_by_source, other_label: "Other income")
 
-      cents_by_category = Hash.new(0)
-      expense_totals.each do |slug, amount_cents|
-        label = slug.present? ? TransactionCategory::Definition::ALL.fetch(slug).label : UNCATEGORIZED
-        cents_by_category[label] += amount_cents
-      end
-      expenses = consolidate(cents_by_category, other_label: "Other spending")
+      expenses = consolidate(expenses_by_category, other_label: "Other spending")
 
       totals = { money_in_cents:, money_out_cents: }
 
@@ -70,6 +65,14 @@ module BreakdownEngine
       expenses[NET_INCOME] = net_income if net_income.positive?
 
       build_graph(income, expenses, internal_transfer_destinations(expenses)).merge(totals)
+    end
+
+    # Money out in cents, by transaction category label
+    def expenses_by_category
+      expense_totals.each_with_object(Hash.new(0)) do |(slug, amount_cents), cents_by_category|
+        label = slug.present? ? TransactionCategory::Definition::ALL.fetch(slug).label : UNCATEGORIZED
+        cents_by_category[label] += amount_cents
+      end
     end
 
     private

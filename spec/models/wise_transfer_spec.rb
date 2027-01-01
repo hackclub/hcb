@@ -118,9 +118,9 @@ RSpec.describe WiseTransfer do
       expect(birthday_errors(1.year.from_now.strftime("%m/%d/%Y"))).to include("can't be in the future")
     end
 
-    it "accepts MM/DD/YYYY and the ISO dates older payout methods hold" do
+    it "accepts MM/DD/YYYY but not ISO dates" do
       expect(birthday_errors("01/15/1990")).to be_empty
-      expect(birthday_errors("1990-01-15")).to be_empty
+      expect(birthday_errors("1990-01-15")).to include("must be a valid date in MM/DD/YYYY format")
     end
 
     it "doesn't stop a transfer sent before it was required from being saved" do
@@ -204,7 +204,7 @@ RSpec.describe WiseTransfer do
     context "when the transfer pays out a reimbursement report" do
       # Payout holdings live on the reimbursement clearinghouse event, which
       # must exist for their pending transaction to be created.
-      let(:clearinghouse) { create(:event, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING) }
+      let_it_be(:clearinghouse) { create(:event, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING) }
       let(:wise_transfer) { create_sent_wise_transfer(event: clearinghouse) }
       let!(:payout_holding) do
         Reimbursement::PayoutHolding.create!(
@@ -290,7 +290,7 @@ RSpec.describe WiseTransfer do
   end
 
   describe "ledger" do
-    let(:event) { create(:event, :with_positive_balance) }
+    let_it_be(:event) { create(:event, :with_positive_balance) }
 
     def create_transfer
       WiseTransfer.create!(

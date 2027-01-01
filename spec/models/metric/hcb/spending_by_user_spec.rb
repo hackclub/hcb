@@ -3,43 +3,47 @@
 require "rails_helper"
 
 RSpec.describe Metric::Hcb::SpendingByUser do
-  let(:card_spender) { create(:user) }
-  let(:transferrer) { create(:user) }
+  let_it_be(:card_spender) { create(:user) }
+  let_it_be(:transferrer) { create(:user) }
 
   # The ranking is plain SQL over these tables, so insert the rows directly
   # instead of going through each model's balance checks and Stripe lookups.
-  let(:event) { create(:event) }
+  let_it_be(:event) { create(:event) }
   let(:ledger) { event.ledger || Ledger.create!(event:, primary: true) }
+  # The metric only counts rows from Metric.year, which isn't always the current
+  # year. insert! would otherwise date them with the database's clock.
+  let(:june) { Time.zone.local(Metric.year, 6, 1) }
 
   def card_spend(user, cents)
     cardholder = create(:stripe_cardholder, user:)
     row = {
-      amount_cents: -cents, date_posted: Date.current, unique_bank_identifier: "STRIPEISSUING1",
+      amount_cents: -cents, date_posted: june, unique_bank_identifier: "STRIPEISSUING1",
       stripe_transaction: { "cardholder" => cardholder.stripe_id }
     }
     RawStripeTransaction.insert!(row)
   end
 
   def ach_transfer(user, amount, **attributes)
-    AchTransfer.insert!({ creator_id: user.id, amount:, event_id: event.id, ledger_id: ledger.id, aasm_state: "deposited", **attributes })
+    AchTransfer.insert!({ creator_id: user.id, amount:, event_id: event.id, ledger_id: ledger.id, aasm_state: "deposited", created_at: june, **attributes })
   end
 
   def disbursement(user, amount)
     row = {
       requested_by_id: user.id, amount:, name: "Transfer", event_id: event.id, source_event_id: event.id,
-      source_ledger_id: ledger.id, destination_ledger_id: ledger.id, aasm_state: "deposited", transfer_type: "transfer"
+      source_ledger_id: ledger.id, destination_ledger_id: ledger.id, aasm_state: "deposited", transfer_type: "transfer",
+      created_at: june
     }
     Disbursement.insert!(row)
   end
 
   def check(user, amount, **attributes)
-    Check.insert!({ creator_id: user.id, amount:, aasm_state: "deposited", **attributes })
+    Check.insert!({ creator_id: user.id, amount:, aasm_state: "deposited", created_at: june, **attributes })
   end
 
   def increase_check(user, amount, **attributes)
     row = {
       user_id: user.id, amount:, event_id: event.id, ledger_id: ledger.id, aasm_state: "approved",
-      increase_status: "deposited", approved_at: Time.current, **attributes
+      increase_status: "deposited", approved_at: june, created_at: june, **attributes
     }
     IncreaseCheck.insert!(row)
   end
@@ -75,14 +79,14 @@ RSpec.describe Metric::Hcb::SpendingByUser do
 
   it "doesn't count rejected ACH transfers" do
     ach_transfer(transferrer, 500)
-    ach_transfer(transferrer, 9_000, rejected_at: Time.current)
+    ach_transfer(transferrer, 9_000, rejected_at: june)
 
     expect(ranking[transferrer.id]).to eq(500)
   end
 
   it "only counts checks that weren't rejected and Increase checks that were approved and deposited" do
     check(transferrer, 400)
-    check(transferrer, 9_000, rejected_at: Time.current)
+    check(transferrer, 9_000, rejected_at: june)
     increase_check(transferrer, 600)
     increase_check(transferrer, 9_000, increase_status: "pending")
     increase_check(transferrer, 9_000, approved_at: nil)

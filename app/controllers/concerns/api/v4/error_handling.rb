@@ -36,6 +36,12 @@ module Api
           render json: { error: "invalid_operation", messages: [e.message] }, status: :bad_request
         end
 
+        # Left to Rails, this goes to the web's error page, which sends a
+        # client without a browser session to log in.
+        rescue_from ActionController::ParameterMissing do |e|
+          render json: { error: "invalid_operation", messages: [e.message] }, status: :bad_request
+        end
+
         rescue_from Stripe::InvalidRequestError, Errors::StripeInvalidNameError do |e|
           render json: { error: "stripe_error", messages: [e.message] }, status: :bad_request
         end

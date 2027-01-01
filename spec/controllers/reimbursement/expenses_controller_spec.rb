@@ -116,13 +116,16 @@ RSpec.describe Reimbursement::ExpensesController do
     end
 
     context "when a manager moves an expense to another report" do
-      let(:manager) { create(:user) }
-      let(:event) { create(:event) }
-      let(:owner) { create(:user) }
-      let(:expense) { create(:reimbursement_expense, report: create(:reimbursement_report, user: owner, event:)) }
+      let_it_be(:manager) { create(:user) }
+      let_it_be(:event) { create(:event) }
+      let_it_be(:owner) { create(:user) }
+      let_it_be(:expense) { create(:reimbursement_expense, report: create(:reimbursement_report, user: owner, event:)) }
+
+      before_all do
+        create(:organizer_position, user: manager, event:)
+      end
 
       before do
-        create(:organizer_position, user: manager, event:)
         create_session(manager, verified: true)
       end
 

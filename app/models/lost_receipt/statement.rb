@@ -140,10 +140,6 @@ module LostReceipt
       self.class.accepted_signer_names(submitter || cardholder&.user)
     end
 
-    def expected_signer_name
-      expected_signer_names.first
-    end
-
     private
 
     # A transaction's receipts live on its ledger item (#14106).

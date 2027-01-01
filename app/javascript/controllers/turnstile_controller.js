@@ -28,9 +28,13 @@ export default class extends Controller {
       .then(turnstile => {
         if (!this.element.isConnected) return
 
+        const width = this.widgetTarget.clientWidth
+        const size = width > 0 && width < 300 ? 'compact' : 'normal'
+
         this.widgetId = turnstile.render(this.widgetTarget, {
           sitekey: this.sitekeyValue,
           action: this.actionValue,
+          size,
           'response-field': false,
           callback: token => this.#setToken(token),
           'expired-callback': () => this.#setToken(null),

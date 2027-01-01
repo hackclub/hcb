@@ -8,6 +8,7 @@
 #  aasm_state       :string           not null
 #  deleted_at       :datetime
 #  failed_at        :datetime
+#  fee_cents        :integer
 #  sent_at          :datetime
 #  created_at       :datetime         not null
 #  updated_at       :datetime         not null
@@ -69,23 +70,15 @@ class Payment
         after do
           payment.mark_sent!
 
-          fee = if payout.is_a?(WiseTransfer)
-                  if payout.ledger_item.nil?
-                    Rails.error.unexpected "Missing ledger item for WiseTransfer #{payout.id} on payment attempt #{id}"
-                    0
-                  else
-                    payout.ledger_item.amount_cents.abs - MoneyService.convert_to_usd_wise(payment.amount_cents, payment.currency)
-                  end
-                elsif payout.is_a?(Wire) && payout.usd_amount_cents < payment.event.minimum_wire_amount_cents
-                  Wire::SMALL_WIRE_FEE_AMOUNT_CENTS
-                else
-                  0
-                end
+          fee = calculate_fee_cents
 
-          if fee.positive?
-            Payment::AttemptMailer.with(attempt: self, fee:).sent_with_fee.deliver_later
+          if fee.nil?
+            Rails.error.unexpected "Missing USD amount for WiseTransfer #{payout.id} on payment attempt #{id}"
           elsif fee.negative?
-            Rails.error.unexpected "Negative fee (#{fee}) calculated for payment #{id}"
+            Rails.error.unexpected "Negative fee (#{fee}) calculated for payment attempt #{id} (payment #{payment_id})"
+          else
+            update!(fee_cents: fee)
+            Payment::AttemptMailer.with(attempt: self, fee:).sent_with_fee.deliver_later if fee.positive?
           end
         end
       end
@@ -98,8 +91,14 @@ class Payment
       end
 
       event :mark_failed do
-        transitions from: [:pending, :sent], to: :failed
-        after do |reason: nil|
+        transitions from: [:pending, :under_review, :sent], to: :failed
+        after do |options = {}|
+          reason = options[:reason]
+
+          # If this attempt transitioned directly from under_review,
+          # the payment still needs to be bumped to sent.
+          payment.mark_sent!(notify: false) if payment.under_review?
+
           Payment::AttemptMailer.with(attempt: self).failed_creator.deliver_later
           Payment::AttemptMailer.with(attempt: self, reason:).failed_payee.deliver_later
         end
@@ -131,6 +130,17 @@ class Payment
 
     after_create :create_transfer!
 
+    # Called by the payout when it has been sent out. Already sent/successful
+    # attempts are skipped (e.g. an ACH going deposited -> in_transit), but
+    # any other state means the payout and the attempt have diverged, so
+    # report it rather than silently skipping.
+    def payout_sent!
+      return mark_sent! if may_mark_sent?
+      return if sent? || successful?
+
+      Rails.error.unexpected "#{payout_type} #{payout_id} was sent, but its payment attempt #{id} is #{aasm_state}"
+    end
+
     def state_color
       return "info" if pending? || under_review? || sent?
       return "success" if successful?
@@ -143,6 +153,24 @@ class Payment
       return "Processing" if pending? || under_review?
 
       return aasm_state.humanize
+    end
+
+    def calculate_fee_cents
+      case payout
+      when WiseTransfer
+        # Use the transfer's own USD amount rather than its ledger item: the
+        # ledger item is only re-mapped after the transaction commits, so during
+        # mark_sent it still holds the quote from when the transfer was created,
+        # not the amount the admin just entered.
+        total_cents = payout.usd_amount_cents_or_quoted
+        return nil if total_cents.nil?
+
+        total_cents - MoneyService.convert_to_usd_wise(payment.amount_cents, payment.currency)
+      when Wire
+        payout.usd_amount_cents < payment.event.minimum_wire_amount_cents ? Wire::SMALL_WIRE_FEE_AMOUNT_CENTS : 0
+      else
+        0
+      end
     end
 
     private
@@ -164,7 +192,9 @@ class Payment
               amount: payment.amount_cents,
               memo: "Payment for \"#{payment.purpose}\".",
               payment_for: "Payment for \"#{payment.purpose}\".",
-              recipient_name: payment.payee.display_name,
+              # The payee's display name is only what the organizer typed;
+              # payouts go out under the legal entity's (legal) name.
+              recipient_name: legal_entity.name.presence || payment.payee.display_name,
               recipient_email: payment.payee.email,
               currency: payment.currency,
               user: payment.creator,

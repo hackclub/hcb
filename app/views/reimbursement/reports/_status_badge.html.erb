@@ -1,0 +1,5 @@
+<%# locals: (report:) %>
+
+<%= tag.span report.status_text,
+             class: class_names("ml0 badge bg-#{report.status_color}", "tooltipped tooltipped--e tooltipped--xl": report.status_description),
+             "aria-label": report.status_description %>

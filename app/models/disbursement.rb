@@ -23,6 +23,7 @@
 #  destination_transaction_category_id :bigint
 #  event_id                            :bigint
 #  fulfilled_by_id                     :bigint
+#  repayment_split_id                  :bigint
 #  requested_by_id                     :bigint
 #  source_event_id                     :bigint
 #  source_ledger_id                    :bigint           not null
@@ -36,6 +37,7 @@
 #  index_disbursements_on_destination_transaction_category_id  (destination_transaction_category_id)
 #  index_disbursements_on_event_id                             (event_id)
 #  index_disbursements_on_fulfilled_by_id                      (fulfilled_by_id)
+#  index_disbursements_on_repayment_split_id                   (repayment_split_id)
 #  index_disbursements_on_requested_by_id                      (requested_by_id)
 #  index_disbursements_on_source_event_id                      (source_event_id)
 #  index_disbursements_on_source_ledger_id                     (source_ledger_id)
@@ -49,6 +51,7 @@
 #  fk_rails_...  (destination_transaction_category_id => transaction_categories.id)
 #  fk_rails_...  (event_id => events.id)
 #  fk_rails_...  (fulfilled_by_id => users.id)
+#  fk_rails_...  (repayment_split_id => repayment_splits.id)
 #  fk_rails_...  (requested_by_id => users.id)
 #  fk_rails_...  (source_event_id => events.id)
 #  fk_rails_...  (source_ledger_id => ledgers.id)
@@ -103,11 +106,16 @@ class Disbursement < ApplicationRecord
     end
 
     event :mark_rejected do
+      # A split's transfers are rejected together (see Repayment::Split).
+      before do
+        repayment_split&.ensure_rejectable!(self)
+      end
       after do |fulfilled_by|
         update(fulfilled_by:)
         canonical_pending_transactions.each { |cpt| cpt.decline! }
         repayment&.revert_categories!
         create_activity(key: "disbursement.rejected", owner: fulfilled_by)
+        repayment_split&.reject_with!(self, fulfilled_by)
       end
       transitions from: [:scheduled, :reviewing, :pending], to: :rejected
     end
@@ -135,6 +143,12 @@ class Disbursement < ApplicationRecord
   has_many :approval_attempts, as: :transfer, class_name: "Governance::Admin::Transfer::ApprovalAttempt", inverse_of: :transfer
   has_one :repayment, dependent: :destroy, autosave: true, inverse_of: :disbursement
   has_one :repaid_ledger_item, through: :repayment
+  # Set on the transfers that undo an internal transfer and redo it as
+  # repayments (and any remaining internal transfer).
+  belongs_to :repayment_split, class_name: "Repayment::Split", optional: true, inverse_of: :disbursements
+  # When this transfer was undone and split into repayments (see Repayment::Split).
+  has_many :repayment_splits_as_original, class_name: "Repayment::Split", foreign_key: :original_disbursement_id, inverse_of: :original_disbursement, dependent: :restrict_with_exception
+  has_one :active_repayment_split, -> { active }, class_name: "Repayment::Split", foreign_key: :original_disbursement_id, inverse_of: :original_disbursement
 
   # What the transfer is for. Decides how each side is categorized.
   enum :transfer_type, { transfer: "transfer", repayment: "repayment", payment: "payment" }, prefix: true, validate: true
@@ -215,10 +229,18 @@ class Disbursement < ApplicationRecord
     requested_by.present? && !Authz.for(requested_by).allowed_to?(:request_as_receiving_team?, self)
   end
 
+  # A split's transfers are approved together (see Repayment::Split).
   def approve_by_admin(user)
-    # Don't check admin transfer limits for card grants. This method is also
-    # used to auto-approve card grants; even ones NOT sent by admins.
-    unless source_event == destination_event
+    return repayment_split.approve!(user) if repayment_split
+
+    approve_without_split(user)
+  end
+
+  def approve_without_split(user)
+    # Don't check admin transfer limits for card grants or repayment splits
+    # (which move no net money). This method is also used to auto-approve both,
+    # even when not sent by admins.
+    unless source_event == destination_event || repayment_split.present?
       GovernanceService::Admin::Transfer::Approval.new(
         transfer: self,
         amount_cents: amount,

@@ -3,9 +3,9 @@
 require "rails_helper"
 
 RSpec.describe "Command bar", type: :system do
-  let(:user) { create(:user, phone_number: "+18556254225") }
-  let!(:own_event) { create(:event, name: "Robotics Club North", organizers: [user]) }
-  let!(:other_event) { create(:event, name: "Robotics Club South") }
+  let_it_be(:user) { create(:user, phone_number: "+18556254225") }
+  let_it_be(:own_event) { create(:event, name: "Robotics Club North", organizers: [user]) }
+  let_it_be(:other_event) { create(:event, name: "Robotics Club South") }
 
   before do
     sign_in(user)

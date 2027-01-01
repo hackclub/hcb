@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe StripeCardService::Create do
-  let(:user) { create(:user) }
-  let(:event) { create(:event) }
+  let_it_be(:user) { create(:user) }
+  let_it_be(:event) { create(:event) }
 
   before do
     create(:stripe_cardholder, user:)

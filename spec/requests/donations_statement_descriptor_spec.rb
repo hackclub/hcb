@@ -7,7 +7,7 @@ require "rails_helper"
 RSpec.describe "Donation statement descriptor", type: :request do
   include DonationSupport
 
-  let(:event) { create(:event, name: "Hack Club Assemble 2026 Hackathon", short_name: "Assemble") }
+  let_it_be(:event) { create(:event, name: "Hack Club Assemble 2026 Hackathon", short_name: "Assemble") }
 
   before { stub_donation_payment_intent_creation }
 

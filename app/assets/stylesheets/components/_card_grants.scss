@@ -163,8 +163,8 @@ $grant-hairline: rgba(200, 200, 200, 0.35);
 
 .grant-section {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
+  align-items: flex-start;
+  flex-wrap: nowrap;
   gap: 0.625rem;
   margin: 2.5rem 0 0.875rem;
   font-size: 1.375rem;

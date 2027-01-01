@@ -49,7 +49,7 @@ RSpec.describe CanonicalPendingTransactionsController do
 
       post(:set_category, params: { id: cpt.id, canonical_pending_transaction: { category_slug: "rent" } }, as: :html)
 
-      expect(flash[:success]).to eq("Transaction category was successfully updated.")
+      expect(flash[:success]).to eq("Transaction category updated.")
       expect(response).to redirect_to(canonical_pending_transaction_path(cpt))
 
       cpt.reload
@@ -65,7 +65,7 @@ RSpec.describe CanonicalPendingTransactionsController do
 
     post(:set_category, params: { id: cpt.id, canonical_pending_transaction: { category_slug: "" } }, as: :html)
 
-    expect(flash[:success]).to eq("Transaction category was successfully updated.")
+    expect(flash[:success]).to eq("Transaction category updated.")
     expect(response).to redirect_to(canonical_pending_transaction_path(cpt))
 
     expect(cpt.reload.category).to be_nil

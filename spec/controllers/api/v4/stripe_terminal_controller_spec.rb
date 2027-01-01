@@ -4,7 +4,7 @@ require "rails_helper"
 
 RSpec.describe Api::V4::StripeTerminalController do
   describe "#connection_token" do
-    let(:user) { create(:user) }
+    let_it_be(:user) { create(:user) }
 
     before do
       allow(Stripe::Terminal::ConnectionToken).to receive(:create)

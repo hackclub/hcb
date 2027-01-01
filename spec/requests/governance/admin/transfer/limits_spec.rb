@@ -3,9 +3,9 @@
 require "rails_helper"
 
 RSpec.describe "POST /users/:id/update_admin_transfer_limit", type: :request do
-  let(:superadmin) { create(:user, access_level: :superadmin) }
-  let(:admin) { create(:user, :make_admin) }
-  let!(:limit) { create(:governance_admin_transfer_limit, user: admin, amount_cents: 1_000_00) }
+  let_it_be(:superadmin) { create(:user, access_level: :superadmin) }
+  let_it_be(:admin) { create(:user, :make_admin) }
+  let_it_be(:limit) { create(:governance_admin_transfer_limit, user: admin, amount_cents: 1_000_00) }
 
   def sign_in_with(session)
     allow_any_instance_of(SessionsHelper)

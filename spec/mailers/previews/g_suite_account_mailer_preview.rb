@@ -2,22 +2,11 @@
 
 class GSuiteAccountMailerPreview < ActionMailer::Preview
   def notify_user_of_activation
-    @recipient = GSuiteAccount.last
-    GSuiteAccountMailer.notify_user_of_activation(
-      recipient: @recipient.address,
-      address: @recipient.address,
-      password: @recipient.initial_password,
-      event: @recipient.g_suite.event.name
-    )
+    GSuiteAccountMailer.with(g_suite_account: GSuiteAccount.last).notify_user_of_activation
   end
 
   def notify_user_of_reset
-    @recipient = GSuiteAccount.last
-    GSuiteAccountMailer.notify_user_of_reset(
-      recipient: @recipient.address,
-      address: @recipient.address,
-      password: @recipient.initial_password
-    )
+    GSuiteAccountMailer.with(g_suite_account: GSuiteAccount.last).notify_user_of_reset
   end
 
   def notify_creator_of_bulk_upload

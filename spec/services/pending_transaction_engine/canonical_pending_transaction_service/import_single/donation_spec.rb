@@ -15,7 +15,7 @@ describe PendingTransactionEngine::CanonicalPendingTransactionService::ImportSin
   end
 
   context "when passing a raw pending donation transaction that is already processed" do
-    let(:raw_pending_donation_transaction) { create(:raw_pending_donation_transaction) }
+    let_it_be(:raw_pending_donation_transaction) { create(:raw_pending_donation_transaction) }
 
     before do
       _processed_donation_canonical_pending_transaction = create(:canonical_pending_transaction, raw_pending_donation_transaction:)
@@ -29,7 +29,7 @@ describe PendingTransactionEngine::CanonicalPendingTransactionService::ImportSin
   end
 
   context "attributes" do
-    let(:raw_pending_donation_transaction) { create(:raw_pending_donation_transaction, date_posted: Date.current, amount_cents: 42) }
+    let_it_be(:raw_pending_donation_transaction) { create(:raw_pending_donation_transaction, date_posted: Date.current, amount_cents: 42) }
 
     before do
       raw_pending_donation_transaction

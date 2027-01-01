@@ -1,0 +1,18 @@
+<%# locals: (activity:, p:, current_user: nil, **) %>
+
+<% current_user ||= p[:current_user] %>
+<% announcement = activity.trackable %>
+<%# Announcement::MonthlyJob publishes with no one signed in, so there's no owner. %>
+<% by_hcb = activity.owner.nil? %>
+
+<% if announcement.present? %>
+  <%= render layout: "/public_activity/common", locals: { activity:, current_user:, hide_owner: by_hcb, url: announcement_path(announcement) } do %>
+    <%= "HCB" if by_hcb %> published the <%= "monthly" if announcement.template_type == Announcement::Templates::Monthly.name %> announcement
+    <i><%= link_to announcement.title, announcement_path(announcement) %></i>
+    on <%= link_to announcement.event.name, announcement.event %>
+  <% end %>
+<% else %>
+  <%= render layout: "/public_activity/common", locals: { activity:, current_user:, hide_owner: by_hcb } do %>
+    <%= "HCB" if by_hcb %> published <i>a deleted announcement</i>
+  <% end %>
+<% end %>

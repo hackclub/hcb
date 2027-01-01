@@ -35,7 +35,7 @@ RSpec.describe "Authorization matrix: web pages", type: :request do
 
   describe "GET /:id/payments" do
     role_matrix(interface: :web, allowed: org_members,
-                org: -> { authz_org.tap { Flipper.enable(:payments_contractors_refresh_2026_06_26, it) } },
+                flags: %i[payments_contractors_refresh_2026_06_26],
                 authorizes: ->(event) { [:payments?, event] }) do |_user, event|
       get event_payments_path(event)
     end

@@ -5,8 +5,8 @@ require "rails_helper"
 RSpec.describe LegalEntitiesController do
   include SessionSupport
 
-  let(:user) { create(:user) }
-  let(:legal_entity) { create(:legal_entity, :business, name: "Acme", tin_hash: "abc") }
+  let_it_be(:user) { create(:user) }
+  let_it_be(:legal_entity) { create(:legal_entity, :business, name: "Acme", tin_hash: "abc") }
 
   before do
     legal_entity.users << user
@@ -16,8 +16,8 @@ RSpec.describe LegalEntitiesController do
   describe "GET #show for linked entities" do
     render_views
 
-    let(:event) { create(:event, name: "Hack Club HQ") }
-    let(:managed) { create(:legal_entity, :person, managing_event: event) }
+    let_it_be(:event) { create(:event, name: "Hack Club HQ") }
+    let_it_be(:managed) { create(:legal_entity, :person, managing_event: event) }
 
     before do
       create(:payee, event:, legal_entity: managed, email: user.email)
@@ -54,7 +54,7 @@ RSpec.describe LegalEntitiesController do
   end
 
   describe "POST #create_from_tax_form" do
-    let!(:tax_form) do
+    let_it_be(:tax_form) do
       create(:tax_form, :completed, legal_entity:, tin_hash: "def", entity_type: :business)
     end
 
@@ -118,10 +118,10 @@ RSpec.describe LegalEntitiesController do
   end
 
   describe "POST #replace" do
-    let!(:old_form) do
+    let_it_be(:old_form) do
       create(:tax_form, :completed, legal_entity:, tin_hash: "abc", entity_type: :business)
     end
-    let!(:new_form) do
+    let_it_be(:new_form) do
       create(:tax_form, :completed, legal_entity:, tin_hash: "def", entity_type: :business)
     end
 
@@ -151,9 +151,9 @@ RSpec.describe LegalEntitiesController do
     end
 
     context "with a managed legal entity linked to it" do
-      let(:event) { create(:event) }
-      let(:managed) { create(:legal_entity, :business, managing_event: event, name: "Acme (entered by org)") }
-      let!(:managed_payee) { create(:payee, event:, legal_entity: managed, email: user.email, display_name: "Acme") }
+      let_it_be(:event) { create(:event) }
+      let_it_be(:managed) { create(:legal_entity, :business, managing_event: event, name: "Acme (entered by org)") }
+      let_it_be(:managed_payee) { create(:payee, event:, legal_entity: managed, email: user.email, display_name: "Acme") }
       let!(:managed_payout_method) do
         managed.payout_methods.create!(
           details: LegalEntity::PayoutMethod::AchTransfer.create!(account_number: "87654321", routing_number: "021000021"),
@@ -206,9 +206,9 @@ RSpec.describe LegalEntitiesController do
   end
 
   describe "POST #create for a managed payee" do
-    let(:event) { create(:event) }
-    let(:managed) { create(:legal_entity, :person, managing_event: event) }
-    let!(:payee) { create(:payee, event:, legal_entity: managed, email: user.email) }
+    let_it_be(:event) { create(:event) }
+    let_it_be(:managed) { create(:legal_entity, :person, managing_event: event) }
+    let_it_be(:payee) { create(:payee, event:, legal_entity: managed, email: user.email) }
 
     before do
       allow(PaymentMailer).to receive(:with).and_return(double.as_null_object)
@@ -231,7 +231,7 @@ RSpec.describe LegalEntitiesController do
   describe "GET #show" do
     render_views
 
-    let!(:payout_method) do
+    let_it_be(:payout_method) do
       legal_entity.payout_methods.create!(default: true, details: create(:wise_transfer_payout_method_details))
     end
 

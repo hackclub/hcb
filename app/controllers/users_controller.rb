@@ -138,9 +138,13 @@ class UsersController < ApplicationController
     # An app whose tokens are all revoked already (say, a second click) has
     # nothing left to revoke, so nothing is logged. Expired tokens still count:
     # they can't be used, but revoking them is still the user cutting off the app.
-    latest_token = current_user.api_tokens.not_revoked.where(application_id: params[:id]).order(created_at: :desc).first
-
-    Doorkeeper::Application.revoke_tokens_and_grants_for(params[:id], current_user)
+    if params[:client].present?
+      # One AI app among those sharing HCB's MCP application (see User::ConnectedApp)
+      latest_token = User::ConnectedApp.revoke_client!(current_user, application_id: params[:id], client_key: params[:client]).max_by(&:created_at)
+    else
+      latest_token = current_user.api_tokens.not_revoked.where(application_id: params[:id]).order(created_at: :desc).first
+      Doorkeeper::Application.revoke_tokens_and_grants_for(params[:id], current_user)
+    end
     # Cutting off the app matters more than the log entry, so a failure to log
     # is reported rather than raised, and never undoes the revoke.
     Rails.error.handle { latest_token&.create_revoked_activity(owner: current_user) }
@@ -208,22 +212,7 @@ class UsersController < ApplicationController
   def edit_security
     @sessions = allowed_to?(:view_impersonated_sessions?, @user) ? @user.user_sessions : @user.user_sessions.not_impersonated
     @sessions = @sessions.not_expired
-    oauth_tokens_by_app = @user.api_tokens
-                               .where.not(application_id: nil)
-                               .accessible
-                               .includes(:application)
-                               .order(created_at: :desc)
-                               .group_by(&:application)
-    oauth_authorizations = oauth_tokens_by_app.map do |app, tokens|
-      OpenStruct.new(
-        application: app,
-        created_at: tokens.max_by(&:created_at).created_at,
-        first_authorized_at: tokens.min_by(&:created_at).created_at,
-        authorization_count: tokens.size,
-        tokens: tokens,
-      )
-    end
-    @all_sessions = (@sessions + oauth_authorizations).sort_by { |s| s.created_at }.reverse!
+    @all_sessions = (@sessions + User::ConnectedApp.for(@user)).sort_by { |s| s.created_at }.reverse!
 
     @expired_sessions = @user
                         .user_sessions
@@ -235,7 +224,7 @@ class UsersController < ApplicationController
     @last_reauthenticated_at = Login.complete.reauthentication
                                     .where(user_session_id: @sessions.map(&:id) + @expired_sessions.map(&:id))
                                     .group(:user_session_id)
-                                    .maximum(:created_at)
+                                    .maximum(Arel.sql("COALESCE(completed_at, created_at)"))
 
     authorize! @user
   end
@@ -261,7 +250,7 @@ class UsersController < ApplicationController
     if @totp.may_mark_verified? && @totp.verify(params[:code], drift_behind: 15, after: @user.totp&.last_used_at)
       @user.totp&.mark_expired!
       @totp.mark_verified!
-      redirect_to security_user_path(@user), flash: { success: "Your time-based OTP has been successfully configured." }
+      redirect_to security_user_path(@user), flash: { success: "Your time-based OTP has been configured." }
     else
       @invalid = true
       render :generate_totp
@@ -451,8 +440,10 @@ class UsersController < ApplicationController
         end
       end
 
+      # Only the staff page sends `locked`. Other settings forms leave it out, and
+      # saving one of them must not unlock the account.
       locked = params[:user][:locked] == "1"
-      if @user.locked? != locked
+      if params[:user].key?(:locked) && @user.locked? != locked
         if @user == current_user
           flash[:error] = "As much as you might desire to, you cannot lock yourself out."
           return redirect_to admin_user_path(@user)

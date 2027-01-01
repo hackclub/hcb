@@ -9,10 +9,10 @@
   <%= modal "Get support for your card grant", id: "support_card_grant_#{card_grant.id}" do %>
     <%= MarkdownService.instance.render(setting.support_message) %>
 
-    <% if setting.support_url.present? %>
+    <% if setting.support_link.present? %>
       <footer class="modal__action-row pt1 flex justify-end sticky bottom-0 mt2" style="border-top: none;">
         <div>
-          <%= link_to setting.support_url, target: "_blank", rel: "noopener", class: "btn btn--primary" do %>
+          <%= link_to setting.support_link, target: "_blank", rel: "noopener", class: "btn btn--primary" do %>
             <% if setting.slack_support? %>
               <%= inline_icon "slack" %>
               Contact <%= card_grant.event.name %> on Slack

@@ -54,7 +54,7 @@ RSpec.describe CanonicalTransaction, type: :model do
     end
 
     it "emails the cardholder when it settles for a different amount than was authorized" do
-      expect { import_stripe_transaction(amount_cents: -6_00) }.to have_enqueued_mail(CanonicalPendingTransactionMailer, :notify_settled)
+      expect { import_stripe_transaction(amount_cents: -6_00) }.to have_enqueued_mail(CardChargeMailer, :settled)
     end
 
     it "leaves a refund alone, since the charge's capture already settled it" do
@@ -63,6 +63,37 @@ RSpec.describe CanonicalTransaction, type: :model do
 
       expect(cpt.reload.canonical_transactions).to contain_exactly(capture)
       expect(refund.canonical_pending_transaction).to be_nil
+    end
+  end
+
+  describe "#stripe_cardholder" do
+    let(:canonical_transaction) { build(:canonical_transaction, transaction_source: raw_stripe_transaction) }
+
+    context "when the cardholder in Stripe's JSON was never synced" do
+      let(:stripe_card) { create(:stripe_card, :with_stripe_id) }
+      let(:raw_stripe_transaction) do
+        create(:raw_stripe_transaction, stripe_card:).tap do |rst|
+          rst.update!(stripe_transaction: rst.stripe_transaction.merge("cardholder" => "ich_never_synced"))
+        end
+      end
+
+      it "returns the card's cardholder" do
+        expect(canonical_transaction.stripe_cardholder).to eq(stripe_card.stripe_cardholder)
+      end
+    end
+
+    context "when we don't have the card" do
+      let(:stripe_cardholder) { create(:stripe_cardholder) }
+      let(:raw_stripe_transaction) do
+        create(:raw_stripe_transaction).tap do |rst|
+          rst.update!(stripe_transaction: rst.stripe_transaction.merge("card" => "ic_unknown", "cardholder" => stripe_cardholder.stripe_id))
+        end
+      end
+
+      it "falls back to the cardholder in Stripe's JSON" do
+        expect(canonical_transaction.stripe_card).to be_nil
+        expect(canonical_transaction.stripe_cardholder).to eq(stripe_cardholder)
+      end
     end
   end
 

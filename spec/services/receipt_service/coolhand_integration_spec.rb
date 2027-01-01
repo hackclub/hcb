@@ -6,11 +6,12 @@ require "rails_helper"
 # endpoints stubbed: the model request carries a call id we chose, Coolhand logs it under that id, and the
 # comparison with the Ruby matcher is sent as feedback on the same request.
 RSpec.describe "Receipt matching with Coolhand" do
-  let(:user) { create(:user) }
+  let_it_be(:user) { create(:user) }
   let(:coolhand_logs) { [] }
   let(:coolhand_feedback) { [] }
 
-  let!(:ledger_item) { create_card_charge(user:) }
+  # Made for every example either way; each example's receipts roll back.
+  let_it_be(:ledger_item) { create_card_charge(user:) }
   let(:receipt) do
     receipt = create_bin_receipt(user:)
     receipt.update!(extracted_total_amount_cents: 12_34, extracted_card_last4: ledger_item.linked_object.stripe_card.last4, extracted_date: ledger_item.datetime.to_date,

@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe Metric::User::ReimbursementCount do
-  let(:user) { create(:user) }
+  let_it_be(:user) { create(:user) }
 
   def report(aasm_state:, submitted_at:, reimbursed_at: nil)
     create(:reimbursement_report, user:).tap do |report|

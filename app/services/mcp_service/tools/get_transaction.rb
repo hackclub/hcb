@@ -5,10 +5,10 @@ module McpService
     class GetTransaction < Base
       tool_name "get_transaction"
       title "Get transaction"
-      description "Gets one transaction by its ID (txn_...): whether it has a receipt (has_receipt, missing_receipt) and the receipts attached to it."
+      description "Gets one transaction by its ID (lit_...): whether it has a receipt (has_receipt, missing_receipt), the receipts attached to it and, for a card charge, the last four digits of the card it was made on (card.last4)."
       input_schema(
         properties: {
-          transaction_id: { type: "string", description: "The transaction's ID (txn_...)." }
+          transaction_id: { type: "string", description: "The transaction's ID (lit_...). txn_... IDs still work but are deprecated." }
         },
         required: ["transaction_id"]
       )
@@ -18,13 +18,14 @@ module McpService
         private
 
         def perform(context, transaction_id:)
-          hcb_code = find_transaction!(transaction_id)
-          context.authorize!(hcb_code, :show?)
+          item = find_transaction!(transaction_id)
+          context.authorize!(item, :show?)
 
-          item = hcb_code.ledger_item
-          raise ActiveRecord::RecordNotFound if item.nil?
+          transaction = Serializer.transaction(item)
+          # A charge on a card grant's card is authored by the grant's recipient
+          transaction[:author]&.delete(:slug) unless show_grant_recipient_slug?(context, item.primary_ledger&.card_grant)
 
-          Serializer.transaction(item).merge(
+          transaction.merge(
             receipts: item.receipts.with_attached_file.map { |receipt| Serializer.receipt(receipt) }
           )
         end

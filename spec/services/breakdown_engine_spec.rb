@@ -29,7 +29,7 @@ RSpec.describe BreakdownEngine do
   end
 
   describe ".timeframes_for" do
-    let(:event) { create(:event, created_at: 2.years.ago) }
+    let_it_be(:event) { create(:event, created_at: Time.zone.local(2024, 6, 1)) }
 
     def add_items(count, year:, ledger: event.ledger, ct_count: 1)
       count.times do

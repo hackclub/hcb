@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "Admin tools pinned cards", type: :system do
-  let(:user) { create(:user, :make_auditor) }
+  let_it_be(:user) { create(:user, :make_auditor) }
 
   let(:pinned_section) { find("[data-admin-tools-pinned-cards-target=pinnedSection]", visible: :all) }
   let(:pinned_grid) { "[data-admin-tools-pinned-cards-target=pinnedGrid]" }

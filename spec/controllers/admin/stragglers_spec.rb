@@ -12,12 +12,12 @@ RSpec.describe AdminController, type: :controller do
   include AdminUiParityHelpers
   render_views
 
-  let(:admin) { create(:user, :make_admin) }
+  let_it_be(:admin) { create(:user, :make_admin) }
 
   before { create_session(admin, verified: true) }
 
   describe "#transaction" do
-    let(:canonical_transaction) { create(:canonical_transaction, memo: "WISE INC 1234", transaction_source: create(:raw_csv_transaction)) }
+    let_it_be(:canonical_transaction) { create(:canonical_transaction, memo: "WISE INC 1234", transaction_source: create(:raw_csv_transaction)) }
 
     it "submits the same mapping forms in both layouts" do
       before, after = contracts_in_both_layouts(admin) { get :transaction, params: { id: canonical_transaction.id } }
@@ -80,7 +80,7 @@ RSpec.describe Admin::EventGroupsController, type: :controller do
   include AdminUiParityHelpers
   render_views
 
-  let(:admin) { create(:user, :make_admin) }
+  let_it_be(:admin) { create(:user, :make_admin) }
 
   before do
     create_session(admin, verified: true)
@@ -112,7 +112,7 @@ RSpec.describe DocumentsController, type: :controller do
   include AdminUiParityHelpers
   render_views
 
-  let(:admin) { create(:user, :make_admin) }
+  let_it_be(:admin) { create(:user, :make_admin) }
 
   before { create_session(admin, verified: true) }
 

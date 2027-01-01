@@ -1,0 +1,36 @@
+<%# locals: (destination_event:) %>
+
+<%# Search and filters over the destination's expenses that can be repaid, and the rows to pick from (DisbursementsController#repayable_transactions). Inside a transaction-selection controller, which the rows check off. The repayment-picker targets let the transfer form switch destinations. %>
+<%= form_with url: repayable_transactions_disbursements_path, method: :get, class: "mb-3", data: { turbo_frame: "repayable_transactions", controller: "form", repayment_picker_target: "form" } do |form| %>
+  <%= form.hidden_field :destination_event_id, value: destination_event&.public_id, data: { repayment_picker_target: "destination" } %>
+
+  <%# Search, dates, and category on one line; on a phone, the search takes its own line. %>
+  <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
+    <div class="input input-group max-w-none h-[40px] basis-full sm:basis-auto flex-1 min-w-0">
+      <%= inline_icon "search" %>
+      <%= form.search_field :q, placeholder: "Search by memo or amount", autocomplete: "off", class: "bg-transparent", aria: { label: "Search expenses" }, data: { action: "input->form#submitDebounced" } %>
+    </div>
+    <%# The calendar closing announces the range, so the list refilters once per range rather than per click. %>
+    <div
+      class="shrink-0 [&_.input-group]:h-[40px]"
+      data-controller="date-range-picker"
+      data-date-range-picker-mode-value="popover"
+      data-date-range-picker-filter-button-value="false"
+      data-date-range-picker-name-start-value="start"
+      data-date-range-picker-name-end-value="end"
+      data-date-range-picker-placeholder-start-value="Start date"
+      data-date-range-picker-placeholder-end-value="End date"
+      data-date-range-picker-max-value="<%= Date.current.iso8601 %>"
+      data-action="date-range-picker:change->form#submit"></div>
+    <%= form.select :category,
+                    TransactionCategory.filterable.map { |category| [category.definition.label, category.slug] },
+                    { include_blank: "All categories" },
+                    class: "shrink-0 !w-auto !max-w-[11rem] !h-[40px] !m-0",
+                    aria: { label: "Category" },
+                    data: { action: "change->form#submit" } %>
+  </div>
+<% end %>
+
+<%= turbo_frame_tag "repayable_transactions", src: (repayable_transactions_disbursements_path(destination_event_id: destination_event.public_id) if destination_event), loading: :lazy, data: { repayment_picker_target: "frame" } do %>
+  <%= render "application/loading_container", klass: "py-8" %>
+<% end %>

@@ -31,7 +31,7 @@ class McpReceiptsController < ActionController::API
 
     render status: :created, json: {
       receipt: McpService::Serializer.receipt(receipt),
-      attached_to: hcb_code ? { transaction_id: hcb_code.public_id, url: hcb_code_url(hcb_code) } : "receipt_bin"
+      attached_to: hcb_code ? { transaction_id: @ledger_item.public_id, url: hcb_code_url(hcb_code) } : "receipt_bin"
     }
   rescue ActiveRecord::RecordInvalid => e
     render_error(:unprocessable_content, e.record.errors.full_messages.to_sentence)

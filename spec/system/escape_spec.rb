@@ -4,8 +4,8 @@ require "rails_helper"
 
 # Escape closes whatever's on top, one press at a time (app/javascript/layers.js)
 RSpec.describe "Escape", type: :system do
-  let(:user) { create(:user, phone_number: "+18556254225") }
-  let!(:event) { create(:event, organizers: [user]) }
+  let_it_be(:user) { create(:user, phone_number: "+18556254225") }
+  let_it_be(:event) { create(:event, organizers: [user]) }
 
   def press_escape = page.driver.browser.keyboard.type(:escape)
 
