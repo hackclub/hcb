@@ -12,7 +12,7 @@ module SetLedgerFilters
   ].freeze
 
   included do
-    rescue_from Ledger::Query::Error, with: :render_invalid_filters
+    rescue_from Ledger::Query::Error, with: :redirect_to_unfiltered
     helper_method :ledger_filters, :ledger_filters_frame
 
     private
@@ -36,11 +36,11 @@ module SetLedgerFilters
       return unless @ledger_filters_disabled
       return if FILTER_PARAMS.none? { |name| params[name].present? }
 
-      render_invalid_filters
+      render plain: "Invalid parameters. Please try again", status: :bad_request
     end
 
-    def render_invalid_filters
-      render plain: "Invalid parameters. Please try again", status: :bad_request
+    def redirect_to_unfiltered
+      redirect_to request.path, flash: { error: "That filter link didn’t work, so we’re showing all transactions." }
     end
 
     # Accepts what the filter menu's date range picker does (see `#parseDate` in
@@ -78,7 +78,7 @@ module SetLedgerFilters
       return if performed?
 
       @filters = parse_ledger_filters
-      return render_invalid_filters unless @filters
+      return redirect_to_unfiltered unless @filters
 
       @ledger = @event.ledger
       @ledgers = if @use_card_grant_ledgers

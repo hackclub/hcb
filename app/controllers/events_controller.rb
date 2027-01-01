@@ -1408,7 +1408,7 @@ class EventsController < ApplicationController
 
     @merchant = params[:merchant]
     @filters = parse_ledger_filters
-    return render_invalid_filters unless @filters
+    return redirect_to_unfiltered unless @filters
 
     # Cached rather than grouping the ledger's card charges on every page
     # that shows the filter menu, since its Merchant tab loads with the page.

@@ -365,10 +365,13 @@ RSpec.describe EventsController do
         expect(response.body).not_to include("Large purchase")
       end
 
-      it "rejects a query param that isn't a valid query" do
-        get(:ledger, params: { event_id: event.slug, query: { "$and": [{ tag: { "$gt": 1 } }] }.to_json })
+      it "falls back to the unfiltered ledger with a notice when the query is broken" do
+        [{ "$and": [{ tag: { "$gt": 1 } }] }.to_json, '{"$and":[{"author'].each do |query|
+          get(:ledger, params: { event_id: event.slug, query: })
 
-        expect(response).to have_http_status(:bad_request)
+          expect(response).to redirect_to(event_ledger_path(event))
+          expect(flash[:error]).to eq("That filter link didn’t work, so we’re showing all transactions.")
+        end
       end
 
       it "shows the applied tag as a chip and marks it active in the menu" do
