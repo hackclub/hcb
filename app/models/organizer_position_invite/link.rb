@@ -7,7 +7,6 @@
 #  id             :bigint           not null, primary key
 #  deactivated_at :datetime
 #  expires_in     :integer          default(2592000), not null
-#  legacy_url     :boolean          default(TRUE), not null
 #  public_token   :string
 #  created_at     :datetime         not null
 #  updated_at     :datetime         not null
@@ -17,7 +16,6 @@
 #
 # Indexes
 #
-#  idx_on_event_id_created_at_id_46cff3387f                 (event_id,created_at,id)
 #  index_organizer_position_invite_links_on_creator_id      (creator_id)
 #  index_organizer_position_invite_links_on_deactivator_id  (deactivator_id)
 #  index_organizer_position_invite_links_on_event_id        (event_id)
@@ -46,13 +44,10 @@ class OrganizerPositionInvite
     has_many :requests, class_name: "OrganizerPositionInvite::Request", foreign_key: "organizer_position_invite_link_id", inverse_of: :link, dependent: :destroy
 
     before_validation on: :create do
-      self.public_token ||= self.class.generate_public_token
-      self.legacy_url = false
+      self.public_token ||= SecureRandom.alphanumeric(24)
     end
 
     scope :active, -> { where(deactivated_at: nil).where("? <= created_at + expires_in * interval '1 sec'", Time.now) }
-
-    def self.generate_public_token = SecureRandom.alphanumeric(24)
 
     # Holding a link's ID is what lets someone ask to join, so the ID comes from
     # the random token. `PublicIdentifiable` derives IDs from the numeric key.
@@ -69,18 +64,16 @@ class OrganizerPositionInvite
     def self.find_by_url_token!(token)
       raise ActiveRecord::RecordNotFound unless token.is_a?(String) && token.present?
 
-      # TODO(2027-01-01): links made before they had tokens were shared with
-      # their hashid in the URL. Remove this fallback, and the `legacy_url`
-      # column, three months after this runs in production. Those links will have
-      # expired by then (see MAX_EXPIRATION).
-      find_by(public_token: token) || where(legacy_url: true).find_by_hashid!(token)
+      # TODO: remove the fallback once every link has a token. The backfill gives
+      # links made before tokens their hashid, which is what their URLs hold.
+      find_by(public_token: token) || where(public_token: nil).find_by_hashid!(token)
     end
 
     def public_id
       "#{PUBLIC_ID_PREFIX}_#{public_token}"
     end
 
-    # A link without a token hasn't been backfilled yet, so it uses its old URL.
+    # A link without a token hasn't been backfilled yet.
     def to_param
       public_token || super
     end

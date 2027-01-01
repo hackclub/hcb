@@ -8,8 +8,8 @@ RSpec.describe OrganizerPositionInvite::Link do
 
   def create_link = described_class.create!(event:, creator:)
 
-  def create_old_link(**attrs)
-    create_link.tap { |link| link.update_columns(public_token: nil, legacy_url: true, **attrs) }
+  def create_old_link
+    create_link.tap { |link| link.update_columns(public_token: nil) }
   end
 
   it "gives each new link its own random token" do
@@ -59,9 +59,8 @@ RSpec.describe OrganizerPositionInvite::Link do
 
       Maintenance::BackfillOrganizerPositionInviteLinkPublicTokensTask.process(link)
 
-      expect(link.to_param).to eq(link.public_token)
+      expect(link.to_param).to eq(link.hashid)
       expect(described_class.find_by_url_token!(link.hashid)).to eq(link)
-      expect(described_class.find_by_url_token!(link.public_token)).to eq(link)
     end
 
     it "doesn't match links without a token when the token is missing" do

@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2027_01_01_040001) do
+ActiveRecord::Schema[8.1].define(version: 2027_01_01_041827) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -2008,12 +2008,10 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_040001) do
     t.bigint "deactivator_id"
     t.bigint "event_id", null: false
     t.integer "expires_in", default: 2592000, null: false
-    t.boolean "legacy_url", default: true, null: false
     t.string "public_token"
     t.datetime "updated_at", null: false
     t.index ["creator_id"], name: "index_organizer_position_invite_links_on_creator_id"
     t.index ["deactivator_id"], name: "index_organizer_position_invite_links_on_deactivator_id"
-    t.index ["event_id", "created_at", "id"], name: "idx_on_event_id_created_at_id_46cff3387f"
     t.index ["event_id"], name: "index_organizer_position_invite_links_on_event_id"
   end
 

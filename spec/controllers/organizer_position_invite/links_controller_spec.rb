@@ -16,7 +16,7 @@ RSpec.describe OrganizerPositionInvite::LinksController, type: :controller do
   let(:link) { event.organizer_position_invite_links.create!(creator: manager) }
 
   def make_old(link)
-    link.update_columns(public_token: nil, legacy_url: true)
+    link.update_columns(public_token: nil)
   end
 
   describe "#show" do

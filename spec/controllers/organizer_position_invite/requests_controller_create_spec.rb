@@ -25,7 +25,7 @@ RSpec.describe OrganizerPositionInvite::RequestsController, type: :controller do
     end
 
     it "accepts the hashid of a link made before tokens" do
-      link.update_columns(public_token: nil, legacy_url: true)
+      link.update_columns(public_token: nil)
 
       post(:create, params: { link_id: link.hashid })
 
