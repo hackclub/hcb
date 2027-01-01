@@ -15,8 +15,13 @@ RSpec.describe "Authorization matrix: manual transfers", type: :policy do
       describe "on an org with Transfers" do
         transfer = ->(event) { model.new(event:) }
 
-        rule_matrix :new?, record: transfer, web: on_the_org + %i[auditor admin], v4: on_the_org
-        rule_matrix :create?, record: transfer, web: managers + %i[admin], v4: managers
+        describe "new?" do
+          rule_matrix :new?, record: transfer, web: on_the_org + %i[auditor admin], v4: on_the_org
+        end
+
+        describe "create?" do
+          rule_matrix :create?, record: transfer, web: managers + %i[admin], v4: managers
+        end
       end
 
       describe "on an org with Payments" do
@@ -25,10 +30,15 @@ RSpec.describe "Authorization matrix: manual transfers", type: :policy do
           model.new(event:)
         end
 
-        rule_matrix :new?, record: transfer, web: %i[auditor admin], v4: []
-        rule_matrix :create?, record: transfer, web: %i[admin], v4: []
+        describe "new?" do
+          rule_matrix :new?, record: transfer, web: %i[auditor admin], v4: []
+        end
 
-        describe "with an admin:write token" do
+        describe "create?" do
+          rule_matrix :create?, record: transfer, web: %i[admin], v4: []
+        end
+
+        describe "create? with an admin:write token" do
           rule_matrix :create?, record: transfer, v4_scopes: "read write admin:write", v4: %i[admin admin_pretending]
         end
       end
