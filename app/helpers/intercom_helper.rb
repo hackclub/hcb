@@ -10,7 +10,6 @@ module IntercomHelper
     app_id = Credentials.fetch(:INTERCOM, :APP_ID).presence
     secret = Credentials.fetch(:INTERCOM, :API_SECRET).presence
     return {} unless app_id && secret && signed_in? && !current_session.impersonated?
-    return {} unless Flipper.enabled?(:intercom_widget_2026_12_26, current_user)
 
     token = JWT.encode({ user_id: current_user.public_id, email: current_user.email, exp: 1.hour.from_now.to_i }, secret, "HS256")
 
