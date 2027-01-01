@@ -8,7 +8,8 @@ class WiseTransferPolicy < ApplicationPolicy
   alias_rule :view_processing_tools?, to: :auditor?
   def approve? = staff?(:write)
   def reject? = staff?(:write)
-  def update? = staff?(:write)
+  def edit? = staff?(:write) && (record.pending? || record.approved?)
+  def update? = staff?(:write) && (record.pending? || record.approved?)
   def mark_sent? = staff?(:write)
   def mark_failed? = staff?(:write)
 
