@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class ReimbursementMailer < ApplicationMailer
+  include IndividualDelivery
+
   def invitation
     @report = params[:report]
 
@@ -33,9 +35,9 @@ class ReimbursementMailer < ApplicationMailer
     else
       reviewers = @report.event.reimbursement_reviewers.where.not(id: @report.user)
       reviewers = User.where(id: @report.event.organizer_positions.manager.select(:user_id)).where.not(id: @report.user) unless reviewers.exists?
-      to = reviewers.map(&:email_address_with_name)
-      to << @report.event.config.contact_email if @report.event.config.contact_email.present?
-      mail to:, subject: "[Reimbursements / #{@report.event.name}] Review Requested: #{@report.name}"
+      recipients = reviewers.map(&:email_address_with_name)
+      recipients << @report.event.config.contact_email if @report.event.config.contact_email.present?
+      mail_individually recipients, subject: "[Reimbursements / #{@report.event.name}] Review Requested: #{@report.name}"
     end
   end
 

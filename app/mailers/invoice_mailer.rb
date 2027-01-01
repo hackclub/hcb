@@ -1,19 +1,20 @@
 # frozen_string_literal: true
 
 class InvoiceMailer < ApplicationMailer
+  include IndividualDelivery
+
   def notify_organizers_sent
     @invoice = params[:invoice]
     @emails = @invoice.sponsor.event.organizer_contact_emails(only_managers: true)
 
-    mail to: @emails, subject: "#{@invoice.event.name}: #{@invoice.creator.name} sent an invoice to #{@invoice.sponsor.name}"
+    mail_individually @emails, subject: "#{@invoice.event.name}: #{@invoice.creator.name} sent an invoice to #{@invoice.sponsor.name}"
   end
 
   def notify_organizers_paid
     @invoice = params[:invoice]
     @emails = @invoice.sponsor.event.organizer_contact_emails
-    @emails = @emails.length > 10 ? [@invoice.creator.email_address_with_name] : @emails
 
-    mail to: @emails, subject: "Payment from #{@invoice.sponsor.name} has arrived 💵"
+    mail_individually @emails, subject: "Payment from #{@invoice.sponsor.name} has arrived 💵"
   end
 
   def refunded

@@ -8,6 +8,9 @@ RSpec.describe "Reimbursement report activities", type: :system do
   let_it_be(:event) { create(:event, name: "Hack The Seas") }
 
   before_all do
+    # Accepting an invite to an organization that already has members creates a
+    # system-authored "new team member" announcement.
+    create(:user, id: User::SYSTEM_USER_ID, email: User::SYSTEM_USER_EMAIL)
     create(:organizer_position_invite, :accepted, event:, user: submitter)
     create(:organizer_position_invite, :accepted, event:, user: manager)
   end

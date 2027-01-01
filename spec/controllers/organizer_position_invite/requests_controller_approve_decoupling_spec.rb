@@ -20,6 +20,11 @@ RSpec.describe OrganizerPositionInvite::RequestsController, type: :controller do
       m
     end
 
+    before do
+      # Accepting an invite creates a system-authored "new team member" announcement.
+      allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL))
+    end
+
     def build_request_for(requester:)
       link = event.organizer_position_invite_links.create!(creator: requester, expires_in: 0)
       OrganizerPositionInvite::Request.create!(requester:, link:)
