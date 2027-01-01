@@ -175,8 +175,22 @@
               <td class="nowrap"><%= invoice.period_label || tag.span("—", class: "muted") %></td>
               <td class="text-right"><%= render_money invoice.amount_cents %></td>
               <td class="text-right">
-                <%# Wraps so that a long description leaves both actions in view %>
-                <div class="flex flex-wrap items-center justify-end gap-2">
+                <%# One line, so rows stay the same height and the table fits without scrolling sideways %>
+                <div class="flex flex-nowrap items-center justify-end gap-2 nowrap">
+                  <%# Everything on the invoice, including files the organization added, so an upload can be seen to have gone through %>
+                  <% if invoice.receipts.any? %>
+                    <div data-controller="menu" data-menu-placement-value="bottom-end">
+                      <button type="button" class="btn btn-small bg-muted" aria-label="Files on this invoice" data-menu-target="toggle" data-action="menu#toggle">
+                        <%= inline_icon "attachment", size: 20 %>
+                        <%= invoice.receipts.size %>
+                      </button>
+                      <div class="menu__content menu__content--2 menu__content--compact" data-menu-target="content">
+                        <% invoice.receipts.sort_by(&:created_at).each do |receipt| %>
+                          <%= link_to receipt.file.filename.to_s, rails_blob_path(receipt.file, disposition: "inline"), target: "_blank", class: "ph-mask" %>
+                        <% end %>
+                      </div>
+                    </div>
+                  <% end %>
                   <%# A file left off the invoice can be added until it's reviewed. Picking one sends it straight away. %>
                   <% if invoice.receipts.size < invoice.receipt_limit %>
                     <%= form_with url: receipts_path, multipart: true, data: { turbo: false, controller: "form" } do |form| %>
@@ -189,7 +203,10 @@
                       <%= form.label :file, "Add file", for: dom_id(invoice, :file), class: "btn btn-small bg-muted peer-focus-visible:outline" %>
                     <% end %>
                   <% end %>
-                  <%= button_to "Cancel", cancel_payroll_invoice_path(invoice), class: "btn btn-small bg-muted", data: { turbo_confirm: "Cancel this invoice? #{invoice.event.name} will no longer be able to review it." } %>
+                  <%= button_to cancel_payroll_invoice_path(invoice), class: "pop tooltipped tooltipped--w", form_class: "flex", aria: { label: "Cancel invoice" },
+                        data: { turbo_confirm: "Cancel this invoice? #{invoice.event.name} will no longer be able to review it." } do %>
+                    <%= inline_icon "view-close", size: 24 %>
+                  <% end %>
                 </div>
               </td>
             </tr>

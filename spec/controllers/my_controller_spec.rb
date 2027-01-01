@@ -739,6 +739,14 @@ RSpec.describe MyController do
         expect(add_file_form.at_css("label").text).to eq("Add file")
       end
 
+      it "lists the files already on it" do
+        get :pay
+
+        files_menu = Nokogiri::HTML5(response.body).at_css("[data-controller='menu']:has(button[aria-label='Files on this invoice'])")
+        expect(files_menu.at_css("button").text.squish).to eq("1")
+        expect(files_menu.css("a").map(&:text)).to eq(["receipt.png"])
+      end
+
       it "doesn't once the invoice holds as many files as it can" do
         stub_const("Payroll::Invoice::MAX_FILES", 1)
 
