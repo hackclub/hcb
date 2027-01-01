@@ -149,7 +149,7 @@ class IncreaseCheck < ApplicationRecord
   has_one :payment, through: :payment_attempt
 
   after_create do
-    create_canonical_pending_transaction!(event:, amount_cents: -amount, memo: "OUTGOING CHECK", date: created_at)
+    create_canonical_pending_transaction!(event:, amount_cents: -amount, memo: "OUTGOING CHECK", date: created_at).put_on_ledger!
   end
 
   after_update if: -> { column_status_previously_changed?(to: "stopped") } do
@@ -226,6 +226,7 @@ class IncreaseCheck < ApplicationRecord
   normalizes :recipient_email, with: ->(recipient_email) { recipient_email.strip.downcase }
 
   validate on: :create do
+    event.lock_balance!
     if amount > event.balance_available_v2_cents
       errors.add(:amount, "You don't have enough money to send this transfer! Your balance is #{ApplicationController.helpers.render_money(event.balance_available_v2_cents)}.")
     end

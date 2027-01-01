@@ -62,11 +62,8 @@ module DisbursementService
 
       validate_transfer_type!
 
-      # Saving the transfer (or, before this, a card grant) makes Postgres take a
-      # FOR KEY SHARE lock on the organizations it references. A plain FOR UPDATE
-      # conflicts with that, so opposite transfers would deadlock. This mode
-      # doesn't, and still makes transfers from one organization take turns.
-      @source_event.with_lock("FOR NO KEY UPDATE") do
+      ActiveRecord::Base.transaction do
+        @source_event.lock_balance!
         ensure_ample_balance!
 
         ActiveRecord::Base.transaction do
@@ -106,6 +103,8 @@ module DisbursementService
             i_cpt.update(fronted: @fronted)
           end
           @canonical_pending_transactions = [o_cpt, i_cpt].compact
+          # A split puts all of its transfers on the ledger together
+          @canonical_pending_transactions.each(&:put_on_ledger!) unless @repayment_split
 
           if requested_by_admin_with_approval_permission?(disbursement) || disbursement.source_event == disbursement.destination_event # Auto-fulfill disbursements between subledgers in the same event
             disbursement.approve_by_admin(requested_by)

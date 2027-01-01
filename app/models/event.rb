@@ -830,6 +830,21 @@ class Event < ApplicationRecord
 
   alias balance balance_v2_cents
 
+  # Makes payments from an organization take turns, so that two at once can't
+  # spend the same money. Call it in the transaction that makes the payment,
+  # before checking the balance, and put the payment on the ledger in there too
+  # (see CanonicalPendingTransaction#put_on_ledger!).
+  #
+  # Saving a payment (or a card grant) makes Postgres take a FOR KEY SHARE lock on
+  # the organizations it references. A plain FOR UPDATE conflicts with that, so
+  # opposite transfers would deadlock. This mode doesn't.
+  def lock_balance!
+    lock!("FOR NO KEY UPDATE")
+    # Neither may answer with a balance from before the lock
+    reset_memo_wise(:balance_available_v2_cents)
+    self.class.connection.clear_query_cache
+  end
+
   # used for events with a pending ledger, this is the amount of money available
   # that isn't being transferred out by upcoming/floating transactions such as
   # pending fees or checks awaiting deposit -tmb@hackclub

@@ -174,11 +174,7 @@ module RepaymentService
     # touches it.
     def assign_ledger_items!(pending_transactions)
       outgoing, incoming = pending_transactions.partition { |cpt| cpt.amount_cents.negative? }
-      (outgoing + incoming).each do |pending_transaction|
-        Ledger::Item.no_touching { pending_transaction.assign_ledger_item!(map_on_create: false) }
-        pending_transaction.ledger_item.assign_linked_object!
-        pending_transaction.ledger_item.map!
-      end
+      (outgoing + incoming).each(&:put_on_ledger!)
     end
 
   end

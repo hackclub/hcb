@@ -207,6 +207,8 @@ RSpec.describe Wire, type: :model do
 
   describe ".usd_amount_cents_by_id" do
     let_it_be(:event) { create(:event, :with_positive_balance) }
+    # Enough for all of the wires
+    before_all { create(:canonical_event_mapping, event:, canonical_transaction: create(:canonical_transaction, amount_cents: 20_000_00)) }
 
     before do
       stub_request(:get, /api\.column\.com\/institutions\//)

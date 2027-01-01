@@ -110,7 +110,7 @@ class Wire < ApplicationRecord
       amount_cents: -1 * usd_amount_cents,
       memo: "Wire to #{recipient_name}".strip,
       date: created_at
-    )
+    ).put_on_ledger!
   end
 
   validates_presence_of :memo, :payment_for, :recipient_name, :recipient_email
@@ -176,6 +176,7 @@ class Wire < ApplicationRecord
   validates :amount_cents, numericality: { greater_than: 0, message: "must be positive!" }
 
   validate on: :create do
+    event.lock_balance!
     if usd_amount_cents > event.balance_available_v2_cents
       errors.add(:base, "You don't have enough money to send this transfer! Your balance is #{(event.balance_available_v2_cents / 100).to_money.format}. At current exchange rates, this transfer would cost #{(usd_amount_cents / 100).to_money.format} (USD).")
     end
