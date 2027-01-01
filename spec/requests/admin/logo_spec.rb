@@ -10,7 +10,7 @@ RSpec.describe "The admin logo", type: :request do
 
   before do
     session = create(:user_session, user: admin, verified: true, expiration_at: 1.hour.from_now)
-    allow_any_instance_of(SessionsHelper).to receive(:find_current_session).and_return(session)
+    set_session_cookie(session)
     allow_any_instance_of(AdminController).to receive(:pending_task).and_return(0)
   end
 

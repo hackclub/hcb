@@ -243,12 +243,13 @@ RSpec.describe "Static pages", type: :request do
     it "offers the dashboard and Apply without a login form to signed-in users" do
       user = create(:user, verified: true, phone_number: "+18556254225")
       session = create(:user_session, user:, verified: true, expiration_at: 1.hour.from_now)
-      allow_any_instance_of(SessionsHelper).to receive(:find_current_session).and_return(session)
+      set_session_cookie(session)
 
       cookies[:hcb_signed_in_before] = "1"
       get home_path
 
       expect(response).to have_http_status(:ok)
+      expect(response.headers["X-Robots-Tag"]).to be_nil
       assert_select ".hcb-welcome", count: 0
       assert_select "h1", text: /Raise more through\s+fiscal sponsorship/
       assert_select ".hcb-subnav a[href=?]", root_path, text: "Dashboard"
@@ -256,8 +257,36 @@ RSpec.describe "Static pages", type: :request do
       assert_select "form[action=?]", logins_path, count: 0
 
       get root_path
+      expect(response).to have_http_status(:ok)
+      expect(response.headers["X-Robots-Tag"]).to eq("none")
       assert_select "h1", text: /Welcome to HCB/
       assert_select ".hcb-subnav", count: 0
+    end
+
+    it "serves the marketing home at / when the session cookie has expired" do
+      user = create(:user, verified: true)
+      expired_session = create(:user_session, user:, verified: true, expiration_at: 1.minute.ago)
+      set_session_cookie(expired_session)
+
+      get root_path
+
+      expect(response).to have_http_status(:ok)
+      expect(response.headers["X-Robots-Tag"]).to be_nil
+      assert_select "h1", text: /Raise more through\s+fiscal sponsorship/
+    end
+
+    it "still redirects unverified FIRST users from / to the FIRST dashboard without redirecting /home" do
+      user = create(:user, verified: false)
+      user.affiliations.create!(name: "first", metadata: { "league" => "frc", "team_number" => "9999" })
+      unverified_session = create(:user_session, user:, verified: false, expiration_at: 1.hour.from_now)
+      set_session_cookie(unverified_session)
+
+      get root_path
+      expect(response).to redirect_to(first_index_path)
+
+      get home_path
+      expect(response).to have_http_status(:ok)
+      assert_select "h1", text: /Raise more through\s+fiscal sponsorship/
     end
   end
 

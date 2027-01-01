@@ -197,11 +197,11 @@
               stroke-linecap="round" />
           </svg>
           <div class="hcb-window hcb-gift is-active" data-img="donations" aria-hidden="false">
-            <%= render "static_pages/home/donation" %>
+            <%= render "marketing/home/donation" %>
           </div>
           <% %w[integrations cards reimbursements contractors books].each do |panel| %>
             <div class="hcb-window hcb-gift" data-img="<%= panel %>" aria-hidden="true" inert>
-              <%= render "static_pages/home/#{panel}" %>
+              <%= render "marketing/home/#{panel}" %>
             </div>
           <% end %>
         </figure>

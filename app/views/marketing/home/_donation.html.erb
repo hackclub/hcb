@@ -5,7 +5,7 @@
    donation = 5_000
    balance = grant + previous_gift %>
 
-<%= render layout: "static_pages/home/story", locals: {
+<%= render layout: "marketing/home/story", locals: {
       steps: %w[Donation Receipt Balance],
       description: "Alex Example donates $50 and receives an email receipt. With a $1,200 grant and a previous $25 gift, the balance rises from $1,225 to $1,275."
     } do %>
@@ -48,7 +48,7 @@
       <div class="btn bg-success gift-continue">Continue</div>
     </div>
   </div>
-  <%= render layout: "static_pages/home/story_mail" do %>
+  <%= render layout: "marketing/home/story_mail" do %>
     <p>Hi Alex Example,</p>
     <p>
       Thank you for your generous donation of $50.00 to Reboot. Please consider this email a receipt for

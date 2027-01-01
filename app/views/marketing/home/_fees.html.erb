@@ -60,16 +60,16 @@
               <% case plan %>
               <% when :hcb %>
                 <span>HCB</span>
-                <small><%= render "static_pages/home/fee_tip", fee: :hcb %> <span>$0 setup</span></small>
+                <small><%= render "marketing/home/fee_tip", fee: :hcb %> <span>$0 setup</span></small>
               <% when :sponsor %>
                 <span>Another fiscal sponsor</span>
-                <small><%= render "static_pages/home/fee_tip", fee: :sponsor %> est.</small>
+                <small><%= render "marketing/home/fee_tip", fee: :sponsor %> est.</small>
               <% when :nonprofit %>
                 <span>New 501(c)(3)</span>
                 <small>
-                  <%= render "static_pages/home/fee_tip", fee: :setup %>
+                  <%= render "marketing/home/fee_tip", fee: :setup %>
                   +
-                  <%= render "static_pages/home/fee_tip", fee: :overhead %>
+                  <%= render "marketing/home/fee_tip", fee: :overhead %>
                 </small>
               <% end %>
             </dt>

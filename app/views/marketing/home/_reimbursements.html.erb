@@ -1,10 +1,10 @@
 <%# locals: () %>
 
-<%= render layout: "static_pages/home/story", locals: {
+<%= render layout: "marketing/home/story", locals: {
       steps: %w[Invite Upload Approve Paid],
       description: "Reboot invites Sam Rivera to submit trip expenses. Sam uploads a hotel receipt. The team approves the $128 report and HCB reimburses Sam by ACH after review."
     } do %>
-  <%= render layout: "static_pages/home/story_mail" do %>
+  <%= render layout: "marketing/home/story_mail" do %>
     <%# reimbursement_mailer/invitation %>
     <p>Hi Sam Rivera,</p>
     <p>The Reboot team has invited you to submit a reimbursement report for <em>Chicago trip</em>.</p>

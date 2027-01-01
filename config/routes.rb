@@ -59,8 +59,12 @@ Rails.application.routes.draw do
   # V3 API
   mount Api::V3 => "/"
 
-  root to: "static_pages#index"
-  get "home", to: "static_pages#home"
+  constraints SignedInConstraint do
+    root to: "static_pages#index", as: :signed_in_root
+  end
+
+  root to: "marketing#home"
+  get "home", to: "marketing#home"
   get "stats", to: "stats#stats"
   get "stats_custom_duration", to: "stats#stats_custom_duration"
   get "stats/admin_receipt_stats", to: "stats#admin_receipt_stats"

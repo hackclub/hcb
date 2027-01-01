@@ -10,9 +10,12 @@ RSpec.describe "Routes" do
   # above the one that catches it instead.
   let(:known_shadowed) do
     [
+      # `SignedInConstraint` routes signed-in requests at / to static_pages#index,
+      # while bare requests without a session cookie fall through to marketing#home.
+      "GET / goes to marketing#home, not static_pages#index",
       # `resources :events, path: "/"` puts its index at /, which root serves.
       # The events index is at /events instead.
-      "GET / goes to static_pages#index, not events#index",
+      "GET / goes to marketing#home, not events#index",
       # The member route `get "/"` in `resources :logins` matches /logins/:id
       # first. The login page is at /users/auth instead.
       "GET /logins/new goes to logins#choose_login_preference, not logins#new",

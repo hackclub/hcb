@@ -25,7 +25,7 @@
   <body class="marketing" data-turbo="false">
     <a class="skip-to-main" href="#main">Skip to main content</a>
     <%= render "marketing/icons" if home %>
-    <%= render "static_pages/home/welcome_back" if home && returning_visitor? %>
+    <%= render "marketing/home/welcome_back" if home && returning_visitor? %>
     <%= render "marketing/nav", home: %>
     <%= render "application/flash" if home %>
     <main id="main" tabindex="-1">
