@@ -10,9 +10,10 @@ RSpec.describe "MCP server", type: :request do
 
   before_all { create(:organizer_position, user:, event:) }
 
-  def mcp(method, params = {}, token: self.token)
+  def mcp(method, params = {}, token: self.token, session_id: nil)
     headers = { "Content-Type" => "application/json", "Accept" => "application/json, text/event-stream" }
     headers["Authorization"] = "Bearer #{token.plaintext_token}" if token
+    headers["Mcp-Session-Id"] = session_id if session_id
     post("/mcp", params: { jsonrpc: "2.0", id: 1, method:, params: }.to_json, headers:)
     response.parsed_body
   end
@@ -114,6 +115,45 @@ RSpec.describe "MCP server", type: :request do
       hash_including("src" => a_string_starting_with("https://").and(ending_with("/brand/hcb-icon-icon-dark.png")), "mimeType" => "image/png", "sizes" => ["512x512"], "theme" => "dark")
     )
     expect(mcp("server/discover").dig("result", "_meta", "io.modelcontextprotocol/serverInfo", "icons")).to eq(icons)
+  end
+
+  describe "sessions" do
+    def start_session
+      mcp("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "rspec", version: "1.0" } })
+      response.headers["Mcp-Session-Id"]
+    end
+
+    it "serves requests in a session started with the current tools" do
+      session_id = start_session
+
+      expect(session_id).to start_with("#{McpService::Server::FINGERPRINT}-")
+
+      mcp("tools/list", session_id:)
+
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "ends sessions started before a deploy changed the tools, so the client lists them again" do
+      session_id = start_session
+      stub_const("McpService::Server::FINGERPRINT", "changed")
+
+      body = mcp("tools/list", session_id:)
+
+      expect(response).to have_http_status(:not_found)
+      expect(body.dig("error", "message")).to eq("Session not found")
+
+      expect(start_session).to start_with("changed-")
+      mcp("tools/list", session_id: response.headers["Mcp-Session-Id"])
+
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "doesn't start one when initialize fails" do
+      mcp("initialize", { capabilities: {} })
+
+      expect(response.parsed_body["error"]).to be_present
+      expect(response.headers["Mcp-Session-Id"]).to be_nil
+    end
   end
 
   it "lists the tools" do
