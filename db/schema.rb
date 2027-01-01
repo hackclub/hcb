@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
+ActiveRecord::Schema[8.1].define(version: 2027_01_01_050015) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -25,13 +25,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
     t.integer "amount"
     t.datetime "approved_at", precision: nil
     t.string "bank_name"
+    t.datetime "canceled_at"
+    t.bigint "canceled_by_id"
     t.text "column_id"
     t.string "company_entry_description"
     t.string "company_name"
     t.text "confirmation_number"
     t.datetime "created_at", precision: nil, null: false
     t.bigint "creator_id"
+    t.datetime "deposited_at"
     t.bigint "event_id", null: false
+    t.datetime "failed_at"
+    t.datetime "in_transit_at"
     t.text "increase_id"
     t.date "invoiced_at"
     t.bigint "ledger_id", null: false
@@ -42,17 +47,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
     t.string "recipient_name"
     t.string "recipient_tel"
     t.datetime "rejected_at", precision: nil
+    t.datetime "resent_at"
+    t.text "return_reason"
+    t.datetime "returned_at"
     t.text "reversal_column_id"
     t.string "routing_number_bidx"
     t.text "routing_number_ciphertext"
     t.boolean "same_day", default: false, null: false
     t.datetime "scheduled_arrival_date", precision: nil
+    t.datetime "scheduled_at"
     t.date "scheduled_on"
     t.boolean "send_email_notification", default: false
     t.datetime "updated_at", precision: nil, null: false
     t.index ["account_number_bidx"], name: "index_ach_transfers_on_account_number_bidx"
+    t.index ["canceled_by_id"], name: "index_ach_transfers_on_canceled_by_id"
     t.index ["column_id"], name: "index_ach_transfers_on_column_id", unique: true
     t.index ["creator_id"], name: "index_ach_transfers_on_creator_id"
+    t.index ["event_id", "created_at", "id"], name: "index_ach_transfers_on_event_id_and_created_at_and_id"
     t.index ["event_id"], name: "index_ach_transfers_on_event_id"
     t.index ["increase_id"], name: "index_ach_transfers_on_increase_id", unique: true
     t.index ["ledger_id"], name: "index_ach_transfers_on_ledger_id"
@@ -113,7 +124,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
     t.string "trackable_type"
     t.datetime "updated_at", null: false
     t.index ["created_at"], name: "index_activities_on_created_at"
+    t.index ["event_id", "created_at", "id"], name: "index_activities_on_event_and_created_at"
     t.index ["event_id"], name: "index_activities_on_event_id"
+    t.index ["owner_type", "owner_id", "created_at", "id"], name: "index_activities_on_owner_and_created_at"
     t.index ["owner_type", "owner_id"], name: "index_activities_on_owner"
     t.index ["recipient_type", "recipient_id"], name: "index_activities_on_recipient"
     t.index ["trackable_type", "trackable_id"], name: "index_activities_on_trackable"
@@ -554,16 +567,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
     t.integer "amount_cents"
     t.string "back_file_id"
     t.string "column_id"
+    t.datetime "completed_at"
     t.datetime "created_at", null: false
     t.bigint "created_by_id", null: false
     t.bigint "event_id", null: false
+    t.datetime "failed_at"
     t.string "front_file_id"
     t.string "increase_id"
     t.string "increase_status"
+    t.datetime "rejected_at"
     t.string "rejection_reason"
+    t.datetime "returned_at"
+    t.datetime "sent_at"
     t.datetime "updated_at", null: false
     t.index ["column_id"], name: "index_check_deposits_on_column_id", unique: true
     t.index ["created_by_id"], name: "index_check_deposits_on_created_by_id"
+    t.index ["event_id", "created_at", "id"], name: "index_check_deposits_on_event_id_and_created_at_and_id"
     t.index ["event_id"], name: "index_check_deposits_on_event_id"
     t.index ["increase_id"], name: "index_check_deposits_on_increase_id", unique: true
   end
@@ -722,6 +741,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
   create_table "disbursements", force: :cascade do |t|
     t.string "aasm_state", null: false
     t.integer "amount"
+    t.datetime "canceled_at"
+    t.bigint "canceled_by_id"
     t.datetime "created_at", precision: nil, null: false
     t.datetime "deposited_at", precision: nil
     t.bigint "destination_ledger_id", null: false
@@ -736,6 +757,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
     t.datetime "rejected_at", precision: nil
     t.bigint "repayment_split_id"
     t.bigint "requested_by_id"
+    t.datetime "scheduled_at"
     t.date "scheduled_on"
     t.boolean "should_charge_fee", default: false
     t.bigint "source_event_id"
@@ -744,13 +766,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
     t.bigint "source_transaction_category_id"
     t.string "transfer_type", null: false
     t.datetime "updated_at", precision: nil, null: false
+    t.index ["canceled_by_id"], name: "index_disbursements_on_canceled_by_id"
     t.index ["destination_ledger_id"], name: "index_disbursements_on_destination_ledger_id"
     t.index ["destination_subledger_id"], name: "index_disbursements_on_destination_subledger_id"
     t.index ["destination_transaction_category_id"], name: "index_disbursements_on_destination_transaction_category_id"
+    t.index ["event_id", "created_at", "id"], name: "index_disbursements_on_event_id_and_created_at_and_id"
     t.index ["event_id"], name: "index_disbursements_on_event_id"
     t.index ["fulfilled_by_id"], name: "index_disbursements_on_fulfilled_by_id"
     t.index ["repayment_split_id"], name: "index_disbursements_on_repayment_split_id"
     t.index ["requested_by_id"], name: "index_disbursements_on_requested_by_id"
+    t.index ["source_event_id", "created_at", "id"], name: "index_disbursements_on_source_event_id_and_created_at_and_id"
     t.index ["source_event_id"], name: "index_disbursements_on_source_event_id"
     t.index ["source_ledger_id"], name: "index_disbursements_on_source_ledger_id"
     t.index ["source_subledger_id"], name: "index_disbursements_on_source_subledger_id"
@@ -854,6 +879,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
     t.boolean "anonymous", default: false, null: false
     t.bigint "collected_by_id"
     t.datetime "created_at", precision: nil, null: false
+    t.datetime "deposited_at"
     t.text "email"
     t.bigint "event_id"
     t.boolean "fee_covered", default: false, null: false
@@ -863,6 +889,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
     t.inet "ip_address"
     t.text "message"
     t.text "name"
+    t.jsonb "payment_method_details"
     t.datetime "payout_creation_balance_available_at", precision: nil
     t.integer "payout_creation_balance_net"
     t.integer "payout_creation_balance_stripe_fee"
@@ -872,6 +899,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
     t.bigint "payout_id"
     t.bigint "recurring_donation_id"
     t.text "referrer"
+    t.datetime "refunded_at"
     t.string "status"
     t.string "stripe_client_secret"
     t.string "stripe_payment_intent_id"
@@ -884,6 +912,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
     t.text "utm_medium"
     t.text "utm_source"
     t.text "utm_term"
+    t.index ["event_id", "created_at", "id"], name: "index_donations_on_event_id_and_created_at_and_id"
     t.index ["event_id"], name: "index_donations_on_event_id"
     t.index ["fee_reimbursement_id"], name: "index_donations_on_fee_reimbursement_id"
     t.index ["payout_id"], name: "index_donations_on_payout_id"
@@ -1529,13 +1558,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
     t.string "address_zip"
     t.integer "amount"
     t.datetime "approved_at"
+    t.datetime "canceled_at"
+    t.bigint "canceled_by_id"
     t.string "check_number"
     t.string "column_delivery_status"
     t.string "column_id"
     t.jsonb "column_object"
     t.string "column_status"
+    t.datetime "completed_at"
     t.datetime "created_at", null: false
     t.bigint "event_id", null: false
+    t.datetime "failed_at"
     t.string "increase_id"
     t.jsonb "increase_object"
     t.string "increase_status"
@@ -1546,11 +1579,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
     t.string "recipient_company"
     t.string "recipient_email"
     t.string "recipient_name"
+    t.datetime "rejected_at"
+    t.datetime "returned_at"
     t.boolean "send_email_notification", default: false
+    t.datetime "sent_at"
     t.datetime "updated_at", null: false
     t.bigint "user_id"
     t.index "(((increase_object -> 'deposit'::text) ->> 'transaction_id'::text))", name: "index_increase_checks_on_transaction_id"
+    t.index ["canceled_by_id"], name: "index_increase_checks_on_canceled_by_id"
     t.index ["column_id"], name: "index_increase_checks_on_column_id", unique: true
+    t.index ["event_id", "created_at", "id"], name: "index_increase_checks_on_event_id_and_created_at_and_id"
     t.index ["event_id"], name: "index_increase_checks_on_event_id"
     t.index ["ledger_id"], name: "index_increase_checks_on_ledger_id"
     t.index ["payment_recipient_id"], name: "index_increase_checks_on_payment_recipient_id"
@@ -1610,6 +1648,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
     t.bigint "manually_marked_as_paid_user_id"
     t.text "memo"
     t.text "number"
+    t.datetime "paid_v2_at"
     t.text "payment_method_ach_credit_transfer_account_number_ciphertext"
     t.text "payment_method_ach_credit_transfer_bank_name"
     t.text "payment_method_ach_credit_transfer_routing_number"
@@ -1631,6 +1670,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
     t.datetime "payout_creation_queued_for", precision: nil
     t.text "payout_creation_queued_job_id"
     t.bigint "payout_id"
+    t.datetime "refunded_v2_at"
     t.boolean "reimbursable", default: true
     t.text "slug"
     t.bigint "sponsor_id"
@@ -1654,6 +1694,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
     t.index ["payout_creation_queued_job_id"], name: "index_invoices_on_payout_creation_queued_job_id", unique: true
     t.index ["payout_id"], name: "index_invoices_on_payout_id"
     t.index ["slug"], name: "index_invoices_on_slug", unique: true
+    t.index ["sponsor_id", "created_at", "id"], name: "index_invoices_on_sponsor_id_and_created_at_and_id"
     t.index ["sponsor_id"], name: "index_invoices_on_sponsor_id"
     t.index ["status"], name: "index_invoices_on_status"
     t.index ["stripe_charge_id"], name: "index_invoices_on_stripe_charge_id"
@@ -2008,9 +2049,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
     t.bigint "deactivator_id"
     t.bigint "event_id", null: false
     t.integer "expires_in", default: 2592000, null: false
+    t.boolean "legacy_url", default: true, null: false
+    t.string "public_token"
     t.datetime "updated_at", null: false
     t.index ["creator_id"], name: "index_organizer_position_invite_links_on_creator_id"
     t.index ["deactivator_id"], name: "index_organizer_position_invite_links_on_deactivator_id"
+    t.index ["event_id", "created_at", "id"], name: "idx_on_event_id_created_at_id_46cff3387f"
     t.index ["event_id"], name: "index_organizer_position_invite_links_on_event_id"
   end
 
@@ -2144,6 +2188,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
   create_table "payments", force: :cascade do |t|
     t.string "aasm_state", null: false
     t.integer "amount_cents", null: false
+    t.datetime "canceled_at"
     t.string "classification", default: "general_services", null: false
     t.datetime "created_at", null: false
     t.bigint "creator_id", null: false
@@ -2164,14 +2209,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
     t.string "aasm_state", null: false
     t.integer "amount_cents", null: false
     t.datetime "approved_at"
+    t.datetime "canceled_at"
+    t.bigint "canceled_by_id"
     t.datetime "created_at", null: false
+    t.datetime "deposited_at"
     t.bigint "event_id", null: false
+    t.datetime "failed_at"
     t.string "memo", null: false
     t.string "payment_for", null: false
     t.string "recipient_email", null: false
     t.string "recipient_name", null: false
+    t.datetime "rejected_at"
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
+    t.index ["canceled_by_id"], name: "index_paypal_transfers_on_canceled_by_id"
+    t.index ["event_id", "created_at", "id"], name: "index_paypal_transfers_on_event_id_and_created_at_and_id"
     t.index ["event_id"], name: "index_paypal_transfers_on_event_id"
     t.index ["user_id"], name: "index_paypal_transfers_on_user_id"
   end
@@ -2746,13 +2798,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
     t.text "stripe_shipping_address_line2"
     t.text "stripe_shipping_address_postal_code"
     t.text "stripe_shipping_address_state"
+    t.string "stripe_shipping_carrier"
+    t.datetime "stripe_shipping_eta"
     t.text "stripe_shipping_name"
+    t.string "stripe_shipping_status"
+    t.string "stripe_shipping_tracking_number"
     t.text "stripe_status"
     t.bigint "subledger_id"
     t.datetime "updated_at", null: false
+    t.index ["event_id", "created_at", "id"], name: "index_stripe_cards_on_event_id_and_created_at_and_id"
     t.index ["event_id"], name: "index_stripe_cards_on_event_id"
     t.index ["last_frozen_by_id"], name: "index_stripe_cards_on_last_frozen_by_id"
     t.index ["replacement_for_id"], name: "index_stripe_cards_on_replacement_for_id"
+    t.index ["stripe_cardholder_id", "created_at", "id"], name: "idx_on_stripe_cardholder_id_created_at_id_332cf52cf0"
     t.index ["stripe_cardholder_id"], name: "index_stripe_cards_on_stripe_cardholder_id"
     t.index ["stripe_id"], name: "index_stripe_cards_on_stripe_id", unique: true
     t.index ["subledger_id"], name: "index_stripe_cards_on_subledger_id", unique: true
@@ -3180,10 +3238,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
     t.datetime "approved_at"
     t.string "bic_code_bidx", null: false
     t.string "bic_code_ciphertext", null: false
+    t.datetime "canceled_at"
+    t.bigint "canceled_by_id"
     t.text "column_id"
     t.datetime "created_at", null: false
     t.string "currency", default: "USD", null: false
+    t.datetime "deposited_at"
     t.bigint "event_id", null: false
+    t.datetime "failed_at"
     t.bigint "ledger_id", null: false
     t.string "memo", null: false
     t.string "payment_for", null: false
@@ -3192,12 +3254,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
     t.string "recipient_email", null: false
     t.jsonb "recipient_information"
     t.string "recipient_name", null: false
+    t.datetime "rejected_at"
     t.text "return_reason"
     t.boolean "send_email_notification", default: false
     t.string "uetr"
     t.datetime "updated_at", null: false
+    t.integer "usd_amount_cents_estimate"
     t.bigint "user_id", null: false
+    t.index ["canceled_by_id"], name: "index_wires_on_canceled_by_id"
     t.index ["column_id"], name: "index_wires_on_column_id", unique: true
+    t.index ["event_id", "created_at", "id"], name: "index_wires_on_event_id_and_created_at_and_id"
     t.index ["event_id"], name: "index_wires_on_event_id"
     t.index ["ledger_id"], name: "index_wires_on_ledger_id"
     t.index ["payment_recipient_id"], name: "index_wires_on_payment_recipient_id"
@@ -3215,9 +3281,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
     t.integer "amount_cents", null: false
     t.datetime "approved_at"
     t.string "bank_name"
+    t.datetime "canceled_at"
+    t.bigint "canceled_by_id"
     t.datetime "created_at", null: false
     t.string "currency", null: false
+    t.datetime "deposited_at"
     t.bigint "event_id", null: false
+    t.datetime "failed_at"
     t.bigint "ledger_id", null: false
     t.string "payment_for", null: false
     t.integer "quoted_usd_amount_cents"
@@ -3226,13 +3296,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
     t.text "recipient_information_ciphertext"
     t.string "recipient_name", null: false
     t.text "recipient_phone_number"
+    t.datetime "rejected_at"
     t.text "return_reason"
     t.datetime "sent_at"
     t.datetime "updated_at", null: false
     t.integer "usd_amount_cents"
     t.bigint "user_id", null: false
     t.text "wise_id"
+    t.bigint "wise_quote_id"
     t.text "wise_recipient_id"
+    t.index ["canceled_by_id"], name: "index_wise_transfers_on_canceled_by_id"
+    t.index ["event_id", "created_at", "id"], name: "index_wise_transfers_on_event_id_and_created_at_and_id"
     t.index ["event_id"], name: "index_wise_transfers_on_event_id"
     t.index ["ledger_id"], name: "index_wise_transfers_on_ledger_id"
     t.index ["user_id"], name: "index_wise_transfers_on_user_id"
@@ -3240,6 +3314,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
 
   add_foreign_key "ach_transfers", "events"
   add_foreign_key "ach_transfers", "ledgers"
+  add_foreign_key "ach_transfers", "users", column: "canceled_by_id"
   add_foreign_key "ach_transfers", "users", column: "creator_id"
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
@@ -3290,6 +3365,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
   add_foreign_key "disbursements", "repayment_splits"
   add_foreign_key "disbursements", "transaction_categories", column: "destination_transaction_category_id"
   add_foreign_key "disbursements", "transaction_categories", column: "source_transaction_category_id"
+  add_foreign_key "disbursements", "users", column: "canceled_by_id"
   add_foreign_key "disbursements", "users", column: "fulfilled_by_id"
   add_foreign_key "disbursements", "users", column: "requested_by_id"
   add_foreign_key "discord_messages", "activities"
@@ -3361,6 +3437,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
   add_foreign_key "increase_checks", "events"
   add_foreign_key "increase_checks", "ledgers"
   add_foreign_key "increase_checks", "users"
+  add_foreign_key "increase_checks", "users", column: "canceled_by_id"
   add_foreign_key "invoices", "fee_reimbursements"
   add_foreign_key "invoices", "invoice_payouts", column: "payout_id"
   add_foreign_key "invoices", "sponsors"
@@ -3412,6 +3489,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
   add_foreign_key "payment_recipients", "events"
   add_foreign_key "paypal_transfers", "events"
   add_foreign_key "paypal_transfers", "users"
+  add_foreign_key "paypal_transfers", "users", column: "canceled_by_id"
   add_foreign_key "payroll_invoices", "payments"
   add_foreign_key "payroll_invoices", "payroll_positions"
   add_foreign_key "payroll_invoices", "users", column: "reviewed_by_id"
@@ -3477,9 +3555,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
   add_foreign_key "wires", "events"
   add_foreign_key "wires", "ledgers"
   add_foreign_key "wires", "users"
+  add_foreign_key "wires", "users", column: "canceled_by_id"
   add_foreign_key "wise_transfers", "events"
   add_foreign_key "wise_transfers", "ledgers"
   add_foreign_key "wise_transfers", "users"
+  add_foreign_key "wise_transfers", "users", column: "canceled_by_id"
   create_function :hcb_code_type, sql_definition: <<-'SQL'
       CREATE OR REPLACE FUNCTION public.hcb_code_type(hcb_code text)
        RETURNS text
