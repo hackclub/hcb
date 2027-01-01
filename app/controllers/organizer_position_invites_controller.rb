@@ -51,7 +51,7 @@ class OrganizerPositionInvitesController < ApplicationController
       return redirect_to auth_users_path(return_to: request.fullpath), flash: { info: "Please sign in to accept this invitation." }
     end
 
-    authorize! @invite
+    authorize! @invite, to: :view_invite_page?
     @organizers = @invite.event.organizer_positions.includes(:user)
     if @invite.cancelled?
       flash[:error] = "This invitation has been canceled."

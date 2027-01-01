@@ -121,6 +121,8 @@ class EventPolicy < ApplicationPolicy
 
     user.present? && Flipper.enabled?(:view_hq_income_and_expenses, user)
   end
+  # The organization's total revenue and total expenses.
+  alias_rule :view_totals?, to: :view_income_and_expenses?
 
   def create_transfer? = admin_or_manager? && !record.demo_mode?
   def new_transfer? = auditor_or_reader? && !record.demo_mode?

@@ -21,7 +21,7 @@ class OrganizerPositionDeletionRequestsController < ApplicationController
   end
 
   def show
-    authorize! @opdr
+    authorize! @opdr, to: :review?
 
     @commentable = @opdr
     @comments = @commentable.comments

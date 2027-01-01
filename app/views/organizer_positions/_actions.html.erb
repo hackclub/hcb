@@ -16,7 +16,7 @@
 <% pending_removal = organizer_position.organizer_position_deletion_requests.not_closed.exists? if pending_removal.nil? %>
 <% if pending_removal %>
   <% deletion_request = organizer_position.organizer_position_deletion_requests.not_closed.last %>
-  <% if allowed_to?(:show?, deletion_request) %>
+  <% if allowed_to?(:review?, deletion_request) %>
     <%= pop_icon_to "clock", deletion_request, data: { turbo_frame: "_top" }, class: "admin-tools overflow-hidden" %>
   <% else %>
     <div class="tooltipped tooltipped--w" aria-label="Pending removal request">

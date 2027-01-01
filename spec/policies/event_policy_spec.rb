@@ -3,6 +3,33 @@
 require "rails_helper"
 
 RSpec.describe EventPolicy, type: :policy do
+  # Total revenue and total expenses, for the same people as view_income_and_expenses?.
+  %i[view_income_and_expenses? view_totals?].each do |rule|
+    describe "##{rule}" do
+      on_the_org = %i[reader member manager parent_reader parent_member parent_manager]
+      hiding_plan = Event::Plan::HackClubAffiliate
+
+      describe "on a private org" do
+        rule_matrix rule, record: ->(event) { event }, web: on_the_org + %i[auditor admin], v4: on_the_org
+      end
+
+      describe "on a transparent org" do
+        rule_matrix rule, record: ->(event) { event }, org: -> { authz_org(transparent: true) },
+                          web: AuthorizationMatrix::PERSONAS, v4: AuthorizationMatrix::PERSONAS
+      end
+
+      describe "on a plan that hides income and expenses" do
+        rule_matrix rule, record: ->(event) { event }, org: -> { authz_org(transparent: true, plan_type: hiding_plan) }, web: [], v4: []
+      end
+
+      describe "on a plan that hides income and expenses, with the flag on for the viewer" do
+        rule_matrix rule, org: -> { authz_org(transparent: true, plan_type: hiding_plan) },
+                          web: AuthorizationMatrix::PERSONAS - %i[signed_out], v4: AuthorizationMatrix::PERSONAS - %i[signed_out],
+                          record: ->(event, user) { event.tap { Flipper.enable_actor(:view_hq_income_and_expenses, user) if user } }
+      end
+    end
+  end
+
   describe "#sub_organizations?" do
     let_it_be(:event) { create(:event, is_public: true) }
 

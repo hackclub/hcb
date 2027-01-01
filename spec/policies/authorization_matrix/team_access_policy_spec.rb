@@ -179,6 +179,13 @@ RSpec.describe OrganizerPositionDeletionRequestPolicy, type: :policy do
     describe "show?" do
       rule_matrix :show?, record: request_for.call(:member), web: %i[auditor admin], v4: []
     end
+    describe "review?" do
+      rule_matrix :review?, record: request_for.call(:member), web: %i[auditor admin], v4: []
+    end
+    describe "review? on the viewer's own request" do
+      rule_matrix :review?, personas: %i[reader member manager], web: [], v4: [],
+                            record: ->(event, user) { OrganizerPositionDeletionRequest.new(organizer_position: OrganizerPosition.find_by!(event:, user:), submitted_by: user) }
+    end
   end
 
   describe "working requests" do
@@ -192,6 +199,9 @@ RSpec.describe OrganizerPositionDeletionRequestPolicy, type: :policy do
   describe "with an admin:read token" do
     describe "show?" do
       rule_matrix :show?, record: request_for.call(:member), v4_scopes: "read write admin:read", v4: %i[auditor admin admin_pretending]
+    end
+    describe "review?" do
+      rule_matrix :review?, record: request_for.call(:member), v4_scopes: "read write admin:read", v4: %i[auditor admin admin_pretending]
     end
     describe "close?" do
       rule_matrix :close?, record: request_for.call(:member), v4_scopes: "read write admin:read", v4: []
@@ -236,6 +246,9 @@ RSpec.describe OrganizerPositionInvitePolicy, type: :policy do
     describe "show?" do
       rule_matrix :show?, record: invite.call, web: %i[auditor admin], v4: []
     end
+    describe "view_invite_page?" do
+      rule_matrix :view_invite_page?, record: invite.call, web: %i[auditor admin], v4: []
+    end
     describe "accept?" do
       rule_matrix :accept?, record: invite.call, web: [], v4: []
     end
@@ -249,6 +262,9 @@ RSpec.describe OrganizerPositionInvitePolicy, type: :policy do
 
     describe "show?" do
       rule_matrix :show?, record: to_viewer, personas: everyone, web: everyone, v4: everyone
+    end
+    describe "view_invite_page?" do
+      rule_matrix :view_invite_page?, record: to_viewer, personas: everyone, web: everyone, v4: everyone
     end
     describe "accept?" do
       rule_matrix :accept?, record: to_viewer, personas: everyone, web: everyone, v4: everyone

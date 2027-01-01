@@ -12,6 +12,8 @@ class OrganizerPositionDeletionRequestPolicy < ApplicationPolicy
   end
 
   def show? = staff?(:read)
+  # The staff page for a request, and the team page's link to it.
+  def review? = staff?(:read)
   def close? = staff?(:write)
   def open? = staff?(:write)
   def assign? = staff?(:write)

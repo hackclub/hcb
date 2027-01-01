@@ -8,20 +8,20 @@ RSpec.describe "Authorization matrix: ledgers and payment recipients", type: :re
 
   describe "GET /ledgers/:id" do
     role_matrix(interface: :web, allowed: org_members, org: -> { authz_org(:with_positive_balance) },
-                authorizes: ->(event) { [:show?, event.ledger] }) do |_user, event|
+                authorizes: ->(event) { [:view_details?, event.ledger] }) do |_user, event|
       get ledger_path(event.ledger)
     end
   end
 
   describe "GET /ledgers/:id for a card grant" do
     role_matrix(interface: :web, allowed: org_members, org: -> { authz_org(:with_positive_balance) },
-                authorizes: ->(_event) { [:show?, @ledger] }) do |_user, event|
+                authorizes: ->(_event) { [:view_details?, @ledger] }) do |_user, event|
       get ledger_path(@ledger = create(:card_grant, event:).ledger)
     end
   end
 
   describe "GET /ledgers/:id for a legal entity" do
-    role_matrix(interface: :web, allowed: %i[auditor admin], authorizes: ->(_event) { [:show?, @ledger] }) do |_user, _event|
+    role_matrix(interface: :web, allowed: %i[auditor admin], authorizes: ->(_event) { [:view_details?, @ledger] }) do |_user, _event|
       get ledger_path(@ledger = create(:legal_entity).ledger)
     end
   end
