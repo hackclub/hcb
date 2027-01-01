@@ -5,6 +5,24 @@ require "rails_helper"
 RSpec.describe Api::V4::EventsController do
   render_views
 
+  describe "#show with expand=payments_enabled" do
+    it "says whether the organization pays people through Payments" do
+      user = create(:user)
+      event = create(:event, organizers: [user])
+      request.headers["Authorization"] = "Bearer #{create(:api_token, user:).plaintext_token}"
+
+      get :show, params: { id: event.public_id }, as: :json
+      expect(response.parsed_body).not_to have_key("payments_enabled")
+
+      get :show, params: { id: event.public_id, expand: "payments_enabled" }, as: :json
+      expect(response.parsed_body).to include("payments_enabled" => false)
+
+      Flipper.enable(:payments_contractors_refresh_2026_06_26, event)
+      get :show, params: { id: event.public_id, expand: "payments_enabled" }, as: :json
+      expect(response.parsed_body).to include("payments_enabled" => true)
+    end
+  end
+
   describe "#show with expand=users" do
     before do
       allow_any_instance_of(UsersHelper).to receive(:profile_picture_for).and_return("https://gravatar.com/avatar/stubbed")

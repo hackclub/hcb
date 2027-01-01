@@ -11,7 +11,7 @@ module HasWiseRecipient
     validates(:wise_recipient_id, format: { with: WISE_RECIPIENT_ID_FORMAT, message: "is not a valid Wise recipient ID" }, allow_nil: true)
 
     validate do
-      if POSTAL_CODE_FORMATS[recipient_country&.to_sym] && !address_postal_code.match(POSTAL_CODE_FORMATS[recipient_country.to_sym])
+      if POSTAL_CODE_FORMATS[recipient_country&.to_sym] && !address_postal_code.to_s.match(POSTAL_CODE_FORMATS[recipient_country.to_sym])
         errors.add(:address_postal_code, "does not meet the required format for this country")
       end
     end
