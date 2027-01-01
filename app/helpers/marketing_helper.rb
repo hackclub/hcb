@@ -1,6 +1,10 @@
 # frozen_string_literal: true
 
 module MarketingHelper
+  def nowrap_501c3(text)
+    safe_join(text.split("501(c)(3)", -1), tag.span("501(c)(3)", class: "whitespace-nowrap"))
+  end
+
   # Project stories on /for/funders. Public Grids is pending approval.
   def funder_recipients(show_public_grids:)
     [

@@ -68,7 +68,7 @@ module SetEvent
       @event = FriendlyId::Slug.order(id: :desc).find_by(slug: id, sluggable_type: "Event")&.sluggable
 
       unless @event || allowed_to?(:open_admin_pages?, :staff)
-        return redirect_to root_path, flash: { error: "We couldn’t find that organization!" }
+        return redirect_for_unavailable_event
       end
 
       unless @event
@@ -95,6 +95,12 @@ module SetEvent
       end
     end
 
+  end
+
+  private
+
+  def redirect_for_unavailable_event
+    redirect_to root_path, flash: { error: "We couldn’t find that organization!" }
   end
 
 end

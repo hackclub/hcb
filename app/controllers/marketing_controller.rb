@@ -4,8 +4,7 @@
 #
 # These pages are intentionally outside the authenticated app shell: they skip the
 # global sign-in requirement and policy checks, render with the lightweight
-# "marketing" layout, and are safe to index. The page bodies are fully static. The
-# only dynamic behavior is the inquiry forms, which email the team.
+# "marketing" layout, and are safe to index.
 class MarketingController < ApplicationController
   skip_before_action :signed_in_user
   skip_before_action :redirect_to_onboarding
@@ -29,7 +28,7 @@ class MarketingController < ApplicationController
     end
   end
 
-  after_action :allow_indexing, only: [:funders, :funders_faq, :ai_safety, :ai_safety_grantmakers]
+  after_action :allow_indexing, only: [:home, :funders, :funders_faq, :ai_safety, :ai_safety_grantmakers]
 
   # Gates just the "Funders on HCB" testimonials section, so the page can ship while we
   # await sign-off on the funder quotes. Enable once the quotes are approved.
@@ -49,6 +48,18 @@ class MarketingController < ApplicationController
   # Minimum inquiry note length (after stripping). Low on purpose: a single sentence should
   # pass; it only filters out notes like "hi" that give the team nothing to go on.
   FUNDER_MESSAGE_MIN_LENGTH = 20
+
+  def home
+    if request.path == root_path && current_user(allow_unverified: true)&.redirect_to_first_dashboard?
+      return redirect_to first_index_path
+    end
+
+    if !signed_in? && (params[:signup] == "true" || params[:email].present?)
+      return redirect_to auth_users_path(params.permit(:signup, :email, :purpose, :referral, :return_to))
+    end
+
+    render :home, locals: { home: true }
+  end
 
   def funders
     @ref = sanitized_ref(params[:ref])

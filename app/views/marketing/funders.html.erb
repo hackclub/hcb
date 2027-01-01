@@ -19,7 +19,6 @@
   <meta name="twitter:description" content="<%= description %>">
   <meta name="twitter:image" content="<%= share_image %>">
 
-  <link rel="preload" as="font" type="font/woff2" href="/fonts/inter/latin.woff2" crossorigin>
   <link rel="preconnect" href="https://cdn.hackclub.com">
 
   <script type="application/ld+json"> <%# erb_lint:disable AllowedScriptType %>
@@ -41,21 +40,20 @@
   </script>
 <% end %>
 
-<%= render "marketing/guide_header", audience: "funders" %>
 <% logos = funder_logos %>
 
 <div class="mk-ais funder-guide">
   <header class="ais-hero">
     <div class="ais-wrap ais-grid">
       <div class="mk-ais__head">
-        <h1>Fund one project or an entire program.</h1>
+        <h1 class="text-3xl md:text-4xl lg:text-5xl">Fund one project or an entire program.</h1>
         <p>Choose the teams you want to support. HCB handles the paperwork, distributes your grants, and shows you how teams spend the money.</p>
-        <a href="#talk-to-us" class="ais-button">Discuss your grants</a>
-        <p class="ais-crosslink">Looking to receive funding? <a href="https://hackclub.com/fiscal-sponsorship">Explore fiscal sponsorship <span aria-hidden="true">→</span></a></p>
+        <a href="#talk-to-us" class="ais-button btn">Discuss your grants</a>
+        <p class="ais-crosslink">Looking to receive funding? <a href="<%= marketing_home_path %>">Explore fiscal sponsorship</a></p>
         <p class="mk-ais__reply">
-          <span aria-hidden="true">
+          <span class="avatar-row avatar-row--no-transform" aria-hidden="true">
             <% funder_team.each do |member| %>
-              <img src="<%= member[:avatar] %>" alt="" width="32" height="32" decoding="async">
+              <img class="rounded-full object-cover" src="<%= member[:avatar] %>" alt="" width="32" height="32" decoding="async">
             <% end %>
           </span>
           <span><strong>Melanie, Paul, or Gary</strong> will reply within one business day.</span>
@@ -96,7 +94,7 @@
           </li>
           <li>
             <h3>We review the project</h3>
-            <p>We check each recipient’s eligibility and prepare the grant paperwork. If a team doesn’t have its own 501(c)(3), The Hack Foundation can sponsor its charitable work.</p>
+            <p>We check each recipient’s eligibility and prepare the grant paperwork. If a team doesn’t have its own <span class="whitespace-nowrap">501(c)(3)</span>, The Hack Foundation can sponsor its charitable work.</p>
           </li>
           <li>
             <h3>Send your contribution</h3>
@@ -110,8 +108,7 @@
         <p>You can back established nonprofits and teams that haven’t formed one yet. Explore a few projects that have used HCB.</p>
         <%= render "marketing/funder_projects", recipients: funder_recipients(show_public_grids: @show_public_grids) %>
         <aside class="funder-story" aria-labelledby="argosy">
-          <p>Case study · Argosy Foundation</p>
-          <h3 id="argosy">One program, 500+ robotics teams</h3>
+          <h3 id="argosy">How the Argosy Foundation funds 500+ robotics teams</h3>
           <p>The <a href="https://www.argosyfnd.org" target="_blank" rel="noopener">Argosy Foundation</a>, founded by John Abele (co-founder of Boston Scientific), set out to fund FIRST Robotics teams nationwide. Today, thanks to HCB's financial infrastructure, more than 500 teams receive funding every year through a single, transparent grantmaking program.</p>
           <p>Beyond handling grant distribution, administration, and compliance, HCB gives the Argosy Foundation something a year-end report never could: a real-time, grant-by-grant view of where their funding goes and the impact it's creating, with less overhead, not more.</p>
         </aside>
@@ -138,7 +135,7 @@
 
       <section id="foundation">
         <h2>The foundation</h2>
-        <p>HCB is a program of The Hack Foundation, also known as Hack Club, a 501(c)(3) public charity. We’ve sponsored organizations since <%= @stats[:founded] %>. US donors can deduct eligible gifts.</p>
+        <p>HCB is a program of The Hack Foundation, also known as Hack Club, a <span class="whitespace-nowrap">501(c)(3)</span> public charity. We’ve sponsored organizations since <%= @stats[:founded] %>. US donors can deduct eligible gifts.</p>
         <%= render "marketing/foundation_links", stats: @stats %>
         <%= render "marketing/guide_funders", logos: logos.drop(6), caption: "Other funders of teams on HCB" %>
       </section>
@@ -148,11 +145,11 @@
           <h2>Common questions</h2>
           <% funder_faqs(stats: @stats).flat_map { |group| group[:faqs] }.select { |faq| faq[:teaser] }.each do |faq| %>
             <details class="ais-faq" id="<%= faq[:q].parameterize %>">
-              <summary><%= faq[:q] %></summary>
-              <p><%= faq[:a] %></p>
+              <summary><span><%= nowrap_501c3(faq[:q]) %></span></summary>
+              <p><%= nowrap_501c3(faq[:a]) %></p>
             </details>
           <% end %>
-          <a href="<%= funders_faq_path %>">See all funder questions →</a>
+          <a href="<%= funders_faq_path %>">See all funder questions</a>
         </section>
       <% end %>
 

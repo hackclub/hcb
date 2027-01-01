@@ -23,9 +23,7 @@ RSpec.describe "Non-admin PostHog privacy masking", type: :request do
     )
     user_session.update_column(:ip, "203.0.113.42")
 
-    allow_any_instance_of(SessionsHelper)
-      .to receive(:find_current_session)
-      .and_return(user_session)
+    set_session_cookie(user_session)
     allow_any_instance_of(Donation).to receive(:create_stripe_payment_intent).and_return(true)
     allow_any_instance_of(Sponsor).to receive(:create_stripe_customer).and_return(true)
   end

@@ -96,7 +96,8 @@ RSpec.describe "Menus", type: :system do
     toggle.click
     click_on "Sign out"
 
-    expect(page).to have_current_path(auth_users_path, ignore_query: true)
+    expect(page).to have_current_path(root_path, ignore_query: true)
+    expect(page).to have_css(".hcb-sub-signin", text: "Sign in")
     expect(user.user_sessions.not_expired).to be_empty
   end
 end

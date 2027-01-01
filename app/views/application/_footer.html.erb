@@ -1,9 +1,26 @@
 <footer class="[&_*]:transition-colors [&_*]:text-muted/50 [&:hover_*]:text-muted/80 [&_a:hover]:text-muted [&_.footer-extras]:transition-opacity [&_.footer-extras]:invisible [&:hover_.footer-extras]:visible py-2 mt-10">
+  <% if local_assigns[:marketing] %>
+    <nav aria-label="Footer" class="flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm font-semibold">
+      <%= link_to "Fiscal sponsorship", marketing_home_path %>
+      <%= link_to "Help center", "https://help.hcb.hackclub.com" %>
+      <%= link_to "Security", security_path %>
+      <%= link_to "Privacy & Terms", privacy_path %>
+      <%= link_to "API docs", docs_api_index_path %>
+      <%= link_to "Open source", Rails.configuration.constants.github_url %>
+      <%= link_to "Mobile app", mobile_path %>
+      <%= mail_to "hcb@hackclub.com", "Contact" %>
+    </nav>
+  <% end %>
   <p class="text-center">
     <%= help_message if current_user && local_assigns[:help_message] != false %>
   </p>
   <p class="text-xs text-center">
     HCB Visa® Commercial cards are powered by Stripe and issued by Celtic Bank.
+    <% if local_assigns[:marketing] %>
+      Banking services provided by Column N.A., Member FDIC.
+      <br>
+      HCB is a program of The Hack Foundation (d.b.a. Hack Club), a <span class="whitespace-nowrap">501(c)(3)</span> nonprofit (EIN: 81-2908499).
+    <% end %>
   </p>
 
   <% if !Rails.env.production? || allowed_to?(:view_page_load_stats?, :staff) %>
@@ -26,14 +43,16 @@
       <% end %>
       <%# Only link to GitHub if the build is not dirty. Otherwise, just show build info with no link. %>
       <%= link_to_if !Build.commit_dirty?, build_info, "#{Rails.configuration.constants.github_url}/commit/#{Build.commit_hash}", target: "_blank" %>
-      •
+      <%= "•" unless local_assigns[:marketing] %>
     <% end %>
-    <%= link_to "Help", "https://help.hcb.hackclub.com", target: "_blank", rel: "noopener" %>
-    •
-    <%= link_to "Security", security_path %>
-    •
-    <%= link_to "API docs", docs_api_index_path %>
-    •
-    <%= link_to "Open source", Rails.configuration.constants.github_url %>
+    <% unless local_assigns[:marketing] %>
+      <%= link_to "Help", "https://help.hcb.hackclub.com", target: "_blank", rel: "noopener" %>
+      •
+      <%= link_to "Security", security_path %>
+      •
+      <%= link_to "API docs", docs_api_index_path %>
+      •
+      <%= link_to "Open source", Rails.configuration.constants.github_url %>
+    <% end %>
   </p>
 </footer>

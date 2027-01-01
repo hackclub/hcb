@@ -20,8 +20,26 @@ RSpec.describe "Funders landing page", type: :request do
       page = Nokogiri::HTML(response.body)
       expect(page.at_css("h1").text).to eq("Fund one project or an entire program.")
       expect(page.at_css(".ais-hero .ais-button")["href"]).to eq("#talk-to-us")
-      expect(page.at_css(".ais-hero .ais-button + .ais-crosslink a")["href"]).to eq("https://hackclub.com/fiscal-sponsorship")
+      assert_select ".ais-hero .ais-crosslink a[href=?]", root_path, text: "Explore fiscal sponsorship"
+      assert_select "footer a[href=?]", root_path, text: "Fiscal sponsorship"
       expect(page.at_css("#reporting .ais-ledger__mode-badge").text).to eq("Read-only access")
+    end
+
+    it "follows the system theme unless the visitor chose a theme in HCB" do
+      get funders_path
+      assert_select "html[data-theme=system]"
+      assert_select "head link[rel=stylesheet][href*='marketing']"
+      assert_select "head script[src*='/dark']", count: 1
+
+      cookies[:theme] = "dark"
+      get funders_path
+      assert_select "html[data-theme=dark][data-dark=true]"
+      assert_select "meta[name=theme-color][content='#17171d']"
+
+      cookies[:theme] = "light"
+      cookies[:system_preference] = "dark"
+      get funders_path
+      assert_select "html[data-theme=light][data-dark=false]"
     end
 
     it "links to each visible guide section with and without the FAQ" do
@@ -59,15 +77,15 @@ RSpec.describe "Funders landing page", type: :request do
       expect(response.body).to include("budget, and your timeline")
     end
 
-    it "keeps campaign discovery in the footer" do
+    it "links to AI safety from the header and includes the HCB disclosures" do
       get funders_path
 
       page = Nokogiri::HTML(response.body)
-      expect(page.css(".marketing-nav a").map { |link| link["href"] }).to eq([root_path, auth_users_path, "#talk-to-us"])
+      assert_select ".hcb-subnav a[aria-current=page][href=?]", funders_path
       expect(page.css("main a[href*='/for/ai-safety']")).to be_empty
-      expect(page.css(".marketing-footer a").map { |link| link["href"] }).to include(ai_safety_path, ai_safety_grantmakers_path)
-      current = page.css(".marketing-footer a[aria-current=page]")
-      expect(current.map { |a| a.text.squish }).to eq(["For funders"])
+      assert_select ".hcb-subnav a[href=?]", ai_safety_path
+      assert_select "body > footer", text: /Column N\.A\., Member FDIC/
+      assert_select "body > footer", text: /81-2908499/
     end
 
     # A long message plus a bad email used to overflow the 4 KB session cookie and 500.
@@ -77,14 +95,17 @@ RSpec.describe "Funders landing page", type: :request do
       expect(response).to have_http_status(:found)
     end
 
-    # Signed-out funders are funnelled to "Talk to our team" (which scrolls to the inquiry
-    # form), NOT to signup — we want a conversation first, not a self-serve account.
-    it "shows the signed-out nav (Log in / Talk to our team), not a dashboard link" do
+    it "shows the home sections, Apply and sign-in alongside the grant inquiry" do
       get funders_path
 
-      expect(response.body).to include("Log in")
-      expect(response.body).to include("Talk to our team")
-      expect(response.body).not_to include(">Dashboard<")
+      assert_select ".hcb-sub-sections a[href=?]", root_path(anchor: "how-it-works")
+      assert_select ".hcb-sub-sections a[href=?]", root_path(anchor: "organizations")
+      assert_select ".hcb-sub-sections a[href=?]", root_path(anchor: "fees")
+      assert_select ".hcb-sub-sections a[href=?]", root_path(anchor: "comparison")
+      assert_select ".hcb-subnav a[href=?]", new_application_path, text: "Apply"
+      assert_select ".hcb-subnav a[href=?]", auth_users_path, text: "Sign in"
+      assert_select "form[action=?]", logins_path, count: 0
+      assert_select "#talk-to-us form[action=?] input[name=subtitle]", funder_inquiry_path
     end
 
     # The rest of the app is noindex; this page opts back in (an after_action strips the
@@ -105,8 +126,11 @@ RSpec.describe "Funders landing page", type: :request do
       get funders_path
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include("Dashboard")
-      expect(response.body).not_to include(">Log in<")
+      assert_select ".hcb-subnav a[href=?]", root_path, text: "Dashboard"
+      assert_select ".hcb-subnav a[href=?]", home_path(anchor: "fees")
+      assert_select ".ais-hero .ais-crosslink a[href=?]", home_path, text: "Explore fiscal sponsorship"
+      assert_select "footer a[href=?]", home_path, text: "Fiscal sponsorship"
+      assert_select "a[href=?]", auth_users_path, count: 0
     end
   end
 
@@ -150,7 +174,7 @@ RSpec.describe "Funders landing page", type: :request do
     it "shows the Argosy Foundation case study" do
       get funders_path
 
-      expect(response.body).to include("Case study")
+      assert_select ".funder-story h3", text: "How the Argosy Foundation funds 500+ robotics teams"
       expect(response.body).to include("Argosy Foundation")
     end
   end
@@ -340,6 +364,15 @@ RSpec.describe "Funders landing page", type: :request do
       expect(response.body).to include("How is HCB different from a donor-advised fund?")
       expect(response.body).to include(funders_faq_path)
     end
+
+    # The question row is a flex container, so text beside the no-wrap "501(c)(3)" would be spaced apart from it.
+    it "keeps each question together in one element" do
+      get funders_path
+
+      questions = Nokogiri::HTML(response.body).css("#questions summary")
+      expect(questions.map(&:text)).to include(a_string_including("501(c)(3)"))
+      expect(questions.map { |question| question.children.size }).to all(eq(1))
+    end
   end
 
   # The dedicated funder FAQ subpage: fully server-rendered, grouped Q&A with FAQPage structured
@@ -349,7 +382,8 @@ RSpec.describe "Funders landing page", type: :request do
 
     it "renders grouped questions and answers, server-side" do
       get funders_faq_path
-      expect(Nokogiri::HTML(response.body).at_css(".marketing-nav .marketing-btn")["href"]).to eq(funders_path(anchor: "talk-to-us"))
+      assert_select ".hcb-subnav a[aria-current=page][href=?]", funders_path
+      assert_select "main a[href=?]", funders_path(anchor: "talk-to-us"), text: "Talk to our team"
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("Funder questions, answered")

@@ -186,7 +186,7 @@ RSpec.describe "AI safety inquiry form", type: :request do
 
       expect(response).to redirect_to(ai_safety_grantmakers_path(ref: "spring", anchor: "due-diligence"))
       follow_redirect!
-      expect(page.at_css(".mk-ais")["data-diligence-modal-open-value"]).to eq("true")
+      expect(page.at_css("#diligence-modal")["data-controller"]).to include("open-modal")
       expect(page.at_css("#diligence-modal-error").text).to include("Please enter a valid email address.")
       expect(page.at_css("#diligence_modal_name")["value"]).to eq("Ada Park")
       expect(page.at_css("#diligence_modal_email")["value"]).to eq("bad-email")

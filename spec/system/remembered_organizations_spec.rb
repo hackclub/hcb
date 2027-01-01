@@ -99,7 +99,8 @@ RSpec.describe "Remembered organizations", type: :system do
 
     find(".user-menu-trigger").click
     click_link "Sign out"
-    expect(page).to have_current_path(auth_users_path, ignore_query: true)
+    expect(page).to have_current_path(root_path, ignore_query: true)
+    expect(page).to have_css(".hcb-sub-signin", text: "Sign in")
 
     visit event_path(event)
 

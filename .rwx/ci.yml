@@ -152,6 +152,19 @@ tasks:
     outputs:
       filesystem: false
 
+  - key: js-test
+    use: setup.yarn-install
+    filter:
+      - app/javascript
+      - config/home_pricing.json
+      - spec/javascript
+      - package.json
+      - yarn.lock
+      - node_modules
+    run: yarn test
+    outputs:
+      filesystem: false
+
   - key: rubocop
     use: setup.bundle-install
     filter:

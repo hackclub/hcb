@@ -109,7 +109,12 @@ class UsersController < ApplicationController
   def logout
     sign_out
     forget_remembered_organizations!
-    redirect_to root_path
+
+    if params[:switch_account] == "true"
+      redirect_to auth_users_path(return_to: url_from(params[:return_to]), require_reload: true)
+    else
+      redirect_to root_path
+    end
   end
 
   def logout_all
