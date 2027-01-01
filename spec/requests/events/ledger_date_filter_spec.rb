@@ -43,7 +43,11 @@ RSpec.describe "Event ledger date filter", type: :request do
 
         expect(response.body).not_to include("garbage")
         hidden = Nokogiri::HTML(response.body).css("input[type='hidden']").to_h { |input| [input["name"], input["value"]] }
-        expect(hidden).to include("end" => "2024-01-31")
+        if path == :event_ledger_path
+          expect(JSON.parse(hidden["query"])).to eq({ "$and" => [{ "datetime" => { "$lt" => "2024-02-01" } }] })
+        else
+          expect(hidden).to include("end" => "2024-01-31")
+        end
       end
 
       it "prefills the picker with zero-padded dates" do

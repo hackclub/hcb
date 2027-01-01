@@ -20,6 +20,7 @@ module ApplicationHelper
   include HcbCodeHelper
   include IntercomHelper
   include InvoicesHelper
+  include LedgerFiltersHelper
   include LegalEntitiesHelper
   include LoginsHelper
   include LogoHelper

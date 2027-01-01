@@ -18,7 +18,7 @@ module BreakdownEngine
                                   "$and": [
                                     { datetime: { "$gte": days.first } },
                                     { datetime: { "$lt": days.end } },
-                                    SetLedgerFilters::VISIBLE
+                                    Ledger::Query::Filters::VISIBLE
                                   ]
                                 }).execute(ledgers: [@event.ledger]).unscope(:order)
 
