@@ -47,7 +47,7 @@
           <% end %>
           <input type="text" name="name" id="name" value="<%= selected_name %>" placeholder="Orpheus" required form="new-payee-form">
         </div>
-        <div class="flex justify-between flex-col sm:flex-row items-center gap-2">
+        <div class="flex justify-between flex-col sm:flex-row sm:items-center gap-2">
           <%= label_tag :email, "Email" %>
           <input type="email" name="email" id="email" value="<%= selected_email %>" placeholder="orpheus@hackclub.com" required form="new-payee-form" data-action="input->payee-duplicate-check#check">
         </div>
@@ -59,7 +59,7 @@
           <% end %>
         </div>
         <fieldset class="contents" hidden="<%= selected_mode != "manual" %>" disabled="<%= selected_mode != "manual" %>">
-          <div class="flex justify-between flex-col sm:flex-row items-center gap-2">
+          <div class="flex justify-between flex-col sm:flex-row sm:items-center gap-2">
             <%= label_tag :payee_entity_type, "Recipient type" %>
             <%= select_tag :payee_entity_type,
                 options_for_select([
@@ -88,19 +88,12 @@
           <button type="submit" form="new-payee-form" class="btn bg-blue w-full gap-2 mt-3">
             Continue <%= inline_icon "view-forward" %>
           </button>
-          <% if Flipper.enabled?(:manual_payees_2026_08_05, event) %>
-            <button type="button" class="!shadow-none btn w-full text-sm font-[500] mt-1" hidden="<%= selected_mode == "manual" %>" data-herb-set="selected_mode=manual">
-              I want to submit payout information on behalf of the recipient
-            </button>
-            <button type="button" class="!shadow-none btn w-full text-sm mt-1" hidden="<%= selected_mode != "manual" %>" data-herb-set="selected_mode=contractor">
-              I'll have the recipient fill this out instead
-            </button>
-          <% else %>
-            <%# Without the flag the manual path is unavailable; say it's on the way rather than showing a dead button. %>
-            <p class="muted text-sm text-center mt-1 mb-0">
-              Entering tax and payout details for the recipient yourself is coming soon.
-            </p>
-          <% end %>
+          <button type="button" class="!shadow-none btn w-full text-sm font-[500] mt-1" hidden="<%= selected_mode == "manual" %>" data-herb-set="selected_mode=manual">
+            I want to submit payout information on behalf of the recipient
+          </button>
+          <button type="button" class="!shadow-none btn w-full text-sm mt-1" hidden="<%= selected_mode != "manual" %>" data-herb-set="selected_mode=contractor">
+            I'll have the recipient fill this out instead
+          </button>
         </div>
       </div>
     </div>

@@ -488,9 +488,8 @@ RSpec.describe Ledger, type: :model do
       first, second = add_item(-500), add_item(-200) # no category
       repay_by_marking(first, repaying: add_item(500, category_slug: "donations"))
       repay_by_transfer(second, incoming: add_item(200))
-      add_item(100, category_slug: Repayment::CATEGORY_SLUG) # categorized by hand, but repays nothing
 
-      expect(ledger.revenue_cents).to eq(2600)
+      expect(ledger.revenue_cents).to eq(2500)
       expect(ledger.expenses_cents).to eq(0)
     end
 

@@ -15,10 +15,6 @@ RSpec.describe PayeesController do
     end
 
     context "on the manual path" do
-      before do
-        Flipper.enable(:manual_payees_2026_08_05, event)
-      end
-
       it "creates a payee and a managed legal entity, then redirects with the payee selected" do
         expect do
           post :create, params: {
@@ -72,6 +68,15 @@ RSpec.describe PayeesController do
         expect(response).to redirect_to(
           new_event_payment_path(event_id: event.slug, payee_id: payee.hashid)
         )
+      end
+
+      it "says what's wrong in the same words as editing a recipient does" do
+        [{}, { manual: "true", payee_entity_type: "person" }].each do |path|
+          expect { post :create, params: { event_id: event.slug, name: " ", email: "orpheus@hackclub.com", **path } }
+            .not_to change(Payee, :count)
+
+          expect(flash[:error]).to eq("Name can't be blank")
+        end
       end
     end
   end
@@ -286,6 +291,22 @@ RSpec.describe PayeesController do
         expect(replacement).to have_attributes(entity_type: "business", managing_event: event, archived_at: nil)
         expect(sent.reload.legal_entity).to eq(managed)
         expect(Payment.find_by!(purpose: "Stickers for the hackathon").legal_entity).to eq(replacement)
+      end
+
+      # Names weren't always required, and a managed entity is named after its payee.
+      { "with a payment waiting" => true, "with nothing waiting" => false }.each do |description, waiting|
+        it "replaces the managed entity of a payee whose name was saved blank, #{description}" do
+          payee.update_columns(display_name: " ")
+          managed.update_columns(name: " ")
+          payee.payments.update_all(aasm_state: "canceled") unless waiting
+          create(:payment, payee:).tap { |payment| payment.update_columns(aasm_state: "sent", sent_at: Time.current) }
+          business = create(:legal_entity, :business, name: "Acme", users: [user])
+
+          post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: business.hashid }
+
+          replacement = business.linked_managed_legal_entities.sole
+          expect(replacement.payees.sole).to have_attributes(display_name: "Acme", email: payee.email)
+        end
       end
 
       it "keeps sent payments on a replaced entity in the recipient's TIN group" do

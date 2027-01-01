@@ -30,6 +30,13 @@
   box-shadow: none !important;
 }
 
+@media (hover: none) {
+  [data-controller='expense-form'][data-expense-form-locked-value='false'][data-expense-form-enabled-value='false']
+    select:disabled {
+    pointer-events: none;
+  }
+}
+
 .lightbox {
   position: fixed;
   height: 100vh;

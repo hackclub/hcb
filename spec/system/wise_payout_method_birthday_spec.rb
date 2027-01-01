@@ -146,6 +146,30 @@ RSpec.describe "Wise payout method date of birth", type: :system do
       expect(stored_birthday).to be_nil
     end
 
+    # `required` used to sit on the hidden input alone, where the browser skips it and jquery-ujs cancels the submit
+    # without saying why
+    it "points at the first empty box when saved blank" do
+      within complete_details_form do
+        click_on "Save details"
+        expect_focus_on(:month)
+      end
+
+      expect(stored_birthday).to be_nil
+    end
+
+    it "points at a box that isn't fully typed" do
+      within complete_details_form do
+        tab_into(:month)
+        type("01", "15", "19")
+        click_on "Save details"
+
+        expect_focus_on(:year)
+        expect(segment(:year).evaluate_script("this.validity.patternMismatch")).to be(true)
+      end
+
+      expect(stored_birthday).to be_nil
+    end
+
     it "keeps each method's calendar to itself" do
       other = user.personal_legal_entity.payout_methods.create!(details: create(:wise_transfer_payout_method_details, currency: "EUR"))
       other.details.update!(recipient_birthday: nil)

@@ -52,10 +52,10 @@
       } do %>
     <h3 class="mb-2">Organizations</h3>
     <div class="card mb-4 relative overflow-visible">
-      <div class="flex gap-2">
+      <div class="flex flex-col sm:flex-row gap-2">
         <%= render partial: "disbursements/select_organization", locals: { form: form, field_name: "source_event_id", disabled: disabled, label: "From", sending: true } %>
         <button type="button"
-                class="pop self-center mt-2"
+                class="pop self-center sm:mt-2"
                 title="Swap organizations"
                 aria-label="Swap organizations"
                 <% if disabled %> disabled<% end %>
@@ -77,7 +77,7 @@
       <p class="muted m-0">Choose what kind of transfer this is first.</p>
     </fieldset>
 
-    <fieldset class="card mb-4 p-0 overflow-hidden" data-transfer-type-target="panel" data-type="repayment" hidden>
+    <fieldset class="card mb-4 p-0 overflow-hidden min-w-0" data-transfer-type-target="panel" data-type="repayment" hidden>
       <legend class="sr-only">Expenses you're repaying</legend>
       <div data-transfer-type-target="repaidInputs">
         <% repaid_ledger_items.each do |item| %>
@@ -235,7 +235,7 @@
         <%= form.label :payment_category_slug, "Category" %>
         <span class="muted block mb-1">Both organizations' transactions get this category.</span>
         <%= form.select :payment_category_slug,
-                        options_for_select(TransactionCategory::Definition.payment_selectable.values.map { |d| [d.label, d.slug] }, params.dig(:disbursement, :payment_category_slug)),
+                        options_for_select(TransactionCategory::Definition.payment_selectable(disbursement.source_event).values.map { |d| [d.label, d.slug] }, params.dig(:disbursement, :payment_category_slug)),
                         { include_blank: "Choose a category" },
                         required: !allowed_to?(:leave_payment_category_blank?, disbursement), class: "!max-w-full", disabled: %>
       </div>
@@ -269,7 +269,7 @@
              form.select(
                field,
                options_for_select(
-                 TransactionCategory::Definition.selectable.map { |_, d| [d.label, d.slug] }
+                 TransactionCategory::Definition::ALL.map { |_, d| [d.label, d.slug] }
                ),
                { include_blank: "Based on transfer type" },
                disabled: admin_disabled
@@ -287,8 +287,8 @@
         </div>
 
         <div class="field">
-          <%= form.label :scheduled_on, "Schedule for" %>
-          <%= form.date_select :scheduled_on, prompt: true, order: [:month, :day, :year], start_year: Date.today.year, disabled: admin_disabled %>
+          <%= date_select_label form, :scheduled_on, "Schedule for" %>
+          <%= date_select_group form, :scheduled_on, { prompt: true, order: [:month, :day, :year], start_year: Date.today.year, disabled: admin_disabled } %>
           <p class="h5 muted mt0 mb1">Leave blank to send instantly</p>
         </div>
       <% end %>

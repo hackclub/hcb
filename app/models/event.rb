@@ -127,11 +127,12 @@ class Event < ApplicationRecord
   scope :not_organized_by_teenagers, -> { includes(:event_tags).where.not(event_tags: { name: [EventTag::Tags::ORGANIZED_BY_TEENAGERS, EventTag::Tags::ORGANIZED_BY_HACK_CLUBBERS] }).or(includes(:event_tags).where(event_tags: { name: nil })) }
   scope :robotics_team, -> { includes(:event_tags).where(event_tags: { name: EventTag::Tags::ROBOTICS_TEAM }) }
 
+  # In order of precedence: #category uses the first one the organization has.
   CATEGORY_TAGS = {
+    "robotics_team" => EventTag::Tags::ROBOTICS_TEAM,
+    "hackathon"     => EventTag::Tags::HACKATHON,
     "hack_club"     => EventTag::Tags::HACK_CLUB,
     "climate"       => EventTag::Tags::CLIMATE,
-    "hackathon"     => EventTag::Tags::HACKATHON,
-    "robotics_team" => EventTag::Tags::ROBOTICS_TEAM,
     "nonprofit"     => nil # default category
   }.freeze
 
@@ -899,6 +900,14 @@ class Event < ApplicationRecord
     event_tags.where(name: EventTag::Tags::HACKATHON).exists?
   end
 
+  def category
+    return "hack_club_hq" if plan.is_a?(Event::Plan::HackClubAffiliate)
+
+    # Filtered in Ruby rather than SQL to use preloaded tags and prevent an N+1.
+    tag_names = event_tags.map(&:name)
+    CATEGORY_TAGS.find { |_category, tag| tag_names.include?(tag) }&.first || "nonprofit"
+  end
+
   def tag_item_counts
     @tag_item_counts ||= Ledger::Item::Tag.where(tag_id: tags.select(:id)).group(:tag_id).count
   end
@@ -1021,12 +1030,20 @@ class Event < ApplicationRecord
     return 500_00
   end
 
-  # Whether the org gets Payments and Contractors in place of Transfers. An org
-  # that has sent a payment or hired a contractor keeps them after it leaves
-  # the rollout, so its pending payments and contractors aren't stranded.
-  def payments_and_contractors_enabled?
+  # Whether the org gets Payments in place of Transfers. The flag's name predates
+  # Contractors having its own. An org that has sent a payment or hired a
+  # contractor keeps Payments after it leaves the rollout, so its pending
+  # payments and contractors aren't stranded.
+  def payments_enabled?
     Flipper.enabled?(:payments_contractors_refresh_2026_06_26, self) ||
       payments.exists? || payroll_positions.exists?
+  end
+
+  # Whether the org gets Contractors, which also needs Payments. An org that has
+  # hired a contractor keeps it after leaving the rollout.
+  def contractors_enabled?
+    payments_enabled? &&
+      (Flipper.enabled?(:contractors_2026_12_29, self) || payroll_positions.exists?)
   end
 
   def omit_stats?
@@ -1121,7 +1138,7 @@ class Event < ApplicationRecord
   # YellowPages, falling back to what Stripe called the merchant on one of its
   # charges. limit applies in SQL, so only the merchants returned get named.
   def merchants(limit: nil)
-    rows = BreakdownEngine.card_charge_items(self, statuses: nil)
+    rows = BreakdownEngine.card_charge_items(self, statuses: nil, include_card_grants: true)
                           .group("card_charges.merchant_network_id")
                           .order(Arel.sql("COUNT(*) DESC"), "card_charges.merchant_network_id")
                           .limit(limit)
@@ -1142,7 +1159,7 @@ class Event < ApplicationRecord
     name = YellowPages::Merchant.lookup(network_id:).name
     return name if name.present?
 
-    charge_id = BreakdownEngine.card_charge_items(self, statuses: nil).where(card_charges: { merchant_network_id: network_id }).pick("card_charges.id")
+    charge_id = BreakdownEngine.card_charge_items(self, statuses: nil, include_card_grants: true).where(card_charges: { merchant_network_id: network_id }).pick("card_charges.id")
     CardCharge.find(charge_id).stripe_merchant_name if charge_id
   end
 

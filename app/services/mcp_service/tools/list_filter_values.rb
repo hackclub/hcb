@@ -39,7 +39,7 @@ module McpService
             you: Serializer.user(context.user),
             users: event.ledger_users.map { |user| Serializer.user(user) },
             tags: event.tags.map { |tag| Serializer.tag(tag) },
-            categories: TransactionCategory::Definition.selectable.values.map { |definition| Serializer.category(definition) },
+            categories: TransactionCategory::Definition.filterable(event).values.map { |definition| Serializer.category(definition) },
             merchants: merchants.first(MERCHANT_LIMIT).map { |merchant| Serializer.merchant(merchant[:id], merchant[:name]) },
             has_more_merchants: merchants.size > MERCHANT_LIMIT
           }

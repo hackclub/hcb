@@ -9,15 +9,15 @@
 <% attention = payout_method.persisted? && (payout_method.incomplete_details || payout_method.unsupported_details) %>
 
 <div class="payout-methods__row">
-  <div class="flex items-center" style="gap: 14px; padding: 16px 20px;">
+  <div class="grid grid-cols-[40px_minmax(0,1fr)_auto] sm:flex items-center gap-3 sm:gap-3.5 p-4 sm:px-5">
     <div class="payout-methods__icon flex items-center justify-center flex-shrink-0"
          style="width: 40px; height: 40px; border-radius: 10px;">
       <%= inline_icon payout_method.icon, size: details.is_a?(LegalEntity::PayoutMethod::AchTransfer) ? 24 : 20 %>
     </div>
 
-    <div class="flex-auto" style="min-width: 0;">
-      <div class="flex items-center">
-        <strong><%= payout_method.display_name %></strong>
+    <div class="col-span-2 flex-auto min-w-0 break-words">
+      <div class="flex flex-wrap items-center gap-2 [&_.badge]:ml-0">
+        <strong class="min-w-0"><%= payout_method.display_name %></strong>
         <% if payout_method.default? %>
           <span class="badge bg-success" style="font-size: 11px;">Default</span>
         <% end %>
@@ -25,15 +25,18 @@
           <span class="badge bg-warning tooltipped tooltipped--n" style="font-size: 11px;" aria-label="<%= attention[:reason] %>"><%= attention[:status_badge] %></span>
         <% end %>
       </div>
-      <div class="muted ph-mask" style="font-size: 13px; margin-top: 2px;">
-        <%= payout_method.name.present? ? "#{payout_method.title_kind} · #{payout_method.detail_summary}" : payout_method.detail_summary %>
+      <div class="muted ph-mask flex flex-wrap gap-x-2 text-sm mt-0.5">
+        <% if payout_method.name.present? %>
+          <span><%= payout_method.title_kind %></span>
+        <% end %>
+        <span class="min-w-0"><%= payout_method.detail_summary %></span>
       </div>
       <% if attention %>
         <div class="warning" style="font-size: 13px; margin-top: 2px;"><%= attention[:reason] %></div>
       <% end %>
     </div>
 
-    <div class="flex items-center flex-shrink-0" style="gap: 8px;">
+    <div class="col-span-2 flex items-center shrink-0 gap-2">
       <% if locked %>
         <button type="button" class="btn btn-small tooltipped tooltipped--n flex items-center justify-center"
                 aria-label="Can't be edited while <%= pluralize(locking_reports.size, "reimbursement") %> using it <%= locking_reports.one? ? "is" : "are" %> being processed. Click to view."

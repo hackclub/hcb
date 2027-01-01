@@ -50,18 +50,20 @@
 </h2>
 
 <%= turbo_frame_tag "team_position" do %>
-  <table>
-    <thead>
-      <tr>
-        <th>Date invited</th>
-        <th>Name</th>
-        <th>Role</th>
-        <th class="text-right">Contact</th>
-        <th><%# contract and actions %></th>
-      </tr>
-    </thead>
-    <tbody>
-      <%= render partial: "organizer_positions/organizer_position_row", collection: @event.organizer_positions, as: :organizer_position %>
-    </tbody>
-  </table>
+  <article class="table-container">
+    <table>
+      <thead>
+        <tr>
+          <th>Date invited</th>
+          <th>Name</th>
+          <th>Role</th>
+          <th class="text-right">Contact</th>
+          <th><%# contract and actions %></th>
+        </tr>
+      </thead>
+      <tbody>
+        <%= render partial: "organizer_positions/organizer_position_row", collection: @event.organizer_positions, as: :organizer_position %>
+      </tbody>
+    </table>
+  </article>
 <% end %>

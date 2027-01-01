@@ -61,11 +61,11 @@
               <% end %>
             </div>
           </div>
-          <div class="flex flex-col gap-y-2 mt2 mb2">
-            <div class="flex items-center gap-x-2">
+          <div class="flex flex-col gap-y-3 sm:gap-y-2 mt2 mb2">
+            <div class="grid grid-cols-[20px_minmax(0,1fr)] sm:flex items-center gap-x-2 gap-y-0">
               <%= inline_icon @user.phone_number_verified? ? "checkmark" : "view-close", size: 20, class: @user.phone_number_verified? ? "success" : "muted" %>
               <span class="bold">Login codes by text message</span>
-              <span class="muted ml-auto text-right">
+              <span class="muted col-start-2 sm:ml-auto sm:text-right">
                 <% if @user.phone_number_verified? %>
                   Sent to <span class="ph-no-capture"><%= Phonelib.parse(@user.phone_number).international %></span>
                 <% elsif @user.phone_number.blank? %>
@@ -81,10 +81,10 @@
                 <% end %>
               </span>
             </div>
-            <div class="flex items-center gap-x-2">
+            <div class="grid grid-cols-[20px_minmax(0,1fr)] sm:flex items-center gap-x-2 gap-y-0">
               <%= inline_icon @user.totp.present? ? "checkmark" : "view-close", size: 20, class: @user.totp.present? ? "success" : "muted" %>
               <span class="bold">Time-based one time passwords</span>
-              <span class="muted ml-auto text-right">
+              <span class="muted col-start-2 sm:ml-auto sm:text-right">
                 <% if @user.totp.present? %>
                   Set up <%= format_date @user.totp.created_at %>
                 <% elsif disabled %>
@@ -94,10 +94,10 @@
                 <% end %>
               </span>
             </div>
-            <div class="flex items-center gap-x-2">
+            <div class="grid grid-cols-[20px_minmax(0,1fr)] sm:flex items-center gap-x-2 gap-y-0">
               <%= inline_icon @user.webauthn_credentials.any? ? "checkmark" : "view-close", size: 20, class: @user.webauthn_credentials.any? ? "success" : "muted" %>
               <span class="bold">Passkeys and security keys</span>
-              <span class="muted ml-auto text-right">
+              <span class="muted col-start-2 sm:ml-auto sm:text-right">
                 <% if @user.webauthn_credentials.any? %>
                   <%= pluralize @user.webauthn_credentials.count, "key" %> registered
                 <% elsif !can_register_webauthn %>
@@ -220,8 +220,8 @@
       <% @all_sessions.each do |session| %>
         <% if session.is_a? User::Session %>
           <%= render "users/user_session", session:, last_reauthenticated_at: @last_reauthenticated_at[session.id] %>
-        <% elsif session.respond_to? :authorization_count %>
-          <%= render "users/oauth_authorization", authorization: session, disabled: %>
+        <% elsif session.is_a? User::ConnectedApp %>
+          <%= render "users/oauth_authorization", app: session, disabled: %>
         <% end %>
       <% end %>
     </div>
@@ -235,8 +235,8 @@
         <% @expired_sessions.each do |session| %>
           <% if session.is_a? User::Session %>
             <%= render "users/user_session", session:, last_reauthenticated_at: @last_reauthenticated_at[session.id] %>
-          <% elsif session.respond_to? :authorization_count %>
-            <%= render "users/oauth_authorization", authorization: session, disabled: %>
+          <% elsif session.is_a? User::ConnectedApp %>
+            <%= render "users/oauth_authorization", app: session, disabled: %>
           <% end %>
         <% end %>
       </div>

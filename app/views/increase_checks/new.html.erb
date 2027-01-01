@@ -160,14 +160,14 @@
           </div>
 
           <div class="flex gap-2">
-            <div class="flex-auto">
+            <div class="flex-1 min-w-0">
               <%= form.label :address_city, "City" %>
               <%= form.text_field :address_city,
                 placeholder: "San Francisco",
                 required: true,
                 disabled: disabled %>
             </div>
-            <div class="flex-auto">
+            <div class="flex-1 min-w-0">
               <%= form.label :address_state, "State" %>
               <%= form.select :address_state, IncreaseCheck::US_STATES,
               { prompt: "Select a state" },

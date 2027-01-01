@@ -40,7 +40,10 @@ class Payee < ApplicationRecord
 
   validates_uniqueness_of :legal_entity_id, scope: [:event_id], allow_nil: true, conditions: -> { not_archived }, unless: :archived?
 
-  validates :email, presence: true, format: { with: URI::MailTo::EMAIL_REGEXP }, if: :email_changed?
+  # Checked on create even when never assigned: both columns are NOT NULL.
+  validates :display_name, presence: true, if: -> { new_record? || display_name_changed? }
+  validates :email, presence: true, if: -> { new_record? || email_changed? }
+  validates :email, format: { with: URI::MailTo::EMAIL_REGEXP }, allow_blank: true, if: :email_changed?
   validate :managed_legal_entity_constraints
   validate :email_frozen, if: -> { email_frozen? }
 
@@ -52,6 +55,8 @@ class Payee < ApplicationRecord
 
   after_update do
     if legal_entity_id_previously_changed?(from: nil)
+      # Whether a tax form is needed depends on the entity's type, unknown until now.
+      payments.pending_legal_entity.find_each(&:update_requires_tax_form)
       legal_entity.refresh_pending_contractors_payments!
     end
   end
@@ -111,7 +116,8 @@ class Payee < ApplicationRecord
 
     transaction do
       payments.find_each do |payment|
-        payment.update!(payee: existing)
+        payment.payee = existing
+        payment.update_requires_tax_form
         payment.refresh_legal_entity_state!
       end
 

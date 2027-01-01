@@ -1,6 +1,6 @@
 # Known False Positives & HCB Runtime Realities
 
-Always load this reference. Verify every candidate `P0`/`P1` against these codebase facts before filing.
+Always load this reference. Check findings at every severity against these codebase facts before filing.
 
 ## IDs, Finders & Routing
 - **`hashid-rails`:** Models that `include Hashid::Rails` accept **both** a hashid and a raw integer ID in `Model.find(...)` (gem defaults). Many models, including some core money models, do not include it. Do **not** flag `Model.find(params[:id])` on those models as breaking integer IDs or hashids; do check that the model actually includes `Hashid::Rails`. Real bugs to flag instead: `find_by(id: hashid)` (silently returns `nil`), `find_by_hashid` given an integer ID (no fallback), and `where_hashid` (`config/initializers/hashid.rb`) / `where_public_id` (`app/models/concerns/public_identifiable.rb`), which silently drop invalid IDs, return unordered results, are **unscoped**, and raise above 1,000 IDs.
@@ -35,6 +35,7 @@ A webhook controller without an inline auth filter is **not** automatically an a
 - A **batched** backfill inside a migration is acceptable when it uses a migration-local model class and its comment explains why it must run with the schema change (e.g. no deploy may see the column without it, and the table is small). Judge it on batching and lock impact, not on location alone.
 
 ## Claims That Need a Source
+- Leave **Ruby class spacing** to RuboCop. HCB sets `Layout/EmptyLinesAroundClassBody` to `ending_only` in `.rubocop.yml`, which requires a blank line immediately before the closing `end` of a nonempty multiline class. Never suggest removing it.
 - **"No spec covers this":** Never say a path is untested, or ask for a spec, without reading the PR's spec files and grepping `spec/` for the method, rule or route. Request specs often cover a helper, registration or rescue that has no spec of its own.
 - **Framework and tool behavior from memory:** Read the installed version's source before claiming a Rails, gem or third-party tool misbehaves. For example, `find_or_create_by!` on the Rails version in `Gemfile.lock` already recovers from a concurrent insert by retrying through `create_or_find_by!`, so it does not surface `RecordNotUnique` on a unique-indexed lookup.
 - **Speculative nil guards:** Do not ask for a nil guard, fallback or rescue for a state you cannot show a real path produces. Name the path that leaves the value `nil`, or drop the note.
