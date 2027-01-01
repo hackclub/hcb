@@ -122,11 +122,21 @@ class SudoModeHandler
     end
   end
 
+  # A failed attempt renders the page again. Sending another code then would
+  # invalidate the one the user is trying to type in.
+  def send_login_code?(factor)
+    return true unless sudo_params.submit_method == factor.to_s
+
+    # Email may be the only factor, so there has to be a way to get a new code
+    # once the old one has expired
+    factor == :email && !current_user.login_codes.active.exists?
+  end
+
   def sorted_factors(login)
     factor_preference = FACTOR_PREFERENCES
 
-    # Put the user's preference first
-    user_preference = sudo_params.switch_method.presence || session[:login_preference].presence
+    # Put the user's preference first, staying on the method they just tried
+    user_preference = sudo_params.switch_method.presence || sudo_params.submit_method.presence || session[:login_preference].presence
     if user_preference.present? && factor_preference.key?(user_preference.to_sym)
       factor_preference = factor_preference.merge(user_preference.to_sym => 0)
     end
@@ -216,18 +226,30 @@ class SudoModeHandler
   end
 
   def render_reauthentication_page(login: find_or_create_login!)
-    default_factor, *additional_factors = sorted_factors(login)
+    factors = sorted_factors(login)
+    default_factor, *additional_factors = factors
+    code_just_sent = false
 
     # In the case where we know we're going to ask for an SMS or email code,
     # send it ahead of time so the user doesn't have to perform an additional
     # step
-    if [:sms, :email].include?(default_factor)
-      LoginCodeService::Request.new(
+    if [:sms, :email].include?(default_factor) && send_login_code?(default_factor)
+      result = LoginCodeService::Request.new(
         email: current_user.email,
         sms: default_factor == :sms,
         ip_address: request.remote_ip,
         user_agent: request.user_agent
       ).run
+
+      if result[:error]
+        flash.now[:error] = [flash.now[:error], result[:error]].compact_blank.join(". ")
+      else
+        code_just_sent = true
+        # An SMS which can't be delivered is sent by email instead, and the code
+        # has to be submitted as an email code
+        default_factor = result[:method]
+        additional_factors = factors - [default_factor]
+      end
     end
 
     # Remove extra content from the layout so we only have the
@@ -241,6 +263,7 @@ class SudoModeHandler
         login:,
         additional_factors:,
         default_factor:,
+        code_just_sent:,
         break_out_of_turbo_frame:,
         **form_locals,
       },

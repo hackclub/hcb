@@ -51,7 +51,7 @@ RSpec.describe SudoModeHandler do
 
     def stub_login_code_service(email:, sms:)
       login_code_service = instance_double(LoginCodeService::Request)
-      expect(login_code_service).to receive(:run)
+      expect(login_code_service).to receive(:run).and_return({ method: sms ? :sms : :email })
 
       expect(LoginCodeService::Request).to receive(:new).with(
         email:,
@@ -59,6 +59,10 @@ RSpec.describe SudoModeHandler do
         ip_address: "0.0.0.0",
         user_agent: "Rails Testing",
       ).and_return(login_code_service)
+    end
+
+    def stub_login_code_service_result(**result)
+      allow(LoginCodeService::Request).to receive(:new).and_return(instance_double(LoginCodeService::Request, run: result))
     end
 
     it "intercepts the request and renders the reauthentication page" do
@@ -105,6 +109,53 @@ RSpec.describe SudoModeHandler do
       expect(response).to have_http_status(:unauthorized)
       expect(response.body).to include("Confirm Access")
       expect(extract_submit_method(response)).to eq("sms")
+    end
+
+    def fail_email_code
+      post(:create, params: { _sudo: { submit_method: "email", login_code: "000-000" } })
+    end
+
+    it "does not send another code after a wrong one" do
+      logged_in_context => { user: }
+      post(:create)
+      login_id = response.parsed_body.css("[name='_sudo[login_id]']").sole.attr("value")
+
+      expect do
+        post(:create, params: { _sudo: { submit_method: "email", login_id:, login_code: "000-000" } })
+      end.not_to change(user.login_codes, :count)
+
+      expect(response.body).to include("enter the latest login code sent to")
+      expect(user.login_codes.active.count).to eq(1)
+    end
+
+    it "sends a new code after a failed attempt if the old one has expired" do
+      logged_in_context => { user: }
+      post(:create)
+
+      travel(LoginCode::EXPIRATION + 1.minute)
+
+      expect { fail_email_code }.to change(user.login_codes, :count).by(1)
+    end
+
+    it "shows why a code could not be sent" do
+      logged_in_context => { user: }
+      stub_login_code_service_result(error: "You're requesting too many login codes.", method: :email)
+
+      post(:create)
+
+      expect(flash[:error]).to eq("You're requesting too many login codes.")
+      expect(response.body).to include("enter the latest login code sent to")
+    end
+
+    it "asks for an email code if the SMS had to be sent by email" do
+      user = create(:user, phone_number: "+18556254225")
+      user.update!(phone_number_verified: true)
+      logged_in_context(user:)
+      stub_login_code_service_result(status: "login code sent", method: :email)
+
+      post(:create)
+
+      expect(extract_submit_method(response)).to eq("email")
     end
 
     it "honors the user's preferred login method" do

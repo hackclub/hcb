@@ -59,7 +59,7 @@
   <% case default_factor %>
   <% when :email %>
     <p class="mt-0">
-      For additional security, we've just sent a login code to <%= mail_to(current_user.email, target: "_blank", class: "ph-no-capture") %>
+      For additional security, <%= code_just_sent ? "we've just sent a login code to" : "enter the latest login code sent to" %> <%= mail_to(current_user.email, target: "_blank", class: "ph-no-capture") %>
     </p>
 
     <%= code_field.call(placeholder: "Enter your login code") %>
@@ -67,7 +67,7 @@
     <p class="h5 muted"><em>Make sure to check your spam folder</em></p>
   <% when :sms %>
     <p class="mt-0">
-      For additional security, we've just sent a login code to your phone number ending in <span class="ph-no-capture"><%= current_user.phone_number.last(4) %></span>
+      For additional security, <%= code_just_sent ? "we've just sent a login code to" : "enter the latest login code sent to" %> your phone number ending in <span class="ph-no-capture"><%= current_user.phone_number.last(4) %></span>
     </p>
 
     <%= code_field.call(placeholder: "Enter your login code") %>
