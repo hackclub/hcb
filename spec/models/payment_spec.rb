@@ -22,6 +22,13 @@ RSpec.describe Payment, type: :model do
     allow(payment).to receive(:legal_entity).and_return(legal_entity)
   end
 
+  it "can't be created for a frozen org" do
+    payee.event.update!(financially_frozen: true)
+
+    expect(payment).not_to be_valid
+    expect(payment.errors[:base].join).to include("frozen")
+  end
+
   describe "state machine" do
     describe "initial state" do
       it "starts as pending_legal_entity" do
@@ -40,6 +47,14 @@ RSpec.describe Payment, type: :model do
         allow(PaymentMailer).to receive_message_chain(:with, :sent).and_return(mail)
         payment.mark_sent!
         expect(mail).to have_received(:deliver_later)
+      end
+
+      it "skips the sent mailer when notify is false" do
+        mail = double("mail", deliver_later: true)
+        allow(PaymentMailer).to receive_message_chain(:with, :sent).and_return(mail)
+        payment.mark_sent!(notify: false)
+        expect(payment).to be_sent
+        expect(mail).not_to have_received(:deliver_later)
       end
     end
 
@@ -63,7 +78,7 @@ RSpec.describe Payment, type: :model do
     end
 
     context "when the legal entity is payable and has a default payout method" do
-      let(:payout_method) { create(:legal_entity_payout_method) }
+      let_it_be(:payout_method) { create(:legal_entity_payout_method) }
 
       before do
         allow_any_instance_of(Payment::Attempt).to receive(:create_transfer!)
@@ -83,7 +98,7 @@ RSpec.describe Payment, type: :model do
     end
 
     context "when the legal entity is payable but its default payout method is incomplete" do
-      let(:payout_method) { create(:legal_entity_payout_method) }
+      let_it_be(:payout_method) { create(:legal_entity_payout_method) }
 
       before { allow(payout_method).to receive(:incomplete?).and_return(true) }
 
@@ -123,7 +138,7 @@ RSpec.describe Payment, type: :model do
     end
 
     context "when the legal entity lacks a completed tax form but the payment doesn't require one" do
-      let(:payout_method) { create(:legal_entity_payout_method) }
+      let_it_be(:payout_method) { create(:legal_entity_payout_method) }
 
       # Mirrors LegalEntity#payable?: payable only once the tax form requirement
       # is dropped, so these examples fail if Payment stops passing
@@ -153,6 +168,54 @@ RSpec.describe Payment, type: :model do
         payment.save!
 
         expect(payment.attempts).to be_empty
+      end
+    end
+  end
+
+  describe "initial email" do
+    before { allow(PaymentMailer).to receive(:with).and_call_original }
+
+    let(:legal_entity) { create(:legal_entity, :person) }
+
+    context "when the payment doesn't require a tax form" do
+      it "asks a recipient without a legal entity to choose one" do
+        payee = create(:payee, legal_entity: nil)
+
+        expect { create(:payment, payee:, classification: :goods) }
+          .to have_enqueued_mail(PaymentMailer, :missing_legal_entity).once
+          .and(have_enqueued_mail(PaymentMailer).once)
+      end
+
+      it "asks a recipient without a tax form for a payout method" do
+        payee = create(:payee, legal_entity:)
+
+        expect { create(:payment, payee:, classification: :goods) }
+          .to have_enqueued_mail(PaymentMailer, :missing_payout_method).once
+          .and(have_enqueued_mail(PaymentMailer).once)
+      end
+
+      it "doesn't ask a banned recipient for anything" do
+        legal_entity.update!(banned_reason: "confirmed fraud")
+        payee = create(:payee, legal_entity:)
+
+        expect { create(:payment, payee:, classification: :goods) }
+          .not_to have_enqueued_mail(PaymentMailer)
+      end
+    end
+
+    context "when the payment requires a tax form" do
+      it "asks a recipient without a legal entity for tax information" do
+        payee = create(:payee, legal_entity: nil)
+
+        expect { create(:payment, payee:, classification: :general_services) }
+          .to have_enqueued_mail(PaymentMailer, :missing_tax_information).once
+      end
+
+      it "asks a recipient without a tax form for tax information" do
+        payee = create(:payee, legal_entity:)
+
+        expect { create(:payment, payee:, classification: :general_services) }
+          .to have_enqueued_mail(PaymentMailer, :missing_tax_information).once
       end
     end
   end
@@ -194,9 +257,9 @@ RSpec.describe Payment, type: :model do
     end
 
     context "for a managed legal entity" do
-      let(:user) { create(:user) }
-      let(:event) { create(:event) }
-      let(:managed) { create(:legal_entity, :person, managing_event: event) }
+      let_it_be(:user) { create(:user) }
+      let_it_be(:event) { create(:event) }
+      let_it_be(:managed) { create(:legal_entity, :person, managing_event: event) }
       let(:payee) { create(:payee, event:, legal_entity: managed, email: user.email) }
 
       before do
@@ -244,8 +307,8 @@ RSpec.describe Payment, type: :model do
 
     # :person avoids the LegalEntity after_create :send_tax_form! hook (which
     # hits an external API for business entities).
-    let(:legal_entity) { create(:legal_entity, :person) }
-    let(:payee)        { create(:payee, legal_entity:) }
+    let_it_be(:legal_entity) { create(:legal_entity, :person) }
+    let(:payee) { create(:payee, legal_entity:) }
 
     # Form is in :sent state with TIN matching already verified — payable? will
     # pass once the form transitions to :completed.
@@ -268,7 +331,7 @@ RSpec.describe Payment, type: :model do
 
     context "when the tax form is completed and the entity becomes payable" do
       context "with a default payout method" do
-        let!(:payout_method) { create(:legal_entity_payout_method, legal_entity:, default: true) }
+        let_it_be(:payout_method) { create(:legal_entity_payout_method, legal_entity:, default: true) }
 
         before { allow_any_instance_of(Payment::Attempt).to receive(:create_transfer!) }
 
@@ -303,8 +366,41 @@ RSpec.describe Payment, type: :model do
     end
   end
 
+  describe ".awaiting_transfer" do
+    it "is the payments a transfer can still be made for" do
+      waiting = create(:payment, payee:)
+      bounced = create(:payment, :sent, payee:)
+      create(:payment_attempt, :failed, payment: bounced)
+      in_flight = create(:payment, :sent, payee:)
+      create(:payment_attempt, :sent, payment: in_flight)
+      create(:payment, :rejected, payee:)
+      create(:payment, :successful, payee:)
+
+      expect(described_class.awaiting_transfer).to contain_exactly(waiting, bounced)
+    end
+  end
+
+  describe "#retryable?" do
+    before { payment.save! }
+
+    it "needs a transfer that fell through" do
+      expect(payment).not_to be_retryable
+
+      attempt = create(:payment_attempt, :sent, payment:)
+      expect(payment.reload).not_to be_retryable
+
+      attempt.update_columns(aasm_state: "failed")
+      expect(payment.reload).to be_retryable
+
+      %w[canceled rejected].each do |state|
+        payment.update_columns(aasm_state: state)
+        expect(payment.reload).not_to be_retryable
+      end
+    end
+  end
+
   describe "#retry!" do
-    let(:payout_method) { create(:legal_entity_payout_method) }
+    let_it_be(:payout_method) { create(:legal_entity_payout_method) }
     let(:payment) do
       p = build(:payment, payee: create(:payee))
       # Save with payable: false so after_create sends a mailer (suppressed by
@@ -364,6 +460,126 @@ RSpec.describe Payment, type: :model do
       it "raises ArgumentError" do
         expect { payment.retry! }.to raise_error(ArgumentError, /default payout method is missing/)
       end
+    end
+  end
+
+  describe "#latest_payout" do
+    it "returns the newest attempt's payout after a failed transfer is retried" do
+      payment.save!
+      failed_payout, retried_payout = create_list(:ach_transfer, 2, event: create(:event, :with_positive_balance))
+      create(:payment_attempt, :ach, :failed, payment:, payout: failed_payout, created_at: 2.days.ago)
+      create(:payment_attempt, :ach, :under_review, payment:, payout: retried_payout, created_at: 1.day.ago)
+
+      expect(payment.reload.latest_payout).to eq(retried_payout)
+    end
+  end
+
+  describe ".awaiting_retry" do
+    def payment_in(state)
+      create(:payment, aasm_state: state)
+    end
+
+    def attempt_for(payment, state, created_at:)
+      create(:payment_attempt, payment:, aasm_state: state, created_at:)
+    end
+
+    it "includes sent payments whose latest attempt failed" do
+      payment = payment_in("sent")
+      attempt_for(payment, "failed", created_at: 1.hour.ago)
+
+      expect(Payment.awaiting_retry).to contain_exactly(payment)
+    end
+
+    it "includes payments pending on the legal entity whose latest attempt failed" do
+      payment = payment_in("pending_legal_entity")
+      attempt_for(payment, "failed", created_at: 1.hour.ago)
+
+      expect(Payment.awaiting_retry).to contain_exactly(payment)
+    end
+
+    it "excludes payments that have been reattempted since the failure" do
+      payment = payment_in("sent")
+      attempt_for(payment, "failed", created_at: 2.hours.ago)
+      attempt_for(payment, "sent", created_at: 1.hour.ago)
+
+      expect(Payment.awaiting_retry).to be_empty
+    end
+
+    it "includes payments whose latest attempt failed after an earlier failure" do
+      payment = payment_in("sent")
+      attempt_for(payment, "failed", created_at: 2.hours.ago)
+      attempt_for(payment, "failed", created_at: 1.hour.ago)
+
+      expect(Payment.awaiting_retry).to contain_exactly(payment)
+    end
+
+    it "treats the last attempt created as the latest when timestamps are identical" do
+      created_at = 1.hour.ago
+
+      failed_last = payment_in("sent")
+      attempt_for(failed_last, "rejected", created_at:)
+      attempt_for(failed_last, "failed", created_at:)
+
+      failed_first = payment_in("sent")
+      attempt_for(failed_first, "failed", created_at:)
+      attempt_for(failed_first, "sent", created_at:)
+
+      expect(Payment.awaiting_retry).to contain_exactly(failed_last)
+    end
+
+    it "excludes payments whose latest attempt was rejected" do
+      payment = payment_in("pending_legal_entity")
+      attempt_for(payment, "failed", created_at: 2.hours.ago)
+      attempt_for(payment, "rejected", created_at: 1.hour.ago)
+
+      expect(Payment.awaiting_retry).to be_empty
+    end
+
+    it "ignores soft-deleted attempts" do
+      payment = payment_in("sent")
+      attempt_for(payment, "failed", created_at: 2.hours.ago)
+      attempt_for(payment, "sent", created_at: 1.hour.ago).destroy
+
+      expect(Payment.awaiting_retry).to contain_exactly(payment)
+    end
+
+    it "excludes payments without any attempts" do
+      payment_in("pending_legal_entity")
+
+      expect(Payment.awaiting_retry).to be_empty
+    end
+
+    %w[under_review successful rejected canceled].each do |state|
+      it "excludes #{state} payments even when their latest attempt failed" do
+        payment = payment_in(state)
+        attempt_for(payment, "failed", created_at: 1.hour.ago)
+
+        expect(Payment.awaiting_retry).to be_empty
+      end
+    end
+  end
+
+  describe "validations" do
+    it "is valid with a positive amount and a purpose" do
+      expect(payment).to be_valid
+    end
+
+    it "rejects a zero amount" do
+      payment.amount_cents = 0
+      expect(payment).not_to be_valid
+      expect(payment.errors[:amount_cents]).to be_present
+    end
+
+    it "rejects a negative amount" do
+      payment.amount_cents = -100
+      expect(payment).not_to be_valid
+      expect(payment.errors[:amount_cents]).to be_present
+    end
+
+    it "rejects a blank purpose" do
+      payment.purpose = " "
+      expect(payment).not_to be_valid
+      expect(payment.errors[:purpose]).to be_present
     end
   end
 

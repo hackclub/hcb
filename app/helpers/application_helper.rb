@@ -9,6 +9,7 @@ module ApplicationHelper
   include AdminTablesHelper
   include AuditLogHelper
   include ComboboxHelper
+  include DateSelectHelper
   include CommentsHelper
   include DateFormatHelper
   include DisputesHelper
@@ -17,6 +18,7 @@ module ApplicationHelper
   include EventsHelper
   include GSuitesHelper
   include HcbCodeHelper
+  include IntercomHelper
   include InvoicesHelper
   include LegalEntitiesHelper
   include LoginsHelper
@@ -40,6 +42,15 @@ module ApplicationHelper
   # Flash keys that aren't messages, and so are never rendered as one.
   def renderable_flash
     flash.to_h.except("confetti", "confetti_emojis", "popover", "success_link")
+  end
+
+  # The sidebar layout renders the flash twice (sidebar on desktop, main column
+  # below lg), so a stream has to replace both. Each passes its own id, or the
+  # replaced mobile copy would come back as a second #flash-container.
+  def flash_turbo_streams
+    %w[flash-container flash-container-mobile].map do |id|
+      turbo_stream.replace(id, partial: "application/flash", locals: { id: })
+    end
   end
 
   # Inline image for PDF templates; the renderer can't reach our asset host from dev.
@@ -103,11 +114,10 @@ module ApplicationHelper
   end
 
   def render_address(obj)
-    content = []
-    content << [obj.address_line1, tag.br].join("")
-    content << [obj.address_line2 + tag.br].join("") if obj.address_line2.present?
-    content << [obj.address_city, obj.address_state, obj.address_postal_code].join(", ")
-    content_tag(:span, sanitize(content.join))
+    lines = [obj.address_line1]
+    lines << obj.address_line2 if obj.address_line2.present?
+    lines << [obj.address_city, obj.address_state, obj.address_postal_code].join(", ")
+    content_tag(:span, safe_join(lines, tag.br))
   end
 
   def blankslate(text, **options)
@@ -434,12 +444,12 @@ module ApplicationHelper
       end) +
       (content_tag :div, class: "dropdown-button__menu fade-card-hide #{options[:menu_class]}", data: { "dropdown-button-target": "menu" } do
         content_tag :div do
-          options[:options].map.with_index do |option, index|
-            (options[:form].radio_button sanitize(options[:name]), option[1], { checked: index == 0, data: { action: "change->dropdown-button#change", "dropdown-button-target": "select", "label": sanitize(template.call(option[1])) } }) +
-            (options[:form].label sanitize(options[:name]), value: option[1] do
-              (tag.strong sanitize(option[0])) + (tag.p sanitize(option[2]))
+          safe_join(options[:options].map.with_index do |option, index|
+            (options[:form].radio_button options[:name], option[1], { checked: index == 0, data: { action: "change->dropdown-button#change", "dropdown-button-target": "select", "label": template.call(option[1]) } }) +
+            (options[:form].label options[:name], value: option[1] do
+              (tag.strong option[0]) + (tag.p option[2])
             end)
-          end.join.html_safe
+          end)
         end
       end)
     end

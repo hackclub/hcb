@@ -4,8 +4,8 @@ class AchTransferPolicy < ApplicationPolicy
   sensitive :account_number, :routing_number, with: :view_account_routing_numbers?
 
   def index? = staff?(:read)
-  def new? = staff?(:read) || reader?
-  def create? = can_transfer? && !record.event.demo_mode
+  def new? = staff?(:read) || (record.event.present? && allowed_to?(:new_manual_transfer?, record.event))
+  def create? = record.event.present? && allowed_to?(:create_manual_transfer?, record.event)
   def show? = staff?(:read)
   def view_account_routing_numbers? = staff?(:write) || manager?
   # The recipient's phone number and bank name.

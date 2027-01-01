@@ -85,10 +85,10 @@
         <thead>
           <tr>
             <th class="w-0"><%# icon %></th>
-            <th>Status</th>
-            <th>Date</th>
+            <th class="hidden sm:table-cell">Status</th>
+            <th class="hidden sm:table-cell">Date</th>
             <th>To</th>
-            <th>For</th>
+            <th class="hidden sm:table-cell">For</th>
             <th class="text-right">Amount</th>
           </tr>
         </thead>
@@ -127,26 +127,36 @@
                   </span>
                 <% end %>
               </td>
-              <td>
+              <td class="hidden sm:table-cell">
                 <span class="ml0 badge bg-<%= d.try(:state) || d.state_color %>"><%= d.state_text&.capitalize %></span>
               </td>
-              <td>
+              <td class="hidden sm:table-cell">
                 <%= format_date d.created_at %>
               </td>
-              <td style="max-width: 15ch" class="overflow-hidden truncate" title="<%= d.try(:name) || d.try(:purpose) %>">
-                <% if d.is_a?(Disbursement::Outgoing) %>
-                  <strong>
-                    <% if allowed_to?(:show?, d.destination_event) %>
-                      <%= link_to d.destination_event.name, d.destination_event, style: "z-index:1;pointer-events:auto" %>
-                    <% else %>
-                      <%= d.destination_event.name %>
-                    <% end %>
-                  </strong>
-                <% else %>
-                  <%= d.try(:name) || d.payee.display_name %>
+              <td class="sm:max-w-[15ch] sm:overflow-hidden sm:truncate whitespace-normal ph-mask" title="<%= d.try(:name) || d.try(:purpose) %>">
+                <div class="sm:truncate [overflow-wrap:anywhere]">
+                  <% if d.is_a?(Disbursement::Outgoing) %>
+                    <strong>
+                      <% if allowed_to?(:show?, d.destination_event) %>
+                        <%= link_to d.destination_event.name, d.destination_event, style: "z-index:1;pointer-events:auto" %>
+                      <% else %>
+                        <%= d.destination_event.name %>
+                      <% end %>
+                    </strong>
+                  <% else %>
+                    <%= d.try(:name) || d.payee.display_name %>
+                  <% end %>
+                </div>
+                <% payment_for = d.is_a?(Disbursement::Outgoing) ? d.name : (d.try(:payment_for) || d.try(:purpose)) %>
+                <% if payment_for.present? %>
+                  <div class="sm:hidden text-xs muted truncate max-w-[24ch] ph-mask"><%= payment_for %></div>
                 <% end %>
+                <div class="sm:hidden flex flex-wrap items-center gap-1.5 mt-0.5 text-xs muted">
+                  <span class="ml0 badge bg-<%= d.try(:state) || d.state_color %>"><%= d.state_text&.capitalize %></span>
+                  <%= format_short_date d.created_at %>
+                </div>
               </td>
-              <td style="max-width: 25ch;" class="overflow-hidden truncate">
+              <td style="max-width: 25ch;" class="hidden sm:table-cell overflow-hidden truncate ph-mask">
                 <% if d.is_a?(Disbursement::Outgoing) %>
                   <%= d.name %>
                 <% else %>

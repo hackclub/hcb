@@ -1,6 +1,6 @@
 <%= turbo_frame_tag :card_grant_card_overview do %>
-  <div class="flex items-center gap-2 flex-col-reverse sm:flex-row mb-2">
-    <%= form_with(model: false, local: true, method: :get, class: "flex-1 w-full sm:w-auto") do |form| %>
+  <div class="flex items-center gap-2 mb-2">
+    <%= form_with(model: false, local: true, method: :get, class: "flex-1 min-w-0") do |form| %>
       <%= render "events/filters/search", form: %>
       <% if @has_filter %>
         <%= form.hidden_field :status, value: params[:status] %>
@@ -17,11 +17,11 @@
       <table>
         <thead>
           <tr>
-            <th>Status</th>
-            <th>Date</th>
-            <th>To</th>
+            <th class="hidden sm:table-cell">Status</th>
+            <th class="hidden sm:table-cell">Date</th>
+            <th class="hidden sm:table-cell">To</th>
             <th>For</th>
-            <th>Amount</th>
+            <th class="hidden sm:table-cell">Amount</th>
             <th class="text-right">Balance</th>
             <th><%# actions menu %></th>
           </tr>
@@ -30,22 +30,29 @@
           <% @paginated_card_grants.each do |card_grant| %>
             <% balance = card_grant.balance %>
             <tr>
-              <td>
+              <td class="hidden sm:table-cell">
                 <span class="ml0 badge bg-<%= card_grant.state %>"><%= card_grant.state_text %></span>
               </td>
-              <td>
+              <td class="hidden sm:table-cell">
                 <%= format_date card_grant.created_at %>
               </td>
-              <td>
+              <td class="hidden sm:table-cell">
                 <%= user_mention card_grant.user %>
               </td>
-              <td>
+              <td class="whitespace-normal ph-mask">
                 <%= link_to card_grant.purpose.presence || card_grant.disbursement.local_hcb_code.memo, spending_card_grant_path(card_grant), data: { turbo_frame: "_top" } %>
+                <div class="sm:hidden flex flex-wrap items-center gap-1.5 mt-0.5 text-xs muted">
+                  <span class="ml0 badge bg-<%= card_grant.state %>"><%= card_grant.state_text %></span>
+                  <% if card_grant.user.present? %>
+                    <span><%= card_grant.user.initial_name %></span>
+                  <% end %>
+                  <%= format_short_date card_grant.created_at %>
+                </div>
               </td>
-              <td>
+              <td class="hidden sm:table-cell">
                 <%= render_money card_grant.amount_cents %>
               </td>
-              <td class="text-right">
+              <td class="text-right nowrap">
                 <%= render_money balance %>
               </td>
               <td>

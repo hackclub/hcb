@@ -131,7 +131,7 @@ class StripeCardsController < ApplicationController
       stripe_card_personalization_design_id: sc[:stripe_card_personalization_design_id] || StripeCard::PersonalizationDesign.default&.id
     ).run
 
-    redirect_to new_card, flash: { success: "Card was successfully created." }
+    redirect_to new_card, flash: { success: "Card created." }
   rescue => e
     if event.present?
       redirect_to event_cards_new_path(event), flash: { error: e.message }
@@ -150,7 +150,7 @@ class StripeCardsController < ApplicationController
     card = StripeCard.find(params[:id])
     authorize! card
     if card.update(params.require(:stripe_card).permit(:name))
-      flash[:success] = "Card's name has been successfully updated!"
+      flash[:success] = "Card name updated."
     else
       flash[:error] = card.errors.full_messages.to_sentence || "Card's name could not be updated"
     end

@@ -8,6 +8,7 @@
 #  aasm_state               :string           not null
 #  authentication_factors   :jsonb
 #  browser_token_ciphertext :text
+#  completed_at             :datetime
 #  is_reauthentication      :boolean          default(FALSE), not null
 #  state                    :jsonb
 #  created_at               :datetime         not null
@@ -87,6 +88,9 @@ class Login < ApplicationRecord
       transitions from: :incomplete, to: :complete do
         guard do
           authentication_factors_count == required_authentication_factors_count
+        end
+        after do
+          self.completed_at ||= Time.current
         end
       end
     end

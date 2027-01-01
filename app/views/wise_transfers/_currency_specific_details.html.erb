@@ -3,7 +3,7 @@
 <%# herb:state (selected_currency: initial_currency, selected_account_type: initial_account_type) %>
 
 <%# Each currency's fields, and fields only some account types ask for, are shown and enabled by the state-switch controller. %>
-<div data-controller="state-switch">
+<div class="ph-no-capture" data-controller="state-switch">
   <% HasWiseRecipient::UNSUPPORTED_CURRENCIES.keys.group_by { |currency| HasWiseRecipient::UNSUPPORTED_CURRENCIES[currency] }.each do |reason, currencies| %>
     <%= tag.div class: "flex items-start gap-1 warning mb2", hidden: !initial_currency.in?(currencies),
                 data: { state_switch_target: "case", state_switch_name: "selected_currency", state_switch_when: currencies.join(" ") } do %>

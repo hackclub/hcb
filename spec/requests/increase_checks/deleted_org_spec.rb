@@ -4,7 +4,7 @@ require "rails_helper"
 
 # Event is paranoid, so a check outlives its org and `check.event` is nil.
 RSpec.describe "Checks of a deleted org", type: :request do
-  let(:event) { create(:event, :with_positive_balance) }
+  let_it_be(:event) { create(:event, :with_positive_balance) }
   let(:former_manager) { authz_position_user(event, :manager) }
   let(:check) do
     event.increase_checks.create!(

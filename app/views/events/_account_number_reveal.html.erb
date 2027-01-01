@@ -2,9 +2,9 @@
 
 <%# The account number isn't sent with the page. Clicking the eye asks for it as a turbo stream, which fills in
     this frame and its twin (the account number page shows one inline and one in the modal), like a card's number and CVC. %>
-<%= turbo_frame_tag frame_id, class: "inline-flex items-center gap-2 fs-mask" do %>
+<%= turbo_frame_tag frame_id, class: "inline-flex items-center gap-2 ph-mask" do %>
   <% if revealed %>
-    <%= copy_to_clipboard @event.account_number, tooltip_direction:, class: "font-mono" do %>
+    <%= copy_to_clipboard @event.account_number, tooltip_direction:, class: "font-mono ph-no-capture" do %>
       <%= tag.span @event.account_number, data: { controller: ("reveal-animation" if animated) } %>
     <% end %>
   <% else %>

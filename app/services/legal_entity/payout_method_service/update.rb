@@ -122,10 +122,18 @@ class LegalEntity
         end
       end
 
+      # Each retry is wrapped in safely so one that can't go out is reported
+      # without aborting the user's payout-method change or the other retries.
+      # The savepoint undoes a failed retry's writes even when the caller has
+      # its own transaction open, since that one still commits.
       def retry_failed_payments
-        failed_payments = @legal_entity.payments.where(aasm_state: :sent).select { |payment| payment.attempts.order(created_at: :desc).first.failed? }
+        @legal_entity.payments.where(aasm_state: :sent).find_each do |payment|
+          safely do
+            next unless payment.attempts.order(created_at: :desc).first.failed?
 
-        failed_payments.each(&:retry!)
+            ActiveRecord::Base.transaction(requires_new: true) { payment.retry! }
+          end
+        end
       end
 
     end

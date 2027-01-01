@@ -37,7 +37,7 @@
   </div>
   <% end %>
   <% if !@show_tiers || params[:tier_id] %>
-    <div class="flex-1 px-5 mt-<%= !@show_tiers || params[:tier_id] == "custom" ? "5" : "20" %>">
+    <div class="flex-1 sm:px-5 <%= !@show_tiers || params[:tier_id] == "custom" ? "mt-5" : "mt-4 sm:mt-20" %>">
       <% if !@show_tiers || @tier || params[:tier_id] == "custom" %>
         <%= render "donations/donation_form", donation: @donation %>
       <% end %>

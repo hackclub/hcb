@@ -7,8 +7,6 @@ class PayeesController < ApplicationController
   before_action :set_event, only: [:index, :create, :update, :archive, :check_email]
   before_action :set_payee, only: [:choose_legal_entity, :set_legal_entity, :link_tax_legal_entity]
 
-  class InvalidManualPayeeEntityType < StandardError; end
-
   def index
     authorize! @event, with: PayeePolicy
     all = @event.payees.not_archived.includes(:payments, legal_entity: [:managing_event, :tax_legal_entity])
@@ -19,30 +17,19 @@ class PayeesController < ApplicationController
   end
 
   def create
-    manual = params[:manual] == "true"
-    if manual && !Flipper.enabled?(:manual_payees_2026_08_05, @event)
-      flash[:error] = "Please try again."
-      redirect_to helpers.new_recipient_transfer_path(params[:destination], @event)
-    end
-
     payee = @event.payees.build(display_name: params[:name], email: params[:email])
     authorize! payee
 
-    ActiveRecord::Base.transaction do
-      if manual
-        payee.legal_entity = LegalEntity.create!(
-          managing_event: @event,
-          entity_type: manual_payee_entity_type,
-          name: params[:name]
-        )
-      end
+    PayeeService::Create.new(
+      payee:,
+      managed: params[:manual] == "true",
+      entity_type: params[:payee_entity_type].presence
+    ).run!
 
-      payee.save!
-
-      redirect_to helpers.new_recipient_transfer_path(params[:destination], @event, payee_id: payee.hashid)
-    end
-  rescue ActiveRecord::RecordInvalid, InvalidManualPayeeEntityType => e
-    flash[:error] = e.message
+    redirect_to helpers.new_recipient_transfer_path(params[:destination], @event, payee_id: payee.hashid)
+  rescue ActiveRecord::RecordInvalid, PayeeService::Create::Error => e
+    # A record's own messages, without RecordInvalid's "Validation failed:".
+    flash[:error] = e.try(:record)&.errors&.full_messages&.to_sentence.presence || e.message
     redirect_to helpers.new_recipient_transfer_path(params[:destination], @event)
   end
 
@@ -150,7 +137,7 @@ class PayeesController < ApplicationController
 
     @payee.assign_legal_entity!(le)
 
-    flash[:success] = "Legal entity successfully assigned"
+    flash[:success] = "Legal entity assigned"
 
     redirect_to legal_entity_path(le)
   end
@@ -163,13 +150,6 @@ class PayeesController < ApplicationController
 
   def set_payee
     @payee = Payee.find_by_hashid!(params[:id])
-  end
-
-  def manual_payee_entity_type
-    entity_type = params[:payee_entity_type].presence
-    return entity_type if LegalEntity.entity_types.key?(entity_type)
-
-    raise InvalidManualPayeeEntityType, "Select whether the recipient is an individual or a business."
   end
 
 end

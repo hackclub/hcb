@@ -30,7 +30,12 @@ module Tax
     end
 
     def banned?
-      legal_entities.any? { |le| le.banned_reason.present? }
+      banned_legal_entities.exists?
+    end
+
+    # A reason of only whitespace isn't a ban.
+    def banned_legal_entities
+      legal_entities.where("btrim(banned_reason) <> ''")
     end
 
     def payments

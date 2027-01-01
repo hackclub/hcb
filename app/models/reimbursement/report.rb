@@ -100,6 +100,16 @@ module Reimbursement
     scope :visible, -> { joins(:user).where.not(user: { full_name: nil }, invited_by_id: nil) }
     # view https://github.com/hackclub/hcb/issues/8486 for context behind this scope
 
+    # Reports waiting on `user`'s review: assigned to them, or unassigned in an
+    # organization whose reports they review. Managers can't approve their own
+    # reports, so those are left out.
+    scope :assigned_to_review, ->(user) { submitted.where(reviewer: user).where.not(user:) }
+    scope :unassigned_to_review, ->(user) do
+      reviewing_events = Event::ReimbursementReviewer::OptIn.joins(:organizer_position).where(organizer_positions: { user_id: user.id }).select(:event_id)
+      submitted.where(event_id: reviewing_events, reviewer_id: nil).where.not(user:)
+    end
+    scope :to_review, ->(user) { assigned_to_review(user).or(unassigned_to_review(user)) }
+
     include AASM
     include Commentable
 

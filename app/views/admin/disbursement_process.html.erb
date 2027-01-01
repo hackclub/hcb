@@ -6,6 +6,8 @@
 <h1>Process Disbursement #<%= @disbursement.id %></h1>
 <p><small>Current Status: <%= @disbursement.state_text %></small></p>
 
+<%= render "admin/repayment_split", disbursement: @disbursement if @disbursement.repayment_split %>
+
 <div class="grid grid-cols-1 lg:grid-cols-2">
   <div>
     <h3>Disbursement Details</h3>
@@ -145,7 +147,7 @@
     <%= form_with(model: false, local: true, url: disbursement_reject_admin_path(@disbursement), method: :post) do |form| %>
       <div class="field">
         <%= form.label "Reject with a comment", class: "bold mb1" %> <br>
-        <%= form.text_area :comment, style: "width: 400px;", placeholder: "(Markdown supported)" %>
+        <%= form.text_area :comment, "data-behavior": "ctrl_enter_submit", style: "width: 400px;", placeholder: "(Markdown supported)" %>
       </div>
       <%= form.submit "Reject disbursement",
         class: "admin-bg-orange",
@@ -172,7 +174,7 @@
     <%= form_with(model: false, local: true, url: disbursement_reject_admin_path(@disbursement), method: :post) do |form| %>
       <div class="field">
         <%= form.label "Reject with a comment", class: "bold mb1" %> <br>
-        <%= form.text_area :comment, style: "width: 400px;", placeholder: "(Markdown supported)" %>
+        <%= form.text_area :comment, "data-behavior": "ctrl_enter_submit", style: "width: 400px;", placeholder: "(Markdown supported)" %>
       </div>
       <%= form.submit "Reject disbursement",
         class: "admin-bg-orange",

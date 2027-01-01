@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "Receipt upload size check", type: :system do
-  let(:user) { create(:user) }
+  let_it_be(:user) { create(:user) }
 
   before do
     sign_in(user)

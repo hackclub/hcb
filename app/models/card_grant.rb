@@ -58,6 +58,7 @@ class CardGrant < ApplicationRecord
   include Freezable
   include Commentable
   include HasPaperTrailHelpers
+  include HasKeywordLock
 
   belongs_to :event
   has_one :ledger, -> { where(primary: true) }, inverse_of: :card_grant
@@ -365,6 +366,13 @@ class CardGrant < ApplicationRecord
 
   def keyword_lock
     super || setting&.keyword_lock
+  end
+
+  # Whether this grant only works at approved merchants, as decided in
+  # `HandleIssuingAuthorizationRequest#merchant_allowed?`. If it doesn't,
+  # approving a first merchant would block all the others.
+  def restricts_merchants?
+    allowed_merchants.present? || allowed_categories.present? || keyword_lock.present?
   end
 
   def default_expiration_at

@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "Api::V3 organizations", type: :request do
-  let(:event) { create(:event, is_public: true) }
+  let_it_be(:event) { create(:event, is_public: true) }
 
   describe "GET /organizations" do
     it "rejects per_page above the cap" do
@@ -21,6 +21,14 @@ RSpec.describe "Api::V3 organizations", type: :request do
   end
 
   describe "GET /organizations/:id" do
+    it "includes the organization's category" do
+      event.event_tags << EventTag.create!(name: EventTag::Tags::HACKATHON)
+
+      get "/api/v3/organizations/#{event.slug}"
+
+      expect(response.parsed_body).to include("category" => "hackathon")
+    end
+
     # A private org is 404 before the policy is asked, so stub the denial.
     it "answers a denial with 403" do
       policy = Class.new(ActionPolicy::Base) { authorize :user, allow_nil: true }.new(event, user: nil)

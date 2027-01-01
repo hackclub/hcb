@@ -40,17 +40,7 @@ module Api
         end
       end
 
-      expose :category do |organization|
-        tag_names = organization.event_tags.map(&:name)
-        category = "nonprofit"
-        category = "climate" if tag_names.include?(EventTag::Tags::CLIMATE)
-        category = "hack_club" if tag_names.include?(EventTag::Tags::HACK_CLUB)
-        category = "hackathon" if tag_names.include?(EventTag::Tags::HACKATHON)
-        category = "robotics_team" if tag_names.include?(EventTag::Tags::ROBOTICS_TEAM)
-        category = "hack_club_hq" if organization.plan.is_a?(Event::Plan::HackClubAffiliate)
-
-        category
-      end
+      expose :category
       expose :missions do |organization|
         # This is written with filtering in Ruby rather than SQL to use
         # previously loaded data and prevent an N+1.

@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "Contract parties", type: :request do
-  let(:position) { create(:payroll_position) }
+  let_it_be(:position) { create(:payroll_position) }
 
   before do
     allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL))

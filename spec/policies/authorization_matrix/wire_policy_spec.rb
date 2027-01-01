@@ -41,6 +41,14 @@ RSpec.describe WirePolicy, type: :policy do
     rule_matrix :send_wire?, record: wire, v4_scopes: "read write admin:write", v4: %i[admin admin_pretending]
   end
 
+  describe "reject?" do
+    rule_matrix :reject?, record: wire, web: managers + %i[admin], v4: managers
+  end
+
+  describe "reject? once approved" do
+    rule_matrix :reject?, record: ->(event) { Wire.new(event:, aasm_state: "approved") }, web: %i[admin], v4: []
+  end
+
   describe "update?" do
     rule_matrix :update?, record: wire, web: %i[admin], v4: []
   end

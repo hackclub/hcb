@@ -3,7 +3,7 @@
 <%= render "events/nav" if defined? @event %>
 
 <article class="card mt2 mb3 pb0">
-  <h1 class="mt0 mb3 h1">Google Workspace for <%= @g_suite.domain %></h1>
+  <h1 class="mt0 mb3 h1 [overflow-wrap:anywhere]">Google Workspace for <%= @g_suite.domain %></h1>
 
 <section class="details mb2">
   <% if @g_suite.deleted? %>
@@ -30,16 +30,16 @@
     <%= link_to @g_suite.event.name, @g_suite.event %>
   </p>
 
-  <p>
+  <p class="[overflow-wrap:anywhere]">
     <strong>Verification key</strong>
     <%= @g_suite.verification_key %>
   </p>
 </section>
 
-<section class="card__banner card__darker">
-  <%= link_to "Verify ⧉", @g_suite.verification_url, target: :blank, class: "btn bg-success mr2" %>
-  <%= link_to "Edit", edit_event_g_suite_path(@g_suite, event_id: @g_suite.event.slug), class: "btn mr2" %>
-  <%= link_to "Delete", g_suite_path(@g_suite, event_id: @g_suite.event.slug), data: { turbo_method: :delete, turbo_confirm: "Are you sure?", turbo_confirm_danger: true }, class: "btn btn--destroy mr2" %>
+<section class="card__banner card__darker flex flex-wrap items-center gap-2">
+  <%= link_to "Verify ⧉", @g_suite.verification_url, target: :blank, class: "btn bg-success" %>
+  <%= link_to "Edit", edit_event_g_suite_path(@g_suite, event_id: @g_suite.event.slug), class: "btn" %>
+  <%= link_to "Delete", g_suite_path(@g_suite, event_id: @g_suite.event.slug), data: { turbo_method: :delete, turbo_confirm: "Are you sure?", turbo_confirm_danger: true }, class: "btn btn--destroy" %>
   <%= link_to "DNS check", "https://dnschecker.org/#TXT/#{@g_suite.domain}", class: "btn" %>
 </section>
 </article>

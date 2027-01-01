@@ -6,8 +6,8 @@ require "rails_helper"
 RSpec.describe ReceiptsController, type: :controller do
   include SessionSupport
 
-  let(:user) { create(:user) }
-  let(:ledger_item) { create(:ledger_item) }
+  let_it_be(:user) { create(:user) }
+  let_it_be(:ledger_item) { create(:ledger_item) }
   let(:receipt) { create_bin_receipt(user:) }
   let!(:run) { create_match_run(receipt:, llm: ledger_item) }
 

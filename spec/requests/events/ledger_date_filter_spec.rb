@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe "Event ledger date filter", type: :request do
-  let(:event) { create(:event) }
-  let(:user) { create(:user, :make_auditor) }
+  let_it_be(:event) { create(:event) }
+  let_it_be(:user) { create(:user, :make_auditor) }
 
   before do
     allow_any_instance_of(SessionsHelper)

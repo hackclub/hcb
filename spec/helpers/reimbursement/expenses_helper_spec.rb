@@ -4,11 +4,11 @@ require "rails_helper"
 
 RSpec.describe Reimbursement::ExpensesHelper, type: :helper do
   describe "#move_expense_report_options" do
-    let(:owner) { create(:user) }
-    let(:event) { create(:event) }
-    let(:report) { create(:reimbursement_report, user: owner, event:) }
-    let!(:same_event_draft) { create(:reimbursement_report, user: owner, event:, name: "Same event") }
-    let!(:other_event_draft) { create(:reimbursement_report, user: owner, name: "Other event") }
+    let_it_be(:owner) { create(:user) }
+    let_it_be(:event) { create(:event) }
+    let_it_be(:report) { create(:reimbursement_report, user: owner, event:) }
+    let_it_be(:same_event_draft) { create(:reimbursement_report, user: owner, event:, name: "Same event") }
+    let_it_be(:other_event_draft) { create(:reimbursement_report, user: owner, name: "Other event") }
 
     before do
       create(:reimbursement_report, user: owner, event:, aasm_state: "submitted") # not a draft

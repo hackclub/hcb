@@ -343,6 +343,9 @@ class Donation < ApplicationRecord
 
   def referrer_domain
     Addressable::URI.parse(referrer.presence)&.host
+  rescue Addressable::URI::InvalidURIError
+    # Whoever links to the donation page controls the referrer, so it can be malformed.
+    nil
   end
 
   def referrer_favicon_url

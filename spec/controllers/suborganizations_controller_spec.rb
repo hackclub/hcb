@@ -8,17 +8,20 @@ RSpec.describe SuborganizationsController do
   describe "#new" do
     render_views
 
-    let(:user) { create(:user) }
-    let(:event) { create(:event) }
+    let_it_be(:user) { create(:user) }
+    let_it_be(:event) { create(:event) }
+
+    before_all do
+      create(:organizer_position, user:, event:)
+    end
 
     before do
-      create(:organizer_position, user:, event:)
       event.config.update!(subevent_plan: Event::Plan::Standard.name)
       create_session(user, verified: true)
     end
 
     def name_field_value(body)
-      Nokogiri::HTML5(body).at_css("input#name")&.[]("value")
+      Nokogiri::HTML5(body).at_css("input#new_sub_organization_name")&.[]("value")
     end
 
     it "prefills the name field with the configured prefix" do
