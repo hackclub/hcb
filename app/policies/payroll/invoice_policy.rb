@@ -15,6 +15,11 @@ class Payroll::InvoicePolicy < ApplicationPolicy
 
   def cancel? = payee_member?
 
+  # Asked by ReceiptablePolicy, which already lets the organization's members
+  # upload: the contractor adds files to their own invoice without being one.
+  # Only until the invoice is reviewed (Payroll::Invoice#locked?).
+  def receiptable_upload? = payee_member?
+
   private
 
   # Only a member of the payee's legal entity submits invoices.

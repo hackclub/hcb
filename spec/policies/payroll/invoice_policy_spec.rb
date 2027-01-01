@@ -127,4 +127,20 @@ RSpec.describe Payroll::InvoicePolicy, type: :policy do
       expect(described_class.new(invoice, user: create(:user)).apply(:cancel?)).to eq(false)
     end
   end
+
+  # Asked by ReceiptablePolicy, which lets the organization's own members upload.
+  describe "#receiptable_upload?" do
+    it "is allowed for the contractor, who isn't a member of the organization" do
+      contractor = create(:user)
+      create(:legal_entity_user, legal_entity:, user: contractor)
+
+      expect(described_class.new(invoice, user: contractor).apply(:receiptable_upload?)).to eq(true)
+    end
+
+    it "is denied for everyone else, signed in or not" do
+      [organizer, create(:user), nil].each do |user|
+        expect(described_class.new(invoice, user:).apply(:receiptable_upload?)).to eq(false)
+      end
+    end
+  end
 end

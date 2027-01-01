@@ -100,6 +100,8 @@ class Receipt < ApplicationRecord
       errors.add(:base, "A lost receipt statement can't be moved to another transaction")
     end
   end
+  # A receiptable can cap how many receipts it holds (Payroll::Invoice#receipt_limit).
+  validate :within_receiptable_limit, if: -> { new_record? || will_save_change_to_receiptable_id? || will_save_change_to_receiptable_type? }
 
   # A real receipt clears the no/lost mark, unless a lost receipt statement is on file.
   before_create do
@@ -172,7 +174,9 @@ class Receipt < ApplicationRecord
     contractor_invoice: 24,
     payment_page_drag_and_drop: 25,
     lost_receipt_statement: 26,
-    mcp: 27
+    mcp: 27,
+    payroll_invoice_page: 28,
+    payroll_invoice_page_drag_and_drop: 29
   }
 
   enum :textual_content_source, {
@@ -336,6 +340,13 @@ class Receipt < ApplicationRecord
       text = words.join(" ")
       text.length > 50 ? text : nil
     end
+  end
+
+  def within_receiptable_limit
+    limit = receiptable.try(:receipt_limit)
+    return if limit.nil? || receiptable.receipts.where.not(id:).count < limit
+
+    errors.add(:base, "No more than #{limit} files can be attached here")
   end
 
   def has_owner

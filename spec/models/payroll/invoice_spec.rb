@@ -129,4 +129,31 @@ RSpec.describe Payroll::Invoice, type: :model do
       expect(invoice.reviewed_by).to be_nil
     end
   end
+
+  describe "#submitter", versioning: true do
+    it "is whoever created the invoice, not whoever uploaded its files" do
+      contractor = create(:user)
+      invoice = PaperTrail.request(whodunnit: contractor.id) { build_invoice.tap(&:save!) }
+      PaperTrail.request(whodunnit: approver.id) { invoice.update!(description: "Added a timesheet") }
+
+      expect(invoice.submitter).to eq(contractor)
+    end
+
+    it "is nil when the invoice was created outside a request" do
+      expect(build_invoice.tap(&:save!).submitter).to be_nil
+    end
+  end
+
+  # Approving copies the files to the payment, so they're only open to change before then.
+  describe "#locked?" do
+    it "is false only while the invoice awaits review" do
+      invoice = build_invoice.tap(&:save!)
+      expect(invoice).not_to be_locked
+
+      %w[approved rejected canceled].each do |state|
+        invoice.aasm_state = state
+        expect(invoice).to be_locked
+      end
+    end
+  end
 end

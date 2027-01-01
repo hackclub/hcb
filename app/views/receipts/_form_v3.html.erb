@@ -84,6 +84,8 @@
           <% can_upload = !(defined?(receiptable) && current_user && !Authz.for(current_user).allowed_to?(:upload?, receiptable, with: ReceiptablePolicy)) ||
                           (local_assigns[:secret].present? && receiptable.try(:receipt_hcb_code).present? && HcbCode.find_signed(local_assigns[:secret], purpose: :receipt_upload) == receiptable.receipt_hcb_code) %>
           <% status = ("error" if local_assigns[:error]) %>
+          <%# What it asks for, where that isn't a receipt (a contractor's invoice takes any supporting file) %>
+          <% prompt = local_assigns[:prompt] || "Add a receipt" %>
 
           <%# Right before the label so its focus ring can show on the label (`input:focus-visible + label`) %>
           <%= form.file_field file_field_id,
@@ -104,14 +106,14 @@
                          for: file_input_id,
                          class: ["receipt-ticket__main", ("receipt-ticket__main--#{status}" if status), ("receipt-ticket__main--disabled" unless can_upload)].compact.join(" "),
                          id: upload_button_id,
-                         data: (status ? { controller: "reset-after", reset_after_text_value: "Add a receipt", reset_after_status_class: "receipt-ticket__main--error" } : {}) do %>
+                         data: (status ? { controller: "reset-after", reset_after_text_value: prompt, reset_after_status_class: "receipt-ticket__main--error" } : {}) do %>
             <span class="receipt-ticket__icon" aria-hidden="true">
               <%= inline_icon "plus", size: 36, class: "receipt-ticket__glyph receipt-ticket__glyph--add" %>
               <%# The app's usual spinner, shown while uploading %>
               <%= inline_icon "loading", size: 32, class: "receipt-ticket__spinner" %>
             </span>
             <span class="receipt-ticket__text">
-              <%= tag.strong local_assigns[:error] || "Add a receipt", class: "receipt-ticket__title", data: { uploading_label: true, reset_after_target: ("label" if status) } %>
+              <%= tag.strong local_assigns[:error] || prompt, class: "receipt-ticket__title", data: { uploading_label: true, reset_after_target: ("label" if status) } %>
               <span class="receipt-ticket__hint">
                 <span class="receipt-ticket__hint--pointer">Click, or drop a file <%= local_assigns[:restricted_dropzone] ? "here" : "anywhere on this page" %><%= ". You can paste one too" if defined?(global_paste) && global_paste %></span>
                 <span class="receipt-ticket__hint--touch">Tap to take a photo or choose a file</span>

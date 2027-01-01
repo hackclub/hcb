@@ -162,7 +162,7 @@ RSpec.describe "Contractor invoice review", type: :system do
       invoice = create_invoice("Week 1 hours", attachment: false)
       open_invoice(invoice)
 
-      expect(page).to have_text("No attachment")
+      expect(page).to have_text("No files attached")
       approve_invoice
 
       expect(page).to have_invoice_status("Approved")

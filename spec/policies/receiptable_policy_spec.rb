@@ -121,6 +121,36 @@ RSpec.describe ReceiptablePolicy, type: :policy do
       end
     end
 
+    context "when the record is a contractor's invoice" do
+      let(:event) { create(:event) }
+      let(:legal_entity) { create(:legal_entity) }
+      let(:position) { create(:payroll_position, payee: create(:payee, event:, legal_entity:), aasm_state: :onboarded) }
+      let(:invoice) { position.invoices.create!(name: "Hours", amount_cents: 50_00, start_date: position.start_date, end_date: position.start_date) }
+      let(:contractor) { create(:legal_entity_user, legal_entity:, user: create(:user)).user }
+      let(:member) { create(:organizer_position, event:, role: :member).user }
+      let(:reader) { create(:organizer_position, event:, role: :reader).user }
+
+      it "authorizes the contractor and the organization's members while it awaits review" do
+        [contractor, member].each do |user|
+          expect(described_class.new(invoice, user:).apply(:upload?)).to be(true)
+        end
+        [reader, create(:user), nil].each do |user|
+          expect(described_class.new(invoice, user:).apply(:upload?)).to be_falsey
+        end
+      end
+
+      # Approving copies the files to the payment, so a later one would be left behind.
+      %w[approved rejected canceled].each do |state|
+        it "authorizes only admins once it is #{state}" do
+          invoice.update_columns(aasm_state: state)
+
+          expect(described_class.new(invoice, user: contractor).apply(:upload?)).to be(false)
+          expect(described_class.new(invoice, user: member).apply(:upload?)).to be(false)
+          expect(described_class.new(invoice, user: create(:user, :make_admin)).apply(:upload?)).to be(true)
+        end
+      end
+    end
+
     context "when the record is nil" do
       it "does not raise and is not authorized" do
         expect { described_class.new(nil, user: create(:user)).apply(:upload?) }.not_to raise_error

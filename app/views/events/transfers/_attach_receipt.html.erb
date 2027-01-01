@@ -1,4 +1,4 @@
-<%# locals: (form:, event:, disabled: false, label: "Attach a receipt or invoice", hint: nil, accept: "image/*,image/heic,.pdf", required: event.payments_enabled?, multiple: true, input_html: {}, clear_html: {}) %>
+<%# locals: (form:, event:, disabled: false, label: "Attach a receipt or invoice", hint: nil, accept: "image/*,image/heic,.pdf", required: event.payments_enabled?, multiple: true, max_files: nil, input_html: {}, clear_html: {}) %>
 
 <div class="md:flex items-center justify-between gap-4">
   <div class="flex-1">
@@ -15,8 +15,10 @@
     </span>
   </div>
 
+  <%# No max_files is an empty value, which the controller reads as no limit %>
   <div
     data-controller="file-upload file-drop form"
+    data-file-upload-max-files-value="<%= max_files %>"
     data-action="dragover@window->file-drop#dragover drop@window->file-drop#drop dragenter@window->file-drop#dragenter dragleave@window->file-drop#dragleave">
     <%# Always an array param, which is what every form here permits, even when only one file can be picked %>
     <%= form.file_field :file,
