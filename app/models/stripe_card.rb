@@ -330,6 +330,21 @@ class StripeCard < ApplicationRecord
     Time.at(stripe_eta) + 2.days
   end
 
+  # The same padded estimate as `shipping_eta`, without asking Stripe.
+  def shipping_eta_at
+    stripe_shipping_eta && stripe_shipping_eta + 2.days
+  end
+
+  # The columns that track a card's delivery, from a Stripe card's `shipping`.
+  def self.shipping_details_from_stripe(shipping)
+    {
+      stripe_shipping_status: shipping[:status],
+      stripe_shipping_eta: shipping[:eta] && Time.at(shipping[:eta]),
+      stripe_shipping_carrier: shipping[:carrier],
+      stripe_shipping_tracking_number: shipping[:tracking_number]
+    }
+  end
+
   def sync_from_stripe!
     if stripe_obj[:deleted]
       self.stripe_status = "deleted"
@@ -375,6 +390,7 @@ class StripeCard < ApplicationRecord
       self.stripe_shipping_address_line2 = stripe_obj[:shipping][:address][:line2]
       self.stripe_shipping_address_state = stripe_obj[:shipping][:address][:state]
       self.stripe_shipping_name = stripe_obj[:shipping][:name]
+      assign_attributes(self.class.shipping_details_from_stripe(stripe_obj[:shipping]))
     end
 
     spending_limits = stripe_obj[:spending_controls][:spending_limits]
