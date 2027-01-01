@@ -35,14 +35,14 @@ module SearchService
           case condition[:property]
           when "date"
             value = Chronic.parse(condition[:value], context: :past)
-            filter_by_column(transactions, :date, condition[:operator], value)
+            transactions = filter_by_column(transactions, :date, condition[:operator], value)
           when "amount"
-            value = (convert_to_float(condition[:value]) * 100).to_i
+            value = (convert_to_float(condition[:value]) * 100).round
 
             amount_cents = transactions.arel_table[:amount_cents]
             abs_amount = Arel::Nodes::NamedFunction.new("ABS", [amount_cents])
 
-            filter_by_arel_node(transactions, abs_amount, condition[:operator], value)
+            transactions = filter_by_arel_node(transactions, abs_amount, condition[:operator], value)
           end
         end
         if @query["subtype"]

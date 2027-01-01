@@ -29,7 +29,7 @@ module SearchService
           case condition[:property]
           when "date"
             value = Chronic.parse(condition[:value], context: :past)
-            filter_by_column(reimbursement_reports, :created_at, condition[:operator], value)
+            reimbursement_reports = filter_by_day(reimbursement_reports, :created_at, condition[:operator], value)
           end
         end
         return reimbursement_reports.search(@query["query"]).first(50)
