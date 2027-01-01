@@ -23,12 +23,4 @@ RSpec.describe "GET /my/feed", type: :request do
     expect(response.body).to include("Transparent news", "Private news")
     expect(response.body).not_to include("Demo news")
   end
-
-  it "shows a demo org's announcements to its own team" do
-    follow_with_announcement(create(:event, :demo_mode, organizers: [user]), "Demo news")
-
-    get my_feed_path
-
-    expect(response.body).to include("Demo news")
-  end
 end

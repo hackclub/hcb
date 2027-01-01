@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-# The v3 API's rules ask whether the org is publicly visible, not whether it's
+# The v3 API's rules ask Event#is_public?, not whether it's
 # listed (only Api::V3::ActivityPolicy asks for a listed org). Donations also
 # can't be pending.
 RSpec.describe "v3 API policies on a transparent org" do
@@ -54,7 +54,7 @@ RSpec.describe "v3 API policies on a transparent org" do
   describe Api::V3::EventPolicy do
     %i[show? transactions? donations? transfers? invoices? ach_transfers? checks? card_charges? cards?
        wire_transfers? wise_transfers? check_deposits? reimbursed_expenses? hcb_fees?].each do |rule|
-      it "#{rule} follows Event#publicly_visible?, listed or not" do
+      it "#{rule} follows Event#is_public?, listed or not" do
         expect(described_class.new(build_stubbed(:event, is_public: true, is_indexable: false), user: nil).apply(rule)).to be(true)
         expect(described_class.new(build_stubbed(:event, is_public: false), user: nil).apply(rule)).to be(false)
         expect(described_class.new(build_stubbed(:event, :demo_mode, is_public: true), user: nil).apply(rule)).to be(false)

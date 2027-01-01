@@ -20,7 +20,7 @@ class InvoicePolicy < ApplicationPolicy
   def new? = !unapproved? && (staff?(:read) || reader?(record&.sponsor&.event))
   def create? = !record.unapproved? && record.plan.invoices_enabled? && member?(record)
 
-  def show? = publicly_visible? || auditor_or_reader?
+  def show? = is_public? || auditor_or_reader?
   def hosted? = auditor_or_reader?
   # The last four digits of the card the sponsor paid with.
   alias_rule :view_card_number?, to: :auditor_or_reader?
@@ -42,7 +42,7 @@ class InvoicePolicy < ApplicationPolicy
   private
 
   def membership_event = record.respond_to?(:event) ? record.event : record&.sponsor&.event
-  def publicly_visible? = membership_event&.publicly_visible?
+  def is_public? = membership_event&.is_public?
   def unapproved? = membership_event&.unapproved?
 
 end

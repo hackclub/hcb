@@ -348,7 +348,7 @@ RSpec.describe Event, type: :model do
     end
   end
 
-  describe "#publicly_visible?" do
+  describe "#is_public?" do
     {
       "transparent and approved"        => [{ is_public: true }, true],
       "private"                         => [{ is_public: false }, false],
@@ -360,8 +360,10 @@ RSpec.describe Event, type: :model do
       it "is #{expected} for an organization that's #{name}, and the scope agrees", :aggregate_failures do
         event = create(:event, **attributes)
 
-        expect(event.publicly_visible?).to be(expected)
-        expect(Event.publicly_visible.exists?(event.id)).to be(expected)
+        expect(event.is_public?).to be(expected)
+        expect(Event.transparent.exists?(event.id)).to be(expected)
+        expect(Event.not_transparent.exists?(event.id)).to be(!expected)
+        expect(event.is_public).to be(attributes[:is_public])
       end
     end
   end

@@ -108,12 +108,10 @@ class Event < ApplicationRecord
   scope :inactive, -> { where.not(id: Event.active.pluck(:id)) }
 
   scope :pending, -> { where(aasm_state: :pending) }
-  scope :transparent, -> { where(is_public: true) }
-  scope :not_transparent, -> { where(is_public: false) }
-  # Organizations anyone can open, signed in or not. Keep in sync with
-  # `#publicly_visible?`.
-  scope :publicly_visible, -> { transparent.approved.not_demo_mode }
-  scope :indexable, -> { where(is_public: true, is_indexable: true, demo_mode: false) }
+  # Organizations anyone can open. Keep in sync with `#is_public?`.
+  scope :transparent, -> { where(is_public: true, demo_mode: false, aasm_state: :approved) }
+  scope :not_transparent, -> { where.not(is_public: true, demo_mode: false, aasm_state: :approved) }
+  scope :indexable, -> { transparent.where(is_indexable: true) }
   scope :omitted, -> { includes(:plan).where(plan: { type: Event::Plan.that(:omit_stats).collect(&:name) }) }
   scope :not_omitted, -> { includes(:plan).where.not(plan: { type: Event::Plan.that(:omit_stats).collect(&:name) }) }
   scope :hidden, -> { where.not(hidden_at: nil) }
@@ -222,7 +220,7 @@ class Event < ApplicationRecord
   def visible_subevents(user)
     return subevents if sees_all_descendants?(user)
 
-    subevents.publicly_visible.not_hidden.or(subevents.where(id: reader_event_ids(user)))
+    subevents.transparent.not_hidden.or(subevents.where(id: reader_event_ids(user)))
   end
 
   def expandable_subevent_ids(user)
@@ -230,7 +228,7 @@ class Event < ApplicationRecord
 
     unless sees_all_descendants?(user)
       organized_ids = reader_event_ids(user)
-      grandchildren = grandchildren.publicly_visible.not_hidden
+      grandchildren = grandchildren.transparent.not_hidden
                                    .or(grandchildren.where(id: organized_ids))
                                    .or(grandchildren.where(parent_id: organized_ids))
     end
@@ -250,11 +248,11 @@ class Event < ApplicationRecord
   end
 
   # The descendants `user` is allowed to see, mirroring EventPolicy#show?
-  # (`publicly_visible? || auditor_or_reader?`, where reader access is inherited
-  # from any ancestor). Hidden events are treated as private, matching how every
+  # (`is_public || auditor_or_reader?`, where reader access is inherited from
+  # any ancestor). Hidden events are treated as private, matching how every
   # other organization list treats `not_hidden`.
   #
-  # Traversal stops at an event the user cannot see, so a public event
+  # Traversal stops at an event the user cannot see, so a transparent event
   # nested under a private one stays hidden too. Surfacing it would reveal that
   # the private organization exists.
   #
@@ -273,18 +271,18 @@ class Event < ApplicationRecord
       else
         "FALSE"
       end
-    visible = "EXISTS (#{Event.unscoped.publicly_visible.not_hidden.where("events.id = e.id").select("1").to_sql})"
+    transparent = "(e.is_public AND NOT e.demo_mode AND e.aasm_state = 'approved' AND e.hidden_at IS NULL)"
 
     Event.connection.select_values(<<-SQL)
       WITH RECURSIVE child_events AS (
         SELECT e.id, e.parent_id, #{organized} AS unlocked
         FROM events e
-        WHERE e.parent_id = #{id} AND (#{visible} OR #{organized})
+        WHERE e.parent_id = #{id} AND (#{transparent} OR #{organized})
         UNION ALL
         SELECT e.id, e.parent_id, (ce.unlocked OR #{organized})
         FROM events e
         INNER JOIN child_events ce ON e.parent_id = ce.id
-        WHERE #{visible} OR #{organized} OR ce.unlocked
+        WHERE #{transparent} OR #{organized} OR ce.unlocked
       )
       SELECT id FROM child_events;
     SQL
@@ -868,11 +866,12 @@ class Event < ApplicationRecord
     hidden_at.present?
   end
 
-  # Whether anyone can open this organization's pages, signed in or not: it's
-  # transparent, approved and not in demo mode. Everyone else needs a role in
-  # the organization. Keep in sync with the `publicly_visible` scope.
-  def publicly_visible?
-    is_public? && approved? && !demo_mode?
+  # Whether anyone can open this organization's pages: transparency mode is on,
+  # and it's approved and not in demo mode. `is_public`, without the question
+  # mark, is the transparency setting alone. Keep in sync with the `transparent`
+  # scope.
+  def is_public?
+    super && approved? && !demo_mode?
   end
 
   # Keep in sync with the `accepting_public_transfers` scope.

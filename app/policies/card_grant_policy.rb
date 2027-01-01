@@ -9,7 +9,7 @@ class CardGrantPolicy < ApplicationPolicy
   def show? = staff?(:read) || cardholder? || reader?
   alias_rule :transactions?, to: :show?
 
-  def spending? = record.event.publicly_visible? || staff?(:read) || reader?
+  def spending? = record.event.is_public? || staff?(:read) || reader?
 
   def edit_purpose? = (staff?(:read) || member?) && record.active?
   alias_rule :edit_actions?, :edit_usage_restrictions?, :edit_expiration?, :edit_balance?, :edit_topup?, :edit_withdraw?, to: :edit_purpose?

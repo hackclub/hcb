@@ -592,6 +592,15 @@ RSpec.describe EventsController do
       expect(page.css("#tags_settings a[disabled]")).to be_empty
     end
 
+    it "shows the transparency setting as it was saved for an organization in demo mode" do
+      event = create(:event, :demo_mode, is_public: true)
+      sign_in_organizer_of(event)
+
+      get(:edit, params: { id: event.slug, tab: "details" })
+
+      expect(Nokogiri::HTML5(response.body).at_css("input[type=checkbox][name='event[is_public]']")["checked"]).to be_present
+    end
+
     it "shows how donations will appear on donors' statements" do
       event = create(:event, name: "Hack Club Assemble 2026 Hackathon", short_name: "Assemble")
       sign_in_organizer_of(event)
