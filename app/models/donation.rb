@@ -9,6 +9,7 @@
 #  amount                               :integer
 #  amount_received                      :integer
 #  anonymous                            :boolean          default(FALSE), not null
+#  deposited_at                         :datetime
 #  email                                :text
 #  fee_covered                          :boolean          default(FALSE), not null
 #  in_person                            :boolean          default(FALSE)
@@ -16,12 +17,14 @@
 #  ip_address                           :inet
 #  message                              :text
 #  name                                 :text
+#  payment_method_details               :jsonb
 #  payout_creation_balance_available_at :datetime
 #  payout_creation_balance_net          :integer
 #  payout_creation_balance_stripe_fee   :integer
 #  payout_creation_queued_at            :datetime
 #  payout_creation_queued_for           :datetime
 #  referrer                             :text
+#  refunded_at                          :datetime
 #  status                               :string
 #  stripe_client_secret                 :string
 #  tax_deductible                       :boolean          default(TRUE), not null
@@ -44,13 +47,14 @@
 #
 # Indexes
 #
-#  index_donations_on_event_id                  (event_id)
-#  index_donations_on_fee_reimbursement_id      (fee_reimbursement_id)
-#  index_donations_on_payout_id                 (payout_id)
-#  index_donations_on_recurring_donation_id     (recurring_donation_id)
-#  index_donations_on_stripe_payment_intent_id  (stripe_payment_intent_id)
-#  index_donations_on_updated_at                (updated_at)
-#  index_donations_on_url_hash                  (url_hash)
+#  index_donations_on_event_id                        (event_id)
+#  index_donations_on_event_id_and_created_at_and_id  (event_id,created_at,id)
+#  index_donations_on_fee_reimbursement_id            (fee_reimbursement_id)
+#  index_donations_on_payout_id                       (payout_id)
+#  index_donations_on_recurring_donation_id           (recurring_donation_id)
+#  index_donations_on_stripe_payment_intent_id        (stripe_payment_intent_id)
+#  index_donations_on_updated_at                      (updated_at)
+#  index_donations_on_url_hash                        (url_hash)
 #
 # Foreign Keys
 #
@@ -150,6 +154,28 @@ class Donation < ApplicationRecord
     end
   end
 
+  # The payment method a donation was paid with, in the form stored in
+  # `payment_method_details`. Nil if there's no charge, or it isn't expanded.
+  def self.payment_method_details_from(payment_intent)
+    charge = payment_intent.latest_charge
+    return if charge.nil? || charge.is_a?(String)
+
+    details = charge.try(:payment_method_details)
+    return if details.nil?
+
+    card = details[:card] || details[:card_present]
+
+    {
+      type: details[:type],
+      card_brand: card&.[](:brand),
+      card_last4: card&.[](:last4),
+      card_funding: card&.[](:funding),
+      card_country: card&.[](:country),
+      card_exp_month: card&.[](:exp_month),
+      card_exp_year: card&.[](:exp_year),
+    }
+  end
+
   def set_fields_from_stripe_payment_intent(payment_intent)
     self.amount = payment_intent.amount
     self.amount_received = payment_intent.amount_received
@@ -164,6 +190,10 @@ class Donation < ApplicationRecord
       self.payout_creation_balance_net = balance_transaction.net # amount to pay out
       self.payout_creation_balance_stripe_fee = balance_transaction.fee
       self.payout_creation_balance_available_at = funds_available_at
+    end
+
+    if status == "succeeded" && (details = self.class.payment_method_details_from(payment_intent))
+      self.payment_method_details = details
     end
 
     if in_person? && name.blank?

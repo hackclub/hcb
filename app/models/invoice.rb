@@ -25,6 +25,7 @@
 #  manually_marked_as_paid_reason                               :text
 #  memo                                                         :text
 #  number                                                       :text
+#  paid_v2_at                                                   :datetime
 #  payment_method_ach_credit_transfer_account_number_ciphertext :text
 #  payment_method_ach_credit_transfer_bank_name                 :text
 #  payment_method_ach_credit_transfer_routing_number            :text
@@ -44,6 +45,7 @@
 #  payout_creation_balance_stripe_fee                           :integer
 #  payout_creation_queued_at                                    :datetime
 #  payout_creation_queued_for                                   :datetime
+#  refunded_v2_at                                               :datetime
 #  reimbursable                                                 :boolean          default(TRUE)
 #  slug                                                         :text
 #  starting_balance                                             :bigint
@@ -70,19 +72,20 @@
 #
 # Indexes
 #
-#  index_invoices_on_archived_by_id                   (archived_by_id)
-#  index_invoices_on_creator_id                       (creator_id)
-#  index_invoices_on_fee_reimbursement_id             (fee_reimbursement_id)
-#  index_invoices_on_item_stripe_id                   (item_stripe_id) UNIQUE
-#  index_invoices_on_manually_marked_as_paid_user_id  (manually_marked_as_paid_user_id)
-#  index_invoices_on_payout_creation_queued_job_id    (payout_creation_queued_job_id) UNIQUE
-#  index_invoices_on_payout_id                        (payout_id)
-#  index_invoices_on_slug                             (slug) UNIQUE
-#  index_invoices_on_sponsor_id                       (sponsor_id)
-#  index_invoices_on_status                           (status)
-#  index_invoices_on_stripe_charge_id                 (stripe_charge_id)
-#  index_invoices_on_stripe_invoice_id                (stripe_invoice_id) UNIQUE
-#  index_invoices_on_voided_by_id                     (voided_by_id)
+#  index_invoices_on_archived_by_id                    (archived_by_id)
+#  index_invoices_on_creator_id                        (creator_id)
+#  index_invoices_on_fee_reimbursement_id              (fee_reimbursement_id)
+#  index_invoices_on_item_stripe_id                    (item_stripe_id) UNIQUE
+#  index_invoices_on_manually_marked_as_paid_user_id   (manually_marked_as_paid_user_id)
+#  index_invoices_on_payout_creation_queued_job_id     (payout_creation_queued_job_id) UNIQUE
+#  index_invoices_on_payout_id                         (payout_id)
+#  index_invoices_on_slug                              (slug) UNIQUE
+#  index_invoices_on_sponsor_id                        (sponsor_id)
+#  index_invoices_on_sponsor_id_and_created_at_and_id  (sponsor_id,created_at,id)
+#  index_invoices_on_status                            (status)
+#  index_invoices_on_stripe_charge_id                  (stripe_charge_id)
+#  index_invoices_on_stripe_invoice_id                 (stripe_invoice_id) UNIQUE
+#  index_invoices_on_voided_by_id                      (voided_by_id)
 #
 # Foreign Keys
 #

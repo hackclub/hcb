@@ -129,4 +129,73 @@ RSpec.describe Donation, type: :model do
     end
   end
 
+  describe "state timestamps" do
+    it "records when a donation is deposited and refunded" do
+      donation = create(:donation, aasm_state: "in_transit")
+      expect(donation).to have_attributes(deposited_at: nil, refunded_at: nil)
+
+      freeze_time do
+        donation.mark_deposited!
+        expect(donation.reload).to have_attributes(deposited_at: Time.current, refunded_at: nil)
+      end
+
+      deposited_at = donation.deposited_at
+      travel_to 1.day.from_now do
+        donation.mark_refunded!
+        expect(donation.reload).to have_attributes(deposited_at:, refunded_at: be_within(1.second).of(Time.current))
+      end
+    end
+  end
+
+  describe "#payment_method_details" do
+    let(:card) { { brand: "visa", last4: "4242", funding: "credit", country: "US", exp_month: 8, exp_year: 2029 } }
+    let(:stored_card) do
+      {
+        "card_brand" => "visa", "card_last4" => "4242", "card_funding" => "credit",
+        "card_country" => "US", "card_exp_month" => 8, "card_exp_year" => 2029
+      }
+    end
+
+    def payment_intent(latest_charge:, status: "succeeded")
+      Stripe::PaymentIntent.construct_from(id: "pi_test", amount: 12_34, amount_received: 12_34, client_secret: "secret", status:, latest_charge:)
+    end
+
+    def charge(payment_method_details)
+      { id: "ch_test", object: "charge", balance_transaction: nil, payment_method_details: }
+    end
+
+    def details_after(payment_intent, **attributes)
+      donation = create(:donation, **attributes)
+      donation.set_fields_from_stripe_payment_intent(payment_intent)
+      donation.save!
+      donation.reload.payment_method_details
+    end
+
+    it "stores the card an online donation was paid with" do
+      expect(details_after(payment_intent(latest_charge: charge({ type: "card", card: }))))
+        .to eq("type" => "card", **stored_card)
+    end
+
+    it "stores the card an in-person donation was paid with" do
+      expect(details_after(payment_intent(latest_charge: charge({ type: "card_present", card_present: card })), in_person: true))
+        .to eq("type" => "card_present", **stored_card)
+    end
+
+    it "stores only the type of other payment methods" do
+      expect(details_after(payment_intent(latest_charge: charge({ type: "us_bank_account", us_bank_account: { last4: "6789" } }))))
+        .to eq("type" => "us_bank_account", **stored_card.transform_values { nil })
+    end
+
+    it "isn't stored before the payment succeeds" do
+      expect(details_after(payment_intent(latest_charge: charge({ type: "card", card: }), status: "requires_payment_method"))).to be_nil
+    end
+
+    it "is nil for a missing or unexpanded charge" do
+      donation_class = create(:donation).class
+
+      expect(donation_class.payment_method_details_from(payment_intent(latest_charge: nil))).to be_nil
+      expect(donation_class.payment_method_details_from(payment_intent(latest_charge: "ch_test"))).to be_nil
+    end
+  end
+
 end
