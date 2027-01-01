@@ -159,6 +159,29 @@ Install [ImageMagick](https://imagemagick.org/)
 brew install imagemagick
 ```
 
+### Seed a local Hack Club HQ ledger
+
+After `bin/rails db:prepare`, run:
+
+```sh
+bin/rails dev:seed_hq
+```
+
+This development-only task seeds `http://localhost:3000/hq-clone/ledger` with
+public HQ transactions from the V3 transparency API. By default it requests
+the full history, one page at a time. Set `HQ_TRANSACTION_LIMIT=5000` before
+the command for a smaller import. You can rerun it to add unseen transactions
+without duplicating existing ones; it does not update transactions already
+imported.
+
+Log in as `hq-manager@example.com`, `hq-member@example.com`, or
+`hq-reader@example.com` and get the email code from
+`http://localhost:3000/letter_opener`. The organizers are local test accounts,
+not the actual HQ team. Public transaction authors are mapped to those local
+accounts. The seed creates canonical and ledger records, not live banking
+objects, private records, comments, or receipt files. Types that depend on
+banking objects render as generic transactions.
+
 ## Testing
 
 ### Automated testing w/ RSpec
