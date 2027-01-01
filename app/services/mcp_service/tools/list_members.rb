@@ -10,8 +10,8 @@ module McpService
       title "List members"
       description <<~DESCRIPTION.squish
         Lists an organization's team, newest first: each member's name, slug, role
-        (manager, member or reader), whether they're a signee on the organization's
-        fiscal sponsorship contract and when they joined. Also lists the invitations that haven't been accepted, rejected or
+        (owner, manager, member or reader), whether they're an owner (the role for whoever signed the organization's
+        fiscal sponsorship contract) and when they joined. Also lists the invitations that haven't been accepted, rejected or
         cancelled yet (pending_invitations), with the invitee's first name and last initial when HCB knows them, their role and
         when the invitation was sent. Emails are left out unless you set `include_emails`; even then,
         invitees' emails are shown only to the organization's own members.
@@ -60,7 +60,7 @@ module McpService
           Serializer.user(position.user).merge(
             email: (position.user.email if include_emails),
             role: position.role,
-            signee: position.is_signee,
+            signee: position.owner?,
             joined_at: position.created_at.iso8601
           ).compact
         end
@@ -85,7 +85,7 @@ module McpService
               invitee_name: (invitee.initial_name if invitee.preferred_name.present? || invitee.full_name.present?),
               invitee_email: (invitee.email if show_emails),
               role: invitation.role,
-              signee: invitation.is_signee,
+              signee: invitation.owner?,
               sent_at: invitation.created_at.iso8601
             }.compact
           end

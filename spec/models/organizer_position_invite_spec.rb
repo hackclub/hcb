@@ -46,7 +46,7 @@ RSpec.describe OrganizerPositionInvite, type: :model do
   end
 
   describe "contract signing" do
-    let_it_be(:invite) { create(:organizer_position_invite, is_signee: true) }
+    let_it_be(:invite) { create(:organizer_position_invite, role: :owner) }
     let(:contract) do
       Contract::FiscalSponsorship.create!(contractable: invite, external_service: :manual).tap do |contract|
         contract.parties.create!(user: invite.user, role: :signee)
@@ -77,11 +77,26 @@ RSpec.describe OrganizerPositionInvite, type: :model do
         user: invite.user,
         event: invite.event,
         role: invite.role,
-        is_signee: true,
         fiscal_sponsorship_contract: contract,
         first_time: true
       )
       expect(invite.reject).to be false
+    end
+
+    context "when the contract is voided" do
+      let(:invite) { create(:organizer_position_invite, role: :owner) }
+
+      it "makes the invite a manager's again" do
+        contract.mark_voided!
+
+        expect(invite.reload).to be_manager
+      end
+
+      it "keeps the invite an owner's when the contract is being reissued" do
+        contract.mark_voided!(reissuing: true)
+
+        expect(invite.reload).to be_owner
+      end
     end
 
     context "for an existing team member" do

@@ -97,6 +97,7 @@ class ApplicationPolicy < Authz::Base
   def reader?(event = membership_event) = role?(event, :reader)
   def member?(event = membership_event) = role?(event, :member)
   def manager?(event = membership_event) = role?(event, :manager)
+  def owner?(event = membership_event) = role?(event, :owner)
 
   def role?(event, role) = event.present? && (staff?(:write) || Authz::Membership.role_at_least?(user, event, role))
 

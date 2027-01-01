@@ -13,14 +13,16 @@ RSpec.describe Authz::Membership do
     [:child, :reader]   => { parent: [], child: %w[reader], grandchild: %w[reader] },
     [:child, :member]   => { parent: [], child: %w[reader member], grandchild: %w[reader] },
     [:child, :manager]  => { parent: [], child: %w[reader member manager], grandchild: %w[reader member manager] },
+    [:child, :owner]    => { parent: [], child: %w[reader member manager owner], grandchild: %w[reader member manager] },
     [:parent, :reader]  => { parent: %w[reader], child: %w[reader], grandchild: %w[reader] },
     [:parent, :member]  => { parent: %w[reader member], child: %w[reader], grandchild: %w[reader] },
     [:parent, :manager] => { parent: %w[reader member manager], child: %w[reader member manager], grandchild: %w[reader member manager] },
+    [:parent, :owner]   => { parent: %w[reader member manager owner], child: %w[reader member manager], grandchild: %w[reader member manager] },
   }
 
   cases.each do |(on, role), holds|
     context "with a #{role} position on the #{on}" do
-      let_it_be(:user) { create(:organizer_position, event: public_send(on), role:).user }
+      let_it_be(:user) { create(:organizer_position, *(:owner if role == :owner), event: public_send(on), role:).user }
 
       holds.each do |org, roles|
         described_class::ROLES.each do |checked|
@@ -79,8 +81,8 @@ RSpec.describe Authz::Membership do
   end
 
   it "refuses an unknown role rather than quietly denying" do
-    expect { described_class.role_at_least?(nil, child, :owner) }.to raise_error(ArgumentError, /unknown role/)
-    expect { described_class.role_at_least?(create(:user), child, :owner) }.to raise_error(ArgumentError, /unknown role/)
+    expect { described_class.role_at_least?(nil, child, :president) }.to raise_error(ArgumentError, /unknown role/)
+    expect { described_class.role_at_least?(create(:user), child, :president) }.to raise_error(ArgumentError, /unknown role/)
   end
 
   describe "a soft-deleted parent org" do
@@ -167,11 +169,11 @@ RSpec.describe Authz::Membership do
     it "keeps each role's answer apart, whichever is asked first" do
       position_for(user, child, :member)
 
-      expect(described_class::ROLES.map { described_class.role_at_least?(user, child, it) }).to eq([true, true, false])
-      expect(described_class::ROLES.reverse.map { described_class.role_at_least?(user, child, it) }).to eq([false, true, true])
+      expect(described_class::ROLES.map { described_class.role_at_least?(user, child, it) }).to eq([true, true, false, false])
+      expect(described_class::ROLES.reverse.map { described_class.role_at_least?(user, child, it) }).to eq([false, false, true, true])
 
       Current.reset
-      expect(described_class::ROLES.reverse.map { described_class.role_at_least?(user, child, it) }).to eq([false, true, true])
+      expect(described_class::ROLES.reverse.map { described_class.role_at_least?(user, child, it) }).to eq([false, false, true, true])
     end
 
     it "answers a role given as a symbol and as a string from the same entry" do
@@ -219,6 +221,8 @@ RSpec.describe Authz::Membership do
 
     it "looks again below an org whose position changed, not only on that org" do
       position = position_for(user, parent, :manager)
+      # Keep another manager around so `position` can be demoted
+      position_for(create(:user), parent, :manager)
       expect(described_class.role_at_least?(user, grandchild, :manager)).to be(true)
 
       position.update!(role: :member)

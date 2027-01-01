@@ -18,7 +18,7 @@ RSpec.describe AdminController, type: :controller do
     {
       name: "Scrapyard Vermont",
       organizer_email: "",
-      is_signee: "true",
+      is_owner: "true",
       cosigner_email: "",
       include_videos: "0",
       country: "US",
@@ -48,7 +48,7 @@ RSpec.describe AdminController, type: :controller do
     expect(Event.order(:created_at).last.event_tags).to be_empty
   end
 
-  it "invites the organizer as a contract signee with a cosigner" do
+  it "invites the organizer as an owner with a cosigner" do
     # Sending the contract itself talks to Airtable/Docuseal; we only care that
     # the form's contract fields reach it intact.
     expect_any_instance_of(OrganizerPositionInvite)
@@ -57,21 +57,21 @@ RSpec.describe AdminController, type: :controller do
 
     post :event_create, params: form_params(
       organizer_email: "orpheus@hackclub.com",
-      is_signee: "true",
+      is_owner: "true",
       cosigner_email: "guardian@hackclub.com",
       include_videos: "1"
     )
 
     invite = Event.order(:created_at).last.organizer_position_invites.last
     expect(invite.user.email).to eq("orpheus@hackclub.com")
-    expect(invite.is_signee).to be(true)
+    expect(invite.role).to eq("owner")
   end
 
-  it "invites a non-signee organizer" do
-    post :event_create, params: form_params(organizer_email: "orpheus@hackclub.com", is_signee: "false")
+  it "invites a non-owner organizer" do
+    post :event_create, params: form_params(organizer_email: "orpheus@hackclub.com", is_owner: "false")
 
     invite = Event.order(:created_at).last.organizer_position_invites.last
-    expect(invite.is_signee).to be(false)
+    expect(invite.role).to eq("manager")
   end
 
   it "honours the unchecked settings and a chosen risk level" do

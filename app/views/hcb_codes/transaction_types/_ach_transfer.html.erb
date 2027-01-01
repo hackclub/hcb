@@ -124,7 +124,7 @@
         <% if allowed_to?(:cancel?, @hcb_code.ach_transfer) %>
           <%= cancel_button %>
         <% else %>
-          <div class="tooltipped tooltipped--e w-fit" aria-label="Only managers can cancel ACHs!">
+          <div class="tooltipped tooltipped--e w-fit" aria-label="Only owners or managers can cancel ACHs!">
             <%= cancel_button %>
           </div>
         <% end %>

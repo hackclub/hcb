@@ -78,12 +78,12 @@
             <%= fs_date.strftime("%B %d, %Y") %>
           </td>
         </tr>
-        <% if @contract_signers.any? %>
+        <% if @owners.any? %>
           <tr>
             <td>
-              <strong><%= "Member".pluralize(@contract_signers.size) %></strong>
+              <strong><%= "Member".pluralize(@owners.size) %></strong>
             </td>
-            <td><%= @contract_signers.map(&:full_name).to_sentence %></td>
+            <td><%= @owners.map(&:full_name).to_sentence %></td>
           </tr>
         <% end %>
         <tr>

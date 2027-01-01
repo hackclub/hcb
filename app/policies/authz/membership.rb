@@ -4,10 +4,13 @@ module Authz
   # Org roles. Staff aren't members; callers check staff themselves.
   #
   # reader:  any position on the org or an ancestor
-  # member:  a member or manager position on the org, or manager on an ancestor
-  # manager: a manager position on the org or an ancestor
+  # member:  a member, manager or owner position on the org, or manager or owner
+  #          on an ancestor
+  # manager: a manager or owner position on the org or an ancestor
+  # owner:   an owner position on the org itself. Ownership comes from signing
+  #          that org's fiscal sponsorship contract, so it is never inherited.
   module Membership
-    ROLES = %w[reader member manager].freeze
+    ROLES = %w[reader member manager owner].freeze
 
     # Answers last for the request or job, in Current.role_at_least_cache,
     # until an organizer position is saved, deleted or rolled back, or an
@@ -31,6 +34,7 @@ module Authz
         event.organizer_positions.member_access.exists?(user:) ||
           event.ancestor_organizer_positions.manager_access.exists?(user:)
       when "manager" then event.ancestor_organizer_positions.manager_access.exists?(user:)
+      when "owner" then event.organizer_positions.owner_access.exists?(user:)
       end
     end
 

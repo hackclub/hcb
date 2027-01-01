@@ -249,6 +249,8 @@ RSpec.describe "MCP card tools", type: :request do
          call_tool("list_cards", { organization_id: event.public_id }).dig("structuredContent", "cards", 0, "cardholder")]
       end
 
+      # Keep another manager around so `user` can be demoted
+      create(:organizer_position, event:, role: :manager)
       OrganizerPosition.find_by!(user:, event:).update!(role: :member)
       expect(cardholders.call).to all(eq("slug" => recipient.slug, "name" => "Dino Saur"))
       expect(author.call).to eq("slug" => recipient.slug, "name" => "Dino Saur")
