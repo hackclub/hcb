@@ -98,6 +98,16 @@ RSpec.describe "LoginsController", type: :request do
       expect(attribution.reload.user).to eq(user)
     end
 
+    # Some keys only verify their user (a PIN, say) when asked to
+    it "asks a key to verify its user only for people who let it count as both factors" do
+      get "/users/webauthn/auth_options", params: { email: user.email }
+      expect(response.parsed_body.fetch("userVerification")).to eq("discouraged")
+
+      user.update!(use_passkey_as_both_factors: true)
+      get "/users/webauthn/auth_options", params: { email: user.email }
+      expect(response.parsed_body.fetch("userVerification")).to eq("preferred")
+    end
+
     # A returning user skips the method picker for the second factor they used last
     it "takes a 2fa user through their usual second factor, and not a second passkey" do
       user.update!(use_two_factor_authentication: true)

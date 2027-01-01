@@ -98,7 +98,9 @@ class UsersController < ApplicationController
 
     options = WebAuthn::Credential.options_for_get(
       allow: user.webauthn_credentials.pluck(:webauthn_id),
-      user_verification: "discouraged"
+      # A key only counts as both factors when it verifies its user, so ask it
+      # to for people who turned that on. Everyone else keeps a single touch.
+      user_verification: user.use_passkey_as_both_factors? ? "preferred" : "discouraged"
     )
 
     session[:webauthn_challenge] = options.challenge
