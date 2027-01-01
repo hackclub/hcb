@@ -58,6 +58,18 @@ RSpec.describe "Api::V3 authorization", type: :request do
       end
     end
 
+    it "refuses a transparent org in demo mode, by slug and by public id" do
+      demo = create(:event, :demo_mode, is_public: true, is_indexable: true)
+
+      ["", *org_collections.map { "/#{it}" }].each do |suffix|
+        [demo.slug, demo.public_id].each do |id|
+          get "/api/v3/organizations/#{id}#{suffix}"
+          expect(response).to have_http_status(:forbidden), "#{suffix.presence || "the org"} by #{id}: HTTP #{response.status}"
+          expect(response.parsed_body).to eq("message" => "Not authorized.")
+        end
+      end
+    end
+
     it "leaves private, demo and unlisted orgs out of the directory" do
       listed = create(:event, is_public: true, is_indexable: true)
       unlisted = create(:event, is_public: true, is_indexable: false)
@@ -81,6 +93,17 @@ RSpec.describe "Api::V3 authorization", type: :request do
 
         expect(response).to have_http_status(:forbidden)
         expect(response.parsed_body).to eq("message" => "Not authorized.")
+      end
+
+      it "#{path}: 403s on a transparent org in demo mode" do
+        # Switched after the record exists: some can't be created on a demo org.
+        demo = create(:event, is_public: true, is_indexable: true)
+        record = instance_exec(demo, &build_record)
+        demo.update_columns(demo_mode: true)
+
+        get "/api/v3/#{path}/#{record.public_id}"
+
+        expect(response).to have_http_status(:forbidden)
       end
 
       it "#{path}: answers on a transparent org" do

@@ -8,7 +8,7 @@ class EventPolicy < ApplicationPolicy
   alias_rule :list_every_organization?, :view_money_printer_names?, to: :auditor?
 
   # Event homepage
-  def show? = is_public || auditor_or_reader?
+  def show? = publicly_visible? || auditor_or_reader?
   def show_in_v4? = auditor_or_reader?
 
   # Pages about one of the org's records (a card grant's pre-authorization)
@@ -33,7 +33,7 @@ class EventPolicy < ApplicationPolicy
   def new? = staff?(:write)
   def create? = staff?(:write)
 
-  def balance_by_date? = is_public || auditor_or_reader?
+  def balance_by_date? = publicly_visible? || auditor_or_reader?
 
   # Staff tools on the org's transactions: running balances, ordering by when
   # transactions were mapped, and the transactions list as a page of its own
@@ -71,7 +71,7 @@ class EventPolicy < ApplicationPolicy
   alias_rule :view_admin_settings?, to: :auditor?
 
   def destroy? = staff?(:write) && record.demo_mode?
-  def team? = is_public || auditor_or_reader?
+  def team? = publicly_visible? || auditor_or_reader?
   # The team page: the mailto link to every member, and searching members by email.
   alias_rule :view_member_emails?, :search_by_email?, to: :auditor_or_reader?
   # The org's contact email, often a person's address. A person's own
@@ -80,14 +80,14 @@ class EventPolicy < ApplicationPolicy
   # A person's own information, so its own rule.
   # Filtering the team by members' ages.
   def filter_active_teenagers? = staff?(:read)
-  def announcement_overview? = is_public || record.announcements.published.any? || auditor_or_reader?
+  def announcement_overview? = publicly_visible? || published_announcements? || auditor_or_reader?
   # Drafts (and the upcoming monthly announcement) and who follows the org.
   alias_rule :view_announcement_drafts?, :view_followers?, to: :auditor_or_reader?
   def feed? = announcement_overview?
   # The "Create" button on the announcements tab. Whether it's enabled asks
   # AnnouncementPolicy#new?.
   alias_rule :view_create_announcement_button?, to: :admin_or_member?
-  def emburse_card_overview? = is_public || auditor_or_reader?
+  def emburse_card_overview? = publicly_visible? || auditor_or_reader?
   def card_overview? = show? && record.approved? && record.plan.cards_enabled?
   def card_overview_in_v4? = show_in_v4? && card_overview?
 
@@ -168,7 +168,7 @@ class EventPolicy < ApplicationPolicy
   alias_rule :choose_saved_recipients?, :search_recipient_emails?, to: :auditor_or_reader?
 
   def card_grant_overview?
-    (is_public || auditor_or_reader?) && (record.plan.card_grants_enabled? || record.card_grants.any?)
+    (publicly_visible? || auditor_or_reader?) && (record.plan.card_grants_enabled? || record.card_grants.any?)
   end
 
   def bulk_upload_card_grants? = admin_or_manager? && record.plan.card_grants_enabled?
@@ -196,7 +196,7 @@ class EventPolicy < ApplicationPolicy
   # them: a page that exists only for organizations with a private roster
   # gives away that the roster is there.
   def sub_organizations?
-    (is_public || auditor_or_reader?) && (record.subevents_enabled? || record.visible_subevents(scoped_user).exists?)
+    (publicly_visible? || auditor_or_reader?) && (record.subevents_enabled? || record.visible_subevents(scoped_user).exists?)
   end
   alias_rule :async_sub_organization_rows?, to: :sub_organizations?
   # Live scoped tag updates, and whether the list includes sub-organizations
@@ -258,7 +258,7 @@ class EventPolicy < ApplicationPolicy
   alias_rule :view_own_name_on_comments?, to: :auditor_or_reader?
   def request_call? = signee?
   alias_rule :hide_onboarding_message?, to: :request_call?
-  def ledger? = is_public || auditor_or_reader?
+  def ledger? = publicly_visible? || auditor_or_reader?
   # Sorting tables and filtering by tag on the ledger and other org-level lists.
   alias_rule :sort_tables?, :filter_by_tag?, to: :auditor_or_reader?
   # Linking this organization's name in a sub-organization's breadcrumb.
@@ -270,6 +270,8 @@ class EventPolicy < ApplicationPolicy
 
   def signee? = OrganizerPosition.find_by(event: record, user:)&.is_signee? || false
   def is_not_demo_mode? = !record.demo_mode?
-  def is_public = record.is_public?
+  def publicly_visible? = record.publicly_visible?
+  # A private org's published announcements are public; a demo org's never are.
+  def published_announcements? = is_not_demo_mode? && record.announcements.published.any?
 
 end

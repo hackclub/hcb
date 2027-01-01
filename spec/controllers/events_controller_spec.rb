@@ -1626,6 +1626,32 @@ RSpec.describe EventsController do
       end
     end
 
+    context "with sub-organizations in demo mode or not approved" do
+      before do
+        create(:event, :demo_mode, parent:, is_public: true, name: "Demo Sub-organization")
+        create(:event, parent:, is_public: true, name: "Unapproved Sub-organization", aasm_state: "unapproved")
+      end
+
+      %w[list grid].each do |view|
+        it "leaves them out of the #{view} for a signed out visitor", :aggregate_failures do
+          get(:sub_organizations, params: { event_id: parent.slug, view: })
+
+          expect(response.body).to include("Transparent Sub-organization")
+          expect(response.body).not_to include("Demo Sub-organization")
+          expect(response.body).not_to include("Unapproved Sub-organization")
+        end
+      end
+
+      it "lists them for an organizer", :aggregate_failures do
+        sign_in_organizer_of(parent)
+
+        get(:sub_organizations, params: { event_id: parent.slug })
+
+        expect(response.body).to include("Demo Sub-organization")
+        expect(response.body).to include("Unapproved Sub-organization")
+      end
+    end
+
     context "with a hidden sub-organization" do
       let!(:hidden_sub) do
         create(:event, parent:, is_public: true, name: "Hidden Sub-organization", hidden_at: Time.current)

@@ -110,6 +110,9 @@ class Event < ApplicationRecord
   scope :pending, -> { where(aasm_state: :pending) }
   scope :transparent, -> { where(is_public: true) }
   scope :not_transparent, -> { where(is_public: false) }
+  # Organizations anyone can open, signed in or not. Keep in sync with
+  # `#publicly_visible?`.
+  scope :publicly_visible, -> { transparent.approved.not_demo_mode }
   scope :indexable, -> { where(is_public: true, is_indexable: true, demo_mode: false) }
   scope :omitted, -> { includes(:plan).where(plan: { type: Event::Plan.that(:omit_stats).collect(&:name) }) }
   scope :not_omitted, -> { includes(:plan).where.not(plan: { type: Event::Plan.that(:omit_stats).collect(&:name) }) }
@@ -219,7 +222,7 @@ class Event < ApplicationRecord
   def visible_subevents(user)
     return subevents if sees_all_descendants?(user)
 
-    subevents.where(is_public: true, hidden_at: nil).or(subevents.where(id: reader_event_ids(user)))
+    subevents.publicly_visible.not_hidden.or(subevents.where(id: reader_event_ids(user)))
   end
 
   def expandable_subevent_ids(user)
@@ -227,7 +230,7 @@ class Event < ApplicationRecord
 
     unless sees_all_descendants?(user)
       organized_ids = reader_event_ids(user)
-      grandchildren = grandchildren.where(is_public: true, hidden_at: nil)
+      grandchildren = grandchildren.publicly_visible.not_hidden
                                    .or(grandchildren.where(id: organized_ids))
                                    .or(grandchildren.where(parent_id: organized_ids))
     end
@@ -247,11 +250,11 @@ class Event < ApplicationRecord
   end
 
   # The descendants `user` is allowed to see, mirroring EventPolicy#show?
-  # (`is_public || auditor_or_reader?`, where reader access is inherited from
-  # any ancestor). Hidden events are treated as private, matching how every
+  # (`publicly_visible? || auditor_or_reader?`, where reader access is inherited
+  # from any ancestor). Hidden events are treated as private, matching how every
   # other organization list treats `not_hidden`.
   #
-  # Traversal stops at an event the user cannot see, so a transparent event
+  # Traversal stops at an event the user cannot see, so a public event
   # nested under a private one stays hidden too. Surfacing it would reveal that
   # the private organization exists.
   #
@@ -270,18 +273,18 @@ class Event < ApplicationRecord
       else
         "FALSE"
       end
-    transparent = "(e.is_public AND e.hidden_at IS NULL)"
+    visible = "EXISTS (#{Event.unscoped.publicly_visible.not_hidden.where("events.id = e.id").select("1").to_sql})"
 
     Event.connection.select_values(<<-SQL)
       WITH RECURSIVE child_events AS (
         SELECT e.id, e.parent_id, #{organized} AS unlocked
         FROM events e
-        WHERE e.parent_id = #{id} AND (#{transparent} OR #{organized})
+        WHERE e.parent_id = #{id} AND (#{visible} OR #{organized})
         UNION ALL
         SELECT e.id, e.parent_id, (ce.unlocked OR #{organized})
         FROM events e
         INNER JOIN child_events ce ON e.parent_id = ce.id
-        WHERE #{transparent} OR #{organized} OR ce.unlocked
+        WHERE #{visible} OR #{organized} OR ce.unlocked
       )
       SELECT id FROM child_events;
     SQL
@@ -863,6 +866,13 @@ class Event < ApplicationRecord
 
   def hidden?
     hidden_at.present?
+  end
+
+  # Whether anyone can open this organization's pages, signed in or not: it's
+  # transparent, approved and not in demo mode. Everyone else needs a role in
+  # the organization. Keep in sync with the `publicly_visible` scope.
+  def publicly_visible?
+    is_public? && approved? && !demo_mode?
   end
 
   # Keep in sync with the `accepting_public_transfers` scope.

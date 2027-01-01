@@ -1504,14 +1504,7 @@ class EventsController < ApplicationController
   end
 
   def visible_subevent_ids
-    children = Rails.cache.fetch("sub_organization_children_#{@event.id}", expires_in: 5.minutes) do
-      @event.subevents.pluck(:id, :is_public, :hidden_at)
-    end
-
-    return children.map(&:first) if @event.sees_all_descendants?(current_user)
-
-    organized_ids = @event.reader_event_ids(current_user)
-    children.filter_map { |id, is_public, hidden_at| id if (is_public && hidden_at.nil?) || organized_ids.include?(id) }
+    @visible_subevent_ids ||= @event.visible_subevents(current_user).pluck(:id)
   end
 
   # Each event's available balance on its primary ledger, keyed by event id.

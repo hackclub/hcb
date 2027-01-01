@@ -237,7 +237,12 @@ class MyController < ApplicationController
 
   def feed
     @event_follows = current_user.event_follows.includes(event: { logo_attachment: :blob })
-    @all_announcements = Announcement.published.where(event_id: @event_follows.select(:event_id)).order(published_at: :desc, created_at: :desc)
+    # A followed org can be one this user may no longer open
+    closed_events = current_user.followed_events.demo_mode.reject { |event| allowed_to?(:announcement_overview?, event) }
+    @all_announcements = Announcement.published
+                                     .where(event_id: @event_follows.select(:event_id))
+                                     .where.not(event_id: closed_events)
+                                     .order(published_at: :desc, created_at: :desc)
     @announcements = @all_announcements.includes(:event, author: { profile_picture_attachment: :blob }).page(params[:page]).per(10)
   end
 
