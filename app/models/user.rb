@@ -266,6 +266,9 @@ class User < ApplicationRecord
 
   validate(:admins_cannot_disable_2fa, on: :update)
 
+  # A blank value casts to nil, which the column doesn't allow
+  validates :use_passkey_as_both_factors, inclusion: { in: [true, false] }
+
   validates :discord_id, uniqueness: { message: "is already linked to another user. Please contact hcb@hackclub.com if this is unexpected." }, allow_nil: true
 
   enum :comment_notifications, { all_threads: 0, my_threads: 1, no_threads: 2 }

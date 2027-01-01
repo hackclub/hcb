@@ -607,7 +607,7 @@ RSpec.describe UsersController do
       new_key = create_webauthn_credential(user:)
       user.update!(use_two_factor_authentication: true)
       create_session(user, verified: true)
-      flag = "Needs a second method next time"
+      flag = "Needs a second method"
 
       get(:edit_security, params: { id: user.id })
       expect(response.body).not_to include(flag)
@@ -621,16 +621,28 @@ RSpec.describe UsersController do
       expect(response.body).not_to include(flag)
     end
 
-    it "requires sudo mode in order to let a passkey count as both factors" do
+    [true, false].each do |allowed|
+      it "requires sudo mode in order to #{allowed ? "let" : "stop letting"} a passkey count as both factors" do
+        user = create(:user, use_passkey_as_both_factors: !allowed)
+        Flipper.enable(:sudo_mode_2015_07_21, user)
+        create_session(user, verified: true)
+
+        travel_to(3.hours.from_now)
+
+        patch(:update, params: { id: user.id, user: { use_passkey_as_both_factors: allowed } })
+
+        expect(response).to have_http_status(:unauthorized)
+        expect(user.reload.use_passkey_as_both_factors).to eq(!allowed)
+      end
+    end
+
+    it "rejects a blank passkey setting instead of raising" do
       user = create(:user)
-      Flipper.enable(:sudo_mode_2015_07_21, user)
       create_session(user, verified: true)
 
-      travel_to(3.hours.from_now)
+      patch(:update, params: { id: user.id, user: { use_passkey_as_both_factors: "" } })
 
-      patch(:update, params: { id: user.id, user: { use_passkey_as_both_factors: true } })
-
-      expect(response).to have_http_status(:unauthorized)
+      expect(response).to have_http_status(:unprocessable_content)
       expect(user.reload.use_passkey_as_both_factors).to eq(false)
     end
 
