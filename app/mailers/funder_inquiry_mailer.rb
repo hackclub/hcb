@@ -2,9 +2,9 @@
 
 class FunderInquiryMailer < MarketingInquiryMailer
   TEAM_USER_IDS = [
-    "usr_wVtRav", # Melanie
-    "usr_notLKl", # Paul
-    "usr_8YEt6d", # Gary
+    HackClub::UserIds::MELANIE,
+    HackClub::UserIds::PAUL,
+    HackClub::UserIds::GARY,
   ].freeze
 
   private

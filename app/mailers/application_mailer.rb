@@ -26,17 +26,17 @@ class ApplicationMailer < ActionMailer::Base
   end
 
   EARMUFFED_USER_IDS = [
-    "usr_b9YtZb", # Zach
-    "usr_b6mtLG", # Christina
-    "usr_N4tk5d", # Rachel A (personal)
-    "usr_ZBt5g5", # Rachel A (Hack Club)
+    HackClub::UserIds::ZACH,
+    HackClub::UserIds::CHRISTINA,
+    HackClub::UserIds::RACHEL,
+    HackClub::UserIds::RACHEL_HACK_CLUB,
   ].freeze
 
   def self.earmuffed_recipients
     # Earmuffing exists to suppress mail to specific real production users
     # (referenced by their production public_ids). In test and development
     # no real mail is delivered, so the filter has no job to do — and
-    # running it in test is actively harmful: `usr_b9YtZb` hashid-decodes
+    # running it in test is actively harmful: Zach's id hashid-decodes
     # to `User#id == 1`, and any test user that happens to land at that id
     # ends up memoized into this list, silently dropping that user's email
     # out of every subsequent mailer's recipients for the rest of the

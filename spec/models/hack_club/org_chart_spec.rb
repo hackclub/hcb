@@ -8,12 +8,12 @@ RSpec.describe HackClub::OrgChart do
       keys = described_class.keys
 
       expect(keys).to include(:melanie, :gary, :lucy, :paul)
-      expect(keys).to include("sierra", "manu", "sarvesh", "usr_MVt1m1")
+      expect(keys).to include("sierra", "manu", "sarvesh", HackClub::UserIds::ALEX_DEFORREST)
     end
 
     it "returns the root and everyone below it, inclusive" do
       expect(described_class.keys(:gary)).to match_array(
-        [:gary, "manu", "ruien", "luke", "samuelf", "usr_BetQLy", "usr_Jptm3Z", "usr_73tAe4"]
+        [:gary, "manu", "ruien", "luke", "samuelf", HackClub::UserIds::IAN, HackClub::UserIds::SAM_PODER, HackClub::UserIds::ALBERT]
       )
     end
 

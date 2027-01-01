@@ -8,19 +8,19 @@ module HackClub
     TREE = {
       "melanie": [
         "sierra",
-        "usr_MVt1m1", # Alex DeForrest
+        HackClub::UserIds::ALEX_DEFORREST,
         "rhys",
         "anish",
         {
           "gary": [
             "manu", "ruien", "luke", "samuelf",
-            "usr_BetQLy", # Ian
-            "usr_Jptm3Z", # Sam Poder
-            "usr_73tAe4" # Albert
+            HackClub::UserIds::IAN,
+            HackClub::UserIds::SAM_PODER,
+            HackClub::UserIds::ALBERT,
           ],
           "lucy": [
             "sean", "mattsoh", "briyan", "kris", "georgia",
-            "usr_let591", # Alex Luo
+            HackClub::UserIds::ALEX_LUO,
           ],
           "paul": %w[sarvesh],
         }
