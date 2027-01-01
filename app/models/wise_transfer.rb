@@ -14,7 +14,10 @@
 #  amount_cents                     :integer          not null
 #  approved_at                      :datetime
 #  bank_name                        :string
+#  canceled_at                      :datetime
 #  currency                         :string           not null
+#  deposited_at                     :datetime
+#  failed_at                        :datetime
 #  payment_for                      :string           not null
 #  quoted_usd_amount_cents          :integer
 #  recipient_country                :integer          not null
@@ -22,25 +25,31 @@
 #  recipient_information_ciphertext :text
 #  recipient_name                   :string           not null
 #  recipient_phone_number           :text
+#  rejected_at                      :datetime
 #  return_reason                    :text
 #  sent_at                          :datetime
 #  usd_amount_cents                 :integer
 #  created_at                       :datetime         not null
 #  updated_at                       :datetime         not null
+#  canceled_by_id                   :bigint
 #  event_id                         :bigint           not null
 #  ledger_id                        :bigint           not null
 #  user_id                          :bigint           not null
 #  wise_id                          :text
+#  wise_quote_id                    :bigint
 #  wise_recipient_id                :text
 #
 # Indexes
 #
-#  index_wise_transfers_on_event_id   (event_id)
-#  index_wise_transfers_on_ledger_id  (ledger_id)
-#  index_wise_transfers_on_user_id    (user_id)
+#  index_wise_transfers_on_canceled_by_id                  (canceled_by_id)
+#  index_wise_transfers_on_event_id                        (event_id)
+#  index_wise_transfers_on_event_id_and_created_at_and_id  (event_id,created_at,id)
+#  index_wise_transfers_on_ledger_id                       (ledger_id)
+#  index_wise_transfers_on_user_id                         (user_id)
 #
 # Foreign Keys
 #
+#  fk_rails_...  (canceled_by_id => users.id)
 #  fk_rails_...  (event_id => events.id)
 #  fk_rails_...  (ledger_id => ledgers.id)
 #  fk_rails_...  (user_id => users.id)
@@ -74,6 +83,7 @@ class WiseTransfer < ApplicationRecord
   belongs_to :ledger
   before_validation :assign_ledger, if: -> { new_record? || will_save_change_to_event_id? }
   belongs_to :user
+  belongs_to :canceled_by, class_name: "User", optional: true
   has_paper_trail
   include HasPaperTrailHelpers
 
@@ -142,7 +152,10 @@ class WiseTransfer < ApplicationRecord
         payment_attempt.mark_rejected! if payment_attempt&.may_mark_rejected?
         create_activity(key: "wise_transfer.rejected")
       end
-      transitions from: [:pending, :approved], to: :rejected
+      transitions from: :pending, to: :rejected
+      # Staff had already accepted this transfer, so stopping it now is a
+      # cancellation rather than a rejection.
+      transitions from: :approved, to: :rejected, after: -> { self.canceled_at ||= Time.current }
     end
 
     event :mark_sent do
@@ -293,7 +306,9 @@ class WiseTransfer < ApplicationRecord
     pending?
   end
 
-  def cancel!(_canceled_by = nil)
+  def cancel!(canceled_by = nil)
+    self.canceled_at = Time.current
+    self.canceled_by = canceled_by
     mark_rejected!
   end
 
