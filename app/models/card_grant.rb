@@ -161,6 +161,10 @@ class CardGrant < ApplicationRecord
 
   delegate :name, to: :user
 
+  def to_combobox_display
+    "#{email} — #{event.name}"
+  end
+
   def state
     if suspected_fraud?
       "error"
