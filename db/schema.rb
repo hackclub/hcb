@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2027_01_01_033100) do
+ActiveRecord::Schema[8.1].define(version: 2027_01_01_040000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -113,7 +113,9 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_033100) do
     t.string "trackable_type"
     t.datetime "updated_at", null: false
     t.index ["created_at"], name: "index_activities_on_created_at"
+    t.index ["event_id", "created_at", "id"], name: "index_activities_on_event_and_created_at"
     t.index ["event_id"], name: "index_activities_on_event_id"
+    t.index ["owner_type", "owner_id", "created_at", "id"], name: "index_activities_on_owner_and_created_at"
     t.index ["owner_type", "owner_id"], name: "index_activities_on_owner"
     t.index ["recipient_type", "recipient_id"], name: "index_activities_on_recipient"
     t.index ["trackable_type", "trackable_id"], name: "index_activities_on_trackable"
@@ -854,7 +856,6 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_033100) do
     t.boolean "anonymous", default: false, null: false
     t.bigint "collected_by_id"
     t.datetime "created_at", precision: nil, null: false
-    t.datetime "deposited_at"
     t.text "email"
     t.bigint "event_id"
     t.boolean "fee_covered", default: false, null: false
@@ -864,7 +865,6 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_033100) do
     t.inet "ip_address"
     t.text "message"
     t.text "name"
-    t.jsonb "payment_method_details"
     t.datetime "payout_creation_balance_available_at", precision: nil
     t.integer "payout_creation_balance_net"
     t.integer "payout_creation_balance_stripe_fee"
@@ -874,7 +874,6 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_033100) do
     t.bigint "payout_id"
     t.bigint "recurring_donation_id"
     t.text "referrer"
-    t.datetime "refunded_at"
     t.string "status"
     t.string "stripe_client_secret"
     t.string "stripe_payment_intent_id"
@@ -887,7 +886,6 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_033100) do
     t.text "utm_medium"
     t.text "utm_source"
     t.text "utm_term"
-    t.index ["event_id", "created_at", "id"], name: "index_donations_on_event_id_and_created_at_and_id"
     t.index ["event_id"], name: "index_donations_on_event_id"
     t.index ["fee_reimbursement_id"], name: "index_donations_on_fee_reimbursement_id"
     t.index ["payout_id"], name: "index_donations_on_payout_id"
@@ -1614,7 +1612,6 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_033100) do
     t.bigint "manually_marked_as_paid_user_id"
     t.text "memo"
     t.text "number"
-    t.datetime "paid_v2_at"
     t.text "payment_method_ach_credit_transfer_account_number_ciphertext"
     t.text "payment_method_ach_credit_transfer_bank_name"
     t.text "payment_method_ach_credit_transfer_routing_number"
@@ -1636,7 +1633,6 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_033100) do
     t.datetime "payout_creation_queued_for", precision: nil
     t.text "payout_creation_queued_job_id"
     t.bigint "payout_id"
-    t.datetime "refunded_v2_at"
     t.boolean "reimbursable", default: true
     t.text "slug"
     t.bigint "sponsor_id"
@@ -1660,7 +1656,6 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_033100) do
     t.index ["payout_creation_queued_job_id"], name: "index_invoices_on_payout_creation_queued_job_id", unique: true
     t.index ["payout_id"], name: "index_invoices_on_payout_id"
     t.index ["slug"], name: "index_invoices_on_slug", unique: true
-    t.index ["sponsor_id", "created_at", "id"], name: "index_invoices_on_sponsor_id_and_created_at_and_id"
     t.index ["sponsor_id"], name: "index_invoices_on_sponsor_id"
     t.index ["status"], name: "index_invoices_on_status"
     t.index ["stripe_charge_id"], name: "index_invoices_on_stripe_charge_id"
