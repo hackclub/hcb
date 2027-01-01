@@ -559,7 +559,7 @@ class AdminController < Admin::BaseController
 
     if @q
       if @q.to_f.nonzero?
-        @q = (@q.to_f * 100).to_i
+        @q = (@q.to_f * 100).round
 
         relation = relation.where("amount_cents = ? or amount_cents = ?", @q, -@q)
       else
@@ -604,7 +604,7 @@ class AdminController < Admin::BaseController
 
     if @q
       if @q.to_f.nonzero?
-        @q = (@q.to_f * 100).to_i
+        @q = (@q.to_f * 100).round
 
         relation = relation.where("amount = ? or amount = ?", @q, -@q)
       else
@@ -842,7 +842,7 @@ class AdminController < Admin::BaseController
 
     if @q
       if @q.to_f.nonzero?
-        @q = (@q.to_f * 100).to_i
+        @q = (@q.to_f * 100).round
 
         relation = relation.where("amount = ? or amount = ?", @q, -@q)
       else
@@ -1058,7 +1058,7 @@ class AdminController < Admin::BaseController
 
     if @q
       if @q.to_f.nonzero?
-        @q = (@q.to_f * 100).to_i
+        @q = (@q.to_f * 100).round
 
         relation = relation.where("amount = ? or amount = ?", @q, -@q)
       else
@@ -1133,7 +1133,7 @@ class AdminController < Admin::BaseController
 
     if @q
       if @q.to_f.nonzero?
-        @q = (@q.to_f * 100).to_i
+        @q = (@q.to_f * 100).round
 
         relation = relation.where("amount = ? or amount = ?", @q, -@q)
       else
@@ -1219,7 +1219,7 @@ class AdminController < Admin::BaseController
 
     if @q
       if @q.to_f.nonzero?
-        @q = (@q.to_f * 100).to_i
+        @q = (@q.to_f * 100).round
 
         relation = relation.where("amount_due = ? or amount_due = ?", @q, -@q)
       else
