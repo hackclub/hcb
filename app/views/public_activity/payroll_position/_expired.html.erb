@@ -1,0 +1,10 @@
+<%# locals: (activity:, p:, current_user: nil, **) %>
+
+<% current_user ||= p[:current_user] %>
+<%# Every org member and the org's Discord see this, so show the name and title only: no rate or email. %>
+<% position = activity.trackable %>
+
+<%= render layout: "/public_activity/common", locals: { activity:, current_user:, url: payroll_position_path(position), icon: "clock", color: "muted", hide_owner: true } do %>
+  <span class="muted"><%= position.payee.display_name %></span>'s contract as <i><%= position.title %></i>
+  on <%= link_to position.event.name, position.event %> ended
+<% end %>
