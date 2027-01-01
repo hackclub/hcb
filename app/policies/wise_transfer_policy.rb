@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 class WiseTransferPolicy < ApplicationPolicy
-  def new? = staff?(:read) || reader?
-  def create? = can_transfer?
+  def new? = staff?(:read) || (record.event.present? && allowed_to?(:new_manual_transfer?, record.event))
+  def create? = record.event.present? && allowed_to?(:create_manual_transfer?, record.event)
   def show? = staff?(:read)
   # The Process button and the banner it sits in.
   alias_rule :view_processing_tools?, to: :auditor?
@@ -38,10 +38,5 @@ class WiseTransferPolicy < ApplicationPolicy
 
     attrs
   end
-
-  private
-
-  # Without an org (it was deleted) nobody can.
-  def can_transfer? = record.event.present? && allowed_to?(:create_transfer?, record.event)
 
 end

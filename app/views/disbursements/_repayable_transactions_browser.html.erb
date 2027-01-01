@@ -23,7 +23,7 @@
       data-date-range-picker-max-value="<%= Date.current.iso8601 %>"
       data-action="date-range-picker:change->form#submit"></div>
     <%= form.select :category,
-                    TransactionCategory.filterable.map { |category| [category.definition.label, category.slug] },
+                    TransactionCategory.filterable(destination_event).map { |category| [category.definition.label, category.slug] },
                     { include_blank: "All categories" },
                     class: "shrink-0 !w-auto !max-w-[11rem] !h-[40px] !m-0",
                     aria: { label: "Category" },

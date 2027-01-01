@@ -3,6 +3,12 @@
 class PaymentMailer < ApplicationMailer
   before_action :set_payment
 
+  # For payments that don't need a tax form, where the recipient still has to
+  # choose who's being paid.
+  def missing_legal_entity
+    mail to: @recipients, subject: initial_subject
+  end
+
   def missing_payout_method
     mail to: @recipients, subject: initial_subject
   end
@@ -18,7 +24,8 @@ class PaymentMailer < ApplicationMailer
   end
 
   def acceptance_reminder
-    @tax_incomplete = !@payment.legal_entity&.payable?
+    @tax_incomplete = @payment.missing_tax_information?
+    @legal_entity_missing = @payment.legal_entity.nil?
     @payout_incomplete = !@payment.legal_entity&.default_payout_method_ready?
     mail to: @recipients, subject: "[Action Required] Finish setup to receive your payment for \"#{@payment.purpose}\" from #{@payment.event.name}"
   end

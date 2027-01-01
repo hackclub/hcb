@@ -117,6 +117,7 @@ Rails.application.routes.draw do
     get "reimbursements", to: "my#reimbursements", as: :my_reimbursements
     get "reimbursements/:section", to: "my#reimbursements_section", as: :my_reimbursements_section, constraints: { section: /assigned|unassigned|mine/ }
     get "reimbursements_icon", to: "my#reimbursements_icon", as: :my_reimbursements_icon
+    get "pay_icon", to: "my#pay_icon", as: :my_pay_icon
 
     get "receipts", to: redirect("/my/inbox")
     post "receipts/upload", to: "static_pages#receipt", as: :my_receipts_upload
@@ -878,6 +879,19 @@ Rails.application.routes.draw do
         resources :check_deposits, only: [:index, :show, :create]
         resources :wires, only: [:index, :show, :create]
         resources :ach_transfers, only: [:create]
+
+        resources :payments, only: [:index, :show, :create] do
+          member do
+            post "cancel"
+            post "retry"
+          end
+        end
+
+        resources :payees, only: [:index, :show, :create, :update] do
+          member do
+            post "archive"
+          end
+        end
 
         resources :comments, only: [:index, :create, :update, :destroy]
 

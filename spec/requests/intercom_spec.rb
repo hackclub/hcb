@@ -10,7 +10,6 @@ RSpec.describe "Intercom chat widget", type: :request do
   before do
     allow(Credentials).to receive(:fetch).and_call_original
     stub_keys(app_id: "app123", secret:)
-    Flipper.enable(:intercom_widget_2026_12_26)
   end
 
   def stub_keys(app_id:, secret:)
@@ -60,12 +59,6 @@ RSpec.describe "Intercom chat widget", type: :request do
 
     it "does so while an admin is impersonating the user" do
       sign_in(user, impersonated_by: create(:user, :make_admin))
-      expect_plain_link
-    end
-
-    it "does so when the flag is off" do
-      Flipper.disable(:intercom_widget_2026_12_26)
-      sign_in(user)
       expect_plain_link
     end
 

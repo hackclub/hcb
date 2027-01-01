@@ -187,6 +187,23 @@ RSpec.describe Tax::Form, type: :model do
     end
   end
 
+  describe "a discarded form" do
+    let_it_be(:form) { create(:tax_form, :completed, legal_entity:, aasm_state: :discarded) }
+
+    it "never contacts TaxBandits to sync" do
+      expect(TaxbanditsService).not_to receive(:get_submission)
+      expect(TaxbanditsService).not_to receive(:get_status)
+
+      expect { form.sync_with_taxbandits }.not_to(change { form.reload.attributes })
+    end
+
+    it "never contacts TaxBandits for its PDF" do
+      expect(TaxbanditsService).not_to receive(:get_submission)
+
+      expect(form.pdf_content).to be_nil
+    end
+  end
+
   describe "#masked_tin" do
     let_it_be(:form) { create(:tax_form, :completed, legal_entity:) }
 
@@ -305,6 +322,18 @@ RSpec.describe Tax::Form, type: :model do
     end
   end
 
+  describe "PayeeRef uniqueness" do
+    before { create(:tax_form, :sent, legal_entity:, external_id: "tfm_abCdEf") }
+
+    it "doesn't let two live forms hold PayeeRefs that differ only by case" do
+      expect { create(:tax_form, :sent, legal_entity:, external_id: "tfm_ABcDeF") }.to raise_error(ActiveRecord::RecordNotUnique)
+    end
+
+    it "ignores discarded forms" do
+      expect { create(:tax_form, :sent, legal_entity:, external_id: "tfm_ABcDeF", aasm_state: :discarded) }.not_to raise_error
+    end
+  end
+
   describe "#taxbandits_payee_ref" do
     it "is the PayeeRef the form holds" do
       form = create(:tax_form, :completed, legal_entity:, external_id: "PAYEE-42")
@@ -312,10 +341,10 @@ RSpec.describe Tax::Form, type: :model do
       expect(form.taxbandits_payee_ref).to eq("PAYEE-42")
     end
 
-    it "is the form's public_id while the form still holds a SubmissionId" do
+    it "is used as is, even when TaxBandits assigned it and it looks like a SubmissionId" do
       form = create(:tax_form, :completed, legal_entity:, external_id: "b2a54c3a-37de-4cd7-912c-fad5e8ac713b")
 
-      expect(form.taxbandits_payee_ref).to eq(form.public_id)
+      expect(form.taxbandits_payee_ref).to eq("b2a54c3a-37de-4cd7-912c-fad5e8ac713b")
     end
 
     it "is nil for a manually entered form" do

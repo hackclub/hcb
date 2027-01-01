@@ -5,17 +5,22 @@ require "rails_helper"
 RSpec.describe Tax::FormsController do
   include SessionSupport
 
-  describe "download" do
-    it "is unavailable, without contacting TaxBandits" do
-      user = create(:user)
-      create_session(user, verified: true)
-      form = create(:tax_form, :completed, legal_entity: user.personal_legal_entity)
-      expect(TaxbanditsService).not_to receive(:get_submission)
+  describe "a discarded form" do
+    let(:user) { create(:user) }
+    let(:form) { create(:tax_form, :sent, legal_entity: user.personal_legal_entity, aasm_state: :discarded) }
 
-      get :download, params: { id: form.hashid }
+    before { create_session(user, verified: true) }
 
-      expect(response).to redirect_to(legal_entity_path(form.legal_entity))
-      expect(flash[:error]).to include("temporarily unavailable")
+    [:show, :completed, :download].each do |action|
+      it "redirects #{action} to the legal entity, without contacting TaxBandits" do
+        expect(TaxbanditsService).not_to receive(:get_submission)
+        expect(TaxbanditsService).not_to receive(:get_status)
+
+        get action, params: { id: form.hashid }
+
+        expect(response).to redirect_to(legal_entity_path(form.legal_entity))
+        expect(flash[:error]).to be_nil
+      end
     end
   end
 

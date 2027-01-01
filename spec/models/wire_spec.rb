@@ -47,6 +47,46 @@ RSpec.describe Wire, type: :model do
     end
   end
 
+  describe "account_number" do
+    let(:event) { create(:event) }
+
+    before { allow(ColumnService).to receive(:get).and_return("country_code" => "DE") }
+
+    it "is needed, and says so once, whether or not the bank's country has a format" do
+      [:DE, :CA].each do |country|
+        allow(ColumnService).to receive(:get).and_return("country_code" => country.to_s)
+        wire = build(:wire, event:, account_number: "", recipient_country: country)
+
+        expect(wire).not_to be_valid
+        expect(wire.errors[:account_number]).to eq(["can't be blank"])
+      end
+    end
+
+    it "has to match the format of the bank's country" do
+      wire = build(:wire, event:, account_number: "12345")
+
+      expect(wire).not_to be_valid
+      expect(wire.errors[:account_number]).to eq(["does not meet the required format for this country"])
+    end
+  end
+
+  describe "the wire minimum" do
+    let_it_be(:event) { create(:event, :with_positive_balance) }
+
+    before { allow(ColumnService).to receive(:get).and_return("country_code" => "DE") }
+
+    it "applies to a wire that isn't for a payment" do
+      wire = build(:wire, event:, amount_cents: 499_99)
+
+      expect(wire).not_to be_valid
+      expect(wire.errors[:amount]).to include(/must be more than or equal to \$500/)
+    end
+
+    it "doesn't apply to a payment's wire" do
+      expect(build(:wire, event:, amount_cents: 1_00, payment_attempt: Payment::Attempt.new)).to be_valid
+    end
+  end
+
   describe "legal_type" do
     let_it_be(:event) { create(:event, :with_positive_balance) }
 

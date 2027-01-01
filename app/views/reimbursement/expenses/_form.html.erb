@@ -24,7 +24,10 @@
   <% unless expense.is_fee? %>
     <div class="field mt1 mb1 flex flex-col w-100">
       <%= form.label :transaction_category_slug, "Category", class: "bold", for: form.field_id(:transaction_category_slug, expense.id) %>
-      <%= form.select :transaction_category_slug, TransactionCategory::Definition.payment_selectable.values.map { |definition| [definition.label, definition.slug] }, { prompt: "Select a category" }, { id: form.field_id(:transaction_category_slug, expense.id), style: "max-width: 100vw;", data: { "expense-form-target": "field" } } %>
+      <%# A category the organization can't use anymore stays an option on expenses already under it, so the form shows it %>
+      <% definitions = TransactionCategory::Definition.payment_selectable(expense.report.event).values %>
+      <% definitions |= [TransactionCategory::Definition::ALL[expense.transaction_category_slug]].compact %>
+      <%= form.select :transaction_category_slug, definitions.map { |definition| [definition.label, definition.slug] }, { prompt: "Select a category" }, { id: form.field_id(:transaction_category_slug, expense.id), style: "max-width: 100vw;", data: { "expense-form-target": "field" } } %>
     </div>
   <% end %>
   <% unless expense.is_fee? %>
