@@ -146,6 +146,12 @@ RSpec.describe Authorization do
       include_examples "a web denial", :forbidden
     end
 
+    describe "with the 404 flag on, in a controller that didn't opt in" do
+      before { Flipper.enable(ApplicationController::REFUSAL_NOT_FOUND_FLAG) }
+
+      include_examples "a web denial", :action_policy_denied
+    end
+
     it "counts a denial the action rescues as a check" do
       get :denied_and_rescued
 
@@ -196,6 +202,133 @@ RSpec.describe Authorization do
       plumbing = ActionPolicy::Controller.instance_methods.map(&:to_s) + Authorization.instance_methods.map(&:to_s)
 
       expect(EventsController.action_methods.to_a & plumbing).to be_empty
+    end
+  end
+
+  describe "a controller that answers refusals with a 404", type: :controller do
+    controller(ApplicationController) do
+      skip_before_action :signed_in_user
+      refuse_with_not_found except: :kept_denied
+
+      define_method(:denied) do
+        authorize! :thing, to: :show?, with: denying
+        head :ok
+      end
+
+      define_method(:forbidden) do
+        raise Authz::Forbidden
+      end
+
+      define_method(:kept_denied) do
+        authorize! :thing, to: :show?, with: denying
+        head :ok
+      end
+
+      define_method(:missing) do
+        skip_verify_authorized!
+        Event.find(0)
+      end
+    end
+
+    let(:user) { create(:user) }
+
+    before do
+      routes.draw do
+        %w[denied forbidden kept_denied missing].each do |action|
+          get action, to: "anonymous##{action}"
+          post action, to: "anonymous##{action}"
+        end
+      end
+    end
+
+    it "keeps today's answer with the flag off" do
+      create_session(user, verified: true)
+      request.env["HTTP_REFERER"] = "http://test.host/previous"
+
+      get :denied
+
+      expect(response).to redirect_to("http://test.host/previous")
+      expect(flash[:error]).to eq("You are not authorized to perform this action.")
+    end
+
+    context "with the flag on for the user" do
+      before do
+        Flipper.enable(ApplicationController::REFUSAL_NOT_FOUND_FLAG, user)
+        create_session(user, verified: true)
+      end
+
+      it "answers a missing record with RecordNotFound" do
+        expect { get :missing }.to raise_error(ActiveRecord::RecordNotFound)
+      end
+
+      it "answers a denial the same way" do
+        expect { get :denied }.to raise_error(ActiveRecord::RecordNotFound)
+        expect(flash[:error]).to be_nil
+      end
+
+      it "answers a denial with no policy the same way" do
+        expect { get :forbidden }.to raise_error(ActiveRecord::RecordNotFound)
+      end
+
+      it "answers a denied form submission the same way" do
+        expect { post :denied }.to raise_error(ActiveRecord::RecordNotFound)
+      end
+
+      it "answers JSON and Turbo Stream requests the same way" do
+        expect { get :denied, format: :json }.to raise_error(ActiveRecord::RecordNotFound)
+        expect { post :denied, format: :turbo_stream }.to raise_error(ActiveRecord::RecordNotFound)
+      end
+
+      it "leaves out actions excluded with except:" do
+        get :kept_denied
+
+        expect(response).to redirect_to(root_path)
+        expect(flash[:error]).to eq("You are not authorized to perform this action.")
+      end
+    end
+
+    it "keeps today's answer for a user the flag isn't on for" do
+      Flipper.enable(ApplicationController::REFUSAL_NOT_FOUND_FLAG, create(:user))
+      create_session(user, verified: true)
+
+      get :denied
+
+      expect(response).to redirect_to(root_path)
+      expect(flash[:error]).to eq("You are not authorized to perform this action.")
+    end
+
+    it "still sends a signed-out visitor to log in" do
+      Flipper.enable(ApplicationController::REFUSAL_NOT_FOUND_FLAG)
+
+      get :denied
+
+      expect(response).to redirect_to(auth_users_path(return_to: "http://test.host/denied", require_reload: true))
+    end
+
+    describe "with its own answer to a missing record" do
+      controller(ApplicationController) do
+        skip_before_action :signed_in_user
+        refuse_with_not_found
+
+        rescue_from(ActiveRecord::RecordNotFound) { render json: { error: "Record not found" }, status: :not_found }
+
+        define_method(:denied) do
+          authorize! :thing, to: :show?, with: denying
+          head :ok
+        end
+      end
+
+      before { routes.draw { get "denied", to: "anonymous#denied" } }
+
+      it "uses that answer" do
+        Flipper.enable(ApplicationController::REFUSAL_NOT_FOUND_FLAG, user)
+        create_session(user, verified: true)
+
+        get :denied
+
+        expect(response).to have_http_status(:not_found)
+        expect(response.parsed_body).to eq("error" => "Record not found")
+      end
     end
   end
 
@@ -276,6 +409,12 @@ RSpec.describe Authorization do
 
     describe "a denial with no policy" do
       include_examples "a v4 denial", :forbidden
+    end
+
+    describe "with the web 404 flag on" do
+      before { Flipper.enable(ApplicationController::REFUSAL_NOT_FOUND_FLAG) }
+
+      include_examples "a v4 denial", :action_policy_denied
     end
 
     it "counts a denial the action rescues as a check" do
