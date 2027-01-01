@@ -37,15 +37,23 @@
         <%= render "application/native_changelog" if @latest_changelog_post %>
 
         <div data-controller="sidebar">
-          <button
-            class="absolute top-4 pop left-4 z-10 lg:hidden"
-            data-action="click->sidebar#open"
-            aria-label="Open navigation"
-            aria-controls="sidebar"
-            aria-expanded="false"
-            data-sidebar-target="toggle">
-            <%= inline_icon "menu" %>
-          </button>
+          <div class="pointer-events-none absolute top-4 left-4 right-4 z-10 flex items-center gap-2 lg:hidden">
+            <button
+              class="peer pointer-events-auto pop shrink-0"
+              data-action="click->sidebar#open"
+              aria-label="Open navigation"
+              aria-controls="sidebar"
+              aria-expanded="false"
+              data-sidebar-target="toggle">
+              <%= inline_icon "menu" %>
+            </button>
+            <% if content_for?(:mobile_header) %>
+              <%# Hidden while the sidebar is open: the sidebar has its own copy, and this one would show over the overlay. %>
+              <div class="pointer-events-auto flex items-center min-w-0 max-w-full peer-aria-expanded:invisible">
+                <%= yield(:mobile_header) %>
+              </div>
+            <% end %>
+          </div>
           <div
             data-sidebar-target="overlay"
             class="sidebar--overlay lg:hidden overlay--hidden"

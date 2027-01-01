@@ -126,7 +126,7 @@ RSpec.describe MyController do
           create_card(name: nil)
           create_card(name: "")
 
-          expect(list_page.css("tbody tr td:first-child").map { |td| td.text.strip }).to eq(%w[— —])
+          expect(list_page.css("tbody tr td:first-child > div:first-child").map { |name| name.text.strip }).to eq(%w[— —])
         end
       end
 
@@ -296,7 +296,7 @@ RSpec.describe MyController do
   describe "GET #reimbursements_section" do
     def table_header_and_names
       table = response.parsed_body.at_css("table")
-      [table.css("th").last.text.strip, table.css("tbody tr td:nth-child(3)").map { |td| td.text.strip }]
+      [table.css("th").last.text.strip, table.css("tbody tr td:nth-child(3)").map { |td| td.at_css(".ph-mask").text.strip }]
     end
 
     it "lists reports awaiting review by when they were submitted, not created" do
@@ -322,6 +322,18 @@ RSpec.describe MyController do
       get :reimbursements_section, params: { section: "mine" }
 
       expect(table_header_and_names).to eq(["Updated", ["Old, recently edited", "New, untouched"]])
+    end
+
+    it "explains the status in a tooltip on both the desktop and the mobile badge" do
+      user = sign_in_verified
+      event = create(:event, name: "Zebra Club")
+      create(:reimbursement_report, user:, event:, aasm_state: :submitted, submitted_at: 1.day.ago)
+
+      get :reimbursements_section, params: { section: "mine" }
+
+      badges = response.parsed_body.css("tbody .badge")
+      expect(badges.map { |badge| badge["aria-label"] }).to eq(["Review requested from Zebra Club"] * 2)
+      expect(badges).to all(satisfy { |badge| badge.classes.include?("tooltipped") })
     end
   end
 
@@ -754,6 +766,72 @@ RSpec.describe MyController do
 
         expect(response.body).to include("December hours")
         expect(add_file_form).to be_nil
+      end
+    end
+
+    describe "failed payments callout" do
+      let(:user) { sign_in_verified }
+      let(:personal) { user.personal_legal_entity }
+      let(:business) { create(:legal_entity, :business, name: "Acme LLC").tap { |le| create(:legal_entity_user, user:, legal_entity: le) } }
+      let(:other_business) { create(:legal_entity, :business, name: "Globex Inc").tap { |le| create(:legal_entity_user, user:, legal_entity: le) } }
+
+      def fail_payment_for(legal_entity)
+        payment = create(:payment, :sent, payee: create(:payee, legal_entity:))
+        create(:payment_attempt, payment:, aasm_state: "failed")
+        payment
+      end
+
+      it "is not shown when no payments have failed" do
+        user
+
+        get :pay
+
+        expect(response.body).not_to include("failed to send")
+      end
+
+      it "prompts to update the payout method for the current legal entity" do
+        fail_payment_for(personal)
+
+        get :pay
+
+        expect(response.body).to include("A payment failed to send")
+        expect(response.body).to include(settings_payouts_path(legal_entity_id: personal.id))
+        expect(response.body).not_to include("also failed to send")
+      end
+
+      it "links to the affected legal entity when viewing an unaffected one" do
+        fail_payment_for(business)
+
+        get :pay
+
+        expect(response.body).to include("A payment to")
+        expect(response.body).to include("Switch to Acme LLC")
+        expect(response.body).to include(my_pay_path(legal_entity_id: business.id))
+        expect(response.body).not_to include("Update payout method")
+      end
+
+      it "links to other affected legal entities alongside the current one" do
+        fail_payment_for(personal)
+        fail_payment_for(business)
+        fail_payment_for(other_business)
+
+        get :pay
+
+        expect(response.body).to include("A payment failed to send")
+        expect(response.body).to include("also failed to send")
+        expect(response.body).to include(my_pay_path(legal_entity_id: business.id))
+        expect(response.body).to include(my_pay_path(legal_entity_id: other_business.id))
+      end
+
+      it "lists each affected legal entity when the current one is unaffected" do
+        fail_payment_for(business)
+        fail_payment_for(other_business)
+
+        get :pay
+
+        expect(response.body).to include("Switch to each to update its payout method")
+        expect(response.body).to include(my_pay_path(legal_entity_id: business.id))
+        expect(response.body).to include(my_pay_path(legal_entity_id: other_business.id))
       end
     end
   end

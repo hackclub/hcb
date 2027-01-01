@@ -68,7 +68,7 @@
               <div><%= invoice.item_description %></div>
               <div class="sm:hidden flex flex-wrap items-center gap-1.5 mt-0.5 text-xs muted">
                 <span class="ml0 badge bg-<%= invoice.state %>"><%= invoice.state_text %></span>
-                <span><%= invoice.created_at.strftime(invoice.created_at.year == Time.current.year ? "%b %-d" : "%b %-d, %Y") %></span>
+                <%= format_short_date invoice.created_at %>
               </div>
             </td>
             <td class="nowrap" style="text-align: right;">

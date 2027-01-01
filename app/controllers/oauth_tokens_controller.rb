@@ -8,7 +8,7 @@ class OauthTokensController < Doorkeeper::TokensController
   # through the model, not this endpoint, and isn't logged.
   #
   # Doorkeeper decides whether and how to revoke; this only logs a token that
-  # went from usable to revoked. It relies on `token`, which Doorkeeper 5.8
+  # went from usable to revoked. It relies on `token`, which Doorkeeper 5.9
   # defines here as the access token row behind either an access token or a
   # refresh token, so revoking by either logs that row once.
   def revoke_token

@@ -60,4 +60,26 @@ RSpec.describe DateFormatHelper, type: :helper do
       expect(parse(helper.format_datetime(Date.new(2026, 12, 2))).text).to eq("Dec 2, 2026")
     end
   end
+
+  describe "#format_short_date" do
+    before { travel_to Time.utc(2026, 12, 15, 12) }
+
+    it "leaves out the year for a time from this year, and still localizes it" do
+      time = parse(helper.format_short_date(Time.utc(2026, 12, 2, 23, 4)))
+
+      expect(time.text).to eq("Dec 2")
+      expect(time["data-local"]).to eq("time")
+      expect(time["data-format"]).to eq("%b %-d")
+      expect(time["class"]).to be_nil
+    end
+
+    it "includes the year for a time from another year" do
+      expect(parse(helper.format_short_date(Time.utc(2025, 12, 2, 23, 4))).text).to eq("Dec 2, 2025")
+    end
+
+    it "renders calendar dates as-is" do
+      expect(parse(helper.format_short_date(Date.new(2026, 12, 2))).text).to eq("Dec 2")
+      expect(parse(helper.format_short_date(Date.new(2025, 12, 2))).text).to eq("Dec 2, 2025")
+    end
+  end
 end
