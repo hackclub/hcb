@@ -201,4 +201,109 @@ RSpec.describe IncreaseCheck do
       end
     end
   end
+
+  describe "lifecycle timestamps" do
+    let_it_be(:event) { create(:event, :with_positive_balance) }
+    let(:check) do
+      IncreaseCheck.create!(
+        event:,
+        amount: 10_00,
+        memo: "Venue deposit",
+        payment_for: "Venue deposit",
+        recipient_name: "Recipient",
+        recipient_email: "recipient@example.com",
+        address_line1: "1 Main St",
+        address_city: "City",
+        address_state: "CA",
+        address_zip: "94000"
+      )
+    end
+    let(:timestamps) { %i[sent_at completed_at rejected_at canceled_at failed_at returned_at] }
+
+    def recorded = timestamps.select { |name| check.reload[name].present? }
+
+    def approve(**attributes)
+      check.update!(column_id: "chkt_1234", **attributes)
+      check.mark_approved!
+    end
+
+    it "records when a check issued by Column is approved, not while it's in review" do
+      check.update!(column_id: "chkt_1234", column_status: "issued")
+      expect(recorded).to be_empty
+
+      check.mark_approved!
+      expect(recorded).to eq([:sent_at])
+    end
+
+    it "records nothing more for a check Column is still preparing" do
+      approve(column_status: "initiated")
+
+      expect(check.approved_at).to be_present
+      expect(recorded).to be_empty
+    end
+
+    {
+      "settled"                 => :completed_at,
+      "stopped"                 => :canceled_at,
+      "rejected"                => :failed_at,
+      "second_return"           => :returned_at,
+      "user_initiated_returned" => :returned_at,
+    }.each do |status, timestamp|
+      it "records #{timestamp} when Column reports #{status}" do
+        approve(column_status: "issued")
+        check.update!(column_status: status)
+
+        expect(recorded).to contain_exactly(:sent_at, timestamp)
+      end
+    end
+
+    it "records the statuses of checks sent through Increase" do
+      check.mark_approved!
+      check.update!(increase_status: "mailed")
+      check.update!(increase_status: "deposited")
+
+      expect(recorded).to eq([:sent_at, :completed_at])
+    end
+
+    it "keeps the first time a stage was reached" do
+      freeze_time
+      approve(column_status: "issued")
+      sent_at = Time.current
+
+      travel 1.day
+      check.update!(column_status: "pending_deposit")
+
+      expect(check.reload.sent_at).to eq(sent_at)
+    end
+
+    it "doesn't date an old status to an unrelated change" do
+      approve(column_status: "settled")
+      check.update_columns(completed_at: nil)
+
+      check.update!(column_status: "user_initiated_return_submitted")
+
+      expect(check.reload.completed_at).to be_nil
+    end
+
+    it "records a rejection" do
+      check.mark_rejected!(create(:user))
+
+      expect(recorded).to eq([:rejected_at])
+      expect(check.canceled_by).to be_nil
+    end
+
+    it "records who canceled it" do
+      canceler = create(:user)
+      check.cancel!(canceler)
+
+      expect(check.reload).to have_attributes(canceled_at: be_present, canceled_by: canceler)
+    end
+
+    it "has a timestamp for every provider status past being prepared" do
+      preparing = %w[initiated pending_approval pending_submission submitting submitted pending_mailing requires_attention]
+      covered = IncreaseCheck::COLUMN_STATUS_TIMESTAMPS.keys | IncreaseCheck::INCREASE_STATUS_TIMESTAMPS.keys
+
+      expect(covered).to match_array((IncreaseCheck.column_statuses.keys | IncreaseCheck.increase_statuses.keys) - preparing)
+    end
+  end
 end
