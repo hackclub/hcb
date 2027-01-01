@@ -103,6 +103,8 @@ class CardGrant
 
     include AASM
 
+    performs :analyze!
+
     aasm do
       state :draft, initial: true
       state :submitted
@@ -113,7 +115,7 @@ class CardGrant
       event :mark_submitted do
         transitions from: :draft, to: :submitted
         after_commit do
-          ::CardGrant::PreAuthorization::AnalyzeJob.perform_later(pre_authorization: self)
+          analyze_later!
         end
       end
 

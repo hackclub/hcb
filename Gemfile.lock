@@ -67,6 +67,8 @@ GEM
       erubi (~> 1.11)
       rails-dom-testing (~> 2.2)
       rails-html-sanitizer (~> 1.6, >= 1.7.2)
+    active_job-performs (1.0.2)
+      activejob (>= 6.1)
     active_storage_validations (3.0.1)
       activejob (>= 6.1.4)
       activemodel (>= 6.1.4)
@@ -978,6 +980,7 @@ PLATFORMS
 DEPENDENCIES
   aasm
   action_policy (= 0.7.8)
+  active_job-performs
   active_storage_validations (= 3.0.1)
   activejob-traffic_control
   acts_as_paranoid (~> 0.11.0)

@@ -61,6 +61,22 @@ module LostReceipt
     validate :total_matches_transaction
     validate :signer_name_matches_account
 
+    performs :attach_pdf!, queue_as: :default do
+      # Any other failure won't fix itself, so undo the mark rather than leave it without a PDF.
+      # Declared first because later handlers take precedence.
+      discard_on StandardError do |job, error|
+        Rails.error.report(error)
+        job.arguments.first.abandon!(job.arguments.second)
+      end
+      # The PDF renderer and file storage are both remote; give them a few tries. Kept short so
+      # they're over while the transaction still says the statement is generating (PDF_GENERATION_WINDOW).
+      retry_on Faraday::Error, ActiveStorage::Error, wait: 10.seconds, attempts: 3 do |job, error|
+        Rails.error.report(error)
+        job.arguments.first.abandon!(job.arguments.second)
+      end
+      discard_on ActiveJob::DeserializationError
+    end
+
     # Saves the statement and marks the transaction no/lost right away. The PDF
     # takes a few seconds to render, so it's attached as the receipt by a job.
     def submit(receiptable: self.receiptable)
@@ -72,7 +88,7 @@ module LostReceipt
         save!
         receipt_target.no_or_lost_receipt!
       end
-      AttachPdfJob.perform_later(self, receiptable)
+      attach_pdf_later!(receiptable)
       true
     end
 

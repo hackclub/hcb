@@ -178,6 +178,31 @@ RSpec.describe Payroll::Position, type: :model do
     end
   end
 
+  describe "#expire" do
+    it "is scheduled for the end of the position's end date when created" do
+      end_date = Date.current + 2.months
+
+      expect { create(:payroll_position, end_date:) }
+        .to have_enqueued_job(described_class::ExpireJob).on_queue("low").at(end_date.end_of_day)
+    end
+
+    it "marks an onboarded position expired" do
+      position = create(:payroll_position, aasm_state: :onboarded)
+
+      position.expire
+
+      expect(position.reload).to be_expired
+    end
+
+    it "leaves a position that is no longer onboarded alone" do
+      position = create(:payroll_position, aasm_state: :terminated)
+
+      position.expire
+
+      expect(position.reload).to be_terminated
+    end
+  end
+
   describe "#send_contract" do
     let_it_be(:payee) { create(:payee) }
     let_it_be(:position) { create(:payroll_position, payee:) }
