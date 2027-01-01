@@ -1,0 +1,24 @@
+<%# Warns an admin before they approve a transfer that their transfer limit would deny. %>
+<%# locals: (transfer:, amount_cents:) %>
+
+<% attempt = GovernanceService::Admin::Transfer::Approval.new(transfer:, amount_cents: amount_cents.to_i, user: current_user).preview %>
+<% window = distance_of_time_in_words(Governance::Admin::Transfer::Limit::WINDOW_DURATION) %>
+
+<% if attempt.nil? %>
+  <p class="warning bold m0">⚠️ You don't have an admin transfer limit, so you can't approve this transfer.</p>
+<% elsif attempt.denied_for_insufficient_limit? %>
+  <p class="warning bold m0">
+    ⚠️ This transfer (<%= render_money amount_cents %>) is above your remaining limit.
+    You have <%= render_money attempt.current_limit_remaining_amount_cents %> of <%= render_money attempt.current_limit_amount_cents %> left for the past <%= window %>.
+  </p>
+<% elsif attempt.denied? %>
+  <p class="warning bold m0">⚠️ <%= attempt.denial_summary %></p>
+<% else %>
+  <p class="muted text-sm m0">
+    <% if attempt.redundantly_approved? %>
+      You already approved this transfer, so it won't use more of your limit.
+    <% else %>
+      You have <%= render_money attempt.current_limit_remaining_amount_cents %> of <%= render_money attempt.current_limit_amount_cents %> left in your transfer limit for the past <%= window %>.
+    <% end %>
+  </p>
+<% end %>

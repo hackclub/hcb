@@ -94,6 +94,9 @@
         </span>
 
         <% if can_approve %>
+          <% if disbursement.subject_to_admin_transfer_limit? %>
+            <%= render "governance/admin/transfer/approval_attempts/limit_preview", transfer: disbursement, amount_cents: disbursement.amount %>
+          <% end %>
           <div class="flex flex-wrap items-center gap-2">
             <%= form_with(model: false, local: true, url: disbursement_approve_admin_path(disbursement), method: :post, class: "contents", data: { turbo_frame: "_top" }) do %>
               <%= button_tag "Approve disbursement", name: nil, class: "btn bg-success" %>

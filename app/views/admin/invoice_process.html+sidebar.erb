@@ -59,6 +59,8 @@
         </p>
       </div>
 
+      <%= render "governance/admin/transfer/approval_attempts/limit_preview", transfer: invoice, amount_cents: invoice.item_amount %>
+
       <%= form_with(model: false, local: true, url: invoice_mark_paid_admin_path(invoice.id), method: :post, class: "flex flex-col gap-3.5 overflow-visible", data: { turbo_frame: "_top" }) do |form| %>
         <div class="field">
           <%= form.label :reason, "Reason" %>

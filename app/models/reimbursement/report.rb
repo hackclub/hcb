@@ -477,6 +477,8 @@ module Reimbursement
     end
 
     def cached_wise_transfer_quote_amount
+      return Money.from_cents(0) unless amount&.positive?
+
       Rails.cache.fetch("cached_wise_transfer_quote_amount_#{id}", expires_in: 12.hours, skip_nil: true) do
         WiseTransfer.generate_quote(amount)
       rescue
