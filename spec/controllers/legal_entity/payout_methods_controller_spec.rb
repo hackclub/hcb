@@ -219,6 +219,22 @@ RSpec.describe LegalEntity::PayoutMethodsController do
       expect(report.reload.legal_entity_payout_method).to be_nil
     end
 
+    it "keeps a draft with mileage in USD when the default pays another currency" do
+      wise = LegalEntity::PayoutMethod::WiseTransfer.new(
+        address_line1: "1 Main St", address_city: "Toronto", address_state: "ON",
+        address_postal_code: "M5V2T6", recipient_country: "CA", currency: "CAD", recipient_birthday: "01/15/1990"
+      )
+      default_pm = legal_entity.payout_methods.create!(default: true, details: wise)
+      other_pm = legal_entity.payout_methods.create!(default: false, details: ach)
+      report = create(:reimbursement_report, user:, event: create(:event), legal_entity_payout_method: other_pm)
+      create(:reimbursement_expense, report:, type: "Reimbursement::Expense::Mileage")
+
+      delete(:archive, params: { id: other_pm.id })
+
+      expect(flash[:success]).to match(/removed/i)
+      expect(report.reload).to have_attributes(legal_entity_payout_method: default_pm, currency: "USD")
+    end
+
     it "archives a removed method instead of destroying it" do
       legal_entity.payout_methods.create!(default: true, details: ach)
       other_pm = legal_entity.payout_methods.create!(default: false, details: ach(account: "99999999"))

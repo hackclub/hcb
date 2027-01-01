@@ -222,6 +222,21 @@ RSpec.describe Reimbursement::Report, type: :model do
       end
     end
 
+    it "is refused when a report that isn't paid in USD already has mileage" do
+      details = create(:wise_transfer_payout_method_details, currency: "CAD")
+      wise = user.personal_legal_entity.payout_methods.create!(default: true, details:)
+      report = create(:reimbursement_report, user:, legal_entity_payout_method: wise)
+      expense = report.expenses.create!(type: "Reimbursement::Expense::Mileage", value: 10, memo: "Drive", transaction_category_slug: "travel")
+      ReceiptService::Create.new(receiptable: expense, uploader: user, attachments: [file_fixture("receipt.png")], upload_method: :receipts_page).run!
+      report.update_columns(currency: "CAD")
+
+      expect(report.may_mark_submitted?).to be(false)
+
+      expense.update_columns(type: "Reimbursement::Expense")
+
+      expect(Reimbursement::Report.find(report.id).may_mark_submitted?).to be(true)
+    end
+
     it "does not require a category on fees" do
       add_expense(transaction_category_slug: "project-supplies")
       report.expenses.create!(value: 1, memo: "Wise fee", type: Reimbursement::Expense::Fee.name)
@@ -588,6 +603,29 @@ RSpec.describe Reimbursement::Report, type: :model do
 
       expect(reports.count).to eq(7 * 5)
       expect(described_class.amount_cents_by_id(reports)).to eq(reports.to_h { [_1.id, _1.amount_cents] })
+    end
+  end
+
+  describe "switching the currency of a report with mileage" do
+    let(:report) { create(:reimbursement_report) }
+
+    before { create(:reimbursement_expense, report:, type: "Reimbursement::Expense::Mileage") }
+
+    it "is refused while the report is open" do
+      expect { report.convert_report_currency!("EUR") }.to raise_error(ActiveRecord::RecordInvalid, /can't be EUR because this report has mileage expenses/)
+      expect(report.reload.currency).to eq("USD")
+    end
+
+    it "is allowed once the report is closed, so a failed payout can be sent again" do
+      report.update_columns(aasm_state: "reimbursed")
+
+      expect { report.convert_report_currency!("EUR") }.to change { report.reload.currency }.to("EUR")
+    end
+
+    it "is allowed back to USD" do
+      report.update_columns(currency: "EUR")
+
+      expect { report.convert_report_currency!("USD") }.to change { report.reload.currency }.to("USD")
     end
   end
 end

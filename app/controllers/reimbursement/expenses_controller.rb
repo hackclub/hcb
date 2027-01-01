@@ -78,7 +78,7 @@ module Reimbursement
           format.html { redirect_to @expense.report, flash: { success: "Expense updated." } }
         end
       else
-        redirect_to @expense.report, flash: { error: @expense.errors.full_messages.to_sentence }
+        redirect_to original_report, flash: { error: @expense.errors.full_messages.to_sentence }
       end
     end
 

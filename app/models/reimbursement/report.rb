@@ -65,6 +65,7 @@ module Reimbursement
     end
 
     validate :cannot_change_event_when_card_grant_present, on: :update
+    validate :mileage_is_paid_in_usd, on: :update, if: :currency_changed?
     validate :reviewer_must_be_eligible, if: -> { reviewer_id_changed? && reviewer.present? }
 
     before_validation(if: -> { event_id_changed? && !reviewer_id_changed? && reviewer.present? }) { self.reviewer = nil }
@@ -148,7 +149,7 @@ module Reimbursement
           guard do
             payout_method.present? && !user.onboarding? && event && !exceeds_maximum_amount? && !below_minimum_amount? &&
               expenses.any? && !missing_receipts? && !missing_categories? && !event.financially_frozen? && expenses.none? { |e| e.amount.zero? } &&
-              !mismatched_currency? && payout_method_allowed?
+              !mismatched_currency? && !mileage_prevents_currency?(currency) && payout_method_allowed?
           end
         end
         after do
@@ -441,6 +442,13 @@ module Reimbursement
       draft? && payout_method.present? && payout_method.unsupported?
     end
 
+    # The mileage rate is in US cents, so mileage can't be paid in another
+    # currency. Closed reports are left alone: their amounts are final, and a
+    # failed payout has to be able to follow the user's new payout method.
+    def mileage_prevents_currency?(new_currency)
+      new_currency != "USD" && !closed? && expenses.mileage.exists?
+    end
+
     def convert_report_currency!(new_currency)
       old_currency = currency
 
@@ -578,6 +586,12 @@ module Reimbursement
       if event_id_changed? && (card_grant_id_was.present? || card_grant_id.present?)
         errors.add(:base, "You cannot change the organization of a card grant reimbursement.")
       end
+    end
+
+    def mileage_is_paid_in_usd
+      return unless mileage_prevents_currency?(currency)
+
+      errors.add(:currency, "can't be #{currency} because this report has mileage expenses, which are paid in USD")
     end
 
     def reviewer_must_be_eligible

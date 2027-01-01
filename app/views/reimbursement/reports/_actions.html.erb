@@ -75,7 +75,7 @@
         </div>
       <% end %>
 
-      <% if allowed_to?(:update_currency?, report) %>
+      <% if allowed_to?(:update_currency?, report) && !report.mileage_prevents_currency?(report.payout_method.currency) %>
         <div style="flex-grow: 1;" class="flex sm:justify-end">
           <%= link_to reimbursement_report_update_currency_path(report), data: { turbo_method: :post }, class: "btn bg-secondary" do %>
             <%= inline_icon "transactions" %>
@@ -92,7 +92,12 @@
               <%= report.payout_holding&.failed? || report.payout_method.present? ? "Edit" : "Add" %> payout information
               <% button_hint = capture do %>
                 <% if report.mismatched_currency? %>
-                  <span class="bold warning">Warning</span>: your report is in <%= report.currency %>, but your payouts are configured for <%= report.payout_method.currency %>. Update your payout settings or switch the report currency to match.
+                  <span class="bold warning">Warning</span>: your report is in <%= report.currency %>, but your payouts are configured for <%= report.payout_method.currency %>.
+                  <% if report.mileage_prevents_currency?(report.payout_method.currency) %>
+                    Mileage can only be paid in USD, so choose a payout method in USD or remove the mileage expenses from this report.
+                  <% else %>
+                    Update your payout settings or switch the report currency to match.
+                  <% end %>
                 <% else %>
                   <span class="bold">Your next step:</span> before you can be reimbursed, you need to
                   <% if report.unsupported_payout_method? %>
@@ -111,7 +116,12 @@
                 <%= inline_icon "send" %>
                 Submit & request review
                 <% button_hint = capture do %>
-                  <span class="bold warning">Warning</span>: this report is in <%= report.currency %>, but the user's payouts are configured for <%= report.payout_method.currency %>. Please contact them to update their payout settings or switch their report currency.
+                  <span class="bold warning">Warning</span>: this report is in <%= report.currency %>, but the user's payouts are configured for <%= report.payout_method.currency %>.
+                  <% if report.mileage_prevents_currency?(report.payout_method.currency) %>
+                    Mileage can only be paid in USD, so please ask them to choose a payout method in USD or remove the mileage expenses from this report.
+                  <% else %>
+                    Please contact them to update their payout settings or switch their report currency.
+                  <% end %>
                 <% end %>
               </div>
             </div>
@@ -196,6 +206,8 @@
                 <% if missing_category_numbers.any? %>
                   <br><span class="bold warning">Missing a category:</span> <%= missing_category_numbers.map { |number| "##{number}" }.to_sentence %>. Edit <%= missing_category_numbers.one? ? "this expense" : "these expenses" %> and select a category.
                 <% end %>
+              <% elsif report.mileage_prevents_currency?(report.currency) %>
+               <span class="bold warning">Warning</span>: mileage can only be paid in USD, and this report is paid in <%= report.currency %>. To continue, switch to a payout method in USD or remove the mileage expenses.
               <% elsif report.exceeds_maximum_amount? %>
                <span class="bold warning">Warning</span>: your report is above <%= report.event.name %>'s limit. To continue, lower the amount requested.
               <% elsif report.event&.financially_frozen? %>

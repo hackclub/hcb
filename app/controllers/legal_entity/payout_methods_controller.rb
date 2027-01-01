@@ -94,7 +94,7 @@ class LegalEntity
       if draft_report.any?
         draft_report.find_each do |report|
           report.update!(legal_entity_payout_method: default)
-          report.convert_report_currency!(default.currency) if default && report.mismatched_currency?
+          report.convert_report_currency!(default.currency) if default && report.mismatched_currency? && !report.mileage_prevents_currency?(default.currency)
         end
       end
 

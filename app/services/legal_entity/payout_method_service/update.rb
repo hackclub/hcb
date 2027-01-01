@@ -115,7 +115,9 @@ class LegalEntity
           safely do
             ActiveRecord::Base.transaction do
               report.update!(legal_entity_payout_method: @payout_method)
-              report.convert_report_currency!(@payout_method.currency) if report.mismatched_currency?
+              # A report that can't switch stays in its currency, and its page
+              # says it doesn't match the payout method.
+              report.convert_report_currency!(@payout_method.currency) if report.mismatched_currency? && !report.mileage_prevents_currency?(@payout_method.currency)
               report.payout_holding.mark_settled! if report.payout_holding&.failed?
             end
           end
