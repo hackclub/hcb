@@ -12,10 +12,15 @@
   </div>
 <% end %>
 
-<% if allowed_to?(:create_payment?, @event) %>
+<% if allowed_to?(:create_manual_transfer?, @event) %>
   <% content_for :sidebar_footer do %>
     <%= render "events/transfers/modal" %>
     <%= link_to "Send transfer manually", "#", class: "btn mt2", data: { modal: "send_transfer" } %>
+  <% end %>
+<% end %>
+
+<% if allowed_to?(:create_payment?, @event) %>
+  <% content_for :sidebar_footer do %>
     <%= render "application/callout", type: "info", title: "Welcome to the new payments form!", class: "mt-2" do %>
       HCB has a new way to send payments! Instead of collecting payment details yourself, just
       enter in the recipient's name and email, and we'll handle the rest. For more information,
