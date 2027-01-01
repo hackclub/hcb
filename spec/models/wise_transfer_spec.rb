@@ -334,4 +334,28 @@ RSpec.describe WiseTransfer do
       expect(transfer.errors[:ledger]).to include("must exist")
     end
   end
+
+  describe "recording cancellations" do
+    let(:transfer) { create(:wise_transfer, event: create(:event, :with_positive_balance)) }
+
+    it "doesn't record a rejection in review as a cancellation" do
+      transfer.mark_rejected!
+
+      expect(transfer.reload).to have_attributes(canceled_at: nil, canceled_by: nil)
+    end
+
+    it "records a rejection after approval as a cancellation by nobody" do
+      transfer.update!(aasm_state: :approved)
+      transfer.mark_rejected!
+
+      expect(transfer.reload).to have_attributes(canceled_at: be_present, canceled_by: nil)
+    end
+
+    it "records who canceled it" do
+      canceler = create(:user)
+      transfer.cancel!(canceler)
+
+      expect(transfer.reload).to have_attributes(aasm_state: "rejected", canceled_at: be_present, canceled_by: canceler)
+    end
+  end
 end

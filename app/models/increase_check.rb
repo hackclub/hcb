@@ -18,8 +18,6 @@
 #  column_delivery_status  :string
 #  column_object           :jsonb
 #  column_status           :string
-#  completed_at            :datetime
-#  failed_at               :datetime
 #  increase_object         :jsonb
 #  increase_status         :string
 #  memo                    :string
@@ -27,10 +25,7 @@
 #  recipient_company       :string
 #  recipient_email         :string
 #  recipient_name          :string
-#  rejected_at             :datetime
-#  returned_at             :datetime
 #  send_email_notification :boolean          default(FALSE)
-#  sent_at                 :datetime
 #  created_at              :datetime         not null
 #  updated_at              :datetime         not null
 #  canceled_by_id          :bigint
@@ -43,15 +38,14 @@
 #
 # Indexes
 #
-#  index_increase_checks_on_canceled_by_id                  (canceled_by_id)
-#  index_increase_checks_on_column_id                       (column_id) UNIQUE
-#  index_increase_checks_on_event_id                        (event_id)
-#  index_increase_checks_on_event_id_and_created_at_and_id  (event_id,created_at,id)
-#  index_increase_checks_on_ledger_id                       (ledger_id)
-#  index_increase_checks_on_payment_recipient_id            (payment_recipient_id)
-#  index_increase_checks_on_transaction_id                  ((((increase_object -> 'deposit'::text) ->> 'transaction_id'::text)))
-#  index_increase_checks_on_updated_at                      (updated_at)
-#  index_increase_checks_on_user_id                         (user_id)
+#  index_increase_checks_on_canceled_by_id        (canceled_by_id)
+#  index_increase_checks_on_column_id             (column_id) UNIQUE
+#  index_increase_checks_on_event_id              (event_id)
+#  index_increase_checks_on_ledger_id             (ledger_id)
+#  index_increase_checks_on_payment_recipient_id  (payment_recipient_id)
+#  index_increase_checks_on_transaction_id        ((((increase_object -> 'deposit'::text) ->> 'transaction_id'::text)))
+#  index_increase_checks_on_updated_at            (updated_at)
+#  index_increase_checks_on_user_id               (user_id)
 #
 # Foreign Keys
 #
@@ -147,6 +141,8 @@ class IncreaseCheck < ApplicationRecord
   belongs_to :ledger
   before_validation :assign_ledger, if: -> { new_record? || will_save_change_to_event_id? }
   belongs_to :user, optional: true
+  # Set as soon as someone cancels the check. For one already sent, `canceled_at`
+  # waits until Column confirms it was stopped, as it could still be deposited.
   belongs_to :canceled_by, class_name: "User", optional: true
 
   def payment_recipient_attributes
@@ -159,9 +155,9 @@ class IncreaseCheck < ApplicationRecord
   has_one :payment_attempt, as: :payout, class_name: "Payment::Attempt"
   has_one :payment, through: :payment_attempt
 
-  # Runs on the same save that changes the status, whether that's an admin's
-  # review or a Column webhook.
-  before_save :stamp_lifecycle_timestamp
+  before_save if: -> { column_status_changed?(to: "stopped") } do
+    self.canceled_at ||= Time.current
+  end
 
   after_create do
     create_canonical_pending_transaction!(event:, amount_cents: -amount, memo: "OUTGOING CHECK", date: created_at)
@@ -304,45 +300,6 @@ class IncreaseCheck < ApplicationRecord
     failed
   ].index_with(&:itself), prefix: :column_delivery
 
-  # The timestamp for each status the bank (Column, or Increase before 2024)
-  # gives an approved check. Statuses left out, like `initiated`, mean it's
-  # still being prepared.
-  COLUMN_STATUS_TIMESTAMPS = {
-    "issued"                           => :sent_at,
-    "manual_review"                    => :sent_at,
-    "pending_deposit"                  => :sent_at,
-    "pending_first_return"             => :sent_at,
-    "first_return"                     => :sent_at,
-    "pending_reclear"                  => :sent_at,
-    "pending_second_return"            => :sent_at,
-    "pending_stop"                     => :sent_at,
-    "settled"                          => :completed_at,
-    "user_initiated_return_submitted"  => :completed_at,
-    "user_initiated_return_dishonored" => :completed_at,
-    "stopped"                          => :canceled_at,
-    "rejected"                         => :failed_at,
-    "second_return"                    => :returned_at,
-    "user_initiated_returned"          => :returned_at,
-  }.freeze
-  INCREASE_STATUS_TIMESTAMPS = {
-    "mailed"    => :sent_at,
-    "deposited" => :completed_at,
-    "canceled"  => :canceled_at,
-    "stopped"   => :canceled_at,
-    "rejected"  => :failed_at,
-    "returned"  => :returned_at,
-  }.freeze
-
-  # Which column records when a check reached the stage these statuses put it
-  # in, or nil for a stage with no column of its own.
-  def self.lifecycle_timestamp(aasm_state:, column_id:, column_status:, increase_status:)
-    case aasm_state
-    when "rejected" then :rejected_at
-    when "approved"
-      column_id.present? ? COLUMN_STATUS_TIMESTAMPS[column_status] : INCREASE_STATUS_TIMESTAMPS[increase_status]
-    end
-  end
-
   def column?
     column_id.present?
   end
@@ -417,7 +374,7 @@ class IncreaseCheck < ApplicationRecord
         update!(canceled_at: Time.current, canceled_by:)
       end
     elsif approved?
-      stop!
+      stop!(canceled_by)
     end
   end
 
@@ -426,13 +383,14 @@ class IncreaseCheck < ApplicationRecord
     column_issued? || column_manual_review?
   end
 
-  def stop!
+  def stop!(canceled_by = nil)
     raise ArgumentError, "Check must have a column id" if column_id.nil?
     raise ArgumentError, "Check must be in issued or manual_review status" if !can_stop?
 
     column_check = ColumnService.post("/transfers/checks/#{column_id}/stop-payment", idempotency_key: "stop_#{column_id}")
 
     update!(
+      canceled_by:,
       column_object: column_check,
       column_status: column_check["status"],
       column_delivery_status: column_check["delivery_status"],
@@ -440,20 +398,6 @@ class IncreaseCheck < ApplicationRecord
   end
 
   private
-
-  LIFECYCLE_ATTRIBUTES = %w[aasm_state column_id column_status increase_status].freeze
-  private_constant :LIFECYCLE_ATTRIBUTES
-
-  # Only when the check moves to a new stage, so that saving a check from
-  # before these columns existed doesn't record an old status as new. A stage
-  # keeps the time it was first reached.
-  def stamp_lifecycle_timestamp
-    timestamp = self.class.lifecycle_timestamp(**LIFECYCLE_ATTRIBUTES.index_with { |name| self[name] }.symbolize_keys)
-    previous = self.class.lifecycle_timestamp(**LIFECYCLE_ATTRIBUTES.index_with { |name| attribute_in_database(name) }.symbolize_keys)
-    return if timestamp.nil? || timestamp == previous
-
-    self[timestamp] ||= Time.current
-  end
 
   def assign_ledger
     self.ledger = event&.ledger

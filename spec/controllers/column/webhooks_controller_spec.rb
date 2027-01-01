@@ -26,11 +26,12 @@ RSpec.describe Column::WebhooksController do
       deliver("ach.outgoing_transfer.canceled", { id: ach_transfer.column_id })
 
       expect(ach_transfer.reload).to be_failed
-      expect(ach_transfer).to have_attributes(failed_at: be_present, returned_at: nil)
+      expect(ach_transfer).to have_attributes(returned_at: nil, return_reason: "Transfer canceled by sender")
     end
   end
 
-  it "records when a check settles" do
+  it "records when a check is stopped, keeping who asked for it" do
+    canceler = create(:user)
     check = IncreaseCheck.create!(
       event:,
       amount: 10_00,
@@ -43,11 +44,10 @@ RSpec.describe Column::WebhooksController do
       address_state: "CA",
       address_zip: "94000"
     )
-    check.update!(column_id: "chkt_1234", column_status: "issued")
-    check.mark_approved!
+    check.update!(aasm_state: :approved, column_id: "chkt_1234", column_status: "pending_stop", canceled_by: canceler)
 
-    deliver("check.incoming_debit.settled", { id: check.column_id, status: "settled", check_number: "1001", delivery_status: "delivered" })
+    deliver("check.incoming_debit.stopped", { id: check.column_id, status: "stopped", check_number: "1001", delivery_status: "delivered" })
 
-    expect(check.reload).to have_attributes(column_status: "settled", completed_at: be_present)
+    expect(check.reload).to have_attributes(column_status: "stopped", canceled_at: be_present, canceled_by: canceler)
   end
 end

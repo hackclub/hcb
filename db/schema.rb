@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2027_01_01_031700) do
+ActiveRecord::Schema[8.1].define(version: 2027_01_01_050200) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -33,10 +33,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_031700) do
     t.text "confirmation_number"
     t.datetime "created_at", precision: nil, null: false
     t.bigint "creator_id"
-    t.datetime "deposited_at"
     t.bigint "event_id", null: false
-    t.datetime "failed_at"
-    t.datetime "in_transit_at"
     t.text "increase_id"
     t.date "invoiced_at"
     t.bigint "ledger_id", null: false
@@ -47,7 +44,6 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_031700) do
     t.string "recipient_name"
     t.string "recipient_tel"
     t.datetime "rejected_at", precision: nil
-    t.datetime "resent_at"
     t.text "return_reason"
     t.datetime "returned_at"
     t.text "reversal_column_id"
@@ -55,7 +51,6 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_031700) do
     t.text "routing_number_ciphertext"
     t.boolean "same_day", default: false, null: false
     t.datetime "scheduled_arrival_date", precision: nil
-    t.datetime "scheduled_at"
     t.date "scheduled_on"
     t.boolean "send_email_notification", default: false
     t.datetime "updated_at", precision: nil, null: false
@@ -63,7 +58,6 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_031700) do
     t.index ["canceled_by_id"], name: "index_ach_transfers_on_canceled_by_id"
     t.index ["column_id"], name: "index_ach_transfers_on_column_id", unique: true
     t.index ["creator_id"], name: "index_ach_transfers_on_creator_id"
-    t.index ["event_id", "created_at", "id"], name: "index_ach_transfers_on_event_id_and_created_at_and_id"
     t.index ["event_id"], name: "index_ach_transfers_on_event_id"
     t.index ["increase_id"], name: "index_ach_transfers_on_increase_id", unique: true
     t.index ["ledger_id"], name: "index_ach_transfers_on_ledger_id"
@@ -749,7 +743,6 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_031700) do
     t.datetime "rejected_at", precision: nil
     t.bigint "repayment_split_id"
     t.bigint "requested_by_id"
-    t.datetime "scheduled_at"
     t.date "scheduled_on"
     t.boolean "should_charge_fee", default: false
     t.bigint "source_event_id"
@@ -762,12 +755,10 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_031700) do
     t.index ["destination_ledger_id"], name: "index_disbursements_on_destination_ledger_id"
     t.index ["destination_subledger_id"], name: "index_disbursements_on_destination_subledger_id"
     t.index ["destination_transaction_category_id"], name: "index_disbursements_on_destination_transaction_category_id"
-    t.index ["event_id", "created_at", "id"], name: "index_disbursements_on_event_id_and_created_at_and_id"
     t.index ["event_id"], name: "index_disbursements_on_event_id"
     t.index ["fulfilled_by_id"], name: "index_disbursements_on_fulfilled_by_id"
     t.index ["repayment_split_id"], name: "index_disbursements_on_repayment_split_id"
     t.index ["requested_by_id"], name: "index_disbursements_on_requested_by_id"
-    t.index ["source_event_id", "created_at", "id"], name: "index_disbursements_on_source_event_id_and_created_at_and_id"
     t.index ["source_event_id"], name: "index_disbursements_on_source_event_id"
     t.index ["source_ledger_id"], name: "index_disbursements_on_source_ledger_id"
     t.index ["source_subledger_id"], name: "index_disbursements_on_source_subledger_id"
@@ -1553,10 +1544,8 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_031700) do
     t.string "column_id"
     t.jsonb "column_object"
     t.string "column_status"
-    t.datetime "completed_at"
     t.datetime "created_at", null: false
     t.bigint "event_id", null: false
-    t.datetime "failed_at"
     t.string "increase_id"
     t.jsonb "increase_object"
     t.string "increase_status"
@@ -1567,16 +1556,12 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_031700) do
     t.string "recipient_company"
     t.string "recipient_email"
     t.string "recipient_name"
-    t.datetime "rejected_at"
-    t.datetime "returned_at"
     t.boolean "send_email_notification", default: false
-    t.datetime "sent_at"
     t.datetime "updated_at", null: false
     t.bigint "user_id"
     t.index "(((increase_object -> 'deposit'::text) ->> 'transaction_id'::text))", name: "index_increase_checks_on_transaction_id"
     t.index ["canceled_by_id"], name: "index_increase_checks_on_canceled_by_id"
     t.index ["column_id"], name: "index_increase_checks_on_column_id", unique: true
-    t.index ["event_id", "created_at", "id"], name: "index_increase_checks_on_event_id_and_created_at_and_id"
     t.index ["event_id"], name: "index_increase_checks_on_event_id"
     t.index ["ledger_id"], name: "index_increase_checks_on_ledger_id"
     t.index ["payment_recipient_id"], name: "index_increase_checks_on_payment_recipient_id"
@@ -2170,6 +2155,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_031700) do
   create_table "payments", force: :cascade do |t|
     t.string "aasm_state", null: false
     t.integer "amount_cents", null: false
+    t.datetime "canceled_at"
     t.string "classification", default: "general_services", null: false
     t.datetime "created_at", null: false
     t.bigint "creator_id", null: false
@@ -3206,6 +3192,8 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_031700) do
     t.datetime "approved_at"
     t.string "bic_code_bidx", null: false
     t.string "bic_code_ciphertext", null: false
+    t.datetime "canceled_at"
+    t.bigint "canceled_by_id"
     t.text "column_id"
     t.datetime "created_at", null: false
     t.string "currency", default: "USD", null: false
@@ -3223,6 +3211,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_031700) do
     t.string "uetr"
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
+    t.index ["canceled_by_id"], name: "index_wires_on_canceled_by_id"
     t.index ["column_id"], name: "index_wires_on_column_id", unique: true
     t.index ["event_id"], name: "index_wires_on_event_id"
     t.index ["ledger_id"], name: "index_wires_on_ledger_id"
@@ -3241,6 +3230,8 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_031700) do
     t.integer "amount_cents", null: false
     t.datetime "approved_at"
     t.string "bank_name"
+    t.datetime "canceled_at"
+    t.bigint "canceled_by_id"
     t.datetime "created_at", null: false
     t.string "currency", null: false
     t.bigint "event_id", null: false
@@ -3259,6 +3250,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_031700) do
     t.bigint "user_id", null: false
     t.text "wise_id"
     t.text "wise_recipient_id"
+    t.index ["canceled_by_id"], name: "index_wise_transfers_on_canceled_by_id"
     t.index ["event_id"], name: "index_wise_transfers_on_event_id"
     t.index ["ledger_id"], name: "index_wise_transfers_on_ledger_id"
     t.index ["user_id"], name: "index_wise_transfers_on_user_id"
@@ -3506,9 +3498,11 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_031700) do
   add_foreign_key "wires", "events"
   add_foreign_key "wires", "ledgers"
   add_foreign_key "wires", "users"
+  add_foreign_key "wires", "users", column: "canceled_by_id"
   add_foreign_key "wise_transfers", "events"
   add_foreign_key "wise_transfers", "ledgers"
   add_foreign_key "wise_transfers", "users"
+  add_foreign_key "wise_transfers", "users", column: "canceled_by_id"
   create_function :hcb_code_type, sql_definition: <<-'SQL'
       CREATE OR REPLACE FUNCTION public.hcb_code_type(hcb_code text)
        RETURNS text

@@ -237,4 +237,23 @@ RSpec.describe Wire, type: :model do
       expect(batch.values).to include(105_00, 77_00, 600_00)
     end
   end
+
+  describe "recording cancellations" do
+    before { allow(ColumnService).to receive(:get).and_return("country_code" => "DE") }
+
+    let(:wire) { create(:wire, event: create(:event, :with_positive_balance)) }
+
+    it "doesn't record a rejection as a cancellation" do
+      wire.mark_rejected!
+
+      expect(wire.reload).to have_attributes(canceled_at: nil, canceled_by: nil)
+    end
+
+    it "records who canceled it" do
+      canceler = create(:user)
+      wire.cancel!(canceler)
+
+      expect(wire.reload).to have_attributes(aasm_state: "rejected", canceled_at: be_present, canceled_by: canceler)
+    end
+  end
 end

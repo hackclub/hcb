@@ -74,7 +74,7 @@ class IncreaseChecksController < ApplicationController
   def stop
     authorize! @check
 
-    @check.stop!
+    @check.stop!(current_user)
 
     redirect_back_or_to url_for(@check.local_hcb_code), flash: { success: "Check has been stopped." }
   end

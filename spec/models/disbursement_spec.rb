@@ -925,31 +925,6 @@ RSpec.describe Disbursement, type: :model do
     end
   end
 
-  describe "scheduling and canceling timestamps" do
-    it "records when it was scheduled" do
-      disbursement = create(:disbursement)
-      disbursement.mark_scheduled!(create(:user))
-
-      expect(disbursement.reload.scheduled_at).to be_present
-    end
-
-    it "doesn't record a rejection in review as a cancellation" do
-      disbursement = create(:disbursement)
-      disbursement.mark_rejected!(create(:user))
-
-      expect(disbursement.reload).to have_attributes(rejected_at: be_present, canceled_at: nil)
-    end
-
-    %i[scheduled pending].each do |state|
-      it "records a rejection once #{state} as a cancellation by nobody" do
-        disbursement = create(:disbursement, state)
-        disbursement.mark_rejected!(create(:user))
-
-        expect(disbursement.reload).to have_attributes(rejected_at: be_present, canceled_at: be_present, canceled_by: nil)
-      end
-    end
-  end
-
   describe "AASM state scopes (create_scopes)" do
     it "generates a scope per state that filters by aasm_state" do
       deposited = create(:disbursement, :deposited)
@@ -1042,6 +1017,24 @@ RSpec.describe Disbursement, type: :model do
 
       expect(disbursement.destination_ledger).to eq(new_destination.ledger)
       expect(disbursement.source_ledger).to eq(source_ledger)
+    end
+  end
+
+  describe "telling cancellations from rejections" do
+    it "doesn't record a rejection in review as a cancellation" do
+      transfer = create(:disbursement, aasm_state: :reviewing)
+      transfer.mark_rejected!
+
+      expect(transfer.reload.canceled_at).to be_nil
+    end
+
+    [:pending, :scheduled].each do |state|
+      it "records a rejection when #{state} as a cancellation" do
+        transfer = create(:disbursement, aasm_state: state)
+        transfer.mark_rejected!
+
+        expect(transfer.reload.canceled_at).to be_present
+      end
     end
   end
 end

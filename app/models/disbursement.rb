@@ -14,7 +14,6 @@
 #  name                                :string
 #  pending_at                          :datetime
 #  rejected_at                         :datetime
-#  scheduled_at                        :datetime
 #  scheduled_on                        :date
 #  should_charge_fee                   :boolean          default(FALSE)
 #  transfer_type                       :string           not null
@@ -35,21 +34,19 @@
 #
 # Indexes
 #
-#  index_disbursements_on_canceled_by_id                         (canceled_by_id)
-#  index_disbursements_on_destination_ledger_id                  (destination_ledger_id)
-#  index_disbursements_on_destination_subledger_id               (destination_subledger_id)
-#  index_disbursements_on_destination_transaction_category_id    (destination_transaction_category_id)
-#  index_disbursements_on_event_id                               (event_id)
-#  index_disbursements_on_event_id_and_created_at_and_id         (event_id,created_at,id)
-#  index_disbursements_on_fulfilled_by_id                        (fulfilled_by_id)
-#  index_disbursements_on_repayment_split_id                     (repayment_split_id)
-#  index_disbursements_on_requested_by_id                        (requested_by_id)
-#  index_disbursements_on_source_event_id                        (source_event_id)
-#  index_disbursements_on_source_event_id_and_created_at_and_id  (source_event_id,created_at,id)
-#  index_disbursements_on_source_ledger_id                       (source_ledger_id)
-#  index_disbursements_on_source_subledger_id                    (source_subledger_id)
-#  index_disbursements_on_source_transaction_category_id         (source_transaction_category_id)
-#  index_disbursements_on_updated_at                             (updated_at)
+#  index_disbursements_on_canceled_by_id                       (canceled_by_id)
+#  index_disbursements_on_destination_ledger_id                (destination_ledger_id)
+#  index_disbursements_on_destination_subledger_id             (destination_subledger_id)
+#  index_disbursements_on_destination_transaction_category_id  (destination_transaction_category_id)
+#  index_disbursements_on_event_id                             (event_id)
+#  index_disbursements_on_fulfilled_by_id                      (fulfilled_by_id)
+#  index_disbursements_on_repayment_split_id                   (repayment_split_id)
+#  index_disbursements_on_requested_by_id                      (requested_by_id)
+#  index_disbursements_on_source_event_id                      (source_event_id)
+#  index_disbursements_on_source_ledger_id                     (source_ledger_id)
+#  index_disbursements_on_source_subledger_id                  (source_subledger_id)
+#  index_disbursements_on_source_transaction_category_id       (source_transaction_category_id)
+#  index_disbursements_on_updated_at                           (updated_at)
 #
 # Foreign Keys
 #
@@ -125,8 +122,8 @@ class Disbursement < ApplicationRecord
         repayment_split&.reject_with!(self, fulfilled_by)
       end
       transitions from: :reviewing, to: :rejected
-      # It had already been approved, so this calls off a transfer that was
-      # going ahead rather than turning it down.
+      # Staff had already approved it, so stopping it now is a cancellation
+      # rather than a rejection.
       transitions from: [:scheduled, :pending], to: :rejected, after: -> { self.canceled_at = Time.current }
     end
 

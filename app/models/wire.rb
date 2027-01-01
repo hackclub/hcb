@@ -17,6 +17,7 @@
 #  approved_at               :datetime
 #  bic_code_bidx             :string           not null
 #  bic_code_ciphertext       :string           not null
+#  canceled_at               :datetime
 #  currency                  :string           default("USD"), not null
 #  memo                      :string           not null
 #  payment_for               :string           not null
@@ -29,6 +30,7 @@
 #  uetr                      :string
 #  created_at                :datetime         not null
 #  updated_at                :datetime         not null
+#  canceled_by_id            :bigint
 #  column_id                 :text
 #  event_id                  :bigint           not null
 #  ledger_id                 :bigint           not null
@@ -37,6 +39,7 @@
 #
 # Indexes
 #
+#  index_wires_on_canceled_by_id        (canceled_by_id)
 #  index_wires_on_column_id             (column_id) UNIQUE
 #  index_wires_on_event_id              (event_id)
 #  index_wires_on_ledger_id             (ledger_id)
@@ -46,6 +49,7 @@
 #
 # Foreign Keys
 #
+#  fk_rails_...  (canceled_by_id => users.id)
 #  fk_rails_...  (event_id => events.id)
 #  fk_rails_...  (ledger_id => ledgers.id)
 #  fk_rails_...  (user_id => users.id)
@@ -95,6 +99,7 @@ class Wire < ApplicationRecord
   belongs_to :ledger
   before_validation :assign_ledger, if: -> { new_record? || will_save_change_to_event_id? }
   belongs_to :user
+  belongs_to :canceled_by, class_name: "User", optional: true
 
   has_one :canonical_pending_transaction
 
@@ -296,8 +301,11 @@ class Wire < ApplicationRecord
     pending?
   end
 
-  def cancel!(_canceled_by = nil)
-    mark_rejected!
+  def cancel!(canceled_by = nil)
+    transaction do
+      mark_rejected!
+      update!(canceled_at: Time.current, canceled_by:)
+    end
   end
 
   def column_wire_details

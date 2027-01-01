@@ -156,6 +156,23 @@ RSpec.describe PaymentsController do
     end
   end
 
+  describe "POST #cancel" do
+    it "records when the payment was canceled" do
+      manager = create(:user)
+      event = create(:event, organizers: [manager])
+      payment = create(:payment, payee: create(:payee, event:))
+      create_session(manager, verified: true)
+
+      freeze_time do
+        post :cancel, params: { id: payment.hashid }
+
+        expect(response).to redirect_to(payment_path(payment))
+        expect(payment.reload).to be_canceled
+        expect(payment.canceled_at).to eq(Time.current)
+      end
+    end
+  end
+
   describe "GET #show" do
     # The payment, its wire and its comment are built once for the group and
     # found again in each example; each example adds its own rejected attempt

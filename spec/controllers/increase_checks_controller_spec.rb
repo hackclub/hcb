@@ -78,6 +78,7 @@ RSpec.describe IncreaseChecksController do
 
       expect(response).to redirect_to(hcb_code_path(check.local_hcb_code))
       expect(check.reload.column_status).to eq("stopped")
+      expect(check).to have_attributes(canceled_at: be_present, canceled_by: user)
     end
 
     it "denies users without transfer permissions" do
