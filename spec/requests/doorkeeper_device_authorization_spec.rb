@@ -26,10 +26,9 @@ RSpec.describe "Doorkeeper device authorization", type: :request do
 
   it "lets other applications ask for their own scopes" do
     application = Doorkeeper::Application.create!(name: "CLI", redirect_uri: "https://example.com/callback", confidential: false, owner: create(:user), scopes: "read")
-    request = Doorkeeper::DeviceAuthorizationGrant::OAuth::DeviceAuthorizationRequest.new(
-      Doorkeeper.config, Doorkeeper::OAuth::Client.new(application), "www.example.com", { scope: "read" }
-    )
 
-    expect(request).to be_valid
+    expect { request_device_code(application, scope: "read") }.to change(Doorkeeper::DeviceAuthorizationGrant::DeviceGrant, :count).by(1)
+    expect(response).to have_http_status(:ok)
+    expect(response.parsed_body).to include("device_code", "user_code")
   end
 end

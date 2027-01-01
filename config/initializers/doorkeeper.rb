@@ -397,7 +397,7 @@ Doorkeeper.configure do
   # Security → Sessions can show where the user was when they approved the app
   # (see AccessGrant#user_session) rather than where the app's servers are.
   after_successful_strategy_response do |request, response|
-    next if response.token.nil?
+    next if response&.token.nil? # a device asking for a code has no token yet
 
     approval = case request
                when Doorkeeper::OAuth::AuthorizationCodeRequest
