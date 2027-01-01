@@ -14,33 +14,20 @@
 <% end %>
 
 <div class="flex flex-col gap-5" data-controller="onboarding-videos" data-onboarding-videos-button-id-value="continue_button">
-  <div class="card flex gap-3 items-start">
-    <div class="flex items-center justify-center rounded-full border border-gray-300 h-8 w-8 shrink-0">
-      1
+  <% [["Introduction", "Ucz-QT2GPOk"], ["Rules & Regulations", "LMh9FCm8iIE"]].each_with_index do |(title, video_id), index| %>
+    <div class="card flex flex-col gap-3">
+      <h2 class="flex items-center gap-3 text-lg m-0">
+        <span class="flex items-center justify-center rounded-full border border-gray-300 h-8 w-8 shrink-0 text-base font-normal">
+          <%= index + 1 %>
+        </span>
+        <%= title %>
+      </h2>
+
+      <div class="aspect-video min-h-0 md:ml-11 [&>iframe]:block [&>iframe]:w-full">
+        <div data-onboarding-videos-target="player" data-video-id="<%= video_id %>"></div>
+      </div>
     </div>
-
-    <div class="flex flex-col flex-grow gap-3">
-      <p class="text-lg mb-0 mt-1">
-        <strong>Introduction</strong>
-      </p>
-
-      <div data-onboarding-videos-target="player" data-video-id="Ucz-QT2GPOk" class="flex-grow aspect-[560/315] min-h-0 max-w-full"></div>
-    </div>
-  </div>
-
-  <div class="card flex gap-3 items-start">
-    <div class="flex items-center justify-center rounded-full border border-gray-300 h-8 w-8 shrink-0">
-      2
-    </div>
-
-    <div class="flex flex-col flex-grow gap-3">
-      <p class="text-lg mb-0 mt-1">
-        <strong>Rules & Regulations</strong>
-      </p>
-
-      <div data-onboarding-videos-target="player" data-video-id="LMh9FCm8iIE" class="flex-grow aspect-[560/315] min-h-0 max-w-full"></div>
-    </div>
-  </div>
+  <% end %>
 </div>
 
 <% content_for :footer do %>

@@ -172,14 +172,16 @@
           <p class="h5 muted mt0 mb1">
             Used for card issuing.
           </p>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <%= date_select_group form, :birthday,
                                   { start_year: Date.today.year,
                                     end_year: Date.today.year - 100,
                                     order: [:month, :day, :year],
                                     prompt: @user.birthday.nil?,
                                     disabled:
-                                  } %>
+                                  },
+                                  { class: "min-w-0 !w-full max-[350px]:first:col-span-2" },
+                                  class: "grid grid-cols-[2fr_1fr_1.4fr] max-[350px]:grid-cols-2 gap-2 w-full max-w-sm" %>
             <% unless @user.birthday.nil? %>
               <% admin_tool("p-1.5") do %>
                 <%= @user.is_teenager? ? "✅ Teenager" : "Not a teenager" %>
