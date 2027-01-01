@@ -15,7 +15,7 @@ RSpec.describe "Deletion request popover", type: :system do
   end
 
   def status_color(container)
-    find("#{container} .admin-status", text: "Under review").evaluate_script("getComputedStyle(this).color")
+    find("#{container} .admin-status", text: "Under review", wait: 10).evaluate_script("getComputedStyle(this).color")
   end
 
   # The popover renders outside `.admin-app`, where the table's styles live.
@@ -29,9 +29,12 @@ RSpec.describe "Deletion request popover", type: :system do
   it "keeps a long email clear of its copy button" do
     click_link "Process"
 
-    row = find("#shared_popover .details__row", text: "Organizer email")
-    email_right = row.find_link(organizer.email).evaluate_script("Math.max(...[...this.getClientRects()].map(rect => rect.right))")
-    copy_left = row.find("[data-controller=clipboard]").evaluate_script("this.getBoundingClientRect().left")
-    expect(email_right).to be < copy_left
+    row = find("#shared_popover .details__row", text: "Organizer email", wait: 10)
+    # Measured in one script, since the popover may still be sliding in
+    gap = row.evaluate_script(<<~JS)
+      this.querySelector("[data-controller=clipboard]").getBoundingClientRect().left -
+        Math.max(...[...this.querySelector("a").getClientRects()].map(rect => rect.right))
+    JS
+    expect(gap).to be_positive
   end
 end
