@@ -271,7 +271,7 @@ RSpec.describe Payroll::InvoicesController do
         get :show, params: { id: invoice.hashid }
 
         expect(response.body).to include("Add a file", 'value="payroll_invoice_page"', receipt_path(receipt, format: :html))
-        expect(response.body).to include("Files added here are shared with #{payee.display_name}")
+        expect(response.body).to include("Files added here are shared with #{ERB::Util.html_escape(payee.display_name)}")
 
         invoice.mark_rejected!(organizer)
         get :show, params: { id: invoice.hashid }
