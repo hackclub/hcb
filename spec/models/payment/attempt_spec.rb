@@ -239,13 +239,31 @@ RSpec.describe Payment::Attempt, type: :model do
         expect(mail).to have_received(:deliver_later)
       end
 
+      it "schedules a reminder for each day in the cadence" do
+        freeze_time do
+          attempt.mark_failed!
+
+          Payment::Attempt::FAILURE_REMINDER_DAYS.each do |days|
+            expect(Payment::FailureReminderJob).to have_been_enqueued.with(attempt).at(days.days.from_now)
+          end
+        end
+      end
+
+      it "tells the payee when the payment will expire" do
+        freeze_time do
+          attempt.mark_failed!
+
+          expect(Payment::AttemptMailer).to have_received(:with).with(attempt:, reason: nil, expires_at: 90.days.from_now)
+        end
+      end
+
       it "accepts an optional reason" do
         expect { attempt.mark_failed!(reason: "Receipt is insufficient for this payment") }.not_to raise_error
       end
 
       it "passes the reason to the failed_payee mailer" do
         attempt.mark_failed!(reason: "Account closed")
-        expect(Payment::AttemptMailer).to have_received(:with).with(attempt:, reason: "Account closed")
+        expect(Payment::AttemptMailer).to have_received(:with).with(hash_including(attempt:, reason: "Account closed"))
       end
 
       it "leaves the payment's state alone when the attempt was already sent" do

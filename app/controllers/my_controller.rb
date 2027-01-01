@@ -204,14 +204,14 @@ class MyController < ApplicationController
     @stats = {
       deposited: all_payments.where(aasm_state: "successful").sum(:amount_cents),
       in_transit: all_payments.where(aasm_state: %w[pending_legal_entity under_review sent]).sum(:amount_cents),
-      canceled: all_payments.where(aasm_state: "rejected").sum(:amount_cents)
+      canceled: all_payments.where(aasm_state: %w[rejected canceled expired]).sum(:amount_cents)
     }
 
     @payments = all_payments.includes(:event, :payee, { payroll_invoice: { receipts: { file_attachment: :blob } } }, attempts: { payout: { ledger_item: { primary_ledger: :event } } }).order(created_at: :desc)
     @payments = @payments.search_purpose_and_event(params[:q]) if params[:q].present?
     @payments = @payments.where(aasm_state: %w[pending_legal_entity under_review sent]) if params[:status] == "in_transit"
     @payments = @payments.where(aasm_state: "successful") if params[:status] == "deposited"
-    @payments = @payments.where(aasm_state: "rejected") if params[:status] == "canceled"
+    @payments = @payments.where(aasm_state: %w[rejected canceled expired]) if params[:status] == "canceled"
     @payments = @payments.page(params[:page] || 1).per(safe_per(10))
 
     @filter_options = [

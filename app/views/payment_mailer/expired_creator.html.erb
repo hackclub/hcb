@@ -1,0 +1,21 @@
+<p>Hello <%= @payment.creator.name %>,</p>
+
+<p>
+  Your <%= link_to "payment of #{@payment.amount.format(with_currency: true)}", payment_url(@payment) %> to
+  <%= @payment.payee.display_name %> for <i>"<%= @payment.purpose %>"</i> has expired because
+  <% if @payment.attempts.first&.failed? %>
+    it failed to send and wasn't retried within <%= Payment::EXPIRATION_PERIOD.in_days.to_i %> days.
+  <% else %>
+    they didn't finish setting up their information within <%= Payment::EXPIRATION_PERIOD.in_days.to_i %> days.
+  <% end %>
+</p>
+
+<p>
+  We've let <%= @payment.payee.display_name %> know. If they still need to be paid, please create a new payment.
+</p>
+
+<p>
+  Sincerely,
+  <br><br>
+  The HCB Team
+</p>

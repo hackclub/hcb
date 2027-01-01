@@ -68,6 +68,47 @@ RSpec.describe PaymentsController do
       expect(response.body).to include(ledger_item_path(ach_transfer.reload.ledger_item))
       expect(response.body).not_to include(hcb_code_path(ach_transfer.local_hcb_code))
     end
+
+    it "counts down to cancellation while waiting on the recipient" do
+      payment = create(:payment, payee: create(:payee, event:), created_at: 80.days.ago)
+
+      get :show, params: { id: payment.to_param }
+
+      expect(response.body).to include("has 10 days left")
+    end
+
+    it "counts down to cancellation from the latest failure" do
+      payment = create(:payment, :sent, payee: create(:payee, event:), created_at: 100.days.ago)
+      create(:payment_attempt, :failed, payment:, created_at: 100.days.ago, failed_at: 60.days.ago)
+
+      get :show, params: { id: payment.to_param }
+
+      expect(response.body).to include("expire in 30 days unless")
+    end
+
+    it "offers a retry for a failed payment, but not once it has expired" do
+      payment = create(:payment, :sent, payee: create(:payee, event:))
+      create(:payment_attempt, :failed, payment:)
+
+      get :show, params: { id: payment.to_param }
+      expect(response.body).to include("Retry payment")
+
+      payment.update_columns(aasm_state: "expired")
+
+      get :show, params: { id: payment.to_param }
+      expect(response.body).to include("Expired")
+      expect(response.body).not_to include("Retry payment")
+    end
+
+    it "shows no countdown while an attempt is in flight" do
+      payment = create(:payment, :sent, payee: create(:payee, event:), created_at: 100.days.ago)
+      create(:payment_attempt, :sent, payment:, created_at: 100.days.ago)
+
+      get :show, params: { id: payment.to_param }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include("will expire in")
+    end
   end
 
   describe "POST #create" do

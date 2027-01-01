@@ -1198,6 +1198,23 @@ RSpec.describe EventsController do
         "payment"         => ["Penny Payment", "penny.payment@example.com"],
       }
     end
+
+    it "counts rejected, canceled, and expired payments as canceled" do
+      user = create(:user)
+      event = create(:event, organizers: [user])
+      payee = create(:payee, event:)
+      [:rejected, :canceled, :expired].each { |state| create(:payment, state, payee:, amount_cents: 10_00, purpose: "Closed: #{state}") }
+      create(:payment, payee:, amount_cents: 50_00, purpose: "An open payment")
+      Flipper.enable(:payments_contractors_refresh_2026_06_26, event)
+      create_session(user, verified: true)
+
+      get :payments, params: { event_id: event.slug, status: "canceled" }
+
+      expect(response).to have_http_status(:ok)
+      expect(Nokogiri::HTML5(response.body).css(".stat__value").map { |stat| stat.text.strip }).to include(money(30_00))
+      expect(response.body).to include("Closed: rejected", "Closed: canceled", "Closed: expired")
+      expect(response.body).not_to include("An open payment")
+    end
   end
 
   describe "#donation_overview" do

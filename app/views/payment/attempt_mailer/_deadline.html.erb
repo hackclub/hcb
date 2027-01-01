@@ -1,0 +1,7 @@
+<%# locals: (expires_at:) %>
+
+<% if expires_at.present? %>
+  <p>
+    If the payment isn't retried before <strong><%= expires_at.strftime("%B %-d, %Y") %></strong>, it will expire.
+  </p>
+<% end %>
