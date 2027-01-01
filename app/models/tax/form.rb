@@ -33,10 +33,10 @@
 #
 # Indexes
 #
-#  index_tax_forms_on_legal_entity_id                  (legal_entity_id)
-#  index_tax_forms_on_tin_hash                         (tin_hash)
-#  index_tax_forms_unique_live_tax1099_tin_hash        (tin_hash) UNIQUE WHERE (((source)::text = 'tax1099'::text) AND ((aasm_state)::text <> 'discarded'::text) AND (deleted_at IS NULL))
-#  index_tax_forms_unique_live_taxbandits_external_id  (external_id) UNIQUE WHERE (((external_service)::text = 'taxbandits'::text) AND ((aasm_state)::text <> 'discarded'::text) AND (deleted_at IS NULL))
+#  index_tax_forms_on_legal_entity_id                        (legal_entity_id)
+#  index_tax_forms_on_tin_hash                               (tin_hash)
+#  index_tax_forms_unique_live_tax1099_tin_hash              (tin_hash) UNIQUE WHERE (((source)::text = 'tax1099'::text) AND ((aasm_state)::text <> 'discarded'::text) AND (deleted_at IS NULL))
+#  index_tax_forms_unique_live_taxbandits_lower_external_id  (lower((external_id)::text)) UNIQUE WHERE (((external_service)::text = 'taxbandits'::text) AND ((aasm_state)::text <> 'discarded'::text) AND (deleted_at IS NULL))
 #
 
 module Tax
@@ -186,26 +186,30 @@ module Tax
       end
     end
 
-    # TaxBandits' SubmissionId format. Only used to recognise a form whose
-    # external_id hasn't been backfilled to its PayeeRef yet.
-    TAXBANDITS_SUBMISSION_ID_FORMAT = /\A\h{8}-\h{4}-\h{4}-\h{4}-\h{12}\z/
-
     # The PayeeRef TaxBandits knows this form's certificate by, which is what
-    # every TaxBandits lookup (and the webhook) keys on. Stored in external_id;
-    # for a form HCB sent, it's the form's public_id (or, for forms sent before
-    # #14242, its legal entity's). nil until the form is linked to a certificate.
+    # every TaxBandits lookup (and the webhook) keys on. Stored in external_id.
+    # New certificates are created under #generate_taxbandits_payee_ref; older ones are
+    # under the form's public_id (or, before #14242, its legal entity's). nil until
+    # the form is linked to a certificate.
     def taxbandits_payee_ref
-      return nil unless sent_with_taxbandits?
+      external_id if sent_with_taxbandits?
+    end
 
-      # TODO: remove once Maintenance::BackfillTaxFormTaxbanditsPayeeRefsTask has
-      # run. Until then, a form HCB sent may still hold its SubmissionId, and HCB
-      # sends certificates under the form's public_id.
-      return public_id if external_id.to_s.match?(TAXBANDITS_SUBMISSION_ID_FORMAT)
+    # The PayeeRef to create this form's certificate under. TaxBandits ignores
+    # case in PayeeRefs, so public_id can't be used: two that differ only by case
+    # would share a certificate. Named after TaxBandits' WhCertificate, its term
+    # for a W-8 or W-9.
+    #
+    # Only for creating a certificate. To look one up, use #taxbandits_payee_ref.
+    def generate_taxbandits_payee_ref
+      raise ArgumentError, "can't create a PayeeRef for an unsaved tax form" if id.nil?
 
-      external_id
+      "whcert_#{id}"
     end
 
     def sync_with_taxbandits
+      return if discarded?
+
       # A manually entered form has no certificate at TaxBandits to sync against.
       return if taxbandits_payee_ref.blank?
 
@@ -283,6 +287,8 @@ module Tax
     # Returns the raw bytes of the completed form PDF.
     # This should only be used in Tax::FormsController#download.
     def pdf_content
+      return nil if discarded?
+
       submission = begin
         remote_taxbandits_submission
       rescue
@@ -357,11 +363,12 @@ module Tax
     end
 
     def send_using_taxbandits!
-      response = TaxbanditsService.create_whcertificate(id: public_id, name: legal_entity.name)
+      payee_ref = generate_taxbandits_payee_ref
+      response = TaxbanditsService.create_whcertificate(id: payee_ref, name: legal_entity.name)
 
-      # The certificate is created under PayeeRef public_id, so that's what
-      # TaxBandits (and its webhooks) will know it by.
-      update!(external_service: :taxbandits, signing_url: response["Url"], external_id: public_id)
+      # TaxBandits (and its webhooks) will know the certificate by the PayeeRef
+      # it was created under.
+      update!(external_service: :taxbandits, signing_url: response["Url"], external_id: payee_ref)
       sync_with_taxbandits
     end
 

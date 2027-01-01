@@ -323,7 +323,7 @@
       transform: scale(1.25);
     }
 
-    header:has(&) h2 {
+    header:has(&) :is(h2, .modal__subtitle) {
       padding-right: 112px;
     }
   }
@@ -335,7 +335,7 @@
   @media screen and (max-width: 32em) {
     transform: translateX(-36px);
 
-    header:has(&) h2 {
+    header:has(&) :is(h2, .modal__subtitle) {
       padding-right: 152px;
     }
   }

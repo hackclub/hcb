@@ -3,7 +3,7 @@
 <%= render "events/nav", selected: :invoices %>
 
 <% if @invoices.total_count > 0 || params[:q].present? || @has_filter || !allowed_to?(:view_get_started_guides?, @event) %>
-  <h1 class="heading gap-2 flex-col sm:flex-row border-0 mb-2">
+  <h1 class="heading gap-2 border-0 mb-2">
     <span class="flex items-center">
       Invoices
       <%= badge_for @invoices.total_count, class: "bg-muted" %>
@@ -80,7 +80,7 @@
       <thead>
         <tr>
           <% @table_columns.each do |column| %>
-            <th>
+            <th class="<%= "hidden sm:table-cell" if column[:key].in?(%w[status created_at]) %>">
               <%= render "events/sort_table_header", sort: column[:key], display: column[:display], right: column[:right], default: column[:default] %>
             </th>
           <% end %>
@@ -90,16 +90,20 @@
       <tbody>
         <% @invoices.each do |i| %>
           <tr class="clickable">
-            <td>
+            <td class="hidden sm:table-cell">
               <span class="ml0 badge bg-<%= i.state %>"><%= i.state_text %></span>
             </td>
-            <td>
+            <td class="hidden sm:table-cell">
               <%= format_date i.created_at %>
             </td>
-            <td class="ph-mask">
-              <%= i.sponsor.name %>
+            <td class="whitespace-normal ph-mask">
+              <div><%= i.sponsor.name %></div>
+              <div class="sm:hidden flex flex-wrap items-center gap-1.5 mt-0.5 text-xs muted">
+                <span class="ml0 badge bg-<%= i.state %>"><%= i.state_text %></span>
+                <%= format_short_date i.created_at %>
+              </div>
             </td>
-            <td style="text-align: right;">
+            <td class="nowrap" style="text-align: right;">
               <%= render_money(i.item_amount) %>
               <%= link_to "", ledger_item_path(i.ledger_item), class: "stretched-link ph-mask", data: ledger_item_popover_data(i.ledger_item, title: "#{i.sponsor.name} invoiced for #{render_money(i.item_amount)}") if allowed_to?(:link_transactions?, @event) %>
             </td>

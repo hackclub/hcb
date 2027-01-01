@@ -52,6 +52,8 @@ class Payee < ApplicationRecord
 
   after_update do
     if legal_entity_id_previously_changed?(from: nil)
+      # Whether a tax form is needed depends on the entity's type, unknown until now.
+      payments.pending_legal_entity.find_each(&:update_requires_tax_form)
       legal_entity.refresh_pending_contractors_payments!
     end
   end
@@ -111,7 +113,8 @@ class Payee < ApplicationRecord
 
     transaction do
       payments.find_each do |payment|
-        payment.update!(payee: existing)
+        payment.payee = existing
+        payment.update_requires_tax_form
         payment.refresh_legal_entity_state!
       end
 

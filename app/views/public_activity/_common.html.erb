@@ -8,7 +8,8 @@
     <div class="flex flex-col" style="transform: translateY(-3px); line-height: 1.6">
       <span class="ph-mask">
         <% unless defined?(hide_owner) && hide_owner %>
-          <% if activity.owner == current_user %>
+          <%# Without the presence check, an ownerless activity reads as "You" to a signed-out viewer (nil == nil). %>
+          <% if activity.owner.present? && activity.owner == current_user %>
             <% if local_assigns[:possessive] %>
               Your
             <% else %>

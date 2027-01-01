@@ -9,17 +9,7 @@ module Api
         expose :website
         expose :category, documentation: {
           values: ["hack_club_hq", "robotics_team", "hackathon", "hack_club", "climate", "nonprofit"]
-        } do |organization|
-          tag_names = organization.event_tags.map(&:name)
-          category = "nonprofit"
-          category = "climate" if tag_names.include?(EventTag::Tags::CLIMATE)
-          category = "hack_club" if tag_names.include?(EventTag::Tags::HACK_CLUB)
-          category = "hackathon" if tag_names.include?(EventTag::Tags::HACKATHON)
-          category = "robotics_team" if tag_names.include?(EventTag::Tags::ROBOTICS_TEAM)
-          category = "hack_club_hq" if organization.plan.is_a?(Event::Plan::HackClubAffiliate)
-
-          category
-        end
+        }
         expose :is_public, as: :transparent, documentation: { type: "boolean" }
         expose :demo_mode, documentation: { type: "boolean" }
         expose :financially_frozen, documentation: { type: "boolean" }

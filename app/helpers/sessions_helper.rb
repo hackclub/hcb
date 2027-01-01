@@ -175,6 +175,9 @@ module SessionsHelper
     current_session&.update(signed_out_at: Time.now, expiration_at: Time.now)
 
     cookies.delete(:session_token)
+    # Intercom's own session lasts a week and also works on the help center, so
+    # leaving it would show this person's support chats to whoever is next.
+    cookies.delete("intercom-session-#{Credentials.fetch(:INTERCOM, :APP_ID)}", domain: :all)
     Current.session = nil
   end
 

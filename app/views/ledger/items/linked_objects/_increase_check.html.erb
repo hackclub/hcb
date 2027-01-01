@@ -138,7 +138,7 @@
       <% end %>
 
       <% if increase_check.column_id.present? %>
-        <% stop_button = button_to "Stop payment", stop_increase_check_path(increase_check), class: "btn bg-error", target: "_blank", data: { turbo_confirm: "This action will stop the check and is irreversible. The recipient may still receive a check in the mail. This check will no longer be valid and can be disposed of safely.", turbo_confirm_danger: true }, disabled: !allowed_to?(:stop?, increase_check) %>
+        <% stop_button = button_to "Stop payment", stop_increase_check_path(increase_check), class: "btn bg-error", target: "_blank", data: { turbo_confirm: "Are you sure you want to stop payment on this check? This can't be undone. The recipient may still receive the check in the mail, but it will no longer be valid and can be disposed of safely.", turbo_confirm_danger: true }, disabled: !allowed_to?(:stop?, increase_check) %>
         <% if allowed_to?(:stop?, increase_check) %>
           <%= stop_button %>
         <% elsif increase_check.can_stop? %>

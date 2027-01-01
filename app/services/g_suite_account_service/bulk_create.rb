@@ -1,22 +1,8 @@
 # frozen_string_literal: true
 
-require "csv"
-
 module GSuiteAccountService
   class BulkCreate
-    class ValidationError < StandardError
-      attr_reader :errors
-
-      def initialize(errors)
-        @errors = errors
-        super("CSV validation failed")
-      end
-
-    end
-
     REQUIRED_HEADERS = %w[first_name last_name address backup_email].freeze
-    MAX_ERRORS_TO_DISPLAY = 10
-    MAX_FILE_SIZE_BYTES = 1.megabyte
     # Google Workspace's limit
     MAX_NAME_LENGTH = 60
 
@@ -29,70 +15,17 @@ module GSuiteAccountService
     end
 
     def run
-      rows, header_mapping = parse_csv
-      to_create, skipped_addresses = validate_rows!(rows, header_mapping)
+      rows = CsvUpload.new(@csv_file, required_headers: REQUIRED_HEADERS).rows
+      to_create, skipped_addresses = validate_rows!(rows)
       enqueue(to_create, skipped_addresses)
-    rescue ValidationError => e
-      failure(e.errors)
-    rescue CSV::MalformedCSVError => e
-      failure(["Invalid CSV format: #{e.message}"])
-    rescue Encoding::UndefinedConversionError, Encoding::InvalidByteSequenceError
-      failure(["Invalid file: please upload a valid UTF-8 encoded CSV file"])
-    rescue ArgumentError => e
-      if e.message.include?("invalid byte sequence")
-        failure(["Invalid file: please upload a valid UTF-8 encoded CSV file"])
-      else
-        raise
-      end
+    rescue CsvUpload::InvalidError => e
+      Result.new(success?: false, queued_count: 0, skipped_addresses: [], errors: e.errors)
     end
 
     private
 
-    def parse_csv
-      validate_file_size!
-
-      content = @csv_file.read.force_encoding("UTF-8")
-      content = content.delete_prefix("\uFEFF")
-
-      table = CSV.parse(content, headers: true)
-
-      if table.headers.empty? || table.headers.all?(&:nil?)
-        raise ValidationError.new(["CSV file is empty or has no headers"])
-      end
-
-      header_mapping = {}
-      table.headers.each do |original|
-        next if original.nil?
-
-        # So that headers like "First Name" or "backup-email" match too
-        normalized = original.to_s.strip.downcase.gsub(/[\s-]+/, "_")
-        header_mapping[normalized] = original
-      end
-
-      rows = table.each.with_index(2).reject { |row, _line_number| row.fields.all?(&:blank?) }
-
-      [rows, header_mapping]
-    end
-
-    def validate_file_size!
-      return unless @csv_file.respond_to?(:size)
-
-      if @csv_file.size > MAX_FILE_SIZE_BYTES
-        raise ValidationError.new(["File is too large. Maximum size is 1 MB."])
-      end
-    end
-
-    def validate_rows!(rows, header_mapping)
+    def validate_rows!(rows)
       errors = []
-
-      missing_headers = REQUIRED_HEADERS - header_mapping.keys
-      if missing_headers.any?
-        raise ValidationError.new(["Missing required headers: #{missing_headers.join(", ")}"])
-      end
-
-      if rows.empty?
-        raise ValidationError.new(["CSV file has no data rows"])
-      end
 
       existing_addresses = @g_suite.accounts.pluck(:address).map(&:downcase).to_set
       existing_aliases = GSuiteAlias.joins(:g_suite_account).where(g_suite_account: { g_suite_id: @g_suite.id }).pluck(:address).map(&:downcase).to_set
@@ -101,7 +34,7 @@ module GSuiteAccountService
       skipped_addresses = []
 
       rows.each do |row, line_number|
-        attrs = extract_attributes(row, header_mapping)
+        attrs = extract_attributes(row)
         address_problem = address_error(attrs, line_number)
         full_address = "#{attrs[:address]}@#{@g_suite.domain}".downcase if address_problem.nil?
 
@@ -133,24 +66,17 @@ module GSuiteAccountService
         errors.unshift("This upload would create #{to_create.size} accounts, but #{@g_suite.domain} only has room for #{[remaining, 0].max} more (quota of #{@g_suite.max_accounts})")
       end
 
-      if errors.any?
-        total_errors = errors.count
-        if total_errors > MAX_ERRORS_TO_DISPLAY
-          errors = errors.first(MAX_ERRORS_TO_DISPLAY)
-          errors << "...and #{total_errors - MAX_ERRORS_TO_DISPLAY} more errors"
-        end
-        raise ValidationError.new(errors)
-      end
+      CsvUpload.validate!(errors)
 
       [to_create, skipped_addresses]
     end
 
-    def extract_attributes(row, header_mapping)
+    def extract_attributes(row)
       {
-        first_name: get_field(row, header_mapping, "first_name")&.strip,
-        last_name: get_field(row, header_mapping, "last_name")&.strip,
-        address: normalize_address(get_field(row, header_mapping, "address")),
-        backup_email: get_field(row, header_mapping, "backup_email")&.strip&.downcase,
+        first_name: row["first_name"],
+        last_name: row["last_name"],
+        address: normalize_address(row["address"]),
+        backup_email: row["backup_email"]&.downcase,
       }
     end
 
@@ -216,23 +142,12 @@ module GSuiteAccountService
       username
     end
 
-    def get_field(row, header_mapping, field_name)
-      original_header = header_mapping[field_name]
-      return nil unless original_header
-
-      row[original_header]
-    end
-
     def enqueue(to_create, skipped_addresses)
       if to_create.any?
         GSuite::BulkCreateAccountsJob.perform_later(g_suite: @g_suite, current_user: @current_user, rows: to_create, skipped_addresses:)
       end
 
       Result.new(success?: true, queued_count: to_create.size, skipped_addresses:, errors: [])
-    end
-
-    def failure(errors)
-      Result.new(success?: false, queued_count: 0, skipped_addresses: [], errors:)
     end
 
   end

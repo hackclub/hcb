@@ -111,6 +111,11 @@ RSpec.describe Payment::Attempt, type: :model do
         attempt.mark_sent!
       end
 
+      it "records that there was no fee" do
+        attempt.mark_sent!
+        expect(attempt.reload.fee_cents).to eq(0)
+      end
+
       it "does not send the fee email when there is no fee" do
         expect(Payment::AttemptMailer).not_to receive(:with)
         attempt.mark_sent!
@@ -134,6 +139,12 @@ RSpec.describe Payment::Attempt, type: :model do
           expect(mail).to have_received(:deliver_later)
         end
 
+        it "records the fee" do
+          allow(Payment::AttemptMailer).to receive(:with).and_return(double(sent_with_fee: double(deliver_later: true)))
+          attempt.mark_sent!
+          expect(attempt.reload.fee_cents).to eq(5_00)
+        end
+
         # The ledger item is only re-mapped after commit, so during mark_sent
         # it still holds the amount quoted when the transfer was created.
         context "when the ledger item still holds an outdated quote" do
@@ -144,7 +155,32 @@ RSpec.describe Payment::Attempt, type: :model do
             mail = double("mail", deliver_later: true)
             expect(Payment::AttemptMailer).to receive(:with).with(attempt:, fee: 5_00).and_return(double(sent_with_fee: mail))
             attempt.mark_sent!
+            expect(attempt.reload.fee_cents).to eq(5_00)
           end
+        end
+      end
+    end
+
+    describe "#calculate_fee_cents" do
+      it "is zero for a payout that never carries a fee" do
+        allow(attempt).to receive(:payout).and_return(AchTransfer.new)
+        expect(attempt.calculate_fee_cents).to eq(0)
+      end
+
+      context "with a Wise transfer" do
+        subject(:attempt) { build(:payment_attempt, :wise) }
+
+        let(:payout) { WiseTransfer.new }
+
+        before { allow(attempt).to receive(:payout).and_return(payout) }
+
+        it "is the difference between what the transfer cost and the payment amount" do
+          payout.usd_amount_cents = attempt.payment.amount_cents + 5_00
+          expect(attempt.calculate_fee_cents).to eq(5_00)
+        end
+
+        it "is nil when the transfer has no USD amount" do
+          expect(attempt.calculate_fee_cents).to be_nil
         end
       end
     end
@@ -205,6 +241,115 @@ RSpec.describe Payment::Attempt, type: :model do
 
       it "accepts an optional reason" do
         expect { attempt.mark_failed!(reason: "Receipt is insufficient for this payment") }.not_to raise_error
+      end
+
+      it "passes the reason to the failed_payee mailer" do
+        attempt.mark_failed!(reason: "Account closed")
+        expect(Payment::AttemptMailer).to have_received(:with).with(attempt:, reason: "Account closed")
+      end
+
+      it "leaves the payment's state alone when the attempt was already sent" do
+        attempt.payment.update_columns(aasm_state: "sent")
+        attempt.mark_failed!
+        expect(attempt.payment.reload).to be_sent
+      end
+
+      context "when the attempt fails before its transfer is created" do
+        let(:attempt) { create(:payment_attempt, aasm_state: "pending") }
+
+        it "leaves the payment pending the legal entity" do
+          expect(attempt.payment).to be_pending_legal_entity
+          attempt.mark_failed!
+          expect(attempt).to be_failed
+          expect(attempt.payment.reload).to be_pending_legal_entity
+        end
+      end
+
+      context "when the attempt fails while under review" do
+        let(:attempt) { create(:payment_attempt, aasm_state: "under_review") }
+
+        before do
+          attempt.payment.update_columns(aasm_state: "under_review")
+          allow(PaymentMailer).to receive(:with).and_return(double.as_null_object)
+        end
+
+        it "moves the payment to sent so it can be retried" do
+          attempt.mark_failed!
+          expect(attempt).to be_failed
+          expect(attempt.payment.reload).to be_sent
+        end
+
+        it "does not send the payment's sent email" do
+          attempt.mark_failed!
+          expect(PaymentMailer).not_to have_received(:with)
+        end
+      end
+    end
+  end
+
+  describe "#payout_sent!" do
+    let(:attempt) { create(:payment_attempt, aasm_state: state) }
+
+    before { allow(Rails.error).to receive(:unexpected) }
+
+    context "when the attempt is under review" do
+      let(:state) { "under_review" }
+
+      it "marks the attempt as sent" do
+        expect(attempt).to receive(:mark_sent!)
+        attempt.payout_sent!
+        expect(Rails.error).not_to have_received(:unexpected)
+      end
+    end
+
+    %w[sent successful].each do |already_sent_state|
+      context "when the attempt is already #{already_sent_state}" do
+        let(:state) { already_sent_state }
+
+        it "does nothing" do
+          attempt.payout_sent!
+          expect(attempt.reload.aasm_state).to eq(already_sent_state)
+          expect(Rails.error).not_to have_received(:unexpected)
+        end
+      end
+    end
+
+    %w[pending failed rejected canceled].each do |diverged_state|
+      context "when the attempt is #{diverged_state}" do
+        let(:state) { diverged_state }
+
+        it "reports the mismatch without changing the attempt" do
+          attempt.payout_sent!
+          expect(attempt.reload.aasm_state).to eq(diverged_state)
+          expect(Rails.error).to have_received(:unexpected).with(/payment attempt #{attempt.id} is #{diverged_state}/)
+        end
+      end
+    end
+
+    describe "#mark_canceled!" do
+      it "cancels a payment's pending Wise transfer" do
+        payment = create(:payment, :under_review, :gbp)
+        transfer = WiseTransfer.create!(
+          event: payment.event,
+          user: payment.creator,
+          amount_cents: payment.amount_cents,
+          currency: "GBP",
+          recipient_country: "GB",
+          recipient_name: "Fiona Hackworth",
+          recipient_email: "fiona@example.com",
+          payment_for: "Event venue",
+          recipient_birthday: "01/15/1990",
+          # Set so the after_create hook doesn't fetch a live exchange rate.
+          quoted_usd_amount_cents: 130_00
+        )
+        attempt = create(:payment_attempt, :wise, :under_review, payment:, payout: transfer)
+
+        payment.mark_canceled!(payment.creator)
+
+        expect(payment.reload).to be_canceled
+        expect(attempt.reload).to be_canceled
+        expect(transfer.reload).to be_rejected
+        expect(transfer.canonical_pending_transaction).to be_declined
       end
     end
   end
@@ -300,6 +445,35 @@ RSpec.describe Payment::Attempt, type: :model do
         expect(hcb_code.ledger_item).to be_present
         expect(hcb_code.ledger_item.receipts.count).to eq(1)
         expect(Receipt.where(receiptable: hcb_code)).to be_empty
+      end
+    end
+
+    context "with a wire under the wire minimum" do
+      let(:payout_method) { create(:legal_entity_payout_method_wire, details: build(:wire_payout_method_details)) }
+
+      before do
+        allow_any_instance_of(Event).to receive(:balance_available_v2_cents).and_return(1_000_000)
+        allow(ColumnService).to receive(:get).and_return({ "country_code" => "GB" })
+      end
+
+      it "creates the wire and charges the small wire fee" do
+        expect(payment.creator).not_to be_admin
+        expect(payment.amount_cents).to be < payment.event.minimum_wire_amount_cents
+
+        attempt = create_attempt.reload
+
+        expect(attempt).to be_under_review
+        expect(attempt.payout).to be_a(Wire)
+        expect(attempt.calculate_fee_cents).to eq(Wire::SMALL_WIRE_FEE_AMOUNT_CENTS)
+      end
+
+      it "has no fee when the organization is exempt from the minimum" do
+        Flipper.enable(:exempt_from_wire_minimum, payment.event)
+
+        attempt = create_attempt.reload
+
+        expect(attempt.payout).to be_a(Wire)
+        expect(attempt.calculate_fee_cents).to eq(0)
       end
     end
 

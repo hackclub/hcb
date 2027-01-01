@@ -12,6 +12,7 @@ RSpec.describe Payroll::InvoicePolicy, type: :policy do
 
   before do
     Flipper.enable(:payments_contractors_refresh_2026_06_26, event)
+    Flipper.enable(:contractors_2026_12_29, event)
     allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL))
   end
 

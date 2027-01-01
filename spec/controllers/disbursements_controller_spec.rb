@@ -598,12 +598,13 @@ RSpec.describe DisbursementsController do
     before { create_session(admin, verified: true) }
 
     it "cancels them all together" do
-      post :cancel, params: { disbursement_id: split.repayments.sole.id }
+      PublicActivity.with_tracking { post(:cancel, params: { disbursement_id: split.repayments.sole.id }) }
 
       expect(response).to redirect_to(hcb_code_path(split.repayments.sole.local_hcb_code))
       expect(flash[:error]).to be_nil
       expect(states).to all(eq("rejected"))
       expect(split.reload).to be_canceled
+      expect(PublicActivity::Activity.where(key: "disbursement.rejected").map(&:owner)).to eq([admin] * 3)
     end
 
     it "explains why it can't be canceled once another has been sent" do

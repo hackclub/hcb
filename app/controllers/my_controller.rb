@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class MyController < ApplicationController
-  skip_verify_authorized only: [:activities, :toggle_admin_activities, :cards, :missing_receipts_list, :missing_receipts_icon, :inbox, :reimbursements, :reimbursements_section, :reimbursements_icon, :tasks, :payroll, :pay, :feed]
+  skip_verify_authorized only: [:activities, :toggle_admin_activities, :cards, :missing_receipts_list, :missing_receipts_icon, :inbox, :reimbursements, :reimbursements_section, :reimbursements_icon, :tasks, :payroll, :pay, :pay_icon, :feed]
   skip_before_action :signed_in_user, only: [:cards, :reimbursements]
   before_action :signed_in_or_unverified_user, only: [:cards, :reimbursements]
   before_action :set_reimbursement_reports, only: [:reimbursements, :reimbursements_section, :reimbursements_icon]
@@ -166,6 +166,12 @@ class MyController < ApplicationController
     render :reimbursements_icon, layout: false
   end
 
+  def pay_icon
+    @failed_payments_count = current_user.payments_received.awaiting_retry.count
+
+    render :pay_icon, layout: false
+  end
+
   def payroll
     @jobs = current_user.jobs
     @payout_method = current_user.default_payout_method&.details
@@ -186,6 +192,14 @@ class MyController < ApplicationController
     @payout_method = @legal_entity.default_payout_method
 
     all_payments = @legal_entity.payments
+
+    @failed_payments_counts = Payment.awaiting_retry
+                                     .joins(:payee)
+                                     .where(payees: { legal_entity_id: @legal_entities.select(:id) })
+                                     .group("payees.legal_entity_id")
+                                     .count
+    @failed_payments_count = @failed_payments_counts.fetch(@legal_entity.id, 0)
+    @other_failed_legal_entities = @legal_entities.where(id: @failed_payments_counts.keys).excluding(@legal_entity).to_a
 
     @stats = {
       deposited: all_payments.where(aasm_state: "successful").sum(:amount_cents),
@@ -276,11 +290,9 @@ class MyController < ApplicationController
     return unless signed_in?
 
     @my_reports = current_user.reimbursement_reports
-    # Managers can't approve their own reports, so those only appear under @my_reports
-    @reports_assigned_to_me = current_user.assigned_reimbursement_reports.submitted.where.not(user: current_user)
-    reviewing_events = Event::ReimbursementReviewer::OptIn.joins(:organizer_position).where(organizer_positions: { user_id: current_user.id }).select(:event_id)
-    @unassigned_reports_to_review = Reimbursement::Report.submitted.where(event_id: reviewing_events, reviewer_id: nil).where.not(user: current_user)
-    @reports_to_review = @reports_assigned_to_me.or(@unassigned_reports_to_review)
+    @reports_assigned_to_me = Reimbursement::Report.assigned_to_review(current_user)
+    @unassigned_reports_to_review = Reimbursement::Report.unassigned_to_review(current_user)
+    @reports_to_review = Reimbursement::Report.to_review(current_user)
   end
 
   def reimbursement_sections

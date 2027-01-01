@@ -22,6 +22,7 @@
         <%= render "admin/review_fact", label: "Payment for", value: wire.payment_for %>
         <% if wire.payment.present? %>
           <%= render "admin/review_fact", label: "Payment", value: render(partial: "admin/payment_link", locals: { payout: wire }) %>
+          <%= render "admin/review_fact", label: "Entity type", value: wire.payment.legal_entity&.entity_type&.humanize || "Unknown" %>
         <% end %>
         <%= render "admin/review_fact", label: "Memo", value: wire.memo %>
         <%= render "admin/review_fact", label: "Requested", value: format_datetime(wire.created_at) %>
@@ -66,7 +67,7 @@
 
         <%= form_with(model: false, local: true, url: send_wire_path(wire), method: :post, class: "flex flex-col gap-3.5 overflow-visible", data: { turbo_frame: "_top" }) do |form| %>
           <label class="checkbox-card">
-            <%= form.check_box :charge_fee %>
+            <%= form.check_box :charge_fee, checked: wire.payment_attempt&.calculate_fee_cents&.positive? %>
             <span>
               <strong>Charge a <%= render_money Wire::SMALL_WIRE_FEE_AMOUNT_CENTS %> transfer fee</strong>
               <span class="block text-sm muted leading-snug">Billed to <%= wire.event.name %>.</span>

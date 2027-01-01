@@ -97,7 +97,11 @@ function layout(data, width) {
   const tallestColumn = Math.max(...Object.values(nodesPerColumn), 1)
   const nodesBottom = Math.max(320, tallestColumn * ROW_HEIGHT) - 8
   const height = nodesBottom + 20
-  const labelMargin = compact ? 80 : width < 720 ? 104 : 128
+  const labelMargin = compact
+    ? Math.min(104, Math.max(88, Math.floor(width * 0.3)))
+    : width < 720
+      ? 104
+      : 128
   // Compact charts label the hub above its bar, as there's no room beside it
   const top = compact ? 44 : 24
 

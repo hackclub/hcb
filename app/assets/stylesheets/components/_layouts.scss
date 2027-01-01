@@ -8,7 +8,7 @@
   }
 
   .sidebar--overlay {
-    @apply fixed top-0 left-0 w-full h-dvh;
+    @apply fixed inset-0;
     background-color: rgba(0, 0, 0, 0.2);
     z-index: 2;
     transition: opacity 0.3s;
@@ -20,29 +20,28 @@
   }
 
   .sidebar {
-    @apply fixed -left-72 w-72 h-dvh flex items-start flex-col
+    @apply fixed inset-y-0 -left-72 w-72 flex items-start flex-col
       overflow-x-visible border border-x-0 border-r border-b-0 border-l-0
-      backdrop-blur-xl z-10 shadow-lg;
+      lg:backdrop-blur-xl z-10 shadow-lg;
 
     transition: left 0.3s;
 
-    background-color: rgba(255, 255, 255, 0.8);
+    background-color: $white;
 
-    @media (max-width: 1024px) {
-      background-color: rgba(255, 255, 255, 0.9) !important;
-      [data-dark='true'] & {
-        background-color: rgba(37, 36, 41, 0.9) !important;
-      }
-    }
     @media (min-width: 1024px) {
       left: 0 !important;
+      background-color: rgba($white, 0.8);
     }
     border-color: rgba(200, 200, 200, 0.3) !important;
     border-top-width: 0px;
 
     [data-dark='true'] & {
       border-color: rgba(200, 200, 200, 0.1) !important;
-      background-color: rgba(37, 36, 41, 0.5);
+      background-color: $darkless;
+
+      @media (min-width: 1024px) {
+        background-color: rgba($darkless, 0.5);
+      }
 
       & hr {
         background: rgba(200, 200, 200, 0.3) !important;
@@ -50,7 +49,7 @@
     }
 
     & .command-bar-trigger {
-      @apply h-10 shadow-none w-100 justify-start px-3 flex items-center cursor-pointer border-none;
+      @apply h-10 rounded-lg shadow-none w-100 justify-start px-3 flex items-center cursor-pointer border-none;
       color: inherit;
       font-size: 15px;
       transition: background 0.2s ease-in-out;
@@ -85,10 +84,14 @@
 
     .sidebar--scroll-container {
       overflow: hidden;
-      @apply flex-1 w-full p-2 px-5;
+      @apply flex-1 w-full p-2 px-5 overscroll-contain;
       overflow-y: auto;
     }
   }
+}
+
+html:has(.sidebar--overlay:not(.overlay--hidden)) {
+  overflow: hidden;
 }
 
 // The admin sidebar wears faint amber hazard stripes along its top that fade
