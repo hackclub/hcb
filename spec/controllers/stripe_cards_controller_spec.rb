@@ -272,6 +272,24 @@ RSpec.describe StripeCardsController do
       expect(card_activity(card)).to have_attributes(key: "stripe_card.cancelled", owner: manager, recipient: cardholder, event_id: event.id)
     end
 
+    it "logs a grant card's cancellation as the grant's" do
+      allow_any_instance_of(CardGrant).to receive(:transfer_money)
+      allow_any_instance_of(CardGrant).to receive(:send_email)
+      allow_any_instance_of(CardGrant).to receive(:zero!)
+      event = create(:event, plan_type: Event::Plan::HackClubAffiliate)
+      manager = create(:user)
+      create(:organizer_position, user: manager, event:, role: :manager)
+      card_grant = create(:card_grant, event:)
+      card_grant.stripe_card.update!(event:)
+      create_session(manager, verified: true)
+      stub_stripe_status("canceled")
+
+      post(:cancel, params: { id: card_grant.stripe_card.id })
+
+      expect(card_grant.reload).to be_canceled
+      expect(PublicActivity::Activity.where(trackable_type: %w[CardGrant StripeCard]).sole).to have_attributes(key: "card_grant.cancelled", trackable: card_grant, owner: manager)
+    end
+
     it "credits the cardholder who unfroze their card" do
       setup_context => { card:, event:, user: cardholder }
       card.update!(stripe_status: "inactive", last_frozen_by: cardholder)

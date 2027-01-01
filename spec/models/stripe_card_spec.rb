@@ -180,7 +180,7 @@ RSpec.describe StripeCard, type: :model do
       expect { stripe_card.cancel!(canceled_by: manager) }.not_to(change { card_activity_count })
     end
 
-    it "doesn't log cancelling a grant's card, since the grant's return already shows in the feed" do
+    it "logs a grant card's cancellation once, as the grant's" do
       allow_any_instance_of(CardGrant).to receive(:transfer_money)
       allow_any_instance_of(CardGrant).to receive(:zero!)
       card_grant = create(:card_grant)
@@ -191,7 +191,9 @@ RSpec.describe StripeCard, type: :model do
       end
 
       expect { card.cancel!(canceled_by: manager) }.not_to(change { card_activity_count })
+
       expect(card_grant.reload).to be_canceled
+      expect(PublicActivity::Activity.where(trackable_type: %w[CardGrant StripeCard]).sole).to have_attributes(key: "card_grant.cancelled", trackable: card_grant, owner: manager)
     end
 
     it "cancels a card's grant as whoever cancelled the card" do
@@ -203,12 +205,27 @@ RSpec.describe StripeCard, type: :model do
         c.stripe_status = "canceled"
         c
       end
-      expect_any_instance_of(CardGrant).to receive(:cancel!).with(manager).and_call_original
+      expect_any_instance_of(CardGrant).to receive(:cancel!).with(manager, log_activity: true).and_call_original
 
       card.cancel!(canceled_by: manager)
     end
 
-    it "doesn't log the card's cancellation when its grant is cancelled" do
+    it "logs no cancellation when cancelling the card's grant fails" do
+      allow_any_instance_of(CardGrant).to receive(:transfer_money)
+      card_grant = create(:card_grant)
+      card = card_grant.stripe_card
+      allow_any_instance_of(StripeCard).to receive(:sync_from_stripe!) do |c|
+        c.stripe_status = "canceled"
+        c
+      end
+      allow_any_instance_of(CardGrant).to receive(:cancel!).and_raise(ArgumentError)
+
+      expect {
+        expect { card.cancel!(canceled_by: manager) }.to raise_error(ArgumentError)
+      }.not_to(change { card_activity_count })
+    end
+
+    it "doesn't log a card cancellation when its grant is cancelled" do
       allow_any_instance_of(CardGrant).to receive(:transfer_money)
       allow_any_instance_of(CardGrant).to receive(:zero!)
       card_grant = create(:card_grant)
@@ -217,8 +234,10 @@ RSpec.describe StripeCard, type: :model do
         c
       end
 
-      expect { card_grant.cancel!(manager) }.not_to(change { PublicActivity::Activity.where(key: "stripe_card.cancelled").count })
+      expect { card_grant.cancel!(manager) }.not_to(change { card_activity_count })
+
       expect(card_grant.stripe_card.reload).to be_canceled
+      expect(PublicActivity::Activity.where(trackable_type: %w[CardGrant StripeCard]).sole).to have_attributes(key: "card_grant.cancelled", owner: manager)
     end
 
     it "doesn't log changes synced from Stripe, even when they cancel the card" do

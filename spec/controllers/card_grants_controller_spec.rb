@@ -775,6 +775,53 @@ RSpec.describe CardGrantsController do
     end
   end
 
+  describe "grant activities" do
+    around do |example|
+      PublicActivity.with_tracking { example.run }
+    end
+
+    before do
+      allow(StripeService::Issuing::Card).to receive(:update)
+      allow_any_instance_of(CardGrant).to receive(:transfer_money)
+      allow_any_instance_of(CardGrant).to receive(:send_email)
+      allow_any_instance_of(CardGrant).to receive(:zero!)
+      allow_any_instance_of(StripeCard).to receive(:sync_from_stripe!) do |card|
+        card.stripe_status = "canceled"
+        card
+      end
+    end
+
+    def grant_and_card_activities
+      PublicActivity::Activity.where(trackable_type: %w[CardGrant StripeCard])
+    end
+
+    it "logs one cancellation, credited to the manager who cancelled the grant" do
+      event = create(:event, plan_type: Event::Plan::HackClubAffiliate)
+      manager = create(:user)
+      create(:organizer_position, user: manager, event:, role: :manager)
+      card_grant = create(:card_grant, event:)
+      create_session(manager, verified: true)
+
+      post(:cancel, params: { event_id: event.friendly_id, id: card_grant.hashid })
+
+      expect(card_grant.reload).to be_canceled
+      expect(grant_and_card_activities.sole).to have_attributes(key: "card_grant.cancelled", trackable: card_grant, owner: manager, recipient: card_grant.user)
+    end
+
+    it "credits a conversion to the grantee who converted it, not HCB" do
+      event = create(:event, plan_type: Event::Plan::HackClubAffiliate)
+      create(:card_grant_setting, event:)
+      card_grant = create(:card_grant, event:)
+      allow_any_instance_of(CardGrant).to receive(:balance).and_return(Money.new(1_000))
+      create_session(card_grant.user, verified: true)
+
+      post(:convert_to_reimbursement_report, params: { event_id: event.friendly_id, id: card_grant.hashid })
+
+      expect(card_grant.reload).to be_converted_to_reimbursement_report
+      expect(grant_and_card_activities.sole).to have_attributes(key: "card_grant.converted_to_reimbursement", owner: card_grant.user)
+    end
+  end
+
   describe "topup" do
     it "tops up a card grant" do
       user = create(:user)

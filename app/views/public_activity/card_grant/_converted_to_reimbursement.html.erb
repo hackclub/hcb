@@ -1,0 +1,11 @@
+<%# locals: (activity:, p:, current_user: nil, **) %>
+
+<% current_user ||= p[:current_user] %>
+
+<% if activity.trackable.present? %>
+  <% by_hcb = activity.owner_id == User::SYSTEM_USER_ID %>
+  <% url = card_grant_path(activity.trackable) if allowed_to?(:show?, activity.trackable) %>
+  <%= render layout: "/public_activity/common", locals: { activity:, current_user:, hide_owner: by_hcb, url: } do %>
+    <%= "HCB" if by_hcb %> converted <%= render "public_activity/card_grant/card_grant", activity: %> into a reimbursement report
+  <% end %>
+<% end %>

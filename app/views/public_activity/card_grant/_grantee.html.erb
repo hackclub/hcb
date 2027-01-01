@@ -1,0 +1,3 @@
+<%# locals: (card_grant:) %>
+<%# Grants can be sent to an email alone, so the email is shown only to those allowed to see it. %>
+<span class="muted ph-no-capture"><%= card_grant.user&.name || (allowed_to?(:view_email?, card_grant) ? card_grant.email : "its recipient") %></span>
