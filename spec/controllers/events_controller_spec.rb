@@ -485,6 +485,51 @@ RSpec.describe EventsController do
     end
   end
 
+  describe "#statement_of_activity" do
+    render_views
+
+    let(:admin) { create(:user, :make_admin) }
+    let(:event) { create(:event) }
+
+    before { create_session(admin, verified: true) }
+
+    it "summarizes categories and loads their transactions on demand" do
+      rent = create(:canonical_transaction, memo: "JANUARY RENT", amount_cents: -1_234, category_slug: "rent")
+      create(:canonical_event_mapping, event:, canonical_transaction: rent)
+      unknown = create(:canonical_transaction, memo: "MYSTERY CHARGE")
+      create(:canonical_event_mapping, event:, canonical_transaction: unknown)
+
+      get :statement_of_activity, params: { event_id: event.slug, start: "1970-01-01" }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Rent", "-$12.34", "Uncategorized")
+      expect(response.body).not_to include("JANUARY RENT", "MYSTERY CHARGE")
+      frames = Nokogiri::HTML(response.body).css("turbo-frame[loading=lazy]").map { |frame| frame["id"] }
+      expect(frames).to include("statement_of_activity_rent", "statement_of_activity_uncategorized")
+
+      get :statement_of_activity, params: { event_id: event.slug, start: "1970-01-01", category: "rent" }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("JANUARY RENT")
+      expect(response.body).not_to include("MYSTERY CHARGE")
+
+      get :statement_of_activity, params: { event_id: event.slug, start: "1970-01-01", category: "uncategorized" }
+
+      expect(response.body).to include("MYSTERY CHARGE")
+      expect(response.body).not_to include("JANUARY RENT")
+    end
+
+    it "exports every transaction to XLSX" do
+      rent = create(:canonical_transaction, memo: "JANUARY RENT", category_slug: "rent")
+      create(:canonical_event_mapping, event:, canonical_transaction: rent)
+
+      get :statement_of_activity, params: { event_id: event.slug, start: "1970-01-01" }, format: :xlsx
+
+      expect(response).to have_http_status(:ok)
+      expect(response.media_type).to eq("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    end
+  end
+
   describe "#transactions" do
     let_it_be(:admin) { create(:user, :make_admin) }
     let_it_be(:event) { create(:event) }

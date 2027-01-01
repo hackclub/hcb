@@ -95,6 +95,28 @@ RSpec.describe Admin::EventGroupsController, type: :controller do
     expect_one_page_heading("Statement of activity")
   end
 
+  it "loads a category's transactions in a frame, not with the statement" do
+    group = Event::Group.create!(name: "Scrapyard", user: admin)
+    event = create(:event)
+    group.memberships.create!(event:)
+    rent = create(:canonical_transaction, memo: "JANUARY RENT", category_slug: "rent")
+    create(:canonical_event_mapping, event:, canonical_transaction: rent)
+
+    get :statement_of_activity, params: { id: group.id, start: "1970-01-01" }
+
+    frame = page.at_css("turbo-frame#statement_of_activity_rent")
+    expect(frame["loading"]).to eq("lazy")
+    expect(frame["src"]).to eq(statement_of_activity_admin_event_group_path(group, category: "rent", start: "1970-01-01"))
+    expect(response.body).not_to include("JANUARY RENT")
+
+    get :statement_of_activity, params: { id: group.id, start: "1970-01-01", category: "rent" }
+
+    expect(response).to have_http_status(:ok)
+    expect(page.at_css("turbo-frame#statement_of_activity_rent")).to be_present
+    expect(page.at_css("#main")).to be_nil
+    expect(response.body).to include("JANUARY RENT", event.name)
+  end
+
   it "picks the statement's dates with one date range picker" do
     group = Event::Group.create!(name: "Scrapyard", user: admin)
     get :statement_of_activity, params: { id: group.id, start: "2026-01-01", end: "2026-03-31" }

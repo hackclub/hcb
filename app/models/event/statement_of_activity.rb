@@ -6,6 +6,20 @@ class Event
 
     StatementCategory = Data.define(:slug, :label)
 
+    # The few columns of a transaction the totals need. A big statement has
+    # hundreds of thousands of transactions, far too many to load as records.
+    Row = Struct.new(:id, :amount_cents, :hcb_code, :category_slug)
+
+    # One line of the statement. `category` is a TransactionCategory, a
+    # StatementCategory, or nil for uncategorized transactions.
+    CategorySummary = Data.define(:category, :total_cents, :transaction_count) do
+      def slug = category&.slug
+      def label = category&.label || "Uncategorized"
+    end
+
+    UNCATEGORIZED_PARAM = "uncategorized"
+    TRANSACTIONS_PER_PAGE = 100
+
     INTRA_ORG_TRANSFER = StatementCategory.new("intra-organization-transfer", "Intra-organization transfers")
     INTER_ORG_TRANSFER = StatementCategory.new("inter-organization-transfer", "Inter-organization transfers")
 
@@ -59,42 +73,57 @@ class Event
       end
     end
 
-    memo_wise def transactions_by_category
-      grouped_transactions.sort_by do |category, _transactions|
-        next Float::INFINITY if category.nil? # Put the "Uncategorized" category at the end
+    # The statement's lines, smallest total first (so the biggest expenses lead)
+    # and uncategorized transactions last.
+    memo_wise def categories
+      virtual_categories = [INTRA_ORG_TRANSFER, INTER_ORG_TRANSFER].index_by(&:slug)
+      stored_categories = TransactionCategory.where(slug: grouped_rows.keys.compact - virtual_categories.keys).index_by(&:slug)
 
-        category_totals[category.slug]
-      end.to_h
+      grouped_rows.map do |slug, rows|
+        CategorySummary.new(
+          category: virtual_categories[slug] || stored_categories[slug],
+          total_cents: rows.sum(&:amount_cents),
+          transaction_count: rows.size
+        )
+      end.sort_by { |summary| summary.category.nil? ? Float::INFINITY : summary.total_cents }
+    end
+
+    # Every transaction of the statement as a record. This is slow for a big
+    # statement: prefer #categories and #transactions_page.
+    memo_wise def transactions_by_category
+      categories.to_h do |summary|
+        ids = grouped_rows.fetch(summary.slug).map(&:id)
+        records = detailed_transactions(ids).includes(:category).index_by(&:id)
+        [summary.category, records.values_at(*ids)]
+      end
+    end
+
+    # One page of a category's transactions, newest first. `category_param` is
+    # the category's slug, or UNCATEGORIZED_PARAM.
+    def transactions_page(category_param, page: nil)
+      slug = category_param == UNCATEGORIZED_PARAM ? nil : category_param
+      ids = Kaminari.paginate_array(grouped_rows.fetch(slug, []).map(&:id)).page(page).per(TRANSACTIONS_PER_PAGE)
+      records = detailed_transactions(ids.to_a).index_by(&:id)
+
+      Kaminari.paginate_array(records.values_at(*ids), total_count: ids.total_count).page(ids.current_page).per(TRANSACTIONS_PER_PAGE)
     end
 
     memo_wise def category_totals
-      totals = transactions.includes(:category).group("category.slug").sum(:amount_cents)
-
-      # Ideally, we'd use the preprocessed transactions categories provided by `grouped_transactions`. However, in this case, it's more efficient to use the raw `transactions` so that we can compute the majority of these category totals in SQL. Then, we use `grouped_transactions` to correct/replace the category totals for Internal Transfers (which get split into Intra/Inter org transfers) and for payments between organizations in the statement (which move to Intra org transfers)
-      intra_payments = grouped_transactions.fetch(INTRA_ORG_TRANSFER, []).reject { |t| t.category.slug == INTERNAL_TRANSFER_SLUG }
-      return totals unless totals.key?(INTERNAL_TRANSFER_SLUG) || intra_payments.any?
-
-      intra_payments.each { |t| totals[t.category.slug] -= t.amount_cents }
-      virtual_totals = grouped_transactions
-                       .slice(INTRA_ORG_TRANSFER, INTER_ORG_TRANSFER)
-                       .transform_keys(&:slug)
-                       .transform_values { |txns| txns.sum(&:amount_cents) }
-
-      totals.except(INTERNAL_TRANSFER_SLUG).merge(virtual_totals)
+      categories.to_h { |summary| [summary.slug, summary.total_cents] }
     end
 
     memo_wise def net_asset_change
-      transactions.sum(:amount_cents)
+      rows.sum(&:amount_cents)
     end
 
     # Repayments pay an expense back, so they lower expenses rather than count
     # as revenue.
     memo_wise def total_revenue
-      transactions.where("amount_cents > 0").sum(:amount_cents) - repayments_received - intra_org_transfer_amounts.select(&:positive?).sum
+      rows.sum { |row| [row.amount_cents, 0].max } - repayments_received - intra_org_transfer_amounts.select(&:positive?).sum
     end
 
     memo_wise def total_expense
-      transactions.where("amount_cents < 0").sum(:amount_cents) + repayments_received - intra_org_transfer_amounts.select(&:negative?).sum
+      rows.sum { |row| [row.amount_cents, 0].min } + repayments_received - intra_org_transfer_amounts.select(&:negative?).sum
     end
 
     memo_wise def repayments_received
@@ -161,22 +190,26 @@ class Event
         write_row.call("Transaction Memo", "Amount", "URL", format: bold)
       end
 
-      transactions_by_category.to_a.each do |category, transactions|
-        category_name = category&.label || "Uncategorized"
-        category_total = category_totals[category&.slug] / 100.0
+      # Read only the columns the sheet shows, rather than a record per transaction.
+      details = transactions
+                .left_joins(:local_hcb_code)
+                .pluck("canonical_transactions.id", "canonical_transactions.memo", "hcb_codes.id", "canonical_event_mapping.event_id")
+                .to_h { |id, *rest| [id, rest] }
+      event_names = events.to_h { |event| [event.id, event.name] }
 
-        transactions.each do |transaction|
-          memo = transaction.memo
-          amount_cents = transaction.amount_cents / 100.0
-          url = Rails.application.routes.url_helpers.hcb_code_url(transaction.local_hcb_code)
+      categories.each do |summary|
+        grouped_rows.fetch(summary.slug).each do |row|
+          memo, hcb_code_id, event_id = details.fetch(row.id)
+          amount = row.amount_cents / 100.0
+          url = hcb_code_id && Rails.application.routes.url_helpers.hcb_code_url(HcbCode.encode_id(hcb_code_id))
           if @event_group.present?
-            write_row.call(memo, amount_cents, transaction.event.name, url:, level: 1)
+            write_row.call(memo, amount, event_names[event_id], url:, level: 1)
           else
-            write_row.call(memo, amount_cents, url:, level: 1)
+            write_row.call(memo, amount, url:, level: 1)
           end
         end
 
-        write_row.call(category_name, category_total, format: bold)
+        write_row.call(summary.label, summary.total_cents / 100.0, format: bold)
       end
 
       workbook.close
@@ -203,35 +236,43 @@ class Event
     # Money moved between two included organizations is neither raised nor spent by the group.
     # Only transfers with both legs in range are left out, so raised + spent still equals net.
     def intra_org_transfer_amounts
-      grouped_transactions.fetch(INTRA_ORG_TRANSFER, [])
-                          .group_by { |transaction| transaction.hcb_code.to_s[DISBURSEMENT_HCB_CODE_REGEX, 1] }
-                          .values
-                          .select { |legs| legs.sum(&:amount_cents).zero? }
-                          .flatten
-                          .map(&:amount_cents)
+      grouped_rows.fetch(INTRA_ORG_TRANSFER.slug, [])
+                  .group_by { |row| row.hcb_code.to_s[DISBURSEMENT_HCB_CODE_REGEX, 1] }
+                  .values
+                  .select { |legs| legs.sum(&:amount_cents).zero? }
+                  .flatten
+                  .map(&:amount_cents)
     end
 
-    memo_wise def grouped_transactions
-      transactions.includes(:category, :local_hcb_code, :event).group_by do |transaction|
-        reporting_category_for(transaction)
-      end
+    # Every transaction in the statement, newest first.
+    memo_wise def rows
+      transactions
+        .left_joins(:category)
+        .order("canonical_transactions.date DESC, canonical_transactions.id DESC")
+        .pluck("canonical_transactions.id", "canonical_transactions.amount_cents", "canonical_transactions.hcb_code", "transaction_categories.slug")
+        .map { |values| Row.new(*values) }
     end
 
-    def reporting_category_for(transaction)
-      category = transaction.category
-      disbursement_id = transaction.hcb_code.to_s[DISBURSEMENT_HCB_CODE_REGEX, 1]&.to_i
-      return category unless category && disbursement_id
+    # Rows by the slug of the category they're reported under (nil when uncategorized).
+    memo_wise def grouped_rows
+      rows.group_by { |row| reporting_category_slug_for(row) }
+    end
+
+    def reporting_category_slug_for(row)
+      slug = row.category_slug
+      disbursement_id = row.hcb_code.to_s[DISBURSEMENT_HCB_CODE_REGEX, 1]&.to_i
+      return slug unless slug && disbursement_id
 
       disbursement = intra_organization_disbursements[disbursement_id]
-      if category.slug == INTERNAL_TRANSFER_SLUG
-        disbursement ? INTRA_ORG_TRANSFER : INTER_ORG_TRANSFER
+      if slug == INTERNAL_TRANSFER_SLUG
+        disbursement ? INTRA_ORG_TRANSFER.slug : INTER_ORG_TRANSFER.slug
       # A payment between two organizations in the statement is neither's
       # revenue or expense. A repayment isn't in
       # intra_organization_disbursements, so it keeps its category.
       elsif disbursement&.transfer_type_payment?
-        INTRA_ORG_TRANSFER
+        INTRA_ORG_TRANSFER.slug
       else
-        category
+        slug
       end
     end
 
@@ -262,8 +303,11 @@ class Event
         .joins(:canonical_event_mapping)
         .where(canonical_event_mapping: { event_id: events.map(&:id), subledger_id: nil })
         .where("date between ? AND ?", start_date, end_date)
-        .includes(:local_hcb_code)
         .strict_loading
+    end
+
+    def detailed_transactions(ids)
+      CanonicalTransaction.where(id: ids).includes(:local_hcb_code, :event).strict_loading
     end
 
   end

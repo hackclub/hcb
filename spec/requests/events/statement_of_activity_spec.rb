@@ -45,6 +45,21 @@ RSpec.describe "Event statement of activity", type: :request do
     expect(shown_range).to start_with("From January 1, 2020 to June 15, 2026")
   end
 
+  it "loads a category's transactions for the range shown" do
+    rent = create(:canonical_transaction, memo: "OLD RENT", date: Date.new(2021, 5, 1), category_slug: "rent")
+    create(:canonical_event_mapping, event:, canonical_transaction: rent)
+
+    travel_to Date.new(2026, 6, 15) do
+      get event_statement_of_activity_path(event, all_time: 1)
+      frame = Nokogiri::HTML(response.body).at_css("turbo-frame#statement_of_activity_rent")
+      expect(frame["src"]).to eq(event_statement_of_activity_path(event, category: "rent", start: "2020-01-01"))
+
+      get frame["src"]
+    end
+
+    expect(response.body).to include("OLD RENT")
+  end
+
   it "honors an explicit range" do
     get event_statement_of_activity_path(event, start: "2021-03-01", end: "2021-04-30")
 
