@@ -180,11 +180,13 @@ class Login < ApplicationRecord
     user.webauthn_credentials.find_by(id: user_verified_credential_id)
   end
 
-  # Using a key alongside a different method shows that the person it verifies
-  # is the account's owner, so from the next login it can be enough by itself.
+  # Using a key alongside an emailed code shows that the person it verifies is
+  # the account's owner, so from the next login it can be enough by itself. Only
+  # the emailed code counts: it's the one method a signed-in session can't set
+  # up for itself (changing the email takes the old inbox).
   # Recorded even if the user hasn't turned that on, so it works once they do.
   def trust_user_verified_credential
-    return unless authenticated_with_webauthn && methods_used_count >= 2
+    return unless authenticated_with_webauthn && authenticated_with_email
 
     credential = user_verified_credential
     return if credential.nil? || credential.trusted_as_both_factors?

@@ -164,7 +164,7 @@ RSpec.describe ProcessLoginService do
         expect(key.reload).not_to be_trusted_as_both_factors
       end
 
-      it "trusts a key once it's used before another factor" do
+      it "trusts a key once it's used before an emailed code" do
         key = add_key
         login = use_key(create(:login, user:), user_verified: true)
         login.update!(authenticated_with_email: true)
@@ -174,13 +174,25 @@ RSpec.describe ProcessLoginService do
         expect(use_key(create(:login, user:), user_verified: true)).to be_complete
       end
 
-      it "trusts a key once it's used after another factor" do
+      it "trusts a key once it's used after an emailed code" do
         key = add_key
         login = create(:login, user:)
         login.update!(authenticated_with_email: true)
 
         expect(use_key(login, user_verified: true)).to be_complete
         expect(key.reload).to be_trusted_as_both_factors
+      end
+
+      # Anyone signed in can set these up, so they don't show the key is the owner's
+      %i[sms totp backup_code].each do |method|
+        it "doesn't trust a key used with #{method} instead of an emailed code" do
+          key = add_key
+          login = use_key(create(:login, user:), user_verified: true)
+          login.update!("authenticated_with_#{method}": true)
+
+          expect(login.reload).to be_complete
+          expect(key.reload).not_to be_trusted_as_both_factors
+        end
       end
 
       it "completes the login when a trusted key follows another factor" do
