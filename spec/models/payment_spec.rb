@@ -48,6 +48,14 @@ RSpec.describe Payment, type: :model do
         payment.mark_sent!
         expect(mail).to have_received(:deliver_later)
       end
+
+      it "skips the sent mailer when notify is false" do
+        mail = double("mail", deliver_later: true)
+        allow(PaymentMailer).to receive_message_chain(:with, :sent).and_return(mail)
+        payment.mark_sent!(notify: false)
+        expect(payment).to be_sent
+        expect(mail).not_to have_received(:deliver_later)
+      end
     end
 
     describe "#mark_rejected!" do
@@ -160,6 +168,54 @@ RSpec.describe Payment, type: :model do
         payment.save!
 
         expect(payment.attempts).to be_empty
+      end
+    end
+  end
+
+  describe "initial email" do
+    before { allow(PaymentMailer).to receive(:with).and_call_original }
+
+    let(:legal_entity) { create(:legal_entity, :person) }
+
+    context "when the payment doesn't require a tax form" do
+      it "asks a recipient without a legal entity to choose one" do
+        payee = create(:payee, legal_entity: nil)
+
+        expect { create(:payment, payee:, classification: :goods) }
+          .to have_enqueued_mail(PaymentMailer, :missing_legal_entity).once
+          .and(have_enqueued_mail(PaymentMailer).once)
+      end
+
+      it "asks a recipient without a tax form for a payout method" do
+        payee = create(:payee, legal_entity:)
+
+        expect { create(:payment, payee:, classification: :goods) }
+          .to have_enqueued_mail(PaymentMailer, :missing_payout_method).once
+          .and(have_enqueued_mail(PaymentMailer).once)
+      end
+
+      it "doesn't ask a banned recipient for anything" do
+        legal_entity.update!(banned_reason: "confirmed fraud")
+        payee = create(:payee, legal_entity:)
+
+        expect { create(:payment, payee:, classification: :goods) }
+          .not_to have_enqueued_mail(PaymentMailer)
+      end
+    end
+
+    context "when the payment requires a tax form" do
+      it "asks a recipient without a legal entity for tax information" do
+        payee = create(:payee, legal_entity: nil)
+
+        expect { create(:payment, payee:, classification: :general_services) }
+          .to have_enqueued_mail(PaymentMailer, :missing_tax_information).once
+      end
+
+      it "asks a recipient without a tax form for tax information" do
+        payee = create(:payee, legal_entity:)
+
+        expect { create(:payment, payee:, classification: :general_services) }
+          .to have_enqueued_mail(PaymentMailer, :missing_tax_information).once
       end
     end
   end
@@ -403,6 +459,102 @@ RSpec.describe Payment, type: :model do
 
       it "raises ArgumentError" do
         expect { payment.retry! }.to raise_error(ArgumentError, /default payout method is missing/)
+      end
+    end
+  end
+
+  describe "#latest_payout" do
+    it "returns the newest attempt's payout after a failed transfer is retried" do
+      payment.save!
+      failed_payout, retried_payout = create_list(:ach_transfer, 2, event: create(:event, :with_positive_balance))
+      create(:payment_attempt, :ach, :failed, payment:, payout: failed_payout, created_at: 2.days.ago)
+      create(:payment_attempt, :ach, :under_review, payment:, payout: retried_payout, created_at: 1.day.ago)
+
+      expect(payment.reload.latest_payout).to eq(retried_payout)
+    end
+  end
+
+  describe ".awaiting_retry" do
+    def payment_in(state)
+      create(:payment, aasm_state: state)
+    end
+
+    def attempt_for(payment, state, created_at:)
+      create(:payment_attempt, payment:, aasm_state: state, created_at:)
+    end
+
+    it "includes sent payments whose latest attempt failed" do
+      payment = payment_in("sent")
+      attempt_for(payment, "failed", created_at: 1.hour.ago)
+
+      expect(Payment.awaiting_retry).to contain_exactly(payment)
+    end
+
+    it "includes payments pending on the legal entity whose latest attempt failed" do
+      payment = payment_in("pending_legal_entity")
+      attempt_for(payment, "failed", created_at: 1.hour.ago)
+
+      expect(Payment.awaiting_retry).to contain_exactly(payment)
+    end
+
+    it "excludes payments that have been reattempted since the failure" do
+      payment = payment_in("sent")
+      attempt_for(payment, "failed", created_at: 2.hours.ago)
+      attempt_for(payment, "sent", created_at: 1.hour.ago)
+
+      expect(Payment.awaiting_retry).to be_empty
+    end
+
+    it "includes payments whose latest attempt failed after an earlier failure" do
+      payment = payment_in("sent")
+      attempt_for(payment, "failed", created_at: 2.hours.ago)
+      attempt_for(payment, "failed", created_at: 1.hour.ago)
+
+      expect(Payment.awaiting_retry).to contain_exactly(payment)
+    end
+
+    it "treats the last attempt created as the latest when timestamps are identical" do
+      created_at = 1.hour.ago
+
+      failed_last = payment_in("sent")
+      attempt_for(failed_last, "rejected", created_at:)
+      attempt_for(failed_last, "failed", created_at:)
+
+      failed_first = payment_in("sent")
+      attempt_for(failed_first, "failed", created_at:)
+      attempt_for(failed_first, "sent", created_at:)
+
+      expect(Payment.awaiting_retry).to contain_exactly(failed_last)
+    end
+
+    it "excludes payments whose latest attempt was rejected" do
+      payment = payment_in("pending_legal_entity")
+      attempt_for(payment, "failed", created_at: 2.hours.ago)
+      attempt_for(payment, "rejected", created_at: 1.hour.ago)
+
+      expect(Payment.awaiting_retry).to be_empty
+    end
+
+    it "ignores soft-deleted attempts" do
+      payment = payment_in("sent")
+      attempt_for(payment, "failed", created_at: 2.hours.ago)
+      attempt_for(payment, "sent", created_at: 1.hour.ago).destroy
+
+      expect(Payment.awaiting_retry).to contain_exactly(payment)
+    end
+
+    it "excludes payments without any attempts" do
+      payment_in("pending_legal_entity")
+
+      expect(Payment.awaiting_retry).to be_empty
+    end
+
+    %w[under_review successful rejected canceled].each do |state|
+      it "excludes #{state} payments even when their latest attempt failed" do
+        payment = payment_in(state)
+        attempt_for(payment, "failed", created_at: 1.hour.ago)
+
+        expect(Payment.awaiting_retry).to be_empty
       end
     end
   end

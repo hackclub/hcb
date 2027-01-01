@@ -173,6 +173,56 @@ RSpec.describe Payee, type: :model do
       end
     end
 
+    context "when the legal entity is a corporation" do
+      let_it_be(:corporation) { create(:legal_entity, entity_type: :corporation) }
+
+      it "stops requiring a tax form for pending payments that don't need one from a corporation" do
+        services = create(:payment, payee:, classification: :general_services)
+        legal = create(:payment, payee:, classification: :attorney_or_medical_services)
+        expect(services.requires_tax_form).to be true
+
+        payee.assign_legal_entity!(corporation)
+
+        expect(services.reload.requires_tax_form).to be false
+        expect(legal.reload.requires_tax_form).to be true
+        expect(corporation.pending_payable_requirements(requires_tax_form: services.requires_tax_form)).to be_empty
+      end
+
+      it "recalculates when the legal entity is set without assign_legal_entity!" do
+        payment = create(:payment, payee:, classification: :general_services)
+
+        payee.update!(legal_entity: corporation)
+
+        expect(payment.reload.requires_tax_form).to be false
+      end
+
+      it "recalculates payments moved to an existing payee" do
+        existing = create(:payee, event:, legal_entity: corporation, email: payee.email)
+        payment = create(:payment, payee:, classification: :general_services)
+
+        expect(payee.assign_legal_entity!(corporation)).to eq(existing)
+
+        expect(payment.reload.payee).to eq(existing)
+        expect(payment.requires_tax_form).to be false
+      end
+
+      it "sends the payment right away if the corporation has a payout method" do
+        allow_any_instance_of(Payment::Attempt).to receive(:create_transfer!)
+        create(:legal_entity_payout_method, legal_entity: corporation, default: true)
+        payment = create(:payment, payee:, classification: :general_services)
+
+        expect { payee.assign_legal_entity!(corporation) }.to change { payment.attempts.count }.from(0).to(1)
+      end
+    end
+
+    it "still requires a tax form when the legal entity isn't a corporation" do
+      payment = create(:payment, payee:, classification: :general_services)
+
+      payee.assign_legal_entity!(legal_entity)
+
+      expect(payment.reload.requires_tax_form).to be true
+    end
+
     it "does not merge into a payee with a different email" do
       create(:payee, event:, legal_entity:, email: "other@example.com")
 
