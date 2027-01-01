@@ -76,7 +76,7 @@ Beyond the standard [`object_shape`](./standards.md#object-shape) fields (`id` i
 | `rejected` | Rejected | HCB rejected the payment. |
 | `canceled` | Canceled | Someone on the team canceled it. |
 
-A transfer can bounce after it's sent. The payment then stays `sent`, `latest_attempt.status` is `failed`, and `retryable` is `true`. HCB can also turn down one transfer without rejecting the payment: the payment goes back to `pending_legal_entity`, with a `rejected` `latest_attempt`, and is `retryable` too.
+A transfer can fail after it's made, and can bounce after it's sent. The payment is then `sent`, `latest_attempt.status` is `failed`, and `retryable` is `true`. HCB can also turn down one transfer without rejecting the payment: the payment goes back to `pending_legal_entity`, with a `rejected` `latest_attempt`, and is `retryable` too.
 
 `payout_method.summary` is `null` when the recipient entered the payout details themselves and you aren't on the organization's own team. The team of a parent organization sees the `type` only. Details the organization entered for a managed payee are always summarized.
 
