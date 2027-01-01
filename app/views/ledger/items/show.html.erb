@@ -3,6 +3,12 @@
 <% if @item.primary_ledger&.event.present? %>
   <% @event = @item.primary_ledger.event %>
   <%= render "events/nav" unless @frame %>
+  <% unless @frame || turbo_frame_request? %>
+    <%= link_to event_ledger_path(@event), class: "inline-flex items-center gap-1 sm:hidden" do %>
+      <%= inline_icon "view-back", size: 20 %>
+      Transactions
+    <% end %>
+  <% end %>
 <% end %>
 
 <%= turbo_frame_tag @item.public_id, target: "_top" do %>

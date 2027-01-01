@@ -143,36 +143,34 @@
     <%= render "ledger/items/repayments", ledger_item: @hcb_code.ledger_item if @hcb_code.ledger_item %>
     <%= render "hcb_codes/tags", hcb_code: @hcb_code, event: @event || @hcb_code.event %>
   </section>
-  <% width_css_class = @invoice.deposited? ? @invoice.canonical_transactions.sum { |ct| ct.fee.amount_cents_as_decimal } != 0 : @invoice.event.revenue_fee != 0 ? "w-64" : "w-8" %>
-  <section class="card__banner card__darker details details--wide border-top p-0 -mx-[16px]">
+  <section class="card__banner card__darker details details--wide border-top p-0 -mx-[16px] overflow-x-auto">
     <table>
-    <thead>
-      <tr>
-        <td>Description</td>
-        <td class="<%= width_css_class %>">Amount</td>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td style="white-space: normal" class="ph-mask"><%= @invoice.item_description %></td>
-        <td class="<%= width_css_class %>"><%= render_money @invoice.item_amount %></td>
-      </tr>
-      <tr class="border-none">
-        <td class="text-right pr1"><strong>Total</strong></td>
-        <td class="<%= width_css_class %>">
-          <strong><%= render_money @invoice.item_amount %></strong>
-          <% if @invoice.deposited? && @invoice.canonical_transactions.sum { |ct| ct.fee.amount_cents_as_decimal } != 0 %>
-            <small class="muted ml1">
-              (<%= render_money Money.from_cents(@invoice.item_amount - @invoice.canonical_transactions.sum { |ct| ct.fee.amount_cents_as_decimal }) %> after fees)
-            </small>
-          <% elsif @invoice.deposited? == false && @invoice.event.revenue_fee != 0 %>
-            <small class="muted ml1">
-              (<%= render_money @invoice.item_amount * (1 - @invoice.event.revenue_fee) %> after fees)
-            </small>
-          <% end %>
-        </td>
-      </tr>
-    </tbody>
+      <thead>
+        <tr>
+          <td class="w-full">Description</td>
+          <td class="text-right pr-4">Amount</td>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="ph-mask whitespace-normal [overflow-wrap:anywhere]"><%= @invoice.item_description %></td>
+          <td class="text-right align-top pr-4"><%= render_money @invoice.item_amount %></td>
+        </tr>
+        <tr class="border-none">
+          <td colspan="2" class="text-right pr-4 whitespace-normal">
+            <strong>Total <%= render_money @invoice.item_amount %></strong>
+            <% if @invoice.deposited? && @invoice.canonical_transactions.sum { |ct| ct.fee.amount_cents_as_decimal } != 0 %>
+              <small class="muted block">
+                (<%= render_money Money.from_cents(@invoice.item_amount - @invoice.canonical_transactions.sum { |ct| ct.fee.amount_cents_as_decimal }) %> after fees)
+              </small>
+            <% elsif @invoice.deposited? == false && @invoice.event.revenue_fee != 0 %>
+              <small class="muted block">
+                (<%= render_money @invoice.item_amount * (1 - @invoice.event.revenue_fee) %> after fees)
+              </small>
+            <% end %>
+          </td>
+        </tr>
+      </tbody>
     </table>
   </section>
 
