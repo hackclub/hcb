@@ -67,6 +67,7 @@ aliases:
     - config
     - db
     - lib
+    - openapi
     - public
     - vendor
     - config.ru
