@@ -67,6 +67,13 @@ class LegalEntity
       ALL_METHODS.find { |klass| klass.name == type_name }
     end
 
+    # The v4 API names types by `kind` (e.g. "ach_transfer"), not by class.
+    def self.kinds = ALL_METHODS.map { |klass| klass.new.kind }
+
+    def self.details_class_for_kind(kind)
+      ALL_METHODS.find { |klass| klass.new.kind == kind }
+    end
+
     # Permits and returns the type-specific detail attributes for `type_name`
     # out of `params[:user][:payout_method_<kind>]`. Returns {} for an unknown
     # or missing type.

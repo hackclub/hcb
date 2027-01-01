@@ -366,6 +366,39 @@ RSpec.describe Payment, type: :model do
     end
   end
 
+  describe ".awaiting_transfer" do
+    it "is the payments a transfer can still be made for" do
+      waiting = create(:payment, payee:)
+      bounced = create(:payment, :sent, payee:)
+      create(:payment_attempt, :failed, payment: bounced)
+      in_flight = create(:payment, :sent, payee:)
+      create(:payment_attempt, :sent, payment: in_flight)
+      create(:payment, :rejected, payee:)
+      create(:payment, :successful, payee:)
+
+      expect(described_class.awaiting_transfer).to contain_exactly(waiting, bounced)
+    end
+  end
+
+  describe "#retryable?" do
+    before { payment.save! }
+
+    it "needs a transfer that fell through" do
+      expect(payment).not_to be_retryable
+
+      attempt = create(:payment_attempt, :sent, payment:)
+      expect(payment.reload).not_to be_retryable
+
+      attempt.update_columns(aasm_state: "failed")
+      expect(payment.reload).to be_retryable
+
+      %w[canceled rejected].each do |state|
+        payment.update_columns(aasm_state: state)
+        expect(payment.reload).not_to be_retryable
+      end
+    end
+  end
+
   describe "#retry!" do
     let_it_be(:payout_method) { create(:legal_entity_payout_method) }
     let(:payment) do

@@ -455,7 +455,16 @@ RSpec.describe "MCP server", type: :request do
       expect(values["merchants"]).to eq([{ "id" => "12345", "name" => "Corner Bakery" }])
       expect(values["has_more_merchants"]).to be(false)
       expect(values["categories"]).to include("slug" => "food-fun", "label" => TransactionCategory::Definition::ALL.fetch("food-fun").label)
-      expect(values["categories"].pluck("slug")).not_to include(Repayment::CATEGORY_SLUG)
+    end
+
+    it "lists HCB's internal categories only for its own organization" do
+      hcb = create(:event, id: EventMappingEngine::EventIds::HACK_CLUB_BANK)
+      create(:organizer_position, user:, event: hcb)
+      internal = ["hcb-revenue", "stripe-fee-reimbursements", "stripe-service-fees"]
+      categories = ->(organization) { filter_values(organization.public_id).dig("structuredContent", "categories").pluck("slug") }
+
+      expect(categories.call(event) & internal).to be_empty
+      expect(categories.call(hcb) & internal).to eq(internal)
     end
 
     it "lists a former member who authored one of the organization's transactions" do

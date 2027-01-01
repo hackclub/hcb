@@ -880,6 +880,19 @@ Rails.application.routes.draw do
         resources :wires, only: [:index, :show, :create]
         resources :ach_transfers, only: [:create]
 
+        resources :payments, only: [:index, :show, :create] do
+          member do
+            post "cancel"
+            post "retry"
+          end
+        end
+
+        resources :payees, only: [:index, :show, :create, :update] do
+          member do
+            post "archive"
+          end
+        end
+
         resources :comments, only: [:index, :create, :update, :destroy]
 
         get "stripe_terminal_connection_token", to: "stripe_terminal#connection_token"
