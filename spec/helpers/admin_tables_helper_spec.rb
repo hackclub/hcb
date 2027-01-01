@@ -4,7 +4,7 @@ require "rails_helper"
 
 RSpec.describe AdminTablesHelper, type: :helper do
   describe "#admin_view_link" do
-    let(:user) { create(:user, :make_admin) }
+    let_it_be(:user) { create(:user, :make_admin) }
 
     before { allow(helper).to receive(:current_user).and_return(user) }
 

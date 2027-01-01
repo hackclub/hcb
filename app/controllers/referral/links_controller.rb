@@ -23,7 +23,7 @@ module Referral
           Referral::Attribution.create!(user: current_user, user_session: current_session, program: @link.program, link: @link)
         end
 
-        # This is only configurable by admins
+        # This is only configurable by admins (including auditors)
         redirect_to @link.program.redirect_to.presence || root_path, allow_other_host: true
       else
         skip_verify_authorized!
@@ -39,7 +39,7 @@ module Referral
       authorize!(@link)
 
       if @link.save
-        flash[:success] = "Referral link created successfully."
+        flash[:success] = "Referral link created."
       else
         flash[:error] = @link.errors.full_messages.to_sentence
       end

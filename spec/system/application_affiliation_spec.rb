@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "Application affiliation form", type: :system do
-  let(:user) { create(:user) }
+  let_it_be(:user) { create(:user) }
   # Continue submits the project form, so it has to pass browser validation
   # before Turbo gets a chance to ask for confirmation.
   let(:application) do

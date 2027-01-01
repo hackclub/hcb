@@ -11,7 +11,7 @@
   You can choose to receive these forms electronically instead of on paper.
 </p>
 
-<div class="card mb3">
+<div class="card mb3 break-words">
   <h2 class="mt0">Your choice</h2>
   <p>
     <strong>
@@ -82,18 +82,16 @@
 
 <div class="card mb3">
   <%= form_with url: electronic_consent_tax_form_path(@form), method: :post do |form| %>
-    <%= form.hidden_field :electronic_consent, value: "true" %>
-
-    <div class="field field--checkbox">
-      <%= form.check_box :consent_acknowledgement, { required: true }, "true", nil %>
-      <%= form.label :consent_acknowledgement do %>
+    <div class="field field--checkbox items-start">
+      <%= form.check_box :consent_acknowledgement, { required: true, class: "shrink-0 mt-1" }, "true", nil %>
+      <%= form.label :consent_acknowledgement, class: "min-w-0 break-words" do %>
         I have read the information above and consent to receive Forms <%= form_type %> for <%= @legal_entity.name %> electronically.
       <% end %>
     </div>
 
-    <div class="flex justify-between">
-      <%= form.submit "Consent to electronic delivery", class: "btn bg-success" %>
-      <%= button_to "No thanks, mail me paper copies", electronic_consent_tax_form_path(@form), params: { electronic_consent: "false" }, class: "btn bg-muted" %>
+    <div class="flex flex-col gap-3 sm:flex-row sm:justify-between">
+      <%= form.button "Consent to electronic delivery", name: :electronic_consent, value: "true", class: "btn bg-success !h-auto !py-3 sm:!py-2" %>
+      <%= form.button "Mail me paper copies", name: :electronic_consent, value: "false", formnovalidate: true, class: "btn bg-muted !h-auto !py-3 sm:!py-2" %>
     </div>
   <% end %>
 </div>

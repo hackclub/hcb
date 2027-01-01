@@ -19,7 +19,7 @@ RSpec.describe AdminController, type: :controller do
     bank_accounts hq_receipts raw_intrafi_transactions unknown_merchants receipts
   ].freeze
 
-  let(:admin) { create(:user, :make_admin) }
+  let_it_be(:admin) { create(:user, :make_admin) }
 
   before { create_session(admin, verified: true) }
 

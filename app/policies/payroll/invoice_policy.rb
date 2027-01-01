@@ -8,7 +8,7 @@ class Payroll::InvoicePolicy < ApplicationPolicy
   # comments about them.
   def show? = allowed_to?(:show?, record.payroll_position, with: Payroll::PositionPolicy)
 
-  def on_behalf? = record.payroll_position.onboarded? && reviewer?
+  def on_behalf? = record.payroll_position.accepting_invoices? && reviewer?
 
   def approve? = reviewer?
   alias_rule :reject?, to: :approve?
@@ -18,7 +18,7 @@ class Payroll::InvoicePolicy < ApplicationPolicy
   private
 
   # Only a member of the payee's legal entity submits invoices.
-  def contractor? = record.payroll_position.onboarded? && payee_member?
+  def contractor? = record.payroll_position.accepting_invoices? && payee_member?
 
   def payee_member?
     return false if user.blank?

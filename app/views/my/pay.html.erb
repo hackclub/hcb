@@ -3,28 +3,10 @@
 <%= render "users/nav", selected: :pay %>
 
 <h1 class="heading flex-col sm:flex-row border-0 mb-0">
-  <div class="flex flex-row items-baseline gap-5 flex-wrap">
-    <span>
-      Pay
-    </span>
-
+  <div class="flex flex-col gap-2 max-w-full sm:flex-row sm:gap-5 sm:items-baseline">
+    Pay
     <% if @legal_entities.many? %>
-      <div data-controller="menu" data-menu-placement-value="bottom-start" class="inline-block">
-        <div class="text-white text-base flex items-center -mt-1 gap-0.5 opacity-75 font-[500] cursor-pointer"
-                data-menu-target="toggle"
-                data-action="click->menu#toggle">
-          <%= @legal_entity.display_name %>
-          <%= inline_icon "down-caret", size: 20 %>
-                </div>
-        <div class="menu__content menu__content--2 h5 menu__content--compact" data-menu-target="content">
-          <% @legal_entities.each do |le| %>
-            <%= link_to my_pay_path(legal_entity_id: le.id), class: "flex items-center#{" bold" if le == @legal_entity}" do %>
-              <%= inline_icon(le.person? ? "person" : "bank-account", size: 24) %>
-              <%= le.display_name %>
-            <% end %>
-          <% end %>
-        </div>
-      </div>
+      <%= render "users/legal_entity_switcher", legal_entities: @legal_entities, legal_entity: @legal_entity %>
     <% end %>
   </div>
   <div class="flex sm:ml-auto gap-2 items-center flex-wrap justify-center">
@@ -64,21 +46,39 @@
   </div>
 </div>
 
+<% if @failed_payments_count.positive? || @other_failed_legal_entities.any? %>
+  <% other_failed_links = to_sentence(@other_failed_legal_entities.map { |le| link_to le.display_name, my_pay_path(legal_entity_id: le.id), class: "bold" }) %>
+  <% if @failed_payments_count.positive? %>
+    <% action_label = "Update payout method" %>
+    <% action_path = settings_payouts_path(legal_entity_id: @legal_entity.id) %>
+  <% elsif @other_failed_legal_entities.one? %>
+    <% switch_to = @other_failed_legal_entities.first %>
+    <% action_label = "Switch to #{switch_to.display_name}" %>
+    <% action_path = my_pay_path(legal_entity_id: switch_to.id) %>
+  <% end %>
+  <%= render "application/inline_callout", title: "Action required:", action_label:, action_path: do %>
+    <% if @failed_payments_count.positive? %>
+      <%= @failed_payments_count == 1 ? "A payment" : "#{@failed_payments_count} payments" %> failed to send.
+      Update your payout method to reattempt <%= @failed_payments_count == 1 ? "it" : "them" %>.
+      <% if @other_failed_legal_entities.any? %>
+        Payments to <%= other_failed_links %> also failed to send.
+      <% end %>
+    <% elsif @other_failed_legal_entities.one? %>
+      <% count = @failed_payments_counts[@other_failed_legal_entities.first.id] %>
+      <%= count == 1 ? "A payment" : "#{count} payments" %> to <%= other_failed_links %> failed to send.
+      Switch to it to update its payout method.
+    <% else %>
+      Payments to <%= other_failed_links %> failed to send.
+      Switch to each to update its payout method.
+    <% end %>
+  <% end %>
+<% end %>
+
 <% if @contractor_positions.any? %>
   <% if @tax_form_required %>
-    <div class="card border b--warning warning flex items-center justify-between gap-4 p-4 mb-4">
-      <span class="flex items-center gap-2">
-        <%= inline_icon "important", size: 32, class: "shrink-0" %>
-        <span>
-          <strong>Action required:</strong>
-          You haven't submitted your tax information yet. HCB requires this before releasing any payments.
-        </span>
-      </span>
-      <%= link_to tax_forms_path, params: { legal_entity_id: @legal_entity.hashid }, class: "bold nowrap flex items-center gap-1" do %>
-        Complete tax form
-        <%= inline_icon "view-forward" %>
-      <% end %>
-    </div>
+    <%= render "application/inline_callout", title: "Action required:", action_label: "Complete tax form", action_path: tax_forms_path, action_method: :post, action_params: { legal_entity_id: @legal_entity.hashid } do %>
+      You haven't submitted your tax information yet. HCB requires this before releasing any payments.
+    <% end %>
   <% end %>
 
   <h2 class="mt-0 mb-2">Your contracts</h2>
@@ -107,15 +107,21 @@
           </span>
         </div>
 
-        <p class="overflow-hidden truncate mt-2 mb-4" title="<%= position.description %>">
+        <p class="overflow-hidden truncate mt-2 mb-4 ph-mask" title="<%= position.description %>">
           <%= position.description %>
         </p>
 
         <div class="mt-auto">
-          <% if position.status == :active %>
+          <% if position.accepting_invoices? %>
+            <% final_invoice = position.expired? %>
+            <% if final_invoice %>
+              <p class="muted text-sm mt-0 mb-2">
+                This contract has ended. You can submit one final invoice until <%= position.final_invoice_deadline.to_date.to_fs(:long) %>.
+              </p>
+            <% end %>
             <%= link_to "#", class: "btn bg-success w-full justify-center", data: { modal: dom_id(position, :submit_invoice) } do %>
               <%= inline_icon "cloud-upload" %>
-              Submit invoice
+              <%= final_invoice ? "Submit final invoice" : "Submit invoice" %>
             <% end %>
 
             <%= modal "Submit an invoice", id: dom_id(position, :submit_invoice), data: { controller: "turbo-frame-modal", action: "turbo:submit-end->turbo-frame-modal#submitEnd" } do %>
@@ -127,7 +133,7 @@
             <% contractor_party = position.contract&.party(:contractor) if next_step[:key] == :contractor_signature %>
             <% case next_step[:key] %>
             <% when :tax_form %>
-              <%= link_to tax_forms_path(legal_entity_id: legal_entity&.hashid), class: "btn bg-warning w-full justify-center" do %>
+              <%= button_to tax_forms_path, params: { legal_entity_id: legal_entity&.hashid }, form_class: "w-full", class: "btn bg-warning w-full justify-center" do %>
                 <%= inline_icon "docs" %>
                 Complete tax form
               <% end %>
@@ -166,11 +172,11 @@
       <table>
         <thead>
           <tr>
-            <th>Status</th>
-            <th>Date</th>
+            <th class="hidden sm:table-cell">Status</th>
+            <th class="hidden sm:table-cell">Date</th>
             <th>Organization</th>
-            <th>Description</th>
-            <th>Period</th>
+            <th class="hidden sm:table-cell">Description</th>
+            <th class="hidden sm:table-cell">Period</th>
             <th class="text-right">Amount</th>
             <th><span class="sr-only">Actions</span></th>
           </tr>
@@ -178,14 +184,26 @@
         <tbody>
           <% @invoices.each do |invoice| %>
             <tr>
-              <td><span class="badge ml-0 bg-<%= invoice.state_color %>"><%= invoice.aasm_state.humanize %></span></td>
-              <td><%= format_date invoice.created_at %></td>
-              <td><strong><%= invoice.event.name %></strong></td>
-              <td style="max-width: 25ch;" class="overflow-hidden truncate" title="<%= invoice.name %>">
+              <td class="hidden sm:table-cell"><span class="badge ml-0 bg-<%= invoice.state_color %>"><%= invoice.aasm_state.humanize %></span></td>
+              <td class="hidden sm:table-cell"><%= format_date invoice.created_at %></td>
+              <td class="whitespace-normal">
+                <strong><%= invoice.event.name %></strong>
+                <% if invoice.name.present? %>
+                  <div class="sm:hidden text-xs muted truncate max-w-[24ch] ph-mask"><%= invoice.name %></div>
+                <% end %>
+                <div class="sm:hidden flex flex-wrap items-center gap-1.5 mt-0.5 text-xs muted">
+                  <span class="badge ml-0 bg-<%= invoice.state_color %>"><%= invoice.aasm_state.humanize %></span>
+                  <% if invoice.period_label.present? %>
+                    <span><%= invoice.period_label %></span>
+                  <% end %>
+                  <%= format_short_date invoice.created_at %>
+                </div>
+              </td>
+              <td style="max-width: 25ch;" class="hidden sm:table-cell overflow-hidden truncate ph-mask" title="<%= invoice.name %>">
                 <%= invoice.name %>
               </td>
-              <td class="nowrap"><%= invoice.period_label || tag.span("—", class: "muted") %></td>
-              <td class="text-right"><%= render_money invoice.amount_cents %></td>
+              <td class="hidden sm:table-cell nowrap"><%= invoice.period_label || tag.span("—", class: "muted") %></td>
+              <td class="text-right nowrap"><%= render_money invoice.amount_cents %></td>
               <td class="text-right">
                 <%= button_to "Cancel", cancel_payroll_invoice_path(invoice), class: "btn btn-small bg-muted", data: { turbo_confirm: "Cancel this invoice? #{invoice.event.name} will no longer be able to review it." } %>
               </td>
@@ -199,8 +217,8 @@
   <h2 class="mt-0 mb-2">Payment history</h2>
 <% end %>
 
-<div class="flex items-center gap-2 flex-col-reverse sm:flex-row mb-2">
-  <%= form_with(model: false, local: true, method: :get, class: "flex-1 w-full sm:w-auto") do |form| %>
+<div class="flex items-center gap-2 mb-2">
+  <%= form_with(model: false, local: true, method: :get, class: "flex-1 min-w-0") do |form| %>
     <%= render "events/filters/search", form: %>
   <% end %>
 
@@ -214,32 +232,46 @@
     <table>
       <thead>
         <tr>
-          <th>Status</th>
-          <th>Date</th>
+          <th class="hidden sm:table-cell">Status</th>
+          <th class="hidden sm:table-cell">Date</th>
           <th>Organization</th>
-          <th>For</th>
+          <th class="hidden sm:table-cell">For</th>
           <th class="text-right">Amount</th>
         </tr>
       </thead>
       <tbody>
         <% @payments.each do |payment| %>
           <% payout = payment.latest_payout %>
+          <% invoice_receipt = payment.payroll_invoice&.receipts&.first %>
           <tr class="clickable">
-            <td>
+            <td class="hidden sm:table-cell">
               <span class="ml0 badge bg-<%= payment.state_color %>">
-                <%= payment.aasm_state.humanize %>
+                <%= payment.state_text %>
               </span>
             </td>
-            <td><%= format_date payment.created_at %></td>
-            <td><%= payment.event.name %></td>
-            <td style="max-width: 25ch;">
-              <div class="overflow-hidden truncate" title="<%= payment.purpose %>"><%= payment.purpose %></div>
-              <% invoice_receipt = payment.payroll_invoice&.receipts&.first %>
+            <td class="hidden sm:table-cell"><%= format_date payment.created_at %></td>
+            <td class="whitespace-normal">
+              <div><%= payment.event.name %></div>
+              <% if payment.purpose.present? %>
+                <div class="sm:hidden text-xs muted truncate max-w-[24ch] ph-mask"><%= payment.purpose %></div>
+              <% end %>
+              <% if invoice_receipt&.file&.attached? %>
+                <div class="sm:hidden">
+                  <%= link_to "View invoice", url_for(invoice_receipt.file), class: "muted text-xs relative z-10", data: { turbo_frame: "_top" } %>
+                </div>
+              <% end %>
+              <div class="sm:hidden flex flex-wrap items-center gap-1.5 mt-0.5 text-xs muted">
+                <span class="ml0 badge bg-<%= payment.state_color %>"><%= payment.aasm_state.humanize %></span>
+                <%= format_short_date payment.created_at %>
+              </div>
+            </td>
+            <td class="hidden sm:table-cell" style="max-width: 25ch;">
+              <div class="overflow-hidden truncate ph-mask" title="<%= payment.purpose %>"><%= payment.purpose %></div>
               <% if invoice_receipt&.file&.attached? %>
                 <%= link_to "View invoice", url_for(invoice_receipt.file), class: "muted text-xs relative z-10", data: { turbo_frame: "_top" } %>
               <% end %>
             </td>
-            <td class="text-right">
+            <td class="text-right nowrap">
               <%= render_money payment.amount_cents %>
 
               <% if payout.present? && allowed_to?(:show?, payout.ledger_item) %>

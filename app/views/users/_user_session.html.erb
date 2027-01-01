@@ -36,7 +36,7 @@
     <% if session.ip.present? %>
       <span class="flex items-center gap-x-1 min-w-0">
         <%= inline_icon "web", size: 20, class: "flex-shrink-0" %>
-        <code class="tooltipped tooltipped--n break-all" aria-label="<%= session.timezone %>"><%= session.ip %></code>
+        <code class="tooltipped tooltipped--n break-all ph-no-capture" aria-label="<%= session.timezone %>"><%= session.ip %></code>
         <% if session.device_info.present? %>
           <span data-wrapped-separator-target="separator" aria-hidden="true">•</span>
         <% end %>

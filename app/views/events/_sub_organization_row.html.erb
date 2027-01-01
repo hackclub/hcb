@@ -56,26 +56,26 @@
       </span>
     </div>
   </td>
-  <td>
+  <td class="hidden sm:table-cell">
     <% event.scoped_tags.each do |tag| %>
       <% if tag.parent_event_id == event.parent_id %>
         <span class="badge m-0 mb-1 bg-muted" data-scoped-tag="<%= tag.id %>"><%= tag.name %></span>
       <% end %>
     <% end %>
   </td>
-  <td>
+  <td class="hidden sm:table-cell">
     <span class="sub-organization-row__count tabular-nums">
       <%= inline_icon "people-2", size: 18, class: "muted", 'aria-label': "Team members" %>
       <%= row[:organizer_count] %>
     </span>
-    <%= link_to "", event, class: "stretched-link", "aria-label": event.name %>
   </td>
   <td class="tabular-nums text-right">
     <span id="event_balance_<%= event.public_id %>">
       <span class="muted">—</span>
     </span>
+    <%= link_to "", event, class: "stretched-link", "aria-label": event.name %>
   </td>
-  <td class="tabular-nums text-right">
+  <td class="tabular-nums text-right hidden sm:table-cell">
     <span id="event_sub_organization_balance_<%= event.public_id %>">
       <span class="muted">—</span>
     </span>

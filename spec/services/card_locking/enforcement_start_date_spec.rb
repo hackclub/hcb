@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "CardLocking.enforcement_start_date" do
-  let(:user) { create(:user) }
+  let_it_be(:user) { create(:user) }
 
   it "is nil when the cardholder is in no rollout stage" do
     expect(CardLocking.enforcement_start_date(user)).to be_nil

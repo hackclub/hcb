@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe CanonicalEventMapping, type: :model do
-  let(:canonical_event_mapping) { create(:canonical_event_mapping) }
+  let_it_be(:canonical_event_mapping) { create(:canonical_event_mapping) }
 
   it "is valid" do
     expect(canonical_event_mapping).to be_valid

@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe RawStripeTransaction, type: :model do
-  let(:raw_stripe_transaction) { create(:raw_stripe_transaction) }
+  let_it_be(:raw_stripe_transaction) { create(:raw_stripe_transaction) }
 
   it "is valid" do
     expect(raw_stripe_transaction).to be_valid

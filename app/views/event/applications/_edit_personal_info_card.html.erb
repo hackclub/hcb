@@ -20,7 +20,7 @@
 
   <div class="md:flex items-center gap-2">
     <div class="field flex-1">
-      <%= form.label :phone_number do %>
+      <%= form.label :phone_number, for: "phone_raw" do %>
         Mobile phone number <span class="text-primary">*</span>
       <% end %>
       <%= form.hidden_field :phone_number, value: application.user.phone_number.presence, required: true, placeholder: "555-555-5555", id: "phone_number" %>
@@ -28,39 +28,34 @@
     </div>
     <div class="field flex-1">
       <div class="inline-flex items-center justify-between w-full gap-1">
-        <%= form.label :birthday do %>
+        <%= date_select_label form, :birthday do %>
           Birthday <span class="text-primary">*</span>
         <% end %>
         <div class="info tooltipped tooltipped--w h-[18px]" aria-label="We collect user birthdays because we work with financials and have a responsibility to know our users. We also work with teenagers and need to know which users are under 18 as there are certain laws that protect them.">
           <%= inline_icon "info", size: 18 %>
         </div>
       </div>
-      <div class="flex gap-2 onboarding" data-controller="birthday" data-action="change->birthday#change">
-        <%= form.date_select :birthday,
+      <%= date_select_group form, :birthday,
                               { start_year: Date.today.year,
                                 end_year: Date.today.year - 100,
                                 order: [:month, :day, :year],
                                 prompt: application.user.birthday.nil?,
                                 default: application.user.birthday.presence
                               },
-                              { required: true } %>
-      </div>
+                              { required: true },
+                              class: "flex gap-2 onboarding", data: { controller: "birthday", action: "change->birthday#change" } %>
     </div>
   </div>
 
-  <div class="mt-[-0.25rem] mb-4 rounded-b-lg h-2 border-solid border-smoke dark:border-slate border-t-0 w-full relative">
-    <div class="absolute max-w-full w-max bottom-0 left-1/2 bg-white dark:bg-darkless px-2 muted text-sm -translate-x-1/2 translate-y-1/2">Changes made here will also update this user's HCB profile</div>
-  </div>
+  <p class="text-sm muted mt-0 mb-4">Changes made here will also update this user's HCB profile.</p>
 
-  <hr class="col-span-2 mt-5 invisible mb-4">
-
-  <div>
+  <div class="mt-6">
     <h4 class="text-lg my-0 mb-4">Address</h4>
 
     <%= form.label :address_line1 do %>
       Street address <span class="text-primary">*</span>
     <% end %>
-    <div class="grid grid-cols-2 gap-3 mb-2">
+    <div class="grid sm:grid-cols-2 gap-3 mb-2">
       <div class="field mb-0">
         <%= form.text_field :address_line1, placeholder: "8605 Santa Monica Blvd", required: true %>
       </div>

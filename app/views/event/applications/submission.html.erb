@@ -131,7 +131,7 @@
                 <% rejection_message_title = { legal: "Legal/Political" }.fetch(key, key.to_s.humanize.titleize) %>
                 <summary><%= rejection_message_title %> rejection message</summary>
 
-                <%= form_with model: false, url: admin_reject_application_path(@application), method: :post, class: "card mt-2" do |form| %>
+                <%= form_with model: false, url: admin_reject_application_path(@application), method: :post, namespace: "reject_#{key}", class: "card mt-2" do |form| %>
                   <div class="field">
                     <div class="flex flex-row items-center justify-between">
                       <%= form.label :rejection_message, "Rejection message" %>
@@ -144,7 +144,7 @@
                     <p class="h5 muted mt-0 mb-1">
                       This message will be sent to the applicant in the rejection email
                     </p>
-                    <%= form.text_area :rejection_message, value:, class: "min-h-[300px] w-full max-w-full" %>
+                    <%= form.text_area :rejection_message, value:, class: "min-h-[300px] w-full max-w-full", "data-behavior": "ctrl_enter_submit" %>
                     <%= form.hidden_field :rejection_reason, value: key %>
                   </div>
                   <%= form.submit "Reject", class: "btn bg-primary" %>

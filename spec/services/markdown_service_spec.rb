@@ -4,8 +4,8 @@ require "rails_helper"
 
 RSpec.describe MarkdownService do
   describe "mentions" do
-    let(:event) { create(:event) }
-    let(:hcb_code) do
+    let_it_be(:event) { create(:event) }
+    let_it_be(:hcb_code) do
       ct = create(:canonical_transaction)
       create(:canonical_event_mapping, event:, canonical_transaction: ct)
       ct.reload.local_hcb_code

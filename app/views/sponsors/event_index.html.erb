@@ -32,8 +32,8 @@
         <% @sponsors.each do |sponsor| %>
           <tr class="clickable">
             <td>
-              <strong><%= sponsor.name %></strong>
-              <span class="block text-sm muted"><%= sponsor.contact_email %></span>
+              <strong class="ph-mask"><%= sponsor.name %></strong>
+              <span class="block text-sm muted ph-no-capture"><%= sponsor.contact_email %></span>
             </td>
             <td><%= @invoice_counts.fetch(sponsor.id, 0) %></td>
             <td>
@@ -45,7 +45,7 @@
             </td>
             <td style="text-align: right;">
               <%= render_money @invoiced_totals.fetch(sponsor.id, 0) %>
-              <%= link_to "", sponsor_path(sponsor), class: "stretched-link", "aria-label": "View #{sponsor.name}" %>
+              <%= link_to "", sponsor_path(sponsor), class: "stretched-link ph-mask", "aria-label": "View #{sponsor.name}" %>
             </td>
             <td style="text-align: right;">
               <% if allowed_to?(:edit?, sponsor) %>

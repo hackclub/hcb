@@ -6,9 +6,9 @@ RSpec.describe SuggestedPairingsController do
   include SessionSupport
   render_views
 
-  let(:user) { create(:user) }
-  let(:event) { create(:event) }
-  let(:stripe_card) { create(:stripe_card, :with_stripe_id, stripe_cardholder: create(:stripe_cardholder, user:), event:) }
+  let_it_be(:user) { create(:user) }
+  let_it_be(:event) { create(:event) }
+  let_it_be(:stripe_card) { create(:stripe_card, :with_stripe_id, stripe_cardholder: create(:stripe_cardholder, user:), event:) }
 
   # A receipt in the user's bin paired with a pending card charge on their card.
   def create_pairing
@@ -39,8 +39,8 @@ RSpec.describe SuggestedPairingsController do
       post(:accept, params: { id: pairing.id }, format: :turbo_stream)
 
       fragment = Nokogiri::HTML5.fragment(response.body)
-      targets = fragment.css("turbo-stream").map { |stream| [stream["action"], stream["target"]] }
-      expect(targets).to include(["replace", "badges_ledger_item_#{pairing.ledger_item.id}"],
+      targets = fragment.css("turbo-stream").map { |stream| [stream["action"], stream["target"] || stream["targets"]] }
+      expect(targets).to include(["replace", ".badges_ledger_item_#{pairing.ledger_item.id}"],
                                  ["replace", "receipt_action_ledger_item_#{pairing.ledger_item.id}"],
                                  ["remove", "receipt_#{pairing.receipt.id}"])
     end
@@ -95,7 +95,7 @@ RSpec.describe SuggestedPairingsController do
       card = Nokogiri::HTML5.fragment(response.body).at_css("turbo-stream[target=suggested_pairings] template")
       row = card.at_css("tr.transaction")
       expect(row.at_css("a[href='#{ledger_item_path(remaining.ledger_item)}']")).to be_present
-      expect(row.at_css("#badges_ledger_item_#{remaining.ledger_item.id}")).to be_present
+      expect(row.at_css(".badges_ledger_item_#{remaining.ledger_item.id}")).to be_present
       expect(row["data-controller"]).to be_nil
       expect(row.css("td").size).to eq(4) # icon, date, memo, amount: no author, no receipt buttons
     end
