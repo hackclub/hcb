@@ -100,8 +100,6 @@ class CardGrant
 
     validates :product_url, format: URI::DEFAULT_PARSER.make_regexp(%w[http https]), if: -> { product_url.present? }
     validates :product_url, presence: true, unless: :draft?
-    MAX_PRODUCT_URL_LENGTH = 2_000
-    validates :product_url, length: { maximum: MAX_PRODUCT_URL_LENGTH }, if: :product_url_changed?
 
     include AASM
 

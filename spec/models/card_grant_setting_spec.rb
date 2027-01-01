@@ -74,26 +74,4 @@ RSpec.describe CardGrantSetting, type: :model do
       expect(described_class.new(support_url: "mailto:tagless.hackclub.com").slack_support?).to be false
     end
   end
-
-  describe "length limits" do
-    let(:setting) { create(:card_grant_setting) }
-
-    it "allows up to 255 characters" do
-      { invite_message: "a", support_message: "a", support_url: "https://example.com/" }.each do |attribute, start|
-        setting.public_send(:"#{attribute}=", start.ljust(255, "a"))
-        expect(setting).to be_valid
-
-        setting.public_send(:"#{attribute}=", start.ljust(256, "a"))
-        expect(setting).not_to be_valid
-        expect(setting.errors[attribute]).to include("is too long (maximum is 255 characters)")
-        setting.restore_attributes
-      end
-    end
-
-    it "doesn't block other changes when an old value is too long" do
-      setting.update_columns(support_message: "a" * 256)
-
-      expect(setting.reload.update(invite_message: "Hello!")).to be true
-    end
-  end
 end

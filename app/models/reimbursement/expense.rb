@@ -57,6 +57,7 @@ module Reimbursement
     has_paper_trail
     acts_as_paranoid
 
+    scope :mileage, -> { where(type: "Reimbursement::Expense::Mileage") }
     scope :to_sum, -> { where.not(type: Reimbursement::Expense::Fee.name) }
 
     include PublicIdentifiable
@@ -69,7 +70,7 @@ module Reimbursement
 
     validates :expense_number, uniqueness: { scope: :reimbursement_report_id }
     validate :valid_expense_type
-    validate :mileage_is_paid_in_usd, if: -> { is_mileage? && (new_record? || type_changed?) }
+    validate :mileage_is_paid_in_usd, if: -> { is_mileage? && (new_record? || type_changed? || reimbursement_report_id_changed?) }
 
     # The labels of the accounting codes the dropped `category` column held
     # before transaction_category_slug replaced it (#15936), so the report

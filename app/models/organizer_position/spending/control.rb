@@ -62,7 +62,11 @@ class OrganizerPosition
       end
 
       def deactivate
-        update!(active: false, ended_at: Time.current)
+        if allowances.none?
+          destroy
+        else
+          update active: false, ended_at: Time.current
+        end
       end
 
       private

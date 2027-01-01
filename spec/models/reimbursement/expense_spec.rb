@@ -104,9 +104,16 @@ RSpec.describe Reimbursement::Expense do
       expect(expense.errors[:type]).to be_present
     end
 
+    it "is refused when a mileage expense is moved from a USD report" do
+      expense = create(:reimbursement_expense, type: mileage)
+
+      expect(expense.update(reimbursement_report_id: report.id, expense_number: nil)).to be(false)
+      expect(expense.errors[:type]).to be_present
+    end
+
     it "doesn't block other changes to an existing mileage expense" do
       expense = create(:reimbursement_expense, type: mileage)
-      expense.report.update!(currency: "EUR")
+      expense.report.update_columns(currency: "EUR")
 
       expect(described_class.find(expense.id).update(memo: "Drive to the venue")).to be(true)
     end

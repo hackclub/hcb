@@ -38,13 +38,9 @@ class CardGrantSetting < ApplicationRecord
 
   belongs_to :event
   validates :event, uniqueness: true
-  # Only checked when they change, so that settings saved with an unusable link
-  # or a long value before these validations existed can still be updated.
+  # Only checked when it changes, so that settings saved with an unusable link
+  # before this validation existed can still be updated.
   validate :support_url_is_a_safe_link, if: :support_url_changed?
-  MAX_TEXT_LENGTH = 255
-  validates :invite_message, length: { maximum: MAX_TEXT_LENGTH }, if: :invite_message_changed?
-  validates :support_message, length: { maximum: MAX_TEXT_LENGTH }, if: :support_message_changed?
-  validates :support_url, length: { maximum: MAX_TEXT_LENGTH }, if: :support_url_changed?
   serialize :merchant_lock, coder: CommaSeparatedCoder # convert comma-separated merchant list to an array
   serialize :category_lock, coder: CommaSeparatedCoder
   serialize :banned_merchants, coder: CommaSeparatedCoder

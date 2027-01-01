@@ -48,6 +48,22 @@ RSpec.describe Reimbursement::ExpensesController do
       expect(flash[:error]).to include("can't be mileage")
     end
 
+    it "refuses moving mileage to a report that isn't paid in USD" do
+      user = create(:user)
+      event = create(:event)
+      create(:organizer_position, user:, event:)
+      report = create(:reimbursement_report, user:, event:)
+      expense = create(:reimbursement_expense, report:, type: "Reimbursement::Expense::Mileage")
+      euros = create(:reimbursement_report, user:, event:, currency: "EUR")
+      create_session(user, verified: true)
+
+      patch(:update, params: { id: expense.id, reimbursement_expense: { reimbursement_report_id: euros.id } })
+
+      expect(expense.reload.report).to eq(report)
+      expect(response).to redirect_to(report)
+      expect(flash[:error]).to include("can't be mileage")
+    end
+
     context "when event_id points to an event the user does not belong to" do
       it "blocks the event change and leaves expense state untouched" do
         attacker = create(:user)

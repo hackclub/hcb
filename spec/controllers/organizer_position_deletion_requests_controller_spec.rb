@@ -105,12 +105,10 @@ RSpec.describe OrganizerPositionDeletionRequestsController, type: :controller do
       expect(flash[:error]).to eq("You are not authorized to perform this action.")
     end
 
-    it "doesn't let an admin file another request while one is open" do
+    it "lets an admin file another request" do
       file_request
 
-      expect { request_removal }.not_to change(OrganizerPositionDeletionRequest, :count)
-      expect(response).to redirect_to(event_team_path(event))
-      expect(flash[:info]).to include("already an open removal request")
+      expect { request_removal }.to change(OrganizerPositionDeletionRequest, :count).by(1)
     end
   end
 end

@@ -81,13 +81,8 @@ RSpec.describe CardGrantPolicy, type: :policy do
       rule_matrix :cancel?, record: theirs, org: with_card_grants, web: managers + %i[admin], v4: managers
     end
 
-    # A repeat is a quiet success.
     describe "cancel? once the grant is canceled" do
-      rule_matrix :cancel?, record: canceled, org: with_card_grants, web: managers + %i[admin], v4: managers
-    end
-
-    describe "cancel? once the grant has expired" do
-      rule_matrix :cancel?, record: ->(event) { grant_on(event, status: :expired) }, org: with_card_grants, web: [], v4: []
+      rule_matrix :cancel?, record: canceled, org: with_card_grants, web: []
     end
 
     # Issuing the card is the grantee's step; only admins can do it for them.

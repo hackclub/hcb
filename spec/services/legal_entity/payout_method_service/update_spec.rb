@@ -300,6 +300,21 @@ RSpec.describe LegalEntity::PayoutMethodService::Update do
       expect(report.reload.legal_entity_payout_method).to eq(new_pm)
     end
 
+    it "re-points a draft with mileage but keeps it in USD when the new method pays another currency" do
+      seed_default(LegalEntity::PayoutMethod::AchTransfer.new(valid_ach_attrs))
+      report = create(:reimbursement_report, user:, event: create(:event))
+      create(:reimbursement_expense, report:, type: "Reimbursement::Expense::Mileage")
+
+      described_class.new(
+        legal_entity: user.personal_legal_entity,
+        details_type: "LegalEntity::PayoutMethod::WiseTransfer",
+        details_attrs: valid_wise_attrs
+      ).run!
+
+      expect(report.reload).to have_attributes(legal_entity_payout_method: user.reload.default_payout_method, currency: "USD")
+      expect(report).to be_mismatched_currency
+    end
+
     it "leaves healthy in-flight reports pinned to their own payout method on update" do
       seed_default(LegalEntity::PayoutMethod::AchTransfer.new(valid_ach_attrs))
       report = create(:reimbursement_report, user:, event: create(:event), aasm_state: :reimbursement_requested)

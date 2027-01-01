@@ -90,12 +90,6 @@ class Event < ApplicationRecord
   validates :donation_thank_you_message, length: { maximum: MAX_DONATION_THANK_YOU_MESSAGE_LENGTH }
   MAX_SHORT_NAME_LENGTH = 16
   validates :short_name, length: { maximum: MAX_SHORT_NAME_LENGTH }, allow_blank: true
-  # Only checked when they change, so that organizations saved with a longer
-  # value before these limits existed can still be updated.
-  MAX_LENGTHS = { name: 255, description: 5_000, public_message: 5_000, address: 1_000, website: 2_000 }.freeze
-  MAX_LENGTHS.each do |attribute, maximum|
-    validates attribute, length: { maximum: }, if: :"#{attribute}_changed?"
-  end
 
   include AASM
   include PgSearch::Model

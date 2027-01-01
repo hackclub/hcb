@@ -1,8 +1,7 @@
 # frozen_string_literal: true
 
 class OrganizerPositionInvite::RequestPolicy < ApplicationPolicy
-  # Callers check that the link is still active.
-  def create? = record.requester == user
+  def create? = record.requester == user && record.link.active?
   def approve? = admin_or_manager?
   def deny? = admin_or_manager? || record.requester == user
 

@@ -6,8 +6,6 @@ class OrganizerPositionInvite
 
     def create
       link = OrganizerPositionInvite::Link.find_by_hashid!(params[:link_id])
-      raise ActiveRecord::RecordNotFound unless link.active?
-
       authorize! @request = OrganizerPositionInvite::Request.build(requester: current_user, link:)
 
       @request.save!

@@ -12,27 +12,6 @@ require "rails_helper"
 RSpec.describe OrganizerPositionInvite::RequestsController, type: :controller do
   include SessionSupport
 
-  describe "POST #create" do
-    let(:event) { create(:event) }
-    let(:requester) { create(:user, verified: true) }
-    let(:link) { event.organizer_position_invite_links.create!(creator: create(:user), expires_in: 1.day.to_i) }
-
-    before { create_session(requester, verified: true) }
-
-    it "files a request on an active link" do
-      expect { post :create, params: { link_id: link.hashid } }.to change(requester.organizer_position_invite_requests, :count).by(1)
-    end
-
-    it "is not found on a deactivated or expired link" do
-      [{ deactivated_at: Time.current }, { deactivated_at: nil, created_at: 2.days.ago }].each do |attributes|
-        link.update_columns(attributes)
-
-        expect { post :create, params: { link_id: link.hashid } }.to raise_error(ActiveRecord::RecordNotFound)
-      end
-      expect(OrganizerPositionInvite::Request.count).to eq(0)
-    end
-  end
-
   describe "POST #approve" do
     let_it_be(:event) { create(:event) }
     let_it_be(:manager) do

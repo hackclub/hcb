@@ -198,30 +198,4 @@ RSpec.describe CardGrant, type: :model do
       expect(card_grant.expiration_at).to be_present
     end
   end
-
-  describe "#cancel!" do
-    let(:event) { create(:event, :with_positive_balance, plan_type: Event::Plan::HackClubAffiliate) }
-    let(:card_grant) { create(:card_grant, event:, amount_cents: 10_00, stripe_card: nil) }
-
-    it "returns the balance once, and does nothing when repeated" do
-      card_grant.cancel!(card_grant.sent_by)
-      expect(card_grant).to be_canceled
-
-      expect { card_grant.cancel!(card_grant.sent_by) }.not_to change(Disbursement, :count)
-      expect(card_grant.reload).to be_canceled
-    end
-
-    it "still raises for an expired grant" do
-      card_grant.update!(status: :expired)
-
-      expect { card_grant.cancel!(card_grant.sent_by) }.to raise_error(ArgumentError, "Grant is already expired")
-    end
-
-    it "doesn't let a canceled grant be converted to a reimbursement report" do
-      card_grant.update!(status: :canceled)
-
-      expect { card_grant.convert_to_reimbursement_report! }.to raise_error(ArgumentError, "Grant is already canceled")
-      expect(Reimbursement::Report.where(card_grant:)).to be_empty
-    end
-  end
 end

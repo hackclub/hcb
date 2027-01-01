@@ -590,4 +590,27 @@ RSpec.describe Reimbursement::Report, type: :model do
       expect(described_class.amount_cents_by_id(reports)).to eq(reports.to_h { [_1.id, _1.amount_cents] })
     end
   end
+
+  describe "switching the currency of a report with mileage" do
+    let(:report) { create(:reimbursement_report) }
+
+    before { create(:reimbursement_expense, report:, type: "Reimbursement::Expense::Mileage") }
+
+    it "is refused while the report is open" do
+      expect { report.convert_report_currency!("EUR") }.to raise_error(ActiveRecord::RecordInvalid, /can't be EUR because this report has mileage expenses/)
+      expect(report.reload.currency).to eq("USD")
+    end
+
+    it "is allowed once the report is closed, so a failed payout can be sent again" do
+      report.update_columns(aasm_state: "reimbursed")
+
+      expect { report.convert_report_currency!("EUR") }.to change { report.reload.currency }.to("EUR")
+    end
+
+    it "is allowed back to USD" do
+      report.update_columns(currency: "EUR")
+
+      expect { report.convert_report_currency!("USD") }.to change { report.reload.currency }.to("USD")
+    end
+  end
 end
