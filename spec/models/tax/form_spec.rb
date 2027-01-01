@@ -187,6 +187,23 @@ RSpec.describe Tax::Form, type: :model do
     end
   end
 
+  describe "a discarded form" do
+    let_it_be(:form) { create(:tax_form, :completed, legal_entity:, aasm_state: :discarded) }
+
+    it "never contacts TaxBandits to sync" do
+      expect(TaxbanditsService).not_to receive(:get_submission)
+      expect(TaxbanditsService).not_to receive(:get_status)
+
+      expect { form.sync_with_taxbandits }.not_to(change { form.reload.attributes })
+    end
+
+    it "never contacts TaxBandits for its PDF" do
+      expect(TaxbanditsService).not_to receive(:get_submission)
+
+      expect(form.pdf_content).to be_nil
+    end
+  end
+
   describe "#masked_tin" do
     let_it_be(:form) { create(:tax_form, :completed, legal_entity:) }
 
@@ -302,6 +319,18 @@ RSpec.describe Tax::Form, type: :model do
 
       expect(form).not_to be_valid
       expect(form.errors[:legal_entity]).to include("takes its tax information from another legal entity")
+    end
+  end
+
+  describe "PayeeRef uniqueness" do
+    before { create(:tax_form, :sent, legal_entity:, external_id: "tfm_abCdEf") }
+
+    it "doesn't let two live forms hold PayeeRefs that differ only by case" do
+      expect { create(:tax_form, :sent, legal_entity:, external_id: "tfm_ABcDeF") }.to raise_error(ActiveRecord::RecordNotUnique)
+    end
+
+    it "ignores discarded forms" do
+      expect { create(:tax_form, :sent, legal_entity:, external_id: "tfm_ABcDeF", aasm_state: :discarded) }.not_to raise_error
     end
   end
 

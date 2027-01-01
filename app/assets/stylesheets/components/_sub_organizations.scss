@@ -179,6 +179,15 @@ $sub-organization-guide-dark: rgba(255, 255, 255, 0.15);
   gap: 0.5rem;
   margin-left: 0.5rem;
   min-width: 0;
+
+  @media (max-width: 639px) {
+    flex-wrap: wrap;
+    row-gap: 0.25rem;
+
+    .badge {
+      margin-left: 0;
+    }
+  }
 }
 
 .sub-organization-row__logo {
@@ -192,6 +201,11 @@ $sub-organization-guide-dark: rgba(255, 255, 255, 0.15);
   overflow: hidden;
   text-overflow: ellipsis;
   transition: color 0.125s ease-in-out;
+
+  @media (max-width: 639px) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 
 .sub-organization-row__parent {

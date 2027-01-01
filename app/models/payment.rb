@@ -65,6 +65,17 @@ class Payment < ApplicationRecord
   scope :paid_in_year, ->(year) { paid.where(sent_at: Time.zone.local(year).all_year) }
   scope :pending_or_under_review, -> { where(aasm_state: ["pending_legal_entity", "under_review"]) }
 
+  scope :awaiting_retry, -> {
+    latest_attempt_state = Payment::Attempt
+                           .where(Payment::Attempt.arel_table[:payment_id].eq(arel_table[:id]))
+                           .order(created_at: :desc, id: :desc)
+                           .limit(1)
+                           .select(:aasm_state)
+
+    where(aasm_state: ["pending_legal_entity", "sent"])
+      .where(Arel::Nodes::Grouping.new(latest_attempt_state.arel).eq("failed"))
+  }
+
   # A cheap first pass for `Payment::ExpireNightlyJob`; `past_expiration?` has the final say.
   scope :possibly_expired, -> {
     where(aasm_state: ["pending_legal_entity", "sent"], created_at: ..EXPIRATION_PERIOD.ago)
@@ -97,8 +108,9 @@ class Payment < ApplicationRecord
 
     event :mark_sent do
       transitions from: :under_review, to: :sent
-      after do
-        PaymentMailer.with(payment: self).sent.deliver_later
+      # AASM passes event kwargs to callbacks as a positional hash.
+      after do |options = {}|
+        PaymentMailer.with(payment: self).sent.deliver_later unless options[:notify] == false
       end
     end
 
@@ -161,10 +173,12 @@ class Payment < ApplicationRecord
   end
 
   def send_initial_email
-    if legal_entity&.payable?
-      PaymentMailer.with(payment: self).missing_payout_method.deliver_later
-    else
+    if missing_tax_information?
       PaymentMailer.with(payment: self).missing_tax_information.deliver_later
+    elsif legal_entity.nil?
+      PaymentMailer.with(payment: self).missing_legal_entity.deliver_later
+    elsif legal_entity.payable?(requires_tax_form:)
+      PaymentMailer.with(payment: self).missing_payout_method.deliver_later
     end
   end
 
@@ -256,11 +270,16 @@ class Payment < ApplicationRecord
     return false unless pending_legal_entity?
 
     if legal_entity&.managed?
-      return legal_entity.needs_tax_legal_entity? ||
-             (legal_entity.linked_tax_legal_entity? && !legal_entity.payable?(requires_tax_form:))
+      return missing_tax_information? && (legal_entity.needs_tax_legal_entity? || legal_entity.linked_tax_legal_entity?)
     end
 
-    !legal_entity&.payable? || !legal_entity.default_payout_method_ready?
+    legal_entity.nil? || missing_tax_information? || !legal_entity.default_payout_method_ready?
+  end
+
+  # Never true for payments that don't need a tax form (e.g. goods), even if the
+  # legal entity isn't payable for another reason, like a ban.
+  def missing_tax_information?
+    requires_tax_form && !legal_entity&.payable?
   end
 
   def update_requires_tax_form

@@ -6,10 +6,10 @@
       <thead>
         <tr>
           <th>Name</th>
-          <th>Number</th>
-          <th>Type</th>
-          <th>Status</th>
-          <th class="text-right">Issued on</th>
+          <th class="hidden sm:table-cell">Number</th>
+          <th class="hidden sm:table-cell">Type</th>
+          <th class="text-right sm:text-left">Status</th>
+          <th class="text-right hidden sm:table-cell">Issued on</th>
         </tr>
       </thead>
       <tbody>
@@ -17,13 +17,22 @@
           <%# Cardholders keep their cards after leaving an organization, but can no longer open them %>
           <% linkable = allowed_to?(:show?, c) %>
           <tr class="<%= "clickable" if linkable %>">
-            <td><%= (c.card_grant.present? ? c.card_grant.purpose : c.name).presence || tag.span("—", class: "muted") %></td>
-            <td class="ph-mask"><%= c.hidden_card_number_with_last_four %></td>
-            <td><%= c.virtual? ? "Virtual" : "Physical" %></td>
-            <td><span class="ml0 badge bg-<%= c.state %>"><%= c.state_text %></span></td>
-            <td class="text-right">
-              <%= format_date c.created_at %>
+            <td class="whitespace-normal">
+              <div><%= (c.card_grant.present? ? c.card_grant.purpose : c.name).presence || tag.span("—", class: "muted") %></div>
+              <div class="sm:hidden flex flex-wrap items-center gap-1.5 mt-0.5 text-xs muted">
+                <span class="ph-mask"><%= c.hidden_card_number_with_last_four %></span>
+                <span><%= c.virtual? ? "Virtual" : "Physical" %></span>
+                <%= format_short_date c.created_at %>
+              </div>
+            </td>
+            <td class="hidden sm:table-cell ph-mask"><%= c.hidden_card_number_with_last_four %></td>
+            <td class="hidden sm:table-cell"><%= c.virtual? ? "Virtual" : "Physical" %></td>
+            <td class="text-right sm:text-left">
+              <span class="ml0 badge bg-<%= c.state %>"><%= c.state_text %></span>
               <%= link_to "", stripe_card_path(c), class: "stretched-link", data: stripe_card_popover_data(c) if linkable %>
+            </td>
+            <td class="text-right hidden sm:table-cell">
+              <%= format_date c.created_at %>
             </td>
           </tr>
         <% end %>
