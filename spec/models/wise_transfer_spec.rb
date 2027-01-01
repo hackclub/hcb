@@ -334,4 +334,45 @@ RSpec.describe WiseTransfer do
       expect(transfer.errors[:ledger]).to include("must exist")
     end
   end
+
+  describe "state timestamps" do
+    let_it_be(:event) { create(:event) }
+    let(:wise_transfer) { create(:wise_transfer, event:) }
+
+    before { freeze_time }
+
+    it "records the deposit" do
+      wise_transfer.mark_approved!
+      wise_transfer.mark_sent!
+      wise_transfer.mark_deposited!
+
+      expect(wise_transfer.reload).to have_attributes(approved_at: Time.current, sent_at: Time.current, deposited_at: Time.current)
+    end
+
+    it "records a failure" do
+      wise_transfer.mark_failed!("Account closed")
+
+      expect(wise_transfer.reload).to have_attributes(failed_at: Time.current, rejected_at: nil)
+    end
+
+    it "records a rejection from review without a cancellation" do
+      wise_transfer.mark_rejected!
+
+      expect(wise_transfer.reload).to have_attributes(rejected_at: Time.current, canceled_at: nil)
+    end
+
+    it "records who canceled it" do
+      user = create(:user)
+      wise_transfer.cancel!(user)
+
+      expect(wise_transfer.reload).to have_attributes(aasm_state: "rejected", rejected_at: Time.current, canceled_at: Time.current, canceled_by: user)
+    end
+
+    it "records a rejection after approval as a cancellation by nobody in particular" do
+      wise_transfer.mark_approved!
+      wise_transfer.mark_rejected!
+
+      expect(wise_transfer.reload).to have_attributes(rejected_at: Time.current, canceled_at: Time.current, canceled_by: nil)
+    end
+  end
 end

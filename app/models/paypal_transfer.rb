@@ -8,22 +8,30 @@
 #  aasm_state      :string           not null
 #  amount_cents    :integer          not null
 #  approved_at     :datetime
+#  canceled_at     :datetime
+#  deposited_at    :datetime
+#  failed_at       :datetime
 #  memo            :string           not null
 #  payment_for     :string           not null
 #  recipient_email :string           not null
 #  recipient_name  :string           not null
+#  rejected_at     :datetime
 #  created_at      :datetime         not null
 #  updated_at      :datetime         not null
+#  canceled_by_id  :bigint
 #  event_id        :bigint           not null
 #  user_id         :bigint           not null
 #
 # Indexes
 #
-#  index_paypal_transfers_on_event_id  (event_id)
-#  index_paypal_transfers_on_user_id   (user_id)
+#  index_paypal_transfers_on_canceled_by_id                  (canceled_by_id)
+#  index_paypal_transfers_on_event_id                        (event_id)
+#  index_paypal_transfers_on_event_id_and_created_at_and_id  (event_id,created_at,id)
+#  index_paypal_transfers_on_user_id                         (user_id)
 #
 # Foreign Keys
 #
+#  fk_rails_...  (canceled_by_id => users.id)
 #  fk_rails_...  (event_id => events.id)
 #  fk_rails_...  (user_id => users.id)
 #
@@ -43,6 +51,7 @@ class PaypalTransfer < ApplicationRecord
   has_many :approval_attempts, as: :transfer, class_name: "Governance::Admin::Transfer::ApprovalAttempt", inverse_of: :transfer
   belongs_to :event
   belongs_to :user
+  belongs_to :canceled_by, class_name: "User", optional: true
 
   has_one :canonical_pending_transaction
   has_one :reimbursement_payout_holding, class_name: "Reimbursement::PayoutHolding", inverse_of: :paypal_transfer, required: false

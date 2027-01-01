@@ -17,18 +17,24 @@
 #  approved_at               :datetime
 #  bic_code_bidx             :string           not null
 #  bic_code_ciphertext       :string           not null
+#  canceled_at               :datetime
 #  currency                  :string           default("USD"), not null
+#  deposited_at              :datetime
+#  failed_at                 :datetime
 #  memo                      :string           not null
 #  payment_for               :string           not null
 #  recipient_country         :integer
 #  recipient_email           :string           not null
 #  recipient_information     :jsonb
 #  recipient_name            :string           not null
+#  rejected_at               :datetime
 #  return_reason             :text
 #  send_email_notification   :boolean          default(FALSE)
 #  uetr                      :string
+#  usd_amount_cents_estimate :integer
 #  created_at                :datetime         not null
 #  updated_at                :datetime         not null
+#  canceled_by_id            :bigint
 #  column_id                 :text
 #  event_id                  :bigint           not null
 #  ledger_id                 :bigint           not null
@@ -37,15 +43,18 @@
 #
 # Indexes
 #
-#  index_wires_on_column_id             (column_id) UNIQUE
-#  index_wires_on_event_id              (event_id)
-#  index_wires_on_ledger_id             (ledger_id)
-#  index_wires_on_payment_recipient_id  (payment_recipient_id)
-#  index_wires_on_uetr                  (uetr)
-#  index_wires_on_user_id               (user_id)
+#  index_wires_on_canceled_by_id                  (canceled_by_id)
+#  index_wires_on_column_id                       (column_id) UNIQUE
+#  index_wires_on_event_id                        (event_id)
+#  index_wires_on_event_id_and_created_at_and_id  (event_id,created_at,id)
+#  index_wires_on_ledger_id                       (ledger_id)
+#  index_wires_on_payment_recipient_id            (payment_recipient_id)
+#  index_wires_on_uetr                            (uetr)
+#  index_wires_on_user_id                         (user_id)
 #
 # Foreign Keys
 #
+#  fk_rails_...  (canceled_by_id => users.id)
 #  fk_rails_...  (event_id => events.id)
 #  fk_rails_...  (ledger_id => ledgers.id)
 #  fk_rails_...  (user_id => users.id)
@@ -95,6 +104,7 @@ class Wire < ApplicationRecord
   belongs_to :ledger
   before_validation :assign_ledger, if: -> { new_record? || will_save_change_to_event_id? }
   belongs_to :user
+  belongs_to :canceled_by, class_name: "User", optional: true
 
   has_one :canonical_pending_transaction
 
@@ -103,6 +113,8 @@ class Wire < ApplicationRecord
 
   include PublicActivity::Model
   tracked owner: proc { |controller, record| record.user || controller&.current_user }, event_id: proc { |controller, record| record.event.id }, only: [:create]
+
+  before_save :store_usd_estimate, if: -> { new_record? || will_save_change_to_amount_cents? || will_save_change_to_currency? }
 
   after_create do
     create_canonical_pending_transaction!(
@@ -210,9 +222,9 @@ class Wire < ApplicationRecord
   def usd_amount_cents
     return -1 * local_hcb_code.amount_cents unless local_hcb_code.nil? || local_hcb_code.no_transactions?
 
-    # Creating a wire reads this several times, and each conversion fetches exchange rates.
-    @converted_usd_amount_cents ||= {}
-    @converted_usd_amount_cents[[amount_cents, currency]] ||= MoneyService.convert_to_usd(amount_cents, currency)
+    return amount_cents if currency == "USD"
+
+    usd_amount_cents_estimate || converted_usd_amount_cents
   end
 
   # Batch version of #usd_amount_cents (keep in sync). Returns { wire_id => cents }.
@@ -226,8 +238,10 @@ class Wire < ApplicationRecord
                 -ct_sums[wire.hcb_code]
               elsif pt_sums.key?(wire.hcb_code)
                 -pt_sums[wire.hcb_code]
+              elsif wire.currency == "USD"
+                wire.amount_cents
               else
-                MoneyService.convert_to_usd(wire.amount_cents, wire.currency)
+                wire.usd_amount_cents_estimate || MoneyService.convert_to_usd(wire.amount_cents, wire.currency)
               end
 
       [wire.id, cents]
@@ -296,7 +310,9 @@ class Wire < ApplicationRecord
     pending?
   end
 
-  def cancel!(_canceled_by = nil)
+  def cancel!(canceled_by = nil)
+    self.canceled_at = Time.current
+    self.canceled_by = canceled_by
     mark_rejected!
   end
 
@@ -307,6 +323,17 @@ class Wire < ApplicationRecord
   end
 
   private
+
+  # The exchange rate moves, so keep what the wire was worth when its amount was set.
+  def store_usd_estimate
+    self.usd_amount_cents_estimate = currency == "USD" ? nil : converted_usd_amount_cents
+  end
+
+  # Creating a wire reads this several times, and each conversion fetches exchange rates.
+  def converted_usd_amount_cents
+    @converted_usd_amount_cents ||= {}
+    @converted_usd_amount_cents[[amount_cents, currency]] ||= MoneyService.convert_to_usd(amount_cents, currency)
+  end
 
   def assign_ledger
     self.ledger = event&.ledger

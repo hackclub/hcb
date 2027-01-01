@@ -58,4 +58,47 @@ RSpec.describe CheckDeposit do
       expect(state(check_deposit)).to eq([:success, "Deposited"])
     end
   end
+
+  describe "status timestamps" do
+    let(:check_deposit) { create(:check_deposit) }
+
+    before { freeze_time }
+
+    it "leaves them empty until the deposit goes to the bank" do
+      check_deposit.update!(status: :manual_submission_required)
+
+      expect(check_deposit.reload).to have_attributes(sent_at: nil, completed_at: nil, rejected_at: nil, failed_at: nil, returned_at: nil)
+    end
+
+    it "records each status as the deposit reaches it" do
+      check_deposit.update!(status: :submitted, column_id: "chkd_123")
+      travel 1.day
+      check_deposit.update!(status: :deposited)
+      travel 1.day
+      check_deposit.update!(status: :returned)
+
+      expect(check_deposit.reload).to have_attributes(sent_at: 2.days.ago, completed_at: 1.day.ago, returned_at: Time.current)
+    end
+
+    it "records a rejection before the deposit was sent" do
+      check_deposit.update!(status: :rejected)
+
+      expect(check_deposit.reload).to have_attributes(rejected_at: Time.current, failed_at: nil)
+    end
+
+    it "records a rejection after the deposit was sent as a failure" do
+      check_deposit.update!(status: :submitted, column_id: "chkd_123")
+      check_deposit.update!(status: :rejected)
+
+      expect(check_deposit.reload).to have_attributes(rejected_at: nil, failed_at: Time.current)
+    end
+
+    it "doesn't move a time when something else changes" do
+      check_deposit.update!(status: :submitted, column_id: "chkd_123")
+      travel 1.day
+      check_deposit.update!(amount_cents: 30_00)
+
+      expect(check_deposit.reload.sent_at).to eq(1.day.ago)
+    end
+  end
 end

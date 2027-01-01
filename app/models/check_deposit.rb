@@ -6,8 +6,13 @@
 #
 #  id               :bigint           not null, primary key
 #  amount_cents     :integer
+#  completed_at     :datetime
+#  failed_at        :datetime
 #  increase_status  :string
+#  rejected_at      :datetime
 #  rejection_reason :string
+#  returned_at      :datetime
+#  sent_at          :datetime
 #  created_at       :datetime         not null
 #  updated_at       :datetime         not null
 #  back_file_id     :string
@@ -19,10 +24,11 @@
 #
 # Indexes
 #
-#  index_check_deposits_on_column_id      (column_id) UNIQUE
-#  index_check_deposits_on_created_by_id  (created_by_id)
-#  index_check_deposits_on_event_id       (event_id)
-#  index_check_deposits_on_increase_id    (increase_id) UNIQUE
+#  index_check_deposits_on_column_id                       (column_id) UNIQUE
+#  index_check_deposits_on_created_by_id                   (created_by_id)
+#  index_check_deposits_on_event_id                        (event_id)
+#  index_check_deposits_on_event_id_and_created_at_and_id  (event_id,created_at,id)
+#  index_check_deposits_on_increase_id                     (increase_id) UNIQUE
 #
 # Foreign Keys
 #
@@ -53,6 +59,8 @@ class CheckDeposit < ApplicationRecord
   belongs_to :event
   belongs_to :created_by, class_name: "User"
   has_one :canonical_pending_transaction
+
+  before_save :stamp_status_timestamp, if: :will_save_change_to_increase_status?
 
   after_create_commit :submit!
 
@@ -119,6 +127,17 @@ class CheckDeposit < ApplicationRecord
     create_canonical_pending_transaction!(event:, amount_cents:, memo: "CHECK DEPOSIT", date: created_at)
   end
 
+  # The column that records when the deposit reached `status`, if there is one.
+  # A rejection after the deposit went to the bank is a failure.
+  def timestamp_attribute_for(status)
+    case status
+    when "submitted" then :sent_at
+    when "deposited" then :completed_at
+    when "returned" then :returned_at
+    when "rejected" then column_id || increase_id ? :failed_at : :rejected_at
+    end
+  end
+
   include HasHcbCode
   has_hcb_code TransactionGroupingEngine::Calculate::HcbCode::CHECK_DEPOSIT_CODE
 
@@ -174,6 +193,13 @@ class CheckDeposit < ApplicationRecord
     return nil if estimated.nil?
 
     estimated
+  end
+
+  private
+
+  def stamp_status_timestamp
+    attribute = timestamp_attribute_for(increase_status)
+    self[attribute] = Time.current if attribute
   end
 
 end

@@ -237,4 +237,85 @@ RSpec.describe Wire, type: :model do
       expect(batch.values).to include(105_00, 77_00, 600_00)
     end
   end
+
+  describe "#usd_amount_cents_estimate" do
+    let_it_be(:event) { create(:event, :with_positive_balance) }
+
+    before { allow(ColumnService).to receive(:get).and_return("country_code" => "DE") }
+
+    def without_transactions(wire)
+      CanonicalPendingTransaction.where(hcb_code: wire.hcb_code).update_all(hcb_code: nil)
+      Wire.find(wire.id)
+    end
+
+    it "keeps the USD amount a wire in another currency was created at" do
+      wire = create(:wire, event:, currency: "GBP", amount_cents: 600_00)
+
+      expect(wire.reload.usd_amount_cents_estimate).to eq(MoneyService.convert_to_usd(600_00, "GBP"))
+    end
+
+    it "is empty for a USD wire" do
+      expect(create(:wire, event:).reload.usd_amount_cents_estimate).to be_nil
+    end
+
+    it "follows an edit to the amount or currency" do
+      wire = create(:wire, event:, currency: "GBP", amount_cents: 600_00)
+
+      wire.update!(amount_cents: 700_00)
+      expect(wire.usd_amount_cents_estimate).to eq(MoneyService.convert_to_usd(700_00, "GBP"))
+
+      wire.update!(currency: "USD")
+      expect(wire.usd_amount_cents_estimate).to be_nil
+    end
+
+    it "is used instead of a new conversion once the wire has no transaction" do
+      wire = without_transactions(create(:wire, event:, currency: "GBP", amount_cents: 600_00))
+      wire.update_columns(usd_amount_cents_estimate: 123_45)
+      expect(MoneyService).not_to receive(:convert_to_usd)
+
+      expect(wire.usd_amount_cents).to eq(123_45)
+      expect(Wire.usd_amount_cents_by_id([wire])).to eq(wire.id => 123_45)
+    end
+
+    it "gives way to the transaction's amount" do
+      wire = create(:wire, event:, currency: "GBP", amount_cents: 600_00)
+      create(:canonical_transaction, amount_cents: -710_00).update_columns(hcb_code: wire.hcb_code)
+
+      expect(Wire.find(wire.id).usd_amount_cents).to eq(710_00)
+    end
+  end
+
+  describe "state timestamps" do
+    let_it_be(:event) { create(:event, :with_positive_balance) }
+    let(:wire) { create(:wire, event:) }
+
+    before do
+      allow(ColumnService).to receive(:get).and_return("country_code" => "DE")
+      freeze_time
+    end
+
+    it "records the deposit, then the return" do
+      wire.mark_approved!
+      wire.mark_deposited!
+      expect(wire.reload).to have_attributes(approved_at: Time.current, deposited_at: Time.current, failed_at: nil)
+
+      travel 1.day
+      wire.mark_failed!("Account closed")
+      expect(wire.reload).to have_attributes(deposited_at: 1.day.ago, failed_at: Time.current)
+    end
+
+    it "records who canceled it" do
+      user = create(:user)
+      wire.cancel!(user)
+
+      expect(wire.reload).to have_attributes(aasm_state: "rejected", rejected_at: Time.current, canceled_at: Time.current, canceled_by: user)
+    end
+
+    it "records a rejection, and doesn't call it a cancellation even after the wire was sent" do
+      wire.mark_approved!
+      wire.mark_rejected!
+
+      expect(wire.reload).to have_attributes(rejected_at: Time.current, canceled_at: nil, canceled_by: nil)
+    end
+  end
 end
