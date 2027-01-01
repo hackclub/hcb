@@ -842,4 +842,43 @@ RSpec.describe CardGrantsController do
       expect(card_grant.reload.balance).to eq(Money.new(12_34, :usd))
     end
   end
+
+  describe "#cancel" do
+    let(:event) { create(:event, :with_positive_balance, plan_type: Event::Plan::HackClubAffiliate) }
+    let(:card_grant) { create(:card_grant, event:, amount_cents: 10_00, stripe_card: nil) }
+
+    before { create_session(create(:organizer_position, event:, role: :manager).user, verified: true) }
+
+    it "succeeds quietly when the grant is already canceled" do
+      post(:cancel, params: { event_id: event.slug, id: card_grant.hashid })
+      expect(card_grant.reload).to be_canceled
+
+      expect { post(:cancel, params: { event_id: event.slug, id: card_grant.hashid }) }.not_to change(Disbursement, :count)
+      expect(flash[:error]).to be_nil
+      expect(flash[:success]).to eq("Grant canceled.")
+    end
+
+    it "still refuses an expired grant" do
+      card_grant.update!(status: :expired)
+
+      post(:cancel, params: { event_id: event.slug, id: card_grant.hashid })
+
+      expect(flash[:error]).to eq("You are not authorized to perform this action.")
+    end
+  end
+
+  describe "the cancel button" do
+    it "is disabled once the grant is canceled, though canceling again is allowed" do
+      event = create(:event, :with_positive_balance, plan_type: Event::Plan::HackClubAffiliate)
+      card_grant = create(:card_grant, event:, stripe_card: nil)
+      manager = create(:organizer_position, event:, role: :manager).user
+      allow(controller).to receive(:current_user).and_return(manager)
+      controller.instance_variable_set(:@event, event)
+      button = -> { Nokogiri::HTML(controller.view_context.render("card_grants/actions/cancel", card_grant:)).at_css("button") }
+
+      expect(button.call["disabled"]).to be_nil
+      card_grant.update!(status: :canceled)
+      expect(button.call["disabled"]).to be_present
+    end
+  end
 end

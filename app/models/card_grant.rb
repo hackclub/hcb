@@ -304,7 +304,9 @@ class CardGrant < ApplicationRecord
     disbursement.outgoing_disbursement.local_hcb_code.update_custom_memo!(custom_memo)
   end
 
+  # Canceling a canceled grant does nothing, so that repeating the request is safe.
   def cancel!(canceled_by = User.system_user, expired: false)
+    return if canceled?
     raise ArgumentError, "Grant is already #{status}" unless active?
 
     zero!(custom_memo: "Returning #{expired ? "expired" : "canceled"} grant to #{user.name}", requested_by: canceled_by) if balance > 0
@@ -390,6 +392,7 @@ class CardGrant < ApplicationRecord
   end
 
   def convert_to_reimbursement_report!
+    raise ArgumentError, "Grant is already #{status}" unless active?
     raise ArgumentError, "card grant should have a non-zero balance" if balance.zero?
     raise ArgumentError, "card grant should have a positive balance" unless balance.positive?
 

@@ -50,6 +50,8 @@ class OrganizerPositionDeletionRequest < ApplicationRecord
   after_create_commit { OrganizerPositionDeletionRequestMailer.with(opdr: self).notify_operations.deliver_later }
 
   validates_presence_of :reason
+  # Only on create: closing a request, or reopening one, is up to HCB.
+  validate :no_other_open_request, on: :create
 
   def assigned?
     assignee.present?
@@ -117,6 +119,12 @@ class OrganizerPositionDeletionRequest < ApplicationRecord
   end
 
   private
+
+  def no_other_open_request
+    return unless self.class.not_closed.exists?(organizer_position_id:)
+
+    errors.add(:organizer_position_id, :taken, message: "already has an open removal request")
+  end
 
   def organizer_stripe_cards
     organizer_position.user.stripe_cards.where(event: organizer_position.event)

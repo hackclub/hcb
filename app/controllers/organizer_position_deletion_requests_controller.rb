@@ -110,9 +110,8 @@ class OrganizerPositionDeletionRequestsController < ApplicationController
     @event = @opdr.organizer_position.event
   end
 
-  # Admins can still file another request.
   def blocked_by_open_request?
-    @op.organizer_position_deletion_requests.not_closed.exists? && !allowed_to?(:create?, @opdr)
+    @op.organizer_position_deletion_requests.not_closed.exists?
   end
 
   def redirect_to_team_with_open_request

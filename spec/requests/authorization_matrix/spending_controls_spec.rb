@@ -52,7 +52,20 @@ RSpec.describe "Authorization matrix: spending controls", type: :request do
       delete event_organizer_position_spending_control_path(event, position, @control)
     end
 
-    after { expect(OrganizerPosition::Spending::Control.exists?(@control.id)).to be(!instance_exec(&allowed_row)) }
+    # The control is kept, as history, even though it has no allowances.
+    after { expect(@control.reload.active).to be(!instance_exec(&allowed_row)) }
+  end
+
+  it "lists a past control that had no allowances" do
+    event = create(:event)
+    position = create(:organizer_position, event:, role: :member)
+    OrganizerPosition::Spending::Control.create!(organizer_position: position).deactivate
+    authz_sign_in(create(:organizer_position, event:, role: :manager).user)
+
+    get event_organizer_position_spending_controls_path(event, position)
+
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include("View <strong>1</strong> previous spending controls")
   end
 
   describe "a member lifting their own control" do
