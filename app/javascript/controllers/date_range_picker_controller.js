@@ -1029,7 +1029,7 @@ export default class extends Controller {
       'data-role': `typed-${which}`,
       // The popover's input group styles type="text"; inline fields use .input
       type: popover ? 'text' : null,
-      class: popover ? null : 'input text-center text-sm !px-0.5',
+      class: popover ? null : 'input text-center text-base sm:text-sm !px-0.5',
       // The ARIA date picker pattern: a combobox that opens a dialog
       role: popover ? 'combobox' : null,
       'aria-haspopup': popover ? 'dialog' : null,

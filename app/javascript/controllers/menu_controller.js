@@ -4,6 +4,7 @@ import {
   computePosition,
   flip,
   offset,
+  shift,
   size,
 } from '@floating-ui/dom'
 import gsap from 'gsap'
@@ -173,8 +174,9 @@ export default class extends Controller {
       middleware: [
         offset(this.placementValue.includes('top') ? 0 : 10),
         flip({ padding: 4 }),
+        shift({ padding: 8 }),
         size({
-          padding: 5,
+          padding: 8,
           apply({ availableHeight, availableWidth, elements }) {
             Object.assign(elements.floating.style, {
               maxHeight: `${availableHeight}px`,
