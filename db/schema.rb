@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2027_01_01_031800) do
+ActiveRecord::Schema[8.1].define(version: 2027_01_01_031500) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -554,22 +554,16 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_031800) do
     t.integer "amount_cents"
     t.string "back_file_id"
     t.string "column_id"
-    t.datetime "completed_at"
     t.datetime "created_at", null: false
     t.bigint "created_by_id", null: false
     t.bigint "event_id", null: false
-    t.datetime "failed_at"
     t.string "front_file_id"
     t.string "increase_id"
     t.string "increase_status"
-    t.datetime "rejected_at"
     t.string "rejection_reason"
-    t.datetime "returned_at"
-    t.datetime "sent_at"
     t.datetime "updated_at", null: false
     t.index ["column_id"], name: "index_check_deposits_on_column_id", unique: true
     t.index ["created_by_id"], name: "index_check_deposits_on_created_by_id"
-    t.index ["event_id", "created_at", "id"], name: "index_check_deposits_on_event_id_and_created_at_and_id"
     t.index ["event_id"], name: "index_check_deposits_on_event_id"
     t.index ["increase_id"], name: "index_check_deposits_on_increase_id", unique: true
   end
@@ -2150,6 +2144,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_031800) do
   create_table "payments", force: :cascade do |t|
     t.string "aasm_state", null: false
     t.integer "amount_cents", null: false
+    t.datetime "canceled_at"
     t.string "classification", default: "general_services", null: false
     t.datetime "created_at", null: false
     t.bigint "creator_id", null: false
@@ -2170,21 +2165,14 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_031800) do
     t.string "aasm_state", null: false
     t.integer "amount_cents", null: false
     t.datetime "approved_at"
-    t.datetime "canceled_at"
-    t.bigint "canceled_by_id"
     t.datetime "created_at", null: false
-    t.datetime "deposited_at"
     t.bigint "event_id", null: false
-    t.datetime "failed_at"
     t.string "memo", null: false
     t.string "payment_for", null: false
     t.string "recipient_email", null: false
     t.string "recipient_name", null: false
-    t.datetime "rejected_at"
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
-    t.index ["canceled_by_id"], name: "index_paypal_transfers_on_canceled_by_id"
-    t.index ["event_id", "created_at", "id"], name: "index_paypal_transfers_on_event_id_and_created_at_and_id"
     t.index ["event_id"], name: "index_paypal_transfers_on_event_id"
     t.index ["user_id"], name: "index_paypal_transfers_on_user_id"
   end
@@ -3193,14 +3181,10 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_031800) do
     t.datetime "approved_at"
     t.string "bic_code_bidx", null: false
     t.string "bic_code_ciphertext", null: false
-    t.datetime "canceled_at"
-    t.bigint "canceled_by_id"
     t.text "column_id"
     t.datetime "created_at", null: false
     t.string "currency", default: "USD", null: false
-    t.datetime "deposited_at"
     t.bigint "event_id", null: false
-    t.datetime "failed_at"
     t.bigint "ledger_id", null: false
     t.string "memo", null: false
     t.string "payment_for", null: false
@@ -3209,16 +3193,12 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_031800) do
     t.string "recipient_email", null: false
     t.jsonb "recipient_information"
     t.string "recipient_name", null: false
-    t.datetime "rejected_at"
     t.text "return_reason"
     t.boolean "send_email_notification", default: false
     t.string "uetr"
     t.datetime "updated_at", null: false
-    t.integer "usd_amount_cents_estimate"
     t.bigint "user_id", null: false
-    t.index ["canceled_by_id"], name: "index_wires_on_canceled_by_id"
     t.index ["column_id"], name: "index_wires_on_column_id", unique: true
-    t.index ["event_id", "created_at", "id"], name: "index_wires_on_event_id_and_created_at_and_id"
     t.index ["event_id"], name: "index_wires_on_event_id"
     t.index ["ledger_id"], name: "index_wires_on_ledger_id"
     t.index ["payment_recipient_id"], name: "index_wires_on_payment_recipient_id"
@@ -3236,13 +3216,9 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_031800) do
     t.integer "amount_cents", null: false
     t.datetime "approved_at"
     t.string "bank_name"
-    t.datetime "canceled_at"
-    t.bigint "canceled_by_id"
     t.datetime "created_at", null: false
     t.string "currency", null: false
-    t.datetime "deposited_at"
     t.bigint "event_id", null: false
-    t.datetime "failed_at"
     t.bigint "ledger_id", null: false
     t.string "payment_for", null: false
     t.integer "quoted_usd_amount_cents"
@@ -3251,17 +3227,13 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_031800) do
     t.text "recipient_information_ciphertext"
     t.string "recipient_name", null: false
     t.text "recipient_phone_number"
-    t.datetime "rejected_at"
     t.text "return_reason"
     t.datetime "sent_at"
     t.datetime "updated_at", null: false
     t.integer "usd_amount_cents"
     t.bigint "user_id", null: false
     t.text "wise_id"
-    t.bigint "wise_quote_id"
     t.text "wise_recipient_id"
-    t.index ["canceled_by_id"], name: "index_wise_transfers_on_canceled_by_id"
-    t.index ["event_id", "created_at", "id"], name: "index_wise_transfers_on_event_id_and_created_at_and_id"
     t.index ["event_id"], name: "index_wise_transfers_on_event_id"
     t.index ["ledger_id"], name: "index_wise_transfers_on_ledger_id"
     t.index ["user_id"], name: "index_wise_transfers_on_user_id"
@@ -3441,7 +3413,6 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_031800) do
   add_foreign_key "payment_recipients", "events"
   add_foreign_key "paypal_transfers", "events"
   add_foreign_key "paypal_transfers", "users"
-  add_foreign_key "paypal_transfers", "users", column: "canceled_by_id"
   add_foreign_key "payroll_invoices", "payments"
   add_foreign_key "payroll_invoices", "payroll_positions"
   add_foreign_key "payroll_invoices", "users", column: "reviewed_by_id"
@@ -3507,11 +3478,9 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_031800) do
   add_foreign_key "wires", "events"
   add_foreign_key "wires", "ledgers"
   add_foreign_key "wires", "users"
-  add_foreign_key "wires", "users", column: "canceled_by_id"
   add_foreign_key "wise_transfers", "events"
   add_foreign_key "wise_transfers", "ledgers"
   add_foreign_key "wise_transfers", "users"
-  add_foreign_key "wise_transfers", "users", column: "canceled_by_id"
   create_function :hcb_code_type, sql_definition: <<-'SQL'
       CREATE OR REPLACE FUNCTION public.hcb_code_type(hcb_code text)
        RETURNS text
