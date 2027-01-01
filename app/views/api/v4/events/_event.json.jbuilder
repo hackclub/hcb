@@ -24,6 +24,9 @@ object_shape(json, event, object_name: "organization") do
     end
   end
 
+  # Whether the organization pays people through /payments and /payees.
+  json.payments_enabled event.plan.transfers_enabled? && event.payments_enabled? if expand?(:payments_enabled)
+
   if expand?(:balance_cents)
     json.balance_cents event.balance_available
     json.fee_balance_cents event.fronted_fee_balance_v2_cents

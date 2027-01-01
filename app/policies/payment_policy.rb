@@ -9,6 +9,9 @@ class PaymentPolicy < ApplicationPolicy
     user.present? && record.event.users.exists?(id: user.id)
   end
 
+  # v4 is for the org's team. Recipients see what they're paid on the web.
+  def show_in_v4? = auditor_or_reader?
+
   # `with:` since `allowed_to?` would otherwise ask the org of this policy.
   def new? = allowed_to?(:new_payment?, record, with: EventPolicy)
   def create? = allowed_to?(:create_payment?, record, with: EventPolicy)
