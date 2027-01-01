@@ -47,6 +47,12 @@ module Api
         Current.api_transport = request.env["hcb.mcp.dispatch"] ? :mcp : :http
       end
 
+      # Errors call this too, so every response has these headers.
+      def set_response_headers
+        response.headers["Vary"] = [*response.headers["Vary"].to_s.split(/,\s*/), "Authorization"].uniq.join(", ")
+        response.headers["Cache-Control"] = request.authorization.present? ? "private, no-store" : "public, no-cache"
+      end
+
       # Checks that aren't built yet. Delete a stub when including the concern
       # that implements it, or the stub wins.
       def authenticate! = nil
@@ -60,7 +66,6 @@ module Api
       def require_confirmation! = nil
       def record_idempotent_result = yield
       def verify_list_scoped = nil
-      def set_response_headers = nil
 
     end
   end

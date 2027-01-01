@@ -85,13 +85,15 @@ module Api
       end
 
       def render_api_error(error, exception: error)
-        Rails.error.report(exception) if error.status >= 500
+        Rails.error.report(exception) if error.status >= 500 || Api::V5::ProviderErrors.report?(exception)
 
         # Not `render`, which refuses to replace a body: a callback can fail after
         # the action has rendered
         self.status = error.status
         self.content_type = "application/json"
         self.response_body = error.to_json
+        # Its callback doesn't run after an exception
+        set_response_headers
       end
     end
   end
