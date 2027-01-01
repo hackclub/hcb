@@ -27,6 +27,7 @@
 #
 #  index_contracts_on_contractable   (contractable_type,contractable_id)
 #  index_contracts_on_document_id    (document_id)
+#  index_contracts_on_external_id    (external_id)
 #  index_contracts_on_reissue_of_id  (reissue_of_id)
 #
 # Foreign Keys
