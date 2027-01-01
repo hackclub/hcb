@@ -2,20 +2,16 @@
 
 require "rails_helper"
 
-# See spec/support/admin_ui_parity_helpers.rb.
+# See spec/support/admin_form_contract_helpers.rb.
 RSpec.describe AdminController, type: :controller do
   include SessionSupport
-  include AdminUiParityHelpers
+  include AdminFormContractHelpers
   render_views
 
   let_it_be(:event) { create(:event, :with_positive_balance) }
   let_it_be(:user) { create(:user) }
 
-  before do
-    admin = create(:user, :make_admin)
-    Flipper.enable(Admin::SidebarLayout::FLAG, admin)
-    create_session(admin, verified: true)
-  end
+  before { create_session(create(:user, :make_admin), verified: true) }
 
   def common_attrs
     { event:, user:, amount_cents: 5_500, recipient_name: "Orpheus", recipient_email: "payee@example.com", payment_for: "Venue deposit" }
@@ -102,18 +98,15 @@ RSpec.describe AdminController, type: :controller do
       expect(form_fields("get", edit_wire_path(wire))).to eq([])
     end
 
-    [true, false].each do |sidebar|
-      it "wire (sent): rejectable until it's deposited, #{sidebar ? "with" : "without"} the sidebar flag" do
-        Flipper.disable(Admin::SidebarLayout::FLAG) unless sidebar
-        wire = build_wire(aasm_state: "approved")
+    it "wire (sent): rejectable until it's deposited" do
+      wire = build_wire(aasm_state: "approved")
 
-        get :wire_process, params: { id: wire.id }
-        expect(response.body).to include("Reject as failed")
+      get :wire_process, params: { id: wire.id }
+      expect(response.body).to include("Reject as failed")
 
-        wire.update_column(:aasm_state, "deposited")
-        get :wire_process, params: { id: wire.id }
-        expect(response.body).not_to include("Reject as failed")
-      end
+      wire.update_column(:aasm_state, "deposited")
+      get :wire_process, params: { id: wire.id }
+      expect(response.body).not_to include("Reject as failed")
     end
 
     it "wise transfer (pending): approve, reject, mark failed" do
@@ -139,6 +132,16 @@ RSpec.describe AdminController, type: :controller do
 
       # Marking as sent stays locked until the final USD amount is entered.
       expect(page.at_css("input[name='wise_transfer[wise_id]']")["disabled"]).to be_present
+    end
+
+    it "PayPal transfers: only the chosen organization's" do
+      transfer = build_paypal_transfer
+      other = build_paypal_transfer(event: create(:event))
+
+      get :paypal_transfers, params: { event_id: event.id }
+
+      expect(response.body).to include(paypal_transfer_process_admin_path(transfer))
+      expect(response.body).not_to include(paypal_transfer_process_admin_path(other))
     end
 
     it "PayPal transfer (pending): approve, reject, mark failed" do

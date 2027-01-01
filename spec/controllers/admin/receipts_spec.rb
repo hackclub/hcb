@@ -22,17 +22,11 @@ RSpec.describe AdminController, type: :controller do
     let!(:coffee) { create_receipt(filename: "coffee-shop.png", extracted_merchant_name: "Blue Bottle", extracted_total_amount_cents: 1234, extracted_invoice_number: "INV-7781") }
     let!(:hardware) { create_receipt(filename: "IMG_0042.png", extracted_merchant_url: "acehardware.com", extracted_merchant_zip_code: "05482", suggested_memo: "Plywood for the booth") }
 
-    [true, false].each do |sidebar|
-      context "#{sidebar ? "with" : "without"} the sidebar flag" do
-        before { Flipper.enable(Admin::SidebarLayout::FLAG, admin) if sidebar }
+    it "lists every receipt, newest first" do
+      get :receipts
 
-        it "lists every receipt, newest first" do
-          get :receipts
-
-          expect(listed_ids).to eq([hardware.id, coffee.id])
-          expect(response.body).to include("coffee-shop.png", "Blue Bottle", "$12.34", "Receipt bin")
-        end
-      end
+      expect(listed_ids).to eq([hardware.id, coffee.id])
+      expect(response.body).to include("coffee-shop.png", "Blue Bottle", "$12.34", "Receipt bin")
     end
 
     {
@@ -51,8 +45,7 @@ RSpec.describe AdminController, type: :controller do
       end
     end
 
-    it "opens the uploader and an attached ledger item in popovers in the sidebar layout" do
-      Flipper.enable(Admin::SidebarLayout::FLAG, admin)
+    it "opens the uploader and an attached ledger item in popovers" do
       ledger_item = create(:canonical_transaction, memo: "COFFEE SHOP").local_hcb_code.reload.ledger_item
       coffee.update!(receiptable: ledger_item)
 
@@ -63,15 +56,6 @@ RSpec.describe AdminController, type: :controller do
       expect(uploader["data-popover-frame-id"]).to eq("user_admin_#{admin.id}")
       attached = page.at_css("a[href='#{ledger_item_path(ledger_item)}']")
       expect(attached["data-popover-frame-id"]).to eq(ledger_item.public_id)
-    end
-
-    # A user's admin settings only render as a popover frame in the redesign.
-    it "links the uploader without a popover in the old layout" do
-      get :receipts
-
-      uploader = Nokogiri::HTML(response.body).at_css("tbody a[href='#{admin_user_path(admin)}']")
-      expect(uploader).to be_present
-      expect(uploader["data-popover-src"]).to be_nil
     end
 
     it "treats LIKE wildcards in the search literally" do

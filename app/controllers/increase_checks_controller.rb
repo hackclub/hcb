@@ -68,7 +68,7 @@ class IncreaseChecksController < ApplicationController
 
     @check.mark_rejected!(current_user)
 
-    redirect_back_or_to increase_check_process_admin_path(@check), flash: { success: "Check has been canceled." }
+    redirect_after_review increase_check_process_admin_path(@check), flash: { success: "Check has been canceled." }
   end
 
   def stop

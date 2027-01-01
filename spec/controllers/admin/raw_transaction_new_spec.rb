@@ -7,13 +7,9 @@ require "rails_helper"
 # RawCsvTransactionService::Create.
 RSpec.describe AdminController, type: :controller do
   include SessionSupport
-  include AdminUiParityHelpers
+  include AdminFormContractHelpers
 
-  before do
-    admin = create(:user, :make_admin)
-    Flipper.enable(Admin::SidebarLayout::FLAG, admin)
-    create_session(admin, verified: true)
-  end
+  before { create_session(create(:user, :make_admin), verified: true) }
 
   def form_params(**overrides)
     {
@@ -47,16 +43,6 @@ RSpec.describe AdminController, type: :controller do
     post :raw_transaction_create, params: form_params
 
     expect(response).to redirect_to(raw_transaction_new_admin_index_path(form_params))
-    expect(flash[:error]).to eq("bad date")
-  end
-
-  it "sends the admin back to the empty form without the sidebar flag" do
-    Flipper.disable(Admin::SidebarLayout::FLAG)
-    allow(RawCsvTransactionService::Create).to receive(:new).and_raise(ArgumentError, "bad date")
-
-    post :raw_transaction_create, params: form_params
-
-    expect(response).to redirect_to(raw_transaction_new_admin_index_path)
     expect(flash[:error]).to eq("bad date")
   end
 

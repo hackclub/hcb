@@ -12,8 +12,6 @@
   <meta name="theme-color" content="<%= @is_dark && !force_light ? "#17171d" : "#f9fafc" %>">
 <% end %>
 <meta name="apple-itunes-app" content="app-id=6465424810">
-<%# Lets scripts gate fixes that ship with the admin redesign (see mentions.js). %>
-<%= tag.meta name: "admin-redesign", content: "true" if Admin::SidebarLayout.enabled_for?(current_user) %>
 
 <%# Marketing pages force light, so skip the system-theme script that would flip them to dark. %>
 <%= javascript_include_tag "dark", 'data-turbo-track': "reload" unless force_light || bare %>
@@ -24,8 +22,9 @@
   <meta name="turbo-prefetch" content="false">
 <% end %>
 
+<%= stylesheet_link_tag "application", media: "all", 'data-turbo-track': "reload" unless bare %>
+
 <% unless admin || bare %>
-  <%= stylesheet_link_tag "application", media: "all", 'data-turbo-track': "reload" %>
   <% if Rails.env.production? %>
     <script nonce="<%= content_security_policy_script_nonce %>">
       console.log(`%c                   -*%@@%*-

@@ -1,6 +1,6 @@
 <%= turbo_frame_tag "transfer_limit_history" do %>
   <section class="table-container bg-[rgba(255, 255, 255, 0.125)] mt-6">
-    <table class="table">
+    <table class="table text-sm [&_th]:!px-2 [&_td]:!px-2">
       <thead>
         <tr>
           <th>Date</th>
@@ -20,7 +20,7 @@
               <%= render_money(changes["amount_cents"]&.last) %>
             </td>
             <td class="text-right">
-              <%= user_mention changer, default_name: "Unknown" %>
+              <%= user_mention changer, default_name: "Unknown", hide_avatar: true %>
             </td>
           </tr>
         <% end %>

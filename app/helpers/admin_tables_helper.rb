@@ -1,20 +1,10 @@
 # frozen_string_literal: true
 
 module AdminTablesHelper
-  # A table row's "View" pop icon in the admin redesign. It opens in a new tab;
-  # pass popover `data` and a plain click opens the popover instead.
+  # A table row's "View" pop icon. It opens in a new tab; pass popover `data`
+  # and a plain click opens the popover instead.
   def admin_view_icon(path, **options)
     pop_icon_to "external", path, "aria-label": "View", target: "_blank", **options
-  end
-
-  # A row's "View" link in the frames on a user's admin page: the pop icon with
-  # the admin redesign, the plain link without it.
-  def admin_view_link(path, **options)
-    if Admin::SidebarLayout.enabled_for?(current_user)
-      admin_view_icon(path, **options)
-    else
-      link_to "View", path, **options
-    end
   end
 
   # Words that pick a badge colour when a caller doesn't pass one, matched as

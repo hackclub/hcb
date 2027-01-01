@@ -3,17 +3,17 @@
 require "cgi"
 
 module EventsHelper
-  EventReviewStatus = Data.define(:label, :badge_class, :explanation)
+  EventReviewStatus = Data.define(:label, :color, :explanation)
 
   # Copy for the admin review modal: the state's badge label, badge colour, and
   # a line explaining which transitions are still available.
   def event_review_status(event)
     if event.approved?
-      EventReviewStatus.new(label: "Approved", badge_class: "bg-success", explanation: "You can still bring it back to pending or reject it.")
+      EventReviewStatus.new(label: "Approved", color: "success", explanation: "You can still bring it back to pending or reject it.")
     elsif event.rejected?
-      EventReviewStatus.new(label: "Rejected", badge_class: "bg-error", explanation: "This organization was rejected, which can't be undone.")
+      EventReviewStatus.new(label: "Rejected", color: "error", explanation: "This organization was rejected, which can't be undone.")
     else
-      EventReviewStatus.new(label: "Pending", badge_class: "bg-pending", explanation: "This organization is waiting on your review.")
+      EventReviewStatus.new(label: "Pending", color: "pending", explanation: "This organization is waiting on your review.")
     end
   end
 

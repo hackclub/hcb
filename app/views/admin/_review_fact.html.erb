@@ -4,7 +4,7 @@
 <%# locals: (label:, value:, copy: nil, ph_no_capture: false) %>
 <div class="details__row <%= "ph-no-capture" if ph_no_capture %>">
   <strong><%= label %></strong>
-  <span class="min-w-0 break-words"><%= value %></span>
+  <span class="min-w-0 break-words <%= "pr-7" if copy.present? %>"><%= value %></span>
   <% if copy.present? %>
     <div class="right muted pointer tooltipped tooltipped--n"
          aria-label="Copy <%= label.to_s.downcase %>"

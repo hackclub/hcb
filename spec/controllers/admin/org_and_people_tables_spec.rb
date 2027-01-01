@@ -2,17 +2,13 @@
 
 require "rails_helper"
 
-# See spec/support/admin_ui_parity_helpers.rb.
+# See spec/support/admin_form_contract_helpers.rb.
 RSpec.describe AdminController, type: :controller do
   include SessionSupport
-  include AdminUiParityHelpers
+  include AdminFormContractHelpers
   render_views
 
-  before do
-    admin = create(:user, :make_admin)
-    Flipper.enable(Admin::SidebarLayout::FLAG, admin)
-    create_session(admin, verified: true)
-  end
+  before { create_session(create(:user, :make_admin), verified: true) }
 
   describe "index filter forms submit the params the controller reads" do
     {
@@ -60,6 +56,16 @@ RSpec.describe AdminController, type: :controller do
       expect(form.at_css("input[name=activity_since]")["value"]).to eq("2025-12-01")
       expect(form.at_css("input[type=checkbox][name=pending]")["checked"]).to be_present
       expect(form.at_css("input[type=checkbox][name=approved]")["checked"]).to be_present
+    end
+
+    it "narrows to inactive organizations" do
+      active = create(:event, :with_positive_balance, name: "Busy Bees")
+      inactive = create(:event, name: "Sleepy Sloths")
+
+      get :events, params: { active: "inactive" }
+
+      expect(page.at_css("table a[href='#{event_path(inactive)}']")).to be_present
+      expect(page.at_css("table a[href='#{event_path(active)}']")).to be_nil
     end
 
     it "on the balances report's date range" do
@@ -177,19 +183,6 @@ end
 RSpec.describe DocumentsController, type: :controller do
   include SessionSupport
   render_views
-
-  before { Flipper.enable(Admin::SidebarLayout::FLAG) }
-
-  it "keeps the app layout without the sidebar flag" do
-    Flipper.disable(Admin::SidebarLayout::FLAG)
-    create_session(create(:user, :make_auditor), verified: true)
-
-    get :common_index
-
-    expect(response).to have_http_status(:ok)
-    expect(response.body).not_to include("HCB Admin")
-    expect(response.body).to include("Common documents")
-  end
 
   it "still lets auditors (not just admins) see common documents, now in the admin shell" do
     create_session(create(:user, :make_auditor), verified: true)

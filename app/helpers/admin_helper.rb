@@ -1,0 +1,195 @@
+# frozen_string_literal: true
+
+# The admin shell's sidebar tools and the pins on the admin homepage.
+module AdminHelper
+  # Airtable bases with queues for admins: where the sidebar links to, and what
+  # AdminController#airtable_task_size counts for their badges.
+  AIRTABLE_TASKS = {
+    bank_applications: {
+      id: "apppALh5FEOKkhjLR",
+      table: "Events",
+      query: { filterByFormula: "OR(Status='⭐️ New Application', Status='Applied - Approved', Status='Applied - Need Rejection')" },
+      destination: "https://airtable.com/tblctmRFEeluG4do7/viwGhv19cV1ZRj61a"
+    },
+    stickers: {
+      id: "appEzv7w2IBMoxxHe",
+      table: "Bank%20Stickers",
+      query: { filterByFormula: "Status='Pending'" },
+      destination: "https://airtable.com/tblyhkntth4OyQxiO/viwHcxhOKMZnPXUUU"
+    },
+    domains: {
+      id: "appEzv7w2IBMoxxHe",
+      table: "Domains",
+      query: { filterByFormula: "Status='Pending'" },
+      destination: "https://airtable.com/tbl22cXd3Bo9uo0wp/viwcnZyoctJTFGVY2"
+    },
+    onepassword: {
+      id: "appEzv7w2IBMoxxHe",
+      table: "1Password",
+      query: { filterByFormula: "Status='Pending'" },
+      destination: "https://airtable.com/tblcHEZyos3V9DoeI/viwSapKZ8C4ByBuqT"
+    },
+    pvsa: {
+      id: "appEzv7w2IBMoxxHe",
+      table: "PVSA%20Order",
+      query: { filterByFormula: "Status='Pending'" },
+      destination: "https://airtable.com/tbl4ffIbyaEa2fIYW/viw2OPTziXEqOpaLA"
+    },
+    theeventhelper: {
+      id: "appEzv7w2IBMoxxHe",
+      table: "Event%20Insurance",
+      query: { filterByFormula: "Status='Pending'" },
+      destination: "https://airtable.com/tblWlQxkf6L7mEjC4/viwzbku7oWsw5GFEa"
+    },
+    disputed_transactions: {
+      id: "appEzv7w2IBMoxxHe",
+      table: "Disputed%20Transactions",
+      query: { filterByFormula: "Status='Pending'" },
+      destination: "https://airtable.com/appEzv7w2IBMoxxHe/tblTqbwz5AUkzOcVb"
+    },
+    feedback: {
+      id: "appEzv7w2IBMoxxHe",
+      table: "Feedback",
+      query: { filterByFormula: "Status='Pending'" },
+      destination: "https://airtable.com/tblOmqLjWtJZWXn4O/viwuk2j4xsKJo5EqA"
+    },
+    google_workspace_waitlist: {
+      id: "appEzv7w2IBMoxxHe",
+      table: "Google%20Workspace%20Waitlist",
+      query: { filterByFormula: "Status='Pending'" },
+      destination: "https://airtable.com/appEzv7w2IBMoxxHe/tbl9CkfZHKZYrXf1T/viwgfJvrrD9Jn9VLj"
+    },
+    you_ship_we_ship: {
+      id: "appre1xwKlj49p0d4",
+      table: "Users",
+      query: { filterByFormula: "{Verification Status}='Unknown'" },
+      destination: "https://airtable.com/appre1xwKlj49p0d4/tbl2Q2aCWqyBGi9mj/viwVYhUQYyNJOi0EH"
+    },
+    marketing_shipment_request: {
+      id: "appK53aN0fz3sgJ4w",
+      table: "tblvSJMqoXnQyN7co",
+      destination: "https://airtable.com/appK53aN0fz3sgJ4w/tblvSJMqoXnQyN7co/viwk107ZoZqAsFfRS"
+    }
+  }.freeze
+
+  def airtable_task_url(task_name)
+    AIRTABLE_TASKS.dig(task_name, :destination)
+  end
+
+  # Admin tools that aren't in the admin sidebar's nav. Each section shows as a
+  # collapsed section at the bottom of the sidebar.
+  def admin_extra_tool_sections
+    [
+      {
+        title: "Airtable and external tools", pinned_label: "Airtable", icon: "external", cards: [
+          { name: "Applications (Airtable)", path: airtable_task_url(:bank_applications), async_badge: :pending_bank_applications_airtable },
+          { name: "Disputes", path: airtable_task_url(:disputed_transactions), async_badge: :pending_disputed_transactions_airtable },
+          { name: "Feedback", path: airtable_task_url(:feedback), async_badge: :pending_feedback_airtable },
+          { name: "Identity verifications", path: "https://identity.hackclub.com/backend/verifications/pending", async_badge: :pending_identity_vault_verifications },
+          { name: "Warehouse SKUs", path: airtable_task_url(:marketing_shipment_request) },
+          { name: "Stickers", path: airtable_task_url(:stickers), async_badge: :pending_stickers_airtable },
+          { name: "Hackathons", path: "https://dash.hackathons.hackclub.com/sign_in", async_badge: :pending_hackathons_airtable },
+          { name: "1Password", path: airtable_task_url(:onepassword), async_badge: :pending_onepassword_airtable },
+          { name: "Domains", path: airtable_task_url(:domains), async_badge: :pending_domains_airtable },
+          { name: "The Event Helper", path: airtable_task_url(:theeventhelper), async_badge: :pending_theeventhelper_airtable },
+          { name: "Google Workspace waitlist", path: airtable_task_url(:google_workspace_waitlist), async_badge: :pending_google_workspace_waitlist_airtable },
+          { name: "Knowledgebase", path: "https://hack.af/hcb-knowledgebase" },
+        ]
+      },
+      {
+        title: "Old tools", icon: "history", cards: [
+          { name: "YSWS verification", path: airtable_task_url(:you_ship_we_ship), async_badge: :pending_you_ship_we_ship_airtable },
+          { name: "PVSA", path: airtable_task_url(:pvsa), async_badge: :pending_pvsa_airtable },
+          { name: "Negative organizations", path: negative_events_path },
+          { name: "Google Workspace accounts", path: g_suite_accounts_path },
+          { name: "Bookkeeping", path: bookkeeping_path },
+          { name: "Emburse cards", path: emburse_cards_path },
+          { name: "Emburse card requests", path: emburse_card_requests_path },
+          { name: "Emburse transactions", path: emburse_transactions_path },
+          { name: "Search by user", path: admin_search_path },
+          { name: "Contacts", path: sponsors_path, id: "card-sponsors-old" },
+          { name: "Bank accounts (Plaid)", path: bank_accounts_path, id: "card-bank-accounts-old" },
+          { name: "Setup HCB", path: new_bank_account_path },
+        ]
+      },
+    ].each do |section|
+      section[:cards].each { |card| card[:id] ||= Admin::Nav.pin_id(card[:name]) }
+    end
+  end
+
+  # Everything that can be pinned to the admin homepage, by pin id. Badges are
+  # procs so that only the pinned cards' counts run.
+  def admin_pinnable_cards
+    nav = Admin::Nav.new(page_title: nil)
+    # Pinned tiles name the sidebar section a link sits in, so links from
+    # different places stay distinguishable.
+    section_names = nav.sections.flat_map { |section| section.items.map { |item| [item, section.name] } }.to_h
+
+    sidebar = nav.pinnable_items.map do |item|
+      badge = if item.task_count?
+                { badge: -> { item.count } }
+              elsif item.total?
+                { badge: -> { item.total }, subtle_badge: true }
+              else
+                {}
+              end
+
+      { id: item.pin_id, name: item.name, path: item.path, section: section_names.fetch(item, "Resources"), **badge }
+    end
+
+    tools = admin_extra_tool_sections.flat_map do |section|
+      section[:cards].map { |card| card.merge(section: section[:pinned_label] || section[:title]) }
+    end
+
+    (sidebar + tools).index_by { |card| card[:id] }
+  end
+
+  # The pinned ids, which the admin-pins controller mirrors from localStorage
+  # into a cookie so pages render with their pins instead of loading them after.
+  def admin_pinned_ids
+    @admin_pinned_ids ||= cookies[:admin_pins].to_s.split(",").uniq
+  end
+
+  # The pinned cards, in the order they were pinned. Defaults to the pins
+  # cookie's ids; the pinned_cards action passes the ids the page asked for.
+  def admin_pinned_cards(ids = admin_pinned_ids)
+    ids = ids.uniq
+    return [] if ids.empty?
+
+    cards = admin_pinnable_cards
+    ids.filter_map { |id| cards[id] }
+  end
+
+  # The badge on a pinned tile (admin/index/_pinned_tile): the card's count,
+  # badged like the sidebar's, or its async badge.
+  def admin_pinned_tile_badge(card)
+    count = card[:badge]&.call
+    if !count.nil?
+      badge_for count, class: "h-fit shrink-0 #{card[:subtle_badge] || count == 0 ? "bg-muted" : "bg-success"}"
+    elsif card[:async_badge].present?
+      turbo_frame_tag card[:async_badge], src: admin_task_size_path(task_name: card[:async_badge]), class: "shrink-0" do
+        badge_for "⏳", class: "bg-muted h-fit"
+      end
+    end
+  end
+
+  # The pin toggle on admin sidebar links and pinned tiles. It sits inside the
+  # link, so its click (or Enter/Space) is prevented from following it.
+  def admin_pin_icon(id, **options)
+    inline_icon("pin", size: 20, **options.except(:class),
+                       class: class_names("admin-pin", options[:class]),
+                       tabindex: 0,
+                       role: "button",
+                       "aria-pressed" => admin_pinned_ids.include?(id).to_s,
+                       # A string key, as inline_icon only skips aria-hidden for one.
+                       "aria-label" => "Pin to the admin homepage",
+                       "data-admin-pins-target": "pin",
+                       "data-admin-pins-id-param": id,
+                       "data-action": "click->admin-pins#pin:prevent:stop keydown.enter->admin-pins#pin:prevent:stop keydown.space->admin-pins#pin:prevent:stop")
+  end
+
+  # The pin toggle on an admin sidebar link, shown on the link's hover or focus.
+  def admin_sidebar_pin_icon(id)
+    admin_pin_icon(id, class: "shrink-0 transition-opacity opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100")
+  end
+end

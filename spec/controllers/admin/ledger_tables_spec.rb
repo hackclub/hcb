@@ -2,17 +2,13 @@
 
 require "rails_helper"
 
-# See spec/support/admin_ui_parity_helpers.rb.
+# See spec/support/admin_form_contract_helpers.rb.
 RSpec.describe AdminController, type: :controller do
   include SessionSupport
-  include AdminUiParityHelpers
+  include AdminFormContractHelpers
   render_views
 
-  before do
-    admin = create(:user, :make_admin)
-    Flipper.enable(Admin::SidebarLayout::FLAG, admin)
-    create_session(admin, verified: true)
-  end
+  before { create_session(create(:user, :make_admin), verified: true) }
 
   describe "index filter forms submit the params the controller reads" do
     {
@@ -39,6 +35,17 @@ RSpec.describe AdminController, type: :controller do
 
       expect(response).to have_http_status(:ok)
       expect(form_fields("post", set_wise_transfer_path(transaction))).to eq(%w[wise_transfer_id])
+    end
+
+    it "#transaction escapes HTML in the journey and leaves its colors to the theme" do
+      memo = "<img src=x onerror=alert(1)>"
+      transaction = create(:canonical_transaction, memo:, transaction_source: create(:raw_csv_transaction))
+
+      get :transaction, params: { id: transaction.id }
+
+      journey = page.css("section").find { |section| section.at_css("h3")&.text == "Journey" }
+      expect(journey.text).to include(memo)
+      expect(journey.css("img, [style]")).to be_empty
     end
 
     it "#transaction shows a mapped transaction's receipts" do
@@ -70,9 +77,8 @@ end
     include SessionSupport
     render_views
 
-    it "renders #index with the sidebar flag" do
+    it "renders #index" do
       admin = create(:user, :make_admin)
-      Flipper.enable(Admin::SidebarLayout::FLAG, admin)
       create_session(admin, verified: true)
 
       get :index

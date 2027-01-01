@@ -1,10 +1,12 @@
 <% title "Merchant memo check" %>
 
+<div class="table-container">
+<div class="table-scroll">
 <table>
   <thead>
     <tr>
-        <th>YellowPages name</th>
-        <th>Real memos (unique)</th>
+      <th>YellowPages name</th>
+      <th>Real memos (unique)</th>
     </tr>
   </thead>
   <tbody>
@@ -14,9 +16,9 @@
           <%= d[:yp_name] %>
           <span class="h6 muted"><%= d[:yp_network_id] %></span>
         </td>
-        <td>
+        <td class="wrap">
           <details>
-            <summary><%= d[:memos].count %> memos</summary>
+            <summary><%= pluralize(d[:memos].count, "memo") %></summary>
             <div class="h6 inline-grid grid-cols-3">
               <% d[:memos].each do |m| %>
                 <p><%= m %></p>
@@ -28,3 +30,7 @@
     <% end %>
   </tbody>
 </table>
+</div>
+
+<%= render "admin/table_footer", collection: @merchants, entry_name: "merchants" %>
+</div>

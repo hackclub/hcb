@@ -15,11 +15,7 @@ RSpec.describe AdminController, type: :controller do
   let_it_be(:event) { create(:event, :with_positive_balance) }
   let_it_be(:user) { create(:user) }
 
-  before do
-    admin = create(:user, :make_admin)
-    Flipper.enable(Admin::SidebarLayout::FLAG, admin)
-    create_session(admin, verified: true)
-  end
+  before { create_session(create(:user, :make_admin), verified: true) }
 
   def build_transfer(kind)
     record =
@@ -137,35 +133,29 @@ RSpec.describe AdminController, type: :controller do
       Nokogiri::HTML(response.body).at_css("input[type=checkbox][name=charge_fee]")
     end
 
-    [true, false].each do |sidebar|
-      context sidebar ? "with the sidebar flag" : "without the sidebar flag" do
-        before { Flipper.disable(Admin::SidebarLayout::FLAG) unless sidebar }
+    it "is ticked for a payment's wire under the minimum" do
+      wire = build_transfer(:wire)
+      create(:payment_attempt, :wire, payment: create(:payment, payee: create(:payee, event:)), payout: wire)
 
-        it "is ticked for a payment's wire under the minimum" do
-          wire = build_transfer(:wire)
-          create(:payment_attempt, :wire, payment: create(:payment, payee: create(:payee, event:)), payout: wire)
+      get :wire_process, params: { id: wire.id }
 
-          get :wire_process, params: { id: wire.id }
+      expect(fee_checkbox["checked"]).to be_present
+    end
 
-          expect(fee_checkbox["checked"]).to be_present
-        end
+    it "is unticked for a payment's wire when the organization is exempt" do
+      Flipper.enable(:exempt_from_wire_minimum, event)
+      wire = build_transfer(:wire)
+      create(:payment_attempt, :wire, payment: create(:payment, payee: create(:payee, event:)), payout: wire)
 
-        it "is unticked for a payment's wire when the organization is exempt" do
-          Flipper.enable(:exempt_from_wire_minimum, event)
-          wire = build_transfer(:wire)
-          create(:payment_attempt, :wire, payment: create(:payment, payee: create(:payee, event:)), payout: wire)
+      get :wire_process, params: { id: wire.id }
 
-          get :wire_process, params: { id: wire.id }
+      expect(fee_checkbox["checked"]).to be_nil
+    end
 
-          expect(fee_checkbox["checked"]).to be_nil
-        end
+    it "is unticked for a wire that isn't for a payment" do
+      get :wire_process, params: { id: build_transfer(:wire).id }
 
-        it "is unticked for a wire that isn't for a payment" do
-          get :wire_process, params: { id: build_transfer(:wire).id }
-
-          expect(fee_checkbox["checked"]).to be_nil
-        end
-      end
+      expect(fee_checkbox["checked"]).to be_nil
     end
   end
 
@@ -187,29 +177,25 @@ RSpec.describe AdminController, type: :controller do
       wire_process: [:wire, :wire],
       wise_transfer_process: [:wise_transfer, :wise],
     }.each do |action, (kind, payout_method)|
-      [true, false].each do |sidebar|
-        context "##{action} #{sidebar ? "with" : "without"} the sidebar flag" do
-          before { Flipper.disable(Admin::SidebarLayout::FLAG) unless sidebar }
+      context "##{action}" do
+        it "is shown when the transfer pays out a payment" do
+          transfer = build_transfer(kind)
+          payee = create(:payee, event:, legal_entity: create(:legal_entity, entity_type: :corporation))
+          create(:payment_attempt, payout_method, payment: create(:payment, payee:), payout: transfer)
 
-          it "is shown when the transfer pays out a payment" do
-            transfer = build_transfer(kind)
-            payee = create(:payee, event:, legal_entity: create(:legal_entity, entity_type: :corporation))
-            create(:payment_attempt, payout_method, payment: create(:payment, payee:), payout: transfer)
+          get action, params: { id: transfer.id }
 
-            get action, params: { id: transfer.id }
+          expect(response).to have_http_status(:ok)
+          expect(visible_text).to match(/Entity type:? Corporation/)
+        end
 
-            expect(response).to have_http_status(:ok)
-            expect(visible_text).to match(/Entity type:? Corporation/)
-          end
+        it "is left out for other transfers" do
+          transfer = build_transfer(kind)
 
-          it "is left out for other transfers" do
-            transfer = build_transfer(kind)
+          get action, params: { id: transfer.id }
 
-            get action, params: { id: transfer.id }
-
-            expect(response).to have_http_status(:ok)
-            expect(visible_text).not_to include("Entity type")
-          end
+          expect(response).to have_http_status(:ok)
+          expect(visible_text).not_to include("Entity type")
         end
       end
     end
@@ -274,29 +260,6 @@ RSpec.describe AdminController, type: :controller do
       post :disbursement_approve, params: { id: disbursement.id }
 
       expect(response).to redirect_to(disbursement_process_admin_path(disbursement))
-    end
-
-    it "always goes to the review page without the sidebar flag" do
-      Flipper.disable(Admin::SidebarLayout::FLAG)
-      request.env["HTTP_REFERER"] = "http://test.host#{disbursements_admin_index_path}"
-
-      post :disbursement_approve, params: { id: disbursement.id }
-
-      expect(response).to redirect_to(disbursement_process_admin_path(disbursement))
-    end
-  end
-
-  describe "process screens without the sidebar flag" do
-    before { Flipper.disable(Admin::SidebarLayout::FLAG) }
-
-    it "keep the full admin layout, even for a frame request" do
-      disbursement = build_transfer(:disbursement)
-      request.headers["Turbo-Frame"] = "disbursement_process_#{disbursement.id}"
-
-      get :disbursement_process, params: { id: disbursement.id }
-
-      expect(response).to have_http_status(:ok)
-      expect(response.body).to include("HCB Admin")
     end
   end
 end

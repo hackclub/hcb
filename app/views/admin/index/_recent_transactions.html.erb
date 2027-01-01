@@ -1,13 +1,7 @@
 <%# locals: (title:, transactions:, see_all_path:) %>
 <%# The latest transactions across HCB in one direction (revenue or expenses). %>
 <div class="card p-0 flex flex-col">
-  <div class="flex items-center gap-2 p-4 pb-2">
-    <h3 class="m-0 flex-1"><%= title %></h3>
-    <%= link_to see_all_path, class: "flex items-center shrink-0 no-underline muted" do %>
-      See all
-      <%= inline_icon "view-forward" %>
-    <% end %>
-  </div>
+  <%= render "admin/index/card_header", title:, path: see_all_path %>
 
   <% if transactions.any? %>
     <ul class="list-reset my-0 px-2 pb-2">

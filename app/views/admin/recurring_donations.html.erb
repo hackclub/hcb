@@ -1,26 +1,19 @@
 <% title "Recurring Donations" %>
 
-<%= form_with local: true, class: "card overflow-visible", url: recurring_donations_admin_index_path, method: :get do |form| %>
-  <%= combobox_tag :event_id, event_search_admin_index_path, placeholder: "Event", class: "!max-w-full !min-w-full sm:!min-w-72", selected: @event %>
-  <div class="flex items-center mt-2 gap-4 flex-wrap">
-    <%= form.label :active do %>
-      <%= form.check_box :active, checked: @active %> Active
-    <% end %>
-    <%= form.label :canceled do %>
-      <%= form.check_box :canceled, checked: @canceled %> Canceled
-    <% end %>
-    <%= form.submit "Search", class: "ml-auto" %>
+<%= form_with local: true, class: "card filter-form", url: recurring_donations_admin_index_path, method: :get do |form| %>
+  <div class="filter-form__filters">
+    <%= render "admin/filters/event", event: @event %>
+  </div>
+  <div class="filter-form__filters filter-form__chips">
+    <%= render "admin/filters/toggle", form:, name: :active, label: "Active", checked: @active %>
+    <%= render "admin/filters/toggle", form:, name: :canceled, label: "Canceled", checked: @canceled %>
+    <%= render "admin/filters/actions", form: %>
   </div>
 <% end %>
 
-<div class="flex items-center mb2 flex-col sm:flex-row">
-  <div class="flex-grow">
-    <%= page_entries_info @donations, entry_name: "donations" %>
-  </div>
-  <%= paginate @donations %>
-</div>
-
-<table>
+<div class="table-container">
+<div class="table-scroll">
+<table class="table--sticky-actions">
   <thead>
     <tr>
       <th>ID</th>
@@ -28,29 +21,32 @@
       <th>Donor</th>
       <th>Anonymous</th>
       <th>Tax-Deductible</th>
-      <th>Amount</th>
-      <th class="text-right">Status</th>
-      <th>Cancel</th>
+      <th class="text-right">Amount</th>
+      <th>Status</th>
+      <th>Actions</th>
     </tr>
   </thead>
   <tbody>
     <% @donations.each do |donation| %>
-      <tr class="<%= "admin-bg-transit" if donation.active? %>">
-        <td><%= donation.id %></td>
+      <tr class="<%= "shade-cyan" if donation.active? %>">
+        <td class="muted"><%= donation.id %></td>
         <td><%= donation.created_at.strftime("%Y-%m-%d") %></td>
         <td>
-          <%= link_to recurring_donation_path(donation.url_hash) do %>
-            <%= donation.event.name.upcase %>: <%= donation.name(show_anonymous: true) %>
+          <%= link_to recurring_donation_path(donation.url_hash), data: admin_popover_data_for(donation) do %>
+            <%= donation.event.name %>: <%= donation.name(show_anonymous: true) %>
           <% end %>
         </td>
-        <td><%= donation.anonymous? %></td>
-        <td><%= donation.tax_deductible? %></td>
-        <td><strong><%= render_money(donation.amount) %></strong>/month</td>
-        <td class="text-right"><%= donation.stripe_status.humanize %></td>
-        <td><%= link_to "Cancel donation", cancel_recurring_donation_path(donation.url_hash), data: { turbo_method: :post, turbo_confirm: "Are you sure you'd like to cancel this donation to #{donation.event.name}?", turbo_confirm_danger: true } if !donation.canceled? %></td>
+        <td><%= admin_boolean_badge(donation.anonymous?) %></td>
+        <td><%= admin_boolean_badge(donation.tax_deductible?) %></td>
+        <td class="text-right"><strong><%= render_money(donation.amount) %></strong>/month</td>
+        <td><%= admin_status_badge(donation.stripe_status, donation.status_badge_color) %></td>
+        <td><%= link_to "Cancel", cancel_recurring_donation_path(donation.url_hash), class: "btn btn-small", data: { turbo_method: :post, turbo_confirm: "Are you sure you'd like to cancel this donation to #{donation.event.name}?", turbo_confirm_danger: true } if !donation.canceled? %></td>
       </tr>
     <% end %>
   </tbody>
 </table>
+</div>
 
-<%= paginate @donations %>
+<%= render "admin/table_footer", collection: @donations, entry_name: "donations" %>
+
+</div>

@@ -10,7 +10,6 @@ RSpec.describe WiseTransfersController, type: :controller do
   # to the table.
   it "goes to the review page after approving, even from a table" do
     admin = create(:user, :make_admin)
-    Flipper.enable(Admin::SidebarLayout::FLAG, admin)
     create_session(admin, verified: true)
 
     allow_any_instance_of(WiseTransfer).to receive(:generate_quote!)

@@ -698,11 +698,7 @@ export default class extends Controller {
 
     message.textContent = text ?? ''
     message.hidden = !text
-    // --hcb-* only exist in admin.css; the admin redesign (application.css)
-    // falls back to its own tokens.
-    message.style.color = isError
-      ? 'var(--hcb-primary, var(--primary))'
-      : 'var(--hcb-tx-2, var(--muted-text))'
+    message.style.color = isError ? 'var(--primary)' : 'var(--muted-text)'
   }
 
   // Once a row has been imported, duplicated, or skipped there is nothing left

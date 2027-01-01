@@ -1,1 +1,5 @@
-<%= react_component "bookkeeping/StripeChargeLookup" %>
+<% title "Bookkeeping" %>
+
+<%= render layout: "admin/review_card", locals: { title: "Stripe charge lookup" } do %>
+  <%= react_component "bookkeeping/StripeChargeLookup" %>
+<% end %>

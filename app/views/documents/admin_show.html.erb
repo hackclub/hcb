@@ -1,0 +1,39 @@
+<%# A shared document's own page, inside the admin shell (DocumentsController#show). %>
+<% title @document.name %>
+
+<%# Only admins reach this page (DocumentsController#show sends everyone else to the download), so the
+    actions don't need the organization view's owner-or-auditor check. %>
+<% content_for(:admin_actions) do %>
+  <%= render "documents/actions", document: @document %>
+<% end %>
+
+<div class="flex flex-col gap-4">
+  <% if @document.archived? %>
+    <p class="m-0 muted">
+      Archived by <%= user_mention @document.archived_by %> on <%= format_date @document.archived_at %>.
+      It shows under Archived on the documents page.
+    </p>
+  <% end %>
+
+  <div class="flex flex-col gap-4 lg:grid lg:grid-cols-[auto_minmax(0,1fr)] lg:items-start">
+    <div class="card flex items-center justify-center w-fit m-0">
+      <%= render "documents/preview", document: @document %>
+    </div>
+
+    <div class="flex flex-col gap-4 min-w-0">
+      <%= render layout: "admin/review_card", locals: { title: "Document" } do %>
+        <%= render "documents/admin_facts", document: @document %>
+      <% end %>
+
+      <% if @downloads.any? %>
+        <%= turbo_frame_tag :downloads do %>
+          <%= render layout: "admin/review_card", locals: { title: "Download history" } do %>
+            <%= render "documents/download_list", downloads: @downloads %>
+
+            <%= paginate @downloads %>
+          <% end %>
+        <% end %>
+      <% end %>
+    </div>
+  </div>
+</div>

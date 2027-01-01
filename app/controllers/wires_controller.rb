@@ -125,7 +125,7 @@ class WiresController < ApplicationController
 
     @wire.ledger_item.comments.create(content: params[:comment], user: current_user, action: :rejected_transfer) if params[:comment]
 
-    redirect_back_or_to wire_process_admin_path(@wire), flash: { success: "Wire has been canceled." }
+    redirect_after_review wire_process_admin_path(@wire), flash: { success: "Wire has been canceled." }
   end
 
   private

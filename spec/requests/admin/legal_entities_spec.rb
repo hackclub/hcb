@@ -179,19 +179,14 @@ RSpec.describe "Admin::LegalEntities", type: :request do
         expect(response.body).not_to include(legal_entity_path(imported))
       end
 
-      it "offers the same filter and link forms in the redesigned admin layout" do
-        Flipper.enable(Admin::SidebarLayout::FLAG, admin)
-
+      it "offers the filter and link forms" do
         get admin_legal_entities_path(needs_tax_link: "1")
 
         expect(response).to have_http_status(:ok)
         page = Nokogiri::HTML(response.body)
-        expect(page.at_css("main.admin-app")).to be_present
         expect(page.at_css("input[type=checkbox][name=needs_tax_link][checked]")).to be_present
         expect(page.css("form[action='#{link_tax_legal_entity_admin_legal_entity_path(imported.hashid)}']").size).to eq(1)
         expect(page.at_css("a[href='mailto:#{recipient.email}']")).to be_present
-      ensure
-        Flipper.disable(Admin::SidebarLayout::FLAG)
       end
 
       it "asks before linking, since a link can't be changed" do
@@ -202,12 +197,7 @@ RSpec.describe "Admin::LegalEntities", type: :request do
         expect(forms.sole["data-turbo-confirm"]).to include("can't be undone")
       end
 
-      it "keeps the forms off the unfiltered list, in either layout" do
-        get admin_legal_entities_path(q: imported.name)
-        expect(response.body).to include(legal_entity_path(imported))
-        expect(response.body).not_to include(link_tax_legal_entity_admin_legal_entity_path(imported.hashid))
-
-        Flipper.enable(Admin::SidebarLayout::FLAG, admin)
+      it "keeps the forms off the unfiltered list" do
         get admin_legal_entities_path(q: imported.name)
         expect(response.body).to include(legal_entity_path(imported))
         expect(response.body).not_to include(link_tax_legal_entity_admin_legal_entity_path(imported.hashid))
@@ -220,16 +210,6 @@ RSpec.describe "Admin::LegalEntities", type: :request do
           get admin_legal_entities_path(needs_tax_link: "1")
 
           expect(response).to have_http_status(:ok)
-          expect(response.body).to include(legal_entity_path(imported))
-          expect(response.body).not_to include(link_tax_legal_entity_admin_legal_entity_path(imported.hashid))
-        end
-
-        it "lists them without the forms in the redesigned admin layout too" do
-          Flipper.enable(Admin::SidebarLayout::FLAG, signed_in_user)
-
-          get admin_legal_entities_path(needs_tax_link: "1")
-
-          expect(Nokogiri::HTML(response.body).at_css("main.admin-app")).to be_present
           expect(response.body).to include(legal_entity_path(imported))
           expect(response.body).not_to include(link_tax_legal_entity_admin_legal_entity_path(imported.hashid))
         end

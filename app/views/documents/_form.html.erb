@@ -6,12 +6,12 @@
 
     <div class="field">
       <%= form.label :file %>
-      <%= form.file_field :file, data: { target: "new-document.file", action: "change->new-document#fileChanged" } %>
+      <%= form.file_field :file, data: { new_document_target: "file", action: "change->new-document#fileChanged" } %>
     </div>
 
     <div class="field">
       <%= form.label :name %>
-      <%= form.text_field :name, required: true, data: { target: "new-document.name" } %>
+      <%= form.text_field :name, required: true, data: { new_document_target: "name", action: "input->new-document#nameEdited" } %>
     </div>
 
     <div class="field">

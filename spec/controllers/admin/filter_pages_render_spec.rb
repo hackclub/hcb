@@ -26,56 +26,53 @@ RSpec.describe AdminController, type: :controller do
   # Pages without a filter bar that render with no setup.
   other_actions = %i[referral_programs negative_events active_teenagers_leaderboard new_teenagers_leaderboard].freeze
 
-  # Rendered both ways: the old pages must keep working while the redesign is flagged.
-  { "with the sidebar flag" => true, "without the sidebar flag" => false }.each do |context_name, sidebar|
-    context context_name do
-      before { Flipper.enable(Admin::SidebarLayout::FLAG, admin) if sidebar }
-
-      (filtered_actions + other_actions).each do |action|
-        it "renders ##{action}" do
-          get action
-          expect(response).to have_http_status(:ok)
-        end
-      end
-
-      if sidebar
-        it "renders the organization filters once, without the page content, when not given a block" do
-          get :events
-
-          html = Nokogiri::HTML(response.body)
-          form = html.at_css("form.filter-form")
-          expect(form.css(".filter-form__grid").size).to eq(1)
-          expect(form.css("table")).to be_empty
-          expect(form.at_css("select[name='transparent']")).to be_present
-        end
-
-        it "renders the search field without its default margin in the admin filter bars" do
-          get :donations
-
-          search = Nokogiri::HTML(response.body).at_css(".filter-form__search .input-group")
-          expect(search["class"].split).not_to include("my-2")
-        end
-      end
-
-      # A search without a date range submits both dates blank, as does every
-      # bookmarked search from the old form.
-      %i[hcb_codes ach checks wires wise_transfers disbursements].each do |action|
-        it "renders ##{action} with blank dates" do
-          get action, params: { start_date: "", end_date: "" }
-          expect(response).to have_http_status(:ok)
-        end
-
-        it "renders ##{action} with an unparseable date" do
-          get action, params: { start_date: "nope", end_date: "2026-01-01" }
-          expect(response).to have_http_status(:ok)
-          expect(flash[:error]).to eq("Invalid date.")
-        end
-      end
+  (filtered_actions + other_actions).each do |action|
+    it "renders ##{action}" do
+      get action
+      expect(response).to have_http_status(:ok)
     end
   end
 
-  describe "#hcb_codes with the sidebar flag" do
-    before { Flipper.enable(Admin::SidebarLayout::FLAG, admin) }
+  it "renders the organization filters once, without the page content, when not given a block" do
+    get :events
+
+    html = Nokogiri::HTML(response.body)
+    form = html.at_css("form.filter-form")
+    expect(form.css(".filter-form__grid").size).to eq(1)
+    expect(form.css("table")).to be_empty
+    expect(form.at_css("select[name='transparent']")).to be_present
+  end
+
+  it "renders the search field without its default margin in the admin filter bars" do
+    get :donations
+
+    search = Nokogiri::HTML(response.body).at_css(".filter-form__search .input-group")
+    expect(search["class"].split).not_to include("my-2")
+  end
+
+  # A search without a date range submits both dates blank, as does every
+  # bookmarked search from the old form.
+  %i[hcb_codes ach checks wires wise_transfers disbursements].each do |action|
+    it "renders ##{action} with blank dates" do
+      get action, params: { start_date: "", end_date: "" }
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "renders ##{action} with an unparseable date" do
+      get action, params: { start_date: "nope", end_date: "2026-01-01" }
+      expect(response).to have_http_status(:ok)
+      expect(flash[:error]).to eq("Invalid date.")
+    end
+  end
+
+  describe "#hcb_codes" do
+    it "leaves the organization blank for an unmapped transaction" do
+      create(:canonical_transaction)
+
+      get :hcb_codes
+
+      expect(Nokogiri::HTML(response.body).at_css("tbody a[href='#{hcb_codes_admin_index_path}']")).to be_nil
+    end
 
     it "titles each row's popover with its memo, without summing the code's transactions" do
       hcb_code = create(:canonical_transaction, memo: "Pizza for the hackathon").local_hcb_code
@@ -107,14 +104,10 @@ end
     include SessionSupport
     render_views
 
-    [true, false].each do |sidebar|
-      it "renders #index #{sidebar ? "with" : "without"} the sidebar flag" do
-        admin = create(:user, :make_admin)
-        Flipper.enable(Admin::SidebarLayout::FLAG, admin) if sidebar
-        create_session(admin, verified: true)
-        get :index
-        expect(response).to have_http_status(:ok)
-      end
+    it "renders #index" do
+      create_session(create(:user, :make_admin), verified: true)
+      get :index
+      expect(response).to have_http_status(:ok)
     end
   end
 end

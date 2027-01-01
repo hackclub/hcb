@@ -62,7 +62,7 @@ module Admin
         .preload(:user, memberships: :event)
         .order(name: :asc)
 
-      render(layout: !turbo_frame_request?)
+      render_popover_screen
     end
 
     def update_event

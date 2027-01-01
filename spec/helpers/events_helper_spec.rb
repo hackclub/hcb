@@ -5,11 +5,11 @@ require "rails_helper"
 RSpec.describe EventsHelper, type: :helper do
   describe "#event_review_status" do
     it "names the parts of each state's copy" do
-      expect(helper.event_review_status(Event.new(aasm_state: :approved))).to have_attributes(label: "Approved", badge_class: "bg-success")
-      expect(helper.event_review_status(Event.new(aasm_state: :rejected))).to have_attributes(label: "Rejected", badge_class: "bg-error")
+      expect(helper.event_review_status(Event.new(aasm_state: :approved))).to have_attributes(label: "Approved", color: "success")
+      expect(helper.event_review_status(Event.new(aasm_state: :rejected))).to have_attributes(label: "Rejected", color: "error")
 
       pending = helper.event_review_status(Event.new(aasm_state: :pending))
-      expect(pending).to have_attributes(label: "Pending", badge_class: "bg-pending")
+      expect(pending).to have_attributes(label: "Pending", color: "pending")
       expect(pending.explanation).to eq("This organization is waiting on your review.")
     end
   end

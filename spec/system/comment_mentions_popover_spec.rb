@@ -19,8 +19,7 @@ RSpec.describe "Mentioning someone in a comment from a popover", type: :system d
     event.organizer_positions.find_by!(user:).update!(first_time: false)
   end
 
-  it "suggests people in the admin redesign" do
-    Flipper.enable(Admin::SidebarLayout::FLAG, user)
+  it "suggests people" do
     sign_in(user)
     visit event_transactions_path(event)
 
@@ -29,14 +28,5 @@ RSpec.describe "Mentioning someone in a comment from a popover", type: :system d
     expect(page).to have_css(suggestion, text: "Orpheus D")
     find(suggestion, text: "Orpheus D").click
     expect(page).to have_field("comment_textarea", with: /\AHi @#{Regexp.escape(user.email)}/)
-  end
-
-  it "is unchanged without the admin redesign" do
-    sign_in(user)
-    visit event_transactions_path(event)
-
-    type_mention
-
-    expect(page).to have_no_css(suggestion)
   end
 end

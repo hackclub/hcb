@@ -7,37 +7,34 @@ RSpec.describe Admin::EventGroupsController do
   render_views
 
   describe "#index" do
-    [false, true].each do |sidebar|
-      it "renders a list of groups along with their owners and events #{sidebar ? "with" : "without"} the sidebar flag" do
-        orpheus = create(:user, :make_admin, full_name: "Orpheus Dinosaur")
-        Flipper.enable(Admin::SidebarLayout::FLAG, orpheus) if sidebar
-        scrapyard = create(:event_group, user: orpheus, name: "Scrapyard")
-        scrapyard.memberships.create!(event: create(:event, name: "Scrapyard Vermont"))
-        scrapyard.memberships.create!(event: create(:event, name: "Scrapyard London"))
+    it "renders a list of groups along with their owners and events" do
+      orpheus = create(:user, :make_admin, full_name: "Orpheus Dinosaur")
+      scrapyard = create(:event_group, user: orpheus, name: "Scrapyard")
+      scrapyard.memberships.create!(event: create(:event, name: "Scrapyard Vermont"))
+      scrapyard.memberships.create!(event: create(:event, name: "Scrapyard London"))
 
-        barney = create(:user, :make_admin, full_name: "Barney Dinosaur")
-        daydream = create(:event_group, user: barney, name: "Daydream")
-        daydream.memberships.create!(event: create(:event, name: "Daydream Ottawa"))
+      barney = create(:user, :make_admin, full_name: "Barney Dinosaur")
+      daydream = create(:event_group, user: barney, name: "Daydream")
+      daydream.memberships.create!(event: create(:event, name: "Daydream Ottawa"))
 
-        create_session(orpheus, verified: true)
+      create_session(orpheus, verified: true)
 
-        get(:index)
+      get(:index)
 
-        expect(response).to have_http_status(:ok)
+      expect(response).to have_http_status(:ok)
 
-        rows =
-          response
-          .parsed_body
-          .css("table tbody tr")
-          .map { |tr| inspect_row(tr).take(3) }
+      rows =
+        response
+        .parsed_body
+        .css("table tbody tr")
+        .map { |tr| inspect_row(tr).take(3) }
 
-        expect(rows).to eq(
-          [
-            [["Name", "Daydream"], ["Owner", "Barney Dinosaur"], [sidebar ? "Organizations" : "Events", "Daydream Ottawa"]],
-            [["Name", "Scrapyard"], ["Owner", "You"], [sidebar ? "Organizations" : "Events", "Scrapyard London Scrapyard Vermont"]]
-          ]
-        )
-      end
+      expect(rows).to eq(
+        [
+          [["Name", "Daydream"], ["Owner", "Barney Dinosaur"], ["Organizations", "Daydream Ottawa"]],
+          [["Name", "Scrapyard"], ["Owner", "You"], ["Organizations", "Scrapyard London Scrapyard Vermont"]]
+        ]
+      )
     end
   end
 

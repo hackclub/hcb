@@ -10,17 +10,7 @@ RSpec.describe AdminController, type: :controller do
 
   before { create_session(admin, verified: true) }
 
-  describe "#index with the sidebar flag off" do
-    it "still redirects to the organizations table" do
-      get :index
-
-      expect(response).to redirect_to(events_admin_index_path)
-    end
-  end
-
   describe "#index" do
-    before { Flipper.enable(Admin::SidebarLayout::FLAG, admin) }
-
     it "is served at /admin instead of redirecting to the organizations table" do
       expect(admin_index_path).to eq("/admin")
 
@@ -63,7 +53,7 @@ RSpec.describe AdminController, type: :controller do
       expect(controller.instance_variable_get(:@raised_series).last).to eq(date: Date.current.iso8601, value: 15_00)
     end
 
-    it "shows all-time transaction volume, as the old admin tools page did" do
+    it "shows all-time transaction volume" do
       ct = create(:canonical_transaction, amount_cents: -7_00, date: 1.year.ago)
       create(:canonical_event_mapping, canonical_transaction: ct, event: create(:event))
 
@@ -172,27 +162,11 @@ RSpec.describe AdminController, type: :controller do
   end
 end
 
-RSpec.describe StaticPagesController, type: :controller do
-  include SessionSupport
+RSpec.describe "The old admin tools URL", type: :request do
+  it "redirects to the admin homepage" do
+    get "/admin_tools"
 
-  describe "#admin_tools" do
-    let_it_be(:admin) { create(:user, :make_admin) }
-
-    before { create_session(admin, verified: true) }
-
-    it "redirects to the admin homepage with the admin redesign" do
-      Flipper.enable(Admin::SidebarLayout::FLAG, admin)
-
-      get :admin_tools
-
-      expect(response).to redirect_to("/admin/home")
-    end
-
-    it "still renders the old admin tools page without it" do
-      get :admin_tools
-
-      expect(response).to have_http_status(:ok)
-    end
+    expect(response).to redirect_to("/admin/home")
   end
 end
 
@@ -208,20 +182,12 @@ RSpec.describe AdminController, type: :controller do
       allow_any_instance_of(described_class).to receive(:pending_task).and_return(AdminController::TASK_SIZE_UNAVAILABLE)
     end
 
-    it "shows a count that couldn't load as a question mark in the admin redesign" do
-      Flipper.enable(Admin::SidebarLayout::FLAG, admin)
-
+    it "shows a count that couldn't load as a question mark" do
       get :task_size, params: { task_name: "pending_stickers_airtable" }
 
       badge = Nokogiri::HTML(response.body).at_css("turbo-frame#pending_stickers_airtable .badge")
       expect(badge.text).to eq("?")
       expect(badge["aria-label"]).to eq("Couldn't load this count")
-    end
-
-    it "still shows the sentinel count without it" do
-      get :task_size, params: { task_name: "pending_stickers_airtable" }
-
-      expect(Nokogiri::HTML(response.body).at_css("turbo-frame#pending_stickers_airtable .badge").text).to eq("9999")
     end
   end
 end

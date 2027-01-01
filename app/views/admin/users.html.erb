@@ -1,36 +1,24 @@
 <% title "Users" %>
 
-<%= form_with local: true, class: "card overflow-visible", url: users_admin_index_path, method: :get do |form| %>
-  <div class="flex gap-2 items-center">
-    <%= render "events/filters/search", form: %>
-    <%= combobox_tag :event_id, event_search_admin_index_path, placeholder: "Event", class: "!max-w-full !min-w-full sm:!min-w-72", selected: @event %>
+<%= form_with local: true, class: "card filter-form", url: users_admin_index_path, method: :get do |form| %>
+  <div class="filter-form__search">
+    <%= render "events/filters/search", form:, klass: nil %>
+    <%= render "admin/filters/export", export_count: @count, export_params: @params %>
   </div>
-
-  <div class="flex gap-2 items-center mt-2">
+  <div class="filter-form__filters">
+    <%= render "admin/filters/event", event: @event %>
     <%= form.select :access_level, User.access_levels.keys.map { |level| [level.humanize, level] }, { include_blank: "All user types", selected: @access_level } %>
     <%= form.select :referral_program_id, @referral_programs.map { |program| [program.name, program.id] }, { include_blank: "No referral filter", selected: @referral_program_id } %>
-    <div class="field field--checkbox mb0 shrink-0">
-      <%= form.label :locked, "Locked" %>
-      <%= form.check_box :locked, checked: @locked %>
-    </div>
   </div>
-
-  <div class="flex items-center mt-2 gap-4 flex-wrap">
-    <%= link_to @params.merge(format: :csv) do %>
-      <button class="btn" type="button" <% if @count.zero? %> disabled<% end %>>Export <%= pluralize @count, "record" %></button>
-    <% end %>
-    <%= form.submit "Search", class: "ml-auto" %>
+  <div class="filter-form__filters filter-form__chips">
+    <%= render "admin/filters/toggle", form:, name: :locked, label: "Locked", checked: @locked %>
+    <%= render "admin/filters/actions", form: %>
   </div>
 <% end %>
 
-<div class="flex items-center mb2 flex-col sm:flex-row">
-  <div class="flex-grow">
-    <%= page_entries_info @users, entry_name: "users" %>
-  </div>
-  <%= paginate @users %>
-</div>
-
-<table>
+<div class="table-container">
+<div class="table-scroll">
+<table class="table--sticky-actions">
   <thead>
     <tr>
       <th class="w-16">ID</th>
@@ -46,14 +34,14 @@
   </thead>
   <tbody>
     <% @users.each do |user| %>
-      <tr style="<%= "background: #ff8c38;" if user.auditor? %>">
-        <td>
+      <tr class="<%= "shade-orange" if user.auditor? %>">
+        <td class="muted">
           <%= "🔒" if user.locked? %>
           <%= user.id %>
         </td>
         <td><%= user.created_at.strftime("%Y-%m-%d") %></td>
         <td>
-          <%= link_to admin_user_path(user) do %>
+          <%= link_to admin_user_path(user), data: user_admin_popover_data(user) do %>
             <%= user.name %>
           <% end %>
         </td>
@@ -102,12 +90,15 @@
           <%= user.card_charges_missing_receipt.count %>
         </td>
         <td>
-          <%= link_to "Impersonate", impersonate_user_path(user.id), data: { turbo_confirm: "Are you sure?", turbo_method: :post } unless current_session&.impersonated? %>
-          <%= link_to "More Info", admin_user_path(user) %>
+          <%= link_to "Impersonate", impersonate_user_path(user.id), data: { turbo_confirm: "You'll be signed in as #{user.name} and see HCB exactly as they do, until you stop impersonating.", turbo_method: :post } unless current_session&.impersonated? %>
+          <%= link_to "More Info", admin_user_path(user), data: user_admin_popover_data(user) %>
         </td>
       </tr>
     <% end %>
   </tbody>
 </table>
+</div>
 
-<%= paginate @users %>
+<%= render "admin/table_footer", collection: @users, entry_name: "users" %>
+
+</div>

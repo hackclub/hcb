@@ -81,10 +81,7 @@ RSpec.describe "Group and widget labels", type: :request do
   end
 
   context "as an admin" do
-    before do
-      user.update!(access_level: :admin)
-      Flipper.enable(Admin::SidebarLayout::FLAG, user)
-    end
+    before { user.update!(access_level: :admin) }
 
     it "names the tag checkboxes on the new organization form" do
       get event_new_admin_index_path

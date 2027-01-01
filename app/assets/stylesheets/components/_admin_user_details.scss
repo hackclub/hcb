@@ -1,7 +1,5 @@
-// A user's admin settings in the admin redesign (users/edit_admin+sidebar and
-// its admin_details frames). A section with nothing in it collapses to a
-// single row, its heading on the left and "No …" on the right, rather than a
-// tall empty box.
+// A user's admin settings (users/edit_admin and its admin_details frames). An
+// empty section collapses to one row: its heading, then "No …".
 .admin-detail-section:has(> .admin-detail-empty) {
   flex-direction: row;
   align-items: center;

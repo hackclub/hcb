@@ -1,0 +1,7 @@
+<% title "New document" %>
+
+<% content_for(:admin_actions) do %>
+  <%= link_to "All documents", common_documents_path, class: "btn" %>
+<% end %>
+
+<%= render "documents/admin_form", document: @document %>

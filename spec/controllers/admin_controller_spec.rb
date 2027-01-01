@@ -29,9 +29,8 @@ RSpec.describe AdminController do
   describe "#index" do
     render_views
 
-    it "shows what the next weekly charge collects in the admin redesign" do
+    it "shows what the next weekly charge collects" do
       admin = create(:user, :make_admin)
-      Flipper.enable(Admin::SidebarLayout::FLAG, admin)
       create_session(admin, verified: true)
 
       create(:fee, amount_cents_as_decimal: 1234.5)
@@ -51,7 +50,6 @@ RSpec.describe AdminController do
 
     it "shows the last weekly collection, the average and a trend of them" do
       admin = create(:user, :make_admin)
-      Flipper.enable(Admin::SidebarLayout::FLAG, admin)
       create_session(admin, verified: true)
       FeeRevenue.create!(amount_cents: 100_00, created_at: 2.weeks.ago)
       FeeRevenue.create!(amount_cents: 300_00, created_at: 1.week.ago)
@@ -68,7 +66,6 @@ RSpec.describe AdminController do
 
     it "leaves the trend out of the fee revenue card before any fees were collected" do
       admin = create(:user, :make_admin)
-      Flipper.enable(Admin::SidebarLayout::FLAG, admin)
       create_session(admin, verified: true)
 
       get :index
@@ -76,14 +73,6 @@ RSpec.describe AdminController do
       card = Nokogiri::HTML(response.body).at_css("#fee-revenue-this-week")
       expect(card.text.squish).to include("Orgs 0")
       expect(card.at_css("[data-controller='sparkline']")).to be_nil
-    end
-
-    it "still redirects to the organizations list without the admin redesign" do
-      create_session(create(:user, :make_admin), verified: true)
-
-      get :index
-
-      expect(response).to redirect_to(events_admin_index_path)
     end
   end
 
@@ -95,63 +84,59 @@ RSpec.describe AdminController do
 
     before { create_session(admin, verified: true) }
 
-    context "with the admin redesign" do
-      before { Flipper.enable(Admin::SidebarLayout::FLAG, admin) }
+    it "returns to the list the popover was opened over, with the popover closed" do
+      request.headers["Referer"] = ledger_with_popover
 
-      it "returns to the list the popover was opened over, with the popover closed" do
-        request.headers["Referer"] = ledger_with_popover
+      post :set_event, params: { id: canonical_transaction.id, event_id: event.id }
 
-        post :set_event, params: { id: canonical_transaction.id, event_id: event.id }
+      expect(canonical_transaction.reload.event).to eq(event)
+      expect(response).to redirect_to(ledger_admin_index_url(exclude_top_ups: 1))
+      expect(flash[:success]).to eq("Mapped transaction ##{canonical_transaction.id} to #{event.name}.")
+      expect(flash[:success_link]).to eq(hcb_code_path(canonical_transaction.local_hcb_code))
+    end
 
-        expect(canonical_transaction.reload.event).to eq(event)
-        expect(response).to redirect_to(ledger_admin_index_url(exclude_top_ups: 1))
-        expect(flash[:success]).to eq("Mapped transaction ##{canonical_transaction.id} to #{event.name}.")
-        expect(flash[:success_link]).to eq(hcb_code_path(canonical_transaction.local_hcb_code))
-      end
+    it "keeps a checked filter's repeated params when closing the popover" do
+      request.headers["Referer"] = "#{ledger_admin_index_url}?exclude_top_ups=0&exclude_top_ups=1&popover=#{CGI.escape(transaction_admin_path(canonical_transaction))}"
 
-      it "keeps a checked filter's repeated params when closing the popover" do
-        request.headers["Referer"] = "#{ledger_admin_index_url}?exclude_top_ups=0&exclude_top_ups=1&popover=#{CGI.escape(transaction_admin_path(canonical_transaction))}"
+      post :set_event, params: { id: canonical_transaction.id, event_id: event.id }
 
-        post :set_event, params: { id: canonical_transaction.id, event_id: event.id }
+      expect(response).to redirect_to("#{ledger_admin_index_url}?exclude_top_ups=0&exclude_top_ups=1")
+    end
 
-        expect(response).to redirect_to("#{ledger_admin_index_url}?exclude_top_ups=0&exclude_top_ups=1")
-      end
+    it "reopens the popover over the list when mapping fails" do
+      allow(CanonicalTransactionService::SetEvent).to receive(:new).and_raise("Mapping failed")
+      request.headers["Referer"] = ledger_with_popover
 
-      it "reopens the popover over the list when mapping fails" do
-        allow(CanonicalTransactionService::SetEvent).to receive(:new).and_raise("Mapping failed")
-        request.headers["Referer"] = ledger_with_popover
+      post :set_event, params: { id: canonical_transaction.id, event_id: event.id }
 
-        post :set_event, params: { id: canonical_transaction.id, event_id: event.id }
+      expect(canonical_transaction.reload.event).to be_nil
+      expect(response).to redirect_to(ledger_with_popover)
+      expect(flash[:error]).to eq("Mapping failed")
+      expect(flash[:success_link]).to be_nil
+    end
 
-        expect(canonical_transaction.reload.event).to be_nil
-        expect(response).to redirect_to(ledger_with_popover)
-        expect(flash[:error]).to eq("Mapping failed")
-        expect(flash[:success_link]).to be_nil
-      end
+    it "says the transaction was unmapped when no organization is picked" do
+      request.headers["Referer"] = ledger_with_popover
 
-      it "says the transaction was unmapped when no organization is picked" do
-        request.headers["Referer"] = ledger_with_popover
+      post :set_event, params: { id: canonical_transaction.id, event_id: "" }
 
-        post :set_event, params: { id: canonical_transaction.id, event_id: "" }
+      expect(flash[:success]).to eq("Unmapped transaction ##{canonical_transaction.id}.")
+    end
 
-        expect(flash[:success]).to eq("Unmapped transaction ##{canonical_transaction.id}.")
-      end
+    it "stays on the process page when mapping from it" do
+      request.headers["Referer"] = transaction_admin_url(canonical_transaction)
 
-      it "stays on the process page when mapping from it" do
-        request.headers["Referer"] = transaction_admin_url(canonical_transaction)
+      post :set_event, params: { id: canonical_transaction.id, event_id: event.id }
 
-        post :set_event, params: { id: canonical_transaction.id, event_id: event.id }
+      expect(response).to redirect_to(transaction_admin_path(canonical_transaction))
+    end
 
-        expect(response).to redirect_to(transaction_admin_path(canonical_transaction))
-      end
+    it "ignores a referrer on another site" do
+      request.headers["Referer"] = "https://example.com/admin/ledger"
 
-      it "ignores a referrer on another site" do
-        request.headers["Referer"] = "https://example.com/admin/ledger"
+      post :set_event, params: { id: canonical_transaction.id, event_id: event.id }
 
-        post :set_event, params: { id: canonical_transaction.id, event_id: event.id }
-
-        expect(response).to redirect_to(transaction_admin_path(canonical_transaction))
-      end
+      expect(response).to redirect_to(transaction_admin_path(canonical_transaction))
     end
 
     it "removes the ledger mapping when no organization is picked" do
@@ -163,16 +148,6 @@ RSpec.describe AdminController do
 
       expect(canonical_transaction.reload.event).to be_nil
       expect(ledger_item.reload.primary_mapping).to be_nil
-    end
-
-    it "goes to the process page without the admin redesign" do
-      request.headers["Referer"] = ledger_with_popover
-
-      post :set_event, params: { id: canonical_transaction.id, event_id: event.id }
-
-      expect(canonical_transaction.reload.event).to eq(event)
-      expect(response).to redirect_to(transaction_admin_path(canonical_transaction))
-      expect(flash[:success]).to be_nil
     end
   end
 
@@ -243,9 +218,7 @@ RSpec.describe AdminController do
     render_views
 
     it "renders only the requested sidebar links and tools, in the order they were pinned, skipping unknown ids" do
-      auditor = create(:user, :make_auditor)
-      Flipper.enable(Admin::SidebarLayout::FLAG, auditor)
-      create_session(auditor, verified: true)
+      create_session(create(:user, :make_auditor), verified: true)
       expect(Wire).not_to receive(:pending) # the Wires link's count wasn't asked for
 
       get :pinned_cards, params: { ids: %w[card-ledger card-gone card-pvsa card-flipper card-ledger] }
@@ -253,14 +226,6 @@ RSpec.describe AdminController do
       expect(response).to have_http_status(:ok)
       ids = Nokogiri::HTML(response.body).css("turbo-frame#admin_pinned_cards .admin-pinned-grid > div").map { |card| card[:id] }
       expect(ids).to eq(%w[pinned-card-ledger pinned-card-pvsa pinned-card-flipper])
-    end
-
-    it "isn't there without the admin redesign" do
-      create_session(create(:user, :make_auditor), verified: true)
-
-      get :pinned_cards, params: { ids: %w[card-ledger] }
-
-      expect(response).to have_http_status(:not_found)
     end
   end
 
@@ -333,7 +298,7 @@ RSpec.describe AdminController do
       expect(response.body).not_to include("No approval attempts recorded.")
 
       rows = Nokogiri::HTML(response.body)
-                     .xpath("//section[h4[normalize-space()='Approval history']]//tbody/tr")
+                     .xpath("//section[h3[normalize-space()='Approval history']]//tbody/tr")
                      .map { |row| row.text.squish }
 
       expect(rows.size).to eq(3)
@@ -556,7 +521,7 @@ RSpec.describe AdminController do
       get :fee_revenues
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include("Uncharged Fee Balance: $12.00")
+      expect(response.body).to include("Uncharged fee balance: $12.00")
       expect(response.body).to include("Fronted Org", "Settled Org")
     end
   end

@@ -17,16 +17,16 @@ RSpec.describe AdminReviewHelper, type: :helper do
       it "labels a #{record.aasm_state} #{record.class.name} #{label.inspect}" do
         badge = Capybara.string(helper.admin_process_state_badge(record))
 
-        expect(badge).to have_css("span.badge.#{color}", text: label, exact_text: true)
+        expect(badge).to have_css("span.admin-status.#{color}", text: label, exact_text: true)
       end
     end
 
-    it "uses a disbursement's own state text" do
+    it "names a disbursement's state like the disbursements table" do
       disbursement = Disbursement.new(aasm_state: "reviewing")
 
       badge = Capybara.string(helper.admin_process_state_badge(disbursement))
 
-      expect(badge).to have_css("span.badge.bg-pending", text: disbursement.state_text, exact_text: true)
+      expect(badge).to have_css("span.admin-status.bg-pending", text: "Reviewing", exact_text: true)
     end
 
     it "uses an invoice's own state text and colour" do
@@ -34,7 +34,7 @@ RSpec.describe AdminReviewHelper, type: :helper do
 
       badge = Capybara.string(helper.admin_process_state_badge(invoice))
 
-      expect(badge).to have_css("span.badge.bg-error", text: "Voided", exact_text: true)
+      expect(badge).to have_css("span.admin-status.bg-error", text: "Voided", exact_text: true)
     end
   end
 

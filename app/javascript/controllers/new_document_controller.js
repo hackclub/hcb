@@ -21,12 +21,6 @@ export default class extends Controller {
   }
 
   fileChanged() {
-    // Without the admin redesign's drop zone, keep filling in the raw file name.
-    if (!this.hasDropzoneTarget) {
-      this.nameTarget.value = this.fileTarget.files[0].name
-      return
-    }
-
     const file = this.fileTarget.files[0]
     this.showFile(file)
     if (!file || !this.hasNameTarget || this.nameTyped) return

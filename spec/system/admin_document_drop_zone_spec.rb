@@ -2,11 +2,10 @@
 
 require "rails_helper"
 
-RSpec.describe "The admin redesign's shared document drop zone", type: :system do
+RSpec.describe "The admin shared document drop zone", type: :system do
   let_it_be(:admin) { create(:user, :make_admin) }
 
   before do
-    Flipper.enable(Admin::SidebarLayout::FLAG, admin)
     sign_in(admin)
     # The admin nav's async badges would otherwise call Airtable and other external services
     allow_any_instance_of(AdminController).to receive(:pending_task).and_return(0)
