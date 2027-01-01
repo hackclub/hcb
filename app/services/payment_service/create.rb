@@ -20,7 +20,7 @@ module PaymentService
     end
 
     def run!
-      check!
+      validate!
 
       ActiveRecord::Base.transaction do
         # On the manual path the payee has a managed legal entity (created on the
@@ -42,7 +42,7 @@ module PaymentService
 
     private
 
-    def check!
+    def validate!
       raise Error, "Please choose a recipient for this payment." if @payment.payee.nil?
       raise Error, "Please attach a receipt or invoice for this payment." if @files.blank?
 
