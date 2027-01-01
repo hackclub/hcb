@@ -240,12 +240,17 @@ RSpec.describe BreakdownEngine::MoneyFlow do
       add_transfer(to: create(:event, name: "Robotics Club"), amount_cents: 300_00)
       add_transfer(to: create(:event, name: "Secret Club", is_public: false), amount_cents: 200_00)
       add_transfer(to: create(:event, name: "Hidden Club", hidden_at: Time.current), amount_cents: 100_00)
+      add_transfer(to: create(:event, name: "Unapproved Club", aasm_state: "unapproved"), amount_cents: 50_00)
+      demo = create(:event, name: "Demo Club")
+      add_transfer(to: demo, amount_cents: 50_00)
+      # Switched afterwards: transfers can't be created to a demo org.
+      demo.update_columns(demo_mode: true)
 
       result = run
 
       expect(node_names(result, "destination")).to eq(["Robotics Club", "Other organizations"])
-      expect(link_value(result, "Internal transfer", "Other organizations")).to eq(300.0)
-      expect(result.to_s).not_to include("Secret Club", "Hidden Club")
+      expect(link_value(result, "Internal transfer", "Other organizations")).to eq(400.0)
+      expect(result.to_s).not_to include("Secret Club", "Hidden Club", "Unapproved Club", "Demo Club")
     end
 
     it "doesn't list unnamed destinations in Other organizations' breakdown" do

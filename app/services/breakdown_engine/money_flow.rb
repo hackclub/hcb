@@ -142,7 +142,8 @@ module BreakdownEngine
       total_cents = expenses[label]
       return {} unless total_cents
 
-      shown_name = Arel.sql("CASE WHEN events.is_public AND events.hidden_at IS NULL THEN events.name END")
+      # The same rule as the `Event.transparent` scope, without hidden ones
+      shown_name = Arel.sql("CASE WHEN events.is_public AND NOT events.demo_mode AND events.aasm_state = 'approved' AND events.hidden_at IS NULL THEN events.name END")
 
       cents_by_destination = Hash.new(0)
       money_out({ category: INTERNAL_TRANSFER_SLUG })
