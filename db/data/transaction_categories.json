@@ -74,9 +74,6 @@
   "grants": {
     "label": "Grants"
   },
-  "grants-stipends": {
-    "label": "Grants / stipends"
-  },
   "hardware-equipment": {
     "label": "Hardware / equipment",
     "stripe_merchant_categories": [
