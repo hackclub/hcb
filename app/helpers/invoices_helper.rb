@@ -5,10 +5,10 @@ module InvoicesHelper
 
   # Badge colour to pair with Invoice#state_text on the admin process screen.
   def invoice_state_badge(invoice)
-    return "bg-pending" if invoice.open?
-    return "bg-error" if invoice.void_v2? || invoice.refunded_v2?
+    return "pending" if invoice.open?
+    return "error" if invoice.void_v2? || invoice.refunded_v2?
 
-    "bg-success"
+    "success"
   end
 
   def invoice_sent_at(invoice = @invoice)

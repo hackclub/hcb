@@ -6,7 +6,8 @@
 // - `table.table--sticky-actions` pins the last column (row actions) to the
 //   right edge, so a wide table never hides its Process/View buttons behind a
 //   sideways scroll. A shadow shows while columns are scrolled under it.
-//   Full-width `colspan` cells (empty states) are left alone.
+//   Full-width `colspan` cells (empty states) are left alone, and phones don't
+//   pin it.
 // - `admin_status_badge` (AdminTablesHelper) renders status cells as pills.
 
 $admin-row-shades: (
@@ -253,6 +254,11 @@ $admin-row-shades: (
       color: #946200;
     }
 
+    &.bg-warning {
+      background-color: rgba($orange, 0.14);
+      color: #a34700;
+    }
+
     &.bg-success {
       background-color: rgba($green, 0.16);
       color: $green-dark;
@@ -349,6 +355,18 @@ $admin-row-shades: (
       animation-timeline: --admin-table-x;
     }
 
+    // On a phone the pinned buttons would cover most of the table.
+    @media (max-width: 639px) {
+      > thead > tr > th:last-child,
+      > tbody > tr > td:last-child:not([colspan]) {
+        position: static;
+
+        &::before {
+          display: none;
+        }
+      }
+    }
+
     // Buttons and icon links sit in a tidy row. `~`, not `+`: a modal rendered
     // between two links would otherwise drop the gap.
     > tbody
@@ -434,6 +452,10 @@ html[data-dark='true'] .admin-app {
   .badge.admin-status {
     &.bg-pending {
       color: #f5d061;
+    }
+
+    &.bg-warning {
+      color: #ffb37d;
     }
 
     &.bg-success {

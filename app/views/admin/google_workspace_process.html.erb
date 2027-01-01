@@ -2,14 +2,14 @@
 
 <% g_suite = @g_suite %>
 <% revocation = g_suite.revocation %>
-<% status_text, status_badge = if revocation.present? && revocation.pending?
-                                 ["Pending revocation", "bg-pending"]
+<% status_text, status_color = if revocation.present? && revocation.pending?
+                                 ["Pending revocation", "pending"]
                                elsif revocation.present?
-                                 ["Revoked", "bg-error"]
+                                 ["Revoked", "error"]
                                elsif g_suite.verified?
-                                 [g_suite.aasm.human_state, "bg-success"]
+                                 [g_suite.aasm.human_state, "success"]
                                else
-                                 [g_suite.aasm.human_state, "bg-muted"]
+                                 [g_suite.aasm.human_state, "muted"]
                                end %>
 
 <%= turbo_frame_tag(admin_process_frame_id(g_suite), target: "_top") do %>
@@ -17,7 +17,7 @@
   <div class="space-y-4">
     <div class="flex flex-wrap items-baseline gap-x-3 gap-y-2">
       <span class="text-[1.75rem] font-bold leading-[1.1]"><%= g_suite.domain %></span>
-      <span class="badge <%= status_badge %> ml-0"><%= status_text %></span>
+      <%= admin_status_badge(status_text, status_color) %>
       <% if revocation.present? %>
         <span class="text-sm muted">
           <%= revocation.pending? ? "Scheduled for" : "Revoked at" %> <%= format_datetime revocation.scheduled_at %>

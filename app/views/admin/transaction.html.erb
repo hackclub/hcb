@@ -18,7 +18,7 @@
       <% if mapped %>
         <span class="badge bg-success ml-0">Mapped to <%= ct.event&.name || "an organization" %></span>
       <% else %>
-        <span class="badge bg-pending ml-0">Unmapped</span>
+        <%= admin_status_badge("Unmapped", "pending") %>
       <% end %>
       <span class="flex-grow"></span>
       <code class="text-sm muted"><%= ct.hcb_code %></code>
@@ -227,10 +227,10 @@
     <%= render layout: "admin/review_card", locals: { title: "Journey" } do %>
       <div class="overflow-x-auto">
         <p class="m0 font-bold">CanonicalTransaction</p>
-        <%= sanitize(ap(ct), attributes: %w(style)) %>
+        <%= sanitize(ap(ct, plain: true)) %>
         <p class="m0 muted">↓</p>
         <p class="m0 font-bold"><%= ct.transaction_source_type %></p>
-        <%= sanitize(ap(ct.transaction_source), attributes: %w(style)) %>
+        <%= sanitize(ap(ct.transaction_source, plain: true)) %>
       </div>
     <% end %>
 
@@ -242,7 +242,7 @@
       <div class="overflow-x-auto">
         <% @ahoy_events.each do |ae| %>
           <p class="m0"><%= ae.name %> <small class="muted"><%= ae.time %></small></p>
-          <%= sanitize(ap(ae.properties), attributes: %w(style)) %>
+          <%= sanitize(ap(ae.properties, plain: true)) %>
         <% end %>
       </div>
     <% end %>

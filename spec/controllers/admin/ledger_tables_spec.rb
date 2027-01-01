@@ -37,6 +37,17 @@ RSpec.describe AdminController, type: :controller do
       expect(form_fields("post", set_wise_transfer_path(transaction))).to eq(%w[wise_transfer_id])
     end
 
+    it "#transaction escapes HTML in the journey and leaves its colors to the theme" do
+      memo = "<img src=x onerror=alert(1)>"
+      transaction = create(:canonical_transaction, memo:, transaction_source: create(:raw_csv_transaction))
+
+      get :transaction, params: { id: transaction.id }
+
+      journey = page.css("section").find { |section| section.at_css("h3")&.text == "Journey" }
+      expect(journey.text).to include(memo)
+      expect(journey.css("img, [style]")).to be_empty
+    end
+
     it "#transaction shows a mapped transaction's receipts" do
       transaction = create(:canonical_transaction, transaction_source: create(:raw_csv_transaction), event: create(:event))
 

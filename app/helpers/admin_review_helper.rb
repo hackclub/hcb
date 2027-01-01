@@ -13,7 +13,7 @@ module AdminReviewHelper
                      transfer_state_badge(record)
                    end
 
-    tag.span(label, class: "badge #{color} ml-0")
+    admin_status_badge(label, color)
   end
 
   # An organization and its available balance.
@@ -44,18 +44,18 @@ module AdminReviewHelper
   private
 
   def disbursement_state_badge(disbursement)
-    return "bg-error" if disbursement.rejected?
-    return "bg-pending" if disbursement.reviewing?
+    return "error" if disbursement.rejected?
+    return "pending" if disbursement.reviewing?
 
-    "bg-muted"
+    "muted"
   end
 
   def transfer_state_badge(transfer)
-    return ["Pending review", "bg-pending"] if transfer.pending?
-    return ["Rejected", "bg-error"] if transfer.rejected?
-    return ["Failed", "bg-error"] if transfer.try(:failed?)
+    return ["Pending review", "pending"] if transfer.pending?
+    return ["Rejected", "error"] if transfer.rejected?
+    return ["Failed", "error"] if transfer.try(:failed?)
 
-    [transfer.aasm.current_state.to_s.humanize, "bg-muted"]
+    [transfer.aasm.current_state.to_s.humanize, "muted"]
   end
 
 end

@@ -15,7 +15,7 @@ RSpec.describe "Sideways scrollbar on wide admin tables", type: :system do
   end
 
   def rect(selector)
-    evaluate_script("(() => { const r = document.querySelector(#{selector.to_json}).getBoundingClientRect(); return { top: r.top, bottom: r.bottom } })()").symbolize_keys
+    evaluate_script("(() => { const r = document.querySelector(#{selector.to_json}).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right } })()").symbolize_keys
   end
 
   def scroll_left(selector)
@@ -70,6 +70,14 @@ RSpec.describe "Sideways scrollbar on wide admin tables", type: :system do
     expect(page).to have_css(".table-scrollbar", visible: :all, count: 1)
     execute_script("document.querySelector('.table-scrollbar').scrollLeft = 120")
     expect_scroll_left(".table-scroll", 120)
+  end
+
+  it "pins the actions column, except on phones where it would cover the table" do
+    visit users_admin_index_path
+    expect(rect("tbody td:last-child")[:right]).to be <= 900
+
+    page.driver.resize(390, 800)
+    expect(rect("tbody td:last-child")[:left]).to be > 390
   end
 
   it "doesn't show the copy when the table fits" do

@@ -10,7 +10,7 @@
 <div class="fields flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start">
   <div class="flex flex-wrap items-baseline gap-x-3 gap-y-2 lg:col-span-full">
     <span class="text-[1.75rem] font-bold leading-[1.1] tabular-nums"><%= render_money @check_deposit.amount %></span>
-    <span class="badge bg-pending ml-0">Needs manual submission</span>
+    <%= admin_status_badge("Needs manual submission", "pending") %>
   </div>
 
   <div class="flex flex-col gap-4 min-w-0">
