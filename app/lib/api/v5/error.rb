@@ -36,8 +36,15 @@ module Api
       end
 
       class << self
-        def invalid_request(message = "The request is malformed.", param: nil, errors: nil)
-          new(400, "invalid_request", message, param:, errors:)
+        def invalid_request(message = "The request is malformed.", param: nil, errors: nil, status: 400)
+          new(status, "invalid_request", message, param:, errors:)
+        end
+
+        # From a list of { param:, code:, message: }.
+        def invalid_request_entries(entries)
+          first = entries.first
+
+          invalid_request(first[:message], param: first[:param], errors: (entries if entries.pluck(:param).uniq.many?))
         end
 
         def not_authorized

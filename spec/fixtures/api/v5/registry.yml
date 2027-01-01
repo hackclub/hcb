@@ -1,0 +1,5 @@
+objects:
+  fixture: { collection: fixtures, scope: tags }
+prefixes:
+  fix: { model: ApiV5Fixture, object: fixture }
+event_types: [fixture.created, fixture.updated, fixture.deleted]

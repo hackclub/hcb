@@ -19,6 +19,13 @@ RSpec.describe Api::V5::ApplicationController, type: :controller do
     def param_names = { full_name: "name", index_users_on_email: "email" }
   end
 
+  # What `operation` declares for the action of a real controller
+  before do
+    operation = Api::V5::Operation.new(described_class, :index, "token.retrieve", scope: :none, anonymous: true, organization: :none)
+    operation.apply_route!(method: "GET", path_template: "/api/v5/token")
+    allow(Api::V5::OperationRegistry).to receive(:for).and_return(operation)
+  end
+
   def perform(&)
     allow(controller).to receive(:perform, &)
   end

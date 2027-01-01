@@ -4,11 +4,14 @@ module Api
   module V5
     # Every v5 request passes the callbacks below in this order, so a caller who
     # fails one check never sees the result of a later one. Resource controllers
-    # never add, skip or reorder callbacks.
+    # never add, skip or reorder callbacks. They declare each action with
+    # `operation`.
     class ApplicationController < ActionController::API
       include ActionController::HttpAuthentication::Token::ControllerMethods
       include ActionPolicy::Controller
       include Api::V5::ErrorHandling
+      include Api::V5::Operations
+      include Api::V5::RequestValidation
 
       # Marks a request built in-process by the MCP dispatcher. It's compared by
       # identity, so nothing that arrives from outside can match it.
@@ -45,6 +48,8 @@ module Api
         request.env.delete_if { |key, _| key.start_with?("hcb.mcp.") } unless from_dispatcher
 
         Current.api_transport = request.env["hcb.mcp.dispatch"] ? :mcp : :http
+        # Rails draws one beside every PATCH, and the API has none
+        raise Api::V5::Error.not_found if request.put?
       end
 
       # Errors call this too, so every response has these headers.
@@ -53,12 +58,19 @@ module Api
         response.headers["Cache-Control"] = request.authorization.present? ? "private, no-store" : "public, no-cache"
       end
 
+      # Rails reads the parameters for its log before any handler is in place, and
+      # refuses text that isn't valid UTF-8 there.
+      def process_action(...)
+        super
+      rescue ActionController::BadRequest, ActionDispatch::Http::Parameters::ParseError
+        render_api_error(Api::V5::Error.invalid_request)
+      end
+
       # Checks that aren't built yet. Delete a stub when including the concern
       # that implements it, or the stub wins.
       def authenticate! = nil
       def rate_limit! = nil
       def enforce_scope! = nil
-      def parse_and_validate_request! = nil
       def prepare_operation! = nil
       def idempotency_replay! = nil
       def validate_operation! = nil

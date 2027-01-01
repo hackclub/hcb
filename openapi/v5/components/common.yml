@@ -1,0 +1,74 @@
+id:
+  type: string
+  maxLength: 255
+  description: The object's ID. It never changes.
+organization_id:
+  type: string
+  description: The ID of the organization it belongs to.
+timestamp:
+  type: string
+  format: date-time
+  pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$'
+  description: A time in UTC.
+  example: '2026-11-14T18:00:00.000Z'
+nullable_timestamp:
+  type: [string, 'null']
+  format: date-time
+  pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$'
+  description: A time in UTC, or null.
+  example: '2026-11-14T18:00:00.000Z'
+nullable_date:
+  type: [string, 'null']
+  format: date
+  description: A calendar date, or null.
+  example: '2026-11-14'
+foreign_amount:
+  type: [object, 'null']
+  description: The amount in another currency, in its smallest unit. Null when it's in US dollars.
+  required: [amount_minor, currency]
+  additionalProperties: false
+  properties:
+    amount_minor: { type: integer, description: The amount in the currency's smallest unit., example: 125000 }
+    currency: { type: string, description: The ISO 4217 code of the currency., example: EUR }
+  example: { amount_minor: 125000, currency: EUR }
+deleted:
+  type: object
+  description: Says that the object is gone.
+  required: [id, object, deleted]
+  properties:
+    id: { type: string, description: The ID the object had., example: tag_x8Hk2 }
+    object: { type: string, description: The type of object it was., example: tag }
+    deleted: { type: boolean, const: true, description: Always true., example: true }
+file:
+  type: object
+  description: A file, with a link to download it that works for 15 minutes.
+  required: [filename, content_type, byte_size, url, url_expires_at]
+  properties:
+    filename: { type: string, description: The file's name., example: receipt.pdf }
+    content_type: { type: [string, 'null'], description: The file's type., example: application/pdf }
+    byte_size: { type: integer, description: The file's size in bytes., example: 48213 }
+    url: { type: string, description: Downloads the file without a token., example: 'https://hcb.hackclub.com/file' }
+    url_expires_at: { type: string, format: date-time, description: When the link stops working., example: '2026-11-14T18:15:00.000Z' }
+error:
+  type: object
+  required: [error]
+  properties:
+    error:
+      type: object
+      description: What went wrong.
+      required: [code, message]
+      additionalProperties: true
+      properties:
+        code: { type: string, description: A stable name for the problem. Check this one., example: validation_failed }
+        message: { type: string, description: The problem in words., example: Label can't be blank. }
+        param: { type: string, description: The parameter at fault., example: label }
+        errors:
+          type: array
+          description: Every problem, when several parameters are at fault.
+          items:
+            type: object
+            required: [code, message]
+            properties:
+              param: { type: string, description: The parameter at fault., example: label }
+              code: { type: string, enum: [missing, invalid, unknown, already_exists, too_long, too_short, out_of_range], description: What is wrong with it., example: missing }
+              message: { type: string, description: The problem in words., example: Label can't be blank. }
