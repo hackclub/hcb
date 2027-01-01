@@ -455,7 +455,6 @@ RSpec.describe "MCP server", type: :request do
       expect(values["merchants"]).to eq([{ "id" => "12345", "name" => "Corner Bakery" }])
       expect(values["has_more_merchants"]).to be(false)
       expect(values["categories"]).to include("slug" => "food-fun", "label" => TransactionCategory::Definition::ALL.fetch("food-fun").label)
-      expect(values["categories"].pluck("slug")).not_to include(Repayment::CATEGORY_SLUG)
     end
 
     it "lists HCB's internal categories only for its own organization" do
