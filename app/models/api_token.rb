@@ -17,22 +17,25 @@
 #  created_at               :datetime         not null
 #  updated_at               :datetime         not null
 #  access_grant_id          :bigint
+#  api_authorization_id     :bigint
 #  application_id           :bigint
 #  user_id                  :bigint           not null
 #
 # Indexes
 #
-#  index_api_tokens_on_access_grant_id     (access_grant_id)
-#  index_api_tokens_on_application_id      (application_id)
-#  index_api_tokens_on_ip_address          (ip_address)
-#  index_api_tokens_on_last_used_at        (last_used_at)
-#  index_api_tokens_on_refresh_token_bidx  (refresh_token_bidx) UNIQUE
-#  index_api_tokens_on_token_bidx          (token_bidx) UNIQUE
-#  index_api_tokens_on_user_id             (user_id)
+#  index_api_tokens_on_access_grant_id       (access_grant_id)
+#  index_api_tokens_on_api_authorization_id  (api_authorization_id)
+#  index_api_tokens_on_application_id        (application_id)
+#  index_api_tokens_on_ip_address            (ip_address)
+#  index_api_tokens_on_last_used_at          (last_used_at)
+#  index_api_tokens_on_refresh_token_bidx    (refresh_token_bidx) UNIQUE
+#  index_api_tokens_on_token_bidx            (token_bidx) UNIQUE
+#  index_api_tokens_on_user_id               (user_id)
 #
 # Foreign Keys
 #
 #  fk_rails_...  (access_grant_id => oauth_access_grants.id) ON DELETE => nullify
+#  fk_rails_...  (api_authorization_id => api_authorizations.id)
 #  fk_rails_...  (user_id => users.id)
 #
 class ApiToken < ApplicationRecord
@@ -66,6 +69,10 @@ class ApiToken < ApplicationRecord
   # The approval this token came from (see the Doorkeeper initializer). Tokens
   # from before we recorded it, and from the device flow, have none.
   belongs_to :access_grant, class_name: "Doorkeeper::AccessGrant", optional: true
+
+  # What the user approved, for tokens of the v5 API. The v4 API and the current
+  # MCP server refuse a token that has one, and v5 refuses a token that doesn't.
+  belongs_to :api_authorization, optional: true
 
   def self.generate(options = {})
     token_size = options.delete(:size) || SIZE

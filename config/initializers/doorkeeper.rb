@@ -198,7 +198,11 @@ Doorkeeper.configure do
   #
   # default_scopes  :public
   # :mcp is for the MCP server (McpController) only; the v4 API refuses tokens with it.
-  optional_scopes :read, :write, :"admin:read", :"admin:write", :"admin:comments:read", :"admin:comments:write", :mcp
+  # The rest are the v5 API's. Read from the file, because the app's code can't be
+  # used this early.
+  v5_registry = YAML.safe_load_file(Rails.root.join("openapi/v5/registry.yml"))
+  v5_scopes = v5_registry["scopes"].keys.flat_map { |name| ["#{name}:read", "#{name}:write"] } + v5_registry["platform_scopes"].keys
+  optional_scopes :read, :write, :"admin:read", :"admin:write", :"admin:comments:read", :"admin:comments:write", :mcp, *v5_scopes
 
   # Allows to restrict only certain scopes for grant_type.
   # By default, all the scopes will be available for all the grant types.
@@ -319,6 +323,9 @@ Doorkeeper.configure do
   # The shared MCP application has no secret and only signs in through the
   # consent screen, so it can't use the device or client credentials flows.
   allow_grant_flow_for_client do |grant_flow, client|
+    # A v5 token always belongs to a user who approved it
+    next false if client.api_version == 5 && grant_flow.to_s == "client_credentials"
+
     client.uid != McpService::OauthApplication::UID || grant_flow.to_s == "authorization_code"
   end
 
@@ -397,14 +404,20 @@ Doorkeeper.configure do
   # Security → Sessions can show where the user was when they approved the app
   # (see AccessGrant#user_session) rather than where the app's servers are.
   after_successful_strategy_response do |request, response|
-    next if response.token.nil?
+    next if response&.token.nil? # a device asking for a code has no token yet
 
     approval = case request
                when Doorkeeper::OAuth::AuthorizationCodeRequest
-                 { access_grant_id: request.grant&.id }
+                 { access_grant_id: request.grant&.id, api_authorization_id: request.grant&.api_authorization_id }
                when Doorkeeper::OAuth::RefreshTokenRequest
                  # The app didn't stop having been used because its token was replaced
-                 { access_grant_id: request.refresh_token&.access_grant_id, last_used_at: request.refresh_token&.last_used_at }
+                 {
+                   access_grant_id: request.refresh_token&.access_grant_id,
+                   api_authorization_id: request.refresh_token&.api_authorization_id,
+                   last_used_at: request.refresh_token&.last_used_at,
+                 }
+               when Doorkeeper::DeviceAuthorizationGrant::OAuth::DeviceCodeRequest
+                 { api_authorization_id: request.device_grant&.api_authorization_id }
                else
                  {}
                end
@@ -449,6 +462,10 @@ Doorkeeper.configure do
   # authorizations, and Doorkeeper's refresh grant only checks that the refresh
   # token itself isn't revoked, so a refresh token that outlived `User#lock!`
   # could keep minting access tokens for a locked user. Refuse those outright.
+  # The same goes for a v5 approval (see ApiAuthorization) that has ended. An app on
+  # v5 can't get a token without one.
+  unusable_approval = ->(grant) { grant && (grant.api_authorization ? !grant.api_authorization.active? : grant.application&.api_version == 5) }
+
   before_successful_authorization do |controller, _context|
     # MCP clients name the server they want a token for (RFC 8707), on token
     # requests as well as authorization requests (checked in PreAuthorization below).
@@ -463,14 +480,21 @@ Doorkeeper.configure do
       refresh_token = controller.params[:refresh_token]
       next if refresh_token.blank?
 
-      if ApiToken.by_refresh_token(refresh_token)&.user&.locked?
+      token = ApiToken.by_refresh_token(refresh_token)
+      if token&.user&.locked? || token&.api_authorization&.active? == false
         raise Doorkeeper::Errors::InvalidGrant, Doorkeeper::OAuth::ErrorResponse.new(name: :invalid_grant)
       end
     when "authorization_code"
       # Every MCP client shares one public application (McpService::OauthApplication),
       # so each code must be bound with PKCE to the client that asked for it.
       grant = Doorkeeper::AccessGrant.by_token(controller.params[:code].to_s)
-      if grant&.scopes&.include?("mcp") && grant.code_challenge.blank?
+      if (grant&.scopes&.include?("mcp") && grant.code_challenge.blank?) || unusable_approval.call(grant)
+        raise Doorkeeper::Errors::InvalidGrant, Doorkeeper::OAuth::ErrorResponse.new(name: :invalid_grant)
+      end
+    when Doorkeeper::DeviceAuthorizationGrant::OAuth::DEVICE_CODE
+      # It has a user code until the user approves it
+      grant = Doorkeeper::DeviceAuthorizationGrant::DeviceGrant.by_device_code(controller.params[:device_code].to_s)
+      if grant&.user_code.nil? && unusable_approval.call(grant)
         raise Doorkeeper::Errors::InvalidGrant, Doorkeeper::OAuth::ErrorResponse.new(name: :invalid_grant)
       end
     end
@@ -605,4 +629,7 @@ end)
 
 Rails.application.config.to_prepare do
   Doorkeeper::AccessGrant.belongs_to :user_session, class_name: "User::Session", optional: true
+  Doorkeeper::AccessGrant.belongs_to :api_authorization, optional: true
+  Doorkeeper::DeviceAuthorizationGrant::DeviceGrant.belongs_to :api_authorization, optional: true
+  Doorkeeper::Application.has_many :api_authorizations, foreign_key: :application_id, dependent: :restrict_with_error
 end

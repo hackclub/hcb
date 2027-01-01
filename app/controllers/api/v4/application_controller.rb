@@ -50,8 +50,8 @@ module Api
 
       def authenticate!
         @current_token = authenticate_with_http_token { |t, _options| ApiToken.by_token(t) }
-        # MCP tokens only work on the MCP server (McpController)
-        if @current_token.nil? || !@current_token.accessible? || @current_token.mcp?
+        # MCP tokens only work on the MCP server (McpController), and v5 tokens on v5
+        if @current_token.nil? || !@current_token.accessible? || @current_token.mcp? || @current_token.api_authorization_id
           return render json: { error: "invalid_auth" }, status: :unauthorized
         end
 

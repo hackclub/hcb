@@ -8,7 +8,12 @@ RSpec.describe "v5 request validation", type: :request do
 
   # The parameters the action was given
   let(:controller) { Api::V5::FixturesController }
-  def create_fixture(**changes) = v5_request("fixtures.create", body: body.merge(changes))
+  let(:token) { v5_token(create(:user), scopes: "tags:write") }
+
+  def create_fixture(body: self.body, **changes)
+    body = body.merge(changes) unless body.is_a?(String)
+    v5_request("fixtures.create", body:, token:)
+  end
 
   describe "the body" do
     it "reaches the action with symbol keys, and tells null from not sent" do
@@ -38,7 +43,7 @@ RSpec.describe "v5 request validation", type: :request do
     end
 
     it "leaves `errors` out when one parameter is at fault" do
-      v5_request("fixtures.create", body: body.except(:name))
+      create_fixture(body: body.except(:name))
 
       expect(response).to be_v5_error(400, "invalid_request", param: "name")
       expect(v5_body[:error]).not_to have_key(:errors)
@@ -46,13 +51,13 @@ RSpec.describe "v5 request validation", type: :request do
 
     it "must be a JSON object" do
       ["{", "[]", "\"a\"", "{\"a\":\"\xff\"}"].each do |bad|
-        v5_request("fixtures.create", body: bad)
+        create_fixture(body: bad)
         expect(response).to be_v5_error(400, "invalid_request")
       end
     end
 
     it "must be sent as JSON, and be at most 1 MB" do
-      v5_request("fixtures.create", body: "a=b", headers: { "Content-Type" => "application/x-www-form-urlencoded" })
+      v5_request("fixtures.create", body: "a=b", token:, headers: { "Content-Type" => "application/x-www-form-urlencoded" })
       expect(response).to be_v5_error(415, "invalid_request")
 
       create_fixture(name: "a" * 1.megabyte)

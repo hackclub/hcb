@@ -11,15 +11,13 @@ module Api
       include ActionPolicy::Controller
       include Api::V5::ErrorHandling
       include Api::V5::Operations
+      include Api::V5::Authentication
       include Api::V5::RequestValidation
 
       # Marks a request built in-process by the MCP dispatcher. It's compared by
       # identity, so nothing that arrives from outside can match it.
       MCP_ORIGIN = Object.new.freeze
 
-      # `policy_user` and `authz_api_access` aren't defined yet, on purpose: a
-      # policy check raises until they are. A nil `api` would mean "on the web",
-      # where policies don't look at token scopes.
       authorize :user, through: :policy_user
       authorize :api, through: :authz_api_access
 
@@ -68,7 +66,6 @@ module Api
 
       # Checks that aren't built yet. Delete a stub when including the concern
       # that implements it, or the stub wins.
-      def authenticate! = nil
       def rate_limit! = nil
       def enforce_scope! = nil
       def prepare_operation! = nil

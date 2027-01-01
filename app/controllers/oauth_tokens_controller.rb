@@ -17,6 +17,8 @@ class OauthTokensController < Doorkeeper::TokensController
 
     super
 
+    # Signing out of v5 ends the approval, and any other token it still has
+    revoked_token.api_authorization&.revoke! if revoked_token && !was_revoked && revoked_token.revoked?
     revoked_token.create_signed_out_activity if revoked_token && !was_revoked && revoked_token.revoked?
   end
 

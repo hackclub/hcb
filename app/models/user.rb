@@ -110,6 +110,7 @@ class User < ApplicationRecord
   has_many :webauthn_credentials
   has_many :mailbox_addresses
   has_many :api_tokens
+  has_many :api_authorizations
   has_many :email_updates, class_name: "User::EmailUpdate", inverse_of: :user
   has_many :ledger_items, class_name: "Ledger::Item", inverse_of: :author
 
@@ -502,6 +503,7 @@ class User < ApplicationRecord
     api_tokens.not_revoked.update_all(revoked_at: Time.current)
     Doorkeeper::AccessGrant.where(resource_owner_id: id, revoked_at: nil).update_all(revoked_at: Time.current)
     Doorkeeper::DeviceAuthorizationGrant::DeviceGrant.where(resource_owner_id: id).delete_all
+    api_authorizations.not_revoked.update_all(revoked_at: Time.current)
   end
 
   def onboarding?

@@ -42,7 +42,7 @@ class McpController < ActionController::API
   # Whether `token` may act through the MCP server. McpReceiptsController
   # checks the same for the token an upload URL was made for.
   def self.usable_token?(token)
-    token.present? && token.accessible? && token.mcp? && !token.user.locked?
+    token.present? && token.accessible? && token.mcp? && !token.user.locked? && token.api_authorization_id.nil?
   end
 
   private
