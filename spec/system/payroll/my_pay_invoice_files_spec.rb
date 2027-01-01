@@ -45,7 +45,7 @@ RSpec.describe "Invoice files on My Pay", type: :system do
     sign_in(contractor)
     visit my_pay_path
 
-    find("summary", text: "View invoice (3 files)").click
+    find("summary", text: "View files (3)").click
 
     expect(all("details[open] a").map(&:text)).to eq(["invoice.png", "timesheet.png", "expenses.png"])
   end
@@ -58,7 +58,7 @@ RSpec.describe "Invoice files on My Pay", type: :system do
     visit my_pay_path
 
     within("tr.clickable", text: "November hours") do
-      find("summary", text: "View invoice (2 files)").click
+      find("summary", text: "View files (2)").click
       expect(page).to have_link("timesheet.png")
       expect(takes_clicks?(find_link("timesheet.png"))).to be(true)
     end

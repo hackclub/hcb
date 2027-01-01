@@ -775,7 +775,7 @@ RSpec.describe MyController do
 
         get :pay
 
-        expect(response.body).to include("View invoice (3 files)")
+        expect(response.body).to include("View files (3)")
         expect(file_links("Submitted")).to eq(["timesheet.png", "expenses.png", "invoice.png"])
       end
 
