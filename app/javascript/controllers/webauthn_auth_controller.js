@@ -40,12 +40,9 @@ export default class extends Controller {
   async submit(event) {
     if (this.submitting) return
 
-    if (
-      this.hasLoginPreferenceWebauthnInputTarget &&
-      !this.loginPreferenceWebauthnInputTarget.checked
-    ) {
+    // Another sign-in method's button: let the form submit normally
+    if (event?.submitter && event.submitter !== this.continueButtonTarget)
       return
-    }
 
     event?.preventDefault?.()
     event?.stopImmediatePropagation?.()
@@ -60,7 +57,6 @@ export default class extends Controller {
       if (this.hasLoginCodeTarget) {
         this.loginCodeTarget.classList.remove('display-none')
       }
-      this.continueButtonTarget.value = 'Waiting...'
 
       const credential = await get({
         publicKey: options,
@@ -83,12 +79,13 @@ export default class extends Controller {
         // Submit the form normally
         this.storeLoginEmail(loginEmail)
 
+        // A disabled button's value isn't sent
+        this.enableForm()
         this.submitting = true
-        event?.target?.requestSubmit?.()
+        event?.target?.requestSubmit?.(event.submitter)
       } else {
         // Show an error
         this.enableForm()
-        this.continueButtonTarget.value = 'Continue'
 
         this.errorTarget.classList.remove('display-none')
 
@@ -102,12 +99,14 @@ export default class extends Controller {
     this.authFormTarget
       .querySelectorAll('input[type=submit], button')
       .forEach(x => (x.disabled = true))
+    this.continueButtonTarget.toggleAttribute('data-loading', true)
   }
 
   enableForm() {
     this.authFormTarget
       .querySelectorAll('input[type=submit], button')
       .forEach(x => (x.disabled = false))
+    this.continueButtonTarget.toggleAttribute('data-loading', false)
   }
 
   storeLoginEmail(email) {

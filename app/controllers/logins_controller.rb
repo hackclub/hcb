@@ -255,6 +255,8 @@ class LoginsController < ApplicationController
     end
 
     if @login.complete? && @login.user_session.present?
+      session.delete(:login_project)
+
       if @login.for_first?
         raffle = @login.state["raffle"]
         affiliations_attributes = @login.state.dig("user_params", "affiliations_attributes")

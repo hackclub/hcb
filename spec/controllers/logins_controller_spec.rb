@@ -15,15 +15,13 @@ RSpec.describe LoginsController do
 
       get(:new)
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include(
-        "You’re currently signed into HCB, would you like to head to your dashboard?"
-      )
+      expect(response.body).to include(user.email, "Continue to HCB", "Sign out")
     end
 
     it "renders a login form when logged out" do
       get(:new)
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include("Sign in to HCB")
+      assert_select "h1", text: "Sign in to HCB"
     end
   end
 
@@ -122,8 +120,8 @@ RSpec.describe LoginsController do
       }.to send_email(to: user.email)
 
       expect(response).to have_http_status(:unprocessable_content)
-      expect(response.body).to include("Email code")
-      expect(response.body).to include("We just sent a login code")
+      expect(response.body).to include("Check your email", user.email)
+      expect(response.body).to include("Use a different email")
     end
 
     it "resends the login code when the user requests it" do
@@ -158,8 +156,7 @@ RSpec.describe LoginsController do
       get(:sms, params: { id: login.hashid })
 
       expect(response).to have_http_status(:unprocessable_content)
-      expect(response.body).to include("SMS code")
-      expect(response.body).to include("We just sent a login code")
+      expect(response.body).to include("Check your phone", "Enter the code we texted")
     end
 
     it "resends the SMS code when the user requests it" do

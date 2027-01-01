@@ -1,0 +1,44 @@
+<%# locals: (method:, field:, resend_path: nil) %>
+<% numeric = method != :backup_code %>
+<% totp = method == :totp %>
+<% field_id = totp ? "one-time-code" : field %>
+<% label = numeric ? "6-digit code" : "Backup code" %>
+<% error = flash[:error] if flash[:error].is_a?(String) && !@login.for_application? %>
+<%= form_tag complete_login_path(@login), id: totp ? "totp-login" : "login", data: { controller: numeric ? "fingerprint login-code" : "fingerprint", action: "submit->fingerprint#submit" } do %>
+  <%= label_tag field_id, totp ? "One-time code" : label, class: "sr-only" %>
+  <%= text_field_tag field, "",
+                     id: field_id,
+                     placeholder: label,
+                     aria: { describedby: "code-error", invalid: error.present? },
+                     autocomplete: numeric ? "one-time-code" : "off",
+                     maxlength: totp ? 6 : nil,
+                     required: true,
+                     autofocus: true,
+                     inputmode: numeric ? "numeric" : "text",
+                     data: {
+                       "op-ignore": resend_path.present? || nil,
+                       "login-code-target": numeric ? "input" : nil,
+                       action: numeric ? "input->login-code#input" : nil
+                     } %>
+  <%= invisible_captcha :remember_me %>
+  <%= hidden_field_tag :method, method %>
+  <%= render "logins/fingerprint_info" %>
+
+  <p class="login-code-error" id="code-error" role="alert"><%= error %></p>
+  <div class="login-actions">
+    <div class="login-links">
+      <% if @login.available_factors.excluding(method).any? %>
+        <%= link_to "Sign in another way", choose_login_preference_login_path(@login) %>
+      <% else %>
+        <%= link_to "Use a different email", auth_users_path(return_to: @login.return_to, purpose: @login.purpose, referral: @login.referral_link&.slug) %>
+      <% end %>
+    </div>
+    <%= tag.button type: "submit", class: "btn bg-info", data: { "login-code-target": "submit", "1p-ignore": !totp || nil } do %>
+      <span>Continue</span>
+    <% end %>
+  </div>
+<% end %>
+
+<% if resend_path %>
+  <%= render "logins/resend_code", path: resend_path %>
+<% end %>
