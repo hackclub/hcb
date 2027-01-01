@@ -28,6 +28,17 @@ RSpec.describe "Authorization matrix helpers", type: :request do
     end
   end
 
+  describe "GET /:id (transparent org in demo mode)" do
+    role_matrix(
+      interface: :web,
+      allowed: %i[reader member manager parent_reader parent_member parent_manager auditor admin],
+      org: -> { authz_org(:demo_mode, transparent: true) },
+      denied_flash: org_not_found
+    ) do |_user, event|
+      get event_path(event)
+    end
+  end
+
   describe "GET /api/v4/organizations/:id" do
     # v4 ignores transparency (`show_in_v4?`). Staff powers need an admin
     # scope on the token (ApiAdminContext), so with a plain token auditors and

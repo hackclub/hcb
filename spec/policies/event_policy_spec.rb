@@ -3,6 +3,70 @@
 require "rails_helper"
 
 RSpec.describe EventPolicy, type: :policy do
+  describe "public pages" do
+    team = %i[reader member manager parent_reader parent_member parent_manager auditor admin]
+
+    # show?, its aliases, and the rules that start from the same check.
+    public_rules = %i[
+      show? team_stats? recent_activity? balance_transactions? balance_chart?
+      merchants_chart? categories_chart? tags_chart? users_chart?
+      money_flow_chart? transaction_heatmap? transactions? transactions_list?
+      merchants_filter? stats? balance_by_date? team? ledger?
+      announcement_overview? feed? emburse_card_overview? card_grant_overview?
+      sub_organizations? async_sub_organization_rows? async_sub_organization_balance?
+      async_sub_organization_balances? statements? async_balance? transfers?
+      view_income_and_expenses? reimbursements_pending_review_icon?
+      contractors_pending_review_icon?
+    ]
+    record = ->(event) { event }
+
+    # A plan with card grants, for card_grant_overview?, and a transparent
+    # sub-organization, for sub_organizations?.
+    public_org = ->(*traits, **attributes) do
+      -> do
+        authz_org(*traits, transparent: true, plan_type: Event::Plan::Internal, **attributes)
+          .tap { |event| create(:event, parent: event, is_public: true) }
+      end
+    end
+    approved_org = public_org.call
+    demo_org = public_org.call(:demo_mode)
+    unapproved_org = public_org.call(aasm_state: "unapproved")
+
+    public_rules.each do |rule|
+      describe rule.to_s do
+        context "on a transparent org" do
+          rule_matrix rule, record:, org: approved_org, web: AuthorizationMatrix::PERSONAS
+        end
+
+        context "on a transparent org in demo mode" do
+          rule_matrix rule, record:, org: demo_org, web: team
+        end
+
+        context "on a transparent org that isn't approved" do
+          rule_matrix rule, record:, org: unapproved_org, web: team
+        end
+      end
+    end
+
+    describe "announcement_overview? with a published announcement" do
+      announce = ->(event) { Announcement.create!(event:, author: create(:user), title: "Update", content: { type: "doc", content: [] }, aasm_state: :published) }
+
+      context "on a private org" do
+        rule_matrix :announcement_overview?,
+                    record:,
+                    org: -> { authz_org.tap { |event| instance_exec(event, &announce) } },
+                    web: AuthorizationMatrix::PERSONAS
+      end
+
+      context "on a transparent org in demo mode" do
+        rule_matrix :announcement_overview?,
+                    record:,
+                    org: -> { authz_org(:demo_mode, transparent: true).tap { |event| instance_exec(event, &announce) } },
+                    web: team
+      end
+    end
+  end
+
   describe "#sub_organizations?" do
     let_it_be(:event) { create(:event, is_public: true) }
 

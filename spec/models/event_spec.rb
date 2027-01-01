@@ -348,6 +348,26 @@ RSpec.describe Event, type: :model do
     end
   end
 
+  describe "#is_public?" do
+    {
+      "transparent and approved"        => [{ is_public: true }, true],
+      "private"                         => [{ is_public: false }, false],
+      "in demo mode"                    => [{ is_public: true, demo_mode: true }, false],
+      "pending"                         => [{ is_public: true, aasm_state: "pending" }, false],
+      "unapproved (the old spend only)" => [{ is_public: true, aasm_state: "unapproved" }, false],
+      "rejected"                        => [{ is_public: true, aasm_state: "rejected" }, false],
+    }.each do |name, (attributes, expected)|
+      it "is #{expected} for an organization that's #{name}, and the scope agrees", :aggregate_failures do
+        event = create(:event, **attributes)
+
+        expect(event.is_public?).to be(expected)
+        expect(Event.transparent.exists?(event.id)).to be(expected)
+        expect(Event.not_transparent.exists?(event.id)).to be(!expected)
+        expect(event.is_public).to be(attributes[:is_public])
+      end
+    end
+  end
+
   describe "#visible_descendant_ids" do
     let_it_be(:root) { create(:event, is_public: true) }
     let_it_be(:transparent_child) { create(:event, parent: root, is_public: true) }
@@ -362,6 +382,14 @@ RSpec.describe Event, type: :model do
     it "omits hidden descendants, and their subtrees, from a signed out visitor" do
       hidden_child = create(:event, parent: root, is_public: true, hidden_at: Time.current)
       create(:event, parent: hidden_child, is_public: true)
+
+      expect(root.visible_descendant_ids(nil)).to eq([transparent_child.id])
+    end
+
+    it "omits descendants in demo mode or not approved, and their subtrees, from a signed out visitor" do
+      demo_child = create(:event, :demo_mode, parent: root, is_public: true)
+      create(:event, parent: demo_child, is_public: true)
+      create(:event, parent: root, is_public: true, aasm_state: "unapproved")
 
       expect(root.visible_descendant_ids(nil)).to eq([transparent_child.id])
     end
@@ -426,6 +454,13 @@ RSpec.describe Event, type: :model do
       expect(root.visible_descendant_ids(nil)).to be_empty
     end
 
+    it "is empty for a signed out visitor when the only sub-organization is in demo mode", :aggregate_failures do
+      create(:event, :demo_mode, parent: root, is_public: true)
+
+      expect(root.visible_subevents(nil)).to be_empty
+      expect(root.visible_descendant_ids(nil)).to be_empty
+    end
+
     it "is empty when the only sub-organization has been deleted", :aggregate_failures do
       create(:event, parent: root, is_public: true).destroy
 
@@ -470,6 +505,12 @@ RSpec.describe Event, type: :model do
 
     it "omits a sub-organization whose sub-organizations are all hidden" do
       create(:event, parent: child, is_public: true, hidden_at: Time.current)
+
+      expect(root.expandable_subevent_ids(nil)).to be_empty
+    end
+
+    it "omits a sub-organization whose sub-organizations are all in demo mode" do
+      create(:event, :demo_mode, parent: child, is_public: true)
 
       expect(root.expandable_subevent_ids(nil)).to be_empty
     end

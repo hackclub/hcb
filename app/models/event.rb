@@ -108,9 +108,10 @@ class Event < ApplicationRecord
   scope :inactive, -> { where.not(id: Event.active.pluck(:id)) }
 
   scope :pending, -> { where(aasm_state: :pending) }
-  scope :transparent, -> { where(is_public: true) }
-  scope :not_transparent, -> { where(is_public: false) }
-  scope :indexable, -> { where(is_public: true, is_indexable: true, demo_mode: false) }
+  # Organizations anyone can open. Keep in sync with `#is_public?`.
+  scope :transparent, -> { where(is_public: true, demo_mode: false, aasm_state: :approved) }
+  scope :not_transparent, -> { where.not(is_public: true, demo_mode: false, aasm_state: :approved) }
+  scope :indexable, -> { transparent.where(is_indexable: true) }
   scope :omitted, -> { includes(:plan).where(plan: { type: Event::Plan.that(:omit_stats).collect(&:name) }) }
   scope :not_omitted, -> { includes(:plan).where.not(plan: { type: Event::Plan.that(:omit_stats).collect(&:name) }) }
   scope :hidden, -> { where.not(hidden_at: nil) }
@@ -219,7 +220,7 @@ class Event < ApplicationRecord
   def visible_subevents(user)
     return subevents if sees_all_descendants?(user)
 
-    subevents.where(is_public: true, hidden_at: nil).or(subevents.where(id: reader_event_ids(user)))
+    subevents.transparent.not_hidden.or(subevents.where(id: reader_event_ids(user)))
   end
 
   def expandable_subevent_ids(user)
@@ -227,7 +228,7 @@ class Event < ApplicationRecord
 
     unless sees_all_descendants?(user)
       organized_ids = reader_event_ids(user)
-      grandchildren = grandchildren.where(is_public: true, hidden_at: nil)
+      grandchildren = grandchildren.transparent.not_hidden
                                    .or(grandchildren.where(id: organized_ids))
                                    .or(grandchildren.where(parent_id: organized_ids))
     end
@@ -270,7 +271,7 @@ class Event < ApplicationRecord
       else
         "FALSE"
       end
-    transparent = "(e.is_public AND e.hidden_at IS NULL)"
+    transparent = "(e.is_public AND NOT e.demo_mode AND e.aasm_state = 'approved' AND e.hidden_at IS NULL)"
 
     Event.connection.select_values(<<-SQL)
       WITH RECURSIVE child_events AS (
@@ -863,6 +864,14 @@ class Event < ApplicationRecord
 
   def hidden?
     hidden_at.present?
+  end
+
+  # Whether anyone can open this organization's pages: transparency mode is on,
+  # and it's approved and not in demo mode. `is_public`, without the question
+  # mark, is the transparency setting alone. Keep in sync with the `transparent`
+  # scope.
+  def is_public?
+    super && approved? && !demo_mode?
   end
 
   # Keep in sync with the `accepting_public_transfers` scope.

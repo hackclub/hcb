@@ -592,6 +592,15 @@ RSpec.describe EventsController do
       expect(page.css("#tags_settings a[disabled]")).to be_empty
     end
 
+    it "shows the transparency setting as it was saved for an organization in demo mode" do
+      event = create(:event, :demo_mode, is_public: true)
+      sign_in_organizer_of(event)
+
+      get(:edit, params: { id: event.slug, tab: "details" })
+
+      expect(Nokogiri::HTML5(response.body).at_css("input[type=checkbox][name='event[is_public]']")["checked"]).to be_present
+    end
+
     it "shows how donations will appear on donors' statements" do
       event = create(:event, name: "Hack Club Assemble 2026 Hackathon", short_name: "Assemble")
       sign_in_organizer_of(event)
@@ -1623,6 +1632,32 @@ RSpec.describe EventsController do
         strings = xlsx_strings(response.body)
         expect(strings).to include("Transparent Sub-organization")
         expect(strings).not_to include("Private Sub-organization")
+      end
+    end
+
+    context "with sub-organizations in demo mode or not approved" do
+      before do
+        create(:event, :demo_mode, parent:, is_public: true, name: "Demo Sub-organization")
+        create(:event, parent:, is_public: true, name: "Unapproved Sub-organization", aasm_state: "unapproved")
+      end
+
+      %w[list grid].each do |view|
+        it "leaves them out of the #{view} for a signed out visitor", :aggregate_failures do
+          get(:sub_organizations, params: { event_id: parent.slug, view: })
+
+          expect(response.body).to include("Transparent Sub-organization")
+          expect(response.body).not_to include("Demo Sub-organization")
+          expect(response.body).not_to include("Unapproved Sub-organization")
+        end
+      end
+
+      it "lists them for an organizer", :aggregate_failures do
+        sign_in_organizer_of(parent)
+
+        get(:sub_organizations, params: { event_id: parent.slug })
+
+        expect(response.body).to include("Demo Sub-organization")
+        expect(response.body).to include("Unapproved Sub-organization")
       end
     end
 

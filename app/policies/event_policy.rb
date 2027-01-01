@@ -80,7 +80,7 @@ class EventPolicy < ApplicationPolicy
   # A person's own information, so its own rule.
   # Filtering the team by members' ages.
   def filter_active_teenagers? = staff?(:read)
-  def announcement_overview? = is_public || record.announcements.published.any? || auditor_or_reader?
+  def announcement_overview? = is_public || (is_not_demo_mode? && record.announcements.published.any?) || auditor_or_reader?
   # Drafts (and the upcoming monthly announcement) and who follows the org.
   alias_rule :view_announcement_drafts?, :view_followers?, to: :auditor_or_reader?
   def feed? = announcement_overview?
