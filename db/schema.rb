@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
+ActiveRecord::Schema[8.1].define(version: 2027_01_01_170122) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -799,6 +799,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
     t.index ["user_id"], name: "index_documents_on_user_id"
   end
 
+  create_table "donation_fields", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.datetime "deleted_at"
+    t.bigint "event_id", null: false
+    t.string "label", null: false
+    t.jsonb "options", default: [], null: false
+    t.boolean "required", default: false, null: false
+    t.datetime "updated_at", null: false
+    t.index ["event_id"], name: "index_donation_fields_on_event_id"
+  end
+
   create_table "donation_goals", force: :cascade do |t|
     t.integer "amount_cents", null: false
     t.datetime "created_at", null: false
@@ -858,6 +869,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
     t.bigint "event_id"
     t.boolean "fee_covered", default: false, null: false
     t.bigint "fee_reimbursement_id"
+    t.jsonb "field_responses"
     t.boolean "in_person", default: false
     t.datetime "in_transit_at"
     t.inet "ip_address"
@@ -2478,6 +2490,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
     t.text "email"
     t.bigint "event_id", null: false
     t.boolean "fee_covered", default: false, null: false
+    t.jsonb "field_responses"
     t.text "last4_ciphertext"
     t.text "message"
     t.boolean "migrated_from_legacy_stripe_account", default: false
@@ -3298,6 +3311,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
   add_foreign_key "documents", "events"
   add_foreign_key "documents", "users"
   add_foreign_key "documents", "users", column: "archived_by_id"
+  add_foreign_key "donation_fields", "events"
   add_foreign_key "donation_goals", "events"
   add_foreign_key "donation_tiers", "events"
   add_foreign_key "donations", "donation_payouts", column: "payout_id"
