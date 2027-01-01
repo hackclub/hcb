@@ -76,11 +76,11 @@ module Column
     end
 
     def handle_ach_outgoing_transfer_returned
-      AchTransfer.find_by(column_id: @object[:id])&.mark_failed!(reason: @object[:return_details].pick(:description)&.gsub(/\(trace #: \d+\)\Z/, "")&.strip)
+      AchTransfer.find_by(column_id: @object[:id])&.mark_failed!(reason: @object[:return_details].pick(:description)&.gsub(/\(trace #: \d+\)\Z/, "")&.strip, returned: true)
     end
 
     def handle_ach_outgoing_transfer_canceled
-      AchTransfer.find_by(column_id: @object[:id])&.mark_failed!(reason: "Transfer canceled by sender")
+      AchTransfer.find_by(column_id: @object[:id])&.mark_failed!(reason: "Transfer canceled by sender", returned: false)
     end
 
     def handle_swift_outgoing_transfer_returned

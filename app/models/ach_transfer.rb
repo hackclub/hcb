@@ -11,23 +11,32 @@
 #  amount                    :integer
 #  approved_at               :datetime
 #  bank_name                 :string
+#  canceled_at               :datetime
 #  company_entry_description :string
 #  company_name              :string
 #  confirmation_number       :text
+#  deposited_at              :datetime
+#  failed_at                 :datetime
+#  in_transit_at             :datetime
 #  invoiced_at               :date
 #  payment_for               :text
 #  recipient_email           :string
 #  recipient_name            :string
 #  recipient_tel             :string
 #  rejected_at               :datetime
+#  resent_at                 :datetime
+#  return_reason             :text
+#  returned_at               :datetime
 #  routing_number_bidx       :string
 #  routing_number_ciphertext :text
 #  same_day                  :boolean          default(FALSE), not null
 #  scheduled_arrival_date    :datetime
+#  scheduled_at              :datetime
 #  scheduled_on              :date
 #  send_email_notification   :boolean          default(FALSE)
 #  created_at                :datetime         not null
 #  updated_at                :datetime         not null
+#  canceled_by_id            :bigint
 #  column_id                 :text
 #  creator_id                :bigint
 #  event_id                  :bigint           not null
@@ -39,20 +48,23 @@
 #
 # Indexes
 #
-#  index_ach_transfers_on_account_number_bidx   (account_number_bidx)
-#  index_ach_transfers_on_column_id             (column_id) UNIQUE
-#  index_ach_transfers_on_creator_id            (creator_id)
-#  index_ach_transfers_on_event_id              (event_id)
-#  index_ach_transfers_on_increase_id           (increase_id) UNIQUE
-#  index_ach_transfers_on_ledger_id             (ledger_id)
-#  index_ach_transfers_on_payment_recipient_id  (payment_recipient_id)
-#  index_ach_transfers_on_processor_id          (processor_id)
-#  index_ach_transfers_on_reversal_column_id    (reversal_column_id) UNIQUE
-#  index_ach_transfers_on_routing_number_bidx   (routing_number_bidx)
-#  index_ach_transfers_on_updated_at            (updated_at)
+#  index_ach_transfers_on_account_number_bidx             (account_number_bidx)
+#  index_ach_transfers_on_canceled_by_id                  (canceled_by_id)
+#  index_ach_transfers_on_column_id                       (column_id) UNIQUE
+#  index_ach_transfers_on_creator_id                      (creator_id)
+#  index_ach_transfers_on_event_id                        (event_id)
+#  index_ach_transfers_on_event_id_and_created_at_and_id  (event_id,created_at,id)
+#  index_ach_transfers_on_increase_id                     (increase_id) UNIQUE
+#  index_ach_transfers_on_ledger_id                       (ledger_id)
+#  index_ach_transfers_on_payment_recipient_id            (payment_recipient_id)
+#  index_ach_transfers_on_processor_id                    (processor_id)
+#  index_ach_transfers_on_reversal_column_id              (reversal_column_id) UNIQUE
+#  index_ach_transfers_on_routing_number_bidx             (routing_number_bidx)
+#  index_ach_transfers_on_updated_at                      (updated_at)
 #
 # Foreign Keys
 #
+#  fk_rails_...  (canceled_by_id => users.id)
 #  fk_rails_...  (creator_id => users.id)
 #  fk_rails_...  (event_id => events.id)
 #  fk_rails_...  (ledger_id => ledgers.id)
@@ -113,6 +125,7 @@ class AchTransfer < ApplicationRecord
   has_many :approval_attempts, as: :transfer, class_name: "Governance::Admin::Transfer::ApprovalAttempt", inverse_of: :transfer
   belongs_to :creator, class_name: "User", optional: true
   belongs_to :processor, class_name: "User", optional: true
+  belongs_to :canceled_by, class_name: "User", optional: true
   belongs_to :event
   # The ledger the money leaves. That's always the event's ledger for now, but
   # it won't be once transfers can come from other ledgers.
@@ -168,7 +181,7 @@ class AchTransfer < ApplicationRecord
     self.same_day = true
   end
 
-  aasm whiny_persistence: true do
+  aasm timestamps: true, whiny_persistence: true do
     state :pending, initial: true
     state :scheduled
     state :in_transit
@@ -182,7 +195,9 @@ class AchTransfer < ApplicationRecord
         employee_payment.mark_paid! if employee_payment.present?
         payment_attempt&.payout_sent!
       end
-      transitions from: [:pending, :deposited, :scheduled], to: :in_transit
+      transitions from: :pending, to: :in_transit, after: -> { self.approved_at = Time.current }
+      transitions from: :scheduled, to: :in_transit
+      transitions from: :deposited, to: :in_transit, after: -> { self.resent_at = Time.current }
     end
 
     event :mark_rejected do
@@ -203,7 +218,10 @@ class AchTransfer < ApplicationRecord
         employee_payment&.mark_rejected!(send_email: false) # Operations will manually reach out
         payment_attempt.mark_rejected! if payment_attempt&.may_mark_rejected?
       end
-      transitions from: [:pending, :scheduled], to: :rejected
+      transitions from: :pending, to: :rejected
+      # It had already been approved, so this calls off a transfer that was
+      # going ahead rather than turning it down.
+      transitions from: :scheduled, to: :rejected, after: -> { self.canceled_at = Time.current }
     end
 
     event :mark_deposited do
@@ -219,9 +237,11 @@ class AchTransfer < ApplicationRecord
     end
 
     event :mark_scheduled do
-      transitions from: :pending, to: :scheduled
+      transitions from: :pending, to: :scheduled, after: -> { self.approved_at = Time.current }
     end
 
+    # `returned` is whether the money went out and came back, as opposed to the
+    # bank canceling the transfer before sending it.
     event :mark_failed do
       after do |reason: nil|
         if reimbursement_payout_holding.present?
@@ -236,7 +256,11 @@ class AchTransfer < ApplicationRecord
         end
         create_activity(key: "ach_transfer.failed", owner: nil)
       end
-      transitions from: [:in_transit, :deposited], to: :failed
+      transitions from: [:in_transit, :deposited], to: :failed, after: ->(options = {}) do
+        self.return_reason = options[:reason]
+        # Once deposited, the only way to fail is to be returned.
+        self.returned_at = Time.current if options[:returned] || deposited?
+      end
     end
   end
 
@@ -339,7 +363,10 @@ class AchTransfer < ApplicationRecord
   end
 
   def cancel!(canceled_by = nil)
-    mark_rejected!(nil, canceled_by)
+    transaction do
+      mark_rejected!(nil, canceled_by)
+      update!(canceled_at: canceled_at || Time.current, canceled_by:)
+    end
   end
 
   def reversed?

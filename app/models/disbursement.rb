@@ -7,17 +7,20 @@
 #  id                                  :bigint           not null, primary key
 #  aasm_state                          :string           not null
 #  amount                              :integer
+#  canceled_at                         :datetime
 #  deposited_at                        :datetime
 #  errored_at                          :datetime
 #  in_transit_at                       :datetime
 #  name                                :string
 #  pending_at                          :datetime
 #  rejected_at                         :datetime
+#  scheduled_at                        :datetime
 #  scheduled_on                        :date
 #  should_charge_fee                   :boolean          default(FALSE)
 #  transfer_type                       :string           not null
 #  created_at                          :datetime         not null
 #  updated_at                          :datetime         not null
+#  canceled_by_id                      :bigint
 #  destination_ledger_id               :bigint           not null
 #  destination_subledger_id            :bigint
 #  destination_transaction_category_id :bigint
@@ -32,21 +35,25 @@
 #
 # Indexes
 #
-#  index_disbursements_on_destination_ledger_id                (destination_ledger_id)
-#  index_disbursements_on_destination_subledger_id             (destination_subledger_id)
-#  index_disbursements_on_destination_transaction_category_id  (destination_transaction_category_id)
-#  index_disbursements_on_event_id                             (event_id)
-#  index_disbursements_on_fulfilled_by_id                      (fulfilled_by_id)
-#  index_disbursements_on_repayment_split_id                   (repayment_split_id)
-#  index_disbursements_on_requested_by_id                      (requested_by_id)
-#  index_disbursements_on_source_event_id                      (source_event_id)
-#  index_disbursements_on_source_ledger_id                     (source_ledger_id)
-#  index_disbursements_on_source_subledger_id                  (source_subledger_id)
-#  index_disbursements_on_source_transaction_category_id       (source_transaction_category_id)
-#  index_disbursements_on_updated_at                           (updated_at)
+#  index_disbursements_on_canceled_by_id                         (canceled_by_id)
+#  index_disbursements_on_destination_ledger_id                  (destination_ledger_id)
+#  index_disbursements_on_destination_subledger_id               (destination_subledger_id)
+#  index_disbursements_on_destination_transaction_category_id    (destination_transaction_category_id)
+#  index_disbursements_on_event_id                               (event_id)
+#  index_disbursements_on_event_id_and_created_at_and_id         (event_id,created_at,id)
+#  index_disbursements_on_fulfilled_by_id                        (fulfilled_by_id)
+#  index_disbursements_on_repayment_split_id                     (repayment_split_id)
+#  index_disbursements_on_requested_by_id                        (requested_by_id)
+#  index_disbursements_on_source_event_id                        (source_event_id)
+#  index_disbursements_on_source_event_id_and_created_at_and_id  (source_event_id,created_at,id)
+#  index_disbursements_on_source_ledger_id                       (source_ledger_id)
+#  index_disbursements_on_source_subledger_id                    (source_subledger_id)
+#  index_disbursements_on_source_transaction_category_id         (source_transaction_category_id)
+#  index_disbursements_on_updated_at                             (updated_at)
 #
 # Foreign Keys
 #
+#  fk_rails_...  (canceled_by_id => users.id)
 #  fk_rails_...  (destination_ledger_id => ledgers.id)
 #  fk_rails_...  (destination_transaction_category_id => transaction_categories.id)
 #  fk_rails_...  (event_id => events.id)
@@ -117,7 +124,10 @@ class Disbursement < ApplicationRecord
         create_activity(key: "disbursement.rejected", owner: fulfilled_by)
         repayment_split&.reject_with!(self, fulfilled_by)
       end
-      transitions from: [:scheduled, :reviewing, :pending], to: :rejected
+      transitions from: :reviewing, to: :rejected
+      # It had already been approved, so this calls off a transfer that was
+      # going ahead rather than turning it down.
+      transitions from: [:scheduled, :pending], to: :rejected, after: -> { self.canceled_at = Time.current }
     end
 
     event :mark_scheduled do

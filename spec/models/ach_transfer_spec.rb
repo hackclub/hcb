@@ -365,4 +365,105 @@ RSpec.describe AchTransfer, type: :model do
       expect(transfer.errors[:ledger]).to include("must exist")
     end
   end
+
+  describe "lifecycle timestamps" do
+    before do
+      allow(ColumnService).to receive(:post) do |url, _params|
+        # Also answers the account number that sending the transfer creates.
+        { "id" => url == "/transfers/ach" ? "acht_1234" : "acno_1234", "account_number" => "1234", "routing_number" => "1234", "bic" => "1234" }
+      end
+    end
+
+    let(:admin) { create(:user, :make_admin) { |user| create(:governance_admin_transfer_limit, user:) } }
+    let(:transfer) { create(:ach_transfer, event:) }
+
+    it "records approval, sending and settling" do
+      freeze_time
+      approved_at = Time.current
+      transfer.approve!(admin)
+
+      travel 1.day
+      transfer.mark_deposited!
+
+      expect(transfer.reload).to have_attributes(
+        approved_at:, in_transit_at: approved_at, deposited_at: Time.current,
+        scheduled_at: nil, resent_at: nil, failed_at: nil, returned_at: nil, canceled_at: nil
+      )
+    end
+
+    it "keeps the approval time of a scheduled transfer once a job sends it" do
+      freeze_time
+      approved_at = Time.current
+      transfer = create(:ach_transfer, event:, scheduled_on: 1.day.from_now)
+      transfer.approve!(admin)
+      expect(transfer.reload).to have_attributes(approved_at:, scheduled_at: approved_at, in_transit_at: nil)
+
+      travel 2.days
+      AchTransfer::DailyJob.perform_now
+
+      expect(transfer.reload).to have_attributes(approved_at:, in_transit_at: Time.current)
+    end
+
+    it "records a resend without changing the approval or first deposit" do
+      freeze_time
+      approved_at = Time.current
+      transfer.approve!(admin)
+      transfer.mark_deposited!
+
+      travel 1.day
+      transfer.mark_in_transit!
+
+      expect(transfer.reload).to have_attributes(approved_at:, deposited_at: approved_at, in_transit_at: Time.current, resent_at: Time.current)
+    end
+
+    it "records a rejection" do
+      transfer.mark_rejected!(admin)
+
+      expect(transfer.reload).to have_attributes(rejected_at: be_present, canceled_at: nil, canceled_by: nil)
+    end
+
+    it "records who canceled it" do
+      canceler = create(:user)
+      transfer.cancel!(canceler)
+
+      expect(transfer.reload).to have_attributes(canceled_at: be_present, canceled_by: canceler)
+    end
+
+    it "records a rejection after approval as a cancellation by nobody" do
+      transfer.mark_scheduled!
+      transfer.mark_rejected!(admin)
+
+      expect(transfer.reload).to have_attributes(canceled_at: be_present, canceled_by: nil)
+    end
+
+    it "records who canceled it after approval" do
+      canceler = create(:user)
+      transfer.mark_scheduled!
+      transfer.cancel!(canceler)
+
+      expect(transfer.reload).to have_attributes(canceled_at: be_present, canceled_by: canceler)
+    end
+
+    it "records a transfer the bank canceled before sending as failed, not returned" do
+      transfer.mark_in_transit!
+      transfer.mark_failed!(reason: "Transfer canceled by sender", returned: false)
+
+      expect(transfer.reload).to have_attributes(failed_at: be_present, returned_at: nil, return_reason: "Transfer canceled by sender")
+    end
+
+    it "records a return, with its reason" do
+      transfer.mark_in_transit!
+      transfer.mark_failed!(reason: "No Account", returned: true)
+
+      expect(transfer.reload).to have_attributes(failed_at: be_present, returned_at: be_present, return_reason: "No Account")
+    end
+
+    it "treats any failure after the deposit as a return" do
+      transfer.mark_in_transit!
+      transfer.mark_deposited!
+      transfer.mark_failed!
+
+      expect(transfer.reload.returned_at).to be_present
+    end
+  end
 end
