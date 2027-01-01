@@ -40,7 +40,10 @@ class Payee < ApplicationRecord
 
   validates_uniqueness_of :legal_entity_id, scope: [:event_id], allow_nil: true, conditions: -> { not_archived }, unless: :archived?
 
-  validates :email, presence: true, format: { with: URI::MailTo::EMAIL_REGEXP }, if: :email_changed?
+  # Checked on create even when never assigned: both columns are NOT NULL.
+  validates :display_name, presence: true, if: -> { new_record? || display_name_changed? }
+  validates :email, presence: true, if: -> { new_record? || email_changed? }
+  validates :email, format: { with: URI::MailTo::EMAIL_REGEXP }, allow_blank: true, if: :email_changed?
   validate :managed_legal_entity_constraints
   validate :email_frozen, if: -> { email_frozen? }
 

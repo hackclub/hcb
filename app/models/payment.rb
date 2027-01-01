@@ -29,6 +29,10 @@ class Payment < ApplicationRecord
   include AASM
   include Hashid::Rails
   include PgSearch::Model
+
+  include PublicIdentifiable
+  set_public_id_prefix :pay
+
   include Receiptable
   include Commentable
   include Freezable
@@ -64,6 +68,9 @@ class Payment < ApplicationRecord
   # Attributed by `sent_at`, which doesn't move when the transfer later settles.
   scope :paid_in_year, ->(year) { paid.where(sent_at: Time.zone.local(year).all_year) }
   scope :pending_or_under_review, -> { where(aasm_state: ["pending_legal_entity", "under_review"]) }
+  # No transfer out, but one can still be made: waiting on the recipient, or the
+  # last transfer failed. New payout details for the legal entity apply to these.
+  scope :awaiting_transfer, -> { where(aasm_state: ["pending_legal_entity", "sent"]).where.not(Payment::Attempt.active.where("payment_attempts.payment_id = payments.id").arel.exists) }
 
   scope :awaiting_retry, -> {
     latest_attempt_state = Payment::Attempt
@@ -169,6 +176,18 @@ class Payment < ApplicationRecord
     create_payment_attempt!
   end
 
+  # Whether the last transfer fell through and another can be tried.
+  def retryable?
+    return false if rejected? || canceled?
+
+    attempts.any? && attempts.none?(&:active?)
+  end
+
+  # Where the money went, or will go once the payment can be sent.
+  def payout_method
+    attempts.first&.payout_method || legal_entity&.default_payout_method
+  end
+
   def latest_payout
     attempts.first&.payout # `attempts` is ordered newest first
   end
@@ -267,7 +286,7 @@ class Payment < ApplicationRecord
       raise ArgumentError, "this payment was rejected" if rejected?
       raise ArgumentError, "this payment was canceled" if canceled?
       raise ArgumentError, "all attempts must be failed, rejected, or canceled" if attempts.any?(&:active?)
-      raise ArgumentError, "the default payout method is missing, unsupported, or incomplete" unless legal_entity.default_payout_method_ready?
+      raise ArgumentError, "the default payout method is missing, unsupported, or incomplete" unless legal_entity&.default_payout_method_ready?
 
       attempts.create!(payout_method: legal_entity.default_payout_method)
     end

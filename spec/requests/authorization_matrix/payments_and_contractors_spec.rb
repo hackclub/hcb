@@ -58,6 +58,103 @@ RSpec.describe "Authorization matrix: payments, contractors and payroll", type: 
     end
   end
 
+  # v4 ignores transparency, and staff powers come from the token's admin scopes.
+  describe "v4" do
+    team = org_members - %i[auditor admin]
+    team_managers = managers - %i[admin]
+    staff = %i[auditor admin admin_pretending]
+    transparent = -> { authz_org(:with_positive_balance, transparent: true) }
+
+    # The endpoint's matrix with a plain token on a transparent org, then staff
+    # with an admin token.
+    define_singleton_method(:v4_matrix) do |allowed:, staff_allowed:, admin_scopes:, authorizes:, &request|
+      role_matrix(interface: :v4, allowed:, org: transparent, flags: payments_flags, authorizes:) do |user, event|
+        instance_exec(event, authz_v4_headers(user), &request)
+      end
+
+      describe "with a #{admin_scopes} token" do
+        role_matrix(interface: :v4, allowed: staff_allowed, personas: staff + %i[outsider], org: transparent, flags: payments_flags) do |user, event|
+          instance_exec(event, authz_v4_headers(user, scopes: admin_scopes), &request)
+        end
+      end
+    end
+
+    describe "GET /payments" do
+      v4_matrix(allowed: team, staff_allowed: staff, admin_scopes: "read admin:read",
+                authorizes: ->(event) { [:payments_in_v4?, event] }) do |event, headers|
+        get api_v4_payments_path(organization_id: event.public_id), headers:
+      end
+    end
+
+    describe "GET /payments/:id" do
+      v4_matrix(allowed: team, staff_allowed: staff, admin_scopes: "read admin:read",
+                authorizes: ->(_event) { [:show_in_v4?, @payment] }) do |event, headers|
+        @payment = create(:payment, payee: create(:payee, event:))
+        get api_v4_payment_path(@payment.public_id), headers:
+      end
+
+      it "refuses the recipient, who sees it on the web" do
+        recipient = create(:user)
+        payment = create(:payment, payee: create(:payee, legal_entity: create(:legal_entity, users: [recipient])))
+
+        get api_v4_payment_path(payment.public_id), headers: authz_v4_headers(recipient)
+
+        expect(response).to have_http_status(:forbidden)
+      end
+    end
+
+    describe "POST /payments" do
+      v4_matrix(allowed: team_managers, staff_allowed: %i[admin admin_pretending], admin_scopes: "write admin:write",
+                authorizes: ->(event) { [:create?, event] }) do |event, headers|
+        file = Rack::Test::UploadedFile.new(file_fixture("receipt.png"), "image/png")
+        post api_v4_payments_path, params: { organization_id: event.public_id, payment: { payee_id: create(:payee, event:).public_id, amount_cents: 10_00, purpose: "Snacks", file: } }, headers:
+      end
+    end
+
+    describe "POST /payments/:id/cancel" do
+      v4_matrix(allowed: team_managers, staff_allowed: %i[admin admin_pretending], admin_scopes: "write admin:write",
+                authorizes: ->(_event) { [:cancel?, @payment] }) do |event, headers|
+        @payment = create(:payment, payee: create(:payee, event:))
+        post cancel_api_v4_payment_path(@payment.public_id), headers:
+      end
+    end
+
+    describe "GET /payees" do
+      v4_matrix(allowed: team_managers, staff_allowed: %i[admin admin_pretending], admin_scopes: "read admin:read admin:write",
+                authorizes: ->(event) { [:index?, event] }) do |event, headers|
+        get api_v4_payees_path(organization_id: event.public_id), headers:
+      end
+    end
+
+    describe "GET /payees/:id" do
+      v4_matrix(allowed: team, staff_allowed: staff, admin_scopes: "read admin:read",
+                authorizes: ->(_event) { [:show?, @payee] }) do |event, headers|
+        get api_v4_payee_path((@payee = create(:payee, event:)).public_id), headers:
+      end
+    end
+
+    describe "POST /payees" do
+      v4_matrix(allowed: team_managers, staff_allowed: %i[admin admin_pretending], admin_scopes: "write admin:write",
+                authorizes: ->(_event) { [:create?, Payee] }) do |event, headers|
+        post api_v4_payees_path, params: { organization_id: event.public_id, payee: { name: "Orpheus", email: "orpheus@hackclub.com" } }, headers:
+      end
+    end
+
+    describe "PATCH /payees/:id" do
+      v4_matrix(allowed: team_managers, staff_allowed: %i[admin admin_pretending], admin_scopes: "write admin:write",
+                authorizes: ->(_event) { [:update?, @payee] }) do |event, headers|
+        patch api_v4_payee_path((@payee = create(:payee, event:)).public_id), params: { payee: { name: "Heidi" } }, headers:
+      end
+    end
+
+    describe "POST /payees/:id/archive" do
+      v4_matrix(allowed: team_managers, staff_allowed: %i[admin admin_pretending], admin_scopes: "write admin:write",
+                authorizes: ->(_event) { [:archive?, @payee] }) do |event, headers|
+        post archive_api_v4_payee_path((@payee = create(:payee, event:)).public_id), headers:
+      end
+    end
+  end
+
   describe "GET /:id/payroll_positions/new" do
     role_matrix(interface: :web, allowed: org_members, flags: contractors_flags,
                 authorizes: ->(event) { [:new?, event] }) do |_user, event|

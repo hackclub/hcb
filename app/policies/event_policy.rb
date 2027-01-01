@@ -157,6 +157,12 @@ class EventPolicy < ApplicationPolicy
   def create_payment? = manage_payments? && !record.financially_frozen?
   def manage_payments? = payments? && create_transfer?
   def transfers_in_v4? = show_in_v4? && transfers?
+  def payments_in_v4? = show_in_v4? && payments?
+  # Payout details that recipients entered themselves (an account's last
+  # digits, a mailing address) are theirs, not org data: only who the web
+  # payment page shows them to sees them, which leaves out the teams of parent
+  # orgs. Asked with `with:`, since the org of a payment can be deleted (nil).
+  def recipient_payout_details? = staff?(:read) || staff?(:write) || (user.present? && record.present? && record.users.exists?(id: user.id))
   # The org's saved recipients to pick from on the transfer forms, and
   # matching recipients' emails when searching the transfers and payments pages.
   alias_rule :choose_saved_recipients?, :search_recipient_emails?, to: :auditor_or_reader?
