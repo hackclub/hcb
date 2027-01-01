@@ -3,7 +3,9 @@
 class AnnouncementPolicy < ApplicationPolicy
   def new? = admin_or_manager? && !record.event.demo_mode?
   def create? = admin_or_manager? && !record.event.demo_mode?
-  def show? = record.published? || staff?(:read) || reader?
+  # Published announcements are public, a private org's too, but a demo org's
+  # never are (see EventPolicy#announcement_overview?).
+  def show? = (record.published? && !record.event.demo_mode?) || staff?(:read) || reader?
 
   # Only the author may edit an announcement. We don't keep a history of
   # edits, so if another manager changed the content it would still appear

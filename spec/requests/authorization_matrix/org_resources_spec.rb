@@ -92,8 +92,20 @@ RSpec.describe "Authorization matrix for contacts, tags, follows and announcemen
   end
 
   describe "GET /announcements/:id (published, on a private org)" do
-    # Published announcements are public, whatever the org's transparency.
+    # Published announcements are public, whatever the org's transparency,
+    # unless it's in demo mode.
     role_matrix(interface: :web, allowed: AuthorizationMatrix::PERSONAS) do |_user, event|
+      instance_exec(&system_user)
+      get announcement_path(Announcement.create!(event:, author: create(:user), title: "News", content: {}, aasm_state: "published", published_at: Time.current))
+    end
+  end
+
+  describe "GET /announcements/:id (published, on a transparent org in demo mode)" do
+    role_matrix(
+      interface: :web,
+      org: -> { authz_org(:demo_mode, transparent: true) },
+      allowed: org_roles + %i[auditor admin],
+    ) do |_user, event|
       instance_exec(&system_user)
       get announcement_path(Announcement.create!(event:, author: create(:user), title: "News", content: {}, aasm_state: "published", published_at: Time.current))
     end
