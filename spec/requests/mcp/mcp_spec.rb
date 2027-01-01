@@ -458,6 +458,16 @@ RSpec.describe "MCP server", type: :request do
       expect(values["categories"].pluck("slug")).not_to include(Repayment::CATEGORY_SLUG)
     end
 
+    it "lists HCB's internal categories only for its own organization" do
+      hcb = create(:event, id: EventMappingEngine::EventIds::HACK_CLUB_BANK)
+      create(:organizer_position, user:, event: hcb)
+      internal = ["hcb-revenue", "stripe-fee-reimbursements", "stripe-service-fees"]
+      categories = ->(organization) { filter_values(organization.public_id).dig("structuredContent", "categories").pluck("slug") }
+
+      expect(categories.call(event) & internal).to be_empty
+      expect(categories.call(hcb) & internal).to eq(internal)
+    end
+
     it "lists a former member who authored one of the organization's transactions" do
       former_member = create(:user)
       create(:organizer_position, user: former_member, event:).destroy!

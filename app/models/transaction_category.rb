@@ -37,13 +37,8 @@ class TransactionCategory < ApplicationRecord
 
   delegate :label, to: :definition
 
-  # Categories to filter an organization's transactions by. The HQ-only ones are
-  # for HCB's own revenue and Stripe costs, so only its organization gets them.
   def self.filterable(event)
-    definitions = Definition.selectable
-    definitions = definitions.reject { |_, definition| definition.hq_only? } unless event&.id == EventMappingEngine::EventIds::HACK_CLUB_BANK
-
-    where(slug: definitions.keys).order(slug: :asc)
+    where(slug: Definition.filterable(event).keys).order(slug: :asc)
   end
 
   def definition

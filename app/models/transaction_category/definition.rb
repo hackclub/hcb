@@ -38,6 +38,15 @@ class TransactionCategory
     def self.selectable
       Definition::ALL.except(Repayment::CATEGORY_SLUG)
     end
+
+    # What an organization's transactions can be filtered by. The HQ-only ones
+    # are for HCB's own revenue and Stripe costs, so only its organization gets
+    # them.
+    def self.filterable(event)
+      return selectable if event&.id == EventMappingEngine::EventIds::HACK_CLUB_BANK
+
+      selectable.reject { |_, definition| definition.hq_only? }
+    end
   end
 
   Definition::ALL = Definition.load_all
