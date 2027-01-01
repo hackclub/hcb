@@ -24,7 +24,7 @@ FactoryBot.define do
     trait :v5 do
       api_version { 5 }
       trusted { true }
-      scopes { (Api::V5::Openapi::Loader.scopes - ["mcp"]).join(" ") }
+      scopes { Api::V5::Openapi::Loader.scopes.join(" ") }
     end
   end
 end

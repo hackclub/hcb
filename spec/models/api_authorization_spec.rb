@@ -21,7 +21,7 @@ RSpec.describe ApiAuthorization do
       expect(problems(:personal_access_token, scopes: "admin:read")).to eq([:scopes])
     end
 
-    it "needs a name and an expiry within 366 days for a personal access token, which can't be for AI" do
+    it "needs a name and an expiry within 366 days for a personal access token" do
       expect(problems(:personal_access_token, name: " ")).to eq([:name])
       expect(problems(:personal_access_token, expires_at: nil)).to eq([:expires_at])
       expect(problems(:personal_access_token, expires_at: 1.minute.ago)).to eq([:expires_at])
@@ -50,28 +50,6 @@ RSpec.describe ApiAuthorization do
       expect(problems(application:)).to be_empty
       expect(problems(application:, payment_limit_cents: 1)).to eq([:payment_limit_cents])
       expect(problems(payment_limit_cents: 0)).to eq([:payment_limit_cents])
-    end
-
-    describe "for an AI app" do
-      let(:application) do
-        allow(User).to receive(:system_user).and_return(user)
-        McpService::OauthApplication.find_or_create!
-      end
-
-      it "is allowed while the flag is on for the user" do
-        expect(problems(application:, scopes: "tags:read mcp")).to eq([:application])
-        Flipper.enable(:mcp_v5_2026, user)
-        expect(problems(application:, scopes: "tags:read mcp")).to be_empty
-      end
-
-      it "says it's for AI, never has bank details, and lasts 90 days" do
-        Flipper.enable(:mcp_v5_2026)
-        expect(problems(application:, scopes: "tags:read")).to eq([:scopes])
-        expect(problems(application:, scopes: "payment_details:read mcp")).to eq([:scopes])
-
-        freeze_time
-        expect(create(:api_authorization, user:, application:, scopes: "tags:read mcp", expires_at: 1.year.from_now).expires_at).to eq(90.days.from_now)
-      end
     end
 
     it "is limited to organizations the user can see" do

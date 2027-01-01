@@ -41,9 +41,9 @@ RSpec.describe Api::V5::ApplicationController, type: :controller do
       callbacks = described_class._process_action_callbacks.map { |callback| [callback.kind, callback.filter] }
       names = callbacks.map(&:last)
 
-      expect(callbacks.drop(names.index(:assign_request_context))).to eq(
+      expect(callbacks.drop(names.index(:refuse_put!))).to eq(
         [
-          [:before, :assign_request_context],
+          [:before, :refuse_put!],
           [:before, :authenticate!],
           [:before, :rate_limit!],
           [:before, :enforce_scope!],
@@ -53,7 +53,6 @@ RSpec.describe Api::V5::ApplicationController, type: :controller do
           [:before, :idempotency_replay!],
           [:before, :validate_operation!],
           [:before, :enforce_payment_limit!],
-          [:before, :require_confirmation!],
           [:around, :record_idempotent_result],
           [:after, :verify_authorized],
           [:after, :verify_list_scoped],
@@ -104,30 +103,6 @@ RSpec.describe Api::V5::ApplicationController, type: :controller do
       get :index
 
       expect(response.headers["Vary"]).to eq("Accept, Authorization")
-    end
-  end
-
-  describe "the transport" do
-    it "is http, and drops MCP keys that don't come from the dispatcher" do
-      request.env.merge!("hcb.mcp.dispatch" => true, "hcb.mcp.confirmation_id" => "cnf_1", "hcb.mcp.origin" => Object.new)
-      transport = nil
-      perform { transport = Current.api_transport }
-
-      get :index
-
-      expect(transport).to eq(:http)
-      expect(request.env.keys.grep(/\Ahcb\.mcp\./)).to be_empty
-    end
-
-    it "is mcp for a request the dispatcher built" do
-      request.env.merge!("hcb.mcp.dispatch" => true, "hcb.mcp.tool" => "a_tool", "hcb.mcp.origin" => described_class::MCP_ORIGIN)
-      transport = nil
-      perform { transport = Current.api_transport }
-
-      get :index
-
-      expect(transport).to eq(:mcp)
-      expect(request.env["hcb.mcp.tool"]).to eq("a_tool")
     end
   end
 

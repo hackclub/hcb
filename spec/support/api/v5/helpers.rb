@@ -9,14 +9,13 @@
 # Every response is checked against the operation's documentation, so a field
 # nobody documented fails the spec.
 module V5Helpers
-  # What a user approved. `mcp: true` is an AI app, and `organizations:` limits it
-  # to some of theirs.
-  def v5_authorization(user, scopes:, organizations: :all, mcp: false, first_party: false, **attributes)
+  # What a user approved. `organizations:` limits it to some of theirs.
+  def v5_authorization(user, scopes:, organizations: :all, first_party: false, **attributes)
     scopes = Array(scopes).flat_map(&:split)
-    application = mcp ? v5_mcp_application : v5_application(first_party:)
+    application = v5_application(first_party:)
     limited = organizations == :all ? [] : Array(organizations)
 
-    create(:api_authorization, user:, application:, scopes: [*scopes, *("mcp" if mcp)].join(" "), all_organizations: limited.empty?, organizations: limited, **attributes)
+    create(:api_authorization, user:, application:, scopes: scopes.join(" "), all_organizations: limited.empty?, organizations: limited, **attributes)
   end
 
   # Doorkeeper only keeps a hash, so this returns the token itself
@@ -28,12 +27,6 @@ module V5Helpers
 
   def v5_application(first_party: false)
     Doorkeeper::Application.find_by(api_version: 5, first_party:) || create(:oauth_application, :v5, first_party:)
-  end
-
-  def v5_mcp_application
-    Flipper.enable(:mcp_v5_2026)
-    create(:user, id: User::SYSTEM_USER_ID, email: User::SYSTEM_USER_EMAIL) unless User.exists?(User::SYSTEM_USER_ID)
-    McpService::OauthApplication.find_or_create!
   end
 
   def v5_request(operation_id, path_params: {}, query: {}, body: nil, token: nil, headers: {})

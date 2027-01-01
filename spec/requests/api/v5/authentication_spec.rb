@@ -36,7 +36,6 @@ RSpec.describe "v5 authentication", type: :request do
         "revoked"               => v5_token_for(authorization),
         "expired"               => v5_token_for(authorization),
         "from v4"               => create(:api_token, user:, scopes: "read write").plaintext_token,
-        "for AI apps"           => v5_token(user, scopes: "tags:read", mcp: true),
         "of a revoked approval" => v5_token_for(v5_authorization(user, scopes: "tags:read", revoked_at: Time.current)),
         "of an ended approval"  => v5_token_for(v5_authorization(user, scopes: "tags:read", expires_at: 1.minute.ago)),
         "of a locked user"      => v5_token(create(:user, locked_at: Time.current), scopes: "tags:read"),
@@ -54,11 +53,11 @@ RSpec.describe "v5 authentication", type: :request do
     end
   end
 
-  it "keeps v5 tokens out of v4 and the current MCP server" do
+  it "keeps v5 tokens out of v4 and the MCP server" do
     get "/api/v4/user", headers: { "Authorization" => "Bearer #{v5_token(user, scopes: "users:read")}" }
     expect(response).to have_http_status(:unauthorized)
 
-    post "/mcp", headers: { "Authorization" => "Bearer #{v5_token(user, scopes: "users:read", mcp: true)}" }
+    post "/mcp", headers: { "Authorization" => "Bearer #{v5_token(user, scopes: "users:read")}" }
     expect(response).to have_http_status(:unauthorized)
   end
 

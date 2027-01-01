@@ -8,10 +8,10 @@ module Api
     class FixturesController < ApplicationController
       operation :index, "fixtures.list", scope: "tags:read", anonymous: true, paginated: true, sortable: true, organization: :none
       operation :show, "fixtures.retrieve", scope: "tags:read", anonymous: true, expand: { parent: "tags:read", organization: "organizations:read" }
-      operation :create, "fixtures.create", scope: "tags:write", confirmation: :none
-      operation :pay, "fixtures.pay", scope: "transfers:write", confirmation: :required, rule: :create?, idempotency: :required,
+      operation :create, "fixtures.create", scope: "tags:write"
+      operation :pay, "fixtures.pay", scope: "transfers:write", rule: :create?, idempotency: :required,
                                       idempotency_resource: "ApiV5Fixture", payment_amount: :pay_amount_cents
-      operation :archive, "fixtures.archive", scope: "tags:write", confirmation: :required, rule: :archive?, state: :may_archive?, noop_if: :archived?
+      operation :archive, "fixtures.archive", scope: "tags:write", rule: :archive?, state: :may_archive?, noop_if: :archived?
 
       # Specs look at what the actions were given
       cattr_accessor :received

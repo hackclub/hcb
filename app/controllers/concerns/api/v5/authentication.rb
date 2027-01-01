@@ -33,11 +33,10 @@ module Api
         current_authorization.touch_last_used_at
       end
 
-      # MCP tokens only work through the MCP server, and other tokens never do.
       def usable_token?(token)
         authorization = token.api_authorization
 
-        token.accessible? && authorization.present? && authorization.active? && authorization.mcp? == (Current.api_transport == :mcp)
+        token.accessible? && authorization.present? && authorization.active?
       end
 
     end

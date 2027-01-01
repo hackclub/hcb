@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
 # What a user approved: one consent screen, or one personal access token. It
-# owns the tokens issued for it and outlives them, so limits, idempotency keys
-# and confirmations survive a token refresh. Only the v5 API uses these; a
-# token without one is a v4 token.
+# owns the tokens issued for it and outlives them, so limits and
+# idempotency keys survive a token refresh. Only the v5 API uses these; a token
+# without one is a v4 token.
 # == Schema Information
 #
 # Table name: api_authorizations
@@ -48,7 +48,6 @@ class ApiAuthorization < ApplicationRecord
   set_public_id_prefix :aut
 
   MAX_PERSONAL_ACCESS_TOKEN_AGE = 366.days
-  MCP_LIFETIME = 90.days
   # Only applications staff trust can ask for these
   RESTRICTED_SCOPES = %w[payment_details:read].freeze
 
@@ -64,8 +63,6 @@ class ApiAuthorization < ApplicationRecord
 
   scope :not_revoked, -> { where(revoked_at: nil) }
   scope :active, -> { not_revoked.and(where(expires_at: nil).or(where(expires_at: Time.current..))) }
-
-  before_validation :set_mcp_expiry, on: :create
 
   validates :name, presence: true, length: { maximum: 100 }, if: :personal_access_token?
   validates :expires_at, presence: true, if: :personal_access_token?
@@ -83,7 +80,6 @@ class ApiAuthorization < ApplicationRecord
   def expired? = expires_at.present? && expires_at.past?
   def revoked? = revoked_at.present?
   def active? = !revoked? && !expired? && !user.locked?
-  def mcp? = scope_list.include?(McpController::SCOPE)
   def first_party? = application&.first_party? || false
 
   def display_name = personal_access_token? ? name : application&.name
@@ -118,10 +114,6 @@ class ApiAuthorization < ApplicationRecord
 
   private
 
-  def set_mcp_expiry
-    self.expires_at = MCP_LIFETIME.from_now if mcp?
-  end
-
   def scopes_are_registered
     unknown = scope_list - Api::V5::Openapi::Loader.scopes
 
@@ -135,30 +127,18 @@ class ApiAuthorization < ApplicationRecord
 
     errors.add(:expires_at, "must be in the future") if expires_at&.past?
     errors.add(:expires_at, "must be within #{MAX_PERSONAL_ACCESS_TOKEN_AGE.in_days.to_i} days") if expires_at&.after?(latest)
-    errors.add(:scopes, "can't include mcp") if mcp?
   end
 
   def application_rules
     return if application.nil?
 
-    errors.add(:application, "doesn't use v5 of the API") unless application_uses_v5?
+    errors.add(:application, "doesn't use v5 of the API") unless application.api_version == 5
     errors.add(:payment_limit_cents, "can't be set for HCB's own apps") if first_party? && payment_limit_cents
-    errors.add(:scopes, "include one only trusted applications can have") if scope_list.intersect?(RESTRICTED_SCOPES) && (mcp? || !application.trusted?)
-
-    # AI apps all share one application, which has no scopes of its own but
-    # this one. What they get is up to the user.
-    return errors.add(:scopes, mcp_application? ? "must include mcp" : "can't include mcp") if mcp? != mcp_application?
-    return if mcp_application?
+    errors.add(:scopes, "include one only trusted applications can have") if scope_list.intersect?(RESTRICTED_SCOPES) && !application.trusted?
 
     extra = scope_list - application.scopes.to_a
     errors.add(:scopes, "include #{extra.to_sentence}, which this application can't ask for") if extra.any?
   end
-
-  def application_uses_v5?
-    application.api_version == 5 || (mcp_application? && Flipper.enabled?(:mcp_v5_2026, user))
-  end
-
-  def mcp_application? = application&.uid == McpService::OauthApplication::UID
 
   def organizations_are_usable
     chosen = api_authorization_organizations.map(&:event)

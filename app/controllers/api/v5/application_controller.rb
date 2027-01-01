@@ -14,16 +14,12 @@ module Api
       include Api::V5::Authentication
       include Api::V5::RequestValidation
 
-      # Marks a request built in-process by the MCP dispatcher. It's compared by
-      # identity, so nothing that arrives from outside can match it.
-      MCP_ORIGIN = Object.new.freeze
-
       authorize :user, through: :policy_user
       authorize :api, through: :authz_api_access
 
       helper_method :allowed_to?, :authorized_scope, :current_operation, :api_access
 
-      before_action :assign_request_context
+      before_action :refuse_put!
       before_action :authenticate!
       before_action :rate_limit!
       before_action :enforce_scope!
@@ -33,7 +29,6 @@ module Api
       before_action :idempotency_replay!
       before_action :validate_operation!
       before_action :enforce_payment_limit!
-      before_action :require_confirmation!
       around_action :record_idempotent_result
       after_action :verify_authorized
       after_action :verify_list_scoped
@@ -41,12 +36,8 @@ module Api
 
       private
 
-      def assign_request_context
-        from_dispatcher = MCP_ORIGIN.equal?(request.env["hcb.mcp.origin"])
-        request.env.delete_if { |key, _| key.start_with?("hcb.mcp.") } unless from_dispatcher
-
-        Current.api_transport = request.env["hcb.mcp.dispatch"] ? :mcp : :http
-        # Rails draws one beside every PATCH, and the API has none
+      # Rails draws one beside every PATCH, and the API has none
+      def refuse_put!
         raise Api::V5::Error.not_found if request.put?
       end
 
@@ -72,7 +63,6 @@ module Api
       def idempotency_replay! = nil
       def validate_operation! = nil
       def enforce_payment_limit! = nil
-      def require_confirmation! = nil
       def record_idempotent_result = yield
       def verify_list_scoped = nil
 
