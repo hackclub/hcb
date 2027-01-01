@@ -538,7 +538,7 @@ RSpec.describe DisbursementService::Create, "transfer types" do
 
   # Transfer-type, HQ-only, and income-only categories would misreport what the money was for (#15894).
   it "rejects a payment without an allowed category" do
-    [nil, "internal-transfer", "repayment", "hcb-revenue", "fiscal-sponsorship-fees", "donations", "made-up"].each do |slug|
+    [nil, "internal-transfer", "hcb-revenue", "fiscal-sponsorship-fees", "donations", "made-up"].each do |slug|
       expect { create_disbursement(transfer_type: "payment", payment_category_slug: slug) }.to raise_error(DisbursementService::Create::UserError, "Choose a category for this payment.")
     end
   end
@@ -848,25 +848,15 @@ RSpec.describe DisbursementService::Create, "transfer types" do
       expect(categories(disbursement)).to eq([nil, nil])
     end
 
-    it "still restores an expense repaid under the old Repayment category when the repayment is rejected" do
+    # Every repayment saved the expense's category before #16285, with no applied_slug.
+    it "leaves the expense's category alone when a repayment from before #16285 is rejected" do
       disbursement = create_disbursement(transfer_type: "repayment", repaid_ledger_item_id: expense.ledger_item.id)
-      disbursement.repayment.update!(previous_categories: { "CanonicalTransaction:#{expense.id}" => { "slug" => "food-fun", "assignment_strategy" => "automatic" } })
-      TransactionCategoryService.new(model: expense.reload).set!(slug: Repayment::CATEGORY_SLUG, assignment_strategy: "manual")
+      disbursement.repayment.update!(previous_categories: { "CanonicalTransaction:#{expense.id}" => { "slug" => "venue", "assignment_strategy" => "manual" } })
 
       disbursement.mark_rejected!(create(:user, :make_admin))
 
       expect(expense.reload.category.slug).to eq("food-fun")
       expect(expense.category_mapping).to be_automatic
-    end
-
-    it "leaves an expense already under the old Repayment category alone when the repayment is rejected" do
-      TransactionCategoryService.new(model: expense).set!(slug: Repayment::CATEGORY_SLUG, assignment_strategy: "manual")
-      disbursement = create_disbursement(transfer_type: "repayment", repaid_ledger_item_id: expense.ledger_item.id)
-
-      disbursement.mark_rejected!(create(:user, :make_admin))
-
-      expect(expense.reload.category.slug).to eq(Repayment::CATEGORY_SLUG)
-      expect(expense.category_mapping).to be_manual
     end
 
     it "allows the original organization to repay a deposited outgoing repayment transfer to fix a mistake, keeping all 5 transactions in sync" do

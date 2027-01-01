@@ -42,19 +42,13 @@ class TransactionCategory
     # donation and invoice imports).
     def self.payment_selectable(event)
       Definition::ALL.reject do |slug, definition|
-        definition.hq_only? || slug.in?(["internal-transfer", Repayment::CATEGORY_SLUG, "fiscal-sponsorship-fees", "donations"]) || !definition.available_to?(event)
+        definition.hq_only? || slug.in?(["internal-transfer", "fiscal-sponsorship-fees", "donations"]) || !definition.available_to?(event)
       end
-    end
-
-    # What can be picked as a transaction's category. Repayment is hidden
-    # until the transactions still under it are migrated (see Repayment::CATEGORY_SLUG).
-    def self.selectable
-      Definition::ALL.except(Repayment::CATEGORY_SLUG)
     end
 
     # What an organization's transactions can be filtered by.
     def self.filterable(event)
-      selectable.select { |_, definition| definition.available_to?(event) }
+      Definition::ALL.select { |_, definition| definition.available_to?(event) }
     end
   end
 

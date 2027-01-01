@@ -26,7 +26,7 @@ RSpec.describe TransactionCategory do
   end
 
   describe ".filterable" do
-    let(:slugs) { ["hcb-revenue", "repayment", "stripe-fee-reimbursements", "stripe-service-fees", "travel"] }
+    let(:slugs) { ["hcb-revenue", "stripe-fee-reimbursements", "stripe-service-fees", "travel"] }
 
     before { slugs.each { |slug| described_class.find_or_create_by!(slug:) } }
 
@@ -37,7 +37,7 @@ RSpec.describe TransactionCategory do
     it "includes HQ-only categories for HCB's own organization" do
       hcb = create(:event, id: EventMappingEngine::EventIds::HACK_CLUB_BANK)
 
-      expect(described_class.filterable(hcb).pluck(:slug) & slugs).to eq(slugs - ["repayment"])
+      expect(described_class.filterable(hcb).pluck(:slug) & slugs).to eq(slugs)
     end
 
     it "leaves out HQ-only categories when no organization is chosen yet" do
