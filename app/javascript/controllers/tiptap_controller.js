@@ -120,36 +120,52 @@ export default class extends Controller {
     this.formTarget.requestSubmit()
   }
 
+  // Focuses the editor for the next commands, and scrolls to the cursor.
+  // tiptap's focus() stopped scrolling in 2.27.2, but 3.x's still does. It
+  // focuses on the next frame, and scrolling needs focus, so scroll after that.
+  chain() {
+    const hadFocus = this.editor.view.hasFocus()
+    const chain = this.editor.chain().focus()
+
+    if (!hadFocus) {
+      requestAnimationFrame(() => {
+        if (!this.editor.isDestroyed) this.editor.commands.scrollIntoView()
+      })
+    }
+
+    return chain
+  }
+
   focus() {
-    this.editor.chain().focus().run()
+    this.chain().run()
   }
 
   bold() {
-    this.editor.chain().focus().toggleBold().run()
+    this.chain().toggleBold().run()
   }
 
   italic() {
-    this.editor.chain().focus().toggleItalic().run()
+    this.chain().toggleItalic().run()
   }
 
   underline() {
-    this.editor.chain().focus().toggleUnderline().run()
+    this.chain().toggleUnderline().run()
   }
 
   h1() {
-    this.editor.chain().focus().toggleHeading({ level: 1 }).run()
+    this.chain().toggleHeading({ level: 1 }).run()
   }
 
   h2() {
-    this.editor.chain().focus().toggleHeading({ level: 2 }).run()
+    this.chain().toggleHeading({ level: 2 }).run()
   }
 
   h3() {
-    this.editor.chain().focus().toggleHeading({ level: 3 }).run()
+    this.chain().toggleHeading({ level: 3 }).run()
   }
 
   strike() {
-    this.editor.chain().focus().toggleStrike().run()
+    this.chain().toggleStrike().run()
   }
 
   link() {
@@ -161,35 +177,30 @@ export default class extends Controller {
     }
 
     if (url === '') {
-      this.editor.chain().focus().extendMarkRange('link').unsetLink().run()
+      this.chain().extendMarkRange('link').unsetLink().run()
     } else {
-      this.editor
-        .chain()
-        .focus()
-        .extendMarkRange('link')
-        .setLink({ href: url })
-        .run()
+      this.chain().extendMarkRange('link').setLink({ href: url }).run()
     }
   }
 
   code() {
-    this.editor.chain().focus().toggleCode().run()
+    this.chain().toggleCode().run()
   }
 
   codeBlock() {
-    this.editor.chain().focus().toggleCodeBlock().run()
+    this.chain().toggleCodeBlock().run()
   }
 
   bulletList() {
-    this.editor.chain().focus().toggleBulletList().run()
+    this.chain().toggleBulletList().run()
   }
 
   orderedList() {
-    this.editor.chain().focus().toggleOrderedList().run()
+    this.chain().toggleOrderedList().run()
   }
 
   blockQuote() {
-    this.editor.chain().focus().toggleBlockquote().run()
+    this.chain().toggleBlockquote().run()
   }
 
   image() {
@@ -200,7 +211,7 @@ export default class extends Controller {
       return
     }
 
-    this.editor.chain().focus().setImage({ src: url }).run()
+    this.chain().setImage({ src: url }).run()
   }
 
   async block(type, parameters, blockId) {
@@ -214,7 +225,7 @@ export default class extends Controller {
     if (result !== null && 'errors' in result) {
       return result['errors']
     } else if (!blockId) {
-      this.editor.chain().focus().insertContent({ type, attrs: result }).run()
+      this.chain().insertContent({ type, attrs: result }).run()
     }
 
     return null
@@ -224,7 +235,7 @@ export default class extends Controller {
     const attrs = await this.createBlock('Announcement::Block::DonationGoal')
 
     if (attrs !== null) {
-      this.editor.chain().focus().addDonationGoal(attrs).run()
+      this.chain().addDonationGoal(attrs).run()
     }
   }
 
