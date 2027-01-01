@@ -11,6 +11,10 @@ class StripeController < ActionController::Base
       event = StripeService.construct_webhook_event(payload, sig_header)
       method = "handle_#{event["type"].tr(".", "_")}"
 
+      # Every charge.dispute.* event can change the dispute, so keep HCB's
+      # copy in sync, whether or not a handler below also acts on it.
+      ChargeDispute::SyncJob.perform_later(event["data"]["object"]["id"]) if event["type"].start_with?("charge.dispute.")
+
       # Success so that Stripe doesn't retry event types HCB doesn't handle
       return head :ok unless respond_to?(method, true)
 

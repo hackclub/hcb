@@ -1,0 +1,50 @@
+<% title "Disputes" %>
+
+<p class="mt0 muted">Payers' disputes of donations and invoice payments, synced from Stripe. Disputes that need a response are waiting on the organization's decision; counter them in Stripe, or accept them here.</p>
+
+<%= form_with local: true, class: "card overflow-visible", url: admin_charge_disputes_path, method: :get do |form| %>
+  <div class="flex items-center gap-2">
+    <%= form.select :status, [["All", ""], ["Open", "open"]] + ChargeDispute.statuses.keys.map { |status| [ChargeDispute.new(status:).status_text, status] }, selected: @status %>
+    <%= form.submit "Filter", class: "ml-auto" %>
+  </div>
+<% end %>
+
+<div class="flex items-center mb2 flex-col sm:flex-row">
+  <div class="flex-grow">
+    <%= page_entries_info @charge_disputes, entry_name: "dispute" %>
+  </div>
+  <%= paginate @charge_disputes %>
+</div>
+
+<table>
+  <thead>
+    <tr>
+      <th class="w-24">ID</th>
+      <th class="w-32">Opened</th>
+      <th>Organization</th>
+      <th>Payment</th>
+      <th class="w-32">Amount</th>
+      <th>Reason</th>
+      <th>Status</th>
+      <th class="w-32">Reply by</th>
+      <th class="w-24">Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @charge_disputes.each do |charge_dispute| %>
+      <tr class="<%= "admin-bg-pending" if charge_dispute.needs_response? %>">
+        <td><%= charge_dispute.id %></td>
+        <td><%= charge_dispute.created_at.strftime("%Y-%m-%d") %></td>
+        <td><%= link_to charge_dispute.event.name, charge_dispute.event %></td>
+        <td><%= link_to "#{charge_dispute.disputable_type} from #{charge_dispute.payer_name}", url_for(charge_dispute.disputable.local_hcb_code) %></td>
+        <td><%= render_money charge_dispute.amount_cents %></td>
+        <td><%= charge_dispute.reason_text %></td>
+        <td><%= charge_dispute.status_text %><%= " (inquiry)" if charge_dispute.inquiry? %></td>
+        <td><%= charge_dispute.respond_by&.strftime("%Y-%m-%d") if charge_dispute.needs_response? %></td>
+        <td><%= link_to charge_dispute.needs_response? ? "Process" : "View", admin_charge_dispute_path(charge_dispute) %></td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+
+<%= paginate @charge_disputes %>

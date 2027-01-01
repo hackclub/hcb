@@ -1,0 +1,34 @@
+<p>
+  Hi there,
+</p>
+
+<% if @charge_dispute.inquiry? %>
+  <p>
+    <%= @charge_dispute.payer_name %> has asked their bank about their payment to <%= link_to @event.name, @event %>. No funds have been taken yet, but if this inquiry isn't answered, it may become a dispute.
+  </p>
+<% else %>
+  <p>
+    <%= @charge_dispute.payer_name %> has disputed their payment to <%= link_to @event.name, @event %> with their bank. While a dispute is open, the disputed amount is withdrawn from <%= @event.name %>'s balance. It'll be returned if the dispute is won.
+  </p>
+<% end %>
+
+<%= render "details", charge_dispute: @charge_dispute %>
+
+<% if @charge_dispute.evidence_due_by %>
+  <%= render "how_to_respond", charge_dispute: @charge_dispute %>
+<% else %>
+  <p>
+    <strong>Please reply to this email to let us know whether you'd like to counter or accept the dispute.</strong>
+  </p>
+<% end %>
+
+<% unless @charge_dispute.inquiry? %>
+  <p>
+    If the dispute isn't won, Stripe's dispute fee will also be deducted from <%= @event.name %>'s balance.
+  </p>
+<% end %>
+
+<p>
+  Yours truly,<br>
+  The HCB Team
+</p>

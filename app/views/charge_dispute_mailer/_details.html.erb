@@ -1,0 +1,4 @@
+<ul>
+  <li><strong>Payment:</strong> <%= link_to "#{render_money charge_dispute.amount_cents} #{charge_dispute.disputable.is_a?(Invoice) ? "invoice payment" : "donation"} from #{charge_dispute.payer_name}", charge_dispute.disputable.local_hcb_code %> on <%= charge_dispute.disputable.created_at.strftime("%B %-d, %Y") %></li>
+  <li><strong>Reason given:</strong> <%= charge_dispute.reason_text %></li>
+</ul>

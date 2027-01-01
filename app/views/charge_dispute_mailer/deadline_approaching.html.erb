@@ -1,0 +1,20 @@
+<p>
+  Hi there,
+</p>
+
+<p>
+  We haven't submitted a response to <%= @charge_dispute.payer_name %>'s dispute of their payment to <%= link_to @event.name, @event %> yet, and the deadline is coming up.
+</p>
+
+<%= render "details", charge_dispute: @charge_dispute %>
+
+<%= render "how_to_respond", charge_dispute: @charge_dispute %>
+
+<p>
+  If you've already replied, thank you! You can ignore this email.
+</p>
+
+<p>
+  Yours truly,<br>
+  The HCB Team
+</p>

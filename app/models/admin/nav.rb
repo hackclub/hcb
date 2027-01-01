@@ -206,6 +206,11 @@ module Admin
             name: "Check Deposits",
             path: admin_check_deposits_path,
             count: ->{ CheckDeposit.unprocessed.count }
+          ),
+          make_item(
+            name: "Disputes",
+            path: admin_charge_disputes_path,
+            count: ->{ ChargeDispute.needs_response.count }
           )
         ]
       )
