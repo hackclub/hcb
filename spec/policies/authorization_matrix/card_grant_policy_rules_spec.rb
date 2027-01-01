@@ -35,6 +35,11 @@ RSpec.describe CardGrantPolicy, type: :policy do
                               org: -> { authz_org(transparent: true, plan_type: Event::Plan::HackClubAffiliate).tap { create(:card_grant_setting, event: it) } }
     end
 
+    describe "spending? on a transparent org in demo mode" do
+      rule_matrix :spending?, record: theirs, web: staff_and_org,
+                              org: -> { authz_org(:demo_mode, transparent: true, plan_type: Event::Plan::HackClubAffiliate).tap { create(:card_grant_setting, event: it) } }
+    end
+
     describe "new?" do
       rule_matrix :new?, record: ->(event) { CardGrant.new(event:) }, org: with_card_grants, web: org + %i[admin]
     end

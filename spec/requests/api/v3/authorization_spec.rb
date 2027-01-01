@@ -95,6 +95,17 @@ RSpec.describe "Api::V3 authorization", type: :request do
         expect(response.parsed_body).to eq("message" => "Not authorized.")
       end
 
+      it "#{path}: 403s on a transparent org in demo mode" do
+        # Switched after the record exists: some can't be created on a demo org.
+        demo = create(:event, is_public: true, is_indexable: true)
+        record = instance_exec(demo, &build_record)
+        demo.update_columns(demo_mode: true)
+
+        get "/api/v3/#{path}/#{record.public_id}"
+
+        expect(response).to have_http_status(:forbidden)
+      end
+
       it "#{path}: answers on a transparent org" do
         record = instance_exec(transparent, &build_record)
 

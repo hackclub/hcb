@@ -2,10 +2,9 @@
 
 require "rails_helper"
 
-# The v3 API's single-record rules ask whether the record's org is
-# transparent, not whether it's listed or in demo mode (only
-# Api::V3::ActivityPolicy asks for a listed org). Donations also can't be
-# pending. The rules about the org itself ask whether it's publicly visible.
+# The v3 API's rules ask whether the org is publicly visible, not whether it's
+# listed (only Api::V3::ActivityPolicy asks for a listed org). Donations also
+# can't be pending.
 RSpec.describe "v3 API policies on a transparent org" do
   records = {
     Api::V3::AchTransferPolicy       => ->(event) { AchTransfer.new(event:) },
@@ -22,9 +21,14 @@ RSpec.describe "v3 API policies on a transparent org" do
   }.freeze
 
   orgs = {
-    "listed"       => { is_indexable: true, demo_mode: false },
-    "unlisted"     => { is_indexable: false, demo_mode: false },
-    "in demo mode" => { is_indexable: true, demo_mode: true },
+    "listed"   => { is_indexable: true },
+    "unlisted" => { is_indexable: false },
+  }.freeze
+
+  hidden_orgs = {
+    "a private org"                         => { is_public: false },
+    "a transparent org in demo mode"        => { is_public: true, demo_mode: true },
+    "a transparent org that's not approved" => { is_public: true, aasm_state: "unapproved" },
   }.freeze
 
   records.each do |policy, record|
@@ -37,10 +41,12 @@ RSpec.describe "v3 API policies on a transparent org" do
         end
       end
 
-      it "hides a record on a private org from a signed-out visitor" do
-        event = build_stubbed(:event, is_public: false)
+      hidden_orgs.each do |name, attributes|
+        it "hides a record on #{name} from a signed-out visitor" do
+          event = build_stubbed(:event, **attributes)
 
-        expect(policy.new(record.call(event), user: nil).show?).to be(false)
+          expect(policy.new(record.call(event), user: nil).show?).to be(false)
+        end
       end
     end
   end
