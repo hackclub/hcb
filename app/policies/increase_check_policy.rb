@@ -5,10 +5,10 @@ class IncreaseCheckPolicy < ApplicationPolicy
   # GET /checks/:id asks it; without the rule that raises UnknownRule (a 500)
   # instead of answering 403.
   def show? = false
-  def new? = staff?(:read) || reader?
+  def new? = staff?(:read) || (record.event.present? && allowed_to?(:new_manual_transfer?, record.event))
   # The Process button and the banner it sits in.
   alias_rule :view_processing_tools?, to: :auditor?
-  def create? = can_transfer?
+  def create? = record.event.present? && allowed_to?(:create_manual_transfer?, record.event)
   def approve? = staff?(:write)
   def stop? = can_transfer? && record.can_stop?
   def reject? = can_transfer?

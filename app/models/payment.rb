@@ -170,7 +170,7 @@ class Payment < ApplicationRecord
   end
 
   def latest_payout
-    attempts.last&.payout
+    attempts.first&.payout # `attempts` is ordered newest first
   end
 
   def all_comments

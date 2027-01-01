@@ -279,6 +279,7 @@ tasks:
   - key: rspec
     use: [setup.docker-images, db-schema, assets, setup.chrome, setup.image-libraries, captain, abq]
     docker: true
+    timeout: 15m
     runner:
       cpus: 16
       memory: 32gb

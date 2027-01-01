@@ -27,4 +27,17 @@ RSpec.describe Metric::User::MostInteractedWith do
 
     expect(described_class.new(subject: requester).calculate).to eq(name: commenter.name, id: commenter.id, comments: 1)
   end
+
+  # Metrics are recalculated after the year ends, when there are newer comments.
+  it "only counts comments from Metric.year" do
+    requester = create(:user)
+    commenter = create(:user)
+    hcb_code = create(:disbursement, requested_by: requester).outgoing_disbursement.local_hcb_code
+    [
+      Time.utc(Metric.year - 1, 12, 31, 23, 59), Time.utc(Metric.year, 1, 1),
+      Time.utc(Metric.year, 12, 31, 23, 59), Time.utc(Metric.year + 1, 1, 1)
+    ].each { |created_at| create(:comment, commentable: hcb_code, user: commenter, created_at:) }
+
+    expect(described_class.new(subject: requester).calculate).to eq(name: commenter.name, id: commenter.id, comments: 2)
+  end
 end
