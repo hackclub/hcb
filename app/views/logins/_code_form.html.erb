@@ -25,19 +25,20 @@
   <%= render "logins/fingerprint_info" %>
 
   <p class="login-code-error" id="code-error" role="alert"><%= error %></p>
-  <%= tag.button type: "submit", class: "btn bg-blue", data: { "login-code-target": "submit", "1p-ignore": !totp || nil } do %>
-    <span>Continue</span>
-  <% end %>
+  <div class="login-actions">
+    <div class="login-links">
+      <% if @login.available_factors.excluding(method).any? %>
+        <%= link_to "Sign in another way", choose_login_preference_login_path(@login) %>
+      <% else %>
+        <%= link_to "Use a different email", auth_users_path(return_to: @login.return_to, purpose: @login.purpose, referral: @login.referral_link&.slug) %>
+      <% end %>
+    </div>
+    <%= tag.button type: "submit", class: "btn bg-info", data: { "login-code-target": "submit", "1p-ignore": !totp || nil } do %>
+      <span>Continue</span>
+    <% end %>
+  </div>
 <% end %>
 
 <% if resend_path %>
   <%= render "logins/resend_code", path: resend_path %>
 <% end %>
-
-<div class="login-links">
-  <% if @login.available_factors.excluding(method).any? %>
-    <%= link_to "Sign in another way", choose_login_preference_login_path(@login) %>
-  <% else %>
-    <%= link_to "Use a different email", auth_users_path(return_to: @login.return_to, purpose: @login.purpose, referral: @login.referral_link&.slug) %>
-  <% end %>
-</div>

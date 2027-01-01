@@ -15,9 +15,18 @@
     <%= email_field_tag :email, @prefill_email, placeholder: "you@example.com", autofocus: true, autocomplete: "username webauthn", required: true %>
     <%= invisible_captcha :remember_me %>
 
-    <button type="submit" class="btn bg-blue mt-3">
-      <span>Continue</span>
-    </button>
+    <div class="login-actions mt-3">
+      <% unless @login.for_application? %>
+        <% account_link = link_to(
+             @signup ? "Sign in" : "Sign up",
+             auth_users_path(signup: @signup ? nil : true, return_to: @login.return_to, referral: params[:referral])
+           ) %>
+        <span class="login-links login-switch"><%= account_link %></span>
+      <% end %>
+      <button type="submit" class="btn bg-info">
+        <span>Continue</span>
+      </button>
+    </div>
 
     <% unless @login.for_application? || @signup %>
       <div data-passkey-auth-target="option">
@@ -29,15 +38,9 @@
       </div>
     <% end %>
     <p data-passkey-auth-target="error" class="login-error display-none" role="alert"></p>
-  <% end %>
 
-  <% unless @login.for_application? %>
-    <p class="login-links">
-      <% if @signup %>
-        Already have an account? <%= link_to "Sign in", auth_users_path(return_to: @login.return_to, referral: params[:referral]) %>
-      <% else %>
-        New to HCB? <%= link_to "Sign up", auth_users_path(signup: true, return_to: @login.return_to, referral: params[:referral]) %>
-      <% end %>
-    </p>
+    <% if account_link %>
+      <p class="login-links login-switch"><%= @signup ? "Already have an account?" : "New to HCB?" %> <%= account_link %></p>
+    <% end %>
   <% end %>
 <% end %>

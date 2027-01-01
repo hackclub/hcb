@@ -13,6 +13,8 @@
     <% end %>
   </p>
 
-  <%= ugc_link_to "Continue to HCB", @return_to || root_path, class: "btn bg-blue mt-4" %>
-  <%= link_to "Sign out", logout_users_path, data: { turbo_method: :delete }, class: "login-links" %>
+  <div class="login-actions mt-4">
+    <%= link_to "Sign out", logout_users_path, data: { turbo_method: :delete }, class: "login-links" %>
+    <%= ugc_link_to "Continue to HCB", @return_to || root_path, class: "btn bg-info" %>
+  </div>
 <% end %>

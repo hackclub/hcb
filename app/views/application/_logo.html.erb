@@ -1,10 +1,10 @@
-<%# locals: (admin: false) %>
+<%# locals: (admin: false, menu_placement: "bottom-start") %>
 <%# `admin` swaps in the orange admin logo, which the redesigned admin sidebar uses. %>
 
 <div
   style="height: <%= @home_size || 36 %>px;"
   data-controller="menu"
-  data-menu-placement-value="bottom-start">
+  data-menu-placement-value="<%= menu_placement %>">
   <%= link_to root_path,
     class: "header-center text-decoration-none flex inline-flex items-center #{'tooltipped tooltipped--e' if tooltipped_logo?}",
     'aria-label': tooltipped_logo? ?

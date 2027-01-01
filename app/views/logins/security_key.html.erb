@@ -3,13 +3,15 @@
   <%= form_with url: set_login_preference_login_path(@login), method: :post, data: @login.webauthn_available? ? { controller: "webauthn-auth", webauthn_auth_target: "authForm", action: "webauthn-auth#submit", webauthn_auth_login_id_value: @login.hashid } : {} do |form| %>
     <input type="checkbox" checked data-webauthn-auth-target="loginPreferenceWebauthnInput" class="hidden">
     <%= form.hidden_field :email, value: @email, data: { webauthn_auth_target: "loginEmailInput" } %>
-    <button type="submit" class="btn bg-blue" data-webauthn-auth-target="continueButton">
-      <%= inline_icon "fingerprint", size: 20 %>
-      <span>Continue</span>
-    </button>
+    <div class="login-actions">
+      <% if @login.available_factors.excluding(:webauthn).any? %>
+        <%= link_to "Sign in another way", choose_login_preference_login_path(@login), class: "login-links" %>
+      <% end %>
+      <button type="submit" class="btn bg-info" data-webauthn-auth-target="continueButton">
+        <%= inline_icon "fingerprint", size: 20 %>
+        <span>Continue</span>
+      </button>
+    </div>
     <p data-webauthn-auth-target="error" class="login-error display-none" role="alert">Passkey or security key authentication failed.</p>
-  <% end %>
-  <% if @login.available_factors.excluding(:webauthn).any? %>
-    <%= link_to "Sign in another way", choose_login_preference_login_path(@login), class: "login-links" %>
   <% end %>
 <% end %>

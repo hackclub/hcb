@@ -32,10 +32,6 @@ body.login-page {
 .login-page__logo {
   display: flex;
   margin-bottom: 2.5rem;
-
-  @media (min-width: 60rem) {
-    margin-bottom: clamp(2.5rem, 9svh, 6rem);
-  }
 }
 
 .login-photo {
@@ -181,6 +177,15 @@ body.login-page {
     color: var(--muted-text);
   }
 
+  .login-actions {
+    display: flex;
+    flex-direction: column-reverse;
+
+    .login-switch {
+      display: none;
+    }
+  }
+
   #resend-code-form {
     color: var(--muted-text);
     font-variant-numeric: tabular-nums;
@@ -215,6 +220,44 @@ body.login-page {
 
   :is(a, button):focus-visible {
     @include focus-ring;
+  }
+}
+
+@media (min-width: 60rem) {
+  .login-page .login-step {
+    form {
+      margin-top: 1rem;
+    }
+
+    .btn,
+    input[type='email'],
+    input[type='text'] {
+      min-height: 2.25rem;
+    }
+
+    .login-switch {
+      display: none;
+    }
+
+    .login-actions {
+      flex-direction: row;
+      align-items: center;
+      gap: 1rem;
+
+      .login-links {
+        margin: 0;
+      }
+
+      .login-switch {
+        display: block;
+      }
+
+      .btn {
+        width: auto;
+        margin-left: auto;
+        flex: none;
+      }
+    }
   }
 }
 
