@@ -194,7 +194,7 @@ module DisbursementService
                         (@payment_category_slug.present? || (@source_transaction_category_slug.present? && @destination_transaction_category_slug.present?)) &&
                           slugs.all? { |slug| TransactionCategory::Definition::ALL.key?(slug) }
                       else
-                        TransactionCategory::Definition.payment_selectable.key?(@payment_category_slug)
+                        TransactionCategory::Definition.payment_selectable(@source_event).key?(@payment_category_slug)
                       end
         raise UserError, "Choose a category for this payment." unless categorized
       end

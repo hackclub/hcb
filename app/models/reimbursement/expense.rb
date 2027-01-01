@@ -98,8 +98,12 @@ module Reimbursement
     # What the expense's payout is categorized as on the ledger, picked by the
     # reimbursee from the same categories the payment transfer form offers.
     # Fees answer "bank-fees" instead (Reimbursement::Expense::Fee), which is
-    # in that list too.
-    validates :transaction_category_slug, inclusion: { in: TransactionCategory::Definition.payment_selectable.keys }, allow_nil: true
+    # in that list too. Only checked when it's picked: an organization can lose
+    # a category (Grants, with card grants) that its expenses are already under.
+    validates :transaction_category_slug,
+              inclusion: { in: ->(expense) { TransactionCategory::Definition.payment_selectable(expense.report.event).keys } },
+              allow_nil: true,
+              if: :transaction_category_slug_changed?
 
     # The reimbursee chose it, like a category picked on the transfer form.
     def transaction_category_assignment_strategy

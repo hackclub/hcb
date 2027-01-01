@@ -543,6 +543,13 @@ RSpec.describe DisbursementService::Create, "transfer types" do
     end
   end
 
+  it "accepts Grants for a payment only when the sending organization has card grants" do
+    expect { create_disbursement(transfer_type: "payment", payment_category_slug: "grants") }.to raise_error(DisbursementService::Create::UserError, "Choose a category for this payment.")
+
+    source_event.plan.update!(type: Event::Plan::HackClubAffiliate.name)
+    expect(categories(create_disbursement(transfer_type: "payment", payment_category_slug: "grants"))).to eq(["grants", "grants"])
+  end
+
   # An admin may skip the allowlist, but a payment left uncategorized would misreport both ledgers (#15894).
   it "requires an admin to categorize a payment, by its category or both overrides" do
     requestor.update!(access_level: :admin)
