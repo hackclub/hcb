@@ -1,13 +1,13 @@
 <%# locals: (expense:, new: false) -%>
 
 <%= form_with(model: expense.becomes(Reimbursement::Expense), url: reimbursement_expense_path(expense), class: "h-100 flex flex-col mb-3", style: "max-width: 600px;", local: true, data: { "expense-form-target": "form", action: "click->expense-form#tapToEdit", turbo: true }) do |form| %>
-  <div class="flex flex-row items-center">
-    <div style="flex-grow: 1;">
+  <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+    <div>
       <%= form.label :memo, "Memo", class: "bold", for: form.field_id(:memo, expense.id) %>
       <%= form.text_field :memo, placeholder: "Lunch during layover at SFO", required: true, data: { "expense-form-target": "field memoField", "action": "dblclick->expense-form#edit", "behavior": "ctrl_enter_submit" }, id: form.field_id(:memo, expense.id) %>
     </div>
 
-    <div class="ml1">
+    <div>
       <%= form.label :value, expense.value_label, class: "bold", for: form.field_id(:value, expense.id) %>
       <%= tag.div class: ("input input-group" if expense.is_standard? || expense.is_fee?) do %>
         <% if expense.is_standard? || expense.is_fee? %>

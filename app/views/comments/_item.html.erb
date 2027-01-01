@@ -1,44 +1,49 @@
 <% if allowed_to?(:show?, comment) %>
   <div class="mt2 mb2 <%= local_assigns[:class] %>" id="<%= dom_id comment %>">
     <div class="card border pb0 pt0 mb2 max-w-5xl<%= " current-user" if comment.user == current_user %>  <%= " comment--admin" if comment.admin_only? %>" id="comment-<%= comment.hashid %>">
-      <div class="border-bottom card__banner secondary">
-        <%= user_mention comment.user, click_to_mention: true %> <%= comment.action_text %>
-        <%= link_to "#comment-#{comment.hashid}", title: comment.created_at, data: { controller: "clipboard", clipboard_text_value: url_for(only_path: false, anchor: "comment-#{comment.hashid}"), action: "clipboard#copy" } do %>
-          <%= time_ago_in_words comment.created_at %> ago<%= inline_icon "link", size: 24, class: "align-middle" %><% end %>
-        <% if comment.edited? %>
-        <span class="mx1">|</span>
-        <%= link_to "edited", "#comment-history-#{comment.hashid}",
-          class: "muted tooltipped tooltipped--s",
-          'aria-label': "See all edit history",
-          data: { modal: "comment-modal-#{comment.hashid}" } %>
-        <% end %>
-        <% if allowed_to?(:destroy?, comment) %>
-          <%= link_to comment, class: "tooltipped tooltipped--s right", 'aria-label': "Delete", data: { turbo_method: :delete, turbo_confirm: "Are you sure you'd like to delete this comment?", turbo_confirm_danger: true } do %>
-            <%= inline_icon "delete", size: 24, 'aria-label': "Delete" %>
+      <div class="border-bottom card__banner secondary flex items-start gap-2">
+        <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-1 [overflow-wrap:anywhere]">
+          <%= user_mention comment.user, click_to_mention: true %> <%= comment.action_text %>
+          <%= link_to "#comment-#{comment.hashid}", class: "inline-flex items-center", title: comment.created_at, data: { controller: "clipboard", clipboard_text_value: url_for(only_path: false, anchor: "comment-#{comment.hashid}"), action: "clipboard#copy" } do %>
+            <%= time_ago_in_words comment.created_at %> ago
+            <%= inline_icon "link", size: 24 %>
           <% end %>
-        <% end %>
-        <% if allowed_to?(:edit?, comment) %>
-          <%= link_to edit_comment_path(comment), class: "tooltipped tooltipped--s right", 'aria-label': "Edit", data: { turbo: false } do %>
-            <%= inline_icon "edit", size: 24, 'aria-label': "Edit" %>
+          <% if comment.edited? %>
+            <%= link_to "edited", "#comment-history-#{comment.hashid}",
+              class: "muted tooltipped tooltipped--s",
+              'aria-label': "See all edit history",
+              data: { modal: "comment-modal-#{comment.hashid}" } %>
           <% end %>
-        <% end %>
-        <% viewing_commentable = local_assigns[:viewing_commentable] %>
-        <% if (viewing_commentable.is_a?(HcbCode) || viewing_commentable.is_a?(Ledger::Item)) && comment.shared? %>
-          <span class="muted right">shared with <%= shared_commentable_label(viewing_commentable) %></span>
-        <% elsif viewing_commentable.is_a?(Disbursement) %>
-          <% if comment.shared? %>
-            <span class="muted right">visible to both organizations</span>
-          <% else %>
-            <% comment_disbursement = disbursement_side_of(comment.commentable) %>
-            <span class="muted right">only visible to <%= comment_disbursement.self_label %></span>
+          <% viewing_commentable = local_assigns[:viewing_commentable] %>
+          <% if (viewing_commentable.is_a?(HcbCode) || viewing_commentable.is_a?(Ledger::Item)) && comment.shared? %>
+            <span class="muted sm:ml-auto">shared with <%= shared_commentable_label(viewing_commentable) %></span>
+          <% elsif viewing_commentable.is_a?(Disbursement) %>
+            <% if comment.shared? %>
+              <span class="muted sm:ml-auto">visible to both organizations</span>
+            <% else %>
+              <% comment_disbursement = disbursement_side_of(comment.commentable) %>
+              <span class="muted sm:ml-auto">only visible to <%= comment_disbursement.self_label %></span>
+            <% end %>
+          <% elsif viewing_commentable.is_a?(Payment) %>
+            <% if comment.shared? %>
+              <span class="muted sm:ml-auto ph-mask">visible to <%= viewing_commentable.payee.display_name %></span>
+            <% else %>
+              <span class="muted sm:ml-auto">only visible to <%= viewing_commentable.event.name %></span>
+            <% end %>
           <% end %>
-        <% elsif viewing_commentable.is_a?(Payment) %>
-          <% if comment.shared? %>
-            <span class="muted right ph-mask">visible to <%= viewing_commentable.payee.display_name %></span>
-          <% else %>
-            <span class="muted right">only visible to <%= viewing_commentable.event.name %></span>
+        </div>
+        <div class="flex shrink-0 gap-2">
+          <% if allowed_to?(:edit?, comment) %>
+            <%= link_to edit_comment_path(comment), class: "tooltipped tooltipped--s flex", 'aria-label': "Edit", data: { turbo: false } do %>
+              <%= inline_icon "edit", size: 24, 'aria-label': "Edit" %>
+            <% end %>
           <% end %>
-        <% end %>
+          <% if allowed_to?(:destroy?, comment) %>
+            <%= link_to comment, class: "tooltipped tooltipped--s flex", 'aria-label': "Delete", data: { turbo_method: :delete, turbo_confirm: "Are you sure you'd like to delete this comment?", turbo_confirm_danger: true } do %>
+              <%= inline_icon "delete", size: 24, 'aria-label': "Delete" %>
+            <% end %>
+          <% end %>
+        </div>
       </div>
       <div class="card__banner card__darker comment--container ph-mask">
         <% if comment.content.blank? %>
