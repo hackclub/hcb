@@ -208,4 +208,25 @@ RSpec.describe PendingEventMappingEngine::Nightly do
       expect(canonical_transaction.category_mapping).to be_automatic
     end
   end
+
+  {
+    bank_fee: :settle_canonical_pending_bank_fee_hcb_code!,
+    donation: :settle_canonical_pending_donation_hcb_code!,
+    invoice: :settle_canonical_pending_invoice_hcb_code!,
+  }.each do |type, method|
+    describe "settling by HCB code: #{type}" do
+      let!(:cpt) { create(:canonical_pending_transaction, "raw_pending_#{type}_transaction": create(:"raw_pending_#{type}_transaction")) }
+
+      it "settles once a canonical transaction shares the pending transaction's HCB code" do
+        described_class.new.send(method)
+        expect(cpt.reload.canonical_transactions).to be_empty
+
+        canonical_transaction = create(:canonical_transaction, amount_cents: cpt.amount_cents)
+        canonical_transaction.update_column(:hcb_code, cpt.hcb_code)
+
+        described_class.new.send(method)
+        expect(cpt.reload.canonical_transactions).to contain_exactly(canonical_transaction)
+      end
+    end
+  end
 end

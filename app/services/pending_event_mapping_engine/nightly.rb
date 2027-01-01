@@ -91,28 +91,17 @@ module PendingEventMappingEngine
     end
 
     def settle_canonical_pending_increase_check!
-      CanonicalPendingTransaction.unsettled.increase_check.find_each(batch_size: 100) do |cpt|
-        if (ct = cpt.local_hcb_code.ct)
-          CanonicalPendingTransactionService::Settle.new(canonical_transaction: ct, canonical_pending_transaction: cpt).run!
-        end
-      end
+      settle_by_hcb_code!(CanonicalPendingTransaction.unsettled.increase_check)
     end
 
     def settle_canonical_pending_wire!
-      CanonicalPendingTransaction.unsettled.wire.find_each(batch_size: 100) do |cpt|
-        if (ct = cpt.local_hcb_code.ct)
-          CanonicalPendingTransactionService::Settle.new(canonical_transaction: ct, canonical_pending_transaction: cpt).run!
-          cpt.wire.mark_deposited!
-        end
+      settle_by_hcb_code!(CanonicalPendingTransaction.unsettled.wire) do |cpt|
+        cpt.wire.mark_deposited!
       end
     end
 
     def settle_canonical_pending_check_deposit!
-      CanonicalPendingTransaction.unsettled.check_deposit.find_each(batch_size: 100) do |cpt|
-        if (ct = cpt.local_hcb_code.ct)
-          CanonicalPendingTransactionService::Settle.new(canonical_transaction: ct, canonical_pending_transaction: cpt).run!
-        end
-      end
+      settle_by_hcb_code!(CanonicalPendingTransaction.unsettled.check_deposit)
     end
 
     def decline_canonical_pending_check_deposit!
@@ -156,7 +145,7 @@ module PendingEventMappingEngine
     end
 
     def settle_canonical_pending_donation_hcb_code!
-      ::PendingEventMappingEngine::Settle::DonationHcbCode.new.run
+      settle_by_hcb_code!(CanonicalPendingTransaction.unsettled.donation)
     end
 
     def decline_canonical_pending_donation!
@@ -172,7 +161,7 @@ module PendingEventMappingEngine
     end
 
     def settle_canonical_pending_invoice_hcb_code!
-      ::PendingEventMappingEngine::Settle::InvoiceHcbCode.new.run
+      settle_by_hcb_code!(CanonicalPendingTransaction.unsettled.invoice)
     end
 
     def decline_canonical_pending_invoice!
@@ -184,38 +173,34 @@ module PendingEventMappingEngine
     end
 
     def settle_canonical_pending_bank_fee_hcb_code!
-      ::PendingEventMappingEngine::Settle::BankFeeHcbCode.new.run
+      settle_by_hcb_code!(CanonicalPendingTransaction.unsettled.bank_fee)
     end
 
     def settle_canonical_pending_expense_payout!
-      CanonicalPendingTransaction.unsettled.reimbursement_expense_payout.find_each(batch_size: 100) do |cpt|
-        if (ct = cpt.local_hcb_code.ct)
-          CanonicalPendingTransactionService::Settle.new(canonical_transaction: ct, canonical_pending_transaction: cpt).run!
-        end
-      end
+      settle_by_hcb_code!(CanonicalPendingTransaction.unsettled.reimbursement_expense_payout)
     end
 
     def settle_canonical_pending_payout_holding!
-      CanonicalPendingTransaction.unsettled.reimbursement_payout_holding.find_each(batch_size: 100) do |cpt|
-        if (ct = cpt.local_hcb_code.ct)
-          CanonicalPendingTransactionService::Settle.new(canonical_transaction: ct, canonical_pending_transaction: cpt).run!
-        end
-      end
+      settle_by_hcb_code!(CanonicalPendingTransaction.unsettled.reimbursement_payout_holding)
     end
 
     def settle_canonical_pending_stripe_service_fee!
-      CanonicalPendingTransaction.unsettled.stripe_service_fee.find_each(batch_size: 100) do |cpt|
-        if (ct = cpt.local_hcb_code.ct)
-          CanonicalPendingTransactionService::Settle.new(canonical_transaction: ct, canonical_pending_transaction: cpt).run!
-        end
-      end
+      settle_by_hcb_code!(CanonicalPendingTransaction.unsettled.stripe_service_fee)
     end
 
     def settle_canonical_pending_fee_revenue!
-      CanonicalPendingTransaction.unsettled.fee_revenue.find_each(batch_size: 100) do |cpt|
-        if (ct = cpt.local_hcb_code.ct)
-          CanonicalPendingTransactionService::Settle.new(canonical_transaction: ct, canonical_pending_transaction: cpt).run!
-        end
+      settle_by_hcb_code!(CanonicalPendingTransaction.unsettled.fee_revenue)
+    end
+
+    # Settles each pending transaction with the first canonical transaction on
+    # its HCB code, if there is one yet. Yields the ones it settled.
+    def settle_by_hcb_code!(canonical_pending_transactions)
+      canonical_pending_transactions.find_each(batch_size: 100) do |cpt|
+        ct = cpt.local_hcb_code.ct
+        next unless ct
+
+        CanonicalPendingTransactionService::Settle.new(canonical_transaction: ct, canonical_pending_transaction: cpt).run!
+        yield cpt if block_given?
       end
     end
 
