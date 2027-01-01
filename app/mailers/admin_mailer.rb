@@ -125,6 +125,15 @@ class AdminMailer < ApplicationMailer
     )
   end
 
+  def charge_dispute_needs_attention
+    @dispute_id = params.fetch(:dispute_id)
+    @amount = Money.from_cents(params.fetch(:amount_cents), params.fetch(:currency))
+    @payment = params[:payment]
+    @manual_step = params.fetch(:manual_step)
+
+    mail subject: "[Dispute needs attention] #{@payment&.event&.name || "Unknown organization"}: #{@amount.format} (#{@dispute_id})"
+  end
+
   def failed_assertion_job(job:, job_id:, anomalies:)
     @anomalies = anomalies
     @job = job

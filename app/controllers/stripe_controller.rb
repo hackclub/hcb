@@ -163,32 +163,19 @@ class StripeController < ActionController::Base
 
   def handle_charge_dispute_funds_withdrawn(event)
     # A donor has disputed a charge. Oh no!
+    ChargeDisputeService.new(dispute: event[:data][:object]).withdraw
 
-    # TODO: properly handle disputes
+    head :ok
+  end
 
-    dispute = event[:data][:object]
+  def handle_charge_dispute_funds_reinstated(event)
+    ChargeDisputeService.new(dispute: event[:data][:object]).reinstate
 
-    payment_intent = StripeService::PaymentIntent.retrieve(dispute[:payment_intent])
+    head :ok
+  end
 
-    if payment_intent.metadata[:donation].present?
-      # It's a donation
-
-      donation = Donation.find_by(stripe_payment_intent_id: dispute[:payment_intent])
-
-      return Rails.error.unexpected("Received charge dispute on nonexistent donation") if donation.nil?
-
-      # Let's un-front the transaction.
-      donation.canonical_pending_transactions.find_each { |cpt| cpt.update(fronted: false) }
-    else
-      # It's an invoice or a recurring donation
-
-      invoice = Invoice.find_by(stripe_charge_id: dispute[:charge])
-      donation = Donation.find_by(stripe_payment_intent_id: dispute[:payment_intent])
-
-      return Rails.error.unexpected("Received charge dispute on nonexistent invoice or recurring donation") if invoice.nil? && donation.nil?
-
-      (invoice || donation).canonical_pending_transactions.find_each { |cpt| cpt.update(fronted: false) }
-    end
+  def handle_charge_dispute_closed(event)
+    ChargeDisputeService.new(dispute: event[:data][:object]).charge_fee_if_lost
 
     head :ok
   end
