@@ -23,6 +23,7 @@ class GSuiteMailer < ApplicationMailer
 
   def notify_operations_of_entering_created_state
     @g_suite = GSuite.find(params[:g_suite_id])
+    @previous_domain = params[:previous_domain] # only given when the domain was changed
     attrs = {
       to: ::ApplicationMailer::OPERATIONS_EMAIL,
       subject: "[OPS] [ACTION] [Google Workspace] Process #{@g_suite.domain}"

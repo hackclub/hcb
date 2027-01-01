@@ -318,7 +318,7 @@ class HcbCode < ApplicationRecord
   end
 
   def stripe_cash_withdrawal?
-    stripe_merchant&.[]("category_code") == "6011"
+    StripeAuthorizationService::CASH_WITHDRAWAL_CATEGORY_CODES.include?(stripe_merchant&.[]("category_code"))
   end
 
   def stripe_atm_fee

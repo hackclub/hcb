@@ -41,6 +41,7 @@
 #  index_wires_on_event_id              (event_id)
 #  index_wires_on_ledger_id             (ledger_id)
 #  index_wires_on_payment_recipient_id  (payment_recipient_id)
+#  index_wires_on_uetr                  (uetr)
 #  index_wires_on_user_id               (user_id)
 #
 # Foreign Keys
@@ -82,6 +83,7 @@ class Wire < ApplicationRecord
   set_public_id_prefix :wir
 
   include HasWireRecipient
+  include AssignsCurrencyFirst
 
   def payment_recipient_attributes
     %i[address_line1 address_line2 address_city address_state address_postal_code recipient_country account_number bic_code recipient_information]
@@ -115,7 +117,9 @@ class Wire < ApplicationRecord
   validates_email_format_of :recipient_email, if: :recipient_email_changed?
   normalizes :recipient_email, with: ->(recipient_email) { recipient_email.strip.downcase }
 
-  validate on: :create do
+  # A payment's wire can be any amount: below the minimum, the organization is
+  # charged a fee instead (see Payment::Attempt#calculate_fee_cents).
+  validate on: :create, if: -> { payment_attempt.nil? } do
     if !user.admin? && usd_amount_cents < Event.find(event.id).minimum_wire_amount_cents
       errors.add(:amount, " must be more than or equal to #{ApplicationController.helpers.render_money event.minimum_wire_amount_cents} (USD).")
     end
@@ -131,7 +135,7 @@ class Wire < ApplicationRecord
     event :mark_approved do
       after do
         WireMailer.with(wire: self).notify_recipient.deliver_later if self.send_email_notification
-        payment_attempt.mark_sent! if payment_attempt.present?
+        payment_attempt&.payout_sent!
       end
       transitions from: :pending, to: :approved
     end
@@ -206,7 +210,9 @@ class Wire < ApplicationRecord
   def usd_amount_cents
     return -1 * local_hcb_code.amount_cents unless local_hcb_code.nil? || local_hcb_code.no_transactions?
 
-    MoneyService.convert_to_usd(amount_cents, currency)
+    # Creating a wire reads this several times, and each conversion fetches exchange rates.
+    @converted_usd_amount_cents ||= {}
+    @converted_usd_amount_cents[[amount_cents, currency]] ||= MoneyService.convert_to_usd(amount_cents, currency)
   end
 
   # Batch version of #usd_amount_cents (keep in sync). Returns { wire_id => cents }.

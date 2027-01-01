@@ -41,10 +41,37 @@ RSpec.describe Login do
       expect(login).to be_reauthentication
       expect(login).to be_complete
     end
+
+    it "records completed_at when transitioning to complete" do
+      user = create(:user, use_two_factor_authentication: false)
+      login = create(:login, user:)
+
+      expect(login.completed_at).to be_nil
+
+      travel_to(10.minutes.from_now.change(usec: 0)) do
+        login.update!(authenticated_with_email: true)
+
+        expect(login.reload.completed_at).to eq(Time.current)
+        expect(login.completed_at).to be > login.created_at
+      end
+    end
+
+    it "leaves completed_at nil until all required 2fa factors are satisfied" do
+      user = create(:user, use_two_factor_authentication: true, phone_number: "+18556254225", phone_number_verified: true)
+      login = create(:login, user:)
+
+      login.update!(authenticated_with_email: true)
+      expect(login.reload.completed_at).to be_nil
+
+      travel_to(5.minutes.from_now.change(usec: 0)) do
+        login.update!(authenticated_with_totp: true)
+        expect(login.reload.completed_at).to eq(Time.current)
+      end
+    end
   end
 
   describe "user_session validations" do
-    let(:user) { create(:user, verified: true) }
+    let_it_be(:user) { create(:user, verified: true) }
     let(:verified_session) do
       User::Session.create!(
         user:,

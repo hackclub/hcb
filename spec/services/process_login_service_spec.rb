@@ -23,7 +23,7 @@ RSpec.describe ProcessLoginService do
       )
 
       expect(ok).to be(false)
-      expect(service.errors.messages).to eq({ base: ["Invalid security key"] })
+      expect(service.errors.messages).to eq({ base: ["Invalid passkey or security key"] })
     end
 
     it "errors if we can't find a matching credential in the db" do
@@ -42,7 +42,7 @@ RSpec.describe ProcessLoginService do
       )
 
       expect(ok).to be(false)
-      expect(service.errors.messages).to eq({ base: ["Invalid security key"] })
+      expect(service.errors.messages).to eq({ base: ["Invalid passkey or security key"] })
       expect(login.reload.authenticated_with_webauthn).to be_nil
     end
 
@@ -72,7 +72,7 @@ RSpec.describe ProcessLoginService do
       )
 
       expect(ok).to be(false)
-      expect(service.errors.messages).to eq({ base: ["Failed to verify security key"] })
+      expect(service.errors.messages).to eq({ base: ["Failed to verify passkey or security key"] })
       expect(login.reload.authenticated_with_webauthn).to be_nil
     end
 
@@ -93,6 +93,92 @@ RSpec.describe ProcessLoginService do
       expect(service.errors.messages).to be_empty
       expect(login.reload.authenticated_with_webauthn).to eq(true)
       expect(webauthn_credential.reload.sign_count).to eq(initial_sign_count + 1)
+    end
+
+    # A password manager can say it verified its user just for being unlocked.
+    it "counts a passkey as one factor even when it verified the user" do
+      user = create(:user)
+      create_webauthn_credential(user:)
+      user.update!(use_two_factor_authentication: true)
+      login = create(:login, user:)
+      service = described_class.new(login:)
+
+      webauthn_challenge = generate_webauthn_challenge(user:)
+      credential = get_passkey_credential(user:, challenge: webauthn_challenge, user_verified: true)
+
+      ok = service.process_webauthn(
+        raw_credential: JSON.dump(credential),
+        challenge: webauthn_challenge
+      )
+
+      expect(ok).to be(true)
+      expect(login.reload.authentication_factors).to eq({ "webauthn" => true })
+      expect(login).not_to be_complete
+    end
+
+    it "errors instead of raising on a credential that isn't one" do
+      setup_context => { service:, login:, user: }
+      create_webauthn_credential(user:)
+      webauthn_challenge = generate_webauthn_challenge(user:)
+      credential = get_webauthn_credential(challenge: webauthn_challenge)
+
+      malformed = [
+        nil,
+        "[]",
+        "{}",
+        JSON.dump(credential.merge("id" => { "$ne" => "" })),
+        JSON.dump(credential.merge("response" => "")),
+        JSON.dump(credential.merge("response" => credential["response"].merge("authenticatorData" => []))),
+      ]
+
+      malformed.each do |raw_credential|
+        expect(service.process_webauthn(raw_credential:, challenge: webauthn_challenge)).to be(false), raw_credential.inspect
+      end
+      expect(login.reload.authenticated_with_webauthn).to be_nil
+    end
+
+    # The gem raises RuntimeError for a wrong type, and for a misconfigured origin
+    it "reports a verification error that isn't an ordinary failed check" do
+      setup_context => { service:, login:, user: }
+      create_webauthn_credential(user:)
+      webauthn_challenge = generate_webauthn_challenge(user:)
+      credential = get_webauthn_credential(challenge: webauthn_challenge)
+
+      expect(Rails.error).to receive(:report).with(an_instance_of(RuntimeError)).once
+
+      expect(service.process_webauthn(raw_credential: JSON.dump(credential.merge("type" => "nope")), challenge: webauthn_challenge)).to be(false)
+      expect(service.process_webauthn(raw_credential: JSON.dump(credential), challenge: generate_webauthn_challenge(user:))).to be(false)
+      expect(login.reload.authenticated_with_webauthn).to be_nil
+    end
+
+    it "errors instead of raising when the session has no challenge" do
+      setup_context => { service:, login:, user: }
+      create_webauthn_credential(user:)
+      credential = get_webauthn_credential(challenge: generate_webauthn_challenge(user:))
+
+      ok = service.process_webauthn(raw_credential: JSON.dump(credential), challenge: nil)
+
+      expect(ok).to be(false)
+      expect(service.errors.messages).to eq({ base: ["Failed to verify passkey or security key"] })
+      expect(login.reload.authenticated_with_webauthn).to be_nil
+    end
+
+    it "errors if the credential's user handle belongs to someone else" do
+      setup_context => { service:, login:, user: }
+      create_webauthn_credential(user:)
+      other_user = create(:user, webauthn_id: WebAuthn.generate_user_id)
+
+      webauthn_challenge = generate_webauthn_challenge(user:)
+      credential = get_passkey_credential(user: other_user, challenge: webauthn_challenge, user_verified: true)
+
+      ok = service.process_webauthn(
+        raw_credential: JSON.dump(credential),
+        challenge: webauthn_challenge
+      )
+
+      expect(ok).to be(false)
+      expect(service.errors.messages).to eq({ base: ["Invalid passkey or security key"] })
+      expect(login.reload.authenticated_with_webauthn).to be_nil
     end
   end
 

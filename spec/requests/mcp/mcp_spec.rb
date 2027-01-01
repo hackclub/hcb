@@ -3,11 +3,12 @@
 require "rails_helper"
 
 RSpec.describe "MCP server", type: :request do
-  let(:user) { create(:user) }
-  let(:event) { create(:event, name: "Hack Club HQ") }
+  let_it_be(:user) { create(:user) }
+  let_it_be(:event) { create(:event, name: "Hack Club HQ") }
+  # Per example: the plaintext token exists only on the object that created it.
   let(:token) { create(:api_token, user:, scopes: "mcp") }
 
-  before { create(:organizer_position, user:, event:) }
+  before_all { create(:organizer_position, user:, event:) }
 
   def mcp(method, params = {}, token: self.token)
     headers = { "Content-Type" => "application/json", "Accept" => "application/json, text/event-stream" }
@@ -118,7 +119,9 @@ RSpec.describe "MCP server", type: :request do
   it "lists the tools" do
     names = mcp("tools/list").dig("result", "tools").map { |tool| tool["name"] }
 
-    expect(names).to contain_exactly("list_organizations", "get_organization", "list_transactions", "list_filter_values", "get_transaction", "list_missing_receipts", "upload_receipt", "upload_receipt_from_url")
+    # The same tools whichever way the client uploads files. Each one has its own specs.
+    expect(names).to eq(McpService::Server::TOOLS.map(&:name_value))
+    expect(names).to match_array(McpService::Server::TOOLS_WITH_FILE_UPLOAD.map(&:name_value))
   end
 
   describe "list_organizations" do
@@ -452,7 +455,16 @@ RSpec.describe "MCP server", type: :request do
       expect(values["merchants"]).to eq([{ "id" => "12345", "name" => "Corner Bakery" }])
       expect(values["has_more_merchants"]).to be(false)
       expect(values["categories"]).to include("slug" => "food-fun", "label" => TransactionCategory::Definition::ALL.fetch("food-fun").label)
-      expect(values["categories"].pluck("slug")).not_to include(Repayment::CATEGORY_SLUG)
+    end
+
+    it "lists HCB's internal categories only for its own organization" do
+      hcb = create(:event, id: EventMappingEngine::EventIds::HACK_CLUB_BANK)
+      create(:organizer_position, user:, event: hcb)
+      internal = ["hcb-revenue", "stripe-fee-reimbursements", "stripe-service-fees"]
+      categories = ->(organization) { filter_values(organization.public_id).dig("structuredContent", "categories").pluck("slug") }
+
+      expect(categories.call(event) & internal).to be_empty
+      expect(categories.call(hcb) & internal).to eq(internal)
     end
 
     it "lists a former member who authored one of the organization's transactions" do
@@ -513,6 +525,31 @@ RSpec.describe "MCP server", type: :request do
       expect(result.dig("structuredContent", "receipts").sole).to include("filename" => "receipt.png")
     end
 
+    it "gives a link that downloads each receipt without signing in, until it expires" do
+      hcb_code = create_transaction
+      upload(call_tool("upload_receipt", { transaction_id: hcb_code.ledger_item.public_id }).dig("structuredContent", "upload_url"))
+
+      freeze_time
+      receipt = call_tool("get_transaction", { transaction_id: hcb_code.ledger_item.public_id }).dig("structuredContent", "receipts").sole
+      expect(receipt["url_expires_at"]).to eq(1.hour.from_now.iso8601)
+
+      travel 59.minutes
+      get receipt["url"]
+      expect(response).to have_http_status(:found)
+      get response.location
+      expect(response).to have_http_status(:ok)
+      expect(response.body.b).to eq(file_fixture("receipt.png").binread)
+
+      travel 2.minutes
+      get receipt["url"]
+      expect(response).to have_http_status(:not_found)
+
+      # Calling the tool again gives a new link
+      new_token = create(:api_token, user:, scopes: "mcp")
+      get call_tool("get_transaction", { transaction_id: hcb_code.ledger_item.public_id }, token: new_token).dig("structuredContent", "receipts", 0, "url")
+      expect(response).to have_http_status(:found)
+    end
+
     it "gives the transaction's author, category and merchant" do
       charge = create(:raw_pending_stripe_transaction).card_charge # Stripe calls the merchant "merchant 1"
       charge.update_columns(merchant_network_id: "UNKNOWN1")
@@ -527,6 +564,23 @@ RSpec.describe "MCP server", type: :request do
         "category" => { "slug" => "food-fun", "label" => "Food / fun" },
         "merchant" => { "id" => "UNKNOWN1", "name" => "Merchant 1" }
       )
+    end
+
+    it "gives the last four digits of the card a charge was made on" do
+      stripe_card = create(:stripe_card, :with_stripe_id, event:, stripe_cardholder: create(:stripe_cardholder), initially_activated: true)
+      charge = create(:raw_pending_stripe_transaction).card_charge
+      charge.update_columns(stripe_card_id: stripe_card.id)
+      hcb_code = create_transaction
+      hcb_code.ledger_item.update_columns(linked_object_type: "CardCharge", linked_object_id: charge.id)
+
+      result = call_tool("get_transaction", { transaction_id: hcb_code.ledger_item.public_id })
+      expect(result.dig("structuredContent", "card")).to eq("last4" => stripe_card.last4)
+
+      stripe_card.update_columns(initially_activated: false)
+      result = call_tool("get_transaction", { transaction_id: hcb_code.ledger_item.public_id })
+      expect(result.dig("structuredContent", "card")).to eq("last4" => nil)
+
+      expect(call_tool("get_transaction", { transaction_id: create_transaction.ledger_item.public_id })["structuredContent"]).to include("card" => nil)
     end
 
     it "refuses a transaction on someone else's organization, whichever ID it's given" do
@@ -587,7 +641,7 @@ RSpec.describe "MCP server", type: :request do
 
     it "says who made each charge, where, and how it's categorized" do
       stripe_cardholder = user.stripe_cardholder || create(:stripe_cardholder, user:)
-      stripe_card = create(:stripe_card, :with_stripe_id, event:, stripe_cardholder:)
+      stripe_card = create(:stripe_card, :with_stripe_id, event:, stripe_cardholder:, initially_activated: true)
       charge = create_card_authorization(stripe_card)
 
       result = call_tool("list_missing_receipts")
@@ -597,7 +651,8 @@ RSpec.describe "MCP server", type: :request do
         "id"       => charge.local_hcb_code.ledger_item.public_id,
         "author"   => { "slug" => user.slug, "name" => user.name },
         "category" => { "slug" => "food-fun", "label" => "Food / fun" },
-        "merchant" => { "id" => "GOBILDA1", "name" => "Go Bilda" }
+        "merchant" => { "id" => "GOBILDA1", "name" => "Go Bilda" },
+        "card"     => { "last4" => stripe_card.last4 }
       )
     end
   end

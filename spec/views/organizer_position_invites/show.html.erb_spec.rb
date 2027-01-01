@@ -3,9 +3,9 @@
 require "rails_helper"
 
 RSpec.describe "organizer_position_invites/show" do
-  let(:signee) { create(:user) }
-  let(:event) { create(:event) }
-  let(:invite) { create(:organizer_position_invite, event:, user: signee) }
+  let_it_be(:signee) { create(:user) }
+  let_it_be(:event) { create(:event) }
+  let_it_be(:invite) { create(:organizer_position_invite, event:, user: signee) }
 
   let(:signed_title) { "You&#39;ve signed the contract for this organization. It&#39;s under review." }
 

@@ -1,0 +1,29 @@
+<%= render partial: "hcb_codes/decline_reason", locals: {
+      hcb_code: @cpt.local_hcb_code,
+      include_troubleshooting: true,
+      include_external: true,
+      is_email: true
+    } %>
+
+<% if @cpt.hcb_decline_reason == :inadequate_balance %>
+  <% if @card.card_grant.present? %>
+    The balance available on this card is <%= render_money @card.balance_available %>.
+  <% elsif @card.active_spending_control %>
+    The balance available on this card is <%= render_money @card.balance_available %>.
+    If you need additional funds, please contact a manager. They can <%= link_to "create an allowance", event_organizer_position_spending_controls_url(@card.event, @card.active_spending_control.organizer_position) %> for you.
+  <% else %>
+    The account balance for <%= @event.name %> is <%= render_money @card.balance_available %>.
+  <% end %>
+<% end %>
+
+<p>
+  <%= link_to "View the declined transaction", @cpt.local_hcb_code %> on HCB.
+</p>
+
+<% if Rails.env.development? %>
+  <hr>
+  <p>Development mode metadata:</p>
+  <pre>
+    <%= json auth: @cpt.raw_pending_stripe_transaction.stripe_transaction %>
+  </pre>
+<% end %>

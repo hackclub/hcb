@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "OAuth token activities", type: :request do
-  let(:user) { create(:user) }
+  let_it_be(:user) { create(:user) }
   let!(:application) do
     Doorkeeper::Application.create!(name: "Acme Bot", redirect_uri: "https://example.com/callback", owner: create(:user), scopes: "read write")
   end
@@ -169,6 +169,17 @@ RSpec.describe "OAuth token activities", type: :request do
 
       expect(token_activities.sole).to have_attributes(key: "api_token.signed_out", trackable_id: token.id)
       expect(token.reload).to be_revoked
+    end
+
+    it "lets an app without a secret, like HCB Mobile, sign out with only its client ID" do
+      application.update!(confidential: false)
+
+      post "/api/v4/oauth/revoke", params: { token: token.plaintext_refresh_token }
+      expect(token.reload).not_to be_revoked
+
+      post "/api/v4/oauth/revoke", params: { token: token.plaintext_refresh_token, client_id: application.uid }
+      expect(token.reload).to be_revoked
+      expect(token_activities.sole).to have_attributes(key: "api_token.signed_out", trackable_id: token.id)
     end
 
     it "doesn't log a revoke for a token it doesn't know" do

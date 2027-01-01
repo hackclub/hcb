@@ -3,20 +3,28 @@
 module McpService
   module Tools
     class GetTransaction < Base
+      # How long a receipt's `url` works. Anyone with the link can download the
+      # file without signing in, and tool results end up in chats and logs, so
+      # it can't be Receipt#url, which never expires.
+      RECEIPT_URL_EXPIRES_IN = 1.hour
+
       tool_name "get_transaction"
       title "Get transaction"
-      description <<~DESC.squish
+      description <<~DESCRIPTION.squish
         Gets one transaction by its ID (lit_...): whether it has a receipt (has_receipt, missing_receipt), the receipts
-        attached to it, its comments (oldest first), and `details` about what the transaction is, depending on its type:
+        attached to it, for a card charge the last four digits of the card it was made on (card.last4), its comments
+        (oldest first), and `details` about what the transaction is, depending on its type:
         for transfers out (ACH, mailed check, wire, PayPal, Wise) the recipient's name, status and dates; for HCB transfers
         the organizations on each side, the reason, status and dates; for invoice payments the sponsor, invoice and status;
         for donations the donor's name ("Anonymous Donor" when they chose to stay anonymous), message and status; for check
-        deposits the status and estimated arrival date; for reimbursements the report; for card charges the card's last four
-        digits. Transactions of other types have no `details`. `details.status` is the transfer's, invoice's, donation's or
+        deposits the status and estimated arrival date; for reimbursements the report. Transactions of other types have no
+        `details`. `details.status` is the transfer's, invoice's, donation's or
         check deposit's own state in snake_case (e.g. in_transit, due_soon), separate from the transaction's `status`. A
         transfer's `created_at` is when it was requested, not when it was sent: `approved_at` and `sent_at` are only there
         when HCB recorded them, and a mailed check's `send_date` is the day it was scheduled to be mailed.
-      DESC
+        Each receipt's `url` downloads its file with a plain GET (following redirects), without signing in, until `url_expires_at`;
+        call this again for a new one. Anyone with the link can open the receipt, so only share it with people who should see it.
+      DESCRIPTION
       input_schema(
         properties: {
           transaction_id: { type: "string", description: "The transaction's ID (lit_...). txn_... IDs still work but are deprecated." }
@@ -32,12 +40,18 @@ module McpService
           item = find_transaction!(transaction_id)
           context.authorize!(item, :show?)
 
+          transaction = Serializer.transaction(item)
+          # A charge on a card grant's card is authored by the grant's recipient
+          transaction[:author]&.delete(:slug) unless show_grant_recipient_slug?(context, item.primary_ledger&.card_grant)
+
+          url_expires_at = RECEIPT_URL_EXPIRES_IN.from_now
+
           # As Api::V4::CommentsController#index lists them: the comment policy's
           # relation scope leaves out admin-only comments.
           comments = context.authorized_scope(item.hcb_code.all_comments).includes(:user, :file_attachment).reorder(created_at: :asc)
 
-          result = Serializer.transaction(item).merge(
-            receipts: item.receipts.with_attached_file.map { |receipt| Serializer.receipt(receipt) },
+          result = transaction.merge(
+            receipts: item.receipts.with_attached_file.map { |receipt| Serializer.receipt(receipt, url_expires_at:) },
             comments: comments.map { |comment| Serializer.comment(comment) }
           )
           details = details(context, item)
@@ -92,8 +106,6 @@ module McpService
           when "Reimbursement::ExpensePayout"
             report = object.expense.report
             { report_id: report.public_id, report_name: report.name }
-          when "CardCharge"
-            card_charge(context, object)
           end
         end
 
@@ -126,15 +138,6 @@ module McpService
         # A model's state label ("In Transit", "Due soon") as the v4 API gives it.
         def status(state_text)
           state_text&.parameterize(separator: "_")
-        end
-
-        # The card's last four digits, as the transaction's page shows them: to
-        # those who can see the card's transactions, once it's been activated.
-        def card_charge(context, charge)
-          card = charge.stripe_card
-          return if card.nil? || !card.initially_activated? || !context.allowed_to?(card, :transactions?)
-
-          { card_id: card.public_id, card_last4: card.last4 }
         end
 
       end

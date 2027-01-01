@@ -46,6 +46,7 @@ gem "coolhand", "~> 0.14.0" # monitors LLM calls and collects feedback on them
 gem "ruby_llm", "~> 2.2.3" # the LLM client Squishling uses
 
 gem "mcp", "~> 1.13" # serves HCB's MCP server (app/services/mcp_service)
+gem "posthog-ruby", "~> 3.38", require: false # server-side PostHog analytics (including MCP analytics)
 
 gem "stripe", "11.7.0"
 gem "plaid", "~> 44.0"
@@ -87,7 +88,6 @@ gem "business_time"
 gem "poppler", require: false # PDF parsing. Required in config/initializers/slow_gems.rb
 
 gem "write_xlsx" # Export Excel files
-gem "rubyzip", "< 3.0", ">= 2.3.0" # Force `write_xlsx` to use an older version of `rubyzip`. See https://github.com/cxn03651/write_xlsx/issues/127
 
 gem "nondisposable" # disallow temporary/disposable email addresses
 gem "rack-cors" # manage CORS
@@ -171,6 +171,8 @@ group :development, :test do
 
   gem "rspec-rails", "~> 7.1.1"
 
+  gem "ferrum"
+
   # Lets you set a breakpoint with a REPL using binding.pry
   gem "pry-byebug", require: ENV["EXCLUDE_PRY"] != "true"
   gem "pry-rails", require: ENV["EXCLUDE_PRY"] != "true"
@@ -200,10 +202,10 @@ group :development do
   gem "bullet"
 end
 
-gem "jbuilder", "~> 2.13"
+gem "jbuilder", "~> 2.15"
 
 gem "ledgerjournal"
-gem "doorkeeper", "~> 5.8"
+gem "doorkeeper", "~> 5.9.10"
 gem "doorkeeper-device_authorization_grant"
 
 gem "cssbundling-rails", "~> 1.4"

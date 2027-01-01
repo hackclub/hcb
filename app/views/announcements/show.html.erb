@@ -22,12 +22,12 @@
   <% end %>
 <% end %>
 
-<div class="flex justify-between items-center <%= "pb-4" unless show_blocks_callout %>">
+<div class="flex flex-wrap justify-between items-center gap-2 <%= "pb-4" unless show_blocks_callout %>">
   <p class="italic my-0">
     <%= @announcement.published? ? "Published" : "Drafted" %> by <%= user_mention @announcement.author %> on <%= format_date(@announcement.draft? ? @announcement.created_at : @announcement.published_at.presence || @announcement.created_at) %>
   </p>
 
-  <div class="flex gap-2">
+  <div class="flex flex-wrap gap-2">
     <% unless editing %>
       <% if @announcement.draft? && allowed_to?(:view_publish_button?, @announcement) %>
         <%= link_to publish_announcement_path(@announcement), class: "btn flex items-center bg-success #{"disabled" if !allowed_to?(:publish?, @announcement)}", data: { turbo_confirm: "Are you sure you would like to publish this announcement and notify #{@event.followers.size} #{"follower".pluralize(@event.followers.size)}?", turbo_method: :post } do %>

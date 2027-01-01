@@ -4,102 +4,75 @@ export default class extends Controller {
   static targets = ['section', 'tab']
 
   connect() {
-    this.observer = new IntersectionObserver(
-      entries => this.handleIntersection(entries),
-      {
-        threshold: 0,
-        rootMargin: '-100px 0px -66% 0px',
-      }
-    )
+    this.listeners = new AbortController()
+    const { signal } = this.listeners
+    const sections = this.sectionTargets
 
-    this.sectionTargets.forEach(section => {
-      const heading = section.querySelector('h3')
-      if (heading) {
-        this.observer.observe(heading)
+    // Pair before filtering so a hidden payout method doesn't shift the receipt step.
+    this.steps = this.tabTargets
+      .map((tab, index) => ({ tab, section: sections[index] }))
+      .filter(({ section }) => section?.getClientRects().length)
+
+    this.steps.forEach(step => {
+      const { tab, section } = step
+      const seek = () => {
+        this.activate(step)
+        section.scrollIntoView({ block: 'start', inline: 'nearest' })
       }
 
-      section.addEventListener('focusin', () => this.handleFocusIn(section))
+      tab.setAttribute('role', 'button')
+      tab.tabIndex = 0
+      tab.addEventListener('click', seek, { signal })
+      tab.addEventListener(
+        'keydown',
+        event => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault()
+            seek()
+          }
+        },
+        { signal }
+      )
+      section.addEventListener('focusin', () => this.activate(step), { signal })
     })
 
-    this.tabTargets.forEach((tab, index) => {
-      tab.addEventListener('click', () => this.handleTabClick(index))
-    })
-
-    window.addEventListener('scroll', () => this.handleScroll())
-    window.addEventListener('load', () => this.handleScroll())
+    this.handleScroll()
   }
 
   disconnect() {
-    if (this.observer) {
-      this.observer.disconnect()
-    }
-    window.removeEventListener('scroll', () => this.handleScroll())
-  }
-
-  handleTabClick(index) {
-    this.activateTab(index)
-    this.sectionTargets[index]?.scrollIntoView({
-      block: 'start',
-      inline: 'start',
-    })
-    window.scrollBy(0, -100)
+    this.listeners.abort()
   }
 
   handleScroll() {
-    if (window.scrollY <= 10) {
-      this.activateTab(0)
-    } else if (
+    if (!this.steps.length) return
+
+    const atBottom =
+      window.scrollY > 0 &&
       window.innerHeight + window.scrollY >=
-      document.documentElement.scrollHeight - 10
-    ) {
-      this.activateTab(this.sectionTargets.length - 1)
-    }
+        document.documentElement.scrollHeight - 1
+    const margin = parseFloat(
+      getComputedStyle(this.steps[0].section).scrollMarginTop
+    )
+    const current = atBottom
+      ? this.steps.at(-1)
+      : this.steps.findLast(
+          ({ section }) => section.getBoundingClientRect().top <= margin + 1
+        )
+
+    this.activate(current || this.steps[0])
   }
 
-  handleIntersection(entries) {
-    entries.forEach(entry => {
-      if (entry.isIntersecting) {
-        const section = entry.target.closest(
-          '[data-scroll-seek-target="section"]'
-        )
-        const index = this.sectionTargets.indexOf(section)
-        this.activateTab(index)
+  activate(current) {
+    if (this.current === current) return
+    this.current = current
+    this.steps.forEach(step => {
+      const active = step === current
+      step.tab.classList.toggle('active', active)
+      if (active) {
+        step.tab.setAttribute('aria-current', 'step')
+      } else {
+        step.tab.removeAttribute('aria-current')
       }
     })
-  }
-
-  handleFocusIn(section) {
-    const index = this.sectionTargets.indexOf(section)
-    this.activateTab(index)
-  }
-
-  activateTab(index) {
-    this.tabTargets.forEach(tab => tab.classList.remove('active'))
-
-    if (this.tabTargets[index]) {
-      this.tabTargets[index].classList.add('active')
-    }
-
-    if (window.innerWidth < 640 && this.tabTargets[index]) {
-      if (index === 0) {
-        this.tabTargets[index].parentElement.parentElement.scrollTo({
-          left: 0,
-          behavior: 'smooth',
-        })
-        return
-      } else if (index === this.tabTargets.length - 1) {
-        this.tabTargets[index].parentElement.parentElement.scrollTo({
-          left: this.tabTargets[index].parentElement.scrollWidth,
-          behavior: 'smooth',
-        })
-        return
-      } else {
-        this.tabTargets[index].scrollIntoView({
-          block: 'start',
-          inline: 'nearest',
-          behavior: 'smooth',
-        })
-      }
-    }
   }
 }

@@ -3,12 +3,12 @@
 require "rails_helper"
 
 RSpec.describe AchTransfer, type: :model do
-  let(:event) {
+  let_it_be(:event) {
     event = create(:event)
     create(:canonical_pending_transaction, amount_cents: 1000, event:, fronted: true)
     event
   }
-  let(:ach_transfer) { create(:ach_transfer, event:) }
+  let_it_be(:ach_transfer) { create(:ach_transfer, event:) }
 
   context "when created without a payment recipient" do
     it "creates one" do
@@ -90,6 +90,29 @@ RSpec.describe AchTransfer, type: :model do
     end
   end
 
+  describe "rejecting and canceling" do
+    def activity = PublicActivity::Activity.where(trackable: ach_transfer).sole
+
+    it "credits a rejection to the staff member who processed it" do
+      admin = create(:user, :make_admin)
+
+      PublicActivity.with_tracking { ach_transfer.mark_rejected!(admin) }
+
+      expect(ach_transfer.processor).to eq(admin)
+      expect(activity).to have_attributes(key: "ach_transfer.rejected", owner: admin)
+    end
+
+    it "logs a cancellation under whoever canceled it, without making them its processor" do
+      canceler = create(:user)
+
+      PublicActivity.with_tracking { ach_transfer.cancel!(canceler) }
+
+      expect(ach_transfer).to be_rejected
+      expect(ach_transfer.processor).to be_nil
+      expect(activity).to have_attributes(key: "ach_transfer.canceled", owner: canceler)
+    end
+  end
+
   describe ".truncate_payment_for" do
     it "shortens text that exceeds the limit" do
       truncated = described_class.truncate_payment_for("a" * 5_000)
@@ -135,10 +158,11 @@ RSpec.describe AchTransfer, type: :model do
   end
 
   describe "#reverse!" do
-    let(:ach_transfer) { create(:ach_transfer, event:, column_id: "acht_original", aasm_state: :deposited) }
+    # Funded first, as when the transfer was sent; both shared and refound.
+    before_all { create(:canonical_pending_transaction, amount_cents: 1000, event:, fronted: true) }
+    let_it_be(:ach_transfer) { create(:ach_transfer, event:, column_id: "acht_original", aasm_state: :deposited) }
 
     before do
-      create(:canonical_pending_transaction, amount_cents: 1000, event:, fronted: true)
       allow(ColumnService).to receive(:post).with("/transfers/ach/acht_original/reverse", anything).and_return({ "id" => "acht_reversal" })
     end
 
@@ -253,7 +277,7 @@ RSpec.describe AchTransfer, type: :model do
     end
   end
   describe "scheduled transfers" do
-    let(:event) { create(:event, :with_positive_balance) }
+    let_it_be(:event) { create(:event, :with_positive_balance) }
     let(:scheduled_transfer) { create(:ach_transfer, event:, scheduled_on: 1.week.from_now.to_date) }
 
     def import_pending_transaction(ach_transfer)
@@ -311,7 +335,7 @@ RSpec.describe AchTransfer, type: :model do
   end
 
   describe "ledger" do
-    let(:event) { create(:event, :with_positive_balance) }
+    let_it_be(:event) { create(:event, :with_positive_balance) }
 
     def create_transfer
       create(:ach_transfer, event:)

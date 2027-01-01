@@ -3,9 +3,9 @@
 require "rails_helper"
 
 RSpec.describe "contract/parties/show" do
-  let(:event) { create(:event) }
-  let(:signee) { create(:user) }
-  let(:invite) { create(:organizer_position_invite, event:, user: signee) }
+  let_it_be(:event) { create(:event) }
+  let_it_be(:signee) { create(:user) }
+  let_it_be(:invite) { create(:organizer_position_invite, event:, user: signee) }
 
   let(:standard_template) { Event::Plan::Standard.new.contract_docuseal_template_id }
   let(:other_template) { Event::Plan::HackClubAffiliate.new.contract_docuseal_template_id }
@@ -69,6 +69,19 @@ RSpec.describe "contract/parties/show" do
       expect(rendered).not_to include(videos_title)
       expect(rendered).to include("md:col-span-5")
       expect(rendered).not_to include("md:col-span-2")
+    end
+  end
+
+  context "when HCB signs an application's agreement" do
+    it "labels every field in the activation form" do
+      application = create(:event_application, user: signee)
+      contract = Contract::FiscalSponsorship.create!(contractable: application, include_videos: false, external_template_id: standard_template, prefills: { "name" => "Orpheus Robotics" })
+      render_page(contract.party(:hcb))
+
+      form = Capybara.string(rendered).find("form[action='#{admin_activate_application_path(application)}']")
+
+      expect(form).to have_select("Tags")
+      expect(form).to have_select("Risk level")
     end
   end
 end

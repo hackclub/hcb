@@ -5,14 +5,15 @@ require "rails_helper"
 RSpec.describe Payroll::InvoicesController do
   include SessionSupport
 
-  let(:organizer) { create(:user) }
-  let(:event) { create(:event, organizers: [organizer]) }
-  let(:legal_entity) { create(:legal_entity) }
-  let(:payee) { create(:payee, event:, legal_entity:) }
-  let(:position) { create(:payroll_position, payee:, aasm_state: :onboarded) }
+  let_it_be(:organizer) { create(:user) }
+  let_it_be(:event) { create(:event, organizers: [organizer]) }
+  let_it_be(:legal_entity) { create(:legal_entity) }
+  let_it_be(:payee) { create(:payee, event:, legal_entity:) }
+  let_it_be(:position) { create(:payroll_position, payee:, aasm_state: :onboarded) }
 
   before do
     Flipper.enable(:payments_contractors_refresh_2026_06_26, event)
+    Flipper.enable(:contractors_2026_12_29, event)
     allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL))
   end
 
@@ -334,6 +335,7 @@ RSpec.describe Payroll::InvoicesController do
       end
 
       it "still can't once the position is no longer active" do
+        invoice # submitted while the position was active
         position.update_column(:aasm_state, "terminated")
 
         expect { approve! }.not_to change(Payment, :count)
@@ -342,8 +344,8 @@ RSpec.describe Payroll::InvoicesController do
     end
 
     context "as an organizer of a different organization" do
-      let(:other_organizer) { create(:user) }
-      let!(:other_event) { create(:event, organizers: [other_organizer]) }
+      let_it_be(:other_organizer) { create(:user) }
+      let_it_be(:other_event) { create(:event, organizers: [other_organizer]) }
 
       before { create_session(other_organizer, verified: true) }
 
@@ -379,7 +381,7 @@ RSpec.describe Payroll::InvoicesController do
   end
 
   describe "POST #cancel" do
-    let(:contractor) { create(:user) }
+    let_it_be(:contractor) { create(:user) }
     let(:invoice) { position.invoices.create!(name: "Engineering hours", amount_cents: 50_00, currency: position.currency, start_date: position.start_date, end_date: position.start_date) }
 
     before { create(:legal_entity_user, legal_entity:, user: contractor) }

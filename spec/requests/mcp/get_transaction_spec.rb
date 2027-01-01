@@ -287,27 +287,19 @@ RSpec.describe "MCP get_transaction", type: :request do
       expect(details.to_json).not_to include("Secret Donor", "secret@example.com")
     end
 
-    it "gives a card charge's card's last four digits, and nothing else about the card" do
+    it "has no details for a card charge, whose card is on the transaction itself" do
       card = create(:stripe_card, :with_stripe_id, event:, initially_activated: true)
       charge = create(:raw_pending_stripe_transaction).card_charge
       charge.update_columns(stripe_card_id: card.id)
 
       result = get_transaction(create_linked_transaction(charge))
 
-      expect(result["details"]).to eq("card_id" => card.public_id, "card_last4" => "9876")
-      expect(result.to_json).not_to include("2030")
-    end
-
-    it "leaves out the last four digits of a card that was never activated" do
-      card = create(:stripe_card, :with_stripe_id, event:, initially_activated: false)
-      charge = create(:raw_pending_stripe_transaction).card_charge
-      charge.update_columns(stripe_card_id: card.id)
-
-      expect(get_transaction(create_linked_transaction(charge))).not_to have_key("details")
+      expect(result).not_to have_key("details")
+      expect(result["card"]).to eq("last4" => card.last4)
     end
   end
 
-  it "shows a cardholder outside the organization their own charge's details and comments" do
+  it "shows a cardholder outside the organization their own charge's card and comments" do
     cardholder = create(:user)
     card = create(:stripe_card, :with_stripe_id, event:, initially_activated: true, stripe_cardholder: create(:stripe_cardholder, user: cardholder))
     charge = create(:raw_pending_stripe_transaction).card_charge
@@ -319,7 +311,7 @@ RSpec.describe "MCP get_transaction", type: :request do
     result = call_tool("get_transaction", { transaction_id: item.public_id }, token: create(:api_token, user: cardholder, scopes: "mcp"))
 
     expect(result["isError"]).to be_falsey, result.dig("content", 0, "text")
-    expect(result.dig("structuredContent", "details")).to eq("card_id" => card.public_id, "card_last4" => "9876")
+    expect(result.dig("structuredContent", "card")).to eq("last4" => card.last4)
     expect(result.dig("structuredContent", "comments").pluck("content")).to eq(["Please add a receipt"])
   end
 

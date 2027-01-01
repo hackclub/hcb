@@ -7,7 +7,7 @@ require "rails_helper"
 RSpec.describe AdminController, type: :controller do
   include SessionSupport
 
-  let!(:admin) { create(:user, :make_admin) }
+  let_it_be(:admin) { create(:user, :make_admin) }
   before do
     Flipper.enable(Admin::SidebarLayout::FLAG, admin)
     create_session(admin, verified: true)

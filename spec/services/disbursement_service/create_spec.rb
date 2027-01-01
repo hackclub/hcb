@@ -86,6 +86,28 @@ RSpec.describe DisbursementService::Create do
     expect(disbursement.fulfilled_by).to eq(requestor)
   end
 
+  # A plain FOR UPDATE deadlocks with the opposite transfer: it conflicts with
+  # the lock Postgres takes on the other organization for the foreign key.
+  it "locks only the source organization, in a mode that doesn't block foreign key checks" do
+    requestor = create(:user)
+    source_event = create(:event, :with_positive_balance)
+    destination_event = create(:event)
+    service = described_class.new(
+      transfer_type: "transfer",
+      name: "Boba Drops",
+      amount: "1.00",
+      requested_by_id: requestor.id,
+      source_event_id: source_event.id,
+      destination_event_id: destination_event.id,
+    )
+
+    locks = []
+    callback = ->(*, payload) { locks << [payload[:sql][/FOR [A-Z ]+\z/], payload[:type_casted_binds].first] if payload[:sql].match?(/FROM "events".* FOR /) }
+    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { service.run }
+
+    expect(locks).to eq([["FOR NO KEY UPDATE", source_event.id]])
+  end
+
   it "skips the incoming transaction when scheduled" do
     freeze_time
 
@@ -472,11 +494,11 @@ RSpec.describe DisbursementService::Create do
 end
 
 RSpec.describe DisbursementService::Create, "transfer types" do
-  let(:requestor) { create(:user) }
-  let(:source_event) { create(:event, :with_positive_balance) }
-  let(:destination_event) { create(:event) }
+  let_it_be(:requestor) { create(:user) }
+  let_it_be(:source_event) { create(:event, :with_positive_balance) }
+  let_it_be(:destination_event) { create(:event) }
 
-  before { create(:organizer_position, event: source_event, user: requestor) }
+  before_all { create(:organizer_position, event: source_event, user: requestor) }
 
   def create_disbursement(amount: "100.00", **options)
     described_class.new(
@@ -516,9 +538,16 @@ RSpec.describe DisbursementService::Create, "transfer types" do
 
   # Transfer-type, HQ-only, and income-only categories would misreport what the money was for (#15894).
   it "rejects a payment without an allowed category" do
-    [nil, "internal-transfer", "repayment", "hcb-revenue", "fiscal-sponsorship-fees", "donations", "made-up"].each do |slug|
+    [nil, "internal-transfer", "hcb-revenue", "fiscal-sponsorship-fees", "donations", "made-up"].each do |slug|
       expect { create_disbursement(transfer_type: "payment", payment_category_slug: slug) }.to raise_error(DisbursementService::Create::UserError, "Choose a category for this payment.")
     end
+  end
+
+  it "accepts Grants for a payment only when the sending organization has card grants" do
+    expect { create_disbursement(transfer_type: "payment", payment_category_slug: "grants") }.to raise_error(DisbursementService::Create::UserError, "Choose a category for this payment.")
+
+    source_event.plan.update!(type: Event::Plan::HackClubAffiliate.name)
+    expect(categories(create_disbursement(transfer_type: "payment", payment_category_slug: "grants"))).to eq(["grants", "grants"])
   end
 
   # An admin may skip the allowlist, but a payment left uncategorized would misreport both ledgers (#15894).
@@ -533,7 +562,7 @@ RSpec.describe DisbursementService::Create, "transfer types" do
   end
 
   describe "repayments" do
-    let!(:expense) { create(:canonical_transaction, event: destination_event, amount_cents: -100_00, category_slug: "food-fun") }
+    let_it_be(:expense) { create(:canonical_transaction, event: destination_event, amount_cents: -100_00, category_slug: "food-fun") }
 
     it "repays an expense in parts, each transfer taking its category" do
       first = create_disbursement(amount: "60.00", transfer_type: "repayment", repaid_ledger_item_id: expense.ledger_item.id)
@@ -819,25 +848,15 @@ RSpec.describe DisbursementService::Create, "transfer types" do
       expect(categories(disbursement)).to eq([nil, nil])
     end
 
-    it "still restores an expense repaid under the old Repayment category when the repayment is rejected" do
+    # Every repayment saved the expense's category before #16285, with no applied_slug.
+    it "leaves the expense's category alone when a repayment from before #16285 is rejected" do
       disbursement = create_disbursement(transfer_type: "repayment", repaid_ledger_item_id: expense.ledger_item.id)
-      disbursement.repayment.update!(previous_categories: { "CanonicalTransaction:#{expense.id}" => { "slug" => "food-fun", "assignment_strategy" => "automatic" } })
-      TransactionCategoryService.new(model: expense.reload).set!(slug: Repayment::CATEGORY_SLUG, assignment_strategy: "manual")
+      disbursement.repayment.update!(previous_categories: { "CanonicalTransaction:#{expense.id}" => { "slug" => "venue", "assignment_strategy" => "manual" } })
 
       disbursement.mark_rejected!(create(:user, :make_admin))
 
       expect(expense.reload.category.slug).to eq("food-fun")
       expect(expense.category_mapping).to be_automatic
-    end
-
-    it "leaves an expense already under the old Repayment category alone when the repayment is rejected" do
-      TransactionCategoryService.new(model: expense).set!(slug: Repayment::CATEGORY_SLUG, assignment_strategy: "manual")
-      disbursement = create_disbursement(transfer_type: "repayment", repaid_ledger_item_id: expense.ledger_item.id)
-
-      disbursement.mark_rejected!(create(:user, :make_admin))
-
-      expect(expense.reload.category.slug).to eq(Repayment::CATEGORY_SLUG)
-      expect(expense.category_mapping).to be_manual
     end
 
     it "allows the original organization to repay a deposited outgoing repayment transfer to fix a mistake, keeping all 5 transactions in sync" do

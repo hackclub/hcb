@@ -34,6 +34,20 @@ class PersonalTransaction < ApplicationRecord
   validates :ledger_item, uniqueness: true, presence: true
   validate :ledger_item_is_linked_to_a_card_charge
   validate :ledger_item_is_a_qualifying_charge
+  validate :ledger_item_is_pending_or_settled, on: :create
+  validate :ledger_item_has_no_repayments, on: :create
+
+  def self.eligible?(ledger_item)
+    return false if ledger_item.nil?
+    return false unless ledger_item.linked_object_type == "CardCharge"
+    return false unless ledger_item.linked_object&.stripe_card.present?
+    return false unless ledger_item.pending? || ledger_item.settled?
+    return false unless ledger_item.amount_cents <= -100
+    return false if ledger_item.personal_transaction.present?
+    return false if ledger_item.repayments.not_failed.exists?
+
+    true
+  end
 
   # before_create only runs once validation has already passed, so by the
   # time this fires, ledger_item is already confirmed to be a qualifying,
@@ -69,6 +83,20 @@ class PersonalTransaction < ApplicationRecord
     return if ledger_item.amount_cents <= -100
 
     errors.add(:base, "Invoices can only be generated for charges of $1.00 or more.")
+  end
+
+  def ledger_item_is_pending_or_settled
+    return if ledger_item.nil?
+    return if ledger_item.pending? || ledger_item.settled?
+
+    errors.add(:base, "Invoices can only be generated for pending or settled charges.")
+  end
+
+  def ledger_item_has_no_repayments
+    return if ledger_item.nil?
+    return unless ledger_item.repayments.not_failed.exists?
+
+    errors.add(:base, "This transaction already has a repayment.")
   end
 
   def send_invoice

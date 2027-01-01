@@ -187,7 +187,7 @@ RSpec.describe Ledger::Mapper do
     end
 
     context "when the item has an SVB sweep transaction" do
-      let!(:svb_sweeps) { create(:event, id: EventMappingEngine::EventIds::SVB_SWEEPS) }
+      let_it_be(:svb_sweeps) { create(:event, id: EventMappingEngine::EventIds::SVB_SWEEPS) }
 
       [
         "TF TO ICS SWP",
@@ -206,8 +206,8 @@ RSpec.describe Ledger::Mapper do
     end
 
     context "when the item has a Stripe top-up transaction" do
-      let!(:hack_club_bank) { create(:event, id: EventMappingEngine::EventIds::HACK_CLUB_BANK) }
-      let!(:noevent) { create(:event, id: EventMappingEngine::EventIds::NOEVENT) }
+      let_it_be(:hack_club_bank) { create(:event, id: EventMappingEngine::EventIds::HACK_CLUB_BANK) }
+      let_it_be(:noevent) { create(:event, id: EventMappingEngine::EventIds::NOEVENT) }
 
       # A fee reimbursement group's item stays on Hack Club Bank's ledger once
       # its top-ups' bank debits are on it; other Stripe top-ups go to NOEVENT.

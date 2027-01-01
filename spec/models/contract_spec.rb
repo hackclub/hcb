@@ -10,8 +10,8 @@ RSpec.describe Contract, type: :model do
   end
 
   describe "#mark_voided! archival behavior" do
-    let(:payee) { create(:payee) }
-    let(:position) { create(:payroll_position, payee:) }
+    let_it_be(:payee) { create(:payee) }
+    let_it_be(:position) { create(:payroll_position, payee:) }
 
     before do
       allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL))
@@ -27,8 +27,8 @@ RSpec.describe Contract, type: :model do
   end
 
   describe "#latest_reissued_contract" do
-    let(:payee) { create(:payee) }
-    let(:position) { create(:payroll_position, payee:) }
+    let_it_be(:payee) { create(:payee) }
+    let_it_be(:position) { create(:payroll_position, payee:) }
 
     before do
       allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL))

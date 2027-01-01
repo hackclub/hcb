@@ -31,7 +31,15 @@ RSpec.describe CommentsController do
         post_blank_comment
 
         expect(response).to have_http_status(:unprocessable_content)
-        expect(response.body).to include("Content can&#39;t be blank")
+        expect(response.body).to include("We couldn&#39;t save this comment because of 1 error.", "Content can&#39;t be blank")
+      end
+
+      it "only sends the errors back to Turbo, for the form of the transaction's ledger item" do
+        post(:create, params: { hcb_code_id: hcb_code.hashid, comment: { commentable_type: "HcbCode", commentable_id: hcb_code.id, content: "" } }, format: :turbo_stream)
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.body).to include(%(target="comment_errors_ledger_item_#{hcb_code.ledger_item.id}"))
+        expect(response.body).to include("We couldn&#39;t save this comment because of 1 error.", "Content can&#39;t be blank")
       end
     end
   end
@@ -68,6 +76,16 @@ RSpec.describe CommentsController do
       end.to change { disbursement.comments.count }.by(1)
 
       expect(ledger_item.comments).to be_empty
+    end
+
+    it "shows a shared comment's errors in the form it was written in, not the transfer's" do
+      disbursement = create(:disbursement)
+      ledger_item = create(:ledger_item, linked_object: disbursement.outgoing_disbursement)
+
+      post(:create, params: { ledger_item_id: ledger_item.hashid, comment: { commentable_type: "Ledger::Item", commentable_id: ledger_item.id, comment_target: "shared", content: "" } }, format: :turbo_stream)
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include(%(target="comment_errors_ledger_item_#{ledger_item.id}"))
     end
   end
 
@@ -198,7 +216,7 @@ RSpec.describe CommentsController do
 
       delete(:destroy, params: { id: comments.first.id }, format: :turbo_stream)
 
-      stream = Nokogiri::HTML5.fragment(response.body).at_css("turbo-stream[target='badges_ledger_item_#{ledger_item.id}']")
+      stream = Nokogiri::HTML5.fragment(response.body).at_css("turbo-stream[targets='.badges_ledger_item_#{ledger_item.id}']")
       expect(stream["action"]).to eq("replace")
       expect(stream.inner_html).to include('aria-label="1 comment"')
     end

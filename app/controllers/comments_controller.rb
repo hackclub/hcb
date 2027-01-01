@@ -25,7 +25,14 @@ class CommentsController < ApplicationController
       flash[:error] = @comment.errors.full_messages.to_sentence
       redirect_back_or_to url_from(params[:comment][:return_to]) || @commentable
     else
-      render :new, status: :unprocessable_content
+      respond_to do |format|
+        # Rendering the new page here would replace the page the comment was
+        # written on, so only fill in the form's errors.
+        format.turbo_stream do
+          render turbo_stream: turbo_stream.update(helpers.dom_id(@form_commentable, :comment_errors), helpers.form_errors(@comment, "comment")), status: :unprocessable_content
+        end
+        format.html { render :new, status: :unprocessable_content }
+      end
     end
   end
 
@@ -48,7 +55,7 @@ class CommentsController < ApplicationController
     authorize! @comment, to: :set_admin_only? if @comment.admin_only_changed?
 
     if @comment.save
-      flash[:success] = "Comment successfully updated"
+      flash[:success] = "Comment updated"
       # @commentable is not guaranteed to have a #show,
       # but all commentables effectively have a #show
       # because that's the only place comments show up as a list.
@@ -86,7 +93,7 @@ class CommentsController < ApplicationController
                       when HcbCode then commentable.ledger_item
                       end
         if ledger_item.present?
-          streams << turbo_stream.replace([ledger_item, :badges], partial: "ledger/items/badges", locals: { item: ledger_item })
+          streams << turbo_stream.replace_all(".#{helpers.dom_id(ledger_item, :badges)}", partial: "ledger/items/badges", locals: { item: ledger_item })
         end
 
         render turbo_stream: streams
@@ -123,6 +130,9 @@ class CommentsController < ApplicationController
 
     # A transaction's comments live on its ledger item (#14105)
     @commentable = @commentable.ledger_item || @commentable if @commentable.is_a?(HcbCode)
+
+    # The record the form was shown for, which its errors' id is based on
+    @form_commentable = @commentable
 
     # On a transfer between two organizations, the form can share the comment
     # with the other side, which puts it on the transfer itself.

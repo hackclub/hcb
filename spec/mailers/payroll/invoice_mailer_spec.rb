@@ -4,10 +4,10 @@ require "rails_helper"
 
 RSpec.describe Payroll::InvoiceMailer, type: :mailer do
   describe "#submitted" do
-    let(:manager) { create(:user) }
-    let(:event) { create(:event, organizers: [manager]) }
-    let(:payee) { create(:payee, event:) }
-    let(:position) { create(:payroll_position, payee:, aasm_state: :onboarded) }
+    let_it_be(:manager) { create(:user) }
+    let_it_be(:event) { create(:event, organizers: [manager]) }
+    let_it_be(:payee) { create(:payee, event:) }
+    let_it_be(:position) { create(:payroll_position, payee:, aasm_state: :onboarded) }
     let(:invoice) { position.invoices.create!(name: "Engineering hours", amount_cents: 50_00, start_date: position.start_date, end_date: position.start_date) }
 
     before do
