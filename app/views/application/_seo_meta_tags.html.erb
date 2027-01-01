@@ -1,8 +1,11 @@
 <%# locals: () %>
 
 <% img = "https://hcb.hackclub.com/brand/hcb-icon-icon-original.png" %>
-<% description = "HCB is fiscal sponsorship by Hack Club for adult-led, student, and AI safety projects. Accept grants and donations through our 501(c)(3) for a flat 7% fee." %>
+<% description = content_for(:meta_description).presence || "HCB is fiscal sponsorship by Hack Club for adult-led, student, and AI safety projects. Accept grants and donations through our 501(c)(3) for a flat 7% fee." %>
 <meta name="description" content="<%= description %>">
+<% if content_for?(:canonical_url) %>
+  <link rel="canonical" href="<%= content_for(:canonical_url) %>">
+<% end %>
 <meta property="og:site_name" content="HCB">
 <meta property="og:url" content="https://hcb.hackclub.com">
 <meta property="og:title" content="HCB by Hack Club">
