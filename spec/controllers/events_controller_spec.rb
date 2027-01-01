@@ -370,7 +370,7 @@ RSpec.describe EventsController do
           get(:ledger, params: { event_id: event.slug, query: })
 
           expect(response).to redirect_to(event_ledger_path(event))
-          expect(flash[:error]).to eq("That filter link didn’t work, so we’re showing all transactions.")
+          expect(flash[:error]).to eq("That filter is invalid, so we're showing all transactions")
         end
       end
 

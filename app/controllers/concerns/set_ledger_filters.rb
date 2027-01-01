@@ -40,7 +40,7 @@ module SetLedgerFilters
     end
 
     def redirect_to_unfiltered
-      redirect_to request.path, flash: { error: "That filter link didn’t work, so we’re showing all transactions." }
+      redirect_to request.path, flash: { error: "That filter is invalid, so we're showing all transactions" }
     end
 
     # Accepts what the filter menu's date range picker does (see `#parseDate` in
