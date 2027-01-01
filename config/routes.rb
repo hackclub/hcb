@@ -902,6 +902,8 @@ Rails.application.routes.draw do
     end
   end
 
+  draw(:api_v5)
+
   get "api/current_user", to: "api#the_current_user"
   get "api/flags", to: "api#flags"
 
