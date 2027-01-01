@@ -309,13 +309,14 @@ RSpec.describe OrganizerPositionInvite::RequestPolicy, type: :policy do
                           record: ->(event, user) { OrganizerPositionInvite::Request.build(link: on_link.call(event, create(:user)), requester: user) }
   end
 
+  # Whether the link still works is up to the controller, not the policy.
   describe "create? for the viewer on a deactivated link" do
-    rule_matrix :create?, personas: everyone, web: [], v4: [],
+    rule_matrix :create?, personas: everyone, web: everyone, v4: everyone,
                           record: ->(event, user) { OrganizerPositionInvite::Request.build(link: on_link.call(event, create(:user), deactivated_at: Time.current), requester: user) }
   end
 
   describe "create? for the viewer on an expired link" do
-    rule_matrix :create?, personas: everyone, web: [], v4: [],
+    rule_matrix :create?, personas: everyone, web: everyone, v4: everyone,
                           record: lambda { |event, user|
                             expired = on_link.call(event, create(:user), expires_in: 60).tap { it.update_columns(created_at: 1.day.ago) }
                             OrganizerPositionInvite::Request.build(link: expired, requester: user)

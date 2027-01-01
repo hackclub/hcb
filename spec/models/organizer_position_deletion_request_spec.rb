@@ -28,4 +28,39 @@ RSpec.describe OrganizerPositionDeletionRequest do
       expect(described_class.new(closed_at: Time.current)).not_to be_pending
     end
   end
+
+  describe "one open request per position" do
+    let(:organizer_position) { create(:organizer_position) }
+
+    def file_request(position = organizer_position, **) = described_class.create(organizer_position: position, submitted_by: position.user, reason: "Leaving", **)
+
+    it "refuses a second request while one is open, assigned or not" do
+      first = file_request
+
+      [nil, create(:user, :make_admin)].each do |assignee|
+        first.update!(assignee:)
+
+        second = file_request
+        expect(second).not_to be_persisted
+        expect(second.errors.full_messages).to eq(["Organizer position already has an open removal request"])
+      end
+    end
+
+    it "allows another once the first is closed, and one for someone else" do
+      first = file_request
+      expect(file_request(create(:organizer_position, event: organizer_position.event))).to be_persisted
+
+      first.close(create(:user, :make_admin))
+      expect(file_request).to be_persisted
+    end
+
+    it "doesn't block closing or reopening when two are already open" do
+      first = file_request(closed_at: Time.current)
+      second = file_request
+      first.open
+
+      expect(first.reload.closed_at).to be_nil
+      expect(second.update(assignee: create(:user, :make_admin))).to be(true)
+    end
+  end
 end

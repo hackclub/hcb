@@ -85,4 +85,35 @@ RSpec.describe Reimbursement::Expense do
       expect(expense).to be_pending
     end
   end
+
+  describe "mileage on a report that isn't paid in USD" do
+    let(:report) { create(:reimbursement_report, currency: "EUR") }
+    let(:mileage) { "Reimbursement::Expense::Mileage" }
+
+    it "is refused when the expense is created" do
+      expense = report.expenses.build(type: mileage, value: 10)
+
+      expect(expense).not_to be_valid
+      expect(expense.errors[:type]).to eq(["can't be mileage because this report is paid in EUR, not USD"])
+    end
+
+    it "is refused when a standard expense is switched to mileage" do
+      expense = described_class.find(create(:reimbursement_expense, report:).id)
+
+      expect(expense.update(type: mileage)).to be(false)
+      expect(expense.errors[:type]).to be_present
+    end
+
+    it "doesn't block other changes to an existing mileage expense" do
+      expense = create(:reimbursement_expense, type: mileage)
+      expense.report.update!(currency: "EUR")
+
+      expect(described_class.find(expense.id).update(memo: "Drive to the venue")).to be(true)
+    end
+
+    it "allows standard expenses, and mileage in USD" do
+      expect(report.expenses.build(value: 10)).to be_valid
+      expect(create(:reimbursement_report).expenses.build(type: mileage, value: 10)).to be_valid
+    end
+  end
 end

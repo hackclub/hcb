@@ -35,7 +35,9 @@ class CardGrantPolicy < ApplicationPolicy
   def contact_support? = cardholder? || staff?(:write) || member?
 
   def activate? = (staff?(:write) || (cardholder? && authorized_to_activate?)) && record.active?
-  def cancel? = (admin_or_manager? || cardholder?) && record.active?
+  # Still allowed once the grant is canceled, so that repeating the request
+  # succeeds. Check `record.active?` too before offering a cancel button.
+  def cancel? = (admin_or_manager? || cardholder?) && (record.active? || record.canceled?)
 
   def convert_to_reimbursement_report?
     (admin_or_manager? || cardholder?) && record.active? && record.card_grant_setting.reimbursement_conversions_enabled?

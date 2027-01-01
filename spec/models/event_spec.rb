@@ -611,6 +611,31 @@ RSpec.describe Event, type: :model do
     end
   end
 
+  describe "length limits" do
+    limits = { name: 255, description: 5_000, public_message: 5_000, address: 1_000, website: 2_000 }
+
+    limits.each do |attribute, maximum|
+      it "allows up to #{maximum} characters in #{attribute}" do
+        event = create(:event)
+        start = attribute == :website ? "https://example.com/" : "a"
+
+        event.public_send(:"#{attribute}=", start.ljust(maximum, "a"))
+        expect(event).to be_valid
+
+        event.public_send(:"#{attribute}=", start.ljust(maximum + 1, "a"))
+        expect(event).not_to be_valid
+        expect(event.errors[attribute]).to eq(["is too long (maximum is #{maximum} characters)"])
+      end
+    end
+
+    it "lets an organization with longer values change other settings" do
+      event = create(:event)
+      event.update_columns(limits.to_h { |attribute, maximum| [attribute, (attribute == :website ? "https://example.com/" : "a").ljust(maximum + 1, "a")] })
+
+      expect(event.reload.update(donation_page_message: "Thanks for supporting us!")).to be(true)
+    end
+  end
+
   describe "description validation" do
     it "requires a description when an app-backed event is created" do
       event = build(:event, description: nil)

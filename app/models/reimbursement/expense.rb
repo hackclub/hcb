@@ -69,6 +69,7 @@ module Reimbursement
 
     validates :expense_number, uniqueness: { scope: :reimbursement_report_id }
     validate :valid_expense_type
+    validate :mileage_is_paid_in_usd, if: -> { is_mileage? && (new_record? || type_changed?) }
 
     # The labels of the accounting codes the dropped `category` column held
     # before transaction_category_slug replaced it (#15936), so the report
@@ -240,6 +241,10 @@ module Reimbursement
       type.nil? || type == "Reimbursement::Expense"
     end
 
+    def is_mileage?
+      type == "Reimbursement::Expense::Mileage"
+    end
+
     def is_fee?
       type == "Reimbursement::Expense::Fee"
     end
@@ -270,6 +275,15 @@ module Reimbursement
       unless type.nil? || [Reimbursement::Expense.name, Reimbursement::Expense::Mileage.name, Reimbursement::Expense::Fee.name].include?(type)
         errors.add(:type, "must be a valid expense type.")
       end
+    end
+
+    # The mileage rate is in US cents, so it can't be paid in another currency.
+    # This isn't on Expense::Mileage because switching an expense's type
+    # validates it as the class it was loaded as.
+    def mileage_is_paid_in_usd
+      return if report.nil? || currency == "USD"
+
+      errors.add(:type, "can't be mileage because this report is paid in #{currency}, not USD")
     end
 
     before_validation do
