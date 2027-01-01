@@ -581,6 +581,20 @@ RSpec.describe Ledger::Item, type: :model do
       expect(ledger_item).to be_category_automatic
     end
 
+    it "ignores a category that is no longer defined, and still refreshes" do
+      cpt = create(:canonical_pending_transaction, category_slug: "food-fun")
+      ledger_item = ledger_item_of(cpt)
+      removed_category = TransactionCategory.new(slug: "removed-category").tap { |category| category.save!(validate: false) }
+      ct = create(:canonical_transaction, ledger_item_id: ledger_item.id)
+      TransactionCategoryMapping.create!(categorizable: ct, category: removed_category, assignment_strategy: "manual")
+      ledger_item.update_columns(amount_cents: 0)
+      ledger_item.refresh!
+
+      expect(ledger_item.amount_cents).not_to eq(0)
+      expect(ledger_item.category).to eq("food-fun")
+      expect(ledger_item).to be_category_automatic
+    end
+
     it "only accepts defined category slugs and assignment strategies" do
       item = Ledger::Item.new(amount_cents: 1000, memo: "Test", datetime: Time.current)
 

@@ -40,14 +40,17 @@ class TransactionCategoryMapping < ApplicationRecord
     validate: true
   )
 
-  # The transaction's ledger item caches this category (Ledger::Item#category,
-  # see Ledger::Item#refresh!), and nothing else saves the item
-  # when only a mapping changes: a category set after the transaction's own
-  # commit would otherwise never reach it. The import services categorize a
-  # transaction before it has a ledger item; the item's first refresh! reads
-  # the mapping then.
+  # The transaction's ledger item caches this category (Ledger::Item#category),
+  # and nothing else saves the item when only a mapping changes: a category set
+  # after the transaction's own commit would otherwise never reach it. The
+  # import services categorize a transaction before it has a ledger item; the
+  # item's first refresh! reads the mapping then.
+  #
+  # Destroying a transaction leaves its mapping behind (see
+  # RawPlaidTransactionService::Delete), so one destroyed later has no
+  # transaction either.
   after_commit do
-    categorizable.ledger_item&.refresh!
+    categorizable&.ledger_item&.refresh_category!
   end
 
 end
