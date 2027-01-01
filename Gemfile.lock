@@ -534,6 +534,8 @@ GEM
     listen (3.9.0)
       rb-fsevent (~> 0.10, >= 0.10.3)
       rb-inotify (~> 0.9, >= 0.9.10)
+    literal (1.9.0)
+      zeitwerk
     local_time (3.0.3)
     lockbox (2.3.0)
     logger (1.7.0)
@@ -641,6 +643,11 @@ GEM
       activesupport (>= 6.1)
     pghero (3.7.0)
       activerecord (>= 7.1)
+    phlex (3.1.0)
+      erb (>= 5.0.2)
+      rake (>= 13.0)
+      refract (~> 2.0.0)
+      zeitwerk (~> 2.7)
     phonelib (0.10.11)
     pkg-config (1.6.5)
     plaid (44.0.0)
@@ -662,8 +669,10 @@ GEM
       premailer (~> 1.7, >= 1.7.9)
     prettyprint (0.2.0)
     prism (2.1.0)
-    prosemirror_to_html (0.2.1)
-      nokogiri
+    prosemirror (1.2.0)
+      literal (~> 1.9)
+      phlex (>= 2.4.2, < 4)
+      zeitwerk (~> 2.6)
     pry (0.16.1)
       coderay (~> 1.1)
       method_source (~> 1.0)
@@ -762,6 +771,9 @@ GEM
       redis-client (>= 0.22.0)
     redis-client (0.29.0)
       connection_pool
+    refract (2.0.0)
+      prism (>= 1.0)
+      zeitwerk
     regexp_parser (2.12.0)
     relaxed-rubocop (2.5)
     reline (0.6.3)
@@ -1077,7 +1089,7 @@ DEPENDENCIES
   poppler
   premailer-rails
   prism (~> 2.1)
-  prosemirror_to_html
+  prosemirror
   pry-byebug
   pry-rails
   pstore

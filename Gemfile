@@ -242,7 +242,7 @@ gem "ostruct"
 
 gem "bcrypt", "~> 3.1.22"
 
-gem "prosemirror_to_html"
+gem "prosemirror"
 
 gem "ed25519"
 gem "discordrb"

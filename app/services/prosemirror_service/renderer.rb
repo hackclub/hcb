@@ -2,29 +2,11 @@
 
 module ProsemirrorService
   class Renderer
-    CONTEXT_KEY = :prosemirror_service_render_context
+    SCHEMA = Prosemirror::Schema.tiptap.with(BlockNode)
 
     class << self
-      def with_context(new_context, &)
-        old_context = context
-        Fiber[CONTEXT_KEY] = new_context
-
-        yield
-      ensure
-        Fiber[CONTEXT_KEY] = old_context
-      end
-
-      def context
-        Fiber[CONTEXT_KEY]
-      end
-
       def render_html(json, event, is_email: false)
-        @renderer ||= create_renderer
-
-        content = ""
-        with_context({ event:, is_email: }) do
-          content = @renderer.render json
-        end
+        content = SCHEMA.parse(json).to_phlex.call(context: { event:, is_email: })
 
         unsanitized_html = <<-HTML.chomp
           <div class="pm-content">
@@ -33,30 +15,6 @@ module ProsemirrorService
         HTML
 
         ActionController::Base.helpers.sanitize(unsanitized_html)
-      end
-
-      def create_renderer
-        renderer = ProsemirrorToHtml::Renderer.new
-        renderer.add_node ProsemirrorService::DonationGoalNode
-        renderer.add_node ProsemirrorService::HcbCodeNode
-        renderer.add_node ProsemirrorService::DonationSummaryNode
-        renderer.add_node ProsemirrorService::TopMerchantsNode
-        renderer.add_node ProsemirrorService::TopCategoriesNode
-        renderer.add_node ProsemirrorService::TopTagsNode
-        renderer.add_node ProsemirrorService::TopUsersNode
-
-        renderer
-      end
-
-      def render_node(node)
-        event = context.fetch(:event)
-        is_email = context.fetch(:is_email)
-
-        begin
-          Announcement::Block.find(node.attrs.id).render(event:, is_email:)
-        rescue ActiveRecord::RecordNotFound
-          Announcements::BlocksController.renderer.render(partial: "announcements/blocks/unknown_block")
-        end
       end
 
       def set_html(document, source_event: nil)
