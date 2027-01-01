@@ -1340,3 +1340,433 @@ $mk-bg: $snow; // #f9fafc
     }
   }
 }
+
+// ---------------------------------------------------------------- HCB landing page (marketing#home)
+// The hero, stats, steps, dark band, badges and CTA below came from the original funders page. The
+// funder and AI safety guides have their own styles now, so only this page uses them.
+.mk-narrow {
+  max-width: 760px;
+}
+
+// One-time, CSS-only entrance for the hero copy. Everything below the fold renders
+// immediately (no scroll-reveal) so content is never hidden.
+@keyframes mk-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mk-hero__copy > * {
+    animation: mk-fade-up 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+
+    @for $i from 1 through 5 {
+      &:nth-child(#{$i}) {
+        animation-delay: #{0.06s * $i};
+      }
+    }
+  }
+}
+
+.mk-hero {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(56px, 9vw, 120px) 0 clamp(40px, 6vw, 72px);
+
+  &__bg {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  // A single, quiet warm light anchored behind the headline.
+  &__glow {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+      52% 60% at 8% -8%,
+      rgba($red, 0.07),
+      transparent 68%
+    );
+  }
+
+  // Faint vertical rules echoing HCB's columns mark (pillars / a bar chart),
+  // confined to the right and softly masked at the edges.
+  &__ledger {
+    position: absolute;
+    inset: 0 0 0 48%;
+    background-image: repeating-linear-gradient(
+      to right,
+      rgba($black, 0.04) 0 1px,
+      transparent 1px 92px
+    );
+    -webkit-mask-image: radial-gradient(
+      120% 90% at 78% 30%,
+      #000,
+      transparent 72%
+    );
+    mask-image: radial-gradient(120% 90% at 78% 30%, #000, transparent 72%);
+  }
+
+  &__inner {
+    position: relative;
+    display: grid;
+    gap: clamp(32px, 5vw, 56px);
+    align-items: center;
+
+    @media (min-width: 920px) {
+      grid-template-columns: 1.05fr 0.95fr;
+    }
+  }
+
+  &__copy {
+    min-width: 0;
+  }
+
+  &__media {
+    position: relative;
+    min-width: 0;
+    margin-top: 8px;
+  }
+
+  &__title {
+    font-size: clamp(2.3rem, 5.4vw, 3.9rem);
+    line-height: 1.08;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+
+  &__subtitle {
+    margin-top: 22px;
+    max-width: 54ch;
+    font-size: clamp(1.05rem, 1.4vw, 1.2rem);
+    line-height: 1.65;
+    color: $slate;
+  }
+
+  &__cta {
+    margin-top: 30px;
+    max-width: 520px;
+  }
+}
+
+// Frameless: the product screenshot already carries the full HCB app chrome, so
+// we just round + lift it.
+.mk-window {
+  margin: 0;
+  border-radius: var(--radius-xl);
+  background: $white;
+  overflow: hidden;
+  box-shadow:
+    var(--shadow-border-lg),
+    0 40px 80px -28px rgba($black, 0.25);
+
+  &__shot {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+}
+
+.mk-stats {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 28px 40px;
+  margin: clamp(36px, 5vw, 60px) 0 0;
+  padding-top: 32px;
+  border-top: 1px solid rgba($black, 0.08);
+
+  @media (min-width: 720px) {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  &__item {
+    dt {
+      font-size: clamp(1.7rem, 3vw, 2.3rem);
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      color: $mk-ink;
+    }
+
+    dd {
+      margin: 4px 0 0;
+      font-size: 0.95rem;
+      color: $muted;
+    }
+  }
+}
+
+.mk-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 28px 24px;
+  grid-template-columns: 1fr;
+
+  @media (min-width: 620px) {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  @media (min-width: 1000px) {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.mk-step {
+  &__num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 999px;
+    background: $red;
+    color: #fff;
+    font-weight: 600;
+    margin-bottom: 16px;
+  }
+
+  h3 {
+    font-size: 1.2rem;
+    margin-bottom: 8px;
+  }
+
+  p {
+    color: $slate;
+    line-height: 1.55;
+    font-size: 0.975rem;
+  }
+}
+
+.mk-dark {
+  background: $dark;
+  color: $snow;
+
+  .mk-section__title {
+    color: $snow;
+  }
+
+  // Intro lead on the dark band: light, slightly muted body + spacing from the heading.
+  .mk-lead {
+    margin-top: 16px;
+    color: rgba($snow, 0.8);
+  }
+}
+
+.mk-uses {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: 1fr;
+
+  @media (min-width: 720px) {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  @media (min-width: 1000px) {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.mk-use {
+  padding: 26px 24px;
+  border-radius: var(--radius-xl);
+  background: rgba($white, 0.04);
+  box-shadow: inset 0 0 0 1px rgba($white, 0.08);
+  transition:
+    background-color 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.15s ease;
+
+  &--wide {
+    box-shadow: inset 0 0 0 1px rgba($red, 0.35); // keep the emphasis ring at all widths
+
+    @media (min-width: 1000px) {
+      grid-column: span 2;
+      background: linear-gradient(120deg, rgba($red, 0.18), rgba($white, 0.04));
+    }
+  }
+
+  &:hover {
+    transform: translateY(-2px);
+    background: rgba($white, 0.07);
+    box-shadow: inset 0 0 0 1px rgba($white, 0.16);
+  }
+
+  h3 {
+    font-size: 1.2rem;
+    color: $snow;
+    margin-bottom: 8px;
+  }
+
+  p {
+    color: rgba($snow, 0.7);
+    line-height: 1.55;
+    font-size: 0.975rem;
+  }
+}
+
+.mk-trust {
+  text-align: center;
+
+  // Centered body text reads as jagged when line lengths are uneven; balance evens them.
+  .mk-lead {
+    text-wrap: balance;
+  }
+}
+
+.mk-badges {
+  list-style: none;
+  margin: 28px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+
+  li {
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: $slate;
+    padding: 8px 16px;
+    border-radius: 999px;
+    background: $white;
+    box-shadow: var(--shadow-border-sm);
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+
+    &:hover {
+      color: $red;
+    }
+  }
+}
+
+.mk-faq__more {
+  margin: 36px 0 0;
+}
+
+.mk-cta {
+  &__inner {
+    text-align: center;
+  }
+
+  &__title {
+    font-size: clamp(1.8rem, 4vw, 2.8rem);
+    margin-bottom: 16px;
+    text-wrap: balance;
+  }
+
+  // Centered lead: cap the width and balance the lines so it forms a tidy block
+  // instead of two long lines over one short one.
+  .mk-lead {
+    max-width: 48ch;
+    margin-inline: auto;
+    text-wrap: balance;
+  }
+
+  &__brandline {
+    margin-top: clamp(48px, 7vw, 72px);
+    font-family: $mono;
+    font-size: 0.8rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: $muted;
+  }
+}
+
+.mk-home__cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+
+  &--center {
+    justify-content: center;
+    margin-top: 28px;
+  }
+}
+
+.mk-home__fineprint {
+  margin-top: 16px;
+  font-size: 0.9rem;
+  color: $muted;
+}
+
+.mk-home__directory {
+  margin-top: 32px;
+  text-align: center;
+
+  a {
+    color: rgba($snow, 0.85);
+    font-weight: 600;
+    text-decoration: none;
+
+    &:hover {
+      color: $snow;
+    }
+  }
+}
+
+.mk-features {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: 1fr;
+
+  @media (min-width: 620px) {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  @media (min-width: 1000px) {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.mk-feature {
+  padding: 26px 24px;
+  border-radius: var(--radius-xl);
+  background: $white;
+  box-shadow: var(--shadow-border-sm);
+  transition:
+    box-shadow 0.15s ease,
+    transform 0.15s ease;
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-border-md);
+  }
+
+  &__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    margin-bottom: 14px;
+    border-radius: var(--radius-lg);
+    background: rgba($red, 0.1);
+    color: $red;
+
+    svg {
+      fill: currentColor;
+    }
+  }
+
+  h3 {
+    font-size: 1.15rem;
+    color: $mk-ink;
+    margin-bottom: 6px;
+  }
+
+  p {
+    margin: 0;
+    color: $slate;
+    line-height: 1.55;
+  }
+}

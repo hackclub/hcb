@@ -22,7 +22,11 @@
         </a>
       <% else %>
         <a href="<%= auth_users_path %>" class="marketing-nav__login">Log in</a>
-        <a href="<%= content_for(:contact_path) || "#talk-to-us" %>" class="marketing-btn marketing-btn--sm marketing-btn--primary">Talk to our team</a>
+        <% if content_for?(:nav_action) %>
+          <%= yield :nav_action %>
+        <% else %>
+          <a href="<%= content_for(:contact_path) || "#talk-to-us" %>" class="marketing-btn marketing-btn--sm marketing-btn--primary">Talk to our team</a>
+        <% end %>
       <% end %>
     </div>
   </nav>
