@@ -22,9 +22,10 @@ RSpec.describe LegalEntity::PayoutMethod::WiseTransfer, type: :model do
       expect(details.errors[:recipient_birthday].join).to include("MM/DD/YYYY")
     end
 
-    it "accepts the ISO dates older KRW and ZAR records were saved with" do
+    it "rejects an ISO date" do
       details = build(:wise_transfer_payout_method_details, recipient_birthday: "1990-01-15")
-      expect(details).to be_valid
+      expect(details).not_to be_valid
+      expect(details.errors[:recipient_birthday].join).to include("MM/DD/YYYY")
     end
 
     it "rejects a date of birth in the future" do

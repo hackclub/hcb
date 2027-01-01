@@ -3,9 +3,9 @@
 <% show_yield = ledger_item.custom_memo.nil? && !render_memo %>
 <% can_rename = allowed_to?(:rename?, ledger_item) %>
 
-<h2 class="h2 mt0 border-none flex items-center justify-between hcb-code--heading mb-0 py-3" style="gap: 1ch" data-controller="<%= "memo" if can_rename %>">
+<h2 class="h2 mt0 border-none flex flex-wrap sm:flex-nowrap items-center justify-end sm:justify-between hcb-code--heading mb-0 py-3" style="gap: 1ch" data-controller="<%= "memo" if can_rename %>">
   <% if can_rename %>
-    <div style="min-width: 0; flex-grow: 1;" data-memo-target="display">
+    <div class="basis-full sm:basis-auto sm:flex-1 min-w-0" data-memo-target="display">
       <% if show_yield %>
         <span data-memo-target="yield" style="display: contents;">
           <%= yield %>
@@ -34,7 +34,7 @@
       </button>
     <% end %>
   <% else %>
-    <div style="flex-grow: 1;">
+    <div class="basis-full sm:basis-auto sm:flex-1 min-w-0">
       <% if show_yield %>
         <%= yield %>
       <% else %>

@@ -16,8 +16,8 @@
       <div class="details m0">
         <% organization = safe_join([link_to(transfer.event.name, transfer.event, target: "_top"), tag.span("balance #{render_money transfer.event.balance_available_v2_cents}", class: "muted")], " · ") %>
         <%= render "admin/review_fact", label: "Organization", value: organization %>
-        <%= render "admin/review_fact", label: "Payee", value: transfer.recipient_name, copy: transfer.recipient_name, fs_exclude: true %>
-        <%= render "admin/review_fact", label: "PayPal email", value: transfer.recipient_email, copy: transfer.recipient_email, fs_exclude: true %>
+        <%= render "admin/review_fact", label: "Payee", value: transfer.recipient_name, copy: transfer.recipient_name, ph_no_capture: true %>
+        <%= render "admin/review_fact", label: "PayPal email", value: transfer.recipient_email, copy: transfer.recipient_email, ph_no_capture: true %>
         <%= render "admin/review_fact", label: "Payment for", value: transfer.payment_for %>
         <%= render "admin/review_fact", label: "Memo", value: transfer.memo %>
         <%= render "admin/review_fact", label: "Requested", value: format_datetime(transfer.created_at) %>
@@ -28,7 +28,7 @@
         <% end %>
 
         <% if transfer.employee_payment.present? %>
-          <%= render "admin/review_fact", label: "Employee", value: transfer.employee_payment.employee.user.name, fs_exclude: true %>
+          <%= render "admin/review_fact", label: "Employee", value: transfer.employee_payment.employee.user.name, ph_no_capture: true %>
           <%= render "admin/review_fact", label: "Employee org", value: transfer.employee_payment.employee.event.name %>
         <% end %>
       </div>

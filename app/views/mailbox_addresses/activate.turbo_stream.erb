@@ -4,4 +4,4 @@
   <% end %>
 <% end %>
 
-<%= turbo_stream.replace "flash-container", partial: "application/flash" %>
+<%= safe_join(flash_turbo_streams) %>

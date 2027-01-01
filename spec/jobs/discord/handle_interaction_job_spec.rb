@@ -43,6 +43,108 @@ RSpec.describe Discord::HandleInteractionJob do
     response
   end
 
+  %w[link setup].each do |command|
+    describe "/#{command} in a server that isn't connected to an organization" do
+      let(:setup_url) { "/discord/setup?" }
+
+      def run_command(name, permissions:)
+        perform_command(
+          type: Discordrb::Interaction::TYPES[:command],
+          data: { name: },
+          guild: { id: "666666666666666666" },
+          member: { permissions: Discordrb::Permissions.bits(permissions).to_s }
+        )
+      end
+
+      [:manage_server, :administrator].each do |permission|
+        it "offers the server setup link to someone with the #{permission} permission" do
+          response = run_command(command, permissions: [permission])
+
+          expect(response[:components].to_json).to include("Link Discord account", "Set up HCB on this server", setup_url)
+          expect(response[:embeds].to_json).to include(setup_url)
+        end
+      end
+
+      it "offers it to a linked user who can manage the server" do
+        create(:user, discord_id: discord_user_id)
+
+        response = run_command(command, permissions: [:manage_server])
+
+        expect(response[:content]).to include("isn't connected to an HCB organization yet")
+        expect(response[:components].to_json).to include("Set up HCB on this server", setup_url)
+      end
+
+      it "only offers account linking to other members" do
+        response = run_command(command, permissions: [:send_messages])
+
+        expect(response.to_json).not_to include(setup_url)
+        expect(response[:components].to_json).to include("Link Discord account")
+        expect(response[:embeds].to_json).to include("Ask someone with **Manage server** permissions")
+      end
+
+      it "offers no buttons to other members who are already linked" do
+        create(:user, discord_id: discord_user_id)
+
+        response = run_command(command, permissions: [:send_messages])
+
+        expect(response.to_json).not_to include(setup_url)
+        expect(response[:content]).to eq("You've linked your Discord and HCB accounts!")
+        expect(response[:components]).to be_blank
+        expect(response[:embeds].to_json).to include("Ask someone with **Manage server** permissions")
+      end
+    end
+  end
+
+  describe "/link in a server that's connected to an organization" do
+    let(:unlink_server_url) { "/discord/unlink_server?" }
+    let(:connected_text) { "Connected to [#{event.name}]" }
+
+    def run_link(permissions: [])
+      perform_command(
+        type: Discordrb::Interaction::TYPES[:command],
+        data: { name: "link" },
+        member: { permissions: Discordrb::Permissions.bits(permissions).to_s }
+      )
+    end
+
+    it "offers the server disconnect link to the organization's managers" do
+      user = create(:user, discord_id: discord_user_id)
+      create(:organizer_position, user:, event:, role: :manager)
+
+      expect(run_link[:embeds].to_json).to include(connected_text, unlink_server_url)
+    end
+
+    it "doesn't offer it to the organization's other members" do
+      user = create(:user, discord_id: discord_user_id)
+      create(:organizer_position, user:, event:, role: :member)
+
+      response = run_link(permissions: [:manage_server])
+
+      expect(response[:embeds].to_json).to include(connected_text)
+      expect(response.to_json).not_to include(unlink_server_url)
+    end
+
+    it "doesn't offer it to someone who hasn't linked their account" do
+      response = run_link(permissions: [:manage_server])
+
+      expect(response[:embeds].to_json).to include(connected_text)
+      expect(response.to_json).not_to include(unlink_server_url)
+    end
+  end
+
+  it "offers only account linking in a DM, which has no server or member" do
+    response = perform_command(
+      type: Discordrb::Interaction::TYPES[:command],
+      data: { name: "link" },
+      guild: nil,
+      member: nil,
+      user: { id: discord_user_id }
+    )
+
+    expect(response[:components].to_json).to include("Link Discord account")
+    expect(response.to_json).not_to include("/discord/setup?")
+  end
+
   describe "/transactions" do
     let(:interaction) { { type: Discordrb::Interaction::TYPES[:command], data: { name: "transactions" } } }
 

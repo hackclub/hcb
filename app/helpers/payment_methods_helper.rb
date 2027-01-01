@@ -33,7 +33,7 @@ module PaymentMethodsHelper
         end
     end
 
-    description = content_tag :span, description_text, class: ["ml1", ("fs-mask" if !manually_marked_as_paid && record&.payment_method_card_brand)]
+    description = content_tag :span, description_text, class: ["ml1", ("ph-mask" if !manually_marked_as_paid && record&.payment_method_card_brand)]
     icon ||= inline_icon icon_name, width: size, height: size, class: "slate"
     content_tag(:span, class: "inline-flex items-center #{options[:class]}") { icon + description }
   end

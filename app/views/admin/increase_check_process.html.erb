@@ -25,17 +25,17 @@
           <td style="text-align: right;">Requested at:</td>
           <td><%= format_datetime @check.created_at %></td>
         </tr>
-        <tr class="fs-exclude">
+        <tr class="ph-no-capture">
           <td style="text-align: right;">Sent To:</td>
           <td><%= @check.recipient_name %></td>
         </tr>
         <% if @check.recipient_company.present? %>
-          <tr class="fs-exclude">
+          <tr class="ph-no-capture">
             <td style="text-align: right;">Company:</td>
             <td><%= @check.recipient_company %></td>
           </tr>
         <% end %>
-        <tr class="fs-exclude">
+        <tr class="ph-no-capture">
           <td style="text-align: right;">Addressed To:</td>
           <td><%= @check.address %></td>
         </tr>
@@ -54,6 +54,10 @@
               <%= render partial: "admin/payment_link", locals: { payout: @check } %>
             </td>
           </tr>
+          <tr>
+            <td class="text-right">Entity type:</td>
+            <td><%= @check.payment.legal_entity&.entity_type&.humanize || "Unknown" %></td>
+          </tr>
         <% end %>
         <tr>
           <td style="text-align: right;">Amount:</td>
@@ -69,7 +73,7 @@
           </td>
         </tr>
         <% if @check.employee_payment.present? %>
-          <tr class="fs-exclude">
+          <tr class="ph-no-capture">
             <td style="text-align: right;">Employee:</td>
             <td><%= @check.employee_payment.employee.user.name %></td>
           </tr>

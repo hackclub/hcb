@@ -346,7 +346,7 @@ RSpec.describe EventsController do
 
         get(:ledger, params: { event_id: event.slug })
 
-        badges = Nokogiri::HTML5(response.body).at_css("tr.transaction ##{ActionView::RecordIdentifier.dom_id(hcb_code.ledger_item, :badges)}")
+        badges = Nokogiri::HTML5(response.body).at_css("tr.transaction .#{ActionView::RecordIdentifier.dom_id(hcb_code.ledger_item, :badges)}")
         expect(badges).to be_present
         expect(badges.at_css(".list-badge[aria-label='1 comment']")).to be_present
       end
@@ -545,6 +545,17 @@ RSpec.describe EventsController do
       expect(response.body).to match(/was removed .* ago\s*by Departed Organizer/m)
     end
 
+    it "shows a removal request as pending, not a remove button, while it's assigned to an admin" do
+      position = create(:organizer_position, event:, role: :member)
+      OrganizerPositionDeletionRequest.create!(organizer_position: position, submitted_by: position.user, reason: "Leaving", assignee: admin)
+      create_session(position.user, verified: true)
+
+      get(:team, params: { event_id: event.slug })
+
+      expect(response.body).to include("Pending removal request")
+      expect(response.body).not_to include("Remove user from organization")
+    end
+
     it "prefers the deletion request's context when there is one" do
       removed = create(:user, full_name: "Requested Organizer")
       submitter = create(:user, full_name: "Requesting Manager")
@@ -612,6 +623,27 @@ RSpec.describe EventsController do
 
       input = page.at_css("input[name='amount_cents']")
       expect(page.at_css("label[for='#{input["id"]}']").text).to include("Goal amount")
+    end
+
+    it "gives the banner and logo pickers one id each and says which is which" do
+      event = create(:event)
+      sign_in_organizer_of(event)
+
+      get(:edit, params: { id: event.slug, tab: "details" })
+      page = Nokogiri::HTML5(response.body)
+
+      expect(page.css("[id='event_background_image']").size).to eq(1)
+      expect(page.css("[id='event_logo']").size).to eq(1)
+      # The pickers hand their file to these by id, and these are what the form sends
+      expect(page.at_css("#event_background_image")["name"]).to eq("event[background_image]")
+      expect(page.at_css("#event_logo")["name"]).to eq("event[logo]")
+      expect(page.css("input[data-mirror-files-to-value]").map { |input| input["data-mirror-files-to-value"] })
+        .to eq(%w[event_background_image event_logo])
+
+      expect(page.css(".event_settings__banner button.menu__toggle").map { |button| button["aria-label"] })
+        .to eq(["Change background image", "Change logo"])
+      expect(page.css(".event_settings__banner [data-controller='file-upload']").map { |picker| picker["data-file-upload-placeholder-value"] })
+        .to eq(["Attach background image", "Attach logo"])
     end
 
     it "shows the organization's API ID on the integrations tab" do
@@ -735,6 +767,50 @@ RSpec.describe EventsController do
       get(:edit, params: { id: event.slug, tab: "donations" })
 
       expect(response).to redirect_to(edit_event_path(event.slug, tab: "details"))
+    end
+
+    describe "heading ids" do
+      # Returns each repeated id and its count, so a failure names the id.
+      def repeated_heading_ids(event, tab)
+        get(:edit, params: { id: event.slug, tab: })
+        # A redirect to another tab would pass without checking this one.
+        expect(response).to have_http_status(:ok)
+        Nokogiri::HTML5(response.body).css("h3[id]").map { it["id"] }.tally.select { _2 > 1 }
+      end
+
+      it "doesn't repeat one on the organization tab" do
+        event = create(:event)
+        sign_in_organizer_of(event)
+
+        expect(repeated_heading_ids(event, "details")).to be_empty
+      end
+
+      it "doesn't repeat one on the tags tab" do
+        event = create(:event)
+        # The tag list's heading only renders once there's a tag.
+        event.tags.create!(label: "Snacks", color: "muted", emoji: "🍕")
+        sign_in_organizer_of(event)
+
+        expect(repeated_heading_ids(event, "tags")).to be_empty
+      end
+
+      it "doesn't repeat one on the card grants tab" do
+        # Standard plans don't get card grants.
+        event = create(:event, plan_type: Event::Plan::HackClubAffiliate)
+        # The grant settings form only renders once there's a setting.
+        create(:card_grant_setting, event:)
+        sign_in_organizer_of(event)
+
+        expect(repeated_heading_ids(event, "card_grants")).to be_empty
+      end
+
+      it "doesn't repeat one on the admin tab" do
+        event = create(:event)
+        allow_any_instance_of(Event).to receive(:airtable_record).and_return(nil)
+        create_session(create(:user, :make_admin), verified: true)
+
+        expect(repeated_heading_ids(event, "admin")).to be_empty
+      end
     end
   end
 
@@ -1043,6 +1119,21 @@ RSpec.describe EventsController do
       expect(select["data-invite-default"]).to eq(manager.public_id)
     end
 
+    it "counts every matching report in the heading, not just the current page" do
+      event = create(:event)
+      sign_in_organizer_of(event)
+      create_list(:reimbursement_report, 2, event:)
+      create(:reimbursement_report, event:).update_columns(aasm_state: :rejected)
+
+      heading_count = -> { Nokogiri::HTML5(response.body).at_css("h1 .badge").text }
+
+      get(:reimbursements, params: { event_id: event.slug, per: 1 })
+      expect(heading_count.call).to eq("3")
+
+      get(:reimbursements, params: { event_id: event.slug, status: "rejected" })
+      expect(heading_count.call).to eq("1")
+    end
+
     it "shows each report's own amount on every page when reports share a created_at" do
       event = create(:event)
       sign_in_organizer_of(event)
@@ -1233,6 +1324,7 @@ RSpec.describe EventsController do
 
     before do
       Flipper.enable(:payments_contractors_refresh_2026_06_26, event)
+      Flipper.enable(:contractors_2026_12_29, event)
       create(:payroll_position, payee: create(:payee, event:, display_name: "Casey Contractor", email: "casey.contractor@example.com"))
     end
 
@@ -1594,6 +1686,19 @@ RSpec.describe EventsController do
         tags = main_list.css(".event_#{transparent_sub.id}_scoped_tags [data-scoped-tag]").map { |badge| badge.text.strip }
         expect(main_list.text).not_to include("Private Sub-organization")
         expect(tags).to match_array(%w[alpha beta])
+      end
+
+      # Tag names are only unique within a parent organization. The other
+      # organization's tag is created first, so an unscoped lookup would find it.
+      it "filters the grid by this organization's tag, not another organization's with the same name" do
+        Event::ScopedTag.create!(name: "alpha", parent_event: create(:event))
+        transparent_sub.scoped_tags << Event::ScopedTag.create!(name: "alpha", parent_event: parent)
+        sign_in_organizer_of(parent)
+
+        get(:sub_organizations, params: { event_id: parent.slug, view: "grid", tag: "alpha" })
+
+        titles = Nokogiri::HTML5(response.body).css("ul#sub_organizations [id$='-title']").map { |title| title.text.strip }
+        expect(titles).to eq(["Transparent Sub-organization"])
       end
 
       it "deletes a tag from a card through the parent organization, which owns it" do
@@ -2222,6 +2327,41 @@ RSpec.describe EventsController do
         expect(insights.at_css("[data-menu-target='toggle']").text.strip).to eq("All time")
         expect(chart_sources).to all(satisfy { |src| !src.include?("timeframe") })
       end
+    end
+  end
+
+  describe "#categories_chart" do
+    render_views
+
+    def add_spending(event)
+      item = create(:ledger_item)
+      Ledger::Mapping.create!(ledger: event.ledger, ledger_item: item, on_primary_ledger: true)
+      create(:canonical_transaction, ledger_item: item, category_slug: "rent")
+      item.update_columns(amount_cents: -15_30, linked_object_type: "AchTransfer", datetime: Time.current, ct_count: 1)
+    end
+
+    def slices
+      chart = Nokogiri::HTML5.fragment(response.body).at_css("[data-react-class='home/Categories']")
+      JSON.parse(chart["data-react-props"])["data"].map { |slice| slice.values_at("name", "value") }
+    end
+
+    it "renders a public organization's spending by transaction category when signed out" do
+      event = create(:event, is_public: true)
+      add_spending(event)
+
+      get(:categories_chart, params: { event_id: event.slug })
+
+      expect(response).to have_http_status(:ok)
+      expect(slices).to eq([["Rent", 15.3]])
+    end
+
+    it "shows the chart for orgs on plans that hide the money flow chart" do
+      event = create(:event, is_public: true, plan_type: Event::Plan::HackClubAffiliate)
+      add_spending(event)
+
+      get(:categories_chart, params: { event_id: event.slug })
+
+      expect(slices).to eq([["Rent", 15.3]])
     end
   end
 

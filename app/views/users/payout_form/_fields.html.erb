@@ -55,7 +55,7 @@
 
     <div class="grid grid--split">
       <div class="field flex-auto">
-        <%= form.label :postal_code %>
+        <%= form.label :address_postal_code, "Postal code" %>
         <%= form.text_field :address_postal_code, placeholder: StripeCardholder::DEFAULT_BILLING_ADDRESS[:postal_code], required: %>
       </div>
 
@@ -153,7 +153,7 @@
       <%= form.label :routing_number, "Bank routing number" %>
       <%= form.text_field :routing_number,
                           placeholder: "123456789",
-                          class: "fs-mask",
+                          class: "ph-mask",
                           required:,
                           data: {
                             payout_ach_fields_target: "routingNumber",
@@ -167,7 +167,7 @@
       <%= form.label :account_number, "Bank account number" %>
       <%= form.text_field :account_number,
                           placeholder: "0913338883",
-                          class: "fs-mask",
+                          class: "ph-mask",
                           required:,
                           data: {
                             payout_ach_fields_target: "accountNumber",

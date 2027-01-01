@@ -32,7 +32,7 @@ RSpec.describe "Adding a receipt to a transaction opened over the Receipt Bin", 
     in_popover = evaluate_script(<<~JS)
       (() => {
         const dialog = document.querySelector('#shared_popover')
-        return dialog.contains(dialog.querySelector('#upload-receipt-button').control)
+        return dialog.contains(dialog.querySelector('.receipt-ticket__main').control)
       })()
     JS
     expect(in_popover).to be(true)

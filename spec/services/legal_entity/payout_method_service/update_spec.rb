@@ -313,6 +313,40 @@ RSpec.describe LegalEntity::PayoutMethodService::Update do
 
       expect(report.reload.legal_entity_payout_method).to eq(old_pm)
     end
+
+    it "reports a payment that can't be retried without aborting the save or the other retries" do
+      stuck, retried = Array.new(2) do
+        create(:payment, payee: create(:payee, legal_entity: user.personal_legal_entity)).tap do |payment|
+          create(:payment_attempt, :failed, payment:)
+          payment.update_columns(aasm_state: "sent")
+        end
+      end
+
+      allow_any_instance_of(Payment::Attempt).to receive(:legal_entity_payable)
+      # Raises after the attempt is inserted, so its row has to be rolled back.
+      allow_any_instance_of(Payment::Attempt).to receive(:create_transfer!) do |attempt|
+        raise ArgumentError, "can't be retried" if attempt.payment_id == stuck.id
+      end
+
+      # safely re-raises in test, so have it report like it does in production.
+      reported = []
+      allow(Safely).to receive(:raise_envs).and_return([])
+      allow(Safely).to receive(:report_exception) { |e, **| reported << e.message }
+
+      service = described_class.new(
+        legal_entity: user.personal_legal_entity,
+        details_type: "LegalEntity::PayoutMethod::AchTransfer",
+        details_attrs: valid_ach_attrs
+      )
+
+      # Like UsersController#update, which runs this inside its own transaction.
+      expect(ActiveRecord::Base.transaction { service.run }).to be(true)
+
+      expect(reported).to eq(["can't be retried"])
+      expect(user.reload.default_payout_method).to eq(service.payout_method)
+      expect(stuck.attempts.reload.map(&:aasm_state)).to eq(["failed"])
+      expect(retried.attempts.reload.map(&:aasm_state)).to eq(["pending", "failed"])
+    end
   end
 
   describe "editing with `replacing:`" do

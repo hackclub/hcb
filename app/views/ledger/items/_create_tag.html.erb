@@ -6,8 +6,8 @@
     <% end %>
   <% else %>
     <%= modal "Create tag", id: "create_tag", class: "max-w-md overflow-visible" do %>
-      <%= form_with url: event_tags_path(@event), id: "create_tag_form", data: { turbo: true } do |form| %>
-        <%= form.hidden_field :ledger_item_id, value: "", id: "create_tag_ledger_item_id" %>
+      <%= form_with url: event_tags_path(@event), id: "create_tag_form", namespace: "create_tag", data: { turbo: true } do |form| %>
+        <%= form.hidden_field :ledger_item_id, value: "" %>
         <div class="flex flex-col gap-3 mb-2">
           <div class="flex gap-3">
             <div data-controller="emoji-picker" class="relative" data-emoji-picker-target="container">
@@ -16,11 +16,11 @@
             </div>
             <%= form.text_field :label, autofocus: true, placeholder: "Tag name", style: "max-width: 100%", autocomplete: "off", data: { turbo: true }, required: true %>
           </div>
-          <div class="flex gap-3">
+          <div class="flex gap-3" role="radiogroup" aria-label="Color">
             <% Tag::COLORS.each do |color| %>
               <label class="tags__radio">
                 <%# Default color: Muted %>
-                <%= form.radio_button :color, color, checked: color == "muted" %>
+                <%= form.radio_button :color, color, checked: color == "muted", aria: { label: color.humanize } %>
                 <div class="radio__control tag-darker tag-<%= color %>"></div>
               </label>
             <% end %>

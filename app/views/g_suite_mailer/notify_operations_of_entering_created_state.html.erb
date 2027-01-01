@@ -8,6 +8,17 @@
   <%= link_to "View #{@g_suite.domain} on the dashboard.", google_workspace_process_admin_url(@g_suite), target: :_blank %>
 </p>
 
+<% if @previous_domain.present? %>
+  <p>
+    <strong>ACTION:</strong> This Google Workspace's domain was changed from <strong><%= @previous_domain %></strong> to <strong><%= @g_suite.domain %></strong>. HCB did not delete anything on <strong><%= @previous_domain %></strong>, so it needs to be removed by hand:
+  </p>
+  <ol>
+    <li>Check with the organization that they no longer need the accounts on <%= @previous_domain %>. Deleting them is permanent.</li>
+    <li>Delete those accounts on <%= link_to "the organization's Google Workspace page", event_g_suite_overview_url(event_id: @g_suite.event.slug), target: :_blank %>, which also deletes them from Google.</li>
+    <li>Remove <%= @previous_domain %> and anything left on it in Google Admin. Keep the organizational unit, as the new domain uses it too.</li>
+  </ol>
+<% end %>
+
 <p>
   Best,<br>
   <%= [

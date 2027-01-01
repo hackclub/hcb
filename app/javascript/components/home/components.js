@@ -12,7 +12,7 @@ export const renderLegend = ({ payload }) => {
             style={{
               color: entry.color,
               fontWeight: 400,
-              textWrap: 'none',
+              display: 'inline-block',
               marginRight: '16px',
             }}
           >

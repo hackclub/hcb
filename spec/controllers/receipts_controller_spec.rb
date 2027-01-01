@@ -99,7 +99,7 @@ RSpec.describe ReceiptsController do
              file: [fixture_file_upload("receipt.png", "image/png")]
            }, format: :turbo_stream)
 
-      stream = Nokogiri::HTML5.fragment(response.body).at_css("turbo-stream[target='badges_ledger_item_#{ledger_item.id}']")
+      stream = Nokogiri::HTML5.fragment(response.body).at_css("turbo-stream[targets='.badges_ledger_item_#{ledger_item.id}']")
       expect(stream["action"]).to eq("replace")
       expect(stream.inner_html).to include('aria-label="1 receipt"')
     end
@@ -227,12 +227,41 @@ RSpec.describe ReceiptsController do
       get :link_modal, params: { receiptable_type: "Ledger::Item", receiptable_id: ledger_item.id }
 
       expect(response).to be_successful
-      card = Nokogiri::HTML5.fragment(response.body).at_css("#modal_receipt_#{receipt.id} .receipt--selectable")
+      card = Nokogiri::HTML5.fragment(response.body).at_css("li[data-picker-receipt='#{receipt.id}'] .receipt--selectable")
       expect(card["data-receipt-filename"]).to eq("receipt.png")
       expect(card["data-receipt-select-target"]).to eq("receipt")
       expect(card.at_css(".receipt__name").text).to eq("receipt.png")
       # Picking a receipt is all the picker does: no links out, no delete
       expect(card.css("a, .receipt__actions")).to be_empty
+    end
+
+    # A page loads one picker per transaction, so its fields can't have ids
+    it "gives the search box and the form's fields no ids" do
+      user = create(:user, :make_admin)
+      create_session(user, verified: true)
+      ledger_item = create(:canonical_pending_transaction).local_hcb_code.ledger_item
+      ::ReceiptService::Create.new(uploader: user, attachments: [fixture_file_upload("receipt.png", "image/png")], upload_method: "receipt_center").run!
+
+      get :link_modal, params: { receiptable_type: "Ledger::Item", receiptable_id: ledger_item.id, popover: "HcbCode:1" }
+
+      form = Nokogiri::HTML5.fragment(response.body).at_css("form")
+      expect(form.css("input[type=text], input[type=hidden], select").pluck("id").compact).to be_empty
+      expect(form.at_css("input[data-receipt-select-target=search]")["aria-label"]).to eq("Search receipts")
+      expect(form.css("[name]").pluck("name")).to include("receipt_id", "receiptable_id", "receiptable_type", "show_link", "popover", "show_receipt_button", "show_author_img", "show_event_name")
+    end
+
+    # A page loads one picker per transaction, and the Receipt Bin lists the same receipts by `receipt_<id>`
+    it "marks each receipt's row without an id" do
+      user = create(:user, :make_admin)
+      create_session(user, verified: true)
+      ledger_item = create(:canonical_pending_transaction).local_hcb_code.ledger_item
+      (receipt, ) = ::ReceiptService::Create.new(uploader: user, attachments: [fixture_file_upload("receipt.png", "image/png")], upload_method: "receipt_center").run!
+
+      get :link_modal, params: { receiptable_type: "Ledger::Item", receiptable_id: ledger_item.id }
+
+      list = Nokogiri::HTML5.fragment(response.body).at_css(".receipt-picker-list")
+      expect(list.css("[id]").pluck("id").grep(/receipt_#{receipt.id}\z/)).to be_empty
+      expect(list.at_css("li[data-picker-receipt='#{receipt.id}'] .receipt--selectable")).to be_present
     end
   end
 
@@ -414,6 +443,28 @@ RSpec.describe ReceiptsController do
       expect(removes).to all(be < gallery)
     end
 
+    [nil, "HcbCode:1"].each do |popover|
+      it "#link takes the receipt out of every picker on the page#{" from a popover" if popover}" do
+        receipt = ::ReceiptService::Create.new(
+          receiptable: nil,
+          uploader: User.last,
+          attachments: [fixture_file_upload("receipt.png", "image/png")],
+          upload_method: :receipts_page
+        ).run!.first
+        request.headers["Referer"] = my_inbox_url
+
+        params = { receipt_id: receipt.id, receiptable_type: "Ledger::Item", receiptable_id: ledger_item.id, popover: }.compact
+        post(:link, params:, format: :turbo_stream)
+
+        streams = Nokogiri::HTML5.fragment(response.body).css("turbo-stream")
+        # `target` only reaches the first element with an id; `targets` reaches them all
+        expect(streams.select { |stream| stream["action"] == "remove" }.pluck("targets")).to include("[data-picker-receipt='#{receipt.id}']")
+        expect(streams.pluck("target")).not_to include("modal_receipt_#{receipt.id}")
+        # The Receipt Bin's card still goes by its id
+        expect(streams.select { |stream| stream["action"] == "remove" }.pluck("target")).to include("receipt_#{receipt.id}")
+      end
+    end
+
     it "#link from a transaction page keeps the picked card in its re-rendered list" do
       receipt = ::ReceiptService::Create.new(
         receiptable: nil,
@@ -540,7 +591,7 @@ RSpec.describe ReceiptsController do
     end
 
     def expect_only_flash_and_form
-      expect(streams.pluck("target")).to eq(["flash-container", "#{ledger_item.id}_receipt_upload_form"])
+      expect(streams.pluck("target")).to eq(["flash-container", "flash-container-mobile", "#{ledger_item.id}_receipt_upload_form"])
       expect(response.body).not_to include("existing-secret.png")
       expect(response.body).not_to include("Existing")
       expect(response.body).not_to include("/rails/active_storage/blobs")
@@ -611,7 +662,7 @@ RSpec.describe ReceiptsController do
 
       expect { upload(s: other.signed_id(purpose: :receipt_upload)) }.not_to change(Receipt, :count)
 
-      expect(streams.pluck("target")).to eq(["flash-container"])
+      expect(streams.pluck("target")).to eq(["flash-container", "flash-container-mobile"])
     end
 
     it "still updates the receipt list for a member of the organization" do

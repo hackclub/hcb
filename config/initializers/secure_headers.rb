@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # `script-src` carries neither `'unsafe-inline'` nor `'unsafe-eval'`:
-#   * The inline bootstrap scripts that remain (Plaid, FullStory, the
+#   * The inline bootstrap scripts that remain (Plaid, the
 #     console banner) are nonced, and no `on*=` attributes are left.
 #   * `'unsafe-eval'` was only there for Alpine.js, which our herb views replaced
 #     (see dev-docs/guides/herb_views.md).
@@ -28,6 +28,9 @@ s3_hosts = [
   ("https://#{s3_bucket}.s3.#{s3_region}.amazonaws.com" if s3_bucket && s3_region),
 ].compact
 
+# The Intercom hosts below are its published list, minus the ones for EU and
+# Australian workspaces:
+# https://www.intercom.com/help/en/articles/3894-using-intercom-with-content-security-policy
 csp = {
   preserve_schemes: true,
 
@@ -39,7 +42,7 @@ csp = {
   default_src: ["'self'"],
   base_uri: ["'self'"],
   object_src: ["'none'"],
-  form_action: ["'self'"],
+  form_action: ["'self'"] + %w[https://intercom.help https://api-iam.intercom.io https://*.messenger.intercom-chat.com],
   frame_ancestors: ["'self'"], # donation pages relax this per-action
 
   # `'wasm-unsafe-eval'` permits WebAssembly compilation and nothing else; it does
@@ -51,8 +54,8 @@ csp = {
     https://docuseal.com https://cdn.docuseal.com
     https://challenges.cloudflare.com
     https://plausible.io
-    https://edge.fullstory.com https://rs.fullstory.com
     https://www.youtube.com
+    https://widget.intercom.io https://js.intercomcdn.com https://app.intercom.io
     https://unpkg.com
     https://cdnjs.cloudflare.com
     https://cdn.jsdelivr.net
@@ -65,13 +68,13 @@ csp = {
     https://unpkg.com
   ] + asset_hosts,
 
-  font_src: ["'self'", "data:"] + %w[https://fonts.gstatic.com https://assets.hackclub.com https://docuseal.co https://unpkg.com] + asset_hosts,
+  font_src: ["'self'", "data:"] + %w[https://fonts.gstatic.com https://assets.hackclub.com https://docuseal.co https://unpkg.com https://js.intercomcdn.com https://fonts.intercomcdn.com] + asset_hosts,
 
   # Blanket https: — images come from too many CDNs and user uploads to enumerate.
   img_src: ["'self'", "data:", "blob:", "https:"],
 
   # HCB Wrapped's background music is on the Hack Club CDN, which redirects to its storage host.
-  media_src: ["'self'", "https://cdn.hackclub.com", "https://user-cdn.hackclub-assets.com"],
+  media_src: ["'self'", "https://cdn.hackclub.com", "https://user-cdn.hackclub-assets.com", "https://js.intercomcdn.com", "https://downloads.intercomcdn.com"],
 
   connect_src: ["'self'"] + %w[
     https://api.stripe.com https://m.stripe.network https://r.stripe.com https://*.js.stripe.com
@@ -80,11 +83,16 @@ csp = {
     https://docuseal.com https://docuseal.co https://cdn.docuseal.com
     https://appsignal-endpoint.net
     https://challenges.cloudflare.com
-    https://*.fullstory.com wss://*.fullstory.com
     https://blog.hcb.hackclub.com https://icons.hackclub.com https://assets.hackclub.com
     https://*.cloudfront.net
     https://cdn.jsdelivr.net
     https://plausible.io
+    https://via.intercom.io https://api.intercom.io https://api-iam.intercom.io https://api-ping.intercom.io
+    https://*.intercom-messenger.com wss://*.intercom-messenger.com
+    https://*.messenger.intercom-chat.com wss://*.nexus.intercom-chat.com
+    https://nexus-websocket-a.intercom.io wss://nexus-websocket-a.intercom.io
+    https://nexus-websocket-b.intercom.io wss://nexus-websocket-b.intercom.io
+    https://uploads.intercomcdn.com https://uploads.intercomusercontent.com
   ] + asset_hosts + s3_hosts, # s3: ActiveStorage direct uploads PUT to the presigned URL
 
   frame_src: ["'self'"] + %w[
@@ -96,6 +104,7 @@ csp = {
     https://www.youtube.com https://www.youtube-nocookie.com
     https://*.hackclub.com
     https://links.taxbandits.io https://testlinks.taxbandits.io
+    https://intercom-sheets.com https://www.intercom-reporting.com https://player.vimeo.com https://fast.wistia.net
   ] + s3_hosts, # s3: receipt preview iframes use a self path that 302s to S3
 
   worker_src: ["'self'", "blob:"],

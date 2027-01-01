@@ -10,6 +10,8 @@
 <ul>
   <% if @tax_incomplete %>
     <li><%= link_to "Submit your tax information", choose_legal_entity_payee_url(@payment.payee) %></li>
+  <% elsif @legal_entity_missing %>
+    <li><%= link_to "Choose who's being paid", choose_legal_entity_payee_url(@payment.payee) %></li>
   <% end %>
   <% if @payout_incomplete && @payment.legal_entity.present? && !@payment.legal_entity.managed? %>
     <li><%= link_to "Configure your payout method", legal_entity_url(@payment.legal_entity) %></li>
