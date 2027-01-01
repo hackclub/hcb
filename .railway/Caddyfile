@@ -1,0 +1,84 @@
+{
+	admin off
+	auto_https off
+}
+
+# Install a reviewed copy in preview-base's CADDYFILE. Never run PR code in the gate.
+(quick_retry) {
+	lb_try_duration 1s
+	lb_try_interval 250ms
+	header_up X-Forwarded-Proto https
+}
+
+:{$PORT} {
+	route {
+		@wrongHost not host {$RAILWAY_PUBLIC_DOMAIN}
+		respond @wrongHost 421
+
+		request_header -X-Auth-Request-*
+		request_header -X-Forwarded-*
+		request_header -X-Real-IP
+		request_header -Forwarded
+		request_header -Authorization
+		reverse_proxy /oauth2/* {$OAUTH_UPSTREAM} {
+			import quick_retry
+		}
+		forward_auth {$OAUTH_UPSTREAM} {
+			import quick_retry
+			uri /oauth2/auth
+			copy_headers X-Auth-Request-User
+			@signin status 401
+			handle_response @signin {
+				redir * /oauth2/start?rd={http.request.uri_escaped} 302
+			}
+		}
+
+		@console path_regexp (?i)/__web_console
+		respond @console 404
+
+		# Only the base dashboard needs the username. HCB keeps its own cookies.
+		@dashboard path /__dashboard /__dashboard/*
+		handle @dashboard {
+			@outsideBase expression `{env.RAILWAY_ENVIRONMENT_NAME} != "preview-base"`
+			respond @outsideBase 404
+			request_header -Cookie
+		}
+		handle {
+			request_header -X-Auth-Request-*
+			request_header Cookie "(^|;[[:space:]]*)_oauth2_proxy[^;=]*=[^;]*" ""
+		}
+		reverse_proxy {$APP_UPSTREAM} {
+			import quick_retry
+		}
+	}
+
+	# Only retry GETs when a service is unreachable. Preserve actual app errors.
+	handle_errors {
+		@waking {
+			method GET
+			expression `{err.status_code} in [502, 503, 504]`
+		}
+		header @waking Cache-Control no-store
+		header @waking Retry-After 2
+		header @waking Content-Type "text/html; charset=utf-8"
+		respond @waking `<!doctype html><html lang="en">
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width,initial-scale=1">
+		<meta name="color-scheme" content="light dark">
+		<meta http-equiv="refresh" content="2">
+		<title>Waking up preview</title>
+		<style>
+			body { margin:0; padding:0 20px; min-height:90vh; display:grid; place-items:center; text-align:center; font:16px/1.45 system-ui,sans-serif }
+			.spinner { width:32px; height:32px; margin:auto; border:4px solid #8884; border-top-color:#ec3750; border-radius:50% }
+			@media (prefers-reduced-motion:no-preference) { .spinner { animation:spin .8s linear infinite } }
+			@keyframes spin { to { transform:rotate(360deg) } }
+			p { margin:16px 0 6px }
+			small { opacity:.7 }
+		</style>
+		<main>
+			<div class="spinner" aria-hidden="true"></div>
+			<p>Waking up this preview.</p>
+			<small>This page refreshes automatically. Most previews are ready within 30 seconds.</small>
+		</main></html>` 503
+	}
+}

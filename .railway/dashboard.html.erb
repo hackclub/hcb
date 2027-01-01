@@ -1,0 +1,107 @@
+<% if user %>
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HCB previews</title>
+<style>
+:root{--bg:#fff;--fg:#1f2d3d;--muted:#6b7785;--line:#e3e6ea;--card:#f7f8fa;--red:#ec3750;--green:#1f9d55;--amber:#b7791f;--gray:#8492a6}
+@media(prefers-color-scheme:dark){:root{--bg:#17171d;--fg:#e8eaee;--muted:#9aa4b2;--line:#2c2f36;--card:#202028}}
+body{background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,sans-serif;margin:0;padding:24px 16px}
+main{max-width:1100px;margin:0 auto}h1{font-size:22px;margin:0 0 4px}a{color:var(--red)}
+.muted{color:var(--muted)}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:20px 0}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}.stat b{display:block;font-size:22px}
+.wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;overflow-wrap:anywhere}th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:600}.chip{display:inline-block;border-radius:99px;padding:1px 8px;font-size:12px;margin:0 4px 4px 0;border:1px solid}
+.awake{color:var(--green);border-color:var(--green)}.asleep{color:var(--gray);border-color:var(--gray)}.busy{color:var(--amber);border-color:var(--amber)}.bad{color:var(--red);border-color:var(--red)}
+button{font:inherit;padding:4px 10px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer}
+.small{font-size:12px}h2{font-size:16px;margin:28px 0 8px}.note{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.loading{display:flex;align-items:center;gap:12px;margin:40px 0;color:var(--muted)}.spin{width:22px;height:22px;border:3px solid #8884;border-top-color:var(--red);border-radius:50%;animation:r .8s linear infinite}
+@keyframes r{to{transform:rotate(360deg)}}
+.previews td:last-child{white-space:nowrap}
+@media(max-width:800px){
+  .previews tr:first-child{display:none}
+  .previews tr{display:grid;grid-template-columns:1fr auto;gap:6px 10px;padding:16px 0;border-bottom:1px solid var(--line)}
+  .previews td{padding:0;border:none}
+  .previews td:first-child,.previews td:nth-child(2),.previews td:last-child{grid-column:1/-1}
+  .previews td:nth-child(3)::before{content:"Last deploy "}
+  .previews td:nth-child(4)::after{content:" this month"}
+  .previews td:nth-child(5){grid-column:1/-1}
+  .previews td:nth-child(5)::before{content:"Signed in · "}
+  .previews td:last-child{display:flex;align-items:center;gap:16px}
+}
+</style><main>
+<h1>HCB previews</h1><div class="muted">Signed in as <%= h(user) %> · updates every 20 seconds · Prices use Railway’s container rates</div>
+<div id="body"><div class="loading" role="status"><div class="spin"></div>Loading previews from Railway…</div></div>
+<noscript><p><a href="/__dashboard/body">Show the dashboard without JavaScript</a></p></noscript>
+<script>
+async function fill(){try{const r=await fetch("/__dashboard/body",{cache:"no-store"});if(r.ok)document.getElementById("body").innerHTML=await r.text()}catch(e){}}
+fill();setInterval(fill,20000)
+</script>
+</main>
+<% else %>
+<% envs, usage, allowed, signins = data.values_at(:envs, :usage, :allowed, :signins) %>
+<div class="stats">
+  <div class="stat"><b><%= envs.count { |env| env[:pr] } %></b>Open PR previews</div>
+  <div class="stat"><b><%= envs.count { |env| env[:awake].any? } %></b>Awake now (billing compute)</div>
+  <div class="stat"><b><%= cost(usage) %></b>Spent since <%= data[:month].strftime("%b 1") %></div>
+  <div class="stat"><b><%= cost(data[:estimate], "estimatedValue") %></b>Projected this billing period</div>
+</div>
+<p class="muted small">Asleep previews only pay for disk (about $0.03 a month each). The Pro plan fee is $20 a month and includes $20 of usage.</p>
+<div class="wrap"><table class="previews">
+  <tr><th>Preview</th><th>Status</th><th>Last deploy</th><th>Cost this month</th><th>Signed in</th><th></th></tr>
+  <% envs.each do |env| %>
+    <% app = env[:deployments]["app"] || {} %>
+    <% users = signins.filter_map { |entry| entry[:login] if entry[:env] == env[:name] }.uniq.sort %>
+    <tr>
+      <td>
+        <% if env[:pr] %>
+          <a href="https://github.com/<%= h(@repo) %>/pull/<%= env[:pr] %>">#<%= env[:pr] %></a>
+        <% else %>
+          <b>base</b>
+        <% end %>
+        <span class="muted"><%= h(app.dig("meta", "branch")) %></span>
+        <div class="small muted"><%= h(app.dig("meta", "commitMessage").to_s[0, 70]) %></div>
+      </td>
+      <td>
+        <% env[:deployments].sort.each do |name, deployment| %>
+          <% status = deployment["status"] %>
+          <% kind = case status
+                    when "SUCCESS" then "awake"
+                    when "SLEEPING" then "asleep"
+                    when "BUILDING", "DEPLOYING", "INITIALIZING", "QUEUED", "WAITING" then "busy"
+                    else "bad"
+                    end %>
+          <span class="chip <%= kind %>" title="<%= h(name) %> · <%= h(status) %>"><%= h(name) %> · <%= %w[awake asleep].include?(kind) ? kind : h(status.downcase) %></span>
+        <% end %>
+      </td>
+      <td class="small"><%= ago(app["createdAt"]) %></td>
+      <td><%= cost(usage&.select { |row| row.dig("tags", "environmentId") == env[:id] }) %></td>
+      <td class="small"><%= users.empty? ? "nobody yet" : h(users.join(", ")) %></td>
+      <td>
+        <% if env[:host] %><a href="https://<%= h(env[:host]) %>/">Open</a><% end %>
+        <% if env[:awake].any? %>
+          <form method="post" action="/__dashboard/sleep" style="display:inline">
+            <input type="hidden" name="env" value="<%= h(env[:id]) %>">
+            <button>Sleep now</button>
+          </form>
+        <% end %>
+      </td>
+    </tr>
+  <% end %>
+</table></div>
+<h2>Who can get in</h2>
+<p>
+  <%= allowed ? (allowed.empty? ? "Nobody yet." : h(allowed.join(", "))) : "Access list unavailable." %><br>
+  <span class="muted small">GitHub usernames in <code>OAUTH2_PROXY_GITHUB_USERS</code> on the oauth service (exact case).
+    New previews copy the base list. Existing ones keep theirs until updated.</span>
+</p>
+<h2>Recent sign-ins</h2>
+<% if signins.empty? %>
+  <p class="muted">No sign-ins yet.</p>
+<% else %>
+  <div class="wrap"><table>
+    <tr><th>Who</th><th>Preview</th><th>When</th></tr>
+    <% signins.first(50).each do |entry| %>
+      <tr><td><%= h(entry[:login]) %></td><td><%= h(entry[:env]) %></td><td class="small"><%= ago(entry[:at]) %></td></tr>
+    <% end %>
+  </table></div>
+<% end %>
+<% end %>
