@@ -3,6 +3,10 @@
 require_relative "../../app/models/concerns/public_identifiable"
 
 class PublicActivity::Activity
+  # The organization in `event_id`. Unlike `#event`, it can be preloaded, and for
+  # a transfer it's the sending organization rather than the receiving one.
+  belongs_to :api_organization, class_name: "Event", foreign_key: :event_id, optional: true
+
   scope :for_user, ->(user) {
     event_ids = user.events.ids
 
@@ -51,6 +55,9 @@ class PublicActivity::Activity
   set_public_id_prefix :act
 
   has_one :discord_message, class_name: "Discord::Message", inverse_of: :activity
+
+  # So that every activity with an organization can be found by `event_id`.
+  before_create -> { self.event_id ||= recipient_id if recipient_type == "Event" }
 
   after_create_commit -> {
     # this code has been tested

@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
+ActiveRecord::Schema[8.1].define(version: 2027_01_01_040000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -113,7 +113,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
     t.string "trackable_type"
     t.datetime "updated_at", null: false
     t.index ["created_at"], name: "index_activities_on_created_at"
+    t.index ["event_id", "created_at", "id"], name: "index_activities_on_event_and_created_at"
     t.index ["event_id"], name: "index_activities_on_event_id"
+    t.index ["owner_type", "owner_id", "created_at", "id"], name: "index_activities_on_owner_and_created_at"
     t.index ["owner_type", "owner_id"], name: "index_activities_on_owner"
     t.index ["recipient_type", "recipient_id"], name: "index_activities_on_recipient"
     t.index ["trackable_type", "trackable_id"], name: "index_activities_on_trackable"
