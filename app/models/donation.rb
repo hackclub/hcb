@@ -177,6 +177,16 @@ class Donation < ApplicationRecord
     in_transit_at || created_at
   end
 
+  RECEIPT_TIME_ZONE = ActiveSupport::TimeZone["America/New_York"]
+
+  def receipt_date
+    donated_at.in_time_zone(RECEIPT_TIME_ZONE)
+  end
+
+  def receipt_month
+    created_at.in_time_zone(RECEIPT_TIME_ZONE).strftime("%B %Y")
+  end
+
   def state
     return :success if deposited? || in_transit?
     return :warning if refunded?
@@ -204,7 +214,7 @@ class Donation < ApplicationRecord
   def send_receipt!
     return unless email.present?
 
-    DonationMailer.with(donation: self).donor_receipt.deliver_later
+    DonationMailer.with(donation: self, retry_pdf: true).donor_receipt.deliver_later
   end
 
   def arrival_date
