@@ -6,6 +6,8 @@
 #
 #  id                           :bigint           not null, primary key
 #  amount_cents                 :integer          not null
+#  category                     :string
+#  category_assignment_strategy :string           default("automatic"), not null
 #  comment_count                :integer          default(0), not null
 #  cpt_count                    :integer          default(0), not null
 #  ct_count                     :integer          default(0), not null
@@ -122,6 +124,28 @@ class Ledger
     }
 
     attribute :special_appearance, Ledger::Item::SpecialAppearance::Type.new
+
+    # Transaction categories by slug (db/data/transaction_categories.json). The
+    # slug is both the enum label and the stored value, so `category` reads and
+    # filters as the same string the rest of HCB uses for a category: in URLs,
+    # the API and TransactionCategory::Definition::ALL. Rails also defines
+    # method-friendly predicates and scopes for each: `category_food_fun?`,
+    # `Ledger::Item.category_food_fun`.
+    CATEGORIES = TransactionCategory::Definition::ALL.keys.index_by(&:itself).freeze
+
+    enum :category, CATEGORIES, prefix: :category, validate: { allow_nil: true }
+
+    # Whether someone chose the category (manual) or HCB assigned it
+    # (automatic). A manual choice is never overwritten by an automatic one,
+    # and that includes choosing no category: nil with "manual" is someone's
+    # "None", nil with "automatic" is simply not categorized yet.
+    #
+    # "None" can't be stored until categories are written to the item directly.
+    # For now, clearing a transaction's category destroys its mapping
+    # (TransactionCategoryService#set!), so the item goes back to automatic:
+    # uncategorized, or its pending transaction's category if only the settled
+    # one's was cleared. HCB can then categorize it again.
+    enum :category_assignment_strategy, { automatic: "automatic", manual: "manual" }, prefix: :category, default: :automatic, validate: true
 
     validates_presence_of :amount_cents, :memo, :datetime, :status
     validates :linked_object_type, inclusion: { in: LINKED_OBJECT_TYPES }, allow_nil: true
@@ -284,8 +308,18 @@ class Ledger
       self.special_appearance = calculate_special_appearance
       self.system_memo = calculate_system_memo # TODO: only update this when the transaction gets its first CPT and then first CT assigned. currently it updates on every refresh
       self.memo = self.custom_memo.presence || self.system_memo.presence || fallback_memo
+      self.category, self.category_assignment_strategy = calculate_category
 
       save!
+    end
+
+    # Updates only the cached category, for when a TransactionCategoryMapping is
+    # all that changed: refresh! would recompute and save every other cached
+    # column for each mapping written, including while a card charge settles.
+    # Skips callbacks and PaperTrail, since this only copies the mappings.
+    def refresh_category!
+      category, category_assignment_strategy = calculate_category
+      update_columns(category:, category_assignment_strategy:)
     end
 
     def map!
@@ -686,6 +720,32 @@ class Ledger
 
     def fallback_memo
       self.canonical_transactions.first&.try(:smart_memo).presence || self.canonical_pending_transactions.first&.try(:smart_memo).presence || "Transaction"
+    end
+
+    # Categories are still assigned to the canonical transactions (the import
+    # services, CanonicalPendingTransactionService::Settle and the set-category
+    # actions write TransactionCategoryMapping rows), so the item copies the
+    # category and strategy of one of its transactions' mappings: a manual one
+    # over an automatic one, whichever transaction carries it, then the settled
+    # transaction's over the pending one's (recategorizing a settled transaction
+    # leaves its pending transaction's category behind), earliest first. Once
+    # categories are written to the item directly, this only recomputes an
+    # automatic category, from the linked object and the card charge's merchant
+    # category, and leaves a manual one alone.
+    #
+    # Categories removed from TransactionCategory::Definition::ALL are ignored.
+    # Transactions stay under one until a maintenance task converts them, and
+    # until then saving it here would be invalid, so refresh! would raise and
+    # the item's amount and status would stop updating too.
+    def calculate_category
+      mappings = [canonical_transactions, canonical_pending_transactions].flat_map do |transactions|
+        transactions.joins(category_mapping: :category)
+                    .where(transaction_categories: { slug: CATEGORIES.keys })
+                    .order(:date, :id)
+                    .pluck("transaction_categories.slug", "transaction_category_mappings.assignment_strategy")
+      end
+
+      mappings.find { |_slug, assignment_strategy| assignment_strategy == "manual" } || mappings.first || [nil, "automatic"]
     end
 
   end

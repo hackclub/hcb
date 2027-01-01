@@ -68,6 +68,15 @@ RSpec.describe CanonicalPendingTransactionService::Settle do
         expect(canonical_transaction.category.slug).to eq("rent")
         expect(canonical_transaction.category_mapping.assignment_strategy).to eq("manual")
       end
+
+      it "leaves the category on the ledger item they end up sharing" do
+        service.run!
+
+        ledger_item = canonical_transaction.reload.ledger_item
+        expect(ledger_item).to eq(canonical_pending_transaction.reload.ledger_item)
+        expect(ledger_item.category).to eq("rent")
+        expect(ledger_item).to be_category_manual
+      end
     end
 
     context "when the canonical transaction has a transaction category" do
