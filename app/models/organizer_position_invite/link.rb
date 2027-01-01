@@ -33,7 +33,6 @@ class OrganizerPositionInvite
 
     DEFAULT_EXPIRATION = 30.days
     MAX_EXPIRATION = 3.months
-    PUBLIC_ID_PREFIX = "ivl"
 
     belongs_to :event
     belongs_to :creator, class_name: "User"
@@ -49,17 +48,6 @@ class OrganizerPositionInvite
 
     scope :active, -> { where(deactivated_at: nil).where("? <= created_at + expires_in * interval '1 sec'", Time.now) }
 
-    # Holding a link's ID is what lets someone ask to join, so the ID comes from
-    # the random token. `PublicIdentifiable` derives IDs from the numeric key.
-    def self.find_by_public_id(id)
-      return nil unless id.is_a?(String)
-
-      prefix, token = id.split("_", 2)
-      return nil unless prefix == PUBLIC_ID_PREFIX && token.present?
-
-      find_by(public_token: token)
-    end
-
     # Finds a link by the last part of its URL.
     def self.find_by_url_token!(token)
       raise ActiveRecord::RecordNotFound unless token.is_a?(String) && token.present?
@@ -67,10 +55,6 @@ class OrganizerPositionInvite
       # TODO: remove the fallback once every link has a token. The backfill gives
       # links made before tokens their hashid, which is what their URLs hold.
       find_by(public_token: token) || where(public_token: nil).find_by_hashid!(token)
-    end
-
-    def public_id
-      "#{PUBLIC_ID_PREFIX}_#{public_token}"
     end
 
     # A link without a token hasn't been backfilled yet.
