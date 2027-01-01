@@ -12,7 +12,6 @@ RSpec.describe "Intercom chat widget", type: :system do
     allow(Credentials).to receive(:fetch).and_call_original
     allow(Credentials).to receive(:fetch).with(:INTERCOM, :APP_ID).and_return("app123")
     allow(Credentials).to receive(:fetch).with(:INTERCOM, :API_SECRET).and_return("a" * 32)
-    Flipper.enable(:intercom_widget_2026_12_26)
     sign_in(user)
   end
 
