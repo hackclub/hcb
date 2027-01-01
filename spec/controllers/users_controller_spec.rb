@@ -70,7 +70,7 @@ RSpec.describe UsersController do
         user = create(:user)
         create_session(admin_user, verified: true)
 
-        expect(User::UpdateCardLockingJob).to receive(:perform_later).with(user:)
+        expect(User::UpdateCardLockingJob).to receive(:perform_later).with(user:, actor: admin_user)
 
         post(:suppress_card_locking, params: { id: user.id, hours: 48 })
 
@@ -166,7 +166,7 @@ RSpec.describe UsersController do
       user = create(:user, card_locking_suppressed_until: 5.hours.from_now)
       create_session(admin_user, verified: true)
 
-      expect(User::UpdateCardLockingJob).to receive(:perform_later).with(user:)
+      expect(User::UpdateCardLockingJob).to receive(:perform_later).with(user:, actor: admin_user)
 
       delete(:clear_card_locking_suppression, params: { id: user.id })
 

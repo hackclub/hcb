@@ -129,4 +129,129 @@ RSpec.describe UserService::UpdateCardLocking, type: :service do
     }.to change { user.reload.cards_locked? }.from(true).to(false)
      .and have_enqueued_mail(CardLockingMailer, :cards_unlocked)
   end
+
+  describe "activity" do
+    let(:admin) { create(:user, :make_admin) }
+
+    before do
+      allow(user).to receive(:card_locking_overdue_charges).and_return(Ledger::Item.none)
+    end
+
+    def activities(key)
+      PublicActivity::Activity.where(recipient: user, key:)
+    end
+
+    # Only the lock rows: User's own `tracked` :update callback goes through
+    # create_activity too.
+    def fail_logging
+      allow(user).to receive(:create_activity).and_call_original
+      allow(user).to receive(:create_activity).with(a_hash_including(key: start_with("user.cards_"))).and_raise("boom")
+    end
+
+    def run(**)
+      PublicActivity.with_tracking { described_class.new(user:, **).run }
+    end
+
+    it "logs one lock, with no owner and no org, however often it runs" do
+      allow(user).to receive(:card_locking_has_overdue_charge?).and_return(true)
+      overdue = instance_double(ActiveRecord::Relation)
+      allow(overdue).to receive(:count).and_return(3)
+      allow(user).to receive(:card_locking_overdue_charges).and_return(overdue)
+
+      run
+      run
+
+      activity = activities("user.cards_locked").sole
+      expect(activity.owner).to be_nil
+      expect(activity.event_id).to be_nil
+      expect(activity.parameters).to eq(overdue_count: 3)
+    end
+
+    it "logs nothing when the lock doesn't change" do
+      allow(user).to receive(:card_locking_has_overdue_charge?).and_return(false)
+
+      expect { run }.not_to(change { PublicActivity::Activity.where(key: ["user.cards_locked", "user.cards_unlocked"]).count })
+    end
+
+    it "logs nothing when an upload leaves charges overdue" do
+      user.update!(cards_locked: true)
+      allow(user).to receive(:card_locking_has_overdue_charge?).and_return(true)
+
+      run(unlock_only: true)
+
+      expect(activities("user.cards_unlocked")).to be_empty
+    end
+
+    it "logs an unlock for cleared receipts, credited to no one rather than the uploader" do
+      user.update!(cards_locked: true)
+      allow(user).to receive(:card_locking_has_overdue_charge?).and_return(false)
+
+      run(unlock_only: true)
+
+      activity = activities("user.cards_unlocked").sole
+      expect(activity.owner).to be_nil
+      expect(activity.event_id).to be_nil
+      expect(activity.parameters).to eq(reason: "receipts", suppressed_until: nil)
+    end
+
+    it "credits a suppression unlock to the admin, with its expiry" do
+      suppressed_until = 24.hours.from_now.change(usec: 0)
+      user.update!(cards_locked: true, card_locking_suppressed_until: suppressed_until)
+      allow(user).to receive(:card_locking_has_overdue_charge?).and_return(true)
+
+      run(actor: admin)
+
+      activity = activities("user.cards_unlocked").sole
+      expect(activity.owner).to eq(admin)
+      expect(activity.parameters).to eq(reason: "suppressed", suppressed_until: suppressed_until.iso8601)
+    end
+
+    it "logs a lock with no owner when an admin clears a suppression with receipts overdue" do
+      allow(user).to receive(:card_locking_has_overdue_charge?).and_return(true)
+
+      run(actor: admin)
+
+      expect(activities("user.cards_locked").sole.owner).to be_nil
+    end
+
+    it "says the feature was disabled rather than that receipts cleared" do
+      user.update!(cards_locked: true)
+      Flipper.disable(:card_locking)
+      allow(user).to receive(:card_locking_has_overdue_charge?).and_return(true)
+
+      run(actor: admin)
+
+      activity = activities("user.cards_unlocked").sole
+      expect(activity.owner).to be_nil
+      expect(activity.parameters[:reason]).to eq("disabled")
+    end
+
+    it "still locks and notifies when logging fails" do
+      allow(user).to receive(:card_locking_has_overdue_charge?).and_return(true)
+      fail_logging
+
+      expect {
+        run
+      }.to change { user.reload.cards_locked? }.from(false).to(true)
+       .and have_enqueued_mail(CardLockingMailer, :cards_locked)
+       .and have_enqueued_job(User::SendSmsJob)
+    end
+
+    it "still unlocks and notifies when logging fails" do
+      user.update!(cards_locked: true)
+      allow(user).to receive(:card_locking_has_overdue_charge?).and_return(false)
+      fail_logging
+
+      expect {
+        run
+      }.to change { user.reload.cards_locked? }.from(true).to(false)
+       .and have_enqueued_mail(CardLockingMailer, :cards_unlocked)
+    end
+
+    it "sends no Discord notification" do
+      allow(user).to receive(:card_locking_has_overdue_charge?).and_return(true)
+
+      expect { run }.not_to have_enqueued_job(Discord::ProcessNotificationJob)
+    end
+  end
 end
