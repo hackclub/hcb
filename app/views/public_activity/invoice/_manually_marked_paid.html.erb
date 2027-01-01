@@ -1,11 +1,20 @@
 <%# locals: (activity:, p:, current_user: nil, **) %>
 
 <% current_user ||= p[:current_user] %>
+<% invoice = activity.trackable %>
+<% personal_transaction = invoice.personal_transaction %>
 <% reason = activity.parameters[:reason] %>
 
 <%= render layout: "/public_activity/common", locals: { activity:, current_user: } do %>
-  manually marked a <%= render_money activity.trackable.amount_due %>
-  invoice to <%= activity.trackable.sponsor.name %>
-  from <%= link_to activity.trackable.event.name, activity.trackable.event %> as paid<% if reason.present? %>:
-  <span class="muted">&ldquo;<%= reason %>&rdquo;</span><% end %>
+  <% if personal_transaction %>
+    manually marked the <%= render_money invoice.amount_due %> repayment invoice to <%= invoice.sponsor.name %>
+    for the personal charge <%= render "public_activity/invoice/personal_charge", personal_transaction: %>
+    on <%= link_to invoice.event.name, invoice.event %> as paid<% if reason.present? %>:
+    <span class="muted">&ldquo;<%= reason %>&rdquo;</span><% end %>
+  <% else %>
+    manually marked a <%= render_money invoice.amount_due %>
+    invoice to <%= invoice.sponsor.name %>
+    from <%= link_to invoice.event.name, invoice.event %> as paid<% if reason.present? %>:
+    <span class="muted">&ldquo;<%= reason %>&rdquo;</span><% end %>
+  <% end %>
 <% end %>

@@ -22,4 +22,19 @@ RSpec.describe "public_activity/invoice/_manually_marked_paid" do
     expect(text).to include("Paid by check")
     expect(text).not_to include("voided")
   end
+
+  it "calls out a personal-charge repayment invoice marked paid and links the charge" do
+    charge = create(:personal_transaction, invoice:, reporter: user).ledger_item
+    charge.update!(custom_memo: "Amazon order", memo: "Amazon order")
+    activity = PublicActivity::Activity.create!(trackable: invoice, key: "invoice.manually_marked_paid", owner: user, parameters: { reason: "Repaid by Venmo" })
+
+    render partial: "public_activity/invoice/manually_marked_paid", locals: { activity:, p: {}, current_user: nil }
+
+    html = Nokogiri::HTML(rendered)
+    text = html.text.squish
+    expect(text).to include("manually marked the $100.00 repayment invoice to Acme Corp for the personal charge Amazon order")
+    expect(text).to include("as paid")
+    expect(text).to include("Repaid by Venmo")
+    expect(html.css("a").map { |a| a["href"] }).to include(ledger_item_path(charge))
+  end
 end

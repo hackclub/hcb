@@ -20,4 +20,16 @@ RSpec.describe "public_activity/invoice/_void" do
     expect(text).to include("Sam Organizer")
     expect(text).to include("voided a $100.00 invoice to Acme Corp")
   end
+
+  it "calls out a voided personal-charge repayment invoice and links the charge" do
+    charge = create(:personal_transaction, invoice:, reporter: user).ledger_item
+    charge.update!(custom_memo: "Amazon order", memo: "Amazon order")
+    activity = PublicActivity::Activity.create!(trackable: invoice, key: "invoice.void", owner: user)
+
+    render partial: "public_activity/invoice/void", locals: { activity:, p: {}, current_user: nil }
+
+    html = Nokogiri::HTML(rendered)
+    expect(html.text.squish).to include("voided the $100.00 repayment invoice to Acme Corp for the personal charge Amazon order")
+    expect(html.css("a").map { |a| a["href"] }).to include(ledger_item_path(charge))
+  end
 end

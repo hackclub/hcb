@@ -22,6 +22,7 @@ class PublicActivity::Activity
         :event, :ledger_item, :user, :report, :source_event, :destination_event, :recurring_donation,
         { commentable: :ledger_item },
         { card_grant: :user },
+        { personal_transaction: :ledger_item },
         { canonical_pending_transaction: { ledger_item: [{ linked_object: [:raw_stripe_transactions, :raw_pending_stripe_transaction, { stripe_card: :event }] }, { primary_ledger: :event }] } }
       ]
     )

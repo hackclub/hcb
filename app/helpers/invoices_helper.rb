@@ -11,6 +11,17 @@ module InvoicesHelper
     "bg-success"
   end
 
+  # Who a repayment invoice was sent to, as its "create" activity says it. When
+  # the owner marked their own charge, their name already starts the sentence,
+  # so it isn't repeated.
+  def repayment_invoice_recipient(activity, current_user:)
+    invoice = activity.trackable
+    cardholder_id = invoice.personal_transaction.ledger_item.author_id
+    return invoice.sponsor.name if activity.owner.nil? || activity.owner_id != cardholder_id
+
+    activity.owner == current_user ? "yourself" : "themselves"
+  end
+
   def invoice_sent_at(invoice = @invoice)
     format_datetime invoice.created_at
   end
