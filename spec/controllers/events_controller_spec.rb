@@ -428,6 +428,15 @@ RSpec.describe EventsController do
         expect(JSON.parse(query["query"])).to eq({ "$and" => [{ "amount_cents" => { "$lt" => 0 } }, { "merchant" => { "$eq" => "MID-DIGIKEY" } }] })
       end
 
+      it "leaves out merchants without an ID, which can't be filtered by" do
+        allow_any_instance_of(Event).to receive(:merchants).and_return([{ id: nil, name: "Nil" }, { id: "", name: "Blank" }, { id: "MID-DIGIKEY", name: "Digikey" }])
+
+        get(:merchants_filter, params: { event_id: event.slug, ledger: true })
+
+        links = Nokogiri::HTML5(response.body).css("a.menu__action")
+        expect(links.map { |link| link.text.squish }).to eq(["Digikey"])
+      end
+
       it "drops a tag that isn't the organization's instead of applying it without a chip" do
         other_tag = create(:tag, event: create(:event))
 

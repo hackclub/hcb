@@ -1,5 +1,5 @@
 <%= turbo_frame_tag :merchants_filter do %>
-  <% @merchants.each do |merchant| %>
+  <% @merchants.select { |merchant| merchant[:id].present? }.each do |merchant| %>
     <div class="flex items-center">
       <% if params[:ledger] %>
         <%= link_to(merchant[:name], event_ledger_path(@event, ledger_filters_query(merchant: merchant[:id])), class: class_names("flex-auto menu__action ph-mask", "menu__action--active": ledger_filters[:merchant] == merchant[:id]), data: { turbo_prefetch: "false", turbo_frame: "_top" }) %>
