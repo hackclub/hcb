@@ -26,7 +26,7 @@ RSpec.describe DonationPolicy, type: :policy do
   end
 
   describe "create?" do
-    rule_matrix :create?, record: donation, web: on_the_org + %i[admin], v4: on_the_org
+    rule_matrix :create?, record: donation, web: %i[member manager parent_manager admin], v4: %i[member manager parent_manager]
   end
 
   describe "update?" do
