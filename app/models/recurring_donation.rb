@@ -10,6 +10,7 @@
 #  canceled_at                         :datetime
 #  email                               :text
 #  fee_covered                         :boolean          default(FALSE), not null
+#  field_responses                     :jsonb
 #  last4_ciphertext                    :text
 #  message                             :text
 #  migrated_from_legacy_stripe_account :boolean          default(FALSE)
@@ -42,6 +43,8 @@ class RecurringDonation < ApplicationRecord
 
   include HasStripeDashboardUrl
   has_stripe_dashboard_url "subscriptions", :stripe_subscription_id
+
+  include Donation::FieldResponses
 
   has_paper_trail
 

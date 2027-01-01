@@ -11,6 +11,7 @@
 #  anonymous                            :boolean          default(FALSE), not null
 #  email                                :text
 #  fee_covered                          :boolean          default(FALSE), not null
+#  field_responses                      :jsonb
 #  in_person                            :boolean          default(FALSE)
 #  in_transit_at                        :datetime
 #  ip_address                           :inet
@@ -76,6 +77,8 @@ class Donation < ApplicationRecord
 
   include HasStripeDashboardUrl
   has_stripe_dashboard_url "payments", :stripe_payment_intent_id
+
+  include FieldResponses
 
   include PublicActivity::Model
   tracked owner: proc{ |controller, record| controller&.current_user }, event_id: proc { |controller, record| record.event.id }, only: []
@@ -359,6 +362,13 @@ class Donation < ApplicationRecord
   end
 
   private
+
+  # Only the donation form asks an organization's custom fields. A monthly
+  # donation's charges carry what was answered when it was set up, and nobody
+  # is asked anything for a donation taken in person.
+  def asked_custom_fields?
+    !recurring? && !in_person?
+  end
 
   def raw_pending_donation_transaction
     raw_pending_donation_transactions.first
