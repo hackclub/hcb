@@ -118,7 +118,7 @@
 
 // Circular button
 .pop {
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   color: darken(map-get($palette, muted), 20%);
   background-color: rgba(map-get($palette, muted), 0.125);
   flex-shrink: 0;
