@@ -125,7 +125,8 @@ module Api
         raise ArgumentError, "The payout method's type must be one of: #{LegalEntity::PayoutMethod.kinds.join(", ")}." if details_class.nil?
 
         # Every payment to the legal entity that's waiting on a transfer goes
-        # out to the new details too.
+        # out to the new details too. One with a transfer on its way keeps
+        # the details that transfer was made with.
         enforce_sudo_threshold!(
           payee.legal_entity.payments.awaiting_transfer.maximum(:amount_cents),
           "This recipient's payout details can't be changed via API while a payment to them above the sudo mode threshold of %s is waiting to be sent."

@@ -224,6 +224,18 @@ RSpec.describe Api::V4::PaymentsController do
         expect(response.parsed_body["data"].sole["payout_method"]).to eq("type" => "ach_transfer", "summary" => nil)
       end
 
+      it "shows them to staff" do
+        payment = payment_to_own_details
+
+        { "read admin:read" => create(:user, :make_auditor), "read write admin:write" => create(:user, :make_admin) }.each do |scopes, as|
+          authenticate(as:, scopes:)
+
+          get(:show, params: { id: payment.public_id })
+
+          expect(response.parsed_body["payout_method"]).to match("type" => "ach_transfer", "summary" => be_present)
+        end
+      end
+
       it "shows a parent organization's team the details their organization entered" do
         legal_entity = create(:legal_entity, entity_type: :corporation, managing_event: sub_event)
         create(:legal_entity_payout_method_ach, legal_entity:, default: true)
@@ -386,9 +398,11 @@ RSpec.describe Api::V4::PaymentsController do
         end
       end
 
-      it "refuses a payment that isn't an object" do
-        expect { post(:create, params: { organization_id: event.public_id, payment: "Snacks" }) }
-          .to raise_error(ActionController::ParameterMissing) # a 400 outside of controller specs
+      it "refuses a payment that isn't an object, or has none of its fields" do
+        ["Snacks", { file: receipt }].each do |payment|
+          expect_refusal("param is missing or the value is empty or invalid: payment") { post(:create, params: { organization_id: event.public_id, payment: }) }
+          expect(response.parsed_body["error"]).to eq("invalid_operation")
+        end
       end
 
       it "stops at the sudo mode threshold" do

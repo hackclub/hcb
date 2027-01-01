@@ -166,10 +166,11 @@ class LegalEntity
       end
     end
 
-    # Payee names weren't always required. One saved blank takes the entity's
-    # name, or else the payee's email, so that its copy can be saved.
+    # Payee names weren't always required. So that its copy can be saved, one
+    # saved blank takes the entity's name, or that of the recipient's entity
+    # it's linked to. The email is the last resort.
     def carried_over_name(payee, legal_entity)
-      payee.display_name.presence || legal_entity.name.presence || payee.email
+      payee.display_name.presence || legal_entity.name.presence || legal_entity.tax_legal_entity&.name.presence || payee.email
     end
 
     def pending_payee_work?(payee)

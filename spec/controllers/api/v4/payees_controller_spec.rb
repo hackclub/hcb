@@ -172,8 +172,10 @@ RSpec.describe Api::V4::PayeesController do
     end
 
     it "refuses a payee that isn't an object" do
-      expect { post(:create, params: { organization_id: event.public_id, payee: "Orpheus" }) }
-        .to raise_error(ActionController::ParameterMissing) # a 400 outside of controller specs
+      expect { post(:create, params: { organization_id: event.public_id, payee: "Orpheus" }) }.not_to change(Payee, :count)
+
+      expect(response).to have_http_status(:bad_request)
+      expect(response.parsed_body).to eq("error" => "invalid_operation", "messages" => ["param is missing or the value is empty or invalid: payee"])
     end
   end
 
@@ -223,6 +225,15 @@ RSpec.describe Api::V4::PayeesController do
       patch(:update, params: { id: payee.public_id, payee: { name: "Heidi" } }, as: :json)
 
       expect(response).to have_http_status(:not_found)
+    end
+
+    it "refuses an update with none of a payee's fields" do
+      payee = create(:payee, event:)
+
+      patch(:update, params: { id: payee.public_id, payee: { nickname: "Heidi" } }, as: :json)
+
+      expect(response).to have_http_status(:bad_request)
+      expect(response.parsed_body["error"]).to eq("invalid_operation")
     end
 
     it "doesn't tell another organization's user whether a payee is archived" do

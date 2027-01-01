@@ -78,7 +78,7 @@ Beyond the standard [`object_shape`](./standards.md#object-shape) fields (`id` i
 
 A transfer can fail after it's made, and can bounce after it's sent. The payment is then `sent`, `latest_attempt.status` is `failed`, and `retryable` is `true`. HCB can also turn down one transfer without rejecting the payment: the payment goes back to `pending_legal_entity`, with a `rejected` `latest_attempt`, and is `retryable` too.
 
-`payout_method.summary` is `null` when the recipient entered the payout details themselves and you aren't on the organization's own team. The team of a parent organization sees the `type` only. Details the organization entered for a managed payee are always summarized.
+`payout_method.summary` is `null` when the recipient entered the payout details themselves and you are neither on the organization's own team nor staff. The team of a parent organization sees the `type` only. Details the organization entered for a managed payee are always summarized.
 
 ## The Payee Object
 
@@ -137,7 +137,7 @@ Payout details are saved on the payee and used from then on, including for payme
 | `international_wire` | `recipient_name`, `recipient_country` (two letters, like `DE`), `account_number`, `bic_code`, the address fields above, and the fields the recipient's country needs |
 | `wise_transfer` | `currency`, `recipient_country`, `recipient_birthday` (`MM/DD/YYYY`), `account_holder`, the address fields above, and the fields the currency needs |
 
-The fields a country or currency needs are the ones the web form asks for, under the same names. They are listed by `information_required_for` in [`has_wire_recipient.rb`](../../app/models/concerns/has_wire_recipient.rb) (by country) and [`has_wise_recipient.rb`](../../app/models/concerns/has_wise_recipient.rb) (by currency). Invalid or missing details answer `400 invalid_record`, with a message for each field.
+The fields a country or currency needs are the ones the web form asks for, under the same names. They are listed by `information_required_for` in [`has_wire_recipient.rb`](../../app/models/concerns/has_wire_recipient.rb) (by country) and [`has_wise_recipient.rb`](../../app/models/concerns/has_wise_recipient.rb) (by currency). Details that fail a check answer `400`, with a message for each problem. Not every field is checked, so a `201` doesn't mean the details are complete: HCB reviews every transfer before it goes out, and rejects one it can't send.
 
 Answers `201` with the payment. To a managed payee who doesn't need a tax form it's already `under_review`, or still `pending_legal_entity` with a `failed` `latest_attempt` if the transfer couldn't be made.
 
