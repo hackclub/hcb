@@ -106,4 +106,23 @@ RSpec.describe Invoice, type: :model do
       expect(activity.parameters).to eq({})
     end
   end
+
+  describe "state timestamps" do
+    it "records when an invoice is paid and refunded" do
+      invoice = create(:invoice)
+      expect(invoice).to have_attributes(paid_v2_at: nil, refunded_v2_at: nil)
+
+      freeze_time do
+        invoice.mark_paid!
+        expect(invoice.reload).to have_attributes(paid_v2_at: Time.current, refunded_v2_at: nil)
+      end
+
+      paid_v2_at = invoice.paid_v2_at
+      travel_to 1.day.from_now do
+        invoice.mark_refunded!
+        expect(invoice.reload).to have_attributes(paid_v2_at:, refunded_v2_at: be_within(1.second).of(Time.current))
+      end
+    end
+  end
+
 end
