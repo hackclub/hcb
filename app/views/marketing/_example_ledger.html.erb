@@ -351,7 +351,7 @@
                     <span class="ais-receipt-sheet__vendor"><%= receipt[:vendor] %></span>
                     <span class="ais-receipt-sheet__paid">PAID</span>
                   </div>
-                  <div class="ais-receipt-sheet__inv"><%= receipt[:invoice_no] %> · <%= row[:date] %></div>
+                  <div class="ais-receipt-sheet__inv"><%= receipt[:invoice_no] %> <span class="ml-2"><%= row[:date] %></span></div>
                   <div class="ais-receipt-sheet__bill">Billed to The Hack Foundation (Meridian Eval Lab)</div>
                   <div class="ais-receipt-sheet__line">
                     <span><%= receipt[:line_item] %></span>

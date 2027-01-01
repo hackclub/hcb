@@ -3,6 +3,29 @@
 module StaticPagesHelper
   extend ActionView::Helpers::NumberHelper
 
+  HOME_PRICING = JSON.parse(Rails.root.join("config/home_pricing.json").read, symbolize_names: true).freeze
+
+  def home_pricing
+    HOME_PRICING
+  end
+
+  def home_preset_costs(preset)
+    raised = preset.fetch(:raised)
+    {
+      hcb: [raised * home_pricing[:hcbPercent] / 100],
+      sponsor: home_pricing[:sponsorPercent].map { |rate| raised * rate / 100 },
+      nonprofit: preset.values_at(:lean, :funderReady)
+    }
+  end
+
+  def home_cost_range(amounts)
+    amounts.map { |amount| number_to_currency(amount, precision: 0) }.join(" – ")
+  end
+
+  def marketing_home_path
+    signed_in? ? home_path : root_path
+  end
+
   # Admin tools that aren't in the admin sidebar's nav. Sections marked
   # `sidebar` show as a collapsed section at the bottom of the sidebar; the
   # rest show on the admin homepage.

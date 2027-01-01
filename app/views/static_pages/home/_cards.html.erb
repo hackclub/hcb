@@ -1,0 +1,175 @@
+<%# locals: () %>
+
+<%= render layout: "static_pages/home/story", locals: {
+      steps: %w[Issue Card Spend Receipt],
+      description: "A teammate issues a virtual card, spends $32 at Print Shop and adds a receipt to the transaction."
+    } do %>
+  <%# stripe_cards/form, for a teammate with a verified account %>
+  <div class="gift-web gift-order">
+    <div class="gift-heading">Order a card <%= inline_icon "view-close" %></div>
+    <div class="gift-question">What type of card?</div>
+    <div class="field--options">
+      <div class="gift-virtual">
+        <%= inline_icon "rep" %>
+        <strong>Virtual</strong>
+        <small>(online-only, instant)</small>
+        <span class="gift-ring"></span>
+      </div>
+      <div>
+        <%= inline_icon "card" %>
+        <strong>Plastic</strong>
+        <small>(mailed, 10-12 biz. days)</small>
+      </div>
+    </div>
+    <small>Plastic cards can only be shipped within the US.</small>
+    <p>
+      By submitting, you agree to Stripe's <u>cardholder terms</u>. Your name, birthday, and contact
+      information is shared with them and their banking partners.
+    </p>
+    <span class="btn bg-info gift-issue">Issue my card</span>
+  </div>
+  <div class="gift-device">
+    <div class="gift-handset">
+      <div class="gift-top">
+        <svg aria-hidden="true" class="gift-icon gift-icon-chevron-back">
+          <use href="/hcb-home/story/story-icons.svg#chevron-back"></use>
+        </svg>
+        Reboot
+        <svg aria-hidden="true" class="gift-icon gift-icon-share-outline">
+          <use href="/hcb-home/story/story-icons.svg#share-outline"></use>
+        </svg>
+      </div>
+      <div class="gift-stack">
+        <div class="gift-spend">
+          <div class="gift-plastic">
+            •••• •••• •••• 4242
+            <div>
+              Reboot
+              <span>Active</span>
+            </div>
+          </div>
+          <div class="gift-actions">
+            <span class="gift-box">
+              <svg aria-hidden="true" class="gift-icon gift-icon-freeze">
+                <use href="/hcb-home/story/story-icons.svg#freeze"></use>
+              </svg>
+              Freeze
+            </span>
+            <span class="gift-box">
+              <svg aria-hidden="true" class="gift-icon gift-icon-fire">
+                <use href="/hcb-home/story/story-icons.svg#fire"></use>
+              </svg>
+              Burn Card
+            </span>
+          </div>
+          <div class="gift-box gift-details">
+            <div class="gift-holder">
+              <div>
+                Reboot
+                <small>Virtual Card</small>
+              </div>
+              <span>
+                <svg aria-hidden="true" class="gift-icon gift-icon-checkmark-circle">
+                  <use href="/hcb-home/story/story-icons.svg#checkmark-circle"></use>
+                </svg>
+                Active
+              </span>
+            </div>
+            <div>
+              Card Number
+              <span>•••• •••• •••• 4242</span>
+            </div>
+            <div>
+              Expires
+              <span>••/••</span>
+            </div>
+            <div>
+              CVC
+              <span>•••</span>
+            </div>
+          </div>
+          <div class="gift-history-label">Transaction History</div>
+          <div class="gift-list">
+            <div class="gift-history">
+              <div class="gift-purchase">
+                <div class="gift-row gift-highlight">
+                  <i class="gift-flash"></i>
+                  <svg aria-hidden="true" class="gift-icon gift-icon-card">
+                    <use href="/hcb-home/story/story-icons.svg#card"></use>
+                  </svg>
+                  <span>Print Shop</span>
+                  -$32.00
+                </div>
+              </div>
+              <div class="gift-row">
+                <svg aria-hidden="true" class="gift-icon gift-icon-card">
+                  <use href="/hcb-home/story/story-icons.svg#card"></use>
+                </svg>
+                <span>Office Depot</span>
+                -$30.00
+              </div>
+              <div class="gift-row">
+                <svg aria-hidden="true" class="gift-icon gift-icon-card">
+                  <use href="/hcb-home/story/story-icons.svg#card"></use>
+                </svg>
+                <span>USPS</span>
+                -$55.00
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <%# Read-only excerpts from hcb_codes/show, stripe_card_receipts and receipts/{list_v2,receipt,form_v3}. %>
+  <div class="gift-web gift-receipts">
+    <div class="gift-person">
+      <strong>Print Shop</strong>
+      <span>-$32.00</span>
+    </div>
+    <div class="gift-stack">
+      <p class="card__banner bg-pending slate bold flex items-center mt0 mb0 gift-missing">
+        <%= inline_icon "important", size: 24, class: "mr2" %>
+        This transaction is missing a receipt
+      </p>
+      <p class="card__banner bg-success white bold flex items-center mt0 mb0 gift-attached">
+        <%= inline_icon "checkmark", size: 24, class: "mr2" %>
+        1 receipt added
+      </p>
+    </div>
+    <h3 class="section-title">Receipts</h3>
+    <div class="receipts-gallery">
+      <ul class="grid grid--medium-narrow text-left w-100 mt0 receipts_list">
+        <li class="receipt flex flex-col relative mb1 card receipt--card">
+          <span class="pointer receipt__preview">
+            <%= image_tag "home/receipt.webp", alt: "", class: "card p0 receipt--image" %>
+          </span>
+          <footer class="receipt__info">
+            <div class="receipt__heading">
+              <span class="receipt__name">print.webp</span>
+              <span class="receipt__size">11.6 KB</span>
+            </div>
+            <span class="receipt__meta">You added just now</span>
+          </footer>
+        </li>
+      </ul>
+      <div class="receipt-uploader">
+        <div class="receipt-ticket">
+          <div class="receipt-ticket__main">
+            <span class="receipt-ticket__icon" aria-hidden="true">
+              <%= inline_icon "plus", size: 36, class: "receipt-ticket__glyph receipt-ticket__glyph--add" %>
+            </span>
+            <span class="receipt-ticket__text">
+              <strong class="receipt-ticket__title">Add a receipt</strong>
+              <span class="receipt-ticket__hint">
+                <span class="receipt-ticket__hint--pointer">Click, or drop a file here</span>
+                <span class="receipt-ticket__hint--touch">Tap to take a photo or choose a file</span>
+              </span>
+              <span class="receipt-ticket__limits">Images or PDFs, up to <%= number_to_human_size Receipt::MAX_FILE_SIZE %></span>
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+<% end %>

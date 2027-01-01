@@ -24,6 +24,7 @@ FriendlyId.defaults do |config|
     ai-safety
     edit
     index
+    home
     stylesheets
     assets
     javascripts

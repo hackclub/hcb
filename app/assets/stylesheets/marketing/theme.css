@@ -1,0 +1,257 @@
+/* Use the product stack for UI and the live marketing display face for headings. */
+/* Honor the visitor's preference before the theme script runs. */
+html[data-theme='system'] {
+  color-scheme: light dark;
+}
+
+html[data-theme='light'] {
+  color-scheme: light;
+}
+
+html[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+body.marketing {
+  --hcb-nav-height: 56px;
+  --font-product:
+    system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    'Fira Sans', Oxygen, Ubuntu, 'Helvetica Neue', sans-serif;
+  --display-face: 'Zarathustra', var(--font-product);
+  --foreground: #17171d;
+  --foreground: light-dark(#17171d, #fff6eb);
+  --background: #fff;
+  --background: light-dark(#fff, #17171d);
+  --surface: #f9fafc;
+  --surface: light-dark(#f9fafc, #1f1f27);
+  --surface-hover: #f1f2f5;
+  --surface-hover: light-dark(#f1f2f5, #2a2a33);
+  --muted: #17171db3;
+  --muted: light-dark(#17171db3, #fff6ebb3);
+  --red-text: #be1e3a;
+  --red-text: light-dark(#be1e3a, #ff5c72);
+  --border: #00000014;
+  --border: light-dark(#00000014, #ffffff14);
+  --hcb-paper: var(--surface);
+  --hcb-white: var(--background);
+  --hcb-ink: var(--foreground);
+  --hcb-muted: var(--muted);
+  --hcb-text: color-mix(in srgb, var(--foreground) 86%, var(--background));
+  --hcb-line: color-mix(in srgb, var(--foreground) 16%, var(--background));
+  --hcb-link: var(--red-text);
+  --fiscal-gradient:
+    radial-gradient(ellipse at 5% 5%, #ec555c 0%, transparent 75%),
+    radial-gradient(ellipse at 95% 5%, #dc71a1 0%, transparent 75%),
+    radial-gradient(ellipse at 95% 95%, #fcc8bf 0%, transparent 75%),
+    radial-gradient(ellipse at 5% 95%, #ffce33 0%, transparent 75%), #6829cd;
+  /* Keep white lettering legible over the warm corners of the site gradient. */
+  --hcb-sky: linear-gradient(#27064224, #27064270), var(--fiscal-gradient);
+  --hcb-band: linear-gradient(#27064258, #27064294), var(--fiscal-gradient);
+  font-family: var(--font-product);
+  display: block;
+  background: var(--hcb-paper);
+  color: var(--hcb-ink);
+  overflow-x: clip;
+}
+
+/* Keep the marketing shell readable in browsers that predate light-dark(). */
+@supports not (color: light-dark(black, white)) {
+  body.marketing {
+    --foreground: #17171d;
+    --background: #fff;
+    --surface: #f9fafc;
+    --surface-hover: #f1f2f5;
+    --muted: #17171db3;
+    --red-text: #be1e3a;
+    --border: #00000014;
+    --hcb-text: #2c2c33;
+    --hcb-line: #292930;
+  }
+
+  html[data-dark='true'] body.marketing {
+    --foreground: #fff6eb;
+    --background: #17171d;
+    --surface: #1f1f27;
+    --surface-hover: #2a2a33;
+    --muted: #fff6ebb3;
+    --red-text: #ff5c72;
+    --border: #ffffff14;
+    --hcb-text: #fff6eb;
+    --hcb-line: #ffffff29;
+  }
+
+  .hcb-subnav {
+    background: #fff;
+  }
+
+  html[data-dark='true'] .hcb-subnav {
+    background: #17171d;
+  }
+}
+
+/* --engraving comes from the inline style in layouts/marketing.html.erb so Sprockets does not rewrite it to the asset host. */
+.ais-hero::before,
+.ais-stage::before {
+  mask: var(--engraving) center / 100% 100% no-repeat;
+}
+
+/* Shared typography and actions for fiscal sponsorship and its guides. */
+.ais-hero h1 {
+  font-family: var(--display-face);
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: normal;
+}
+
+.ais-hero .ais-button,
+#hcb-home :is(.hcb-act, .hcb-closing-actions) .btn,
+#hcb-home .hcb-act .hcb-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 50px;
+  padding: 0 24px;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #4fc3ff, #2f8df6);
+  color: #10182d !important;
+  font: 700 17px/1 var(--font-product);
+  box-shadow: 0 8px 18px rgba(37, 99, 235, 0.24);
+  white-space: nowrap;
+  transition: filter 0.2s;
+}
+#hcb-home .hcb-act .hcb-link {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--hcb-link) !important;
+  background: #2706421f;
+  box-shadow: none;
+  border: 1.5px solid #fffc;
+}
+#hcb-home .hcb-act .hcb-link:hover {
+  background: #27064240;
+}
+.ais-hero .ais-button:hover,
+#hcb-home :is(.hcb-act, .hcb-closing-actions) .btn:hover {
+  filter: brightness(1.15);
+}
+
+body.marketing > main .btn.bg-primary {
+  --button-fill: #17171d;
+  --button-fill: light-dark(#17171d, #fff6eb);
+  --button-tint: white;
+  --button-tint: light-dark(white, black);
+  color: #fff !important;
+  color: light-dark(#fff, #17171d) !important;
+  background-color: var(--button-fill);
+
+  &:is(:hover, :focus-visible) {
+    background-color: color-mix(
+      in srgb,
+      var(--button-fill),
+      var(--button-tint) 8%
+    );
+  }
+
+  &:active {
+    background-color: color-mix(
+      in srgb,
+      var(--button-fill),
+      var(--button-tint) 14%
+    );
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      background-color 125ms ease-in-out,
+      translate 125ms ease-in-out;
+
+    &:is(:hover, :focus-visible):not(:active) {
+      translate: 0 -1px;
+    }
+  }
+}
+
+.marketing
+  :is(
+    #hcb-home
+      :is(
+        .hcb-link,
+        .hcb-foot-link,
+        .hcb-quick a,
+        .hcb-compare-link,
+        .hcb-enquiries a:not(.btn)
+      ),
+    .ais-crosslink a,
+    .mk-faq__back,
+    .mk-faq-page__head p a,
+    .mk-faq-content p a
+  ):is(:hover, :focus-visible, :active) {
+  text-decoration: underline 1.5px currentColor;
+  text-underline-offset: 0.21em;
+}
+
+.marketing > :where(main, .hcb-subnav) :focus-visible {
+  outline: 3px solid #174fa8;
+  outline: 3px solid light-dark(#174fa8, #aacaff);
+  outline-offset: 3px;
+}
+
+.marketing > footer {
+  margin-top: 0;
+  padding: 2rem 1rem;
+}
+
+.marketing > footer nav {
+  margin-bottom: 1rem;
+}
+
+.marketing > footer nav a {
+  color: var(--hcb-link);
+  padding-block: 0.4rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.marketing > footer nav a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.marketing > footer p,
+.marketing > footer p .whitespace-nowrap {
+  color: var(--hcb-muted);
+}
+
+.marketing-form__input::placeholder {
+  color: var(--hcb-text);
+  opacity: 0.72;
+}
+
+html {
+  scroll-behavior: smooth;
+  overflow-x: clip;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* Smooth anchor scroll offset for sticky HCB sub-nav */
+#apply,
+#funder-ready,
+#how-it-works,
+#organizations,
+#fees,
+#comparison,
+#questions,
+#who-can-apply {
+  scroll-margin-top: calc(var(--hcb-nav-height) + 16px);
+}
+@media (max-width: 860px) {
+  body.marketing {
+    --hcb-nav-height: 88px;
+  }
+}

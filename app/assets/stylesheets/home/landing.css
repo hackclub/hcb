@@ -1,0 +1,263 @@
+#hcb-home article {
+  --hcb-space: clamp(40px, 6vw, 80px);
+  --hcb-prose: clamp(17px, 1.5vw, 20px);
+}
+#hcb-home .hcb-wrap {
+  max-width: 1200px;
+  width: calc(100% - 2 * clamp(16px, 4vw, 64px));
+}
+#hcb-home .hcb-title,
+#hcb-home .hcb-heading h1 {
+  font: 400 clamp(32px, 4vw, 48px)/1.1 var(--display-face);
+  letter-spacing: normal;
+  text-wrap: balance;
+}
+#hcb-home .hcb-hero-in {
+  color: var(--hcb-link);
+}
+#hcb-home .hcb-closing::before {
+  --grid-pink: #fcc8bf;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: none;
+  mask:
+    linear-gradient(transparent, white 40%),
+    radial-gradient(ellipse 460px 68% at 50% 50%, transparent 66%, white);
+  mask-composite: intersect;
+  background:
+    linear-gradient(90deg, var(--grid-pink) 1px, transparent 1px),
+    linear-gradient(var(--grid-pink) 1px, transparent 1px);
+  background-size: 48px 48px;
+  opacity: 0.18;
+}
+#hcb-home .hcb-heading h1 {
+  font-size: clamp(36px, 5.1vw, 78px);
+  line-height: 1.04;
+}
+#hcb-home .hcb-heading .hcb-lead {
+  line-height: 1.4;
+}
+#hcb-home .btn svg {
+  margin: 0;
+  width: 16px;
+}
+#hcb-home .hcb-quick a:hover {
+  text-decoration: underline;
+}
+#hcb-home .hcb-motion {
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+#hcb-home .hcb-guide {
+  padding: clamp(18px, 2.2vw, 22px) clamp(20px, 2.8vw, 28px);
+  border-radius: 20px;
+}
+#hcb-home .hcb-guide:hover {
+  background: #27064285;
+}
+#hcb-home :is(.hcb-tile, .hcb-calculator) {
+  background: var(--background);
+  border-radius: 20px;
+  border: 1px solid var(--border);
+}
+#hcb-home .hcb-tile {
+  padding: clamp(14px, 1.5vw, 20px);
+  transition: border-color 0.2s;
+}
+#hcb-home .hcb-tile:hover {
+  border-color: var(--hcb-muted);
+}
+#hcb-home .hcb-tile .hcb-project-badge {
+  display: inline-block;
+  font-size: 14px;
+  font-weight: 700;
+}
+#hcb-home .hcb-tile-name {
+  font-size: 22px;
+  line-height: 1.15;
+}
+#hcb-home .hcb-calculator input[type='range'] {
+  width: 100%;
+  accent-color: #ec3750;
+  background: transparent;
+}
+#hcb-home .hcb-faq summary {
+  cursor: pointer;
+}
+#hcb-home .hcb-closing {
+  padding-bottom: clamp(80px, 7vw, 100px);
+}
+@media (max-width: 767px) {
+  #hcb-home .hcb-closing {
+    padding-bottom: min(26vw, 108px);
+  }
+}
+#hcb-home .hcb-closing .hcb-title {
+  font-size: clamp(36px, 5vw, 68px);
+}
+@container hcb-page (max-width:695px) {
+  #hcb-home .hcb-heading h1 {
+    font-size: clamp(26px, 8.55cqw, 46px);
+  }
+  #hcb-home .hcb-act :is(.btn, .hcb-link) {
+    font-size: 15px;
+    min-height: 46px;
+    padding-inline: 14px;
+  }
+  #hcb-home .hcb-act {
+    gap: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #hcb-home .hcb-motion {
+    display: none;
+  }
+  #hcb-home * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+#hcb-home .hcb-compare table {
+  width: 100%;
+}
+#hcb-home .hcb-presets button {
+  background: var(--surface);
+  min-height: 40px;
+  border-radius: 999px;
+  font-weight: 600;
+}
+#hcb-home .hcb-presets button:hover {
+  background: var(--surface-hover);
+}
+#hcb-home .hcb-presets button[aria-pressed='true'] {
+  color: var(--hcb-link);
+}
+#hcb-home .hcb-calculator input[type='range'] {
+  margin: 12px 0 16px;
+}
+#hcb-home .hcb-guide h2 {
+  font-weight: 700;
+}
+#hcb-home .hcb-quick {
+  font-size: 16px;
+}
+#hcb-home .hcb-quick a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#hcb-home .hcb-choices button {
+  font-size: clamp(18px, 1.5vw, 21px);
+}
+#hcb-home .hcb-choice p {
+  font-size: clamp(16px, 1.25vw, 18px);
+}
+#hcb-home .hcb-fees {
+  background: var(--background);
+}
+#hcb-home .hcb-compare {
+  border-top: 1px solid var(--hcb-line);
+}
+@media (max-width: 695px) {
+  #hcb-home .hcb-quick {
+    font-size: 14px;
+  }
+  #hcb-home .hcb-presets button {
+    font-size: 14px;
+  }
+}
+/* Hack Club pill shape with the HCB secondary button states. */
+#hcb-home .hcb-enquiries .hcb-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 17px/1.25 var(--font-product);
+  padding: 11px 24px;
+  min-height: 46px;
+  border-radius: 9999px;
+  box-shadow: inset 0 0 0 1px currentColor;
+  text-wrap: balance;
+  text-decoration: none;
+  color: var(--hcb-link);
+  background-color: var(--background);
+  &:is(:hover, :focus-visible) {
+    background-color: color-mix(in srgb, var(--background), var(--hcb-link) 8%);
+  }
+  &:active {
+    background-color: color-mix(
+      in srgb,
+      var(--background),
+      var(--hcb-link) 14%
+    );
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      background-color 125ms ease-in-out,
+      translate 125ms ease-in-out;
+    &:is(:hover, :focus-visible):not(:active) {
+      translate: 0 -1px;
+    }
+  }
+}
+@container hcb-page (max-width:695px) {
+  #hcb-home .hcb-compare table {
+    --plan-width: 28%;
+    padding-bottom: 8px;
+  }
+  #hcb-home .hcb-compare tr::after {
+    left: 2px;
+    width: calc(var(--plan-width) - 4px);
+  }
+  #hcb-home .hcb-compare table::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: var(--plan-width);
+    z-index: -1;
+    background: var(--plan-surface);
+    border: 2px solid var(--plan-edge);
+    border-radius: 14px;
+    box-shadow: var(--plan-shadow);
+  }
+  #hcb-home .hcb-compare thead {
+    top: var(--hcb-nav-height);
+    background: transparent;
+  }
+  #hcb-home .hcb-compare thead tr {
+    background: var(--background);
+  }
+  #hcb-home .hcb-compare tr > :nth-child(2) {
+    border: 0;
+    box-shadow: none;
+    background: none;
+    border-radius: 0;
+    margin: 0 6px 0 0;
+  }
+  #hcb-home .hcb-compare thead tr > th:nth-child(2) {
+    border: 2px solid var(--plan-edge);
+    border-bottom: 0;
+    border-radius: 14px 14px 0 0;
+    background: var(--plan-surface);
+    width: calc(100% * 28 / 30);
+  }
+  #hcb-home .hcb-compare th:first-child {
+    grid-column: 2/4;
+    text-align: left;
+    padding: 14px 4px 4px;
+  }
+  #hcb-home .hcb-compare thead th:first-child {
+    height: auto;
+    border: 0;
+  }
+  #hcb-home .hcb-compare tbody tr:not(.hcb-group) > :nth-child(2) {
+    grid-row: 2;
+    grid-column: 1;
+  }
+  #hcb-home .hcb-compare thead tr > :nth-child(2) {
+    grid-row: 1/3;
+    grid-column: 1;
+    padding-top: 48px;
+  }
+}

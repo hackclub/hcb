@@ -1,0 +1,89 @@
+<%# locals: () %>
+
+<%= render layout: "static_pages/home/story", locals: {
+      steps: %w[Invite Upload Approve Paid],
+      description: "Reboot invites Sam Rivera to submit trip expenses. Sam uploads a hotel receipt. The team approves the $128 report and HCB reimburses Sam by ACH after review."
+    } do %>
+  <%= render layout: "static_pages/home/story_mail" do %>
+    <%# reimbursement_mailer/invitation %>
+    <p>Hi Sam Rivera,</p>
+    <p>The Reboot team has invited you to submit a reimbursement report for <em>Chicago trip</em>.</p>
+    <p>
+      <u>Open your reimbursement report</u> to learn more and begin submitting expenses.
+      If you have any questions, please contact Reboot.
+    </p>
+    <p>Sincerely,<br><br>The HCB Team</p>
+    <p><i>Reboot is fiscally sponsored by The Hack Foundation (d.b.a. HCB), a <span class="whitespace-nowrap">501(c)(3)</span> nonprofit (EIN: 81-2908499).</i></p>
+  <% end %>
+  <%# reimbursement/reports/show, expenses/form, receipts/form_v3 and reports/actions %>
+  <div class="gift-web gift-report">
+    <div class="gift-person">
+      <span>Sam Rivera is requesting $128.00 for</span>
+      <div class="gift-stack">
+        <span class="badge bg-muted gift-draft">Draft</span>
+        <span class="badge bg-info gift-review">Review Requested</span>
+        <span class="badge bg-purple gift-pending">Processing</span>
+      </div>
+    </div>
+    <div class="gift-heading">Chicago trip</div>
+    <div class="card gift-expense">
+      <div class="card__banner">
+        <code>#1</code>
+        Hotel in Chicago
+        <div class="gift-stack">
+          <%= inline_icon "checkmark", class: "gift-draft" %>
+          <%= inline_icon "private", class: "gift-review" %>
+        </div>
+      </div>
+      <div class="gift-fields">
+        <div>Memo<div class="gift-input">Hotel in Chicago</div></div>
+        <div>Amount<div class="gift-input">$128.00</div></div>
+        <div class="gift-category">Category<div class="gift-input">Travel</div></div>
+        <div class="gift-context">Description<div class="gift-input">This was for...</div></div>
+      </div>
+      <div class="gift-stack gift-upload">
+        <div class="receipt-ticket">
+          <%= inline_icon "plus" %>
+          <strong>Add a receipt</strong>
+          <small>Click, or drop a file here</small>
+          <small>Images or PDFs, up to 50 MB</small>
+        </div>
+        <%= image_tag "home/receipt.webp", alt: "", class: "gift-file" %>
+      </div>
+    </div>
+    <div class="gift-stack gift-buttons">
+      <span class="btn bg-info gift-submit gift-draft"><%= inline_icon "send" %> Submit &amp; request review</span>
+      <span class="btn bg-success gift-approve gift-review"><%= inline_icon "thumbsup" %> Approve and reimburse</span>
+      <span class="btn bg-info gift-pending"><%= inline_icon "clock" %> Pending HCB team review</span>
+    </div>
+  </div>
+  <div class="gift-web gift-paid">
+    <div class="gift-person">
+      <span>Sam Rivera was reimbursed $128.00 for</span>
+      <span class="badge bg-success">Reimbursed</span>
+    </div>
+    <div class="gift-heading">Chicago trip</div>
+    <div class="statset">
+      <div class="stat">
+        <span class="stat__label">Amount requested</span>
+        <span class="stat__value">128.00</span>
+      </div>
+      <div class="stat stat--plain">
+        <span class="stat__label">Expenses approved</span>
+        <span class="stat__value">1/1</span>
+      </div>
+      <div class="stat">
+        <span class="stat__label">Amount approved</span>
+        <span class="stat__value">128.00</span>
+      </div>
+    </div>
+    <div class="gift-hint">The creator of this report has been reimbursed.</div>
+    <%# reimbursement/reports/conversation, visible to both Sam and the organizer %>
+    <div class="gift-question">Timeline</div>
+    <div class="gift-timeline">
+      <div><%= inline_icon "thumbsup" %> Alex L approved on behalf of Reboot</div>
+      <div><%= inline_icon "admin" %> HCB approved this report on behalf of the HCB team</div>
+      <div class="gift-payout"><%= inline_icon "payment-transfer" %> Sam Rivera received $128.00 by ACH</div>
+    </div>
+  </div>
+<% end %>

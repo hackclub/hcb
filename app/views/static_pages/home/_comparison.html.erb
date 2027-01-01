@@ -1,0 +1,110 @@
+<%# locals: () %>
+
+<section class="hcb-compare" id="comparison" aria-labelledby="hc-compare-title">
+  <div class="hcb-wrap">
+    <h2 id="hc-compare-title" class="hcb-title">How HCB compares.</h2>
+    <p class="hcb-prose">
+      On your first day with HCB, you can publish a donation page, issue team cards, and send a funder five
+      years of audits from The Hack Foundation.
+    </p>
+    <table aria-labelledby="hc-compare-title">
+      <colgroup>
+        <col>
+        <col>
+        <col>
+        <col>
+      </colgroup>
+      <thead>
+        <tr>
+          <th scope="col">Getting started</th>
+          <th scope="col">
+            <span class="hcb-compare-brand">
+              <img src="/hcb-home/hcb.svg" alt="">
+              HCB
+            </span>
+          </th>
+          <th scope="col">Another fiscal sponsor</th>
+          <th scope="col">New nonprofit</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">Time to accept grants</th>
+          <td>Days</td>
+          <td>
+            <span class="hcb-range">4 – 8+</span>
+            weeks
+          </td>
+          <td><%= render "static_pages/home/fee_tip", fee: :wait, comparison: true %></td>
+        </tr>
+        <tr>
+          <th scope="row">Startup costs</th>
+          <td>$0</td>
+          <td>Varies</td>
+          <td><%= render "static_pages/home/fee_tip", fee: :setup, comparison: true %></td>
+        </tr>
+        <tr>
+          <th scope="row">Fees or overhead</th>
+          <td><%= render "static_pages/home/fee_tip", fee: :hcb, comparison: true %></td>
+          <td>
+            <%= render "static_pages/home/fee_tip", fee: :sponsor, comparison: true %>
+            <small>Minimum may apply</small>
+          </td>
+          <td><%= render "static_pages/home/fee_tip", fee: :overhead, comparison: true %></td>
+        </tr>
+      </tbody>
+      <tbody>
+        <tr class="hcb-group"><th scope="rowgroup" colspan="4">What your team gets</th></tr>
+        <tr>
+          <th scope="row">Cards, dashboard &amp; donation pages</th>
+          <td>
+            <svg class="hcb-check" viewBox="0 0 24 24" role="img" aria-label="Included">
+              <use href="#hcb-check" />
+            </svg>
+          </td>
+          <td>Varies</td>
+          <td>Your software</td>
+        </tr>
+        <tr>
+          <th scope="row">Bookkeeping &amp; tax filing</th>
+          <td>
+            <svg class="hcb-check" viewBox="0 0 24 24" role="img" aria-label="Included">
+              <use href="#hcb-check" />
+            </svg>
+          </td>
+          <td>
+            <svg class="hcb-check" viewBox="0 0 24 24" role="img" aria-label="Included">
+              <use href="#hcb-check" />
+            </svg>
+          </td>
+          <td>Your team</td>
+        </tr>
+        <tr>
+          <th scope="row">Payroll &amp; contractor payments</th>
+          <td>
+            <svg class="hcb-check" viewBox="0 0 24 24" role="img" aria-label="Included">
+              <use href="#hcb-check" />
+            </svg>
+          </td>
+          <td>Varies</td>
+          <td>Your team</td>
+        </tr>
+      </tbody>
+      <tbody>
+        <tr class="hcb-group"><th scope="rowgroup" colspan="4">What funders can review</th></tr>
+        <tr>
+          <th scope="row">Audit history</th>
+          <td><a href="https://the.hackfoundation.org/">5 clean years</a></td>
+          <td>Varies</td>
+          <td>None yet</td>
+        </tr>
+        <tr>
+          <th scope="row">Form 990 filings</th>
+          <td><a href="https://the.hackfoundation.org/">Public</a></td>
+          <td>Varies</td>
+          <td>None yet</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>

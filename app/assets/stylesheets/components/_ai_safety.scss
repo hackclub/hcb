@@ -1,206 +1,9 @@
-// The AI safety and funder guides share a type scale, page grid and paper treatment.
-@font-face {
-  font-family: 'Inter';
-  font-weight: 100 900;
-  font-display: swap;
-  src: url('/fonts/inter/latin.woff2') format('woff2');
-}
-
-:root:has(.mk-ais) {
-  background: #fcfcfb;
-  @media (prefers-color-scheme: dark) {
-    color-scheme: dark;
-    background: #141416;
-  }
-}
-
-.marketing:has(.mk-ais) {
-  --ink: #19191c;
-  --copy: #53535b;
-  --edge: #dedee2;
-  --page: #fcfcfb;
-  --sheet: #fff;
-  --quiet: #f1f1ef;
-  --accent: #d32641;
-  --wave: #eb3652;
-  --small: 0.875rem;
-  --text: 1rem;
-  --lead: 1.125rem;
-  --heading: clamp(1.65rem, 3vw, 2rem);
-  --mk-nav-h: 76px;
-  --section: clamp(40px, 5vw, 64px);
-  @media (prefers-color-scheme: dark) {
-    color-scheme: dark;
-    --ink: #f7f7f6;
-    --copy: #c2c2c5;
-    --edge: #38383c;
-    --page: #141416;
-    --sheet: #1c1c1f;
-    --quiet: #252528;
-    --accent: #ff7b8c;
-    .mk-funders img {
-      filter: brightness(0) invert(1);
-    }
-  }
-
-  background: var(--page);
-  color: var(--ink);
-  font:
-    400 var(--text)/1.6 'Inter',
-    sans-serif;
-  letter-spacing: -0.018em;
-  :where(h1, h2, h3, label, input, textarea, button, legend) {
-    font-family: inherit;
-    color: inherit;
-  }
-  :is(a, button, summary, input, textarea):focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 4px;
-  }
-  .ais-wrap,
-  .marketing-nav__inner,
-  .marketing-footer__inner,
-  .marketing-footer__legal {
-    max-width: 1264px;
-    width: 100%;
-    padding-inline: clamp(20px, 6vw, 72px);
-    margin-inline: auto;
-  }
-  .marketing-nav {
-    background: var(--page);
-    box-shadow: inset 0 -1px var(--edge);
-    &__inner {
-      height: var(--mk-nav-h);
-      justify-content: space-between;
-    }
-    &__brand {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      font-size: var(--lead);
-      font-weight: 500;
-      letter-spacing: -0.04em;
-      white-space: nowrap;
-      span {
-        color: var(--copy);
-      }
-    }
-    &__logo {
-      gap: 8px;
-      font-weight: 750;
-      color: inherit;
-      svg {
-        fill: var(--accent);
-      }
-    }
-    &__actions {
-      gap: 24px;
-    }
-    &__login,
-    &__dashboard {
-      color: var(--ink);
-      background: none;
-      box-shadow: none;
-      font-size: var(--small);
-      font-weight: 550;
-    }
-    .marketing-btn {
-      height: 40px;
-      padding: 0 16px;
-      background: var(--ink);
-      color: var(--page);
-      box-shadow: none;
-      font-size: var(--small);
-      border-radius: 8px;
-      &:hover {
-        opacity: 0.85;
-      }
-    }
-    @media (max-width: 639.98px) {
-      &__inner,
-      &__actions {
-        gap: 12px;
-      }
-      &__brand span {
-        display: none;
-      }
-      &__login {
-        display: inline-flex;
-        align-items: center;
-        min-height: 40px;
-      }
-      .marketing-btn {
-        padding-inline: 10px;
-      }
-    }
-  }
-  @media (max-width: 899.98px) {
-    --mk-nav-h: 64px;
-  }
-  .marketing-footer {
-    background: var(--quiet);
-    border-top: 1px solid var(--edge);
-    padding-block: var(--section);
-    @media (min-width: 860px) {
-      .marketing-footer__inner {
-        grid-template-columns: 1fr 3fr;
-      }
-    }
-    .marketing-footer__cols {
-      @media (min-width: 620px) {
-        grid-template-columns: 1.3fr 1.2fr 1fr 1fr;
-      }
-      a[aria-current='page'] {
-        color: var(--ink);
-        font-weight: 600;
-      }
-    }
-    .marketing-footer__legal {
-      border: 0;
-      padding-top: 0;
-      margin-top: 32px;
-    }
-    .marketing-footer__brand img {
-      filter: grayscale(1);
-    }
-    h3,
-    p,
-    a {
-      font-size: var(--small);
-      color: var(--copy);
-      line-height: 1.6;
-      letter-spacing: inherit;
-      text-transform: none;
-    }
-    h3,
-    a:hover {
-      color: var(--ink);
-    }
-  }
-}
-
 .mk-ais {
   [id] {
-    scroll-margin-top: calc(var(--mk-nav-h) + 32px);
-  }
-  h1,
-  h2,
-  h3 {
-    font-weight: 620;
-    text-wrap: balance;
-  }
-  .ais-research-title {
-    --hero-size: clamp(2.5rem, 3.75vw, 3rem);
-  }
-  h1 {
-    font-size: var(--hero-size, clamp(2.5rem, 4.4vw, 3.5rem));
-    line-height: 1.08;
-    letter-spacing: -0.054em;
+    scroll-margin-top: calc(var(--hcb-nav-height) + 32px);
   }
   h2 {
     font-size: var(--heading);
-    line-height: 1.18;
-    letter-spacing: -0.045em;
     margin-bottom: 24px;
   }
   h3 {
@@ -209,7 +12,7 @@
     letter-spacing: -0.02em;
   }
   p {
-    color: var(--copy);
+    color: var(--hcb-text);
     text-wrap: pretty;
   }
   p + p {
@@ -217,40 +20,19 @@
   }
   strong {
     font-weight: 600;
-    color: var(--ink);
+    color: var(--hcb-ink);
   }
   a {
-    color: var(--ink);
-    font-weight: 550;
-    text-decoration-color: var(--edge);
+    color: var(--hcb-ink);
+    font-weight: 600;
+    text-decoration-color: var(--hcb-line);
     text-underline-offset: 4px;
   }
+  p a,
+  li > a,
   a:hover,
   summary:hover {
-    color: var(--accent);
-  }
-  .ais-button,
-  .marketing-form__submit {
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 16px;
-    padding: 12px 20px;
-    border: 0;
-    border-radius: 8px;
-    font-size: var(--text);
-    font-weight: 600;
-    letter-spacing: inherit;
-    background: #d32641;
-    color: white;
-    line-height: 1.5;
-    text-decoration: none;
-    transition: background 0.15s;
-    &:hover {
-      background: #b71d35;
-      color: white;
-    }
+    color: var(--hcb-link);
   }
   summary {
     display: flex;
@@ -259,7 +41,7 @@
     list-style: none;
     cursor: pointer;
     gap: 16px;
-    font-weight: 550;
+    font-weight: 600;
     &::-webkit-details-marker {
       display: none;
     }
@@ -278,14 +60,16 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  border-bottom: 1px solid var(--edge);
+  border-bottom: 1px solid var(--hcb-line);
+  background: var(--hcb-sky);
+  --wave: #ffdfed66;
   &::before {
     content: '';
     position: absolute;
     z-index: -1;
     inset: 0 0 0 49%;
     background: linear-gradient(to right, transparent 3%, var(--wave) 40%);
-    mask: url('/brand/ai-safety-engraving.svg') center / 100% 100% no-repeat;
+    // The engraving mask is in marketing/theme.css: the asset host that serves this sheet sends no CORS headers.
     opacity: 0.9;
   }
   .ais-grid {
@@ -296,6 +80,12 @@
     padding-block: clamp(64px, 6.5vw, 96px);
   }
   .mk-ais__head {
+    --hcb-link: white;
+    --hcb-ink: white;
+    color: var(--hcb-ink);
+    p {
+      color: inherit;
+    }
     > p:first-of-type {
       max-width: 48ch;
       font-size: var(--lead);
@@ -329,17 +119,6 @@
     a {
       text-decoration: none;
     }
-    span:first-child {
-      display: flex;
-    }
-    img {
-      border-radius: 50%;
-      border: 2px solid var(--page);
-      object-fit: cover;
-      & + img {
-        margin-left: -8px;
-      }
-    }
   }
 }
 
@@ -358,8 +137,8 @@
   position: relative;
   filter: drop-shadow(0 12px 20px rgba(24, 24, 27, 0.09))
     drop-shadow(0 2px 2px rgba(24, 24, 27, 0.06));
-  background: var(--sheet);
-  border: 1px solid var(--edge);
+  background: var(--hcb-white);
+  border: 1px solid var(--hcb-line);
   border-bottom: 0;
   &::after {
     content: '';
@@ -368,9 +147,12 @@
     left: 0;
     right: 0;
     height: 12px;
-    background: var(--sheet);
+    background: var(--hcb-white);
     mask: radial-gradient(circle at 50% 100%, transparent 6px, black 6.5px)
       center / 16px 100%;
+  }
+  h2 {
+    font-size: 1.5rem;
   }
   .ais-packet,
   .ais-budget {
@@ -383,7 +165,7 @@
   }
   ul {
     padding: 16px 0 0;
-    border-top: 1px dashed var(--edge);
+    border-top: 1px dashed var(--hcb-line);
     margin: 24px 0 0;
     list-style: none;
   }
@@ -397,21 +179,21 @@
     padding: 8px 10px;
     margin-inline: -10px;
     border-radius: 8px;
-    font-weight: 500;
-    color: var(--ink);
+    font-weight: 600;
+    color: var(--hcb-ink);
     text-decoration: none;
     transition:
       background 0.15s,
       color 0.15s;
     span {
       text-decoration: underline;
-      text-decoration-color: var(--edge);
+      text-decoration-color: var(--hcb-line);
       text-underline-offset: 4px;
       transition: text-decoration-color 0.15s;
     }
     &:hover {
       background: var(--quiet);
-      color: var(--accent);
+      color: var(--hcb-link);
       span {
         text-decoration-color: currentColor;
       }
@@ -419,125 +201,7 @@
   }
   svg {
     flex: none;
-    color: var(--accent);
-  }
-}
-.ais-modal {
-  padding: 0;
-  border: 1px solid var(--edge);
-  border-radius: 12px;
-  background: var(--sheet);
-  color: var(--ink);
-  width: min(460px, calc(100% - 32px));
-  max-width: none;
-  max-height: calc(100dvh - 32px);
-  overflow-y: auto;
-  margin: auto;
-  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.22);
-  &::backdrop {
-    background: rgba(20, 20, 22, 0.55);
-    backdrop-filter: blur(2px);
-  }
-  &__sheet {
-    padding: 28px;
-  }
-  &__head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    margin-bottom: 8px;
-    h2 {
-      margin: 0;
-      font-size: 1.35rem;
-    }
-  }
-  &__close {
-    appearance: none;
-    border: 0;
-    background: transparent;
-    color: var(--copy);
-    font-size: 1.5rem;
-    line-height: 1;
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
-    cursor: pointer;
-    display: grid;
-    place-items: center;
-    &:hover {
-      background: var(--quiet);
-      color: var(--ink);
-    }
-  }
-  &__sub {
-    font-size: var(--small);
-    margin: 0 0 20px;
-  }
-  &__error {
-    margin: 0 0 14px;
-    color: var(--accent);
-    font-size: var(--small);
-    font-weight: 500;
-  }
-  &__form {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-  }
-  &__field {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    label {
-      font-size: var(--small);
-      font-weight: 550;
-      margin: 0;
-    }
-  }
-  &__optional {
-    color: var(--copy);
-    font-weight: 400;
-  }
-  input.ais-modal__input,
-  textarea.ais-modal__input {
-    width: 100%;
-    max-width: none;
-    height: 44px;
-    padding: 8px 12px;
-    border-radius: 8px;
-    border: 1px solid var(--edge);
-    background: var(--page);
-    color: var(--ink);
-    font-size: var(--text);
-    box-shadow: none;
-    &::placeholder {
-      color: var(--copy);
-    }
-    &:focus {
-      outline: 2px solid var(--accent);
-      outline-offset: 0;
-      box-shadow: none;
-    }
-    &.ais-modal__input--error,
-    &[aria-invalid='true'] {
-      border-color: var(--accent);
-    }
-  }
-  textarea.ais-modal__textarea {
-    height: auto;
-    min-height: 92px;
-    line-height: 1.55;
-    resize: vertical;
-  }
-  &__submit {
-    width: 100%;
-    margin-top: 2px;
-  }
-  &__hint {
-    margin: 0;
-    font-size: var(--small);
-    color: var(--copy);
+    color: var(--hcb-link);
   }
 }
 .ais-budget {
@@ -550,7 +214,7 @@
     font-variant-numeric: tabular-nums;
   }
   label {
-    font-weight: 550;
+    font-weight: 600;
     display: block;
     margin: 0;
   }
@@ -566,7 +230,7 @@
     font-weight: 600;
     line-height: 1.25;
     &:focus-within {
-      outline: 2px solid var(--accent);
+      outline: 2px solid var(--hcb-link);
     }
     #grant-amount {
       padding: 0;
@@ -581,7 +245,7 @@
       box-shadow: none;
     }
     &__icon {
-      color: var(--copy);
+      color: var(--hcb-text);
       padding: 4px;
       flex: none;
     }
@@ -591,7 +255,7 @@
     }
   }
   #grant-error {
-    color: var(--accent);
+    color: var(--hcb-link);
     margin: -12px 0 16px;
   }
   .ais-sum {
@@ -602,15 +266,15 @@
     flex-wrap: wrap;
     overflow-wrap: anywhere;
     span {
-      color: var(--ink);
-      font-weight: 550;
+      color: var(--hcb-ink);
+      font-weight: 600;
     }
     &:last-child {
-      border-top: 1px dashed var(--edge);
+      border-top: 1px dashed var(--hcb-line);
       margin-top: 16px;
       padding-top: 16px;
-      color: var(--ink);
-      font-weight: 550;
+      color: var(--hcb-ink);
+      font-weight: 600;
       strong {
         font-size: 1.5rem;
         line-height: 1.25;
@@ -622,7 +286,7 @@
     margin-top: 24px;
   }
   summary {
-    color: var(--copy);
+    color: var(--hcb-text);
   }
   details p {
     margin-top: 12px;
@@ -636,21 +300,21 @@
 }
 .ais-index {
   position: sticky;
-  top: calc(var(--mk-nav-h) + 32px);
+  top: calc(var(--hcb-nav-height) + 32px);
   align-self: start;
   a {
     display: block;
     padding: 8px 0;
     font-size: var(--small);
-    color: var(--copy);
+    color: var(--hcb-text);
     text-decoration: none;
-    font-weight: 500;
-    border-left: 2px solid var(--edge);
+    font-weight: 600;
+    border-left: 2px solid var(--hcb-line);
     padding-left: 16px;
   }
   a[aria-current='location'] {
-    color: var(--accent);
-    border-color: var(--accent);
+    color: var(--hcb-link);
+    border-color: var(--hcb-link);
     font-weight: 600;
   }
 }
@@ -660,8 +324,8 @@
   > figure + section[id] {
     margin-top: var(--section);
     padding-top: var(--section);
-    border-top: 1px solid var(--edge);
-    scroll-margin-top: var(--mk-nav-h);
+    border-top: 1px solid var(--hcb-line);
+    scroll-margin-top: var(--hcb-nav-height);
   }
   .ais-crosslink {
     margin-top: 24px;
@@ -676,7 +340,7 @@
       }
     }
     span {
-      color: var(--accent);
+      color: var(--hcb-link);
     }
   }
   .ais-timeline {
@@ -702,8 +366,8 @@
       width: 32px;
       height: 32px;
       border-radius: 50%;
-      color: var(--accent);
-      background: color-mix(in srgb, var(--accent) 8%, var(--page));
+      color: var(--hcb-link);
+      background: color-mix(in srgb, var(--hcb-link) 8%, var(--hcb-paper));
       font-size: var(--small);
       font-weight: 600;
     }
@@ -713,7 +377,7 @@
       top: 36px;
       bottom: -12px;
       left: 16px;
-      border-left: 1px solid var(--edge);
+      border-left: 1px solid var(--hcb-line);
     }
     h3 {
       font-size: var(--lead);
@@ -724,7 +388,7 @@
 .ais-rows {
   margin-top: 24px;
   article {
-    border-top: 1px solid var(--edge);
+    border-top: 1px solid var(--hcb-line);
     display: grid;
     gap: 24px;
     grid-template-columns: 160px 1fr;
@@ -732,9 +396,6 @@
   }
 }
 // Interactive UI clone of HCB's real ledger and slide-over transaction popover.
-// Resets marketing page typography/colors back to HCB's real app chrome and
-// mirrors app/assets/stylesheets/_dark.scss under prefers-color-scheme: dark
-// (marketing.html.erb sets html[data-dark="false"]).
 .ais-ledger {
   margin: 32px 0 0;
 
@@ -746,7 +407,7 @@
     letter-spacing: normal;
     color: $black;
     background-color: $snow;
-    border: 1px solid var(--edge);
+    border: 1px solid var(--hcb-line);
     border-radius: 12px;
     box-shadow:
       0 1px 2px rgba(0, 0, 0, 0.04),
@@ -892,11 +553,11 @@
     }
 
     &:focus-within {
-      border-color: $blue;
-      box-shadow: inset 0 0 0 1px $blue;
+      border-color: var(--hcb-link);
+      box-shadow: inset 0 0 0 1px var(--hcb-link);
     }
 
-    .marketing:has(.mk-ais) & input:focus-visible {
+    .marketing & input:focus-visible {
       outline: 0;
     }
   }
@@ -940,7 +601,7 @@
       background: transparent;
       color: $black;
       font-size: 0.8125rem;
-      font-weight: 500;
+      font-weight: 600;
       text-align: left;
       cursor: pointer;
 
@@ -949,8 +610,8 @@
       }
 
       &.menu__action--active {
-        background-color: rgba($blue, 0.14);
-        color: darken($blue, 14%);
+        background-color: rgba($red, 0.12);
+        color: var(--hcb-link);
         font-weight: 600;
       }
     }
@@ -1003,7 +664,7 @@
     th {
       font-size: 0.8125rem;
       color: $muted;
-      font-weight: 500;
+      font-weight: 600;
       padding: 0.375rem 0.5rem;
       background-color: rgba(0, 0, 0, 0.01);
 
@@ -1040,16 +701,32 @@
       overflow: visible;
     }
 
-    &:hover .ais-ledger__memo-btn {
-      text-decoration: underline;
+    &:hover,
+    &:has(.ais-ledger__memo-btn:focus-visible) {
+      &.transaction--negative {
+        background-color: rgba($red, 0.2);
+
+        html[data-dark='true'] & {
+          background-color: rgba(map-get($palette, error), 0.4);
+        }
+      }
+
+      &.transaction--positive {
+        background-color: rgba($green, 0.2);
+
+        html[data-dark='true'] & {
+          background-color: rgba($green, 0.4);
+        }
+      }
     }
 
-    &.transaction--negative:hover {
-      background-color: rgba($red, 0.175);
-    }
+    // The memo button activates the whole row, including on Enter.
+    &:has(.ais-ledger__memo-btn:focus-visible) {
+      @include focus-ring(inset);
 
-    &.transaction--positive:hover {
-      background-color: rgba($green, 0.2);
+      .ais-ledger__memo-btn {
+        outline: none;
+      }
     }
   }
 
@@ -1076,12 +753,6 @@
     white-space: nowrap;
     display: inline-block;
     vertical-align: top;
-
-    &:focus-visible {
-      outline: 2px solid $blue;
-      outline-offset: 2px;
-      border-radius: 3px;
-    }
   }
 
   &__mobile-sub {
@@ -1230,7 +901,7 @@
     appearance: none;
     border: 0;
     background: transparent;
-    color: $blue;
+    color: var(--hcb-link);
     font: inherit;
     font-weight: 600;
     text-decoration: underline;
@@ -1246,7 +917,7 @@
     justify-content: space-between;
     gap: 8px 16px;
     font-size: var(--small);
-    color: var(--copy);
+    color: var(--hcb-text);
 
     svg {
       display: inline-block;
@@ -1254,7 +925,7 @@
     }
   }
 
-  @media (prefers-color-scheme: dark) {
+  html[data-dark='true'] & {
     &__shell {
       color: $smoke;
       background-color: $dark;
@@ -1311,8 +982,8 @@
         }
 
         &.menu__action--active {
-          background-color: rgba($blue, 0.22);
-          color: lighten($blue, 20%);
+          background-color: rgba($red, 0.18);
+          color: var(--hcb-link);
         }
       }
     }
@@ -1336,22 +1007,6 @@
     }
 
     &__row {
-      &.transaction--positive {
-        background-color: rgba($green, 0.25);
-
-        &:hover {
-          background-color: rgba($green, 0.32);
-        }
-      }
-
-      &.transaction--negative {
-        background-color: rgba(map-get($palette, error), 0.25);
-
-        &:hover {
-          background-color: rgba(map-get($palette, error), 0.34);
-        }
-      }
-
       .list-badge {
         background-color: rgba(0, 0, 0, 0.15);
         border-color: rgba(255, 255, 255, 0.14);
@@ -1362,7 +1017,7 @@
 }
 
 // Slide-over transaction popover (lifted directly under <body> by app/javascript/modal.js).
-.marketing:has(.mk-ais) .ais-ledger-popover {
+.marketing .ais-ledger-popover {
   font-family: $font-family;
   font-size: 1rem;
   line-height: 1.5;
@@ -1376,7 +1031,7 @@
   }
 
   :is(a, button, summary, input, textarea):focus-visible {
-    outline: 2px solid $blue;
+    outline: 2px solid var(--hcb-link);
     outline-offset: 2px;
   }
 
@@ -1500,7 +1155,7 @@
     }
   }
 
-  @media (prefers-color-scheme: dark) {
+  html[data-dark='true'] & {
     color: $smoke;
     background-color: $dark;
     --table-border: rgba(255, 255, 255, 0.125);
@@ -1616,16 +1271,11 @@
   }
 }
 
-@media (prefers-color-scheme: dark) {
-  .marketing:has(.mk-ais) .modal-backdrop {
-    background-color: $backdrop-dark;
-  }
-}
 .ais-stats {
   margin-block: 24px;
   padding-block: 20px;
-  border-block: 1px solid var(--edge);
-  color: var(--copy);
+  border-block: 1px solid var(--hcb-line);
+  color: var(--hcb-text);
   font-size: var(--lead);
   line-height: 1.4;
   &__num {
@@ -1634,7 +1284,7 @@
     line-height: 1.15;
     letter-spacing: -0.04em;
     font-variant-numeric: tabular-nums;
-    color: var(--ink);
+    color: var(--hcb-ink);
   }
 }
 .ais-links {
@@ -1655,24 +1305,24 @@
 }
 .ais-faq-group .ais-faq-group__title {
   margin: 0 0 8px;
-  color: var(--copy);
+  color: var(--hcb-text);
   font-size: 0.8125rem;
   font-weight: 600;
   letter-spacing: 0.07em;
   text-transform: uppercase;
 }
 .ais-faq {
-  border-top: 1px solid var(--edge);
+  border-top: 1px solid var(--hcb-line);
   summary {
     padding-block: 16px;
-    color: var(--ink);
+    color: var(--hcb-ink);
   }
   p {
     margin: 0 0 18px;
   }
 }
 .ais-funder-strip {
-  border-bottom: 1px solid var(--edge);
+  border-bottom: 1px solid var(--hcb-line);
   padding-block: 32px;
   text-align: center;
 }
@@ -1681,20 +1331,39 @@
   margin: 0;
   figcaption {
     margin-bottom: 20px;
-    color: var(--copy);
+    color: var(--hcb-text);
     font-size: var(--small);
-    font-weight: 500;
+    font-weight: 600;
   }
   .mk-funders {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    align-items: center;
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 20px 28px;
     li {
-      padding: 0;
+      display: grid;
+      place-items: center;
     }
-    li img {
-      opacity: 0.72;
+    img {
+      max-width: 100%;
+      max-height: 28px;
+      opacity: 0.78;
       filter: brightness(0);
+      html[data-dark='true'] & {
+        filter: brightness(0) invert(1);
+      }
+    }
+    .mk-funders__logo--boost {
+      max-height: 52px;
+    }
+    .mk-funders__logo--tall {
+      max-height: 38px;
+    }
+    .mk-funders__logo--wide {
+      max-height: 22px;
     }
     @container (max-width: 699px) {
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1723,7 +1392,7 @@
     gap: 8px;
     align-items: center;
     font-size: var(--small);
-    font-weight: 550;
+    font-weight: 600;
   }
   @media (max-width: 529.98px) {
     gap: 12px;
@@ -1748,28 +1417,10 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 20px;
     .marketing-form__input {
-      background: var(--sheet);
-      color: var(--ink);
-      font-size: var(--text);
-      border-radius: 8px;
-      height: 44px;
-      padding: 8px 12px;
-      box-shadow: none;
-      border: 1px solid var(--edge);
-      &::placeholder {
-        color: var(--copy);
-      }
-      &[aria-invalid='true'] {
-        border-color: var(--accent);
-      }
-    }
-    .marketing-form__textarea {
-      min-height: 132px;
-      height: auto;
-      line-height: 1.55;
+      max-width: none;
     }
     .marketing-form__label {
-      font-weight: 550;
+      font-weight: 600;
       font-size: var(--small);
       margin: 0;
     }
@@ -1802,21 +1453,21 @@
       align-items: center;
       gap: 8px;
       font-size: var(--small);
-      font-weight: 500;
+      font-weight: 600;
       cursor: pointer;
       border-radius: 8px;
-      border: 1px solid var(--edge);
+      border: 1px solid var(--hcb-line);
       &:has(:checked) {
-        border-color: var(--accent);
+        border-color: var(--hcb-link);
       }
       input {
-        accent-color: var(--accent);
+        accent-color: var(--hcb-link);
         margin: 0;
       }
     }
     .marketing-form__optional,
     .marketing-form__hint {
-      color: var(--copy);
+      color: var(--hcb-text);
       font-size: var(--small);
       font-weight: 400;
       margin: 0;
@@ -1828,12 +1479,11 @@
       width: auto;
       margin: 0;
       justify-self: start;
-      box-shadow: none;
     }
   }
   [role='alert'] {
     margin-bottom: 16px;
-    color: var(--accent);
+    color: var(--hcb-link);
   }
 }
 @media (max-width: 899.98px) {
@@ -1857,7 +1507,7 @@
     z-index: -1;
     inset: -24px -100vw -48px;
     background: var(--wave);
-    mask: url('/brand/ai-safety-engraving.svg') center / 100% 100% no-repeat;
+    // The engraving mask is in marketing/theme.css: the asset host that serves this sheet sends no CORS headers.
     opacity: 0.9;
     pointer-events: none;
   }
@@ -1873,18 +1523,8 @@
   }
 }
 @media (max-width: 599.98px) {
-  .mk-ais .ais-button {
-    text-align: center;
-    @media (max-width: 389.98px) {
-      gap: 8px;
-      padding-inline: 14px;
-    }
-  }
   .ais-packet > p {
     font-size: var(--small);
-  }
-  .mk-ais h1 {
-    font-size: clamp(2rem, 9vw, 2.5rem);
   }
   .ais-hero .ais-grid {
     padding-block: 32px 40px;
@@ -1906,9 +1546,6 @@
     grid-template-columns: 100%;
     .marketing-form__options {
       grid-template-columns: 100%;
-    }
-    .marketing-form__textarea {
-      min-height: 180px;
     }
     .marketing-form__submit {
       width: 100%;

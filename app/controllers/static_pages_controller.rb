@@ -4,10 +4,10 @@ require "net/http"
 
 class StaticPagesController < ApplicationController
   skip_verify_authorized
-  skip_before_action :signed_in_user, only: [:index, :mobile, :branding, :roles, :security]
-  skip_before_action :redirect_to_onboarding, only: [:mobile, :branding, :roles, :security]
+  skip_before_action :signed_in_user, only: [:index, :home, :mobile, :branding, :roles, :security]
+  skip_before_action :redirect_to_onboarding, only: [:home, :mobile, :branding, :roles, :security]
 
-  after_action only: [:index, :branding, :roles, :security] do
+  after_action only: [:index, :home, :branding, :roles, :security] do
     # Allow indexing home and public information pages
     response.delete_header("X-Robots-Tag")
   end
@@ -15,7 +15,7 @@ class StaticPagesController < ApplicationController
   def index
     return redirect_to first_index_path if current_user(allow_unverified: true)&.redirect_to_first_dashboard?
 
-    return redirect_to auth_users_path(require_reload: true, signup: params[:signup]) unless signed_in?
+    return home unless signed_in?
 
     @service = StaticPageService::Index.new(current_user:)
 
@@ -54,6 +54,14 @@ class StaticPagesController < ApplicationController
     @show_event_reorder_tip = current_user.organizer_positions.where.not(sort_index: nil).none?
 
     @hcb_expansion = Rails.cache.read("hcb_acronym_expansions")&.sample || "Hack Club Buckaroos"
+  end
+
+  def home
+    if !signed_in? && (params[:signup] == "true" || params[:email].present?)
+      return redirect_to auth_users_path(params.permit(:signup, :email, :purpose, :referral, :return_to))
+    end
+
+    render :home, layout: "marketing", locals: { home: true }
   end
 
   def admin_tools

@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class EventsController < ApplicationController
+  ORGANIZATION_PAGES = %w[show transactions transactions_list].freeze
+
   TRANSACTIONS_PER_PAGE = 75
   DONATIONS_PER_PAGE = 25
 
@@ -13,6 +15,8 @@ class EventsController < ApplicationController
 
   include Rails::Pagination
   before_action :set_event, except: [:index]
+  before_action :redirect_to_pending_invite, only: :transactions, if: :signed_in?
+  before_action :authorize_event_page, only: ORGANIZATION_PAGES
   before_action :set_ledger_filters, only: [:ledger]
   before_action :set_transaction_filters, only: [:transactions, :transactions_list]
   before_action except: [:show, :index] do
@@ -59,12 +63,6 @@ class EventsController < ApplicationController
 
   # GET /events/1
   def show
-    begin
-      authorize! @event
-    rescue Authz::NotAuthorized
-      return redirect_to root_path, flash: { error: "We couldn’t find that organization!" }
-    end
-
     # The Insights timeframe links only navigate their own frame, so there's
     # no need to render the rest of the page for them.
     return render partial: "events/home/insights", locals: { event: @event } if turbo_frame_request_id == "insights"
@@ -179,19 +177,6 @@ class EventsController < ApplicationController
   end
 
   def transactions
-    maybe_pending_invite = OrganizerPositionInvite.pending.find_by(user: current_user, event: @event)
-
-    if maybe_pending_invite.present?
-      skip_verify_authorized!
-      return redirect_to maybe_pending_invite
-    end
-
-    begin
-      authorize! @event
-    rescue Authz::NotAuthorized
-      return redirect_to root_path, flash: { error: "We couldn’t find that organization!" }
-    end
-
     if flash[:popover]
       @popover = flash[:popover]
       flash.delete(:popover)
@@ -199,12 +184,6 @@ class EventsController < ApplicationController
   end
 
   def transactions_list
-    begin
-      authorize! @event
-    rescue Authz::NotAuthorized
-      return redirect_to root_path, flash: { error: "We couldn’t find that organization!" }
-    end
-
     set_cacheable
 
     @order_by = allowed_to?(:order_transactions?, @event) && params[:order_by] || "date"
@@ -1458,6 +1437,26 @@ class EventsController < ApplicationController
   end
 
   private
+
+  def redirect_to_pending_invite
+    invite = OrganizerPositionInvite.pending.find_by(user: current_user, event: @event)
+    redirect_to invite if invite
+  end
+
+  def authorize_event_page
+    authorize! @event
+  rescue Authz::NotAuthorized
+    redirect_for_unavailable_event
+  end
+
+  # A missing slug and a private organization must look the same, even on filtered links.
+  def redirect_for_unavailable_event
+    if !signed_in? && action_name.in?(ORGANIZATION_PAGES)
+      redirect_to auth_users_path(return_to: request.original_url, require_reload: true)
+    else
+      super
+    end
+  end
 
   # The admin tab is only for auditors, and the donations, reimbursements and
   # card grants tabs only exist once the organization is approved and its plan

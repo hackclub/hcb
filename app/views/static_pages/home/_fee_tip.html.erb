@@ -1,0 +1,77 @@
+<%# locals: (fee:, comparison: false) %>
+
+<% id = "tip-#{'comparison-' if comparison}#{fee}" %>
+<% rate = home_pricing[:hcbPercent] %>
+<% setup_range = home_pricing[:setupEstimate].values.map { |amount| "$#{amount / 1000}k" }.join("–") %>
+<% labels = {
+     hcb: "#{rate}% flat",
+     sponsor: "#{home_pricing[:sponsorPercent].join(' – ')}% #{comparison ? 'est.' : 'fee'}",
+     setup: comparison ? "#{setup_range} est." : "Setup",
+     overhead: comparison ? "Varies by size" : "annual costs",
+     wait: "About 6 months (IRS)"
+   } %>
+<span id="<%= id %>-wrap" data-controller="menu" data-menu-placement-value="top"
+      data-menu-append-to-value="#<%= id %>-wrap" data-menu-content-id-value="<%= id %>-popover"
+      data-action="mouseleave->menu#closeUnlessFocused focusout->menu#closeUnlessFocused">
+  <button type="button" class="hcb-tip" aria-expanded="false" aria-describedby="<%= id %>"
+          data-menu-target="toggle"
+          data-action="mouseenter->menu#open focus->menu#open click->menu#open">
+    <%= labels.fetch(fee) %>
+  </button>
+  <span id="<%= id %>" data-menu-target="content" class="menu__content menu__content--2 hcb-tip-content !min-w-0 w-80 !p-3">
+    <% case fee %>
+    <% when :hcb %>
+      <strong>What does the <%= rate %>% cover?</strong>
+      A flat <%= rate %>% fee. No setup costs or monthly minimums. Covers team cards, accounting, annual audits, Form
+      990s, and support. International transfers and employer-of-record payroll are billed at cost.
+    <% when :sponsor %>
+      <strong>How we estimate fiscal sponsor fees</strong>
+      <span>
+        With Model A sponsorship, your project is part of the fiscal sponsor’s nonprofit. The sponsorship fee
+        estimate combines a
+        <a href="https://www.socialimpactcommons.org/s/2023-Fiscal-Sponsor-Field-Scan-Report_FIN.pdf#page=20">
+          2023 survey of fiscal sponsors
+        </a>
+        <span class="hcb-range">(8 – 12%)</span>
+        and
+        <a
+          href="https://law.northeastern.edu/wp-content/uploads/2025/11/Nonprofit-QA-Resource-Fiscal-Sponsorships.pdf#page=2">
+          Northeastern Law’s guide
+        </a>
+        <span class="hcb-range">(10 – 15%)</span>.
+      </span>
+      Some fiscal sponsors charge a minimum annual fee even if you raise nothing.
+    <% when :setup %>
+      <strong>What does it cost to get started?</strong>
+      <span>
+        The <a href="https://www.irs.gov/charities-non-profits/form-1023-and-1023-ez-amount-of-user-fee">IRS charges</a>
+        $600 for Form 1023 or $275 for Form 1023-EZ. Add state incorporation fees and about $1,250–$5,000
+        if you hire an attorney.
+      </span>
+    <% when :overhead %>
+      <strong>What affects annual costs?</strong>
+      <span>
+        The low end assumes your team keeps its own books. The high end includes outside accounting
+        and an audit, which some funders require.
+      </span>
+      <span>
+        <a href="https://www.jitasagroup.com/services-quote-request/small-nonprofit/">Bookkeeping</a>
+        starts around $5,700 a year. Median premiums for
+        <a href="https://www.insureon.com/nonprofit-business-insurance/cost">general liability and D&amp;O insurance</a>
+        total about $1,300 a year.
+      </span>
+      <span>
+        Budget for Form 990 preparation, state charity registration and any CPA review or audit a state
+        or funder requires. HCB’s <%= rate %>% includes
+        <a href="https://stripe.com/pricing">card processing</a> (typically 2.9% + 30¢).
+      </span>
+    <% when :wait %>
+      <strong>How long does IRS approval take?</strong>
+      <span>
+        The <a href="https://www.irs.gov/charities-non-profits/charitable-organizations/wheres-my-application-for-tax-exempt-status">IRS</a>
+        decides 80% of Form 1023 applications within 191 days. If you qualify for Form 1023-EZ, it usually
+        takes just a few weeks.
+      </span>
+    <% end %>
+  </span>
+</span>

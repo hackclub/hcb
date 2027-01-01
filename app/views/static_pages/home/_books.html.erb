@@ -1,0 +1,72 @@
+<%# locals: () %>
+
+<%= render layout: "static_pages/home/story", locals: {
+      steps: %w[Publish Books Search],
+      description: "Reboot enables Transparency Mode and adds a welcome message. A visitor opens the public ledger and searches for Print Shop to find the $32 purchase."
+    } do %>
+  <%# events/settings/details %>
+  <div class="gift-web gift-settings">
+    <div class="gift-question">Transparency Mode</div>
+    <div class="card">
+      <div class="gift-switch-row">
+        <strong>Make Reboot’s finances transparent</strong>
+        <div class="gift-switch"><span></span><i></i></div>
+      </div>
+      <ul>
+        <li>Unauthenticated users will be able to access a <strong>read-only</strong> version of your account.</li>
+        <li>None of HCB’s pages will change for signed in team members.</li>
+        <li>Every transaction’s memo, merchant name, and amount will be publicly visible.</li>
+      </ul>
+      <div class="gift-message">
+        <%= inline_icon "markdown" %>
+        <strong>Message to show visitors</strong>
+        <div class="gift-input">
+          <i class="gift-focus"></i><span class="gift-text"><span>Here’s how we fund Reboot.</span></span>
+        </div>
+      </div>
+      <span class="btn bg-info gift-update">Update</span>
+    </div>
+  </div>
+  <%# events/transactions, stats, public_message and transactions_list %>
+  <div class="gift-web gift-books">
+    <div class="gift-heading">
+      Transactions
+      <span class="btn bg-success"><%= inline_icon "notification-add" %> Subscribe</span>
+      <span class="btn bg-blue"><%= inline_icon "support" %> Donate</span>
+    </div>
+    <div class="statset">
+      <div class="stat">
+        <span class="stat__label">Account balance</span>
+        <span class="stat__value">1,218.00</span>
+      </div>
+      <div class="stat stat--small">
+        <span class="stat__label">Total revenue</span>
+        <span class="stat__value">1,335.00</span>
+      </div>
+      <div class="stat stat--small">
+        <span class="stat__label">Total expenses</span>
+        <span class="stat__value">117.00</span>
+      </div>
+    </div>
+    <div class="card public-message">Here’s how we fund Reboot.</div>
+    <div class="gift-filter">
+      <div class="gift-input">
+        <%= inline_icon "search" %>
+        <div class="gift-stack">
+          <span class="gift-placeholder">Type / to search...</span>
+          <i class="gift-focus"></i><span class="gift-text"><span>Print Shop</span></span>
+        </div>
+        <%= inline_icon "view-close", class: "gift-clear" %>
+      </div>
+      <%= inline_icon "download" %>
+    </div>
+    <div class="gift-table">
+      <div><span>Date</span><span>Description</span> Amount</div>
+      <div class="gift-match"><span><%= inline_icon "card" %> Dec 12</span><span>Print Shop</span> -$32.00</div>
+      <div class="gift-income"><span><%= inline_icon "support" %> Dec 10</span><span>Donation from Alex Example</span> $50.00</div>
+      <div><span><%= inline_icon "card" %> Dec 9</span><span>Workshop supplies</span> -$30.00</div>
+      <div class="gift-income"><span><%= inline_icon "support" %> Dec 8</span><span>Anonymous donation</span> $150.00</div>
+      <div><span><%= inline_icon "card" %> Dec 1</span><span>Venue rental</span> -$55.00</div>
+    </div>
+  </div>
+<% end %>

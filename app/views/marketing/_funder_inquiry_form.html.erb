@@ -1,6 +1,6 @@
 <%# Turbo is disabled so the flash and #talk-to-us anchor survive the redirect. %>
 <%= form_with url: funder_inquiry_path, method: :post,
-      class: "marketing-form marketing-form--detailed", data: { turbo: false } do %>
+      class: "marketing-form", data: { turbo: false } do %>
   <%# Anti-bot honeypot via the invisible_captcha gem (rejected in MarketingController). %>
   <%= invisible_captcha :subtitle %>
   <%= hidden_field_tag :ref, @ref %>
@@ -50,7 +50,7 @@
     <% end %>
   </div>
 
-  <button type="submit" class="marketing-btn marketing-btn--primary marketing-btn--lg marketing-form__submit">
+  <button type="submit" class="marketing-form__submit btn bg-primary">
     Send message
   </button>
 <% end %>

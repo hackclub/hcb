@@ -60,6 +60,7 @@ Rails.application.routes.draw do
   mount Api::V3 => "/"
 
   root to: "static_pages#index"
+  get "home", to: "static_pages#home"
   get "stats", to: "stats#stats"
   get "stats_custom_duration", to: "stats#stats_custom_duration"
   get "stats/admin_receipt_stats", to: "stats#admin_receipt_stats"

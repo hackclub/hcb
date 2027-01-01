@@ -1,0 +1,53 @@
+<%# locals: () %>
+
+<section class="hcb-about">
+  <div class="hcb-wrap">
+    <div class="hcb-about-inner">
+      <div class="hcb-paperpic hcb-taped hcb-image-story">
+        <img
+          loading="lazy"
+          src="<%= image_path "home/hack-club.webp" %>"
+          alt="Teenagers gathered around a long worktable at a Hack Club event">
+      </div>
+      <div class="hcb-summary">
+        <h2 class="hcb-title">Good for good.</h2>
+        <p class="hcb-prose">
+          HCB is operated by Hack Club <span class="whitespace-nowrap">(EIN 81-2908499)</span>, a <span class="whitespace-nowrap">501(c)(3)</span>
+          nonprofit that helps teens learn to code through free clubs and hackathons.
+        </p>
+        <p class="hcb-prose">
+          Your <%= home_pricing[:hcbPercent] %>% fee covers your share of the accounting and legal services we provide across HCB projects.
+          It also helps keep our programs free for teens.
+        </p>
+        <div class="hcb-about-actions">
+          <a class="hcb-foot-link" href="https://hackclub.com/">
+            Meet Hack Club
+            <svg class="hcb-ext" viewBox="0 0 16 16" aria-hidden="true"><use href="#hcb-er" /></svg>
+          </a>
+          <a class="hcb-foot-link" href="https://github.com/hackclub/hcb">
+            HCB on GitHub
+            <svg class="hcb-ext" viewBox="0 0 16 16" aria-hidden="true"><use href="#hcb-er" /></svg>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="hcb-closing" aria-label="Apply for fiscal sponsorship">
+  <div class="hcb-wrap">
+    <h2 class="hcb-title">Apply before your next grant deadline.</h2>
+    <p class="hcb-prose hcb-closing-sub">
+      Tell us what you’re building and who’s funding it. We’ll help you get ready to accept grants.
+    </p>
+    <div class="hcb-closing-actions">
+      <a class="btn" href="<%= new_application_path %>">
+        Apply now
+        <svg viewBox="0 0 16 16" aria-hidden="true"><use href="#hcb-rt" /></svg>
+      </a>
+      <a class="hcb-foot-link font-bold" href="mailto:hcb@hackclub.com">
+        Talk to our team
+        <svg class="hcb-arrow" viewBox="0 0 16 16" aria-hidden="true"><use href="#hcb-er" /></svg>
+      </a>
+    </div>
+  </div>
+</section>
