@@ -45,4 +45,27 @@ RSpec.describe PaypalTransfersController do
       expect(paypal_transfer.reload).to be_pending
     end
   end
+
+  context "as an admin" do
+    before do
+      admin = create(:user, :make_admin)
+      Governance::Admin::Transfer::Limit.create!(user: admin, amount_cents: 1_000_00)
+      create_session(admin, verified: true)
+    end
+
+    it "approves a transfer, and marks it as failed" do
+      post(:approve, params: { id: paypal_transfer.id })
+      expect(flash[:error]).to be_nil
+      expect(paypal_transfer.reload).to be_approved
+
+      post(:mark_failed, params: { id: paypal_transfer.id })
+      expect(paypal_transfer.reload).to be_failed
+    end
+
+    it "rejects a transfer" do
+      post(:reject, params: { id: paypal_transfer.id, comment: "Nope" })
+
+      expect(paypal_transfer.reload).to be_rejected
+    end
+  end
 end

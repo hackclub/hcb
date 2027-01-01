@@ -8,7 +8,7 @@ module Payoutable
       associations = [
         reimbursement_payout_holding,
         (employee_payment if respond_to?(:employee_payment)),
-        payment_attempt
+        (payment_attempt if respond_to?(:payment_attempt))
       ].count(&:present?)
       if associations > 1
         errors.add(:base, "A transfer can not belong to more than one of: reimbursement payout holding, employee payment, or payment attempt.")
