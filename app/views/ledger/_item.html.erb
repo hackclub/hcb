@@ -92,7 +92,7 @@
     <% if can_upload_receipt %>
       <%= render "ledger/items/receipt_action", item: %>
     <% else %>
-      <td></td>
+      <td class="hidden ledger-wide:table-cell"></td>
     <% end %>
   <% end %>
   <%#

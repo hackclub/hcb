@@ -27,7 +27,7 @@
 <ul class="grid">
   <div class="grid-row text">
     <h3>General documents</h3>
-    <div class="grid grid-cols-3 gap-4">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
       <% if @event.approved? && !@event.demo_mode? %>
         <% if allowed_to?(:verification_letter?, @event, with: DocumentPolicy) %>
           <%= link_to event_verification_letter_path(event_id: @event.slug, format: "pdf") do %>
@@ -42,7 +42,7 @@
           <% end %>
         <% end %>
         <%= link_to event_fiscal_sponsorship_letter_path(event_id: @event.slug, format: "pdf") do %>
-            <li class="card card--hover h-100 w-fit">
+            <li class="card card--hover h-100">
               <div class="overflow-hidden" style="max-height: 250px;">
                 <%= image_tag event_fiscal_sponsorship_letter_path(event_id: @event.slug, format: "png"), width: 330, style: "max-width: 100%;" %>
               </div>
@@ -56,25 +56,25 @@
     </div>
 
     <h3>Nonprofit status</h3>
-    <div class="grid grid-cols-3 gap-4">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
       <%= render partial: "documents/document", collection: active_documents_by_category["nonprofit_status"] %>
       <%= render partial: "documents/document", collection: active_common_documents_by_category["nonprofit_status"] %>
     </div>
 
     <h3>Tax-exemption documents</h3>
-    <div class="grid grid-cols-3 gap-4">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
       <%= render partial: "documents/document", collection: active_documents_by_category["tax_exemption"] %>
       <%= render partial: "documents/document", collection: active_common_documents_by_category["tax_exemption"] %>
     </div>
 
     <h3>Forms</h3>
-    <div class="grid grid-cols-3 gap-4">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
       <%= render partial: "documents/document", collection: active_documents_by_category["forms"] %>
       <%= render partial: "documents/document", collection: active_common_documents_by_category["forms"] %>
     </div>
 
     <h3>Contracts</h3>
-    <div class="grid grid-cols-3 gap-4">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
       <%= render partial: "documents/document", collection: active_documents_by_category["contracts"] %>
       <%= render partial: "documents/document", collection: active_common_documents_by_category["contracts"] %>
     </div>

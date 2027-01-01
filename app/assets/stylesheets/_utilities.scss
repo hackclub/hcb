@@ -51,12 +51,13 @@
   text-decoration: none;
   color: $black;
   background-color: $white;
-  box-shadow: var(--shadow-menu);
+  box-shadow: none;
   transform: translateY(calc(-100% - 1rem));
 
   &:focus {
     transform: none;
     color: $black;
+    box-shadow: var(--shadow-menu);
   }
 
   html[data-dark='true'] & {

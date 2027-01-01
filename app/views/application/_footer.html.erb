@@ -1,4 +1,4 @@
-<footer class="[&_*]:transition-colors [&_*]:text-muted/50 [&:hover_*]:text-muted/80 [&_a:hover]:text-muted [&_.footer-extras]:transition-opacity [&_.footer-extras]:invisible [&:hover_.footer-extras]:visible py-2 mt-10">
+<footer class="[&_*]:transition-colors [&_*]:text-muted/50 [&:hover_*]:text-muted/80 [&_a:hover]:text-muted [&_.footer-extras]:transition-opacity py-2 mt-10">
   <p class="text-center">
     <%= help_message if current_user && local_assigns[:help_message] != false %>
   </p>
@@ -17,7 +17,7 @@
     </p>
   <% end %>
 
-  <p class="footer-extras text-xs flex justify-center gap-1">
+  <p class="footer-extras text-xs flex flex-wrap justify-center gap-1">
     <% if Build.commit_hash.present? %>
       <% build_info = capture do %>
         <span class="tooltipped tooltipped--n tooltipped--xl underline" aria-label="Build <%= Build.commit_name %>">
