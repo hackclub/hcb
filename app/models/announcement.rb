@@ -33,7 +33,7 @@ class Announcement < ApplicationRecord
   include AASM
 
   ALLOWED_URL_SCHEMES = ["http", "https", "mailto", "tel"].freeze
-  WHITELISTED_ATTRIBUTES = ["href", "src", "rel", "target", "title", "id", "alt"].freeze
+  WHITELISTED_ATTRIBUTES = ["href", "src", "rel", "target", "title", "id", "alt", "level", "start"].freeze
 
   has_paper_trail
   acts_as_paranoid
