@@ -3,15 +3,15 @@
     from a `<div>` instead of wrapping it in the `<label>`: a wrapping label
     forwards every click inside it to its first input, which breaks controls
     like the date-range picker's calendar. %>
-<%# locals: (label:, label_for: nil) %>
+<%# locals: (label:, label_for: nil, wrapper_class: nil) %>
 <% eyebrow_class = "eyebrow m-0 block leading-none whitespace-nowrap overflow-hidden text-ellipsis" %>
 <% if label_for %>
-  <div class="flex flex-col gap-1 min-w-0">
+  <div class="flex flex-col gap-1 min-w-0 <%= wrapper_class %>">
     <%= label_tag label_for, label, class: eyebrow_class %>
     <%= yield %>
   </div>
 <% else %>
-  <label class="flex flex-col gap-1 min-w-0 text-inherit">
+  <label class="flex flex-col gap-1 min-w-0 text-inherit <%= wrapper_class %>">
     <span class="<%= eyebrow_class %>"><%= label %></span>
     <%= yield %>
   </label>

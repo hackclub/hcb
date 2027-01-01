@@ -375,3 +375,24 @@ html[data-dark='true'] .admin-app {
   border-top: 0;
   padding-top: 0;
 }
+
+// iOS zooms into fields under 16px when they're focused.
+@media (pointer: coarse) {
+  .admin-app .filter-form {
+    .filter-form__search .input-group,
+    .filter-form__search .input-group input,
+    .filter-form__search > input[type='text'],
+    .filter-form__filters input[type='text'],
+    .filter-form__filters input[type='date'],
+    .filter-form__filters select,
+    .filter-form__filters .combobox__input,
+    .filter-form__filters .input-group--date-range input,
+    .filter-form__grid input[type='text'],
+    .filter-form__grid input[type='date'],
+    .filter-form__grid select,
+    .filter-form__grid .combobox__input,
+    .filter-form__grid .input-group--date-range input {
+      font-size: 1rem;
+    }
+  }
+}
