@@ -56,6 +56,85 @@ RSpec.describe AchTransfer, type: :model do
     end
   end
 
+  describe "payment details validation on update" do
+    it "rejects blanking the details, even though there's a payment recipient" do
+      expect(ach_transfer.payment_recipient).to be_present
+
+      expect(ach_transfer.update(routing_number: "", account_number: "", bank_name: "", recipient_name: " ")).to be false
+
+      expect(ach_transfer.errors.attribute_names).to contain_exactly(:routing_number, :account_number, :bank_name, :recipient_name)
+    end
+
+    it "allows saving an existing record that's already missing a detail" do
+      ach_transfer.update_column(:bank_name, nil)
+
+      expect(ach_transfer.reload.update(payment_for: "Snacks")).to be true
+      expect { ach_transfer.reload.mark_rejected! }.to change(ach_transfer, :aasm_state).to("rejected")
+    end
+  end
+
+  describe "renaming the recipient" do
+    it "refreshes the pending transaction's memo and the ledger item's" do
+      ach_transfer.update!(recipient_name: "Fiona Hackworth")
+
+      expect(ach_transfer.canonical_pending_transaction.reload.memo).to eq("ACH to Fiona Hackworth")
+      expect(ach_transfer.ledger_item.reload.memo).to eq("ACH to Fiona Hackworth")
+    end
+
+    it "refreshes the ledger item's memo for a transfer with no pending transaction yet" do
+      scheduled = create(:ach_transfer, event:, scheduled_on: 1.week.from_now)
+      expect(scheduled.canonical_pending_transaction).to be_nil
+
+      scheduled.update!(recipient_name: "Fiona Hackworth")
+
+      expect(scheduled.ledger_item.reload.memo).to eq("ACH to Fiona Hackworth")
+    end
+
+    it "keeps a memo the organization wrote itself" do
+      ach_transfer.ledger_item.update!(custom_memo: "Potions")
+      ach_transfer.ledger_item.refresh!
+
+      ach_transfer.update!(recipient_name: "Fiona Hackworth")
+
+      expect(ach_transfer.ledger_item.reload.memo).to eq("Potions")
+    end
+  end
+
+  describe "#approve!" do
+    let(:approver) { create(:governance_admin_transfer_limit).user }
+
+    before do
+      allow(ColumnService).to receive(:post).with(/\/account-numbers\z/, anything).and_return(
+        { "id" => "acno_1234", "account_number" => "1234", "routing_number" => "1234", "bic" => "1234" }
+      )
+      allow(ColumnService).to receive(:post).with("/transfers/ach", anything).and_return({ "id" => "acht_1234" })
+    end
+
+    it "sends the details as they stand once it holds the lock, not as they were loaded" do
+      loaded_earlier = AchTransfer.find(ach_transfer.id)
+      ach_transfer.update!(account_number: "5555555555")
+
+      loaded_earlier.approve!(approver)
+
+      expect(ColumnService).to have_received(:post).with(
+        "/transfers/ach", hash_including(counterparty: hash_including(account_number: "5555555555"))
+      )
+      expect(ach_transfer.reload).to be_in_transit
+      expect(ach_transfer.account_number).to eq("5555555555")
+    end
+
+    # Loading a transfer that isn't stored as same-day leaves it with an
+    # unsaved change (see the after_initialize), which `with_lock` refuses.
+    it "approves a transfer that isn't stored as same-day" do
+      ach_transfer.update_column(:same_day, false)
+
+      AchTransfer.find(ach_transfer.id).approve!(approver)
+
+      expect(ach_transfer.reload).to be_in_transit
+      expect(ach_transfer.processor).to eq(approver)
+    end
+  end
+
   describe "payment_for validation" do
     it "allows a payment_for of 255 characters" do
       ach_transfer = build(:ach_transfer, event:, payment_for: "a" * 255)
