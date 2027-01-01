@@ -8,7 +8,7 @@ module AdminReviewHelper
                    when Invoice
                      [record.state_text, invoice_state_badge(record)]
                    when Disbursement
-                     [record.state_text, disbursement_state_badge(record)]
+                     [record.aasm_state]
                    else
                      transfer_state_badge(record)
                    end
@@ -42,13 +42,6 @@ module AdminReviewHelper
   end
 
   private
-
-  def disbursement_state_badge(disbursement)
-    return "error" if disbursement.rejected?
-    return "pending" if disbursement.reviewing?
-
-    "muted"
-  end
 
   def transfer_state_badge(transfer)
     return ["Pending review", "pending"] if transfer.pending?

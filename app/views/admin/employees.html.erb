@@ -30,7 +30,7 @@
           <% if employee.onboarding? %>
             <%= form_with model: false, local: true, url: employee_onboard_path(employee), method: :post do |form| %>
               <%= form.text_field :gusto_id, id: dom_id(employee, :gusto_id), style: "width: 300px;", placeholder: "Gusto ID", aria: { label: "Gusto ID" }, class: "ph-no-capture" %>
-              <%= form.submit "Onboard", class: "btn bg-success" %>
+              <%= button_tag "Onboard", name: nil, class: "btn bg-success" %>
             <% end %>
           <% end %>
           <%= link_to "Mark terminated", employee_terminate_path(employee), data: { turbo_method: :post } if employee.onboarded? %>

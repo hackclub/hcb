@@ -208,14 +208,6 @@ $admin-row-shades: (
     padding-right: 1rem;
   }
 
-  // Long free text (memos, user agents, descriptions) wraps instead of
-  // stretching the table.
-  td.wrap {
-    white-space: normal;
-    overflow-wrap: anywhere;
-    min-width: 14rem;
-  }
-
   tbody tr {
     border-bottom: 1px solid var(--table-border);
 
@@ -241,38 +233,6 @@ $admin-row-shades: (
   td.muted,
   td .muted {
     color: var(--admin-table-head-text);
-  }
-
-  // Status pills. Set here so they read the same in both themes (the dark
-  // theme otherwise greys out every `.badge`'s text).
-  .badge.admin-status {
-    white-space: nowrap;
-    font-weight: 600;
-
-    &.bg-pending {
-      background-color: rgba($yellow, 0.18);
-      color: #946200;
-    }
-
-    &.bg-warning {
-      background-color: rgba($orange, 0.14);
-      color: #a34700;
-    }
-
-    &.bg-success {
-      background-color: rgba($green, 0.16);
-      color: $green-dark;
-    }
-
-    &.bg-error {
-      background-color: rgba($red, 0.12);
-      color: #c81e3a;
-    }
-
-    &.bg-muted {
-      background-color: rgba($muted, 0.14);
-      color: $slate;
-    }
   }
 
   // Highlights the row under the pointer, for wide tables that are hard to
@@ -449,33 +409,76 @@ html[data-dark='true'] .admin-app {
     box-shadow: none;
   }
 
-  .badge.admin-status {
-    &.bg-pending {
-      color: #f5d061;
-    }
-
-    &.bg-warning {
-      color: #ffb37d;
-    }
-
-    &.bg-success {
-      color: $green;
-    }
-
-    &.bg-error {
-      background-color: rgba($red, 0.18);
-      color: #ff8095;
-    }
-
-    &.bg-muted {
-      background-color: rgba(255, 255, 255, 0.08);
-      color: #b5bfcc;
-    }
-  }
-
   @each $name, $color in $admin-row-shades {
     tbody tr.shade-#{'' + $name} {
       --admin-row-tint: #{rgba($color, 0.08)};
     }
+  }
+}
+
+// The rules below also cover the popovers opened from admin tables, which render
+// outside `.admin-app`.
+
+// Long free text (memos, user agents, descriptions) wraps instead of
+// stretching the table.
+:is(.admin-app, .modal--popover) td.wrap {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 14rem;
+}
+
+// Status pills. Set here so they read the same in both themes (the dark
+// theme otherwise greys out every `.badge`'s text).
+:is(.admin-app, .modal--popover) .badge.admin-status {
+  white-space: nowrap;
+  font-weight: 600;
+
+  &.bg-pending {
+    background-color: rgba($yellow, 0.18);
+    color: #946200;
+  }
+
+  &.bg-warning {
+    background-color: rgba($orange, 0.14);
+    color: #a34700;
+  }
+
+  &.bg-success {
+    background-color: rgba($green, 0.16);
+    color: $green-dark;
+  }
+
+  &.bg-error {
+    background-color: rgba($red, 0.12);
+    color: #c81e3a;
+  }
+
+  &.bg-muted {
+    background-color: rgba($muted, 0.14);
+    color: $slate;
+  }
+}
+
+html[data-dark='true'] :is(.admin-app, .modal--popover) .badge.admin-status {
+  &.bg-pending {
+    color: #f5d061;
+  }
+
+  &.bg-warning {
+    color: #ffb37d;
+  }
+
+  &.bg-success {
+    color: $green;
+  }
+
+  &.bg-error {
+    background-color: rgba($red, 0.18);
+    color: #ff8095;
+  }
+
+  &.bg-muted {
+    background-color: rgba(255, 255, 255, 0.08);
+    color: #b5bfcc;
   }
 }

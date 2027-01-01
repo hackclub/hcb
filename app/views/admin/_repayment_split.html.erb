@@ -61,7 +61,7 @@
               <% end %>
             </td>
             <td class="text-right nowrap"><%= render_money member.amount %></td>
-            <td><%= member.state_text.humanize %></td>
+            <td><%= admin_status_badge(member.aasm_state) %></td>
           </tr>
         <% end %>
       </tbody>

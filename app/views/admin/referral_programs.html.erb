@@ -12,7 +12,7 @@
     </label>
   </div>
   <div class="flex items-center mt-2">
-    <%= form.submit "Create program", class: "btn bg-success ml-auto" %>
+    <%= button_tag "Create program", name: nil, class: "btn bg-success ml-auto" %>
   </div>
 <% end %>
 
@@ -88,7 +88,7 @@
               <b>Custom slug (optional)</b>
               <%= form.text_field :slug, id: "referral_program_#{program.id}_link_slug", placeholder: "my-custom-slug", class: "!max-w-full w-full" %>
             </label>
-            <%= form.submit "Create link", class: "btn bg-success mt-3" %>
+            <%= button_tag "Create link", name: nil, class: "btn bg-success mt-3" %>
           <% end %>
         <% end %>
       </li>

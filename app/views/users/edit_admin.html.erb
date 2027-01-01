@@ -89,7 +89,7 @@
           <% end %>
 
           <div class="flex">
-            <%= form.submit "Save settings", class: "btn bg-success m0" %>
+            <%= button_tag "Save settings", name: nil, class: "btn bg-success m0" %>
           </div>
         <% end %>
       </section>
@@ -125,8 +125,8 @@
             <%= form.submit "Suppress card locking", class: "btn m0", data: { turbo_confirm: "Pause card locking for this user and unlock their cards now?" } %>
           <% end %>
           <% if @user.card_locking_suppressed? %>
-            <%= form_with url: card_locking_suppression_user_path(@user), method: :delete, class: "m0" do |form| %>
-              <%= form.submit "Clear suppression", class: "btn bg-muted m0", data: { turbo_confirm: "End the suppression now? If this user still has overdue receipts, their cards lock again immediately." } %>
+            <%= form_with url: card_locking_suppression_user_path(@user), method: :delete, class: "m0" do %>
+              <%= button_tag "Clear suppression", name: nil, class: "btn bg-muted m0", data: { turbo_confirm: "End the suppression now? If this user still has overdue receipts, their cards lock again immediately." } %>
             <% end %>
           <% end %>
         <% end %>

@@ -57,7 +57,7 @@
   </section>
 
   <div class="flex flex-wrap items-center gap-3">
-    <%= form.submit document.new_record? ? "Create document" : "Save document", class: "btn bg-success" %>
+    <%= button_tag document.new_record? ? "Create document" : "Save document", name: nil, class: "btn bg-success" %>
     <%= render "admin/form_cancel", path: document.new_record? ? common_documents_path : document_path(document) %>
   </div>
 <% end %>

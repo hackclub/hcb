@@ -70,7 +70,7 @@
 
         <%= form_with url: set_event_path(ct), method: :post, data: { turbo_frame: "_top" }, class: "m0" do |form| %>
           <%= form.hidden_field :event_id, value: EventMappingEngine::EventIds::NOEVENT %>
-          <%= form.submit "Map to NoEvent", data: { turbo_confirm: ct.local_hcb_code.unknown? ? "Hey there– you sure you want to map this transaction to NoEvent?" : "Woaaahaa! 😯 This seems like a transaction that SHOULD NOT be manually mapped! Are you sure you want to do this? 👀" }, class: "btn btn-small btn--destroy m0" %>
+          <%= button_tag "Map to NoEvent", name: nil, data: { turbo_confirm: ct.local_hcb_code.unknown? ? "Hey there– you sure you want to map this transaction to NoEvent?" : "Woaaahaa! 😯 This seems like a transaction that SHOULD NOT be manually mapped! Are you sure you want to do this? 👀" }, class: "btn btn-small btn--destroy m0" %>
         <% end %>
       <% end %>
 

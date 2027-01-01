@@ -68,7 +68,7 @@
               Is this a valid, reasonable domain name? Check out the URL to see if it seems like they own the domain.
               Approving generates a verification key for this domain and emails the organizer to let them know they can start setting up their DNS records.
             </span>
-            <%= form_with(model: false, local: true, url: google_workspace_approve_admin_path(g_suite), method: :post, data: { turbo_frame: "_top" }, class: "m0") do |form| %>
+            <%= form_with(model: false, local: true, url: google_workspace_approve_admin_path(g_suite), method: :post, data: { turbo_frame: "_top" }, class: "m0") do %>
               <%= button_tag "Approve", name: nil, class: "btn bg-success w-full m0" %>
             <% end %>
           <% elsif g_suite.configuring? %>
@@ -85,8 +85,8 @@
               <%= form.submit "Verify domain", class: "btn w-full m0" %>
             <% end %>
             <span class="block text-sm muted leading-snug">Still stuck on verifying after a few days? Try updating the verification key.</span>
-            <%= form_with(model: false, local: true, url: google_workspace_approve_admin_path(g_suite), method: :post, data: { turbo_frame: "_top" }, class: "m0") do |form| %>
-              <%= form.submit "Update verification key", class: "btn bg-muted w-full m0" %>
+            <%= form_with(model: false, local: true, url: google_workspace_approve_admin_path(g_suite), method: :post, data: { turbo_frame: "_top" }, class: "m0") do %>
+              <%= button_tag "Update verification key", name: nil, class: "btn bg-muted w-full m0" %>
             <% end %>
           <% elsif g_suite.verification_error? %>
             <span class="block text-sm muted leading-snug">
@@ -116,8 +116,8 @@
           <span class="block text-sm muted leading-snug">
             This Google Workspace is<%= g_suite.immune_to_revocation? ? nil : " not" %> immune to revocation.<%= !g_suite.immune_to_revocation? && revocation.present? ? " Turning this on will immediately cancel the current revocation for this Google Workspace." : nil %>
           </span>
-          <%= form_with(model: false, local: true, url: google_workspace_toggle_revocation_immunity_admin_path(g_suite), method: :post, data: { turbo_frame: "_top" }, class: "m0") do |form| %>
-            <%= form.submit (g_suite.immune_to_revocation? ? "Remove immunity" : "Make immune"), class: "btn bg-muted w-full m0" %>
+          <%= form_with(model: false, local: true, url: google_workspace_toggle_revocation_immunity_admin_path(g_suite), method: :post, data: { turbo_frame: "_top" }, class: "m0") do %>
+            <%= button_tag g_suite.immune_to_revocation? ? "Remove immunity" : "Make immune", name: nil, class: "btn bg-muted w-full m0" %>
           <% end %>
         <% end %>
 
@@ -152,7 +152,7 @@
             <%= form_with(model: [g_suite, GSuite::Revocation.new], url: g_suite_revocations_path(g_suite), method: :post, local: true, data: { turbo_frame: "_top" }, class: "flex flex-col gap-2 m0") do |form| %>
               <%= form.label :other_reason, "This Google Workspace is being revoked because…", class: "text-sm" %>
               <%= form.text_field :other_reason, placeholder: "you have broken the Google Workspace terms of service", class: "!max-w-full w-full" %>
-              <%= form.submit "Begin revocation", data: { turbo_confirm: "Are you sure?" }, class: "btn btn--destroy w-full m0" %>
+              <%= button_tag "Begin revocation", name: nil, data: { turbo_confirm: "Are you sure?" }, class: "btn btn--destroy w-full m0" %>
             <% end %>
           <% end %>
         <% end %>
