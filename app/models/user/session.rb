@@ -130,17 +130,8 @@ class User
       last_authenticated_at >= SUDO_MODE_TTL.ago
     end
 
-    def clear_ip_metadata!
-      update!(
-        ip: nil,
-        latitude: nil,
-        longitude: nil,
-        user_agent: nil,
-      )
-    end
-
     def last_reauthenticated_at
-      logins.complete.reauthentication.max_by(&:created_at)&.created_at
+      logins.complete.reauthentication.maximum(Arel.sql("COALESCE(completed_at, created_at)"))&.in_time_zone
     end
 
     def user(allow_unverified: false)
@@ -186,7 +177,7 @@ class User
     #
     # @return [ActiveSupport::TimeWithZone, nil]
     def last_authenticated_at
-      logins.complete.max_by(&:created_at)&.created_at
+      logins.complete.maximum(Arel.sql("COALESCE(completed_at, created_at)"))&.in_time_zone
     end
 
     def create_login_activity

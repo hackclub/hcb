@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe Event, type: :model do
-  let(:event) { create(:event) }
+  let_it_be(:event) { create(:event) }
 
   it "is valid" do
     expect(event).to be_valid
@@ -11,6 +11,41 @@ RSpec.describe Event, type: :model do
 
   it "defaults to approved" do
     expect(event).to be_approved
+  end
+
+  describe "#category" do
+    let(:event) { create(:event) }
+
+    def tag!(*names)
+      event.event_tags << names.map { |name| EventTag.create!(name:) }
+    end
+
+    it "is nonprofit without a category tag" do
+      tag!(EventTag::Tags::YSWS)
+
+      expect(event.category).to eq("nonprofit")
+    end
+
+    it "uses the tag that takes precedence" do
+      tag!(EventTag::Tags::CLIMATE)
+      expect(event.category).to eq("climate")
+
+      tag!(EventTag::Tags::HACK_CLUB)
+      expect(event.category).to eq("hack_club")
+
+      tag!(EventTag::Tags::HACKATHON)
+      expect(event.category).to eq("hackathon")
+
+      tag!(EventTag::Tags::ROBOTICS_TEAM)
+      expect(event.category).to eq("robotics_team")
+    end
+
+    it "is hack_club_hq on a Hack Club plan, whatever the tags" do
+      tag!(EventTag::Tags::ROBOTICS_TEAM)
+      event.plan.update!(type: Event::Plan::HackClubAffiliate.name)
+
+      expect(Event.find(event.id).category).to eq("hack_club_hq")
+    end
   end
 
   describe "#merchants and #merchant_name" do
@@ -53,6 +88,7 @@ RSpec.describe Event, type: :model do
       card_charge(network_id: "3", ledger: create(:event).ledger)
 
       expect(event.merchants.map { |merchant| merchant[:id] }).to contain_exactly("1", "2")
+      expect(event.merchant_name("2")).to eq("Grant Shop")
     end
 
     it "names one merchant without loading the rest" do
@@ -66,8 +102,8 @@ RSpec.describe Event, type: :model do
   end
 
   describe "#organizer_contact_emails" do
-    let(:manager) { create(:user) }
-    let(:member) { create(:user) }
+    let_it_be(:manager) { create(:user) }
+    let_it_be(:member) { create(:user) }
 
     before do
       create(:organizer_position, event:, user: manager, role: :manager)
@@ -207,8 +243,8 @@ RSpec.describe Event, type: :model do
   end
 
   describe "#forced_transparency?" do
-    let(:public_parent) { create(:event, is_public: true) }
-    let(:private_parent) { create(:event, is_public: false) }
+    let_it_be(:public_parent) { create(:event, is_public: true) }
+    let_it_be(:private_parent) { create(:event, is_public: false) }
 
     it "is true for an Argosy event under a transparent parent" do
       event = create(:event, parent: public_parent, plan_type: Event::Plan::Argosy2025)
@@ -313,9 +349,9 @@ RSpec.describe Event, type: :model do
   end
 
   describe "#visible_descendant_ids" do
-    let(:root) { create(:event, is_public: true) }
-    let!(:transparent_child) { create(:event, parent: root, is_public: true) }
-    let!(:private_child) { create(:event, parent: root, is_public: false) }
+    let_it_be(:root) { create(:event, is_public: true) }
+    let_it_be(:transparent_child) { create(:event, parent: root, is_public: true) }
+    let_it_be(:private_child) { create(:event, parent: root, is_public: false) }
 
     it "omits private descendants, and their subtrees, from a signed out visitor" do
       create(:event, parent: private_child, is_public: true)
@@ -372,7 +408,7 @@ RSpec.describe Event, type: :model do
   # Each example below asserts both, so a rule that drifts apart in one of them
   # fails here.
   describe "#visible_subevents" do
-    let(:root) { create(:event, is_public: true) }
+    let_it_be(:root) { create(:event, is_public: true) }
 
     it "is empty for a signed out visitor when only a private subtree exists", :aggregate_failures do
       private_child = create(:event, parent: root, is_public: false)
@@ -413,8 +449,8 @@ RSpec.describe Event, type: :model do
 
   # A row that opens must be one #visible_subevents would fill.
   describe "#expandable_subevent_ids" do
-    let(:root) { create(:event, is_public: true) }
-    let!(:child) { create(:event, parent: root, is_public: true) }
+    let_it_be(:root) { create(:event, is_public: true) }
+    let_it_be(:child) { create(:event, parent: root, is_public: true) }
 
     it "is empty when no sub-organization has sub-organizations of its own" do
       expect(root.expandable_subevent_ids(nil)).to be_empty

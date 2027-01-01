@@ -7,12 +7,12 @@ RSpec.describe Twilio::ProcessWebhookJob do
   let(:user) { create(:user, phone_number: "+18556254225").tap { |u| u.update!(phone_number_verified: true) } }
   let(:ledger_item) { charge_item }
   let(:sent_at) { 5.minutes.ago }
-  let(:webhook_params) { { "From" => user.phone_number, "To" => "+15555550100", "NumMedia" => "1", "MediaUrl0" => "https://example.com/receipt.png", "MediaContentType0" => "image/png" } }
+  let(:webhook_params) { { "From" => user.phone_number, "To" => "+15555550100", "NumMedia" => "1", "MediaUrl0" => "https://api.twilio.com/receipt.png", "MediaContentType0" => "image/png" } }
 
   before do
     freeze_time
     text_about(ledger_item, at: sent_at)
-    stub_request(:get, "https://example.com/receipt.png").to_return(body: "image")
+    stub_request(:get, "https://api.twilio.com/receipt.png").to_return(body: "image")
     allow(TwilioMessageService::Send).to receive(:new).and_return(instance_double(TwilioMessageService::Send, run!: true))
   end
 

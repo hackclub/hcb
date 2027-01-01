@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe Metric::User::TimeToReceipt do
-  let(:user) { create(:user) }
+  let_it_be(:user) { create(:user) }
   let(:created_at) { Time.zone.local(Metric.year, 6, 1, 12) }
 
   def attach_receipt_to(receiptable, user:, created_at:)
@@ -60,7 +60,7 @@ RSpec.describe Metric::User::TimeToReceipt do
     belongs_to!(mine, user)
 
     teammates = hcb_code
-    attach_receipt_to(teammates.ledger_item, user:, created_at: created_at + 365.days)
+    attach_receipt_to(teammates.ledger_item, user:, created_at: created_at + 100.days)
     belongs_to!(teammates, create(:user))
 
     expect(described_class.new(subject: user).calculate).to eq(1.hour.to_i)

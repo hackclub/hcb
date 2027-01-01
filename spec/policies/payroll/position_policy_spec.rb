@@ -3,15 +3,16 @@
 require "rails_helper"
 
 RSpec.describe Payroll::PositionPolicy, type: :policy do
-  let(:user) { create(:user) }
-  let(:event) { create(:event, organizers: [user]) }
-  let(:payee) { create(:payee, event:) }
-  let(:position) { create(:payroll_position, payee:) }
+  let_it_be(:user) { create(:user) }
+  let_it_be(:event) { create(:event, organizers: [user]) }
+  let_it_be(:payee) { create(:payee, event:) }
+  let_it_be(:position) { create(:payroll_position, payee:) }
 
   subject { described_class.new(position, user: user) }
 
   before do
     Flipper.enable(:payments_contractors_refresh_2026_06_26, event)
+    Flipper.enable(:contractors_2026_12_29, event)
     allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL))
   end
 

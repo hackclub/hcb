@@ -99,7 +99,7 @@ RSpec.describe ReceiptsController do
              file: [fixture_file_upload("receipt.png", "image/png")]
            }, format: :turbo_stream)
 
-      stream = Nokogiri::HTML5.fragment(response.body).at_css("turbo-stream[target='badges_ledger_item_#{ledger_item.id}']")
+      stream = Nokogiri::HTML5.fragment(response.body).at_css("turbo-stream[targets='.badges_ledger_item_#{ledger_item.id}']")
       expect(stream["action"]).to eq("replace")
       expect(stream.inner_html).to include('aria-label="1 receipt"')
     end
@@ -227,19 +227,48 @@ RSpec.describe ReceiptsController do
       get :link_modal, params: { receiptable_type: "Ledger::Item", receiptable_id: ledger_item.id }
 
       expect(response).to be_successful
-      card = Nokogiri::HTML5.fragment(response.body).at_css("#modal_receipt_#{receipt.id} .receipt--selectable")
+      card = Nokogiri::HTML5.fragment(response.body).at_css("li[data-picker-receipt='#{receipt.id}'] .receipt--selectable")
       expect(card["data-receipt-filename"]).to eq("receipt.png")
       expect(card["data-receipt-select-target"]).to eq("receipt")
       expect(card.at_css(".receipt__name").text).to eq("receipt.png")
       # Picking a receipt is all the picker does: no links out, no delete
       expect(card.css("a, .receipt__actions")).to be_empty
     end
+
+    # A page loads one picker per transaction, so its fields can't have ids
+    it "gives the search box and the form's fields no ids" do
+      user = create(:user, :make_admin)
+      create_session(user, verified: true)
+      ledger_item = create(:canonical_pending_transaction).local_hcb_code.ledger_item
+      ::ReceiptService::Create.new(uploader: user, attachments: [fixture_file_upload("receipt.png", "image/png")], upload_method: "receipt_center").run!
+
+      get :link_modal, params: { receiptable_type: "Ledger::Item", receiptable_id: ledger_item.id, popover: "HcbCode:1" }
+
+      form = Nokogiri::HTML5.fragment(response.body).at_css("form")
+      expect(form.css("input[type=text], input[type=hidden], select").pluck("id").compact).to be_empty
+      expect(form.at_css("input[data-receipt-select-target=search]")["aria-label"]).to eq("Search receipts")
+      expect(form.css("[name]").pluck("name")).to include("receipt_id", "receiptable_id", "receiptable_type", "show_link", "popover", "show_receipt_button", "show_author_img", "show_event_name")
+    end
+
+    # A page loads one picker per transaction, and the Receipt Bin lists the same receipts by `receipt_<id>`
+    it "marks each receipt's row without an id" do
+      user = create(:user, :make_admin)
+      create_session(user, verified: true)
+      ledger_item = create(:canonical_pending_transaction).local_hcb_code.ledger_item
+      (receipt, ) = ::ReceiptService::Create.new(uploader: user, attachments: [fixture_file_upload("receipt.png", "image/png")], upload_method: "receipt_center").run!
+
+      get :link_modal, params: { receiptable_type: "Ledger::Item", receiptable_id: ledger_item.id }
+
+      list = Nokogiri::HTML5.fragment(response.body).at_css(".receipt-picker-list")
+      expect(list.css("[id]").pluck("id").grep(/receipt_#{receipt.id}\z/)).to be_empty
+      expect(list.at_css("li[data-picker-receipt='#{receipt.id}'] .receipt--selectable")).to be_present
+    end
   end
 
   describe "with a Ledger::Item receiptable" do
     render_views
 
-    let(:hcb_code) { create(:canonical_pending_transaction).local_hcb_code.reload }
+    let_it_be(:hcb_code) { create(:canonical_pending_transaction).local_hcb_code.reload }
     let(:ledger_item) { hcb_code.ledger_item }
 
     before { create_session(create(:user, :make_admin), verified: true) }
@@ -259,6 +288,46 @@ RSpec.describe ReceiptsController do
       expect(fragment.at_css("turbo-stream[target='#{hcb_code.hashid}']")["action"]).to eq("replace")
       stream = fragment.at_css("turbo-stream[target='receipt_action_ledger_item_#{ledger_item.id}']")
       expect(stream.inner_html).to include("Uploaded!")
+    end
+
+    describe "moving a receipt back to the Receipt Bin" do
+      def upload
+        request.headers["Referer"] = hcb_code_url(hcb_code)
+        post(:create, params: {
+               receiptable_type: "Ledger::Item",
+               receiptable_id: ledger_item.id,
+               upload_method: "receipts_page",
+               file: [fixture_file_upload("receipt.png", "image/png")]
+             }, format: :turbo_stream)
+
+        Nokogiri::HTML5.fragment(response.body).at_css("turbo-stream[target='_receipts_list'] template")
+      end
+
+      it "is offered in the receipt's menu to its uploader, and unlinks the receipt" do
+        list = upload
+        receipt = Receipt.last
+
+        link = list.at_css("#receipt_#{receipt.id} .menu__content a[href^='#{reverse_receipt_path(receipt)}']")
+        expect(link.text).to include("Move to Receipt Bin")
+        expect(link["data-turbo-method"]).to eq("post")
+        expect(list.at_css("#receipt_#{receipt.id} .menu__content a[target='_blank']").text).to include("Open in new tab")
+
+        post(:reverse, params: { id: receipt.id }, format: :turbo_stream)
+
+        expect(receipt.reload.receiptable).to be_nil
+        expect(Receipt.in_receipt_bin.where(user: receipt.user)).to include(receipt)
+      end
+
+      it "isn't offered for a receipt someone else uploaded" do
+        upload
+        receipt = Receipt.last
+        receipt.update!(user: create(:user))
+
+        list = upload
+
+        expect(list.at_css("#receipt_#{receipt.id} .menu__content").text).to include("Open in new tab")
+        expect(list.at_css("#receipt_#{receipt.id} a[href^='#{reverse_receipt_path(receipt)}']")).to be_nil
+      end
     end
 
     # A transaction's page lists the earlier charges of its subscription, and a
@@ -414,6 +483,28 @@ RSpec.describe ReceiptsController do
       expect(removes).to all(be < gallery)
     end
 
+    [nil, "HcbCode:1"].each do |popover|
+      it "#link takes the receipt out of every picker on the page#{" from a popover" if popover}" do
+        receipt = ::ReceiptService::Create.new(
+          receiptable: nil,
+          uploader: User.last,
+          attachments: [fixture_file_upload("receipt.png", "image/png")],
+          upload_method: :receipts_page
+        ).run!.first
+        request.headers["Referer"] = my_inbox_url
+
+        params = { receipt_id: receipt.id, receiptable_type: "Ledger::Item", receiptable_id: ledger_item.id, popover: }.compact
+        post(:link, params:, format: :turbo_stream)
+
+        streams = Nokogiri::HTML5.fragment(response.body).css("turbo-stream")
+        # `target` only reaches the first element with an id; `targets` reaches them all
+        expect(streams.select { |stream| stream["action"] == "remove" }.pluck("targets")).to include("[data-picker-receipt='#{receipt.id}']")
+        expect(streams.pluck("target")).not_to include("modal_receipt_#{receipt.id}")
+        # The Receipt Bin's card still goes by its id
+        expect(streams.select { |stream| stream["action"] == "remove" }.pluck("target")).to include("receipt_#{receipt.id}")
+      end
+    end
+
     it "#link from a transaction page keeps the picked card in its re-rendered list" do
       receipt = ::ReceiptService::Create.new(
         receiptable: nil,
@@ -500,6 +591,131 @@ RSpec.describe ReceiptsController do
       expect(receipt.reload.receiptable).to eq(ledger_item)
       expect(hcb_code.receipts).to contain_exactly(receipt)
       expect(flash[:success][:link]).to eq(hcb_code_path(hcb_code))
+    end
+  end
+
+  describe "#create with a signed upload link" do
+    render_views
+
+    let(:event) { create(:event) }
+    let(:hcb_code) do
+      cpt = create(:canonical_pending_transaction, amount_cents: -1234, raw_pending_stripe_transaction: create(:raw_pending_stripe_transaction))
+      create(:canonical_pending_event_mapping, canonical_pending_transaction: cpt, event:)
+      cpt.local_hcb_code.reload
+    end
+    let(:ledger_item) { hcb_code.ledger_item }
+    let(:secret) { hcb_code.signed_id(purpose: :receipt_upload, expires_in: 1.day) }
+
+    before do
+      ::ReceiptService::Create.new(
+        receiptable: ledger_item,
+        uploader: create(:user, full_name: "Existing Uploader"),
+        attachments: [Rack::Test::UploadedFile.new(file_fixture("receipt.png"), "image/png", original_filename: "existing-secret.png")],
+        upload_method: :receipts_page
+      ).run!
+    end
+
+    def upload(format: :turbo_stream, **overrides)
+      post(:create, params: {
+        receiptable_type: "Ledger::Item",
+        receiptable_id: ledger_item.id,
+        upload_method: "attach_receipt_page",
+        popover: "x",
+        s: secret,
+        file: [fixture_file_upload("receipt.png", "image/png")]
+      }.merge(overrides), format:)
+    end
+
+    def streams
+      Nokogiri::HTML5.fragment(response.body).css("turbo-stream")
+    end
+
+    def expect_only_flash_and_form
+      expect(streams.pluck("target")).to eq(["flash-container", "flash-container-mobile", "#{ledger_item.id}_receipt_upload_form"])
+      expect(response.body).not_to include("existing-secret.png")
+      expect(response.body).not_to include("Existing")
+      expect(response.body).not_to include("/rails/active_storage/blobs")
+      form = streams.last
+      expect(form.at_css("input[name='s']")["value"]).to eq(secret)
+      expect(form.at_css("input[name='upload_method']")["value"]).to eq("attach_receipt_page")
+      expect(form.at_css("input[type='file']")["disabled"]).to be_nil
+    end
+
+    %w[attach_receipt_page transaction_popover receipts_page transaction_page].each do |upload_method|
+      it "only confirms a signed-out #{upload_method} upload, and lets them upload again" do
+        2.times do
+          expect { upload(upload_method:) }.to change { ledger_item.receipts.count }.by(1)
+
+          expect(response).to have_http_status(:ok)
+          expect_only_flash_and_form
+          expect(streams.first.text).to include("Receipt added!")
+        end
+      end
+    end
+
+    it "shows nothing more when the request comes from the transaction's own page" do
+      [hcb_code_url(hcb_code), ledger_item_url(ledger_item)].each do |referrer|
+        request.headers["Referer"] = referrer
+        upload(popover: nil)
+
+        expect_only_flash_and_form
+      end
+    end
+
+    it "shows nothing more to a signed-in user who only has the link" do
+      create_session(create(:user), verified: true)
+
+      upload
+
+      expect_only_flash_and_form
+    end
+
+    it "shows nothing more when the upload fails" do
+      allow(::ReceiptService::Create).to receive(:new).and_raise(ActiveRecord::RecordInvalid)
+
+      upload
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect_only_flash_and_form
+      expect(streams.first.text).to include("There was an error uploading your receipt")
+      expect(streams.last.text).to include("Upload failed. Try again.")
+    end
+
+    it "goes back to the link's page after an HTML upload, even without a referrer" do
+      upload(format: :html)
+
+      expect(response).to redirect_to(attach_receipt_hcb_code_path(hcb_code, s: secret))
+      expect(flash[:success]).to eq("Receipt added!")
+    end
+
+    it "goes back to the link's page rather than the card grant" do
+      card_grant = build_stubbed(:card_grant)
+      allow_any_instance_of(HcbCode).to receive(:stripe_card).and_return(instance_double(StripeCard, card_grant:))
+
+      upload(format: :html)
+
+      expect(response).to redirect_to(attach_receipt_hcb_code_path(hcb_code, s: secret))
+    end
+
+    it "refuses a link for another transaction" do
+      other = create(:canonical_pending_transaction).local_hcb_code
+
+      expect { upload(s: other.signed_id(purpose: :receipt_upload)) }.not_to change(Receipt, :count)
+
+      expect(streams.pluck("target")).to eq(["flash-container", "flash-container-mobile"])
+    end
+
+    it "still updates the receipt list for a member of the organization" do
+      user = create(:user)
+      create(:organizer_position, user:, event:)
+      create_session(user, verified: true)
+
+      upload(popover: "HcbCode:#{hcb_code.hashid}", upload_method: "transaction_popover")
+
+      list_id = ActionView::RecordIdentifier.dom_id(hcb_code, :popover_receipts_list)
+      expect(streams.find { it["target"] == list_id }.inner_html).to include("existing-secret.png")
+      expect(streams.pluck("target")).to include(hcb_code.hashid, "#{ledger_item.id}_receipt_upload_form")
+      expect(streams.pluck("target")).not_to include("flash-container")
     end
   end
 

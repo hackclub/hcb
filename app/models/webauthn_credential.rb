@@ -16,7 +16,8 @@
 #
 # Indexes
 #
-#  index_webauthn_credentials_on_user_id  (user_id)
+#  index_webauthn_credentials_on_user_id      (user_id)
+#  index_webauthn_credentials_on_webauthn_id  (webauthn_id) UNIQUE
 #
 # Foreign Keys
 #
@@ -29,6 +30,7 @@ class WebauthnCredential < ApplicationRecord
 
   validates :name, presence: true
   validates :webauthn_id, presence: true
+  validates :webauthn_id, uniqueness: true, on: :create
   validates :public_key, presence: true
   validates :sign_count, presence: true
 

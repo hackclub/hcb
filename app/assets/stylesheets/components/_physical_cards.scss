@@ -295,24 +295,26 @@
 }
 
 // Fixed columns keep each organization's table aligned with the others
-.stripe-cards-table {
-  table-layout: fixed;
-  min-width: 40rem;
+@media (min-width: 640px) {
+  .stripe-cards-table {
+    table-layout: fixed;
+    min-width: 40rem;
 
-  th:nth-child(1) {
-    width: 30%;
-  }
-  th:nth-child(2) {
-    width: 24%;
-  }
-  th:nth-child(3),
-  th:nth-child(4) {
-    width: 14%;
-  }
+    th:nth-child(1) {
+      width: 30%;
+    }
+    th:nth-child(2) {
+      width: 24%;
+    }
+    th:nth-child(3),
+    th:nth-child(4) {
+      width: 14%;
+    }
 
-  td:first-child {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    td:first-child {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
   }
 }

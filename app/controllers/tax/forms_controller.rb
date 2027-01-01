@@ -3,6 +3,7 @@
 module Tax
   class FormsController < ApplicationController
     before_action :set_form, only: [:show, :electronic_consent, :update_electronic_consent, :completed, :discard, :download]
+    before_action(only: [:show, :completed, :download]) { redirect_to legal_entity_path(@legal_entity) if @form.discarded? }
 
     def show
       authorize! @form
@@ -53,6 +54,10 @@ module Tax
         redirect_to legal_entity_path(@legal_entity)
         return
       end
+
+      # Tax info decides who gets reported to the IRS for a payment, so confirm
+      # it's really the user before letting them file or replace it.
+      return unless enforce_sudo_mode
 
       tax_form = @legal_entity.tax_forms.create!(external_service: :taxbandits)
       tax_form.send!

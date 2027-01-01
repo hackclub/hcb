@@ -1,19 +1,20 @@
 <%# locals: (hcb_code:, render_memo: false) %>
 
 <h2 class="h2 mt0 border-none flex items-center justify-between hcb-code--heading mb-0" style="gap: 1ch">
-  <%= turbo_frame_tag hcb_code, class: "flex items-center py-3 gap-2 flex-grow" do %>
-    <% if hcb_code.custom_memo.nil? && !render_memo %>
-      <%= yield %>
-    <% else %>
-      <span>
-        <span data-memo-for="<%= dom_id(hcb_code) %>"><%= hcb_code.memo %></span>
-        <span class="regular muted"> for </span>
-        <span class="regular"><%= render_money hcb_code.amount_cents_by_event(hcb_code.event).abs %></span>
-      </span>
-    <% end %>
+  <%= turbo_frame_tag hcb_code, class: "flex flex-wrap sm:flex-nowrap items-center justify-end sm:justify-between py-3 gap-2 flex-grow min-w-0" do %>
+    <div class="basis-full sm:basis-auto sm:flex-1 min-w-0">
+      <% if hcb_code.custom_memo.nil? && !render_memo %>
+        <%= yield %>
+      <% else %>
+        <span>
+          <span data-memo-for="<%= dom_id(hcb_code) %>"><%= hcb_code.memo %></span>
+          <span class="regular muted"> for </span>
+          <span class="regular"><%= render_money hcb_code.amount_cents_by_event(hcb_code.event).abs %></span>
+        </span>
+      <% end %>
+    </div>
 
     <%= render "hcb_codes/memo/stream", hcb_code: %>
-    <div class="flex-1"></div>
     <%= render partial: "hcb_codes/memo/ai", locals: { hcb_code: } if allowed_to?(:edit?, hcb_code) %>
     <%= pop_icon_to "edit",
         edit_hcb_code_path(hcb_code),

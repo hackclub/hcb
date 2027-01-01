@@ -3,7 +3,7 @@
 <%= turbo_stream_from @hcb_code.check_deposit %>
 
 <% if @hcb_code.check_deposit.column_id.present? %>
-  <% admin_tool("mt3") do %>
+  <% admin_tool("mt3 flex flex-wrap items-center gap-2") do %>
     <%= link_to "View check on Column", "https://dashboard.column.com/app/transfers/edit/check/#{@hcb_code.check_deposit.column_id}", class: "btn bg-accent", target: "_blank" %>
     <%= link_to @hcb_code.check_deposit.canonical_pending_transaction.fronted ? "De-front check" : "Front check", toggle_fronted_event_check_deposit_path(@event, @hcb_code.check_deposit), class: "btn bg-accent", data: { turbo_method: :post } %>
   <% end %>
@@ -72,7 +72,7 @@
   <div class="grid gap-4 grid-cols-2 grid-rows-[auto_auto] place-items-center my-4">
     <div>
       <% if allowed_to?(:view_image?, @hcb_code.check_deposit) %>
-        <%= link_to @hcb_code.check_deposit.front, target: "_blank" do %>
+        <%= link_to @hcb_code.check_deposit.front, target: "_blank", class: "ph-no-capture" do %>
           <%= image_tag @hcb_code.check_deposit.front.representation(resize_to_limit: [300, nil]), class: "rounded", width: 200 %>
         <% end %>
       <% else %>
@@ -83,7 +83,7 @@
     </div>
     <div>
       <% if allowed_to?(:view_image?, @hcb_code.check_deposit) %>
-        <%= link_to @hcb_code.check_deposit.back, target: "_blank" do %>
+        <%= link_to @hcb_code.check_deposit.back, target: "_blank", class: "ph-no-capture" do %>
           <%= image_tag @hcb_code.check_deposit.back.representation(resize_to_limit: [300, nil]), class: "rounded", width: 200 %>
         <% end %>
       <% else %>

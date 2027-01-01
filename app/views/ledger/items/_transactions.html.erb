@@ -13,7 +13,7 @@
           <%= inline_icon "transactions" %>
         </div>
 
-        <div class="flex flex-col md:flex-row gap-4 w-full items-center">
+        <div class="flex flex-col md:flex-row gap-4 w-full items-center min-w-0">
           <div class="flex-shrink-0 flex flex-col items-start min-w-[100px] w-full md:w-auto">
             <% if index.zero? %>
               Created
@@ -27,22 +27,22 @@
             </span>
           </div>
 
-          <div class="card flex flex-grow w-full justify-between items-center">
-            <div class="flex flex-row justify-start items-center gap-3">
+          <div class="card flex flex-wrap sm:flex-nowrap flex-grow w-full justify-between items-center gap-2 min-w-0">
+            <div class="flex flex-row flex-wrap justify-start items-center gap-2 basis-full sm:basis-auto sm:flex-1 min-w-0">
               <% admin_tool("badge p-0.5 m-0", "span") do %>
                 <%= badge_for transaction.id, class: "bg-muted m-0" %>
               <% end %>
               <span>
                 <%= transaction.amount.format %>
               </span>
-              <span>
+              <span class="ph-mask [overflow-wrap:anywhere] min-w-0">
                 <%= transaction.memo %>
               </span>
             </div>
-            <% admin_tool("m-0 p-0.5") do %>
-              <%= render partial: "hcb_codes/transaction_category_form", locals: { model: transaction } %>
+            <% admin_tool("m-0 p-0.5 flex-1 sm:flex-none min-w-0") do %>
+              <%= render partial: "hcb_codes/transaction_category_form", locals: { model: transaction, select_class: "w-full sm:w-auto" } %>
             <% end %>
-            <% admin_tool("-m-0.5 p-0.5") do %>
+            <% admin_tool("-m-0.5 p-0.5 shrink-0") do %>
               <%= link_to canonical_transaction_path(transaction), class: "p-0 m-0 align-middle leading-[0]", target: :_blank do %>
                 <%= inline_icon "external", size: 30, class: "!m-0" %>
               <% end %>
@@ -58,7 +58,7 @@
           <%= inline_icon "transfers-horizontal" %>
         </div>
 
-        <div class="flex flex-col md:flex-row gap-4 w-full items-center">
+        <div class="flex flex-col md:flex-row gap-4 w-full items-center min-w-0">
           <div class="flex-shrink-0 flex flex-col items-start min-w-[100px] w-full md:w-auto">
             <% if index.zero? %>
               Created
@@ -70,22 +70,22 @@
             </span>
           </div>
 
-          <div class="card flex flex-grow w-full justify-between items-center">
-            <div class="flex flex-row justify-start items-center gap-3">
+          <div class="card flex flex-wrap sm:flex-nowrap flex-grow w-full justify-between items-center gap-2 min-w-0">
+            <div class="flex flex-row flex-wrap justify-start items-center gap-2 basis-full sm:basis-auto sm:flex-1 min-w-0">
               <% admin_tool("badge p-0.5 m-0", "span") do %>
                 <%= badge_for transaction.id, class: "bg-muted m-0" %>
               <% end %>
               <span>
                 <%= transaction.amount.format %>
               </span>
-              <span>
+              <span class="ph-mask [overflow-wrap:anywhere] min-w-0">
                 <%= transaction.memo %>
               </span>
             </div>
-            <% admin_tool("m-0 p-0.5") do %>
-              <%= render partial: "hcb_codes/transaction_category_form", locals: { model: transaction } %>
+            <% admin_tool("m-0 p-0.5 flex-1 sm:flex-none min-w-0") do %>
+              <%= render partial: "hcb_codes/transaction_category_form", locals: { model: transaction, select_class: "w-full sm:w-auto" } %>
             <% end %>
-            <% admin_tool("-m-0.5 p-0.5") do %>
+            <% admin_tool("-m-0.5 p-0.5 shrink-0") do %>
               <%= link_to canonical_pending_transaction_path(transaction), class: "p-0 m-0 align-middle leading-[0]", target: :_blank do %>
                 <%= inline_icon "external", size: 30, class: "!m-0" %>
               <% end %>

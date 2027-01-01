@@ -26,6 +26,8 @@ class EventPolicy < ApplicationPolicy
   # updates, and quick actions.
   alias_rule :view_as_team?, :link_to_team_pages?, :subscribe_to_updates?, to: :auditor_or_reader?
   alias_rule :view_quick_actions?, to: :admin_or_member?
+  # Rejected transfers and card grants in the homepage's recent activity.
+  alias_rule :view_rejected_transfers?, to: :auditor_or_reader?
 
   def toggle_hidden? = staff?(:write)
   def new? = staff?(:write)
@@ -51,11 +53,14 @@ class EventPolicy < ApplicationPolicy
   # unpin button shows to the same viewers; unpin? decides whether it works.
   alias_rule :link_transactions?, :view_unpin_button?, to: :auditor_or_reader?
 
-  def permit_merchant? = admin_or_member?
+  # Memos from the org's other transactions, suggested when renaming one.
+  alias_rule :view_memo_suggestions?, to: :admin_or_member?
+
+  def permit_merchant? = admin_or_manager?
 
   def update? = admin_or_manager?
   alias_rule :remove_header_image?, :remove_background_image?, :remove_logo?, :enable_feature?,
-             :disable_feature?, :toggle_fee_waiver_eligible?, to: :update?
+             :disable_feature?, to: :update?
   # The link that resets when the donation goal starts counting: managers of
   # the org or a parent org, not admins.
   def reset_donation_goal? = Authz::Membership.role_at_least?(user, record, :manager)
@@ -119,6 +124,11 @@ class EventPolicy < ApplicationPolicy
 
   def create_transfer? = admin_or_manager? && !record.demo_mode?
   def new_transfer? = auditor_or_reader? && !record.demo_mode?
+  # Sending an ACH transfer, check, wire or Wise transfer directly. Orgs with
+  # Payments send a payment instead, so there only admins can (auditors can
+  # open the forms). HCB transfers don't ask these.
+  def new_manual_transfer? = staff?(:read) || (reader? && !record.payments_enabled?)
+  def create_manual_transfer? = create_transfer? && (staff?(:write) || !record.payments_enabled?)
   def g_suite_overview? = auditor_or_reader? && is_not_demo_mode? && record.plan.google_workspace_enabled?
   def g_suite_create? = admin_or_manager? && is_not_demo_mode? && record.plan.google_workspace_enabled?
   def g_suite_verify? = auditor_or_reader? && is_not_demo_mode? && record.plan.google_workspace_enabled?
@@ -128,23 +138,31 @@ class EventPolicy < ApplicationPolicy
   alias_rule :view_get_started_guides?, to: :auditor_or_reader?
 
   def payments?
-    Flipper.enabled?(:payments_contractors_refresh_2026_06_26, record) && show? && record.plan.transfers_enabled?
+    show? && record.plan.transfers_enabled? && record.payments_enabled?
   end
 
   # The contractors list is visible in transparency mode (public events),
   # but only shows status/name/period/purpose to the public. Sensitive
   # details (email, rate, totals, invoices) are gated by contractor_details?.
   def contractors?
-    Flipper.enabled?(:payments_contractors_refresh_2026_06_26, record) && show? &&
-      record.plan.transfers_enabled? && record.plan.contractors_enabled?
+    show? && record.plan.transfers_enabled? && record.plan.contractors_enabled? &&
+      record.contractors_enabled?
   end
 
   # Contractor PII, pay rates, payment totals, and invoices — org members only.
   def contractor_details? = contractors? && auditor_or_reader?
 
-  def new_payment? = payments? && new_transfer?
-  def create_payment? = payments? && create_transfer?
+  # A frozen org can't start payments, but can still cancel the ones it has.
+  def new_payment? = payments? && new_transfer? && !record.financially_frozen?
+  def create_payment? = manage_payments? && !record.financially_frozen?
+  def manage_payments? = payments? && create_transfer?
   def transfers_in_v4? = show_in_v4? && transfers?
+  def payments_in_v4? = show_in_v4? && payments?
+  # Payout details that recipients entered themselves (an account's last
+  # digits, a mailing address) are theirs, not org data: only who the web
+  # payment page shows them to sees them, which leaves out the teams of parent
+  # orgs. Asked with `with:`, since the org of a payment can be deleted (nil).
+  def recipient_payout_details? = staff?(:read) || staff?(:write) || (user.present? && record.present? && record.users.exists?(id: user.id))
   # The org's saved recipients to pick from on the transfer forms, and
   # matching recipients' emails when searching the transfers and payments pages.
   alias_rule :choose_saved_recipients?, :search_recipient_emails?, to: :auditor_or_reader?
@@ -245,8 +263,6 @@ class EventPolicy < ApplicationPolicy
   alias_rule :sort_tables?, :filter_by_tag?, to: :auditor_or_reader?
   # Linking this organization's name in a sub-organization's breadcrumb.
   alias_rule :link_from_breadcrumb?, to: :auditor_or_reader?
-  # The team's ledger has links and tag controls the cached public one doesn't.
-  alias_rule :view_team_ledger?, to: :auditor_or_reader?
 
   private
 

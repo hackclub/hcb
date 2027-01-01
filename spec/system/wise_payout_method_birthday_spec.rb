@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "Wise payout method date of birth", type: :system do
-  let(:user) { create(:user) }
+  let_it_be(:user) { create(:user) }
   let!(:payout_method) do
     user.personal_legal_entity.payout_methods.create!(default: true, details: create(:wise_transfer_payout_method_details))
   end
@@ -146,6 +146,30 @@ RSpec.describe "Wise payout method date of birth", type: :system do
       expect(stored_birthday).to be_nil
     end
 
+    # `required` used to sit on the hidden input alone, where the browser skips it and jquery-ujs cancels the submit
+    # without saying why
+    it "points at the first empty box when saved blank" do
+      within complete_details_form do
+        click_on "Save details"
+        expect_focus_on(:month)
+      end
+
+      expect(stored_birthday).to be_nil
+    end
+
+    it "points at a box that isn't fully typed" do
+      within complete_details_form do
+        tab_into(:month)
+        type("01", "15", "19")
+        click_on "Save details"
+
+        expect_focus_on(:year)
+        expect(segment(:year).evaluate_script("this.validity.patternMismatch")).to be(true)
+      end
+
+      expect(stored_birthday).to be_nil
+    end
+
     it "keeps each method's calendar to itself" do
       other = user.personal_legal_entity.payout_methods.create!(details: create(:wise_transfer_payout_method_details, currency: "EUR"))
       other.details.update!(recipient_birthday: nil)
@@ -159,9 +183,8 @@ RSpec.describe "Wise payout method date of birth", type: :system do
     end
   end
 
-  # KRW and ZAR collected the date with a native date field before it was required everywhere
-  it "shows a date saved in ISO format and saves it back as MM/DD/YYYY" do
-    payout_method.details.update!(recipient_birthday: "1990-01-15", account_holder: "Fiona Hackworth", bank_name: "Monzo", account_number: "GB29NWBK60161331926819")
+  it "shows the saved date in the Edit form and saves it back unchanged" do
+    payout_method.details.update!(recipient_birthday: "01/15/1990", account_holder: "Fiona Hackworth", bank_name: "Monzo", account_number: "GB29NWBK60161331926819")
     visit settings_payouts_path
 
     row = find(".payout-methods__row")

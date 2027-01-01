@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "Wise payout method in an unsupported currency", type: :system do
-  let(:user) { create(:user) }
+  let_it_be(:user) { create(:user) }
   let(:reason) { "Wise transfers in CNY are currently not supported. Please send an international wire instead." }
 
   before do

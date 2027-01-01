@@ -43,12 +43,7 @@ class SudoModeHandler
       return false
     end
 
-    login =
-      Login
-      .incomplete
-      .active
-      .reauthentication
-      .find_by_hashid(sudo_params.login_id)
+    login = find_login
 
     # If the login doesn't exist, was completed, or has expired, treat this as a
     # new request
@@ -74,7 +69,7 @@ class SudoModeHandler
       when "webauthn"
         service.process_webauthn(
           raw_credential: sudo_params.webauthn_response,
-          challenge: session[:webauthn_challenge]
+          challenge: session.delete(:webauthn_challenge)
         )
       else
         raise ActionController::ParameterMissing.new(:submit_method)
@@ -180,15 +175,18 @@ class SudoModeHandler
       end
   end
 
+  # `login_id` comes from the request and hashids are guessable, so only look
+  # through the current user's own logins.
+  #
+  # @return [Login, nil]
+  def find_login
+    return if sudo_params.login_id.blank?
+
+    current_user.logins.incomplete.active.reauthentication.find_by_hashid(sudo_params.login_id)
+  end
+
   def find_or_create_login!
-    existing =
-      if sudo_params.login_id.present?
-        Login.incomplete.active.find_by_hashid(sudo_params.login_id)
-      end
-
-    return existing if existing
-
-    Login.create!(user: current_user, is_reauthentication: true)
+    find_login || Login.create!(user: current_user, is_reauthentication: true)
   end
 
   def form_locals

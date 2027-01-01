@@ -22,7 +22,7 @@
   <tbody>
     <% @emburse_card_requests.each do |emburse_card_request| %>
       <tr class="<%= "shade-yellow" if emburse_card_request.under_review? %>">
-        <td><%= emburse_card_request.creator.email %> <span class="muted">#<%= emburse_card_request.creator.id %></span></td>
+        <td class="ph-no-capture"><%= emburse_card_request.creator.email %> <span class="muted">#<%= emburse_card_request.creator.id %></span></td>
         <td><%= emburse_card_request.full_name %></td>
         <td><%= link_to emburse_card_request.event&.name, emburse_card_request.event %></td>
         <td><%= admin_status_badge(emburse_card_request.status) %></td>

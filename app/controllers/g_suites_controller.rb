@@ -49,7 +49,7 @@ class GSuitesController < ApplicationController
     authorize! @g_suite
 
     @g_suite.destroy!
-    flash[:success] = "Google Workspace was successfully destroyed."
+    flash[:success] = "Google Workspace destroyed."
     redirect_to google_workspaces_admin_index_path
   rescue => e
     flash[:error] = "An error occurred: #{e.message}"

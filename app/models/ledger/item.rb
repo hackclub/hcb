@@ -134,13 +134,16 @@ class Ledger
 
     after_create_commit :assign_linked_object!
 
+    # Set when creating an item whose creator maps it itself once it has
+    # given the item its transactions, so it isn't mapped while still empty.
+    attr_accessor :skip_map_on_create
+
     # map! calls refresh!
-    after_create :map!
+    after_create :map!, unless: :skip_map_on_create
     after_touch :map!
 
-    after_update if: -> { linked_object_type == "CardCharge" && saved_change_to_status? && status.in?(%w[reversed released]) } do
-      CardChargeMailer.with(ledger_item: self).reversed.deliver_later
-    end
+    # The first transaction landing on a new item isn't a change worth an email.
+    after_update :notify_card_charge_amount_changed, if: -> { linked_object_type == "CardCharge" && saved_change_to_amount_cents? && !amount_cents_before_last_save.zero? }
 
     scope :missing_receipt, -> { where(receipt_required: true, marked_no_or_lost_receipt_at: nil, receipt_count: 0) }
     scope :unmapped, -> { where.missing(:primary_mapping) }
@@ -426,8 +429,10 @@ class Ledger
       primary_mapping&.pinned? || false
     end
 
-    private
-
+    # Links the item to what its transactions belong to (a transfer, an
+    # invoice, ...). Runs once the item's creation has been committed; code that
+    # assigns transactions inside a database transaction can call it there
+    # instead, so the item is committed already linked.
     def assign_linked_object!
       # Once a linked object is assigned, it should never be changed.
       # In the event of a merger of ledger items (e.g. mapping a CT to an LI with an existing CPT),
@@ -438,6 +443,29 @@ class Ledger
       linked_object = (canonical_pending_transactions.order(date: :asc).map(&:linked_object) + canonical_transactions.order(date: :asc).map(&:linked_object_v2)).compact.first
 
       update!(linked_object:) if linked_object.present?
+    end
+
+    private
+
+    def notify_card_charge_amount_changed
+      mailer = CardChargeMailer.with(ledger_item: self, previous_amount_cents: amount_cents_before_last_save, amount_cents:)
+
+      email = if saved_change_to_status? && (reversed? || released?)
+                # Refunded in full, or the hold was released before it was captured.
+                mailer.reversed
+              elsif status_before_last_save == "settled" && settled?
+                # Partially refunded, or the merchant captured more after it settled.
+                mailer.amount_updated
+              elsif status_before_last_save == "pending" && settled?
+                # Captured, possibly at a different amount than the hold.
+                mailer.settled
+              end
+      # A pending hold's amount moving isn't worth an email.
+      return if email.nil?
+
+      # Decide which email here, where this save's changes are still visible,
+      # but only enqueue once it commits so the job never reads the old amount.
+      ActiveRecord.after_all_transactions_commit { email.deliver_later }
     end
 
     # When the item became "intended" — a linked object with no transactions yet

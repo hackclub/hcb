@@ -89,7 +89,14 @@ class HcbCodesController < ApplicationController
     end
 
     @frame = turbo_frame_request?
-    @suggested_memos = ::HcbCodeService::SuggestedMemos.new(hcb_code: @hcb_code, event: @event).run.first(4)
+    # On a transaction shared by several orgs, @event might not be the viewer's.
+    # Then only suggest memos from this transaction's own receipts, not from the
+    # org's other transactions.
+    @suggested_memos = if @event && allowed_to?(:view_memo_suggestions?, @event)
+                         ::HcbCodeService::SuggestedMemos.new(hcb_code: @hcb_code, event: @event).run
+                       else
+                         @hcb_code.suggested_memos
+                       end.first(4)
   end
 
   def update

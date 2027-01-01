@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe Metric::Event::SpendingByUser do
-  let(:event) { create(:event) }
-  let(:user) { create(:user) }
+  let_it_be(:event) { create(:event) }
+  let_it_be(:user) { create(:user) }
   let(:june) { Time.zone.local(Metric.year, 6, 1) }
 
   # A canonical transaction on this event's ledger, with the HCB code the

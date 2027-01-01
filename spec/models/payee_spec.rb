@@ -4,9 +4,45 @@ require "rails_helper"
 
 RSpec.describe Payee, type: :model do
   describe "validations" do
+    describe "email format" do
+      it "is valid with a well-formed email" do
+        expect(build(:payee, email: "orpheus@hackclub.com")).to be_valid
+      end
+
+      it "is invalid with a malformed email" do
+        payee = build(:payee, email: "not an email")
+
+        expect(payee).not_to be_valid
+        expect(payee.errors[:email]).to include("is invalid")
+      end
+
+      it "does not block updates to existing payees whose email is unchanged" do
+        payee = create(:payee)
+        payee.update_column(:email, "legacy-bad-email")
+
+        expect(payee.reload).to be_valid
+      end
+    end
+
+    describe "name and email presence" do
+      it "is invalid without a name or an email, even when neither was ever set" do
+        payee = Payee.new(event: create(:event))
+
+        expect(payee).not_to be_valid
+        expect(payee.errors.full_messages).to contain_exactly("Name can't be blank", "Email can't be blank")
+      end
+
+      it "does not block updates to existing payees whose name is unchanged" do
+        payee = create(:payee)
+        payee.update_column(:display_name, "")
+
+        expect(payee.reload).to be_valid
+      end
+    end
+
     describe "uniqueness of legal_entity_id scoped to event_id" do
-      let(:event) { create(:event) }
-      let(:legal_entity) { create(:legal_entity) }
+      let_it_be(:event) { create(:event) }
+      let_it_be(:legal_entity) { create(:legal_entity) }
 
       it "is valid when the legal entity is not yet linked to the event" do
         payee = build(:payee, event:, legal_entity:)
@@ -61,7 +97,7 @@ RSpec.describe Payee, type: :model do
 
     let(:payee) { create(:payee, legal_entity: nil) }
     let(:position) { create(:payroll_position, payee:) }
-    let(:organizer) { create(:user) }
+    let_it_be(:organizer) { create(:user) }
 
     before do
       allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL))
@@ -94,9 +130,9 @@ RSpec.describe Payee, type: :model do
   end
 
   describe "#assign_legal_entity!" do
-    let(:event) { create(:event) }
-    let(:legal_entity) { create(:legal_entity) }
-    let(:payee) { create(:payee, event:, legal_entity: nil) }
+    let_it_be(:event) { create(:event) }
+    let_it_be(:legal_entity) { create(:legal_entity) }
+    let_it_be(:payee) { create(:payee, event:, legal_entity: nil) }
 
     it "assigns the legal entity when no other payee on the event has it" do
       expect(payee.assign_legal_entity!(legal_entity)).to eq(payee)
@@ -104,7 +140,7 @@ RSpec.describe Payee, type: :model do
     end
 
     context "when another payee on the event already has the legal entity" do
-      let!(:existing) { create(:payee, event:, legal_entity:, email: payee.email) }
+      let_it_be(:existing) { create(:payee, event:, legal_entity:, email: payee.email) }
 
       it "moves payments and payroll positions to the existing payee and archives the duplicate" do
         payment = create(:payment, payee:)
@@ -135,6 +171,56 @@ RSpec.describe Payee, type: :model do
         expect(payee.payments.reload).to be_empty
         expect(payee.payroll_positions.reload).to be_empty
       end
+    end
+
+    context "when the legal entity is a corporation" do
+      let_it_be(:corporation) { create(:legal_entity, entity_type: :corporation) }
+
+      it "stops requiring a tax form for pending payments that don't need one from a corporation" do
+        services = create(:payment, payee:, classification: :general_services)
+        legal = create(:payment, payee:, classification: :attorney_or_medical_services)
+        expect(services.requires_tax_form).to be true
+
+        payee.assign_legal_entity!(corporation)
+
+        expect(services.reload.requires_tax_form).to be false
+        expect(legal.reload.requires_tax_form).to be true
+        expect(corporation.pending_payable_requirements(requires_tax_form: services.requires_tax_form)).to be_empty
+      end
+
+      it "recalculates when the legal entity is set without assign_legal_entity!" do
+        payment = create(:payment, payee:, classification: :general_services)
+
+        payee.update!(legal_entity: corporation)
+
+        expect(payment.reload.requires_tax_form).to be false
+      end
+
+      it "recalculates payments moved to an existing payee" do
+        existing = create(:payee, event:, legal_entity: corporation, email: payee.email)
+        payment = create(:payment, payee:, classification: :general_services)
+
+        expect(payee.assign_legal_entity!(corporation)).to eq(existing)
+
+        expect(payment.reload.payee).to eq(existing)
+        expect(payment.requires_tax_form).to be false
+      end
+
+      it "sends the payment right away if the corporation has a payout method" do
+        allow_any_instance_of(Payment::Attempt).to receive(:create_transfer!)
+        create(:legal_entity_payout_method, legal_entity: corporation, default: true)
+        payment = create(:payment, payee:, classification: :general_services)
+
+        expect { payee.assign_legal_entity!(corporation) }.to change { payment.attempts.count }.from(0).to(1)
+      end
+    end
+
+    it "still requires a tax form when the legal entity isn't a corporation" do
+      payment = create(:payment, payee:, classification: :general_services)
+
+      payee.assign_legal_entity!(legal_entity)
+
+      expect(payment.reload.requires_tax_form).to be true
     end
 
     it "does not merge into a payee with a different email" do

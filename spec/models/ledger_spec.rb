@@ -30,9 +30,9 @@ RSpec.describe Ledger, type: :model do
         l.save(validate: false)
         l
       end
-      let(:item1) { create(:ledger_item, memo: "Item 1") }
-      let(:item2) { create(:ledger_item, memo: "Item 2") }
-      let(:item3) { create(:ledger_item, memo: "Item 3") }
+      let_it_be(:item1) { create(:ledger_item, memo: "Item 1") }
+      let_it_be(:item2) { create(:ledger_item, memo: "Item 2") }
+      let_it_be(:item3) { create(:ledger_item, memo: "Item 3") }
 
       it "returns items associated through mappings" do
         Ledger::Mapping.create!(
@@ -315,7 +315,7 @@ RSpec.describe Ledger, type: :model do
   end
 
   describe "#balance_cents" do
-    let(:event) { create(:event) }
+    let_it_be(:event) { create(:event) }
 
     let(:ledger) { event.ledger }
 
@@ -365,7 +365,7 @@ RSpec.describe Ledger, type: :model do
   end
 
   describe "#balance_by_date" do
-    let(:ledger) { create(:event).ledger }
+    let_it_be(:ledger) { create(:event).ledger }
 
     def add_item(amount_cents, datetime:, ct_count: 1)
       item = create(:ledger_item)
@@ -404,7 +404,7 @@ RSpec.describe Ledger, type: :model do
   end
 
   describe "#revenue_cents and #expenses_cents" do
-    let(:event) { create(:event) }
+    let_it_be(:event) { create(:event) }
 
     let(:ledger) { event.ledger }
 
@@ -488,9 +488,8 @@ RSpec.describe Ledger, type: :model do
       first, second = add_item(-500), add_item(-200) # no category
       repay_by_marking(first, repaying: add_item(500, category_slug: "donations"))
       repay_by_transfer(second, incoming: add_item(200))
-      add_item(100, category_slug: Repayment::CATEGORY_SLUG) # categorized by hand, but repays nothing
 
-      expect(ledger.revenue_cents).to eq(2600)
+      expect(ledger.revenue_cents).to eq(2500)
       expect(ledger.expenses_cents).to eq(0)
     end
 

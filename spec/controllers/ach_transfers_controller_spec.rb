@@ -19,9 +19,30 @@ describe AchTransfersController do
     end
   end
 
+  describe "cancel" do
+    it "logs the cancellation under whoever canceled it, without making them its processor" do
+      event = create(:event)
+      manager = create(:user)
+      create(:organizer_position, user: manager, event:, role: :manager)
+      create(:canonical_pending_transaction, amount_cents: 1000, event:, fronted: true)
+      ach_transfer = create(:ach_transfer, event:)
+      create_session(manager, verified: true)
+
+      PublicActivity.with_tracking { post(:cancel, params: { id: ach_transfer.id }) }
+
+      expect(ach_transfer.reload).to be_rejected
+      expect(ach_transfer.processor).to be_nil
+      activity = PublicActivity::Activity.where(trackable: ach_transfer).sole
+      expect(activity.key).to eq("ach_transfer.canceled")
+      expect(activity.owner).to eq(manager)
+    end
+  end
+
   describe "reverse" do
-    let(:event) { create(:event) }
-    let(:ach_transfer) do
+    # Funded, then sent, once for the group; each example reverses a refound
+    # copy, which rolls back.
+    let_it_be(:event) { create(:event) }
+    let_it_be(:ach_transfer) do
       create(:canonical_pending_transaction, amount_cents: 1000, event:, fronted: true)
       create(:ach_transfer, event:, column_id: "acht_original", aasm_state: :deposited)
     end
@@ -257,7 +278,7 @@ describe AchTransfersController do
           },
           _sudo: {
             submit_method: "email",
-            login_code: user.login_codes.last.code,
+            login_code: last_emailed_login_code,
             login_id: user.logins.last.hashid,
           }
         }

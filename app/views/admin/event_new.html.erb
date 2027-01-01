@@ -39,7 +39,8 @@
 
     <div class="field">
       <%= form.label :point_of_contact_id, "Point of contact" %>
-      <%= form.collection_select :point_of_contact_id, User.admin.all, :id, :email, selected: @current_user.id %>
+      <%= combobox_tag form.field_name(:point_of_contact_id), user_search_admin_index_path(admins: true),
+                       id: form.field_id(:point_of_contact_id), selected: current_user, required: true %>
     </div>
 
     <p>

@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe TransactionEngine::FriendlyMemoService::Generate do
-  let(:canonical_transaction) { create(:canonical_transaction, memo: "Raw Plaid Transaction 1 Memo") }
+  let_it_be(:canonical_transaction) { create(:canonical_transaction, memo: "Raw Plaid Transaction 1 Memo") }
 
   let(:service) do
     TransactionEngine::FriendlyMemoService::Generate.new(

@@ -8,6 +8,7 @@
 #  archived_at     :datetime
 #  display_name    :string           not null
 #  email           :string           not null
+#  imported_at     :datetime
 #  created_at      :datetime         not null
 #  updated_at      :datetime         not null
 #  event_id        :bigint           not null
@@ -16,6 +17,7 @@
 # Indexes
 #
 #  index_payees_on_archived_at                                (archived_at)
+#  index_payees_on_email                                      (email)
 #  index_payees_on_event_id                                   (event_id)
 #  index_payees_on_legal_entity_id                            (legal_entity_id)
 #  index_payees_on_legal_entity_id_and_event_id_not_archived  (legal_entity_id,event_id) UNIQUE WHERE (archived_at IS NULL)
@@ -38,6 +40,10 @@ class Payee < ApplicationRecord
 
   validates_uniqueness_of :legal_entity_id, scope: [:event_id], allow_nil: true, conditions: -> { not_archived }, unless: :archived?
 
+  # Checked on create even when never assigned: both columns are NOT NULL.
+  validates :display_name, presence: true, if: -> { new_record? || display_name_changed? }
+  validates :email, presence: true, if: -> { new_record? || email_changed? }
+  validates :email, format: { with: URI::MailTo::EMAIL_REGEXP }, allow_blank: true, if: :email_changed?
   validate :managed_legal_entity_constraints
   validate :email_frozen, if: -> { email_frozen? }
 
@@ -49,6 +55,8 @@ class Payee < ApplicationRecord
 
   after_update do
     if legal_entity_id_previously_changed?(from: nil)
+      # Whether a tax form is needed depends on the entity's type, unknown until now.
+      payments.pending_legal_entity.find_each(&:update_requires_tax_form)
       legal_entity.refresh_pending_contractors_payments!
     end
   end
@@ -89,6 +97,11 @@ class Payee < ApplicationRecord
     archived_at.present?
   end
 
+  # Whether this payee was imported from the old transfer system.
+  def imported?
+    imported_at.present?
+  end
+
   # If another active payee on this event with the same email already has the
   # legal entity, this payee is a duplicate: its payments and payroll positions
   # move onto the existing payee and this one is archived. Returns the payee
@@ -103,7 +116,8 @@ class Payee < ApplicationRecord
 
     transaction do
       payments.find_each do |payment|
-        payment.update!(payee: existing)
+        payment.payee = existing
+        payment.update_requires_tax_form
         payment.refresh_legal_entity_state!
       end
 

@@ -26,11 +26,24 @@
     </summary>
     <article class="card overflow-visible md-pl3 mt-2">
       <style>
-          table {
+          .gsuite-dns-table {
               max-width: 100%;
               display: block;
               overflow-x: auto;
               white-space: nowrap;
+          }
+          @media (max-width: 639px) {
+              .gsuite-dns-table {
+                  display: table;
+                  width: 100%;
+                  white-space: normal;
+              }
+              .gsuite-dns-table th,
+              .gsuite-dns-table td {
+                  white-space: normal;
+                  overflow-wrap: anywhere;
+                  padding: 0.375rem 0.25rem;
+              }
           }
       </style>
       <ol class="steps">
@@ -52,16 +65,16 @@
             <strong>Add new DNS records</strong> for Google Workspace.
           <% end %>
           <p>If your domain host limits the number of MX records, just add the first 2 MX records in this table.</p>
-          <table class="strikeable" summary="Server addresses for use in DNS records configured for Google Workspace">
+          <table class="strikeable gsuite-dns-table" summary="Server addresses for use in DNS records configured for Google Workspace">
             <thead>
             <tr class="bold">
               <% if @g_suite.verification_error? %>
                 <th><%# verification checkbox %></th>
               <% end %>
               <th>Name/Host/Alias</th>
-              <th>TTL</th>
+              <th class="hidden sm:table-cell">TTL</th>
               <th>Record type</th>
-              <th>Priority</th>
+              <th class="hidden sm:table-cell">Priority</th>
               <th>Value/Answer/Destination</th>
             </tr>
             </thead>
@@ -77,9 +90,9 @@
                   @ <span class="muted">or leave blank</span>
                 <% end %>
               </td>
-              <td>3600</td>
+              <td class="hidden sm:table-cell">3600</td>
               <td>TXT</td>
-              <td>1</td>
+              <td class="hidden sm:table-cell">1</td>
               <td><%= allowed_to?(:view_verification_key?, @g_suite) ? copy_to_clipboard("google-site-verification=#{@g_suite.verification_key}", tooltip_direction: "w") : "REDACTED – SIGN IN TO VIEW" %></td>
             </tr>
             <tr class="<%= "muted strikethrough" if @results[:spf] %>">
@@ -93,9 +106,9 @@
                   @ <span class="muted">or leave blank</span>
                 <% end %>
               </td>
-              <td>3600</td>
+              <td class="hidden sm:table-cell">3600</td>
               <td>TXT</td>
-              <td>1</td>
+              <td class="hidden sm:table-cell">1</td>
               <td><%= copy_to_clipboard("v=spf1 include:_spf.google.com ~all", tooltip_direction: "w") %></td>
             </tr>
             <% if @g_suite.dkim_key.present? %>
@@ -104,9 +117,9 @@
                   <td><input type="checkbox" disabled <% if @results[:dkim] %> checked<% end %>></td>
                 <% end %>
                 <td>google._domainkey.<%= @g_suite.domain %></td>
-                <td>3600</td>
+                <td class="hidden sm:table-cell">3600</td>
                 <td>TXT</td>
-                <td>1</td>
+                <td class="hidden sm:table-cell">1</td>
                 <td><%= copy_to_clipboard(@g_suite.dkim_key, tooltip_direction: "w") %></td>
               </tr>
               <tr class="<%= "muted strikethrough" if @results[:dmarc] %>">
@@ -114,9 +127,9 @@
                   <td><input type="checkbox" disabled <% if @results[:dmarc] %> checked<% end %>></td>
                 <% end %>
                 <td>_DMARC.<%= @g_suite.domain %></td>
-                <td>3600</td>
+                <td class="hidden sm:table-cell">3600</td>
                 <td>TXT</td>
-                <td>1</td>
+                <td class="hidden sm:table-cell">1</td>
                 <td><%= copy_to_clipboard("v=DMARC1; p=none; rua=mailto:dmarc_report@hackclub.com; ruf=mailto:dmarc_report@hackclub.com;fo=1", tooltip_direction: "w") %></td>
               </tr>
             <% end %>
@@ -131,9 +144,9 @@
                   @ <span class="muted">or leave blank</span>
                 <% end %>
               </td>
-              <td>3600</td>
-              <td>MX</td>
-              <td>1</td>
+              <td class="hidden sm:table-cell">3600</td>
+              <td>MX <span class="sm:hidden muted text-xs">(1)</span></td>
+              <td class="hidden sm:table-cell">1</td>
               <td><%= copy_to_clipboard("ASPMX.L.GOOGLE.COM.", tooltip_direction: "w") %></td>
             </tr>
             <tr class="<%= "muted strikethrough" if @results[:mx_alt1] %>">
@@ -147,9 +160,9 @@
                   @ <span class="muted">or leave blank</span>
                 <% end %>
               </td>
-              <td>3600</td>
-              <td>MX</td>
-              <td>5</td>
+              <td class="hidden sm:table-cell">3600</td>
+              <td>MX <span class="sm:hidden muted text-xs">(5)</span></td>
+              <td class="hidden sm:table-cell">5</td>
               <td><%= copy_to_clipboard("ALT1.ASPMX.L.GOOGLE.COM.", tooltip_direction: "w") %></td>
             </tr>
             <tr class="shade-neutral <%= "muted strikethrough" if @results[:mx_alt2] %>">
@@ -163,9 +176,9 @@
                   @ <span class="muted">or leave blank</span>
                 <% end %>
               </td>
-              <td>3600</td>
-              <td>MX</td>
-              <td>5</td>
+              <td class="hidden sm:table-cell">3600</td>
+              <td>MX <span class="sm:hidden muted text-xs">(5)</span></td>
+              <td class="hidden sm:table-cell">5</td>
               <td><%= copy_to_clipboard("ALT2.ASPMX.L.GOOGLE.COM.", tooltip_direction: "w") %></td>
             </tr>
             <tr class="<%= "muted strikethrough" if @results[:mx_alt3] %>">
@@ -179,9 +192,9 @@
                   @ <span class="muted">or leave blank</span>
                 <% end %>
               </td>
-              <td>3600</td>
-              <td>MX</td>
-              <td>10</td>
+              <td class="hidden sm:table-cell">3600</td>
+              <td>MX <span class="sm:hidden muted text-xs">(10)</span></td>
+              <td class="hidden sm:table-cell">10</td>
               <td><%= copy_to_clipboard("ALT3.ASPMX.L.GOOGLE.COM.", tooltip_direction: "w") %></td>
             </tr>
             <tr class="shade-neutral <%= "muted strikethrough" if @results[:mx_alt4] %>">
@@ -195,9 +208,9 @@
                   @ <span class="muted">or leave blank</span>
                 <% end %>
               </td>
-              <td>3600</td>
-              <td>MX</td>
-              <td>10</td>
+              <td class="hidden sm:table-cell">3600</td>
+              <td>MX <span class="sm:hidden muted text-xs">(10)</span></td>
+              <td class="hidden sm:table-cell">10</td>
               <td><%= copy_to_clipboard("ALT4.ASPMX.L.GOOGLE.COM.", tooltip_direction: "w") %></td>
             </tr>
             </tbody>

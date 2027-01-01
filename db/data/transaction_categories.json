@@ -74,9 +74,6 @@
   "grants": {
     "label": "Grants"
   },
-  "grants-stipends": {
-    "label": "Grants / stipends"
-  },
   "hardware-equipment": {
     "label": "Hardware / equipment",
     "stripe_merchant_categories": [
@@ -340,9 +337,6 @@
   },
   "rent": {
     "label": "Rent"
-  },
-  "repayment": {
-    "label": "Repayment"
   },
   "server-hosting": {
     "label": "Server / hosting",

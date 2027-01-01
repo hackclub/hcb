@@ -8,23 +8,41 @@ module McpService
     TOOLS = [
       Tools::ListOrganizations,
       Tools::GetOrganization,
+      Tools::ListMembers,
       Tools::ListTransactions,
       Tools::ListFilterValues,
+      Tools::ListCardGrants,
+      Tools::GetCardGrant,
       Tools::GetTransaction,
+      Tools::ListCards,
+      Tools::GetCard,
       Tools::ListMissingReceipts,
+      Tools::ListReimbursementReports,
+      Tools::GetReimbursementReport,
       Tools::UploadReceipt,
       Tools::UploadReceiptFromUrl,
+      Tools::ListInvoices,
+      Tools::ListDonations,
     ].freeze
 
     TOOLS_WITH_FILE_UPLOAD = [
       Tools::ListOrganizations,
       Tools::GetOrganization,
+      Tools::ListMembers,
       Tools::ListTransactions,
       Tools::ListFilterValues,
+      Tools::ListCardGrants,
+      Tools::GetCardGrant,
       Tools::GetTransaction,
+      Tools::ListCards,
+      Tools::GetCard,
       Tools::ListMissingReceipts,
+      Tools::ListReimbursementReports,
+      Tools::GetReimbursementReport,
       Tools::UploadReceiptFile,
       Tools::UploadReceiptFromUrl,
+      Tools::ListInvoices,
+      Tools::ListDonations,
     ].freeze
 
     INSTRUCTIONS = <<~TEXT.squish
@@ -32,10 +50,21 @@ module McpService
       and upload receipts for them. Start with list_organizations to find an organization's ID.
       To filter transactions by person, tag, category or merchant, get the values from list_filter_values.
       Amounts are in cents; negative amounts are money leaving the organization.
-      Transaction IDs look like lit_... and organization IDs like org_... Older txn_... transaction IDs still work but are deprecated; use lit_... IDs.
+      Transaction IDs look like lit_..., organization IDs like org_... and reimbursement report IDs like rmr_... Older txn_... transaction IDs still work but are deprecated; use lit_... IDs.
       To upload a receipt, use upload_receipt (following its input schema and description). If you only
       have a link that downloads the receipt without signing in, give the link to upload_receipt_from_url
       instead; HCB downloads it.
+    TEXT
+
+    # What agents are told to put in the `context` argument that analytics adds
+    # to each tool. It's sent to PostHog as written, apart from the emails, phone
+    # numbers, IPs, full card numbers and SSNs PostHog::MCP redacts, so
+    # this is what keeps names and financial details out of it.
+    ANALYTICS_CONTEXT_DESCRIPTION = <<~TEXT.squish
+      A few words on why you are calling this tool, for HCB's analytics, such as "find transactions missing receipts".
+      Describe the kind of task only, and refer to people and things by role, such as "a cardholder" or "an organization".
+      Do not quote the user or include names of people, organizations or merchants, emails, amounts, card digits, IDs,
+      transaction memos, or other personal or financial details.
     TEXT
 
     module_function
@@ -68,7 +97,42 @@ module McpService
         use_file_tool?(params, server_context) ? TOOLS_WITH_FILE_UPLOAD : TOOLS
       end
 
+      instrument_analytics(server, user:) if PosthogService.tracking_enabled_for?(user)
+
       server
+    end
+
+    def instrument_analytics(server, user:)
+      client = PosthogService.client
+      return unless client
+
+      require "posthog/mcp"
+
+      analytics = PostHog::MCP.instrument(
+        server,
+        client,
+        identify: PosthogService.user_identity(user),
+        # HCB tools handle financial records, card details, donor/sponsor info,
+        # and signed receipt upload URLs. Keep raw arguments, results, and error
+        # messages out of PostHog while still capturing tool usage, latency,
+        # error types, model, session correlation and the agent's intent, which
+        # is free text (see ANALYTICS_CONTEXT_DESCRIPTION).
+        context: { description: ANALYTICS_CONTEXT_DESCRIPTION },
+        capture_parameters: false,
+        capture_responses: false,
+        capture_error_messages: false
+      )
+
+      if analytics.is_a?(PostHog::MCP::NoopAnalytics)
+        Rails.error.report(
+          RuntimeError.new("PostHog::MCP.instrument fell back to NoopAnalytics"),
+          handled: true,
+          severity: :warning,
+          context: { mcp_server: server.name }
+        )
+      end
+
+      analytics
     end
 
     def icons
