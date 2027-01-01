@@ -79,6 +79,10 @@ module AgentDbSpecSupport
     @url ||= ENV["AGENT_DATABASE_URL"].presence || begin
       config = ActiveRecord::Base.connection_db_config.configuration_hash
       uri = URI.parse(config[:url].presence || "postgres://#{config[:host] || "localhost"}:#{config[:port] || 5432}")
+      # Rails takes a DATABASE_URL apart, so the login has to be put back.
+      if uri.userinfo.nil? && config[:username].present?
+        uri.userinfo = [config[:username], config[:password]].compact.map { |part| URI.encode_www_form_component(part.to_s) }.join(":")
+      end
       uri.path = "/#{config[:database]}_agents"
       uri.to_s
     end

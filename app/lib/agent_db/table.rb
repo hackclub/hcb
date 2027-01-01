@@ -55,7 +55,10 @@ module AgentDb
       # The records rows are made from, with whatever the columns read
       # preloaded. One query per batch, never one per row.
       def source(&block)
-        @source = block if block
+        # Declaring it mustn't run it: building the relation reads HCB's
+        # database, and a class has to load without one.
+        return @source = block if block
+
         @source&.call
       end
 
