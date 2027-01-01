@@ -43,5 +43,13 @@ RSpec.describe TransactionCategory do
     it "leaves out HQ-only categories when no organization is chosen yet" do
       expect(described_class.filterable(nil).pluck(:slug) & slugs).to eq(["travel"])
     end
+
+    it "includes Grants only for organizations with card grants, or when none is chosen yet" do
+      described_class.find_or_create_by!(slug: "grants")
+
+      expect(described_class.filterable(create(:event, plan_type: Event::Plan::Standard)).pluck(:slug)).not_to include("grants")
+      expect(described_class.filterable(create(:event, plan_type: Event::Plan::HackClubAffiliate)).pluck(:slug)).to include("grants")
+      expect(described_class.filterable(nil).pluck(:slug)).to include("grants")
+    end
   end
 end
