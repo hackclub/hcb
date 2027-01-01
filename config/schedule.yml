@@ -283,3 +283,13 @@ hide_onboarding_messages:
 ledger_assert_requirements_job:
   cron: "0 2 * * *" # run every 1 day
   class: "Ledger::AssertAllRequirementsJob"
+
+# The agents database (app/agent_tables). Both do nothing unless
+# AGENT_DATABASE_URL is set.
+agent_db_sweep_job:
+  cron: "* * * * *" # run every minute
+  class: "AgentDb::SweepJob"
+
+agent_db_rebuild_job:
+  cron: "17 9 * * *" # run every day, at night in the US
+  class: "AgentDb::RebuildJob"

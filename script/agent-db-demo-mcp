@@ -1,0 +1,8 @@
+#!/bin/sh
+# Launches the demo MCP server from this checkout with its Ruby. See agent_db_demo_mcp.rb.
+cd "$(dirname "$0")/.." || exit 1
+PATH="$HOME/.local/bin:$PATH"
+if command -v mise >/dev/null 2>&1; then
+  exec mise exec -- bundle exec ruby script/agent_db_demo_mcp.rb 2>>log/agent_db_demo_mcp.log
+fi
+exec bundle exec ruby script/agent_db_demo_mcp.rb 2>>log/agent_db_demo_mcp.log
