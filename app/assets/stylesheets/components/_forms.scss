@@ -181,6 +181,50 @@ select {
       background-color: rgba($red, 0.1);
       box-shadow: inset 0 0 0 1.5px $red;
     }
+
+    // A `multiple` field lists its files above the button, a row each
+    // (file_upload_controller.js)
+    &.file-upload--listing {
+      @apply flex-col items-start gap-1.5;
+    }
+
+    .file-upload__list {
+      @apply flex flex-col gap-1.5 max-w-full;
+
+      &:empty {
+        display: none;
+      }
+    }
+
+    .file-upload__file {
+      @apply flex max-w-full;
+    }
+
+    // The two halves of a row, shaped like a picked file and its clear button
+    .file-upload__name {
+      @extend .pop;
+      @apply px-4 font-bold cursor-default;
+      width: auto;
+      flex-shrink: 1;
+      border-top-right-radius: 0;
+      border-bottom-right-radius: 0;
+
+      &,
+      &:hover {
+        background-color: rgba(map-get($palette, muted), 0.25);
+      }
+    }
+
+    .file-upload__remove {
+      @extend .pop;
+      border-top-left-radius: 0;
+      border-bottom-left-radius: 0;
+    }
+
+    .file-upload__note {
+      @apply text-sm cursor-default;
+      color: $muted;
+    }
   }
 }
 
