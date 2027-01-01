@@ -337,6 +337,10 @@ module Admin
           make_item(
             name: "New Teenagers Leaderboard",
             path: new_teenagers_leaderboard_admin_index_path
+          ),
+          make_item(
+            name: "Page Engineers",
+            path: admin_page_engineers_path
           )
         ]
       )
