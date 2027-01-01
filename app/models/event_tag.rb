@@ -42,6 +42,9 @@ class EventTag < ApplicationRecord
   end
 
   module Tags
+    # Staff picks use the directory purpose, outside the general application tags.
+    FEATURED = "Featured"
+
     ALL = [
       ORGANIZED_BY_HACK_CLUBBERS = "Organized by Hack Clubbers",
       ORGANIZED_BY_TEENAGERS = "Organized by Teenagers",

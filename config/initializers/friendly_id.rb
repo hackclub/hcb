@@ -22,6 +22,7 @@ FriendlyId.defaults do |config|
   config.reserved_words = %w[
     new
     ai-safety
+    directory
     edit
     index
     home

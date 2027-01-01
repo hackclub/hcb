@@ -1,0 +1,66 @@
+<%# locals: (org:, org_counter:, featured: false) %>
+
+<% destination = org.is_public? ? event_path(org) : org.website&.slice(/\Ahttps?:\/\/\S+\z/i) %>
+<% donate = @donating && org.is_public? && org.donation_page_available? %>
+<% destination = start_donation_donations_path(org) if donate %>
+<% banner = featured && org.is_public? && org.donation_page_available? && org.donation_header_image.attached? %>
+<article class="<%= class_names("card relative flex flex-col min-w-0 break-words", "card--hover": destination) %>" data-directory-org="<%= org.name %>">
+  <% if destination %>
+    <%= link_to "", destination, class: "absolute inset-0 rounded-lg no-underline scroll-mt-20 focus-visible:-outline-offset-2",
+                                 aria: { label: donate ? "Donate to #{org.name}" : org.name } %>
+  <% end %>
+  <% if banner %>
+    <%= image_tag rails_storage_proxy_path(org.donation_header_image.variant(resize_to_limit: [800, 800])),
+                  alt: "", width: 800, height: 256, fetchpriority: "high",
+                  class: "directory-card__banner card__banner card__banner--top p-0 w-auto h-32 object-cover",
+                  style: "object-position: #{org.donation_header_image_focal_x}% #{org.donation_header_image_focal_y}%" %>
+  <% end %>
+  <div class="flex gap-2 items-center">
+    <% if !banner && org.logo.attached? %>
+      <%= image_tag rails_storage_proxy_path(org.logo.variant(resize_to_limit: [72, 72])),
+                    alt: "", width: 36, height: 36, class: "rounded object-contain shrink-0",
+                    loading: (featured || org_counter < 9 ? "eager" : "lazy"),
+                    fetchpriority: ("high" if featured || org_counter < 3) %>
+    <% end %>
+    <div class="min-w-0">
+      <h3 class="text-xl font-medium leading-tight text-balance text-inherit"><%= org.name %></h3>
+      <% if (country = ISO3166::Country.new(org.country)&.common_name) %>
+        <span class="flex items-center gap-1 muted text-sm"><%= inline_icon "map-app", size: 18 %><%= country %></span>
+      <% end %>
+    </div>
+  </div>
+  <% if org.description.present? %>
+    <p class="mt-3 text-sm line-clamp-3"><%= org.description %></p>
+  <% end %>
+  <% unless featured %>
+    <div class="flex flex-wrap items-center gap-2 mt-auto pt-4 text-sm muted">
+      <% if (category = DirectoryController::CATEGORIES.values.pluck(:tag).intersection(org.event_tags.map(&:name)).first) %>
+        <span class="badge bg-muted m-0"><%= category %></span>
+      <% end %>
+      <% if donate %>
+        <span class="flex items-center gap-1 ml-auto primary font-medium"><%= inline_icon "like-fill", size: 20 %> Donate</span>
+      <% else %>
+        <span>On HCB since <%= (org.activated_at || org.created_at).year %></span>
+      <% end %>
+    </div>
+  <% end %>
+  <% members = @member_counts[org.id].to_i %>
+  <% donations = @donation_counts[org.id].to_i %>
+  <% cents = @donation_cents[org.id].to_i %>
+  <% if org.is_public? && (members.positive? || donations.positive? || cents.positive?) %>
+    <div class="card__banner card__banner--bottom card__darker flex flex-wrap gap-x-3 gap-y-1 text-sm tabular-nums" data-directory-stats>
+      <% if members.positive? %>
+        <span class="flex items-center gap-1"><%= inline_icon "people-2", size: 18 %><%= pluralize(number_with_delimiter(members), "member") %></span>
+      <% end %>
+      <% if donations.positive? || cents.positive? %>
+        <span class="flex items-center gap-1">
+          <%= inline_icon "like-fill", size: 18 %>
+          <%= pluralize(number_with_delimiter(donations), "donation") if donations.positive? %>
+          <% if cents.positive? %>
+            <span class="ml-2"><%= render_money_short(cents) %></span>
+          <% end %>
+        </span>
+      <% end %>
+    </div>
+  <% end %>
+</article>

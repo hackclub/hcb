@@ -114,6 +114,14 @@ class Event < ApplicationRecord
   scope :omitted, -> { includes(:plan).where(plan: { type: Event::Plan.that(:omit_stats).collect(&:name) }) }
   scope :not_omitted, -> { includes(:plan).where.not(plan: { type: Event::Plan.that(:omit_stats).collect(&:name) }) }
   scope :hidden, -> { where.not(hidden_at: nil) }
+  # Organizations listed in HCB's public directory (hcb.hackclub.com/directory and the directory API).
+  # Opted-out (is_indexable), hidden and demo organizations are never listed.
+  scope :directory, -> {
+    tagged = joins(:event_tags).where(is_public: true, event_tags: { name: [EventTag::Tags::HACKATHON, EventTag::Tags::ROBOTICS_TEAM, EventTag::Tags::ORGANIZED_BY_HACK_CLUBBERS, EventTag::Tags::ORGANIZED_BY_TEENAGERS] })
+                               # Tagged as okay to list in the Climate Directory, even when not transparent
+                               .or(joins(:event_tags).where(event_tags: { name: EventTag::Tags::CLIMATE, purpose: :directory }))
+    where(id: tagged.select(:id), is_indexable: true, demo_mode: false, hidden_at: nil)
+  }
   scope :not_hidden, -> { where(hidden_at: nil) }
   scope :funded, -> {
     includes(canonical_event_mappings: :canonical_transaction)
