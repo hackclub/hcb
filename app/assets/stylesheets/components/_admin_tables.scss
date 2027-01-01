@@ -414,7 +414,7 @@ $admin-row-shades: (
     td:not(.text-right):not(.muted) {
       max-width: 11rem;
       white-space: normal;
-      overflow-wrap: anywhere;
+      overflow-wrap: break-word;
     }
 
     td.wrap {
