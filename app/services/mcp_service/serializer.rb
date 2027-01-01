@@ -191,6 +191,17 @@ module McpService
       }
     end
 
+    # A comment as Api::V4::CommentsController shows it, less the file's URL.
+    def comment(comment)
+      {
+        id: comment.public_id,
+        author: comment.user && user(comment.user),
+        content: comment.content,
+        has_file: comment.file.attached?,
+        created_at: comment.created_at.iso8601
+      }
+    end
+
     def receipt_url(receipt, expires_at:)
       { url: url_helpers.rails_blob_url(receipt.file, expires_at:), url_expires_at: expires_at.iso8601 }
     end
