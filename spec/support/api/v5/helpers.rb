@@ -15,6 +15,9 @@
 module V5Helpers
   def self.mcp? = ENV["V5_TRANSPORT"] == "mcp"
 
+  # What HCB itself does is recorded as done by this account
+  def v5_system_user = User.find_by(id: User::SYSTEM_USER_ID) || create(:user, :make_admin, id: User::SYSTEM_USER_ID)
+
   # A user who belongs to nothing
   def v5_outsider = create(:user)
 
@@ -42,7 +45,7 @@ module V5Helpers
   end
 
   def v5_application(first_party: false, mcp: false)
-    User.find_by(id: User::SYSTEM_USER_ID) || create(:user, id: User::SYSTEM_USER_ID)
+    v5_system_user
     if mcp
       Flipper.enable(:mcp_v5_2026)
       return McpService::OauthApplication.find_or_create!
@@ -80,7 +83,7 @@ module V5Helpers
 
   def v5_http_request(operation, path_params:, query:, body:, token:, idempotency_key:, file:, headers:)
     idempotency_key ||= SecureRandom.uuid if operation.idempotency == :required && idempotency_key != false
-    headers = { "Authorization" => (token && "Bearer #{token}"), "Idempotency-Key" => idempotency_key || nil, **headers }.compact
+    headers = { "Authorization" => token && "Bearer #{token}", "Idempotency-Key" => idempotency_key || nil, **headers }.compact
     path = Api::V5::InternalRequest.path(operation, path_params) + Api::V5::InternalRequest.query_string(query)
     return public_send(operation.method.downcase, path, params: { file: }, headers:) if file
 
@@ -157,4 +160,5 @@ end
 
 RSpec.configure do |config|
   config.include V5Helpers, v5: true
+  config.before(v5: true) { v5_system_user }
 end

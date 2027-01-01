@@ -1,0 +1,9 @@
+object: intercom_token
+schema:
+  type: object
+  description: Proves to support chat who the caller is.
+  required: [object, token, expires_at]
+  properties:
+    object: { type: string, const: intercom_token, description: Always `intercom_token`., example: intercom_token }
+    token: { type: string, description: The signed token., example: eyJhbGciOiJIUzI1NiJ9.e30.c2ln }
+    expires_at: { $ref: "components/common.yml#/timestamp", description: When it stops working. }

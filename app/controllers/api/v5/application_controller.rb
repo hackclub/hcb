@@ -20,6 +20,7 @@ module Api
       include Api::V5::RequestValidation
       include Api::V5::Loading
       include Api::V5::Uploads
+      include Api::V5::GeneratedFiles
       include Api::V5::Idempotency
       include Api::V5::PaymentLimit
       include Api::V5::Confirmation

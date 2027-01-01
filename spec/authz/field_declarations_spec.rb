@@ -72,7 +72,7 @@ RSpec.describe "Field declarations" do
       model = policy.record_class
       # Rails only defines an attribute's reader once something needs one
       model.define_attribute_methods if model < ApplicationRecord
-      policy.field_rules.keys.reject { model.method_defined?(it) }.map { "#{policy.name}: #{model.name}##{it}" }
+      (policy.field_rules.keys - policy.api_fields).reject { model.method_defined?(it) }.map { "#{policy.name}: #{model.name}##{it}" }
     end
 
     expect(unknown).to be_empty

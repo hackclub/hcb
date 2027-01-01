@@ -164,7 +164,9 @@ class User < ApplicationRecord
   has_many :check_deposits, inverse_of: :created_by
   has_many :invoices, inverse_of: :creator
 
-  has_one_attached :profile_picture
+  has_one_attached :profile_picture do |picture|
+    picture.variant :avatar, resize_to_fill: [256, 256]
+  end
   validates :profile_picture, size: { less_than_or_equal_to: 10.megabytes }, if: -> { attachment_changes["profile_picture"].present? }
 
   has_many :w9s, class_name: "W9", as: :entity
@@ -278,6 +280,48 @@ class User < ApplicationRecord
     slug "url" do |slug| "https://hcb.hackclub.com/users/#{slug}/admin" end
     email
     card_charges_missing_receipt "Missing Receipts" do |items| items.count end
+  end
+
+  include ApiEventEmitting
+  emits_api_events as: "user", user: :itself, audience: :user, only: %i[updated],
+                   watch: %i[full_name preferred_name email phone_number phone_number_verified birthday_ciphertext seasonal_themes_enabled
+                             comment_notifications charge_notifications monthly_donation_summary monthly_follower_summary cards_locked
+                             discord_id access_level]
+
+  # The v5 API's fields. `name` falls back to the email address, so it isn't one.
+  def api_name = preferred_name.presence || full_name.presence
+  def hcb_staff = admin_override_pretend?
+  def discord_linked = discord_id.present?
+  def staff_role = { "auditor" => "auditor", "admin" => "admin", "superadmin" => "admin" }.fetch(access_level, "none")
+
+  API_COMMENT_EMAILS = { "all_threads" => "all_threads", "my_threads" => "my_threads", "none" => "no_threads" }.freeze
+  API_CHARGE_NOTIFICATIONS = { "email_and_sms" => "email_and_sms", "email" => "email", "sms" => "sms", "none" => "nothing" }.freeze
+
+  def notification_settings
+    {
+      comment_emails: API_COMMENT_EMAILS.key(comment_notifications),
+      card_charge_notifications: API_CHARGE_NOTIFICATIONS.key(charge_notifications),
+      monthly_donation_summary: monthly_donation_summary || false,
+      monthly_follower_summary: monthly_follower_summary || false,
+    }
+  end
+
+  # Changes only the settings it's given.
+  def notification_settings=(settings)
+    settings = settings.to_h.symbolize_keys
+    self.comment_notifications = API_COMMENT_EMAILS.fetch(settings[:comment_emails]) if settings.key?(:comment_emails)
+    self.charge_notifications = API_CHARGE_NOTIFICATIONS.fetch(settings[:card_charge_notifications]) if settings.key?(:card_charge_notifications)
+    assign_attributes(settings.slice(:monthly_donation_summary, :monthly_follower_summary))
+  end
+
+  # Nil while card locking is off. `within` is the IDs of the organizations to
+  # count, or nil for all.
+  def card_locking_status(within: nil)
+    return unless CardLocking.enabled?
+
+    overdue = card_locking_overdue_charges
+    overdue = overdue.in_organizations(within) if within
+    { locked: cards_locked?, overdue_receipt_count: overdue.count }
   end
 
   SYSTEM_USER_EMAIL = "bank@hackclub.com"
@@ -779,6 +823,9 @@ class User < ApplicationRecord
   end
 
   private
+
+  # Pictures aren't columns, so `watch` can't name them
+  def api_event_worthy_change? = super || attachment_changes.key?("profile_picture")
 
   def create_legal_entity
     legal_entities.create!(entity_type: :person, name: full_name)

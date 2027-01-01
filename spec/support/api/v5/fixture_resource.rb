@@ -19,6 +19,7 @@ class ApiV5Fixture < ApplicationRecord
   def archived? = status == "archived"
   def may_archive? = name != "stuck"
   def api_status = status
+
 end
 
 class ApiV5FixturePolicy < ApplicationPolicy

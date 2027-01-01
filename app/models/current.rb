@@ -20,6 +20,9 @@ class Current < ActiveSupport::CurrentAttributes
   # each request and job
   attribute :role_at_least_cache
 
+  # Cache for Authz::UserVisibility and Api::V5::TaskSummary
+  attribute :user_visibility
+
   def user
     session&.user
   end

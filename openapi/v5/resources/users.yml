@@ -1,0 +1,132 @@
+object: user
+prefix: usr
+schema:
+  type: object
+  description: "A person's account. Everyone else sees a name and a picture, and only the caller sees the rest of their own."
+  required: [id, object, name, avatar, hcb_staff]
+  properties:
+    id: { $ref: "components/common.yml#/id", example: usr_Ldt5x }
+    object: { type: string, const: user, description: Always `user`., example: user }
+    name: { type: [string, 'null'], description: What they like to be called. Null when they haven't said., example: Fiona Hackworth }
+    avatar: { oneOf: [{ $ref: "components/common.yml#/file" }, { type: 'null' }], description: "Their picture, if they uploaded one.", example: null }
+    hcb_staff: { type: boolean, description: Whether they work at Hack Club., example: false }
+    email: { type: string, description: Your email address., example: fiona@example.com }
+    full_name: { type: [string, 'null'], description: Your legal first and last name., example: Fiona Hackworth }
+    preferred_name: { type: [string, 'null'], description: The name you'd rather use., example: Fi }
+    phone_number: { type: [string, 'null'], description: Your phone number., example: '+18025550123' }
+    phone_number_verified: { type: boolean, description: Whether you proved that the number is yours. You need to before you can get a card., example: true }
+    birthday: { type: [string, 'null'], format: date, description: Your birthday. You need one before you can get a card., example: '2007-03-14' }
+    billing_address:
+      type: [object, 'null']
+      description: The billing address of your cards. Null until you have one.
+      additionalProperties: false
+      required: [line1, line2, city, state, postal_code, country, default]
+      properties:
+        line1: { type: [string, 'null'], description: The street address., example: 15 Falls Road }
+        line2: { type: [string, 'null'], description: The apartment or suite., example: null }
+        city: { type: [string, 'null'], description: The city., example: Shelburne }
+        state: { type: [string, 'null'], description: The two-letter code of the state., example: VT }
+        postal_code: { type: [string, 'null'], description: The ZIP code., example: '05482' }
+        country: { type: [string, 'null'], description: Always `US`., example: US }
+        default: { type: boolean, description: Whether it's the address HCB gives every card., example: false }
+      example: null
+    seasonal_themes_enabled: { type: boolean, description: Whether HCB dresses up for the holidays., example: true }
+    staff_role: { type: string, enum: [none, auditor, admin], description: Your role at Hack Club. It doesn't change what the API lets you do., example: none }
+    discord_linked: { type: boolean, description: Whether you linked a Discord account., example: false }
+    notification_settings:
+      type: object
+      description: What HCB tells you about.
+      additionalProperties: false
+      required: [comment_emails, card_charge_notifications, monthly_donation_summary, monthly_follower_summary]
+      properties:
+        comment_emails: { type: string, enum: [all_threads, my_threads, none], description: Which comments to email you., example: my_threads }
+        card_charge_notifications: { type: string, enum: [email_and_sms, email, sms, none], description: How to tell you about charges on your cards., example: email }
+        monthly_donation_summary: { type: boolean, description: Whether to email you about donations each month., example: true }
+        monthly_follower_summary: { type: boolean, description: Whether to email you about followers each month., example: true }
+      example: { comment_emails: my_threads, card_charge_notifications: email, monthly_donation_summary: true, monthly_follower_summary: true }
+    card_locking:
+      type: [object, 'null']
+      description: Whether late receipts have locked your cards. Null when HCB isn't locking cards.
+      additionalProperties: false
+      required: [locked, overdue_receipt_count]
+      properties:
+        locked: { type: boolean, description: Whether your cards are locked., example: false }
+        overdue_receipt_count: { type: integer, description: How many receipts are late., example: 0 }
+      example: null
+    task_summary:
+      type: object
+      description: How many things are waiting on you.
+      additionalProperties: false
+      required: [missing_receipt_count, pending_invitation_count, reimbursement_draft_count, reimbursement_review_count]
+      properties:
+        missing_receipt_count: { type: integer, description: Charges on your cards without a receipt., example: 3 }
+        pending_invitation_count: { type: integer, description: Invitations to answer., example: 1 }
+        reimbursement_draft_count: { type: integer, description: Your reimbursement reports that you haven't submitted., example: 0 }
+        reimbursement_review_count: { type: integer, description: Reimbursement reports for you to review., example: 2 }
+      example: { missing_receipt_count: 3, pending_invitation_count: 1, reimbursement_draft_count: 0, reimbursement_review_count: 2 }
+    created_at: { $ref: "components/common.yml#/timestamp", description: When you joined HCB. }
+operations:
+  user.retrieve:
+    summary: Get your account
+    description: "Returns your own account, with your settings and what's waiting on you."
+    keywords: [me, profile, whoami, tasks, notifications]
+    response: { object: user }
+    example: {}
+  user.update:
+    summary: Update your account
+    description: "Changes your profile, notification settings or billing address. Email address and phone number are changed on the website."
+    keywords: [profile, notifications, billing address, birthday, avatar]
+    request:
+      properties:
+        full_name: { type: string, minLength: 1, maxLength: 255, description: Your legal first and last name., example: Fiona Hackworth }
+        preferred_name: { type: [string, 'null'], maxLength: 30, description: The name you'd rather use., example: Fi }
+        birthday: { type: string, format: date, description: Your birthday., example: '2007-03-14' }
+        avatar_upload_id: { type: [string, 'null'], description: "An upload with your new picture, PNG or JPEG. Null removes it.", example: upl_7Gh2k }
+        seasonal_themes_enabled: { type: boolean, description: Whether HCB should dress up for the holidays., example: true }
+        notification_settings:
+          type: object
+          description: The settings to change. The others stay as they are.
+          properties:
+            comment_emails: { type: string, enum: [all_threads, my_threads, none], description: Which comments to email you., example: my_threads }
+            card_charge_notifications: { type: string, enum: [email_and_sms, email, sms, none], description: How to tell you about charges on your cards., example: email }
+            monthly_donation_summary: { type: boolean, description: Whether to email you about donations each month., example: true }
+            monthly_follower_summary: { type: boolean, description: Whether to email you about followers each month., example: true }
+          example: { comment_emails: none }
+        billing_address:
+          type: [object, 'null']
+          description: The parts of the address to change. Null goes back to the one HCB gives every card.
+          properties:
+            line1: { type: string, minLength: 1, maxLength: 255, description: The street address., example: 15 Falls Road }
+            line2: { type: [string, 'null'], maxLength: 255, description: The apartment or suite., example: null }
+            city: { type: string, minLength: 1, maxLength: 255, description: The city., example: Shelburne }
+            state: { type: string, pattern: '^[A-Z]{2}$', description: The two-letter code of the state., example: VT }
+            postal_code: { type: string, minLength: 1, maxLength: 20, description: The ZIP code., example: '05482' }
+            country: { type: string, enum: [US], description: Always `US`., example: US }
+          example: { line1: 15 Falls Road, city: Shelburne, state: VT, postal_code: '05482' }
+    response: { object: user }
+    errors: [not_found, validation_failed, upload_not_ready, file_not_accepted, provider_declined]
+    example: { preferred_name: Fi }
+  user.app_icons:
+    summary: Get your app icons
+    description: Returns which other icons of the HCB mobile app you've earned.
+    response: { object: app_icons }
+    example: {}
+  user.intercom_token:
+    summary: Create a support chat token
+    description: Returns a token that tells support chat who you are. Works for an hour.
+    response: { object: intercom_token }
+    example: {}
+  users.list:
+    summary: Find a user by email address
+    description: "Returns someone on one of your teams, or you, by email address. Anyone else gives an empty list, whether or not they have an account."
+    keywords: [lookup, person, member, find someone]
+    parameters:
+      - { name: email, in: query, required: true, description: Their whole email address., schema: { type: string, minLength: 3, maxLength: 254, pattern: '@' } }
+    response: { list_of: user }
+    example: { email: jordan@example.com }
+  users.retrieve:
+    summary: Get a user
+    description: "Returns someone you share an organization with, or who is on a public organization's team. `me` is you."
+    response: { object: user }
+    errors: [not_found]
+    example: {}

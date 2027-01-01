@@ -8,6 +8,7 @@ require_relative "../app/middleware/set_current_request_ip"
 require_relative "../app/middleware/opt_out_csp_for_mounted_engines"
 require_relative "../app/middleware/mcp_receipt_upload_size_limit"
 require_relative "../app/middleware/posthog_proxy_size_limit"
+require_relative "../app/middleware/own_api_request_id"
 
 # Require the gems listed in Gemfile, including any gems
 # you've limited to :test, :development, or :production.
@@ -83,6 +84,7 @@ module Bank
     config.middleware.insert_after ActionDispatch::RemoteIp, OptOutCspForMountedEngines
 
     # Ahead of Rack::MethodOverride, which parses multipart bodies (see the class).
+    config.middleware.insert_before ActionDispatch::RequestId, OwnApiRequestId
     config.middleware.insert_before Rack::MethodOverride, McpReceiptUploadSizeLimit
     config.middleware.insert_before Rack::MethodOverride, PosthogProxySizeLimit
 

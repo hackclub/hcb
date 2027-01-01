@@ -83,13 +83,14 @@ module SensitiveFields
   end)
 end
 
-# Every field a policy declares `sensitive`, with the rule it names. Secrets
+# Every field a policy declares `sensitive`, with the rule it names. Not an
+# `api_field`, which pages show by rules of their own. Secrets
 # aren't guarded here: models read them for their own methods, so a read in a
 # view doesn't mean it's shown.
 Rails.autoloaders.main.eager_load_dir(Rails.root.join("app/policies"))
 ApplicationPolicy.descendants.each do |policy|
   inherited = policy.superclass.field_rules
-  own = policy.field_rules.reject { |field, rule| inherited[field] == rule || rule.in?(%i[public secret]) }
+  own = policy.field_rules.reject { |field, rule| inherited[field] == rule || rule.in?(%i[public secret]) || policy.api_fields.include?(field) }
 
   own.group_by(&:last).each do |rule, fields|
     SensitiveFields.guard(policy, *fields.map(&:first), visible_if: rule)

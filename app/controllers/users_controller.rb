@@ -557,6 +557,7 @@ class UsersController < ApplicationController
     authorize! @user
 
     @user.profile_picture.purge_later
+    ApiEvent.record!(@user, :updated)
 
     flash[:success] = "Switched back to your Gravatar."
     redirect_to edit_user_path(@user.slug)

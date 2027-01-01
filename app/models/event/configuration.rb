@@ -42,6 +42,7 @@ class Event
     validate :donation_redirect_url_is_a_secure_link
 
     after_save :create_or_destroy_monthly_announcement
+    after_update -> { ApiEvent.record!(event, :updated) }, if: -> { saved_changes.keys.intersect?(%w[contact_email generate_monthly_announcement subevent_plan]) }
     after_update_commit if: :generate_monthly_announcement_previously_changed? do
       version = self.versions.where_object_changes(generate_monthly_announcement:).last
       whodunnit = version&.whodunnit.present? ? User.find(version.whodunnit) : User.system_user

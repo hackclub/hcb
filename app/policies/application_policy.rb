@@ -12,6 +12,7 @@ class ApplicationPolicy < Authz::Base
   #   public_field :purpose                 anyone who can see the record
   #   sensitive :email, with: :view_email?  whoever that rule allows
   #   secret :token                         never shown back once issued
+  #   api_field :address, with: :view?      like sensitive, but only in the v5 API
   #
   # `scope:` on a sensitive field also asks for that scope of a v5 API token.
   #
@@ -24,6 +25,9 @@ class ApplicationPolicy < Authz::Base
   # didn't allow.
   class_attribute :field_rules, instance_writer: false, default: {}.freeze
   class_attribute :field_scopes, instance_writer: false, default: {}.freeze
+
+  # Fields only the v5 API declares a rule for. Pages that show them ask others.
+  class_attribute :api_fields, instance_writer: false, default: [].freeze
 
   # The <resource> of the `admin:<resource>:<level>` token scopes that cover this
   # policy's records in the v5 API.
@@ -40,6 +44,13 @@ class ApplicationPolicy < Authz::Base
 
       declare_fields(fields, with)
       self.field_scopes = field_scopes.except(*fields).merge(scope ? fields.index_with { scope } : {}).freeze
+    end
+
+    # For a field that pages already show by other rules, or that isn't a method of
+    # the model. Without a rule, anyone who can see the record sees it.
+    def api_field(*fields, with: nil, scope: nil)
+      with ? sensitive(*fields, with:, scope:) : public_field(*fields)
+      self.api_fields = (api_fields + fields).freeze
     end
 
     # The model whose fields this policy declares. Override when the

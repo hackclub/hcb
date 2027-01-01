@@ -21,7 +21,9 @@ module Authz
       key = [user.id, event.id, parent_key, role]
       return cache[key] if cache.key?(key)
 
-      cache[key] = lookup(user, event, role)
+      # Already worked out for every organization, when a list was scoped by it
+      all = cache[[:event_ids, user.id, role]]
+      cache[key] = all ? all.include?(event.id) : lookup(user, event, role)
     end
 
     # The IDs of every organization where `role_at_least?` is true for the user,

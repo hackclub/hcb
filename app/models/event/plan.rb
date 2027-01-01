@@ -48,6 +48,7 @@ class Event
           if event.plan.hidden?
             event.update(hidden_at: Time.now)
           end
+          ApiEvent.record!(event, :updated)
         end
       end
     end

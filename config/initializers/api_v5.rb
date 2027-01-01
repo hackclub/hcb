@@ -10,3 +10,6 @@ Rails.application.configure do
     Api::V5::Openapi::Loader.reset!
   end
 end
+
+# A table of spec/support/api/v5/fixture_resource.rb
+ActiveSupport.on_load(:active_record) { ActiveRecord::SchemaDumper.ignore_tables << "api_v5_fixtures" } if Rails.env.test?

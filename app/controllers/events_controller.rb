@@ -1193,6 +1193,7 @@ class EventsController < ApplicationController
     authorize! @event
 
     @event.donation_header_image.purge_later
+    ApiEvent.record!(@event, :updated)
 
     redirect_back fallback_location: edit_event_path(@event)
   end
@@ -1201,6 +1202,7 @@ class EventsController < ApplicationController
     authorize! @event
 
     @event.background_image.purge_later
+    ApiEvent.record!(@event, :updated)
 
     redirect_back fallback_location: edit_event_path(@event)
   end
@@ -1209,6 +1211,7 @@ class EventsController < ApplicationController
     authorize! @event
 
     @event.logo.purge_later
+    ApiEvent.record!(@event, :updated)
 
     redirect_back fallback_location: edit_event_path(@event)
   end

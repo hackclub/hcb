@@ -20,6 +20,10 @@
 #
 class Event
   class ScopedTag < ApplicationRecord
+    include Hashid::Rails
+    include PublicIdentifiable
+    set_public_id_prefix :stg
+
     include ActionView::Helpers::TextHelper # for `pluralize`
 
     has_many :event_scoped_tags_events, foreign_key: :event_scoped_tag_id, inverse_of: :event_scoped_tag, class_name: "Event::ScopedTagsEvent", dependent: :destroy

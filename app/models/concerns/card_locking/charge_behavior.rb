@@ -45,6 +45,13 @@ module CardLocking
           .joins(ACTIVE_EVENT_PLAN_JOIN)
           .where.not(event_plans: { type: Event::Plan::SalaryAccount.name })
       }
+      # Card charges of these organizations
+      scope :in_organizations, ->(ids) { where(event_plans: { event_id: ids }) }
+      # `organization_ids` is nil for all of them
+      scope :missing_receipt_for, ->(user, organization_ids: nil) {
+        charges = card_charges_for_cardholder(user.id).missing_receipt
+        organization_ids ? charges.in_organizations(organization_ids) : charges
+      }
       scope :card_charges_for_cardholder, ->(user_id) { card_charges.where(stripe_cardholders: { user_id: }) }
 
       # Every settled Stripe card charge a cardholder has ever made. Unbounded in

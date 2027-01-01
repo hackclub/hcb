@@ -136,6 +136,13 @@ class Event < ApplicationRecord
   scope :not_organized_by_teenagers, -> { includes(:event_tags).where.not(event_tags: { name: [EventTag::Tags::ORGANIZED_BY_TEENAGERS, EventTag::Tags::ORGANIZED_BY_HACK_CLUBBERS] }).or(includes(:event_tags).where(event_tags: { name: nil })) }
   scope :robotics_team, -> { includes(:event_tags).where(event_tags: { name: EventTag::Tags::ROBOTICS_TEAM }) }
 
+  include ApiEventEmitting
+  emits_api_events as: "organization", organization: :itself, only: %i[created updated],
+                   watch: %i[name slug short_name description website country is_public is_indexable public_message
+                             demo_mode financially_frozen hidden_at parent_id address]
+
+  API_FILES = %w[logo background_image donation_header_image stripe_card_logo].freeze
+
   # In order of precedence: #category uses the first one the organization has.
   CATEGORY_TAGS = {
     "robotics_team" => EventTag::Tags::ROBOTICS_TEAM,
@@ -155,6 +162,8 @@ class Event < ApplicationRecord
     elsif category == "hack_club_hq"
       # hack_club_hq is stored as a plan not a tag
       includes(:plan).where(event_plans: { type: [Event::Plan::HackClubAffiliate.sti_name, Event::Plan::HackClubHQ.sti_name] })
+    elsif category == "nonprofit"
+      where.not(id: (CATEGORY_TAGS.keys - ["nonprofit"] + ["hack_club_hq"]).flat_map { |other| unscoped.by_category(other).pluck(:id) })
     else
       # unrecognized category, return nothing, though this should never make it this far since values: constraint
       none
@@ -890,6 +899,35 @@ class Event < ApplicationRecord
     last_fee_processed_at.nil? || last_fee_processed_at <= MIN_WAITING_TIME_BETWEEN_FEES.ago
   end
 
+  def not_public? = !is_public?
+  def can_enable_transparency? = eligible_for_transparency?
+  def can_disable_transparency? = !forced_transparency?
+
+  # What the organization can use, as the API names it.
+  def api_features
+    payments = plan.transfers_enabled? && payments_enabled?
+    google_workspace = plan.google_workspace_enabled? && !demo_mode?
+
+    {
+      cards: approved? && plan.cards_enabled?,
+      card_grants: plan.card_grants_enabled?,
+      transfers: plan.transfers_enabled?,
+      account_details: plan.account_number_enabled?,
+      check_deposits: plan.check_deposits_enabled?,
+      payments:,
+      contractors: payments && plan.contractors_enabled? && contractors_enabled?,
+      manual_payees: payments && Flipper.enabled?(:manual_payees_2026_08_05, self),
+      documents: plan.documentation_enabled?,
+      google_workspace:,
+      google_workspace_signup: google_workspace && Flipper.enabled?(:google_workspace, self),
+      donations: approved? && plan.donations_enabled?,
+      invoices: approved? && plan.invoices_enabled?,
+      reimbursements: plan.reimbursements_enabled?,
+      sub_organizations: subevents_enabled?,
+      member_sub_organization_creation: Flipper.enabled?(:member_subevent_creation, self),
+    }
+  end
+
   def total_fees_v2_cents(start_date: nil, end_date: nil)
     return @total_fees_v2_cents ||= fees.sum(:amount_cents_as_decimal).ceil unless start_date || end_date
 
@@ -1274,6 +1312,11 @@ class Event < ApplicationRecord
     pt_sum_by_hcb_code.reduce 0 do |sum, (hcb_code, pt_sum)|
       sum + [pt_sum - (ct_sum_by_hcb_code[hcb_code] || 0), 0].max
     end
+  end
+
+  # Files aren't columns, so `watch` can't name them
+  def api_event_worthy_change?
+    super || attachment_changes.keys.intersect?(API_FILES)
   end
 
   def move_friendly_id_error_to_slug

@@ -29,11 +29,14 @@ module V5RoleMatrix
 
   def self.expected(operation, persona, allowed:, public:, outcomes:)
     return outcomes[persona] if outcomes.key?(persona)
-    return operation.anonymous? ? (public ? :allowed : :not_found) : :unauthenticated if persona == :signed_out
-    return :allowed if ROLES.fetch(allowed).include?(persona) || allowed == :anyone
+    return :unauthenticated if persona == :signed_out && !operation.anonymous?
+    return public ? :allowed : :not_found if persona == :signed_out
+    return :allowed if allowed == :anyone || ROLES.fetch(allowed).include?(persona)
     return :denied if ROLES[:reader].include?(persona)
 
-    public ? (operation.get? ? :allowed : :denied) : :not_found
+    return :not_found unless public
+
+    operation.get? ? :allowed : :denied
   end
 
   module Helpers

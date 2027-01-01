@@ -11,6 +11,7 @@ module Api
         ApiConfirmation.where(created_at: ..ApiConfirmation::RETENTION.ago).in_batches.delete_all
         ApiIdempotencyKey.expired.in_batches.delete_all
         ApiEvent.expired.in_batches.delete_all
+        ActiveStorage::Blob.where("key LIKE ?", "#{GeneratedFiles::PREFIX}%").where(created_at: ..1.day.ago).find_each(&:purge)
         ApiUpload.stale.find_each do |upload|
           upload.file.purge
           upload.destroy!

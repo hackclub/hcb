@@ -13,6 +13,19 @@ namespace :api do
     resources :exports, only: [:index, :show, :create]
     resources :tags, only: [:index, :show, :create, :update, :destroy]
 
+    resources :organizations, only: [:index, :show, :create, :update] do
+      member do
+        post :enable_transparency
+        post :disable_transparency
+      end
+    end
+
+    resource :user, only: [:show, :update], controller: "user" do
+      get :app_icons
+      post :intercom_token
+    end
+    resources :users, only: [:index, :show]
+
     # See spec/support/api/v5/fixture_resource.rb
     if Rails.env.test?
       resources :fixtures, only: [:index, :show, :create] do

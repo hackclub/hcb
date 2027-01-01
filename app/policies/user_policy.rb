@@ -1,7 +1,20 @@
 # frozen_string_literal: true
 
 class UserPolicy < ApplicationPolicy
+  admin_resource :users
+
+  public_field :api_name, :profile_picture, :hcb_staff
+  api_field :email, :full_name, :preferred_name, :phone_number, :phone_number_verified, :birthday, :seasonal_themes_enabled, :staff_role,
+            :discord_linked, :notification_settings, :card_locking_status, :task_summary, :created_at, with: :view_private?
+
   def show? = staff?(:read) || own_account?
+
+  # Their name and picture in the API
+  def api_show? = show? || Authz::UserVisibility.visible?(record, viewer: user, api:)
+  # A person's own information, so its own rule.
+  def view_private? = staff?(:read) || own_account?
+  # What only HCB's own mobile app needs
+  def use_first_party_helpers? = own_account?
 
   def edit? = staff?(:read) || own_account?
   alias_rule :edit_address?, :edit_payout?, :edit_tax?, :edit_featurepreviews?, :edit_security?,
@@ -63,8 +76,18 @@ class UserPolicy < ApplicationPolicy
   # Asked with User: opening someone else's Wrapped (their year's spending) by email.
   def view_anyones_wrapped? = staff?(:read)
 
+  # People whose email address the user can see: themselves and the members of
+  # their organizations. Smaller than who they can see at all.
+  relation_scope do |relation|
+    next relation.none if user.nil?
+
+    event_ids = Authz::Membership.event_ids_with_role(user, :reader, within: api&.allowed_event_ids)
+    relation.where(id: user.id).or(relation.where(id: OrganizerPosition.where(event_id: event_ids).select(:user_id)))
+  end
+
   private
 
+  def token_organizations = []
   def own_account? = user.present? && record == user
 
 end

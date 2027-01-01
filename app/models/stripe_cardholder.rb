@@ -67,6 +67,8 @@ class StripeCardholder < ApplicationRecord
   before_validation :set_default_billing_address
   before_validation :clear_unsupported_phone_number
 
+  after_update -> { ApiEvent.record!(user, :updated) }, if: -> { saved_changes.keys.any? { it.start_with?("stripe_billing_address") } }
+
   def state
     return :success if remote_status == "active"
     return :error if remote_status == "blocked"

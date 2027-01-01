@@ -9,6 +9,8 @@
 #   end
 RSpec.shared_examples "a v5 list" do |operation_id, item_count: 5|
   let(:list_query) { {} }
+  # Only for something that can't be worked out for the whole page at once
+  let(:list_queries_per_item) { 0 }
 
   def v5_pages(operation_id, limit)
     after = nil
@@ -53,13 +55,13 @@ RSpec.shared_examples "a v5 list" do |operation_id, item_count: 5|
     (2..7).each { |index| create_list_item(index) }
     many = v5_count_queries { v5_request(operation_id, query: list_query, token: list_token) }
 
-    expect(many).to be <= few + 1
+    expect(many).to be <= few + 1 + list_queries_per_item * 5
   end
 
-  def v5_count_queries
+  def v5_count_queries(&)
     count = 0
     counter = ->(event) { count += 1 unless event.payload[:cached] || event.payload[:name].in?(%w[SCHEMA TRANSACTION]) }
-    ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { yield }
+    ActiveSupport::Notifications.subscribed(counter, "sql.active_record", &)
     count
   end
 end
@@ -178,5 +180,19 @@ RSpec.shared_examples "a v5 payment-limited operation" do |operation_id|
     v5_request operation_id, **limited_request, token: v5_token(limited_user, scopes: limited_scopes, payment_limit_cents: limited_amount_cents, mcp: false)
 
     expect(response).to be_successful, response.body
+  end
+end
+
+# The status a payment shows and the `status` filter say the same thing. Needs a
+# block giving { "in_review" => [records] }, with every status the model has.
+RSpec.shared_examples "an API payment" do |model, records:|
+  it "filters by the same statuses it shows" do
+    by_status = instance_exec(&records)
+    expect(by_status.keys).to match_array(model.api_statuses.keys)
+
+    by_status.each do |status, expected|
+      expect(expected.map { |record| record.reload.api_status }.uniq).to eq([status])
+      expect(model.api_status_in([status]).where(id: by_status.values.flatten.map(&:id))).to match_array(expected)
+    end
   end
 end

@@ -5,6 +5,8 @@ module Api
     # Writes API objects. Every field goes through one of these, so that the
     # record's own policy decides whether the caller sees it. A field they can't
     # see isn't written at all; null always means there's no value.
+    # Instance variables here are this render's memory, never set by controllers.
+    # rubocop:disable Rails/HelperInstanceVariable
     module ApplicationHelper
       FILE_URL_LIFETIME = 15.minutes
 
@@ -51,7 +53,7 @@ module Api
 
       # Loads what deciding about many users needs in a fixed number of queries.
       def v5_preload_users(users)
-        Authz::UserVisibility.preload(users.compact.uniq, viewer: policy_user) if defined?(Authz::UserVisibility)
+        Authz::UserVisibility.preload(users.compact.uniq, viewer: policy_user, api: api_access)
       end
 
       # A file with a link that works without a token, for a while.
@@ -86,11 +88,33 @@ module Api
         json.permissions do
           operations.each { |operation| json.set! operation.permission, v5_available?(operation, record) }
           extra.each do |key, check|
+            next json.set!(key, false) if check[:available] == false
+
             allowed = allowed_to?(check.fetch(:rule), check.fetch(:record, record), **check.slice(:with))
             json.set! key, api_access.scope?(check[:scope] || write_scope) && allowed
           end
         end
       end
+
+      # The `create_…` keys of an organization, one for each thing it can hold.
+      def v5_organization_permissions(organization)
+        Api::V5::OrganizationPermissions.all.to_h do |entry|
+          record = entry.build.call(organization)
+          available = entry.feature.nil? || feature_enabled?(entry.feature, organization, actor: :organization)
+          [entry.key, { rule: entry.rule, record:, scope: entry.scope, with: entry.policy, available: }.compact]
+        end
+      end
+
+      # The caller's role in an organization. A list loads them all at once.
+      def v5_organization_role(organization)
+        @organization_roles ||= {}
+        @organization_roles.fetch(organization.id) do
+          @organization_roles[organization.id] = Api::V5::OrganizationRoles.for(policy_user, [organization])[organization.id]
+        end
+      end
+
+      # The public ID of a record that isn't loaded.
+      def v5_public_id(model, id) = id && "#{model.public_id_prefix}_#{model.encode_id(id)}"
 
       def v5_available?(operation, record)
         operation.scopes.all? { |scope| api_access.scope?(scope) } &&
@@ -125,5 +149,6 @@ module Api
       end
 
     end
+    # rubocop:enable Rails/HelperInstanceVariable
   end
 end

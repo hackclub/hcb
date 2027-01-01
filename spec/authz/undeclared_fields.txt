@@ -29,8 +29,6 @@ EmburseCardRequest#shipping_address_street_one
 EmburseCardRequest#shipping_address_street_two
 EmburseCardRequest#shipping_address_zip
 EmburseTransaction#merchant_address
-Event#address
-Event#donation_reply_to_email
 Event::Application#address_city
 Event::Application#address_country
 Event::Application#address_line1
@@ -106,14 +104,6 @@ StripeCard#stripe_shipping_address_line1
 StripeCard#stripe_shipping_address_line2
 StripeCard#stripe_shipping_address_postal_code
 StripeCard#stripe_shipping_address_state
-StripeCardholder#stripe_billing_address_city
-StripeCardholder#stripe_billing_address_country
-StripeCardholder#stripe_billing_address_line1
-StripeCardholder#stripe_billing_address_line2
-StripeCardholder#stripe_billing_address_postal_code
-StripeCardholder#stripe_billing_address_state
-StripeCardholder#stripe_email
-StripeCardholder#stripe_phone_number
 Tax::Form#address_city
 Tax::Form#address_country
 Tax::Form#address_line1
@@ -122,9 +112,6 @@ Tax::Form#address_postal_code
 Tax::Form#address_state
 Tax::Form#signing_url
 Transaction#location_address
-User#birthday
-User#email
-User#phone_number
 User::PayoutMethod::AchTransfer#account_number
 User::PayoutMethod::AchTransfer#routing_number
 User::PayoutMethod::Check#address_city

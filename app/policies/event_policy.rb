@@ -1,6 +1,19 @@
 # frozen_string_literal: true
 
 class EventPolicy < ApplicationPolicy
+  admin_resource :organizations
+
+  public_field :name, :slug, :website, :category, :is_public, :public_message, :demo_mode, :financially_frozen,
+               :logo, :background_image, :donation_header_image, :created_at
+  api_field :donation_page_url, :web_url
+  api_field :parent_id, :scoped_tag_ids, with: :view_parent?
+  api_field :balance_cents, with: :show?
+  api_field :role, :role_inherited, :position, with: :view_own_role?
+  api_field :short_name, :description, :country, :is_indexable, :hidden_at, :stripe_card_logo, :features, :plan_name,
+            :fee_rate, :address, :contact_email, :generate_monthly_announcement, with: :view_team_fields?
+  api_field :donation_reply_to_email, with: :view_team_fields?
+  secret :increase_account_id
+
   def index? = user.present?
   def index_in_v4? = auditor_or_reader?
   # Asked with Event: every org, not only the viewer's, in the org switcher;
@@ -14,6 +27,13 @@ class EventPolicy < ApplicationPolicy
   # Pages about one of the org's records (a card grant's pre-authorization)
   # show the org's nav to its team and the viewer's own nav to anyone else.
   alias_rule :view_org_nav?, to: :auditor_or_reader?
+
+  # In the API: the settings a team keeps to itself, where the organization
+  # sits under another, and the caller's own place in it. Staff have no role.
+  alias_rule :view_team_fields?, to: :auditor_or_reader?
+  def view_parent? = record.parent.nil? || allowed_to?(:show?, record.parent)
+  def view_own_role? = (api.nil? || api.organization_allowed?(record)) && Authz::Membership.role_at_least?(user, record, :reader)
+  alias_rule :change_transparency?, to: :update?
 
   # Turbo frames for the event homepage (show)
   alias_rule :team_stats?, :recent_activity?, :balance_transactions?, :balance_chart?,
@@ -264,7 +284,25 @@ class EventPolicy < ApplicationPolicy
   # Linking this organization's name in a sub-organization's breadcrumb.
   alias_rule :link_from_breadcrumb?, to: :auditor_or_reader?
 
+  # Lists in the API. Everything in one passes show?
+  relation_scope { |relation| relation.where(id: own_event_ids(:reader)) }
+  # The directory of public organizations
+  relation_scope(:public) { |relation, **| relation.where(id: Event.indexable.not_hidden.approved.reorder(nil).select(:id)) }
+  relation_scope(:own) { |relation| relation.where(id: OrganizerPosition.where(user:).select(:event_id)).merge(within_token(relation)) }
+  relation_scope(:children) do |relation|
+    relation.where(id: Event.publicly_visible.not_hidden.reorder(nil).select(:id)).or(relation.where(id: own_event_ids(:reader)))
+  end
+  relation_scope(:transfer_destinations) do |relation|
+    relation.where(id: Event.accepting_public_transfers.approved.reorder(nil).select(:id)).or(relation.where(id: own_event_ids(:reader)))
+  end
+  relation_scope(:visible) do |relation|
+    relation.where(id: Event.publicly_visible.reorder(nil).select(:id)).or(relation.where(id: own_event_ids(:reader)))
+  end
+
   private
+
+  def own_event_ids(role) = Authz::Membership.event_ids_with_role(user, role, within: api&.allowed_event_ids)
+  def within_token(relation) = api&.organization_limited? ? relation.klass.where(id: api.allowed_event_ids) : relation.klass.all
 
   def membership_event = record
 

@@ -186,6 +186,11 @@ RSpec.describe "v5 platform operations", type: :request do
     end
   end
 
+  it "picks its own request IDs" do
+    get "/api/v5/token", headers: { "X-Request-Id" => "mine" }
+    expect(response.headers["X-Request-Id"]).to be_present.and(satisfy { |id| id != "mine" })
+  end
+
   it "cleans up after itself" do
     authorization = v5_authorization(user, scopes: "uploads:write")
     ApiEvent.create!(event_type: "tag.created", resource_type: "tag", resource_public_id: "tag_1", subject_type: "Tag", subject_id: 1, event:, audience: "readers", created_at: 31.days.ago)
@@ -194,7 +199,7 @@ RSpec.describe "v5 platform operations", type: :request do
 
     Api::V5::CleanupJob.perform_now
 
-    expect(ApiEvent.count).to eq(0)
+    expect(ApiEvent.where(resource_public_id: "tag_1")).to be_empty
     expect(ApiUpload.exists?(upload.id)).to be(false)
     expect(confirmation.reload).to be_expired
   end

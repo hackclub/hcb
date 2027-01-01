@@ -1,0 +1,140 @@
+object: organization
+prefix: org
+schema:
+  type: object
+  description: An organization on HCB, with its settings and what it can use.
+  required: [id, object, name, slug, website, category, transparent, public_message, demo_mode, frozen, logo, background_image, donation_header_image, donation_page_url, balance_cents, created_at, web_url]
+  properties:
+    id: { $ref: "components/common.yml#/id", example: org_h1izp }
+    object: { type: string, const: organization, description: Always `organization`., example: organization }
+    name: { type: string, description: Its name. Only Hack Club staff can change it., example: Lion City Hacks }
+    slug: { type: string, description: "The path of its page on HCB. It can change, and old ones keep working in `slug` of the list.", example: lion-city-hacks }
+    short_name: { type: [string, 'null'], description: A name of up to 16 characters for card statements. Only for its team., example: LCH }
+    description: { type: [string, 'null'], description: Its mission. Only for its team., example: A hackathon for students in Singapore. }
+    website: { type: [string, 'null'], description: Its website., example: 'https://lioncityhacks.com' }
+    country: { type: [string, 'null'], description: The two-letter ISO 3166-1 code of its country. Only for its team., example: SG }
+    category: { type: string, enum: [hack_club_hq, robotics_team, hackathon, hack_club, climate, nonprofit], description: What kind of organization it is., example: hackathon }
+    transparent: { type: boolean, description: Whether it shows its finances to everyone., example: true }
+    indexable: { type: boolean, description: Whether it's in the public directory. Only for its team., example: true }
+    public_message: { type: [string, 'null'], description: A message for visitors to its public page., example: Thanks for visiting! }
+    demo_mode: { type: boolean, description: Whether it's only for trying HCB out. No money can move., example: false }
+    frozen: { type: boolean, description: Whether Hack Club has stopped it from spending., example: false }
+    hidden: { type: boolean, description: Whether lists on the website leave it out. Only for its team., example: false }
+    parent_id: { type: [string, 'null'], description: "The organization it's part of. Left out when you can't see that one.", example: null }
+    parent: { oneOf: [{ $ref: "#/components/schemas/organization" }, { type: 'null' }], description: "The organization it's part of. Only with `expand=parent`.", example: null }
+    logo: { oneOf: [{ $ref: "components/common.yml#/file" }, { type: 'null' }], description: Its logo., example: null }
+    background_image: { oneOf: [{ $ref: "components/common.yml#/file" }, { type: 'null' }], description: The picture behind its page., example: null }
+    donation_header_image: { oneOf: [{ $ref: "components/common.yml#/file" }, { type: 'null' }], description: The picture at the top of its donation page., example: null }
+    donation_page_url: { type: string, description: Where people can donate to it., example: 'https://hcb.hackclub.com/donations/start/lion-city-hacks' }
+    card_logo: { oneOf: [{ $ref: "components/common.yml#/file" }, { type: 'null' }], description: The logo on its physical cards. Only for its team., example: null }
+    balance_cents: { type: integer, description: "What it can spend now, in US cents. Can be negative.", example: 1523400 }
+    role: { type: string, enum: [reader, member, manager], description: Your role in it. Left out when you have none., example: manager }
+    role_inherited: { type: boolean, description: Whether your role comes from an organization above it., example: false }
+    position: { type: [integer, 'null'], description: "Its place in your own list, from 0. Null until you sort the list.", example: 0 }
+    features:
+      type: object
+      description: What it can use. Only for its team.
+      additionalProperties: false
+      required: [cards, card_grants, transfers, account_details, check_deposits, payments, contractors, manual_payees, documents, google_workspace, google_workspace_signup, donations, invoices, reimbursements, sub_organizations, member_sub_organization_creation]
+      properties:
+        cards: { type: boolean, description: Cards., example: true }
+        card_grants: { type: boolean, description: Card grants., example: false }
+        transfers: { type: boolean, description: Transfers., example: true }
+        account_details: { type: boolean, description: An account number of its own., example: true }
+        check_deposits: { type: boolean, description: Depositing checks., example: true }
+        payments: { type: boolean, description: Payments to saved payees., example: false }
+        contractors: { type: boolean, description: Paying contractors., example: false }
+        manual_payees: { type: boolean, description: Entering a payee's details for them., example: false }
+        documents: { type: boolean, description: Documents., example: true }
+        google_workspace: { type: boolean, description: Google Workspace., example: true }
+        google_workspace_signup: { type: boolean, description: Asking for Google Workspace., example: false }
+        donations: { type: boolean, description: Donations., example: true }
+        invoices: { type: boolean, description: Invoices., example: true }
+        reimbursements: { type: boolean, description: Reimbursements., example: true }
+        sub_organizations: { type: boolean, description: Organizations under it., example: false }
+        member_sub_organization_creation: { type: boolean, description: Whether members can create those too., example: false }
+      example: { cards: true, card_grants: false, transfers: true, account_details: true, check_deposits: true, payments: false, contractors: false, manual_payees: false, documents: true, google_workspace: true, google_workspace_signup: false, donations: true, invoices: true, reimbursements: true, sub_organizations: false, member_sub_organization_creation: false }
+    plan_name: { type: string, description: Its plan. Only for its team., example: full fiscal sponsorship (7.0%) }
+    fee_rate: { type: string, description: "The part of its income that Hack Club keeps, as a decimal. Only for its team.", example: "0.07" }
+    scoped_tag_ids: { type: array, items: { type: string }, description: "The tags its parent put on it. Left out when you can't see the parent.", example: [stg_k2Lm9] }
+    address: { type: [string, 'null'], description: Its mailing address. Only for its team., example: 15 Falls Road }
+    contact_email: { type: [string, 'null'], description: Where to reach it. Only for its team., example: team@lioncityhacks.com }
+    monthly_announcement: { type: boolean, description: Whether HCB drafts an announcement for it each month. Only for its team., example: false }
+    created_at: { $ref: "components/common.yml#/timestamp", description: When it was created. }
+    web_url: { type: string, description: Its page on HCB., example: 'https://hcb.hackclub.com/lion-city-hacks' }
+operations:
+  organizations.list:
+    summary: List organizations
+    description: "Your organizations and the public directory, newest first. Use `user_id=me` or `role` for only your own."
+    keywords: [accounts, nonprofits, my organizations, directory, sub-organizations, balance]
+    parameters:
+      - { name: user_id, in: query, required: false, description: "`me`, for only the organizations you joined.", schema: { type: string } }
+      - { name: parent_id, in: query, required: false, description: Only the organizations directly under this one., schema: { type: string } }
+      - { name: slug, in: query, required: false, description: "Only the one that has, or had, this slug.", schema: { type: string, minLength: 1, maxLength: 255 } }
+      - { name: search, in: query, required: false, description: Only those with this in their name., schema: { type: string, minLength: 1, maxLength: 255 } }
+      - { name: category, in: query, required: false, description: Only these kinds., schema: { type: array, items: { type: string, enum: [hack_club_hq, robotics_team, hackathon, hack_club, climate, nonprofit] } } }
+      - { name: transparent, in: query, required: false, description: Only those that show their finances to everyone. `false` for the others., schema: { type: boolean } }
+      - { name: hidden, in: query, required: false, description: Only those hidden from lists on the website. `false` for the others., schema: { type: boolean } }
+      - { name: role, in: query, required: false, description: Only those where your role is one of these., schema: { type: array, items: { type: string, enum: [reader, member, manager] } } }
+      - { name: scoped_tag_id, in: query, required: false, description: Only those with this tag from their parent., schema: { type: string } }
+      - { name: transfer_destination, in: query, required: false, description: Only those you can send a transfer to., schema: { type: boolean, enum: [true] } }
+    response: { list_of: organization }
+    errors: [not_found]
+    example: { user_id: me }
+  organizations.retrieve:
+    summary: Get an organization
+    description: Returns one organization.
+    response: { object: organization }
+    errors: [not_found]
+    example: {}
+  organizations.create:
+    summary: Create a sub-organization
+    description: "Creates an organization under another and invites its first organizer, who signs the agreement before it can move money."
+    keywords: [sub-organization, chapter, new organization]
+    request:
+      required: [parent_id, name, organizer_email]
+      properties:
+        parent_id: { type: string, description: The organization to create it under., example: org_Qm41z }
+        name: { type: string, minLength: 1, maxLength: 255, description: Its name., example: Lion City Hacks }
+        organizer_email: { type: string, minLength: 1, maxLength: 255, description: The email address of its first manager., example: ana@example.com }
+        cosigner_email: { type: string, minLength: 1, maxLength: 255, description: "The email address of an adult to sign too, when the organizer is under 18.", example: parent@example.com }
+        country: { type: string, pattern: '^[A-Z]{2}$', description: The two-letter ISO 3166-1 code of its country., example: SG }
+        scoped_tag_ids: { type: array, maxItems: 50, items: { type: string }, description: Tags of the parent to put on it., example: [stg_k2Lm9] }
+    response: { object: organization, status: 201 }
+    errors: [not_found, validation_failed, organization_frozen]
+    example: { parent_id: org_Qm41z, name: Lion City Hacks, organizer_email: ana@example.com }
+  organizations.update:
+    summary: Update an organization
+    description: "Changes an organization's details, pictures and settings."
+    keywords: [settings, logo, rename, slug, address]
+    request:
+      properties:
+        short_name: { type: [string, 'null'], maxLength: 16, description: The new short name., example: LCH }
+        description: { type: [string, 'null'], maxLength: 5000, description: The new mission., example: A hackathon for students in Singapore. }
+        website: { type: [string, 'null'], maxLength: 2000, description: The new website., example: 'https://lioncityhacks.com' }
+        address: { type: [string, 'null'], maxLength: 1000, description: The new mailing address., example: 15 Falls Road }
+        slug: { type: string, minLength: 1, maxLength: 100, description: The new slug. It's turned into lowercase words with dashes., example: lion-city-hacks }
+        contact_email: { type: [string, 'null'], maxLength: 255, description: The new contact address., example: team@lioncityhacks.com }
+        indexable: { type: boolean, description: Whether to list it in the public directory. It has to be transparent., example: true }
+        public_message: { type: [string, 'null'], maxLength: 5000, description: The new message for visitors., example: Thanks for visiting! }
+        monthly_announcement: { type: boolean, description: Whether HCB drafts an announcement each month., example: true }
+        logo_upload_id: { type: [string, 'null'], description: "An upload with the new logo, PNG or JPEG. Null removes it.", example: upl_7Gh2k }
+        background_image_upload_id: { type: [string, 'null'], description: "An upload with the new background, PNG, JPEG or GIF. Null removes it.", example: upl_7Gh2k }
+        card_logo_upload_id: { type: [string, 'null'], description: "An upload with the new logo for cards, PNG or JPEG. Null removes it.", example: upl_7Gh2k }
+    response: { object: organization }
+    errors: [not_found, validation_failed, upload_not_ready, file_not_accepted, provider_declined]
+    example: { short_name: LCH }
+  organizations.enable_transparency:
+    summary: Turn on transparency mode
+    description: "Shows the organization's balance, transactions and team to everyone."
+    keywords: [public, transparent]
+    response: { object: organization }
+    errors: [not_found, invalid_state]
+    example: {}
+  organizations.disable_transparency:
+    summary: Turn off transparency mode
+    description: Hides the organization's finances from the public and takes it out of the directory.
+    keywords: [private, hide]
+    response: { object: organization }
+    errors: [not_found, invalid_state]
+    example: {}

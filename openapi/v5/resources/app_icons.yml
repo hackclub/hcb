@@ -1,0 +1,13 @@
+object: app_icons
+schema:
+  type: object
+  description: Which other icons of the mobile app the caller has earned.
+  required: [object, frc, admin, platinum, testflight, hackathon_grant, premium]
+  properties:
+    object: { type: string, const: app_icons, description: Always `app_icons`., example: app_icons }
+    frc: { type: boolean, description: They're on a robotics team., example: false }
+    admin: { type: boolean, description: They work at Hack Club., example: false }
+    platinum: { type: boolean, description: They have a platinum card., example: true }
+    testflight: { type: boolean, description: They test the mobile app., example: false }
+    hackathon_grant: { type: boolean, description: Their organization got a hackathon grant., example: false }
+    premium: { type: boolean, description: They're on a team with at least ten active teenagers., example: false }
