@@ -39,11 +39,10 @@
     <% else %>
       <div class="flex flex-col items-center justify-center text-center gap-2 py-16 px-6 rounded-lg border-2 border-dashed border-gray-200 dark:border-gray-700">
         <%= inline_icon "attachment", size: 40, class: "muted" %>
-        <p class="font-medium my-0">No attachment</p>
-        <p class="muted text-sm my-0 max-w-[32ch]">
-          This invoice was submitted without a file.
-          <% if allowed_to?(:approve?, @invoice) && @invoice.submitted? %>Check the details before approving.<% end %>
-        </p>
+        <p class="font-medium my-0">No files attached</p>
+        <% if allowed_to?(:approve?, @invoice) && @invoice.submitted? %>
+          <p class="muted text-sm my-0 max-w-[32ch]">Check the details before approving.</p>
+        <% end %>
       </div>
     <% end %>
 
@@ -125,8 +124,8 @@
           <strong class="!font-bold">Submitted</strong>
           <%= relative_timestamp @invoice.created_at %>
         </div>
-        <%# An organizer may submit on the contractor's behalf, so name whoever uploaded it %>
-        <% if (submitter = @receipts.first&.user).present? %>
+        <%# An organizer may submit on the contractor's behalf, so name whoever did %>
+        <% if (submitter = @invoice.submitter).present? %>
           <div class="!grid-cols-[7rem_auto]">
             <strong class="!font-bold">Submitted by</strong>
             <%= user_mention submitter %>

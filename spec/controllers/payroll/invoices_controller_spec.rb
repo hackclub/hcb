@@ -217,22 +217,40 @@ RSpec.describe Payroll::InvoicesController do
         expect(response.body).not_to include(approve_payroll_invoice_path(invoice))
       end
 
-      it "shows an invoice that has no attachment" do
+      it "shows an invoice that has no files" do
         receipt.destroy!
 
         get :show, params: { id: invoice.hashid }
 
         expect(response).to have_http_status(:ok)
-        expect(response.body).to include("No attachment")
+        expect(response.body).to include("No files attached")
+        expect(response.body).not_to include("submitted without")
         expect(response.body).to include(approve_payroll_invoice_path(invoice))
       end
 
-      it "shows the period, rate, and who submitted it" do
+      it "shows the period and rate" do
         get :show, params: { id: invoice.hashid }
 
         expect(response.body).to include(invoice.period_label)
         expect(response.body).to include(position.rate_suffix)
-        expect(response.body).to include("Submitted by")
+      end
+
+      context "with versioning", versioning: true do
+        let_it_be(:contractor) { create(:user, full_name: "Casey Contractor") }
+        let(:invoice) do
+          PaperTrail.request(whodunnit: contractor.id) do
+            position.invoices.create!(name: "Engineering hours", amount_cents: 5_000_00, start_date: position.start_date, end_date: position.start_date)
+          end
+        end
+
+        it "names who submitted it, even once their files are replaced or removed" do
+          get :show, params: { id: invoice.hashid }
+          expect(Nokogiri::HTML5(response.body).at_css(".details").text).to include("Submitted by").and include(contractor.initial_name)
+
+          receipt.destroy!
+          get :show, params: { id: invoice.hashid }
+          expect(Nokogiri::HTML5(response.body).at_css(".details").text).to include("Submitted by").and include(contractor.initial_name)
+        end
       end
 
       it "shows every file, oldest first, and says when one can't be previewed" do

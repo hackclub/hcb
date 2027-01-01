@@ -151,6 +151,14 @@ module Payroll
       !submitted?
     end
 
+    # Whoever submitted the invoice: the contractor, or an organizer on their
+    # behalf. Read from the create version rather than the files, which can be
+    # removed or added by someone else while the invoice awaits review.
+    # Invoices created outside a request (jobs, the console) have no submitter.
+    def submitter
+      User.find_by(id: versions.find_by(event: "create")&.whodunnit)
+    end
+
     # Checked by Receipt whenever one is put on the invoice.
     def receipt_limit
       MAX_FILES
