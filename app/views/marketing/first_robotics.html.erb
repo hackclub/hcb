@@ -1,0 +1,234 @@
+<% content_for :title, "Fiscal sponsorship for FIRST Robotics teams" %>
+
+<% hero_image = "https://cdn.hackclub.com/019db178-b881-79eb-820e-670c24eb6637/first.webp" %>
+<% content_for :head do %>
+  <% description = "HCB helps FRC, FTC, and FLL teams accept grants and tax-deductible donations, buy robot parts, and reimburse teammates through Hack Club’s fiscal sponsorship program." %>
+  <meta name="description" content="<%= description %>">
+  <link rel="canonical" href="<%= first_robotics_url %>">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="HCB">
+  <meta property="og:url" content="<%= first_robotics_url %>">
+  <meta property="og:title" content="HCB for FIRST Robotics teams">
+  <meta property="og:description" content="<%= description %>">
+  <meta property="og:image" content="<%= hero_image %>">
+  <meta property="og:image:alt" content="Teams celebrating at a FIRST Tech Challenge event">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/inter/latin.woff2" crossorigin>
+<% end %>
+
+<% content_for :nav_brand do %>
+  <div class="first-brand">
+    <a href="<%= root_path %>" class="marketing-nav__logo" aria-label="HCB home"><%= inline_icon "bank-icon", size: 28 %>HCB</a>
+    <span>for FIRST Robotics</span>
+  </div>
+<% end %>
+
+<div class="mk-first">
+  <section class="first-hero">
+    <div class="mk-container">
+      <div>
+        <div class="first-hero__alumni">Built by FIRST alumni</div>
+        <h1>Fund your FIRST Robotics season.</h1>
+        <p>FRC, FTC, and FLL teams use HCB to accept tax-deductible donations, invoice sponsors, and buy parts with team debit cards. Hack Club handles the bookkeeping and tax filings.</p>
+        <%= link_to "Apply for HCB", apply_path(ref: params[:ref]), class: "marketing-btn" %>
+        <% if respond_to?(:booster_clubs_path) %>
+          <p class="first-hero__club">Supporting a different school club? <%= link_to "For booster clubs →", booster_clubs_path(ref: params[:ref]) %></p>
+        <% end %>
+        <div class="mk-first-directory">
+          <%# Published team count: https://hackclub.com/fiscal-sponsorship/destination-imagination %>
+          <ul aria-label="Teams on HCB">
+            <% first_robotics_teams.each do |team| %>
+              <li>
+                <%= link_to "https://hcb.hackclub.com/#{team[:slug]}", title: "#{team[:name]} · #{team[:number]}" do %>
+                  <%= image_tag "marketing/first/#{team[:logo]}", width: 32, height: 32, alt: "" %>
+                  <span class="mk-vh"><%= team[:name] %> · <%= team[:number] %></span>
+                <% end %>
+              </li>
+            <% end %>
+          </ul>
+          <a href="https://hackclub.com/fiscal-sponsorship/directory/first">2,000+ FIRST teams use HCB &rarr;</a>
+        </div>
+      </div>
+      <%= render "marketing/season_budget" %>
+    </div>
+  </section>
+
+  <%= render "marketing/first_features" %>
+  <%= render "marketing/first_dashboard" %>
+
+  <div class="mk-container first-guide">
+    <nav aria-label="On this page" data-controller="guide-index" data-action="scroll@window->guide-index#update resize@window->guide-index#update hashchange@window->guide-index#revealAnswer">
+      <a href="#sponsors">Fiscal sponsorship</a>
+      <a href="#fundraising">Fundraising</a>
+      <a href="#spending">Team spending</a>
+      <a href="#mobile">HCB Mobile</a>
+      <a href="#reporting">Teams on HCB</a>
+      <a href="#questions">Common questions</a>
+      <a href="#talk-to-us">Contact</a>
+    </nav>
+
+    <div>
+      <section id="sponsors">
+        <h2>Open doors to grants and matching gifts</h2>
+        <p>Your team can raise money under Hack Club’s 501(c)(3) status without starting a nonprofit. That’s fiscal sponsorship. You manage the team budget, and Hack Club oversees charitable spending.</p>
+        <h3>Put proof of sponsorship in your grant application</h3>
+        <p>For grants that accept fiscally sponsored teams, download a letter from HCB confirming your team is a project of Hack Club. It’s ready to attach when the grant portal asks for documentation.</p>
+        <h3>Help parents double a gift</h3>
+        <p>A $250 donation can become $500 with a dollar-for-dollar employer match. If the company uses <a href="https://help.hcb.hackclub.com/en/articles/15409997-how-does-corporate-donation-matching-work">Benevity</a>, ask HCB to list your team so parents can find it by name.</p>
+
+        <figure>
+          <%= image_tag "https://cdn.hackclub.com/019c5a96-b192-7c32-af65-38744b4b4a4a/image.png", alt: "Poseidon Robotics’ robot and pit display", loading: "lazy" %>
+          <figcaption>
+            <blockquote>“Overall, [HCB] has opened more opportunities for Poseidon, allowing us to undertake larger projects, both on the playing field and in our community.”</blockquote>
+            Ian Marwong, mentor<br>
+            <a href="https://hcb.hackclub.com/poseidon-robotics">Poseidon Robotics · FTC 27497 &rarr;</a>
+          </figcaption>
+        </figure>
+      </section>
+
+      <section id="fundraising" class="first-showcase">
+        <div>
+          <h2>Turn your pit banner into a fundraiser</h2>
+          <p>Add your team photo, tell supporters what you’re building, and set a fundraising goal. HCB gives you a link and a QR code to print on your banner.</p>
+          <p>Visitors can make a one-time gift or give monthly. HCB tracks your progress and emails tax receipts.</p>
+          <a class="first-showcase__qr" href="https://hcb.hackclub.com/donations/start/the-panther-project">
+            <%= image_tag "marketing/first/panther-qr.png", width: 90, height: 90, alt: "" %>
+            <span>Open The Panther Project’s donation page&nbsp;&rarr;</span>
+          </a>
+        </div>
+        <%= image_tag "marketing/first/panther-fundraiser.jpg", class: "first-showcase__fundraiser", alt: "The Panther Project’s HCB donation page with a team photo, $25,000 goal, and monthly giving option", width: 760, height: 1125, loading: "lazy" %>
+      </section>
+
+      <section id="spending">
+        <h2>Give students a budget they can spend</h2>
+        <p>Set a $300 allowance for the mechanical lead and $150 for the programming lead. Both can order what they need from the team balance without a parent fronting the money.</p>
+        <h3>Mentors stay in control</h3>
+        <p>A mentor with Manager access can adjust allowances, review reimbursements, and freeze a missing card. A coach with Reader access can follow the budget without spending privileges.</p>
+        <h3>Hand off the account at graduation</h3>
+        <p>When seniors graduate, invite the next captain and remove outgoing members. The balance, receipts, and transaction history stay in HCB. Even the donation link on last year’s pit banner still works.</p>
+        <figure>
+          <%= image_tag "https://cdn.hackclub.com/019c5a96-6a1d-7544-81e4-9be762bcdace/screen_shot_2022-11-06_at_8.45.37_pm.png", alt: "Killabytez teammates gathered around their robot", loading: "lazy" %>
+          <figcaption>
+            <blockquote>“[HCB] has been essential to keeping track of our finances as well as giving us the opportunity to establish ourselves as a nonprofit.”</blockquote>
+            Brian Cisto, captain and software lead<br>
+            <strong>Killabytez · FTC 14663</strong>
+          </figcaption>
+        </figure>
+      </section>
+
+      <section id="mobile" class="first-showcase">
+        <div>
+          <h2>Take HCB to competition</h2>
+          <p>Check the team balance from the stands. On a hardware store run, snap a photo of the receipt and attach it to the purchase before you leave.</p>
+          <p>If a card goes missing in the pit, freeze it from your phone. When it turns up in the toolbox, unfreeze it.</p>
+          <div class="first-showcase__stores">
+            <a href="https://apps.apple.com/us/app/hcb-by-hack-club/id6465424810">App Store &rarr;</a>
+            <a href="https://play.google.com/store/apps/details?id=com.hackclub.hcb">Google Play &rarr;</a>
+          </div>
+        </div>
+        <%# Original HCB Mobile App Store screenshots. %>
+        <div class="first-showcase__phones">
+          <div><%= image_tag "marketing/first/mobile-balance.jpg", alt: "Balance and recent transactions in HCB Mobile", loading: "lazy" %></div>
+          <div><%= image_tag "marketing/first/mobile-receipt.jpg", alt: "A card purchase with its attached receipt in HCB Mobile", loading: "lazy" %></div>
+        </div>
+      </section>
+
+      <section id="reporting">
+        <h2>See how FIRST teams spend their funds</h2>
+        <p>These teams turned on Transparency Mode so sponsors and families can follow along. Open a team’s dashboard to explore its finances without signing in.</p>
+        <div class="first-public-teams">
+          <% first_robotics_teams.first(3).each do |team| %>
+            <a href="https://hcb.hackclub.com/<%= team[:slug] %>">
+              <%= image_tag "marketing/first/#{team[:logo]}", width: 40, height: 40, alt: "", loading: "lazy" %>
+              <span><%= team[:name] %> <small><%= team[:number] %></small></span>
+              <span aria-hidden="true">&rarr;</span>
+            </a>
+          <% end %>
+        </div>
+        <h3>Show sponsors what they helped build</h3>
+        <p>Tag purchases by sponsor or subsystem and attach a photo of each receipt. When a sponsor asks what their $500 paid for, filter by their tag to pull up the motor controllers, belts, and bearings.</p>
+        <p><a href="https://hcb.hackclub.com/prototypes">The Prototypes (FRC 2854)</a> have raised over $68,000 on HCB. Their dashboard shows everything from workplace donations to storage bills.</p>
+      </section>
+
+      <section id="questions">
+        <h2>Common questions</h2>
+        <h3>Sponsors and grants</h3>
+        <details id="grant-eligibility">
+          <summary>Can we apply for grants without starting a nonprofit?</summary>
+          <p>Yes. Once your team has fiscal sponsorship through HCB, you can apply for grants.</p>
+        </details>
+        <details id="sponsor-invoices">
+          <summary>What if a sponsor needs an invoice before they can pay?</summary>
+          <p>Send an <a href="https://help.hcb.hackclub.com/en/articles/15409995-what-are-invoices-and-how-do-i-send-one">invoice from HCB</a> with the amount, due date, and a description like “2027 drivetrain sponsorship.” Your sponsor gets a link to pay by card or bank transfer. You can see when the payment arrives.</p>
+        </details>
+        <details id="checks">
+          <summary>Can a sponsor mail us a check?</summary>
+          <p>Yes. Share the payee and memo instructions in your HCB dashboard so the check gets credited to your team. If a sponsor needs help, email <%= mail_to "hcb@hackclub.com" %>.</p>
+        </details>
+        <details id="sponsor-report">
+          <summary>How do we show a sponsor what their money bought?</summary>
+          <p>Tag each purchase with the sponsor’s name and attach the receipt. When it’s time to send an update, filter by that tag to see the total and export the transactions as a spreadsheet.</p>
+        </details>
+        <h3>Donations and fundraising</h3>
+        <details id="travel-goal">
+          <summary>Can we show how close we are to funding a trip to regionals?</summary>
+          <p>Set a goal on your <a href="https://help.hcb.hackclub.com/en/articles/15410000-how-do-i-set-up-and-share-my-donation-page">donation page</a>. A progress bar shows families how much you’ve raised. Share the link in your team newsletter or put the page’s QR code on your pit banner.</p>
+        </details>
+        <details id="monthly-gifts">
+          <summary>Can alumni chip in a little each month?</summary>
+          <p>Yes. Set up monthly giving options on your donation page. For example, offer a $10 “Spare parts” tier and a $25 “Road crew” tier. Alumni sign up once and HCB handles the recurring donations.</p>
+        </details>
+        <details id="tap-to-pay">
+          <summary>Can we take donations at a robot demo without a card reader?</summary>
+          <p>Yes. With donations enabled, open <a href="https://help.hcb.hackclub.com/en/articles/15410694-accept-donations-with-tap-to-pay">Tap to Pay in HCB Mobile</a> on a compatible iPhone or Android phone. Enter the amount and have the donor tap their card, phone, or watch. Add their email if they’d like a receipt.</p>
+        </details>
+        <details id="matching-gifts">
+          <summary>Can a parent’s employer match a donation to our team?</summary>
+          <p>If the employer offers matching gifts, check its eligibility rules. For employers that use <a href="https://help.hcb.hackclub.com/en/articles/15409997-how-does-corporate-donation-matching-work">Benevity</a>, ask HCB to list your team by name so parents can direct the match to you.</p>
+        </details>
+        <h3>Parts and travel</h3>
+        <details id="parts-orders">
+          <summary>Can students order parts without paying out of pocket?</summary>
+          <p>Yes. A mentor can give a student a spending allowance and a virtual team card. For example, the build lead can order a replacement motor online using team funds and attach the receipt to the purchase.</p>
+        </details>
+        <details id="lost-card">
+          <summary>What if we lose a team card at a competition?</summary>
+          <p>Freeze the missing card in <a href="https://help.hcb.hackclub.com/en/articles/15410697-manage-your-cards-in-hcb-mobile">HCB Mobile</a> while you check the pit and lost and found. Other teammates can keep using their own cards. If the card turns up, unfreeze it.</p>
+        </details>
+        <details id="vendor-payments">
+          <summary>Our machine shop doesn’t take cards. Can we still pay them?</summary>
+          <p>Yes. A team Manager can <a href="https://help.hcb.hackclub.com/en/articles/15410095-how-do-i-pay-someone">pay the shop</a> by bank transfer or mailed check. HCB may ask the shop for a tax form before its first payment.</p>
+        </details>
+        <details id="travel-reimbursement">
+          <summary>How do we pay back a mentor who booked the hotel?</summary>
+          <p>The mentor can put the hotel bill and parking receipts in one <a href="https://help.hcb.hackclub.com/en/articles/15410232-how-do-i-request-a-reimbursement">reimbursement report</a>. They choose how to get paid, such as direct deposit or a mailed check, and submit the report for review.</p>
+        </details>
+        <h3>Running the team</h3>
+        <details id="access">
+          <summary>Can students and mentors both use HCB?</summary>
+          <p>Yes. Each person gets their own login. Give students Member access to spend within an allowance and invite a mentor as a Manager to approve payments.</p>
+        </details>
+        <details id="handoff">
+          <summary>What happens to our account when the captain graduates?</summary>
+          <p>A Manager can invite the incoming captain, assign their role, and remove the outgoing captain’s access. The new captain can look up last season’s spending and receipts, and your existing donation links still work.</p>
+        </details>
+        <details id="privacy">
+          <summary>Do we have to make our finances public?</summary>
+          <p>No. You can keep your finances private and still share your donation page. Turn on Transparency Mode if you want sponsors and families to follow along with team spending.</p>
+        </details>
+        <details id="fees">
+          <summary>How much of a donation goes to our team?</summary>
+          <p><strong>Your team gets $93 from a $100 donation.</strong> If you <a href="https://help.hcb.hackclub.com/en/articles/15410000-how-do-i-set-up-and-share-my-donation-page">let donors cover the fee</a> and they choose to do so, you get the full $100.</p>
+          <p>HCB’s 7% fee includes card processing, bookkeeping, and tax filings. Your team can accept tax-deductible gifts and apply for grants under Hack Club’s 501(c)(3), so your mentors don’t have to start and run a nonprofit just to fund the robot.</p>
+        </details>
+      </section>
+
+      <section id="talk-to-us">
+        <h2>Talk to the people behind HCB</h2>
+        <p>FIRST alumni helped build HCB. Whether you’re applying for your first grant or sorting out a payment before regionals, our team responds within 24 hours on weekdays.</p>
+        <p>Have a grant deadline coming up? Email <%= mail_to "hcb@hackclub.com" %> with the sponsor’s requirements. You can also share the <a href="https://cdn.hackclub.com/019db175-6a20-7153-87bb-6f1e5de96a83/Hack_Club_Bank_for_FIRST_Teams.pdf">team overview (PDF)</a> with your coach.</p>
+        <%= link_to "Apply for HCB", apply_path(ref: params[:ref]), class: "marketing-btn" %>
+      </section>
+    </div>
+  </div>
+</div>

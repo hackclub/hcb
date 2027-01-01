@@ -29,7 +29,7 @@ class MarketingController < ApplicationController
     end
   end
 
-  after_action :allow_indexing, only: [:funders, :funders_faq, :ai_safety, :ai_safety_grantmakers]
+  after_action :allow_indexing, only: [:first_robotics, :funders, :funders_faq, :ai_safety, :ai_safety_grantmakers]
 
   # Gates just the "Funders on HCB" testimonials section, so the page can ship while we
   # await sign-off on the funder quotes. Enable once the quotes are approved.
@@ -49,6 +49,10 @@ class MarketingController < ApplicationController
   # Minimum inquiry note length (after stripping). Low on purpose: a single sentence should
   # pass; it only filters out notes like "hi" that give the team nothing to go on.
   FUNDER_MESSAGE_MIN_LENGTH = 20
+
+  def first_robotics
+    @skip_layout_og_tags = true
+  end
 
   def funders
     @ref = sanitized_ref(params[:ref])

@@ -1,6 +1,18 @@
 # frozen_string_literal: true
 
 module MarketingHelper
+  # Public HCB profiles and their logos from Hack Club's FIRST directory.
+  def first_robotics_teams
+    [
+      { name: "Flying Toasters", number: "FRC 3641", slug: "team-3641-the-flying-toasters", logo: "flying-toasters.png" },
+      { name: "HiveMind Robotics", number: "FTC 3397", slug: "hivemind-robotics", logo: "hivemind.webp" },
+      { name: "Lucky Duckies", number: "FLL 65077", slug: "fll-team-65077", logo: "lucky-duckies.png" },
+      { name: "The Panther Project", number: "FRC 2064", slug: "the-panther-project", logo: "panther-project.png" },
+      { name: "Team Unlimited", number: "FTC 0001", slug: "team-unlimited", logo: "team-unlimited.png" },
+      { name: "Bioneers", number: "FLL 75433", slug: "fll-challenge-bioneers-75433", logo: "bioneers.png" }
+    ]
+  end
+
   # Project stories on /for/funders. Public Grids is pending approval.
   def funder_recipients(show_public_grids:)
     [
