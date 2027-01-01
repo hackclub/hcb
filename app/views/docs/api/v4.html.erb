@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <title>v4 API Documentation – HCB</title>
+    <script src="https://unpkg.com/@stoplight/elements@9.0.30/web-components.min.js" integrity="sha384-cUNgzzIq03hUQLuTMVBz8PsfjA7cwqO8gk+69PetkMuIIgt3N/ecXzm+ee34bsgK" crossorigin="anonymous"></script>
+    <link rel="stylesheet" href="https://unpkg.com/@stoplight/elements@9.0.30/styles.min.css" integrity="sha384-iVQBHadsD+eV0M5+ubRCEVXrXEBj+BqcuwjUwPoVJc0Pb1fmrhYSAhL+BFProHdV" crossorigin="anonymous">
+  </head>
+  <body>
+    <%# "Try it" is hidden so people don't paste in tokens that can move money. %>
+    <elements-api
+      apiDescriptionUrl="<%= v4_openapi_docs_api_index_path %>"
+      basePath="/docs/api/v4"
+      layout="sidebar"
+      hideTryItPanel="true"
+      hideInternal="true"
+      logo="<%= image_path "logo-production.svg" %>" />
+  </body>
+</html>

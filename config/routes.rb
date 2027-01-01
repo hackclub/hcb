@@ -51,6 +51,8 @@ Rails.application.routes.draw do
       collection do
         # This crazy nesting is to get Rails to generate meaningful route helpers
         get "v3(/*path)", to: "api#v3"
+        get "v4/openapi.yaml", to: "api#v4_openapi", as: :v4_openapi, format: false
+        get "v4(/*path)", to: "api#v4"
         get "/", to: redirect("/docs/api/v3")
       end
     end
