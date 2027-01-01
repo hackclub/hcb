@@ -728,6 +728,25 @@ RSpec.describe MyController do
       expect(response.body).not_to include("Your payout method needs attention")
     end
 
+    it "counts and filters rejected, canceled, and expired payments as canceled", :aggregate_failures do
+      user = sign_in_verified
+      payee = create(:payee, legal_entity: user.personal_legal_entity)
+      create(:payment, :rejected, payee:, amount_cents: 1_00, purpose: "Rejected payment")
+      create(:payment, :canceled, payee:, amount_cents: 20_00, purpose: "Canceled payment")
+      create(:payment, :expired, payee:, amount_cents: 300_00, purpose: "Expired payment")
+      create(:payment, :successful, payee:, amount_cents: 4_000_00, purpose: "Successful payment")
+      create(:payment, payee:, amount_cents: 50_000_00, purpose: "Pending payment")
+
+      get :pay, params: { status: "canceled" }
+
+      expect(response).to have_http_status(:ok)
+      canceled_stat = response.parsed_body.css(".stat").find { |stat| stat.at_css(".stat__label").text == "Canceled" }
+      expect(canceled_stat.at_css(".stat__value").text.strip).to eq("321.00")
+      expect(response.body).to include("Rejected payment", "Canceled payment", "Expired payment")
+      expect(response.body).not_to include("Successful payment")
+      expect(response.body).not_to include("Pending payment")
+    end
+
     describe "failed payments callout" do
       let(:user) { sign_in_verified }
       let(:personal) { user.personal_legal_entity }
