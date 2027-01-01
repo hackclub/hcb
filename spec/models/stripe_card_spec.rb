@@ -246,6 +246,19 @@ RSpec.describe StripeCard, type: :model do
         stripe_card.save!
       }.not_to(change { card_activity_count })
       expect(stripe_card.reload).to be_canceled
+      expect(stripe_card.stripe_shipping_status).to eq("returned")
+    end
+  end
+
+  describe "#shipping_eta_at" do
+    it "adds two days to Stripe's estimate" do
+      stripe_card = build(:stripe_card, stripe_shipping_eta: Time.utc(2026, 12, 21))
+
+      expect(stripe_card.shipping_eta_at).to eq(Time.utc(2026, 12, 23))
+    end
+
+    it "is nil when Stripe has no estimate" do
+      expect(build(:stripe_card).shipping_eta_at).to be_nil
     end
   end
 

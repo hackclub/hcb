@@ -77,6 +77,40 @@ RSpec.describe "Stripe Webhook", type: :request do
       end
     end
 
+    context "with an issuing_card.updated event for a card in the mail" do
+      let!(:stripe_card) { create(:stripe_card, :with_stripe_id, :physical, stripe_status: "inactive") }
+      let(:payload) do
+        { id: "evt_test", object: "event", type: "issuing_card.updated", data: { object: { id: stripe_card.stripe_id, object: "issuing.card" } } }.to_json
+      end
+
+      it "stores the card's shipping progress" do
+        allow(Stripe::Issuing::Card).to receive(:retrieve).with(id: stripe_card.stripe_id).and_return(
+          Stripe::Issuing::Card.construct_from(
+            id: stripe_card.stripe_id, brand: "Visa", exp_month: 2, exp_year: 2030, last4: "9876",
+            status: "inactive", type: "physical", personalization_design: nil,
+            shipping: {
+              status: "shipped", eta: Time.utc(2026, 12, 21).to_i, carrier: "usps", tracking_number: "9400111899223197428490",
+              name: "Riley", address: { line1: "15 Falls Rd", line2: nil, city: "Shelburne", state: "VT", postal_code: "05482", country: "US" }
+            },
+            spending_controls: { spending_limits: [] },
+            replacement_for: nil
+          )
+        )
+
+        post "/stripe/webhook",
+             params: payload,
+             headers: { "Stripe-Signature" => stripe_signature(payload), "Content-Type" => "application/json" }
+
+        expect(response).to have_http_status(:ok)
+        expect(stripe_card.reload).to have_attributes(
+          stripe_shipping_status: "shipped",
+          stripe_shipping_eta: Time.utc(2026, 12, 21),
+          stripe_shipping_carrier: "usps",
+          stripe_shipping_tracking_number: "9400111899223197428490"
+        )
+      end
+    end
+
     context "with an issuing_personalization_design.rejected event" do
       let(:event) { create(:event) }
       let!(:design) do

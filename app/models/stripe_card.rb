@@ -25,7 +25,11 @@
 #  stripe_shipping_address_line2         :text
 #  stripe_shipping_address_postal_code   :text
 #  stripe_shipping_address_state         :text
+#  stripe_shipping_carrier               :string
+#  stripe_shipping_eta                   :datetime
 #  stripe_shipping_name                  :text
+#  stripe_shipping_status                :string
+#  stripe_shipping_tracking_number       :string
 #  stripe_status                         :text
 #  created_at                            :datetime         not null
 #  updated_at                            :datetime         not null
@@ -39,13 +43,15 @@
 #
 # Indexes
 #
-#  index_stripe_cards_on_event_id              (event_id)
-#  index_stripe_cards_on_last_frozen_by_id     (last_frozen_by_id)
-#  index_stripe_cards_on_replacement_for_id    (replacement_for_id)
-#  index_stripe_cards_on_stripe_cardholder_id  (stripe_cardholder_id)
-#  index_stripe_cards_on_stripe_id             (stripe_id) UNIQUE
-#  index_stripe_cards_on_subledger_id          (subledger_id) UNIQUE
-#  index_stripe_cards_on_updated_at            (updated_at)
+#  idx_on_stripe_cardholder_id_created_at_id_332cf52cf0  (stripe_cardholder_id,created_at,id)
+#  index_stripe_cards_on_event_id                        (event_id)
+#  index_stripe_cards_on_event_id_and_created_at_and_id  (event_id,created_at,id)
+#  index_stripe_cards_on_last_frozen_by_id               (last_frozen_by_id)
+#  index_stripe_cards_on_replacement_for_id              (replacement_for_id)
+#  index_stripe_cards_on_stripe_cardholder_id            (stripe_cardholder_id)
+#  index_stripe_cards_on_stripe_id                       (stripe_id) UNIQUE
+#  index_stripe_cards_on_subledger_id                    (subledger_id) UNIQUE
+#  index_stripe_cards_on_updated_at                      (updated_at)
 #
 # Foreign Keys
 #
@@ -324,6 +330,21 @@ class StripeCard < ApplicationRecord
     Time.at(stripe_eta) + 2.days
   end
 
+  # The same padded estimate as `shipping_eta`, without asking Stripe.
+  def shipping_eta_at
+    stripe_shipping_eta && stripe_shipping_eta + 2.days
+  end
+
+  # The columns that track a card's delivery, from a Stripe card's `shipping`.
+  def self.shipping_details_from_stripe(shipping)
+    {
+      stripe_shipping_status: shipping[:status],
+      stripe_shipping_eta: shipping[:eta] && Time.at(shipping[:eta]),
+      stripe_shipping_carrier: shipping[:carrier],
+      stripe_shipping_tracking_number: shipping[:tracking_number]
+    }
+  end
+
   def sync_from_stripe!
     if stripe_obj[:deleted]
       self.stripe_status = "deleted"
@@ -369,6 +390,7 @@ class StripeCard < ApplicationRecord
       self.stripe_shipping_address_line2 = stripe_obj[:shipping][:address][:line2]
       self.stripe_shipping_address_state = stripe_obj[:shipping][:address][:state]
       self.stripe_shipping_name = stripe_obj[:shipping][:name]
+      assign_attributes(self.class.shipping_details_from_stripe(stripe_obj[:shipping]))
     end
 
     spending_limits = stripe_obj[:spending_controls][:spending_limits]
