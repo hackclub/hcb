@@ -70,6 +70,39 @@ RSpec.describe Api::V4::PaymentsController do
       expect(response).to have_http_status(:bad_request)
     end
 
+    it "keeps paging a status from a payment that has since left it" do
+      payee = create(:payee, event:)
+      older, newer = Array.new(2) { create(:payment, payee:) }
+      newer.update!(aasm_state: "canceled")
+
+      get(:index, params: { organization_id: event.public_id, status: "pending_legal_entity", after: newer.public_id })
+
+      expect(response).to have_http_status(:ok), response.body
+      expect(response.parsed_body["data"].pluck("id")).to eq([older.public_id])
+    end
+
+    it "refuses a cursor that isn't a payment" do
+      get(:index, params: { organization_id: event.public_id, after: "pay_nope" })
+
+      expect(response).to have_http_status(:bad_request)
+      expect(response.parsed_body["messages"]).to eq(["After parameter 'pay_nope' not found"])
+    end
+
+    it "refuses an organization without Payments" do
+      Flipper.disable(:payments_contractors_refresh_2026_06_26, event)
+
+      get(:index, params: { organization_id: event.public_id })
+
+      expect(response).to have_http_status(:forbidden)
+    end
+
+    it "refuses a negative limit" do
+      get(:index, params: { organization_id: event.public_id, limit: -2 })
+
+      expect(response).to have_http_status(:bad_request)
+      expect(response.parsed_body["messages"]).to eq(["Limit can't be negative. '-2' is invalid."])
+    end
+
     it "filters by status and payee" do
       payee = create(:payee, event:)
       pending = create(:payment, payee:)
@@ -159,6 +192,47 @@ RSpec.describe Api::V4::PaymentsController do
 
       expect(response.parsed_body).to include("status" => "sent", "retryable" => true)
       expect(response.parsed_body["latest_attempt"]).to include("status" => "failed", "transaction_id" => nil)
+    end
+
+    context "when the recipient entered their own payout details" do
+      let_it_be(:sub_event) { create(:event, parent: event) }
+
+      def payment_to_own_details
+        payee = create(:payee, event: sub_event)
+        create(:legal_entity_payout_method_ach, legal_entity: payee.legal_entity, default: true)
+        create(:payment, payee:)
+      end
+
+      before { Flipper.enable(:payments_contractors_refresh_2026_06_26, sub_event) }
+
+      it "shows them to the organization's own team" do
+        create(:organizer_position, user:, event: sub_event)
+
+        get(:show, params: { id: payment_to_own_details.public_id })
+
+        expect(response.parsed_body["payout_method"]).to match("type" => "ach_transfer", "summary" => be_present)
+      end
+
+      it "shows a parent organization's team the type, and no more" do
+        payment = payment_to_own_details
+
+        get(:show, params: { id: payment.public_id })
+        expect(response).to have_http_status(:ok), response.body
+        expect(response.parsed_body["payout_method"]).to eq("type" => "ach_transfer", "summary" => nil)
+
+        get(:index, params: { organization_id: sub_event.public_id })
+        expect(response.parsed_body["data"].sole["payout_method"]).to eq("type" => "ach_transfer", "summary" => nil)
+      end
+
+      it "shows a parent organization's team the details their organization entered" do
+        legal_entity = create(:legal_entity, entity_type: :corporation, managing_event: sub_event)
+        create(:legal_entity_payout_method_ach, legal_entity:, default: true)
+        payment = create(:payment, payee: create(:payee, event: sub_event, legal_entity:))
+
+        get(:show, params: { id: payment.public_id })
+
+        expect(response.parsed_body["payout_method"]).to match("type" => "ach_transfer", "summary" => be_present)
+      end
     end
 
     it "keeps working for staff once the organization is deleted" do
@@ -262,6 +336,23 @@ RSpec.describe Api::V4::PaymentsController do
         expect(response.parsed_body).to eq("error" => "invalid_record", "messages" => ["Routing number must be 9 digits"])
       end
 
+      it "says which wire or Wise field is missing" do
+        stub_request(:get, /api\.column\.com\/institutions/).to_return_json(status: 200, body: { country_code: "DE" })
+        wire = { type: "international_wire", address_line1: "1 Main St", address_city: "Berlin", address_state: "Berlin", address_postal_code: "10115", recipient_country: "DE", recipient_name: "Orpheus", bic_code: "DEUTDEFF", account_number: "DE89370400440532013000" }
+        wise = { type: "wise_transfer", address_line1: "1 Main St", address_city: "Berlin", address_state: "Berlin", address_postal_code: "10115", recipient_country: "DE", recipient_name: "Orpheus", currency: "EUR", recipient_birthday: "01/01/1990" }
+
+        expect_refusal("Account number does not meet the required format for this country") { create_payment(managed_payee, payout_method: wire.except(:account_number)) }
+        expect_refusal("Account number can't be blank") { create_payment(managed_payee, payout_method: wire.except(:account_number).merge(recipient_country: "CA", bic_code: "NOSCCATT")) }
+        expect_refusal("Address postal code does not meet the required format for this country") { create_payment(managed_payee, payout_method: wire.except(:address_postal_code)) }
+        expect_refusal("Address postal code can't be blank") { create_payment(managed_payee, payout_method: wise.except(:address_postal_code)) }
+      end
+
+      it "refuses masked payout details, which the web form takes to mean the saved ones" do
+        payee = managed_payee(payout_method: true)
+
+        expect_refusal("Payout details can't hold masked values") { create_payment(payee, payout_method: { **ach_details, account_number: "••••6789" }) }
+      end
+
       it "refuses payout details for a recipient who enters their own" do
         expect_refusal("enters their own payout details") { create_payment(create(:payee, event:), payout_method: ach_details) }
       end
@@ -280,6 +371,26 @@ RSpec.describe Api::V4::PaymentsController do
         expect_refusal("is not a valid classification") { create_payment(payee, classification: "bribe") }
       end
 
+      it "takes a blank classification as the default one" do
+        create_payment(create(:payee, event:), classification: "")
+
+        expect(response).to have_http_status(:created), response.body
+        expect(Payment.sole).to have_attributes(classification: "general_services")
+      end
+
+      it "refuses an amount that isn't a whole number of cents" do
+        payee = create(:payee, event:)
+
+        ["12.50", "1e3", "12 dollars"].each do |amount_cents|
+          expect_refusal("The amount must be a whole number of cents.") { create_payment(payee, amount_cents:) }
+        end
+      end
+
+      it "refuses a payment that isn't an object" do
+        expect { post(:create, params: { organization_id: event.public_id, payment: "Snacks" }) }
+          .to raise_error(ActionController::ParameterMissing) # a 400 outside of controller specs
+      end
+
       it "stops at the sudo mode threshold" do
         payee = create(:payee, event:)
 
@@ -292,6 +403,15 @@ RSpec.describe Api::V4::PaymentsController do
       it "won't redirect a waiting payment above the threshold to new payout details" do
         payee = managed_payee(payout_method: true)
         payment_with_failed_transfer(payee, amount_cents: 600_00)
+
+        expect_refusal("payout details can't be changed via API") { create_payment(payee, payout_method: ach_details) }
+      end
+
+      it "counts waiting payments to every payee of the same legal entity" do
+        payee = managed_payee(payout_method: true)
+        # Older managed entities can have a second payee, which is no longer allowed.
+        twin = build(:payee, event:, legal_entity: payee.legal_entity, archived_at: Time.current).tap { |record| record.save!(validate: false) }
+        payment_with_failed_transfer(twin, amount_cents: 600_00)
 
         expect_refusal("payout details can't be changed via API") { create_payment(payee, payout_method: ach_details) }
       end
@@ -346,6 +466,21 @@ RSpec.describe Api::V4::PaymentsController do
       expect(response.parsed_body).to eq("error" => "invalid_operation", "messages" => ["This payment can't be canceled."])
       expect(payment.reload).to be_successful
     end
+
+    it "refuses everyone once the organization is deleted" do
+      payment = create(:payment, payee: create(:payee, event:))
+      payment.event.destroy!
+
+      [[user, "read write"], [create(:user, :make_admin), "read write admin:read admin:write"]].each do |as, scopes|
+        authenticate(as:, scopes:)
+
+        %i[cancel retry].each do |action|
+          post(action, params: { id: payment.public_id })
+          expect(response).to have_http_status(:forbidden)
+        end
+      end
+      expect(payment.reload).to be_pending_legal_entity
+    end
   end
 
   describe "#retry" do
@@ -360,10 +495,27 @@ RSpec.describe Api::V4::PaymentsController do
       expect(response.parsed_body).to include("status" => "under_review", "retryable" => false)
     end
 
-    it "says why a payment can't be retried" do
-      post(:retry, params: { id: create(:payment, payee: create(:payee, event:, legal_entity: nil)).public_id })
+    it "refuses a payment with no failed transfer to retry" do
+      waiting = create(:payment, payee: create(:payee, event:, legal_entity: nil))
+      in_review = create(:payment, payee:)
+      expect(in_review.attempts.reload.sole).to be_under_review
+
+      [waiting, in_review].each do |payment|
+        expect { post(:retry, params: { id: payment.public_id }) }.not_to change(Payment::Attempt, :count)
+
+        expect(response).to have_http_status(:bad_request)
+        expect(response.parsed_body["messages"]).to eq(["This payment can't be retried."])
+      end
+    end
+
+    it "refuses a recipient who can no longer be paid" do
+      payment = payment_with_failed_transfer(payee)
+      payment.update!(classification: :attorney_or_medical_services) # now needs a tax form the recipient hasn't given
+
+      expect { post(:retry, params: { id: payment.public_id }) }.to change(Payment::Attempt, :count).by(0).and change(event.ach_transfers, :count).by(0)
+
       expect(response).to have_http_status(:bad_request)
-      expect(response.parsed_body["messages"]).to eq(["the default payout method is missing, unsupported, or incomplete"])
+      expect(response.parsed_body["messages"]).to eq(["Legal entity must be payable"])
     end
 
     it "stops at the sudo mode threshold" do
@@ -372,6 +524,7 @@ RSpec.describe Api::V4::PaymentsController do
       expect { post(:retry, params: { id: payment.public_id }) }.not_to change(Payment::Attempt, :count)
 
       expect(response).to have_http_status(:bad_request)
+      expect(response.parsed_body["messages"]).to eq(["Payments above the sudo mode threshold of $500.00 are not allowed via API."])
     end
 
     it "refuses a frozen organization" do
@@ -379,6 +532,15 @@ RSpec.describe Api::V4::PaymentsController do
       event.update!(financially_frozen: true)
 
       post(:retry, params: { id: payment.public_id })
+
+      expect(response).to have_http_status(:forbidden)
+    end
+
+    it "refuses a member" do
+      payment = payment_with_failed_transfer(payee)
+      authenticate(as: create(:organizer_position, event:, role: :member).user)
+
+      expect { post(:retry, params: { id: payment.public_id }) }.not_to change(Payment::Attempt, :count)
 
       expect(response).to have_http_status(:forbidden)
     end

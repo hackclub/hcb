@@ -12,7 +12,11 @@ object_shape(json, payment) do
   json.cancelable payment.may_mark_canceled?
   json.retryable payment.retryable?
 
-  json.partial! "api/v4/payees/payout_method", payout_method: payment.payout_method
+  # What the organization entered for a managed payee is its own data. What a
+  # recipient entered is theirs.
+  json.partial! "api/v4/payees/payout_method",
+                payout_method: payment.payout_method,
+                summary: payment.legal_entity&.managed? || recipient_payout_details?(payment.event)
 
   # The newest transfer made for this payment. `sent` payments whose transfer
   # bounced keep their status, so this is where a failure shows.

@@ -336,8 +336,10 @@ RSpec.describe Payment, type: :model do
       attempt.update_columns(aasm_state: "failed")
       expect(payment.reload).to be_retryable
 
-      payment.update_columns(aasm_state: "canceled")
-      expect(payment.reload).not_to be_retryable
+      %w[canceled rejected].each do |state|
+        payment.update_columns(aasm_state: state)
+        expect(payment.reload).not_to be_retryable
+      end
     end
   end
 

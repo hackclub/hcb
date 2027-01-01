@@ -284,6 +284,19 @@ RSpec.describe PayeesController do
         expect(Payment.find_by!(purpose: "Stickers for the hackathon").legal_entity).to eq(replacement)
       end
 
+      it "replaces the managed entity of a payee whose name was saved blank, before names were required" do
+        # The managed entity was named after the payee.
+        payee.update_columns(display_name: " ")
+        managed.update_columns(name: " ")
+        create(:payment, payee:).tap { |payment| payment.update_columns(aasm_state: "sent", sent_at: Time.current) }
+        business = create(:legal_entity, :business, name: "Acme", users: [user])
+
+        post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: business.hashid }
+
+        replacement = business.linked_managed_legal_entities.sole
+        expect(replacement.payees.sole).to have_attributes(display_name: payee.email, email: payee.email)
+      end
+
       it "keeps sent payments on a replaced entity in the recipient's TIN group" do
         sent = create(:payment, payee:).tap { |payment| payment.update_columns(aasm_state: "sent", sent_at: Time.current) }
         business = create(:legal_entity, :business, name: "Acme", users: [user], tin_hash: "acme-tin")

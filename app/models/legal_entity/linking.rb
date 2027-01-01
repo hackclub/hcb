@@ -112,7 +112,7 @@ class LegalEntity
       old_payee = from_le.managed_payee
       to_le.payees.create!(
         event: old_payee.event,
-        display_name: old_payee.display_name,
+        display_name: carried_over_name(old_payee, to_le),
         email: old_payee.email,
       )
       old_payee.archive! unless old_payee.archived?
@@ -140,7 +140,7 @@ class LegalEntity
         if pending.any? || active_positions.any?
           new_payee = payee.event.payees.find_by(legal_entity: to_le) ||
                       payee.event.payees.create!(
-                        display_name: payee.display_name,
+                        display_name: carried_over_name(payee, to_le),
                         email: payee.email,
                         legal_entity: to_le
                       )
@@ -164,6 +164,12 @@ class LegalEntity
         # never be paid out, because an archived legal entity is never payable.
         payee.archive! if !payee.archived? && (archive_remaining_payees || pending.any?)
       end
+    end
+
+    # Payee names weren't always required. One saved blank takes the entity's
+    # name, or else the payee's email, so that its copy can be saved.
+    def carried_over_name(payee, legal_entity)
+      payee.display_name.presence || legal_entity.name.presence || payee.email
     end
 
     def pending_payee_work?(payee)

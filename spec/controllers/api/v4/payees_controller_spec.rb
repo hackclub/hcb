@@ -42,6 +42,31 @@ RSpec.describe Api::V4::PayeesController do
       expect(response.parsed_body["data"].pluck("id")).to eq([older.public_id])
     end
 
+    it "keeps paging from a payee who has since been archived" do
+      older, newer = Array.new(2) { create(:payee, event:) }
+      newer.archive!
+
+      get(:index, params: { organization_id: event.public_id, after: newer.public_id })
+
+      expect(response).to have_http_status(:ok), response.body
+      expect(response.parsed_body["data"].pluck("id")).to eq([older.public_id])
+    end
+
+    it "answers a limit of zero with an empty page, and refuses a negative one" do
+      create(:payee, event:)
+
+      get(:index, params: { organization_id: event.public_id, limit: 0 })
+      expect(response).to have_http_status(:ok), response.body
+      expect(response.parsed_body).to include("total_count" => 1, "has_more" => true, "data" => [])
+
+      [-1, -5].each do |limit|
+        get(:index, params: { organization_id: event.public_id, limit: })
+
+        expect(response).to have_http_status(:bad_request), response.body
+        expect(response.parsed_body["messages"]).to eq(["Limit can't be negative. '#{limit}' is invalid."])
+      end
+    end
+
     it "searches by name, and finds duplicates by exact email" do
       orpheus = create(:payee, event:, display_name: "Orpheus", email: "orpheus@hackclub.com")
       create(:payee, event:, display_name: "Heidi", email: "heidi@hackclub.com")
@@ -115,17 +140,28 @@ RSpec.describe Api::V4::PayeesController do
         expect { create_payee(managed: true, entity_type:) }.to change(Payee, :count).by(0).and change(LegalEntity, :count).by(0)
 
         expect(response).to have_http_status(:bad_request)
-        expect(response.parsed_body["messages"]).to eq(["Select whether the recipient is an individual or a business."])
+        expect(response.parsed_body["messages"]).to eq(["A managed payee needs an entity_type, one of: person, business, corporation."])
       end
     end
 
     it "refuses a blank name or an invalid email, and leaves no legal entity behind" do
       expect { create_payee(name: "") }.not_to change(Payee, :count)
-      expect(response.parsed_body["messages"]).to eq(["Display name can't be blank"])
+      expect(response.parsed_body["messages"]).to eq(["Name can't be blank"])
 
       expect { create_payee(email: "nope", managed: true, entity_type: "person") }.to change(Payee, :count).by(0).and change(LegalEntity, :count).by(0)
       expect(response).to have_http_status(:bad_request)
       expect(response.parsed_body["messages"]).to eq(["Email is invalid"])
+    end
+
+    it "refuses a payee with no name or no email, and leaves no legal entity behind" do
+      [{ name: nil }, { email: nil }, { name: nil, managed: true, entity_type: "person" }].each do |missing|
+        expect do
+          post(:create, params: { organization_id: event.public_id, payee: { name: "Orpheus", email: "orpheus@hackclub.com" }.merge(missing).compact }, as: :json)
+        end.to change(Payee, :count).by(0).and change(LegalEntity, :count).by(0)
+
+        expect(response).to have_http_status(:bad_request), response.body
+        expect(response.parsed_body["messages"]).to eq([missing.key?(:email) ? "Email can't be blank" : "Name can't be blank"])
+      end
     end
 
     it "refuses a frozen organization" do
@@ -133,6 +169,11 @@ RSpec.describe Api::V4::PayeesController do
 
       expect { create_payee }.not_to change(Payee, :count)
       expect(response).to have_http_status(:forbidden)
+    end
+
+    it "refuses a payee that isn't an object" do
+      expect { post(:create, params: { organization_id: event.public_id, payee: "Orpheus" }) }
+        .to raise_error(ActionController::ParameterMissing) # a 400 outside of controller specs
     end
   end
 
@@ -156,12 +197,44 @@ RSpec.describe Api::V4::PayeesController do
       expect(response.parsed_body["messages"]).to eq(["Email cannot change once a legal entity has been assigned"])
     end
 
+    it "won't move a waiting payment above the sudo mode threshold to another email" do
+      payee = create(:payee, event:, legal_entity: nil, display_name: "Orpheus", email: "orpheus@hackclub.com")
+      payment = create(:payment, payee:, amount_cents: 500_01)
+
+      patch(:update, params: { id: payee.public_id, payee: { name: "Heidi", email: "heidi@hackclub.com" } }, as: :json)
+
+      expect(response).to have_http_status(:bad_request)
+      expect(response.parsed_body["messages"]).to eq(["This recipient's email can't be changed via API while a payment to them above the sudo mode threshold of $500.00 is waiting to be sent."])
+      expect(payee.reload).to have_attributes(email: "orpheus@hackclub.com", display_name: "Orpheus")
+
+      # The name alone is fine, and so is the email once nothing above the threshold is waiting.
+      patch(:update, params: { id: payee.public_id, payee: { name: "Heidi" } }, as: :json)
+      expect(response).to have_http_status(:ok), response.body
+
+      payment.update!(amount_cents: 500_00)
+      patch(:update, params: { id: payee.public_id, payee: { email: "heidi@hackclub.com" } }, as: :json)
+      expect(response).to have_http_status(:ok), response.body
+      expect(payee.reload.email).to eq("heidi@hackclub.com")
+    end
+
     it "can't find an archived payee" do
       payee = create(:payee, event:, archived_at: Time.current)
 
       patch(:update, params: { id: payee.public_id, payee: { name: "Heidi" } }, as: :json)
 
       expect(response).to have_http_status(:not_found)
+    end
+
+    it "doesn't tell another organization's user whether a payee is archived" do
+      authenticate(as: create(:user))
+
+      [create(:payee, event:), create(:payee, event:, archived_at: Time.current)].each do |payee|
+        patch(:update, params: { id: payee.public_id, payee: { name: "Heidi" } }, as: :json)
+        expect(response).to have_http_status(:forbidden)
+
+        post(:archive, params: { id: payee.public_id })
+        expect(response).to have_http_status(:forbidden)
+      end
     end
   end
 
@@ -175,6 +248,15 @@ RSpec.describe Api::V4::PayeesController do
 
       get(:show, params: { id: payee.public_id })
       expect(response).to have_http_status(:ok)
+    end
+
+    it "can't find a payee who is already archived" do
+      payee = create(:payee, event:, archived_at: 1.day.ago)
+
+      post(:archive, params: { id: payee.public_id })
+
+      expect(response).to have_http_status(:not_found)
+      expect(payee.reload.archived_at).to be < 1.hour.ago
     end
   end
 

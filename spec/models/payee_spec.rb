@@ -24,6 +24,22 @@ RSpec.describe Payee, type: :model do
       end
     end
 
+    describe "name and email presence" do
+      it "is invalid without a name or an email, even when neither was ever set" do
+        payee = Payee.new(event: create(:event))
+
+        expect(payee).not_to be_valid
+        expect(payee.errors.full_messages).to contain_exactly("Name can't be blank", "Email can't be blank")
+      end
+
+      it "does not block updates to existing payees whose name is unchanged" do
+        payee = create(:payee)
+        payee.update_column(:display_name, "")
+
+        expect(payee.reload).to be_valid
+      end
+    end
+
     describe "uniqueness of legal_entity_id scoped to event_id" do
       let_it_be(:event) { create(:event) }
       let_it_be(:legal_entity) { create(:legal_entity) }
