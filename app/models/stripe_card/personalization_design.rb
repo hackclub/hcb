@@ -20,7 +20,8 @@
 #
 # Indexes
 #
-#  index_stripe_card_personalization_designs_on_event_id  (event_id)
+#  index_stripe_card_personalization_designs_on_event_id   (event_id)
+#  index_stripe_card_personalization_designs_on_stripe_id  (stripe_id)
 #
 # Foreign Keys
 #
