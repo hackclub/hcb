@@ -561,6 +561,39 @@ RSpec.describe AdminController do
     end
   end
 
+  describe "#raw_intrafi_transactions_import" do
+    before do
+      create_session(create(:user, :make_admin), verified: true)
+      create(:event, id: EventMappingEngine::EventIds::SVB_SWEEPS)
+      allow(EventMappingEngine::Nightly).to receive(:new).and_return(double(run: nil))
+    end
+
+    def import(csv)
+      file = Rack::Test::UploadedFile.new(StringIO.new(csv), "text/csv", original_filename: "intrafi.csv")
+
+      post :raw_intrafi_transactions_import, params: { file: }
+    end
+
+    it "keeps every cent of the imported amounts" do
+      import("Date Posted,Memo,Amount\n06/01/2026,Interest,19.99\n06/02/2026,Withdrawal,-0.29\n")
+
+      expect(flash[:success]).to include("(0 duplicates)")
+      expect(RawIntrafiTransaction.pluck(:amount_cents)).to contain_exactly(1999, -29)
+    end
+
+    it "doesn't import a row again when it was stored with a truncated amount" do
+      RawIntrafiTransaction.create!(date_posted: Date.new(2026, 6, 1), memo: "Withdrawal", amount_cents: -1998)
+
+      import("Date Posted,Memo,Amount\n06/01/2026,Withdrawal,-19.99\n06/02/2026,Withdrawal,-19.99\n")
+
+      expect(flash[:success]).to include("(1 duplicates)")
+      expect(RawIntrafiTransaction.pluck(:date_posted, :amount_cents)).to contain_exactly(
+        [Date.new(2026, 6, 1), -1998],
+        [Date.new(2026, 6, 2), -1999]
+      )
+    end
+  end
+
   describe "#set_wise_transfer" do
     it "maps the canonical transaction's ledger item onto the transfer's event ledger" do
       admin = create(:user, :make_admin)
