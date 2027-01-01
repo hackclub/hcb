@@ -14,7 +14,8 @@
 #
 # Indexes
 #
-#  index_event_affiliations_on_affiliable  (affiliable_type,affiliable_id)
+#  index_event_affiliations_on_affiliable              (affiliable_type,affiliable_id)
+#  index_event_affiliations_on_league_and_team_number  (((metadata ->> 'league'::text)), ((metadata ->> 'team_number'::text)))
 #
 class Event
   class Affiliation < ApplicationRecord
