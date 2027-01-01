@@ -25,9 +25,9 @@
           <% end %>
           <%= link_to new_event_wire_path(@event), class: "text-decoration-none btn--form-option relative overflow-hidden", data: { turbo_frame: "_top" } do %>
             <%= inline_icon "web", size: 28 %>
-            <div class="badge badge--corner bg-info m1 mt0" style="width: fit-content;">$500 minimum</div>
             <strong>Wire transfer</strong>
             <small>International</small>
+            <div class="badge badge--corner bg-info w-fit max-md:!static max-md:!rounded-full">$500 minimum</div>
           <% end %>
           <%= link_to new_disbursement_path(source_event_id: @event), class: "text-decoration-none btn--form-option", data: { turbo_frame: "_top" } do %>
             <%= inline_icon "bank-account", size: 28 %>

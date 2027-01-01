@@ -118,6 +118,42 @@ RSpec.describe PaymentsController do
       expect(flash[:error]).to eq("Please choose a payout method for this payment.")
       expect(legal_entity.reload.default_payout_method).to be_nil
     end
+
+    context "when the org has the money" do
+      let(:payee) { create(:payee, event:, legal_entity: create(:legal_entity, :person, managing_event: event)) }
+
+      before { allow_any_instance_of(Event).to receive(:balance_available_v2_cents).and_return(100_00) }
+
+      def submit(amount: "10.00", file: [fixture_file_upload("receipt.png", "image/png")], **params)
+        post :create, params: { event_id: event.slug, payment: { payee_id: payee.hashid, amount:, purpose: "Supplies", file: }.compact, **params }
+      end
+
+      it "saves the payment, its receipt and the managed payee's payout method" do
+        submit(user: {
+                 payout_method_type: "LegalEntity::PayoutMethod::AchTransfer",
+                 payout_method_ach_transfer: { account_number: "123456789", routing_number: "021000021" }
+               })
+
+        payment = payee.payments.sole
+        expect(response).to redirect_to(payment_path(payment))
+        expect(payment).to have_attributes(amount_cents: 10_00, creator: user, currency: "USD")
+        expect(payment.receipts.sole).to be_transfer_create_page
+        expect(payee.legal_entity.reload.default_payout_method.details.account_number).to eq("123456789")
+      end
+
+      {
+        "a receipt"    => [{ file: nil }, "Please attach a receipt or invoice for this payment."],
+        "an amount"    => [{ amount: "", user: { payout_method_type: "LegalEntity::PayoutMethod::AchTransfer", payout_method_ach_transfer: { account_number: "1", routing_number: "021000021" } } }, "Validation failed: Amount is not a number"],
+        "enough money" => [{ amount: "100.01", user: { payout_method_type: "LegalEntity::PayoutMethod::AchTransfer" } }, "Your organization doesn't have enough money to send this payment! Your balance is $100.00."],
+      }.each do |missing, (params, message)|
+        it "asks for #{missing}, and saves nothing" do
+          expect { submit(**params) }.to change(Payment, :count).by(0).and change(LegalEntity::PayoutMethod, :count).by(0)
+
+          expect(response).to have_http_status(:unprocessable_content)
+          expect(flash[:error]).to start_with(message)
+        end
+      end
+    end
   end
 
   describe "GET #show" do

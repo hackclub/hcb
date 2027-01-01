@@ -1,0 +1,17 @@
+<%# locals: (legal_entities:, legal_entity:) %>
+
+<div data-controller="menu" data-menu-placement-value="bottom-start" class="min-w-0 max-w-full">
+  <button type="button" class="ph-mask flex items-center gap-1 max-w-full text-left text-inherit text-base font-medium cursor-pointer bg-transparent border-0 p-0"
+          data-menu-target="toggle" data-action="menu#toggle">
+    <span class="min-w-0 break-words"><%= legal_entity.display_name %></span>
+    <%= inline_icon "down-caret", size: 20, class: "shrink-0" %>
+  </button>
+  <div class="menu__content menu__content--2 h5 menu__content--compact" data-menu-target="content">
+    <% legal_entities.each do |entity| %>
+      <%= link_to url_for(legal_entity_id: entity.id), class: "flex items-center ph-mask#{' bold' if entity == legal_entity}" do %>
+        <%= inline_icon(entity.person? ? "person" : "bank-account", size: 24, class: "shrink-0") %>
+        <span class="min-w-0 break-words"><%= entity.display_name %></span>
+      <% end %>
+    <% end %>
+  </div>
+</div>

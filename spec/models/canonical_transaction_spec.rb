@@ -54,7 +54,7 @@ RSpec.describe CanonicalTransaction, type: :model do
     end
 
     it "emails the cardholder when it settles for a different amount than was authorized" do
-      expect { import_stripe_transaction(amount_cents: -6_00) }.to have_enqueued_mail(CanonicalPendingTransactionMailer, :notify_settled)
+      expect { import_stripe_transaction(amount_cents: -6_00) }.to have_enqueued_mail(CardChargeMailer, :settled)
     end
 
     it "leaves a refund alone, since the charge's capture already settled it" do

@@ -11,7 +11,7 @@ module HasWiseRecipient
     validates(:wise_recipient_id, format: { with: WISE_RECIPIENT_ID_FORMAT, message: "is not a valid Wise recipient ID" }, allow_nil: true)
 
     validate do
-      if POSTAL_CODE_FORMATS[recipient_country&.to_sym] && !address_postal_code.match(POSTAL_CODE_FORMATS[recipient_country.to_sym])
+      if POSTAL_CODE_FORMATS[recipient_country&.to_sym] && !address_postal_code.to_s.match(POSTAL_CODE_FORMATS[recipient_country.to_sym])
         errors.add(:address_postal_code, "does not meet the required format for this country")
       end
     end
@@ -178,10 +178,7 @@ module HasWiseRecipient
   end
 
   def recipient_birthday_is_valid_date
-    # KRW and ZAR collected this with a native date field before it was universal, so older records hold ISO dates.
-    # Maintenance::ConvertIsoWiseRecipientBirthdaysTask rewrites them; once it's run, only MM/DD/YYYY needs accepting.
-    format = recipient_birthday.include?("-") ? "%Y-%m-%d" : "%m/%d/%Y"
-    date = Date.strptime(recipient_birthday, format)
+    date = Date.strptime(recipient_birthday, "%m/%d/%Y") # MM/DD/YYYY
     errors.add(:recipient_birthday, "can't be in the future") if date > Date.current
   rescue Date::Error
     errors.add(:recipient_birthday, "must be a valid date in MM/DD/YYYY format")

@@ -81,13 +81,12 @@
   <%= render "card_grants/policy_callout" %>
 
   <% popover = defined?(@popover) && @popover %>
-  <footer class="modal__action-row pt1 flex items-center justify-between sticky bottom-0 <%= "mt2" if popover %>" style="<%= "border-top: none;" if popover %>">
+  <footer class="modal__action-row pt1 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2 <%= popover ? "sticky bottom-0 mt2" : "mt-4" %>" style="<%= "border-top: none;" if popover %>">
     <% if @event.card_grant_setting.present? %>
-      <%= link_to edit_event_path(@event, tab: "card_grants"), data: { turbo_frame: "_top" }, class: "btn btn--primary mr2" do %>
+      <%= link_to edit_event_path(@event, tab: "card_grants"), data: { turbo_frame: "_top" }, class: "btn btn--primary sm:mr-auto" do %>
         Manage card grant settings
       <% end %>
     <% end %>
-    <span></span>
-    <%= form.submit "Send grant", disabled: %>
+    <%= form.submit "Send grant", class: "sm:ml-auto", disabled: %>
   </footer>
 <% end %>

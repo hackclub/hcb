@@ -11,6 +11,7 @@ RSpec.describe Payroll::PositionsController do
 
   before do
     Flipper.enable(:payments_contractors_refresh_2026_06_26, event)
+    Flipper.enable(:contractors_2026_12_29, event)
     allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL))
     create_session(user, verified: true)
   end
@@ -259,7 +260,10 @@ RSpec.describe Payroll::PositionsController do
   context "when the position belongs to an organization the user isn't part of" do
     let_it_be(:position) { create(:payroll_position, rate_cents: 2500) }
 
-    before { Flipper.enable(:payments_contractors_refresh_2026_06_26, position.event) }
+    before do
+      Flipper.enable(:payments_contractors_refresh_2026_06_26, position.event)
+      Flipper.enable(:contractors_2026_12_29, position.event)
+    end
 
     it "doesn't show the position" do
       get :show, params: { id: position.hashid }

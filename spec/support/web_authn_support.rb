@@ -79,4 +79,8 @@ module WebAuthnSupport
     # See `app/javascript/controllers/webauthn_auth_controller.js`
     webauthn_client.get(challenge:, sign_count:)
   end
+
+  def get_passkey_credential(user:, challenge:, user_verified:, sign_count: nil)
+    webauthn_client.get(challenge:, user_verified:, sign_count:, user_handle: WebAuthn.standard_encoder.decode(user.webauthn_id))
+  end
 end

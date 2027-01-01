@@ -63,12 +63,23 @@
           <strong class="!font-bold">Amount</strong>
           <%= render_money @invoice.amount_cents %>
         </div>
-        <%# Matches the amount column on the contractor's page: the payout's real total once it's sent, an estimate until then %>
         <% if (ledger_item = @invoice.payment&.current_attempt&.payout&.ledger_item).present? %>
           <div class="!grid-cols-[7rem_auto]">
             <strong class="!font-bold">Paid</strong>
             <%= render_money ledger_item.amount_cents.abs %>
           </div>
+        <% end %>
+        <%# Matches the amount column on the contractor's page: the fee actually charged once the payout is sent, an estimate until then %>
+        <% if @invoice.fee_charged? %>
+          <% if (fee_details = @invoice.charged_fee_details).present? %>
+            <div class="!grid-cols-[7rem_auto]">
+              <strong class="!font-bold">Fee</strong>
+              <span>
+                <%= render_money fee_details[:amount_cents] %>
+                <span class="text-sm muted">(<%= fee_details[:reason] %>)</span>
+              </span>
+            </div>
+          <% end %>
         <% elsif !@invoice.rejected? && !@invoice.canceled? && (fee_details = @invoice.estimated_fee_details).present? %>
           <div class="!grid-cols-[7rem_auto]">
             <strong class="!font-bold">Est. fee</strong>

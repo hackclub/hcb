@@ -18,7 +18,7 @@
     <span class="mr-2" hidden="<%= !saving %>"><%= inline_icon "loading", size: 20 %></span>
     <div class="field--checkbox--switch" style="flex-shrink:0">
       <%= form_with(model: event, local: true, data: { controller: "form", turbo_frame: "_top" }) do |form| %>
-        <%= form.hidden_field :tab, value: "donations" %>
+        <%= form.hidden_field :tab, id: nil, value: "donations" %>
         <%= form.label :donation_tiers_enabled do %>
           <%= form.check_box :donation_tiers_enabled,
             data: { action: "change->form#submit", herb_set: "saving=true" },
@@ -43,9 +43,9 @@
             data-action="sortable:stop->donation-tier-sort#sort">
             <% event.donation_tiers.each do |tier| %>
               <div class="draggable card shadow-none border border-gray-200 dark:border-gray-700 bg-gray-50 flex items-start gap-2 mb-2 transition-none">
-                <div class="flex-1">
-                  <div class="flex gap-2 w-full">
-                    <%= form.text_field "tiers[#{tier.id}][name]", value: tier.name, class: "flex-1 !max-w-full", placeholder: "Tier name", required: true %>
+                <div class="flex-1 min-w-0">
+                  <div class="flex flex-wrap sm:flex-nowrap gap-2 w-full">
+                    <%= form.text_field "tiers[#{tier.id}][name]", value: tier.name, class: "w-full sm:w-auto sm:flex-1 !max-w-full", placeholder: "Tier name", required: true %>
                     <div class="flex items-center gap-2 rounded-md px-3 input min-w-0 p-0 max-w-[155px]">
                       $
                       <%= form.number_field "tiers[#{tier.id}][amount_cents]", value: tier.amount_cents / 100, required: true, min: 0, class: "!border-none !shadow-none !px-0", style: "width: 50px", placeholder: "Cost" %>

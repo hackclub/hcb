@@ -10,7 +10,7 @@
       <span class="flex items-center py-3 gap-2 flex-grow">
         <span>
           <span class="regular muted">Contract with</span>
-          <%= @position.payee.display_name %>
+          <span class="ph-mask"><%= @position.payee.display_name %></span>
         </span>
         <span class="badge h4 bg-<%= @position.status_color %> nowrap order-1"><%= @position.status_text %></span>
       </span>
@@ -43,12 +43,12 @@
     <section class="hcb-code--info">
       <p>
         <strong>Recipient</strong>
-        <%= @position.payee.display_name %>
+        <span class="ph-mask"><%= @position.payee.display_name %></span>
       </p>
       <p>
         <strong>Email</strong>
         <span class="!inline-flex gap-2 items-center">
-          <%= @position.payee.email %>
+          <span class="ph-no-capture"><%= @position.payee.email %></span>
 
           <% if @position.payee.legal_entity.nil? %>
             <%= link_to "#", data: { modal: "payee_#{@position.payee.hashid}_change_email" } do %>
@@ -67,7 +67,7 @@
       </p>
       <p>
         <strong>Purpose</strong>
-        <%= @position.description %>
+        <span class="ph-mask"><%= @position.description %></span>
       </p>
       <p>
         <strong>Manager</strong>
@@ -154,26 +154,23 @@
               </td>
               <td>
                 <% if invoice.reviewed_by.present? %>
-                  <%= invoice.reviewed_by.name %>
+                  <span class="ph-mask"><%= invoice.reviewed_by.name %></span>
                 <% else %>
                   <span class="muted">&mdash;</span>
                 <% end %>
               </td>
-              <td style="max-width: 25ch;" class="overflow-hidden truncate" title="<%= invoice.name %>">
+              <td style="max-width: 25ch;" class="overflow-hidden truncate ph-mask" title="<%= invoice.name %>">
                 <%= invoice.name %>
               </td>
               <td class="nowrap"><%= invoice.period_label || tag.span("—", class: "muted") %></td>
               <td class="text-right">
-                <% if (ledger_item = invoice.payment&.current_attempt&.payout&.ledger_item).present? %>
-                  <%= render_money ledger_item.amount_cents.abs %>
-                <% else %>
-                  <%= render_money invoice.amount_cents %>
+                <%= render_money invoice.amount_cents %>
 
-                  <% if (fee_details = invoice.estimated_fee_details).present? %>
-                    <span class="tooltipped text-sm text-muted" aria-label="<%= fee_details[:reason] %>">
-                      + <%= render_money fee_details[:amount_cents] %> fee
-                    </span>
-                  <% end %>
+                <%# The fee actually charged once the payout is sent, an estimate until then %>
+                <% if (fee_details = invoice.fee_charged? ? invoice.charged_fee_details : invoice.estimated_fee_details).present? %>
+                  <span class="tooltipped text-sm text-muted" aria-label="<%= fee_details[:reason] %>">
+                    + <%= render_money fee_details[:amount_cents] %> fee
+                  </span>
                 <% end %>
                 <%= link_to "", payroll_invoice_path(invoice), class: "stretched-link", aria: { label: "View invoice #{invoice.name}" }, data: { turbo_frame: "_top" } %>
               </td>
@@ -205,7 +202,7 @@
                 <span class="badge ml-0 bg-<%= payment.state_color %>"><%= payment.state_text %></span>
               </td>
               <td><%= format_date payment.created_at %></td>
-              <td style="max-width: 25ch;" class="overflow-hidden truncate" title="<%= payment.purpose %>">
+              <td style="max-width: 25ch;" class="overflow-hidden truncate ph-mask" title="<%= payment.purpose %>">
                 <%= payment.purpose %>
               </td>
               <td class="text-right">

@@ -57,7 +57,7 @@
   </div>
 
   <%= form_for current_user do |form| %>
-    <%= form.label :receipt_identifier, "Send in via email" %>
+    <%= form.label :receipt_identifier, "Send in via email", for: nil, id: "mailbox_address_label" %>
     <p class="h5 muted mt0 mb1">
       Send from in-store terminals, or forward emails later.
     </p>
@@ -97,13 +97,13 @@
   <% end %>
 </ul>
 
-<h2 class="flex items-center mb2">
+<h2 class="flex flex-wrap items-center gap-2 mb2">
   Transactions
   <% if CardLocking.enabled? %>
-    <%= badge_for(pluralize(@count, "missing receipt")) %>
-    <%= badge_for(pluralize(@locking_count, "overdue receipt")) %>
+    <%= badge_for(pluralize(@count, "missing receipt"), class: "ml0 whitespace-nowrap") %>
+    <%= badge_for(pluralize(@locking_count, "overdue receipt"), class: "ml0 whitespace-nowrap") %>
   <% else %>
-    <%= badge_for(@count) %>
+    <%= badge_for(@count, class: "ml0 whitespace-nowrap") %>
   <% end %>
 </h2>
 
@@ -157,7 +157,7 @@
       <h2 class="heading leading-[1.5] p1 pl2 mt0 ml0 flex justify-between items-center">
         <%= link_to card.event.name, event_path(card.event), class: "no-underline" %>
 
-        <%= link_to card, class: "regular h3 mention flex items-center fs-mask" do %>
+        <%= link_to card, class: "regular h3 mention flex items-center ph-mask" do %>
           <%= inline_icon "card", class: "mr1", size: 25 %>
           <%= card.last_four %>
         <% end %>

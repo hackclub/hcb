@@ -16,14 +16,17 @@ module HasWireRecipient
       end
     end
 
+    # Only some countries' account numbers have a format to check against.
+    validates :account_number, presence: true
+
     validate do
-      if bank_country && IBAN_FORMATS[bank_country.to_sym] && !account_number.match(IBAN_FORMATS[bank_country.to_sym])
+      if account_number.present? && bank_country && IBAN_FORMATS[bank_country.to_sym] && !account_number.match(IBAN_FORMATS[bank_country.to_sym])
         errors.add(:account_number, "does not meet the required format for this country")
       end
     end
 
     validate do
-      if recipient_country && POSTAL_CODE_FORMATS[recipient_country.to_sym] && !address_postal_code.match(POSTAL_CODE_FORMATS[recipient_country.to_sym])
+      if recipient_country && POSTAL_CODE_FORMATS[recipient_country.to_sym] && !address_postal_code.to_s.match(POSTAL_CODE_FORMATS[recipient_country.to_sym])
         errors.add(:address_postal_code, "does not meet the required format for this country")
       end
     end
@@ -53,8 +56,11 @@ module HasWireRecipient
 
     # see https://column.com/docs/api/#counterparty/create for valid options, under "legal_type"
 
-    validate do
-      if recipient_information[:legal_type].present? && !LEGAL_TYPE_FIELD[:options].values.include?(recipient_information[:legal_type])
+    # Only when it changes, so a record saved with an invalid legal type can
+    # still be approved, rejected or marked as failed.
+
+    validate if: :legal_type_changed? do
+      if legal_type.present? && !LEGAL_TYPE_FIELD[:options].values.include?(legal_type)
         errors.add(:legal_type, "must be #{LEGAL_TYPE_FIELD[:options].keys.map(&:downcase).to_sentence(last_word_connector: ' or ')}.")
       end
     end
@@ -70,7 +76,7 @@ module HasWireRecipient
     # View https://github.com/hackclub/hcb/issues/9037 for context. Limited in India only, at the moment.
 
     validate on: :create do
-      if recipient_information[:purpose_code].present? && RESTRICTED_PURPOSE_CODES[recipient_country.to_sym]&.include?(recipient_information[:purpose_code])
+      if purpose_code.present? && RESTRICTED_PURPOSE_CODES[recipient_country&.to_sym]&.include?(purpose_code)
         errors.add(:purpose_code, "can not be used on HCB, please use a more specific purpose code or contact us.")
       end
     end

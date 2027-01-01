@@ -363,12 +363,14 @@ Check each endpoint's documentation for its supported expansions. Common ones in
 
 | Expansion           | Available On                             |
 |---------------------|------------------------------------------|
-| `organization`      | transactions, cards, card grants         |
+| `organization`      | transactions, cards, card grants, payments, payees |
 | `user`              | cards, card grants                       |
 | `balance_cents`     | organizations                            |
 | `plan`              | organizations                            |
 | `account_number`    | organizations (requires permission)      |
 | `users`             | organizations                            |
+| `payments_enabled`  | organizations                            |
+| `payee`, `creator`  | payments                                 |
 | `total_spent_cents` | cards                                    |
 
 ---

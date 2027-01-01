@@ -7,6 +7,10 @@ Rails.application.routes.draw do
   # For details on the DSL available within this file, see https://guides.rubyonrails.org/routing.html
   get "up" => "rails/health#show", as: :rails_health_check
   post Rails.configuration.constants[:csp_violation_report_path], to: "csp_violation_reports#create"
+  match "#{Rails.configuration.constants[:posthog_proxy_path]}(/*path)",
+        to: PosthogProxyEndpoint.new,
+        via: [:get, :post, :head, :options],
+        format: false
   get "/my_ip", to: "admin#my_ip"
 
   # Model Context Protocol server: see McpService::Server and McpOauthController.
@@ -113,6 +117,7 @@ Rails.application.routes.draw do
     get "reimbursements", to: "my#reimbursements", as: :my_reimbursements
     get "reimbursements/:section", to: "my#reimbursements_section", as: :my_reimbursements_section, constraints: { section: /assigned|unassigned|mine/ }
     get "reimbursements_icon", to: "my#reimbursements_icon", as: :my_reimbursements_icon
+    get "pay_icon", to: "my#pay_icon", as: :my_pay_icon
 
     get "receipts", to: redirect("/my/inbox")
     post "receipts/upload", to: "static_pages#receipt", as: :my_receipts_upload
@@ -251,6 +256,8 @@ Rails.application.routes.draw do
       get "login_preference", to: "logins#choose_login_preference", as: :choose_login_preference
       post "complete" # for webauthn
       post "reauthenticate"
+      get "passkey_options"
+      post "passkey"
     end
     member do
       get "/", to: "logins#choose_login_preference", as: :choose_login_preference
@@ -872,6 +879,19 @@ Rails.application.routes.draw do
         resources :check_deposits, only: [:index, :show, :create]
         resources :wires, only: [:index, :show, :create]
         resources :ach_transfers, only: [:create]
+
+        resources :payments, only: [:index, :show, :create] do
+          member do
+            post "cancel"
+            post "retry"
+          end
+        end
+
+        resources :payees, only: [:index, :show, :create, :update] do
+          member do
+            post "archive"
+          end
+        end
 
         resources :comments, only: [:index, :create, :update, :destroy]
 
