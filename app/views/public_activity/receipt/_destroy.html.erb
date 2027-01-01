@@ -1,0 +1,19 @@
+<%# locals: (activity:, p:, current_user: nil, **) %>
+
+<% current_user ||= p[:current_user] %>
+<% ledger_item = activity.trackable %>
+<% uploader_id = activity.parameters[:uploaded_by_id] %>
+<% uploader = User.find_by(id: uploader_id) if uploader_id && uploader_id != activity.owner_id %>
+
+<%= render layout: "/public_activity/common", locals: { activity:, current_user:, url: (ledger_item_path(ledger_item) if ledger_item) } do %>
+  <% if activity.parameters[:lost_receipt_statement] %>
+    removed the lost receipt statement from
+  <% elsif uploader && uploader == current_user %>
+    removed your receipt from
+  <% elsif uploader %>
+    removed <%= uploader.possessive_name %> receipt from
+  <% else %>
+    removed a receipt from
+  <% end %>
+  <% if ledger_item %><i><%= ledger_item.memo %></i><% else %>a transaction<% end %>
+<% end %>
