@@ -1,0 +1,21 @@
+<p>Hello,</p>
+
+<%= render partial: "payment_mailer/initial_message", locals: { payment: @payment } %>
+
+<p>
+  In order to process this payment, we need to know who's being paid: you, or a business
+  you're being paid on behalf of. Please <%= link_to "choose who's being paid", choose_legal_entity_payee_url(@payment.payee) %>,
+  then add a payout method.
+</p>
+
+<p>
+  If you have any questions about this payment, please contact <%= @payment.event.name %>.
+</p>
+
+<p>
+  Sincerely,
+  <br><br>
+  The HCB Team
+</p>
+
+<p><i class="muted"><%= @payment.event.name %> is fiscally sponsored by The Hack Foundation (d.b.a. HCB), a 501(c)(3) nonprofit (EIN: 81-2908499).</i></p>

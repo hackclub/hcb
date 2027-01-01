@@ -20,20 +20,14 @@ class TaxbanditsController < ActionController::Base
     form_type = params["FormType"]
     return if form_type.nil?
 
-    form_data = params[normalize_form_name(form_type)]
-    payee_ref = form_data&.[]("PayeeRef").presence
-    submission_id = form_data&.[]("SubmissionId").presence
-    return if payee_ref.nil? && submission_id.nil?
+    payee_ref = params[normalize_form_name(form_type)]&.[]("PayeeRef").presence
+    return if payee_ref.nil?
 
     # TaxBandits does send us the status in the webhook itself,
     # but it doesn't seem to support the full set of statuses that
     # the API does, so we just use it as a notification to fetch from API
     # https://developer.taxbandits.com/docs/Webhooks/WhCertificateStatusChange
-    #
-    # TODO: match on payee_ref alone once
-    # Maintenance::BackfillTaxFormTaxbanditsPayeeRefsTask has run. Until then, a
-    # form may still hold its SubmissionId in external_id.
-    form = Tax::Form.sent_with_taxbandits.not_discarded.find_by(external_id: [payee_ref, submission_id].compact)
+    form = Tax::Form.sent_with_taxbandits.not_discarded.find_by(external_id: payee_ref)
     form&.sync_with_taxbandits
 
     head :ok

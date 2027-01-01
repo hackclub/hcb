@@ -51,36 +51,37 @@
       <table>
         <thead>
         <tr>
-          <th>Status</th>
+          <th class="hidden sm:table-cell">Status</th>
           <th>Report</th>
-          <th>From</th>
+          <th class="hidden sm:table-cell">From</th>
           <th class="text-right">Amount</th>
-          <th class="text-right">Created</th>
+          <th class="text-right hidden sm:table-cell">Created</th>
         </tr>
         </thead>
         <tbody>
           <% @reports.each do |report| %>
             <tr class="clickable">
-              <td>
-                <% if report.status_description %>
-                  <span class="ml0 badge bg-<%= report.status_color %> tooltipped tooltipped--e tooltipped--xl" aria-label="<%= report.status_description %>">
-                    <%= report.status_text %>
-                  </span>
-                <% else %>
-                  <span class="ml0 badge bg-<%= report.status_color %>"><%= report.status_text %></span>
-                <% end %>
+              <td class="hidden sm:table-cell">
+                <%= render "reimbursement/reports/status_badge", report: %>
               </td>
-              <td style="max-width: 500px; overflow: hidden; text-overflow: ellipsis;">
+              <td class="whitespace-normal sm:max-w-[500px] sm:overflow-hidden sm:text-ellipsis">
                 <%= link_to "", report, class: "stretched-link" %>
-                <span class="muted ph-mask"><%= report.name %></span>
+                <div class="muted ph-mask sm:truncate"><%= report.name %></div>
+                <div class="sm:hidden flex flex-wrap items-center gap-1.5 mt-0.5 text-xs muted">
+                  <%= render "reimbursement/reports/status_badge", report: %>
+                  <% if report.user.present? %>
+                    <span><%= report.user.initial_name %></span>
+                  <% end %>
+                  <%= format_short_date report.created_at %>
+                </div>
               </td>
-              <td style="width: 200px; overflow: hidden; text-overflow: ellipsis;">
+              <td class="hidden sm:table-cell" style="width: 200px; overflow: hidden; text-overflow: ellipsis;">
                 <%= user_mention report.user %>
               </td>
-              <td class="text-right">
+              <td class="text-right nowrap">
                 <%= Money.from_cents(@amounts.fetch(report.id), report.currency).format(with_currency: @format_reports_with_currency) %>
               </td>
-              <td class="text-right">
+              <td class="text-right hidden sm:table-cell">
                 <%= format_date report.created_at %>
               </td>
             </tr>
