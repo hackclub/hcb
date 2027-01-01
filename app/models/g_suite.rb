@@ -22,6 +22,7 @@
 # Indexes
 #
 #  index_g_suites_on_created_by_id  (created_by_id)
+#  index_g_suites_on_domain         (domain)
 #  index_g_suites_on_event_id       (event_id)
 #
 # Foreign Keys

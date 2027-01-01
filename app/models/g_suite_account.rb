@@ -19,6 +19,7 @@
 #
 # Indexes
 #
+#  index_g_suite_accounts_on_address     (address)
 #  index_g_suite_accounts_on_creator_id  (creator_id)
 #  index_g_suite_accounts_on_g_suite_id  (g_suite_id)
 #
