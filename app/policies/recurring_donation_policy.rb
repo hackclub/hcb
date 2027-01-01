@@ -15,4 +15,6 @@ class RecurringDonationPolicy < ApplicationPolicy
   # anonymous), email and card. A person's own information, so its own rule.
   def view_donor_popover? = staff?(:write)
 
+  def restart? = staff?(:write) && record.canceled?
+
 end
