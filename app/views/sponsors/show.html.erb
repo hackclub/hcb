@@ -2,10 +2,10 @@
 <% page_md %>
 <%= render "events/nav", selected: :invoices %>
 
-<h1 class="heading">
-  <span class="ph-mask"><%= @sponsor.name %></span>
+<h1 class="heading max-sm:flex-col max-sm:items-start max-sm:gap-2">
+  <span class="ph-mask [overflow-wrap:anywhere]"><%= @sponsor.name %></span>
   <% if allowed_to?(:edit?, @sponsor) %>
-    <%= link_to edit_sponsor_path(@sponsor), class: "btn btn--icon bg-info" do %>
+    <%= link_to edit_sponsor_path(@sponsor), class: "btn btn--icon bg-info max-sm:!ml-0" do %>
       <%= inline_icon "edit" %>
       Edit
     <% end %>
@@ -15,7 +15,7 @@
 <section class="details">
   <p>
     <strong>Contact email</strong>
-    <%= mail_to @sponsor.contact_email, class: "ph-no-capture" %>
+    <%= mail_to @sponsor.contact_email, class: "ph-no-capture [overflow-wrap:anywhere]" %>
   </p>
 
   <p>

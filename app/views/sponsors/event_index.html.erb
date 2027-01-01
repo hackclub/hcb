@@ -21,37 +21,47 @@
       <thead>
         <tr>
           <th>Name</th>
-          <th>Invoices</th>
-          <th>Last invoiced</th>
-          <th style="text-align: right;" class="tooltipped tooltipped--s" aria-label="Excludes voided invoices and archived unpaid invoices, like the total on the invoices page">Total invoiced</th>
-          <th><span class="sr-only">Actions</span></th>
+          <th class="hidden sm:table-cell">Invoices</th>
+          <th class="hidden sm:table-cell">Last invoiced</th>
+          <th class="text-right max-sm:pr-4 tooltipped tooltipped--s" aria-label="Excludes voided invoices and archived unpaid invoices, like the total on the invoices page">Total invoiced</th>
+          <th class="hidden sm:table-cell"><span class="sr-only">Actions</span></th>
         </tr>
       </thead>
 
       <tbody>
         <% @sponsors.each do |sponsor| %>
+          <% invoice_count = @invoice_counts.fetch(sponsor.id, 0) %>
+          <% last_invoiced_at = @last_invoiced_at[sponsor.id] %>
+          <% edit_link = link_to("Edit", edit_sponsor_path(sponsor), class: "btn btn-small bg-info pointer-events-auto") if allowed_to?(:edit?, sponsor) %>
           <tr class="clickable">
-            <td>
+            <td class="whitespace-normal [overflow-wrap:anywhere] max-sm:pr-0">
               <strong class="ph-mask"><%= sponsor.name %></strong>
               <span class="block text-sm muted ph-no-capture"><%= sponsor.contact_email %></span>
+              <div class="sm:hidden flex flex-wrap gap-x-2 gap-y-0.5 mt-1 text-xs muted">
+                <% if last_invoiced_at %>
+                  <span><%= pluralize(invoice_count, "invoice") %></span>
+                  <span>Last <%= format_short_date last_invoiced_at %></span>
+                <% else %>
+                  Never invoiced
+                <% end %>
+              </div>
             </td>
-            <td><%= @invoice_counts.fetch(sponsor.id, 0) %></td>
-            <td>
-              <% if (last_invoiced_at = @last_invoiced_at[sponsor.id]) %>
+            <td class="hidden sm:table-cell"><%= invoice_count %></td>
+            <td class="hidden sm:table-cell">
+              <% if last_invoiced_at %>
                 <%= format_date last_invoiced_at %>
               <% else %>
                 <span class="muted">Never</span>
               <% end %>
             </td>
-            <td style="text-align: right;">
+            <td class="text-right max-sm:pr-4">
               <%= render_money @invoiced_totals.fetch(sponsor.id, 0) %>
               <%= link_to "", sponsor_path(sponsor), class: "stretched-link ph-mask", "aria-label": "View #{sponsor.name}" %>
-            </td>
-            <td style="text-align: right;">
-              <% if allowed_to?(:edit?, sponsor) %>
-                <%= link_to "Edit", edit_sponsor_path(sponsor), class: "btn btn-small bg-info pointer-events-auto" %>
+              <% if edit_link %>
+                <div class="sm:hidden mt-2"><%= edit_link %></div>
               <% end %>
             </td>
+            <td class="hidden sm:table-cell text-right"><%= edit_link %></td>
           </tr>
         <% end %>
       </tbody>

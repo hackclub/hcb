@@ -14,10 +14,10 @@
                   <%= link.hashid %>
                   <%= inline_icon "copy", size: 24 %>
                 <% end %>
-              <div class="my-0 mt-1 text-sm flex items-center gap-1 text-muted">
+              <div class="my-0 mt-1 text-sm flex flex-wrap items-center gap-x-2 gap-y-0.5 text-muted">
                 <%= user_mention link.creator %>
-                <span class="tooltipped -ml-1.5" aria-label="Created <%= link.created_at.strftime("%B %e, %Y") %>">
-                  &bull; Expires <%= distance_of_time_in_words(Time.now, link.expires_in.seconds.from_now) %>
+                <span class="tooltipped" aria-label="Created <%= link.created_at.strftime("%B %e, %Y") %>">
+                  Expires <%= distance_of_time_in_words(Time.now, link.expires_in.seconds.from_now) %>
                 </span>
               </div>
             </div>
