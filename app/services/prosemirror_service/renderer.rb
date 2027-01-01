@@ -3,6 +3,8 @@
 module ProsemirrorService
   class Renderer
     SCHEMA = Prosemirror::Schema.tiptap.with(BlockNode)
+    ALLOWED_TAGS = [*ActionView::Base.sanitized_allowed_tags, "u", "s"].freeze
+    ALLOWED_ATTRIBUTES = [*ActionView::Base.sanitized_allowed_attributes, "start"].freeze
 
     class << self
       def render_html(json, event, is_email: false)
@@ -14,7 +16,7 @@ module ProsemirrorService
           </div>
         HTML
 
-        ActionController::Base.helpers.sanitize(unsanitized_html)
+        ActionController::Base.helpers.sanitize(unsanitized_html, tags: ALLOWED_TAGS, attributes: ALLOWED_ATTRIBUTES)
       end
 
       def set_html(document, source_event: nil)
