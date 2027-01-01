@@ -198,7 +198,7 @@ Doorkeeper.configure do
   #
   # default_scopes  :public
   # :mcp is for the MCP server (McpController) only; the v4 API refuses tokens with it.
-  optional_scopes :read, :write, :"admin:read", :"admin:write", :"admin:comments:read", :"admin:comments:write", :mcp
+  optional_scopes :read, :write, :"admin:read", :"admin:write", :"admin:comments:read", :"admin:comments:write", :"admin:blazer:read", :mcp
 
   # Allows to restrict only certain scopes for grant_type.
   # By default, all the scopes will be available for all the grant types.
