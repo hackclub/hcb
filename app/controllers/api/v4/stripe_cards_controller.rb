@@ -18,7 +18,7 @@ module Api
       end
 
       def show
-        @stripe_card = authorize! StripeCard.find_by_public_id!(params[:id])
+        @stripe_card = authorize! StripeCard.find_by_public_id!(params[:id]), to: :view_card_page?
       end
 
       def transactions

@@ -11,7 +11,7 @@ class GSuitesController < ApplicationController
 
   # GET /g_suites/1
   def show
-    authorize! @g_suite
+    authorize! @g_suite, to: :view_page?
 
     @commentable = @g_suite
     @comments = @commentable.comments

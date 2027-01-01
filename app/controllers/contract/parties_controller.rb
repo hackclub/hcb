@@ -65,7 +65,10 @@ class Contract
         return
       end
 
-      if signed_in? && allowed_to?(:show?, @contract.contractable)
+      # A position's link goes to the org's page for it.
+      page_rule = @contract.contractable.is_a?(Payroll::Position) ? :view_details? : :show?
+
+      if signed_in? && allowed_to?(page_rule, @contract.contractable)
         @contractable_link_label = @contract.contractable.contractable_link_label
         @contractable_link_path = @contract.contractable.contractable_link_path
       end

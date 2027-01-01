@@ -5,7 +5,7 @@ module StripeCards
     before_action :set_personalization_design
 
     def show
-      authorize! @design
+      authorize! @design, to: :view_design_page?
     end
 
     def make_common

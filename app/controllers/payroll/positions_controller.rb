@@ -11,7 +11,7 @@ module Payroll
     before_action :set_position, only: [:show, :edit, :update, :contract, :terminate]
 
     def show
-      authorize! @position
+      authorize! @position, to: :view_details?
       @frame = params[:frame].present?
       invoice = @position.invoices.build
       @can_review = allowed_to?(:approve?, invoice)

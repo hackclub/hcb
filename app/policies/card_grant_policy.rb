@@ -7,7 +7,9 @@ class CardGrantPolicy < ApplicationPolicy
   def create? = admin_or_manager? && sender_admin_or_manager? && record.event.plan.card_grants_enabled?
 
   def show? = staff?(:read) || cardholder? || reader?
-  alias_rule :transactions?, to: :show?
+  # The grant's page, and links to it.
+  def view_grant_page? = staff?(:read) || cardholder? || reader?
+  alias_rule :transactions?, to: :view_grant_page?
 
   def spending? = record.event.is_public? || staff?(:read) || reader?
 

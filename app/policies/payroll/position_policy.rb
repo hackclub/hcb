@@ -5,6 +5,8 @@
 class Payroll::PositionPolicy < ApplicationPolicy
   # The contractor's details (rate, email, invoices, payments) are sensitive.
   def show? = org_allows?(:contractor_details?)
+  # The org's page for the position.
+  def view_details? = org_allows?(:contractor_details?)
 
   # Inviting a contractor starts a transfer on an org with contractors.
   def new? = org_allows?(:contractors?) && org_allows?(:new_transfer?) && !org.financially_frozen?

@@ -40,7 +40,7 @@
       spending rules and card details don't apply: just the money trail. %>
   <%= render "card_grants/section_heading", title: "Transactions" %>
   <%= render partial: "card_grants/transactions", locals: { ledger: @ledger, items: @items, heading: false } %>
-<% elsif allowed_to?(:show?, @card_grant) %>
+<% elsif allowed_to?(:view_grant_page?, @card_grant) %>
   <% unless own && ended %>
     <%= render "card_grants/section_heading", icon: steps ? "1" : "", title: own ? "What you can spend it on" : "Spending controls", own: own %>
     <%= render partial: "card_grants/grant_details", locals: { card_grant: @card_grant, own: own } %>

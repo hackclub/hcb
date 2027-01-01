@@ -22,8 +22,10 @@ RSpec.describe CardGrantPolicy, type: :policy do
     theirs = ->(event) { grant_on(event) }
     canceled = ->(event) { grant_on(event, status: :canceled) }
 
-    describe "show?" do
-      rule_matrix :show?, record: theirs, org: with_card_grants, web: staff_and_org, v4: org
+    %i[show? view_grant_page? transactions?].each do |rule|
+      describe rule.to_s do
+        rule_matrix rule, record: theirs, org: with_card_grants, web: staff_and_org, v4: org
+      end
     end
 
     describe "spending? on a private org" do
@@ -133,8 +135,10 @@ RSpec.describe CardGrantPolicy, type: :policy do
     with_pre_authorization = ->(state) { ->(event, user) { grant_on(event, user: user || create(:user), pre_authorization: CardGrant::PreAuthorization.new(aasm_state: state)) } }
 
     # Grantees needn't belong to the org.
-    describe "show?" do
-      rule_matrix :show?, record: own, org: with_card_grants, web: signed_in, v4: signed_in
+    %i[show? view_grant_page? transactions?].each do |rule|
+      describe rule.to_s do
+        rule_matrix rule, record: own, org: with_card_grants, web: signed_in, v4: signed_in
+      end
     end
 
     describe "cancel?" do

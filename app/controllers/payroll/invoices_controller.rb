@@ -66,7 +66,7 @@ module Payroll
     # The invoice's own page, where reviewers check the uploaded files against
     # the amount that will actually be paid, and approve or reject it.
     def show
-      authorize! @invoice
+      authorize! @invoice, to: :view_review?
       @position = @invoice.payroll_position
       # Oldest first, so the original invoice comes before any later additions
       @receipts = @invoice.receipts.with_attached_file.includes(:user).order(created_at: :asc)

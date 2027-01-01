@@ -15,7 +15,7 @@
       <tbody>
         <% stripe_cards.each do |c| %>
           <%# Cardholders keep their cards after leaving an organization, but can no longer open them %>
-          <% linkable = allowed_to?(:show?, c) %>
+          <% linkable = allowed_to?(:view_card_page?, c) %>
           <tr class="<%= "clickable" if linkable %>">
             <td class="whitespace-normal">
               <div><%= (c.card_grant.present? ? c.card_grant.purpose : c.name).presence || tag.span("—", class: "muted") %></div>

@@ -34,7 +34,7 @@ module McpService
 
         def perform(context, card_id:, transactions_limit: DEFAULT_TRANSACTIONS_LIMIT, transactions_offset: 0)
           card = StripeCard.includes(:card_grant, :event, :user).find_by_public_id!(card_id)
-          context.authorize!(card, :show?)
+          context.authorize!(card, :view_card_page?)
 
           serialize_card(context, card).merge(
             total_spent_cents: card.total_spent,

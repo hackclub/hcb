@@ -43,7 +43,7 @@ RSpec.describe "Authorization matrix: v4 API", type: :request do
   end
 
   describe "GET /card_grants/:id" do
-    v4_matrix(org: -> { authz_org(:with_positive_balance) }, authorizes: ->(_event) { [:show?, @card_grant] }) do |event, headers|
+    v4_matrix(org: -> { authz_org(:with_positive_balance) }, authorizes: ->(_event) { [:view_grant_page?, @card_grant] }) do |event, headers|
       @card_grant = create(:card_grant, event:)
       get api_v4_card_grant_path(@card_grant.public_id), headers:
     end
@@ -107,7 +107,7 @@ RSpec.describe "Authorization matrix: v4 API", type: :request do
     end
 
     describe "GET /card_grants/:id" do
-      role_matrix(interface: :v4, allowed: org_members, org: transparent, authorizes: ->(_event) { [:show?, @card_grant] }) do |user, event|
+      role_matrix(interface: :v4, allowed: org_members, org: transparent, authorizes: ->(_event) { [:view_grant_page?, @card_grant] }) do |user, event|
         @card_grant = create(:card_grant, event:)
         get api_v4_card_grant_path(@card_grant.public_id), headers: authz_v4_headers(user)
       end

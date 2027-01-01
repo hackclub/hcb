@@ -8,6 +8,8 @@ class DocumentPolicy < ApplicationPolicy
   def index? = staff?(:read) || reader?(record)
   def create? = staff?(:write)
   def show? = staff?(:read)
+  # The document's page, rather than its download.
+  def view_page? = staff?(:read)
   # The page's download, edit, archive and destroy buttons. The page also
   # shows them to whoever uploaded the document.
   alias_rule :view_actions?, to: :auditor?

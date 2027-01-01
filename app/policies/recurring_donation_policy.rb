@@ -4,7 +4,9 @@ class RecurringDonationPolicy < ApplicationPolicy
   def create? = record.event.donation_page_available? && !record.event.demo_mode?
 
   def show? = true
-  alias_rule :pay?, :finished?, to: :show?
+  # The donor's own pages, which anyone with the donation's secret link can open.
+  def donor_link? = true
+  alias_rule :pay?, :finished?, to: :donor_link?
 
   def update? = !record.canceled?
   alias_rule :cancel?, to: :update?

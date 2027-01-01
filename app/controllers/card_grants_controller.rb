@@ -227,7 +227,7 @@ class CardGrantsController < ApplicationController
       return redirect_to auth_users_path(url_queries), flash: { info: "To continue, please sign in with the email you received the grant." }
     end
 
-    authorize! @card_grant
+    authorize! @card_grant, to: :view_grant_page?
 
     if @card_grant.pre_authorization&.unauthorized? && !allowed_to?(:view_as_team?, @card_grant)
       return redirect_to card_grant_pre_authorizations_path(@card_grant)

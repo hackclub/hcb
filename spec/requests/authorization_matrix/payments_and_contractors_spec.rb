@@ -164,7 +164,7 @@ RSpec.describe "Authorization matrix: payments, contractors and payroll", type: 
 
   describe "GET /payroll_positions/:id" do
     role_matrix(interface: :web, allowed: org_members, flags: contractors_flags,
-                authorizes: ->(_event) { [:show?, @position] }) do |_user, event|
+                authorizes: ->(_event) { [:view_details?, @position] }) do |_user, event|
       get payroll_position_path(@position = create(:payroll_position, payee: create(:payee, event:)))
     end
   end
@@ -185,7 +185,7 @@ RSpec.describe "Authorization matrix: payments, contractors and payroll", type: 
 
   describe "GET /payroll_invoices/:id" do
     role_matrix(interface: :web, allowed: org_members, flags: contractors_flags,
-                authorizes: ->(_event) { [:show?, @invoice] }) do |_user, event|
+                authorizes: ->(_event) { [:view_review?, @invoice] }) do |_user, event|
       position = create(:payroll_position, payee: create(:payee, event:), aasm_state: :onboarded)
       @invoice = position.invoices.create!(name: "Hours", amount_cents: 50_00, currency: "USD",
                                            start_date: position.start_date, end_date: position.start_date + 6.days)

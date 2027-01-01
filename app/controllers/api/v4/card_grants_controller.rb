@@ -76,7 +76,7 @@ module Api
       require_oauth2_scope "card_grants:write", :create
 
       def show
-        authorize! @card_grant
+        authorize! @card_grant, to: :view_grant_page?
       end
 
       require_oauth2_scope "card_grants:read", :show

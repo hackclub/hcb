@@ -67,14 +67,14 @@ module McpService
         end
 
         # A card's last 4 digits are shown as the v4 API shows them: once it's
-        # been activated, to whoever can see the card (StripeCardPolicy#show?).
+        # been activated, to whoever can see the card (StripeCardPolicy#view_card_page?).
         def serialize_card_grants(context, grants)
           ActiveRecord::Associations::Preloader.new(records: grants, associations: [:card_grant_setting, :ledger, :user, :event, :pre_authorization, :reimbursement_report, { stripe_card: [:event, :user, :card_grant] }]).call
           balances = Serializer.card_grant_balances(grants)
 
           grants.map do |grant|
             card = grant.stripe_card
-            card_last4 = card.last4 if card&.initially_activated? && context.allowed_to?(card, :show?)
+            card_last4 = card.last4 if card&.initially_activated? && context.allowed_to?(card, :view_card_page?)
 
             show_slug = grant.user == context.user || context.allowed_to?(grant, :view_email?)
 

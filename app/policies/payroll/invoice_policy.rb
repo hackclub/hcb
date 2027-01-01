@@ -6,7 +6,9 @@ class Payroll::InvoicePolicy < ApplicationPolicy
   # Anyone who can see the contractor's page sees its invoices. The contractor
   # sees theirs from My Pay instead, never the page, which holds the org's own
   # comments about them.
-  def show? = allowed_to?(:show?, record.payroll_position, with: Payroll::PositionPolicy)
+  def show? = allowed_to?(:view_details?, record.payroll_position, with: Payroll::PositionPolicy)
+  # The invoice's page, where the org reviews it.
+  def view_review? = allowed_to?(:view_details?, record.payroll_position, with: Payroll::PositionPolicy)
 
   def on_behalf? = record.payroll_position.accepting_invoices? && reviewer?
 

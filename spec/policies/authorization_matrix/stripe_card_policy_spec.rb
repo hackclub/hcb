@@ -19,8 +19,10 @@ RSpec.describe StripeCardPolicy, type: :policy do
   describe "a member's card, asked by someone else" do
     theirs = ->(event) { card.call(event, authz_position_user(event, :member)) }
 
-    describe "show?" do
-      rule_matrix :show?, record: theirs, web: staff_and_org, v4: org
+    %i[show? view_card_page?].each do |rule|
+      describe rule.to_s do
+        rule_matrix rule, record: theirs, web: staff_and_org, v4: org
+      end
     end
 
     describe "transactions?" do
@@ -89,8 +91,10 @@ RSpec.describe StripeCardPolicy, type: :policy do
 
     # Holding the card isn't enough to open its page: that takes the org
     # (a grant's card is the exception, below).
-    describe "show?" do
-      rule_matrix :show?, record: ->(event, user) { card.call(event, user || create(:user)) }, web: staff_and_org
+    %i[show? view_card_page?].each do |rule|
+      describe rule.to_s do
+        rule_matrix rule, record: ->(event, user) { card.call(event, user || create(:user)) }, web: staff_and_org
+      end
     end
 
     describe "shipping?" do
@@ -142,8 +146,10 @@ RSpec.describe StripeCardPolicy, type: :policy do
     grant_card = ->(event, user, **attrs) { card.call(event, user, **attrs, card_grant: CardGrant.new(event:, user:)) }
 
     describe "held by someone else" do
-      describe "show?" do
-        rule_matrix :show?, record: ->(event) { grant_card.call(event, create(:user)) }, web: staff_and_org
+      %i[show? view_card_page?].each do |rule|
+        describe rule.to_s do
+          rule_matrix rule, record: ->(event) { grant_card.call(event, create(:user)) }, web: staff_and_org
+        end
       end
 
       describe "freeze?" do
@@ -157,8 +163,10 @@ RSpec.describe StripeCardPolicy, type: :policy do
 
     # Grantees needn't belong to the org.
     describe "held by the persona" do
-      describe "show?" do
-        rule_matrix :show?, record: ->(event, user) { grant_card.call(event, user || create(:user)) }, web: signed_in
+      %i[show? view_card_page?].each do |rule|
+        describe rule.to_s do
+          rule_matrix rule, record: ->(event, user) { grant_card.call(event, user || create(:user)) }, web: signed_in
+        end
       end
 
       describe "freeze?" do

@@ -69,11 +69,11 @@ class StripeCardsController < ApplicationController
     @card = StripeCard.includes(:event, :user).find(params[:id])
 
     if @card.card_grant.present? && !allowed_to?(:open_grant_card_page?, @card)
-      authorize! @card.card_grant
+      authorize! @card.card_grant, to: :view_grant_page?
       return redirect_to card_grant_path(@card.card_grant, frame: params[:frame])
     end
 
-    authorize! @card
+    authorize! @card, to: :view_card_page?
 
     if params[:show_details] == "true"
       return unless enforce_sudo_mode

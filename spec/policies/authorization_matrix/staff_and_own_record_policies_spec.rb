@@ -66,6 +66,12 @@ RSpec.describe ContractPolicy, type: :policy do
   alias_matrix :new?, :write, record: contract
 end
 
+RSpec.describe DocumentPolicy, type: :policy do
+  extend StaffAndOwnRecordMatrix
+
+  %i[show? view_page?].each { |rule| staff_rule_matrix rule, :read, record: ->(event) { Document.new(event:) } }
+end
+
 RSpec.describe EventTagPolicy, type: :policy do
   extend StaffAndOwnRecordMatrix
 
@@ -98,7 +104,7 @@ RSpec.describe StripeCard::PersonalizationDesignPolicy, type: :policy do
 
   design = ->(_event) { StripeCard::PersonalizationDesign.new }
 
-  staff_rule_matrix :show?, :read, record: design
+  %i[show? view_design_page?].each { |rule| staff_rule_matrix rule, :read, record: design }
   %i[make_common? make_unlisted?].each { |rule| staff_rule_matrix rule, :write, record: design }
 end
 

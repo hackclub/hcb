@@ -24,7 +24,7 @@ module McpService
 
         def perform(context, card_grant_id:)
           grant = CardGrant.find_by_public_id!(card_grant_id)
-          context.authorize!(grant, :show?)
+          context.authorize!(grant, :view_grant_page?)
 
           serialize_card_grants(context, [grant]).sole
         end

@@ -8,8 +8,13 @@ module SearchService
     end
 
     def run
-      @results.filter { |result| Authz.for(@user).allowed_to?(:show?, result) }
+      @results.filter { |result| Authz.for(@user).allowed_to?(rule_for(result), result) }
     end
+
+    private
+
+    # A card result links to the card's page.
+    def rule_for(result) = result.is_a?(StripeCard) ? :view_card_page? : :show?
 
   end
 end

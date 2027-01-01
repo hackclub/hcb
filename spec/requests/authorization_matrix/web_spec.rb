@@ -51,7 +51,7 @@ RSpec.describe "Authorization matrix: web pages", type: :request do
 
   describe "GET /grants/:id" do
     role_matrix(interface: :web, allowed: org_members, org: -> { authz_org(:with_positive_balance) },
-                authorizes: ->(_event) { [:show?, @card_grant] }) do |_user, event|
+                authorizes: ->(_event) { [:view_grant_page?, @card_grant] }) do |_user, event|
       get card_grant_path(@card_grant = create(:card_grant, event:))
     end
   end
@@ -129,7 +129,7 @@ RSpec.describe "Authorization matrix: web pages", type: :request do
 
     describe "GET /grants/:id" do
       role_matrix(interface: :web, allowed: org_members, org: transparent,
-                  authorizes: ->(_event) { [:show?, @card_grant] }) do |_user, event|
+                  authorizes: ->(_event) { [:view_grant_page?, @card_grant] }) do |_user, event|
         get card_grant_path(@card_grant = create(:card_grant, event:))
       end
     end

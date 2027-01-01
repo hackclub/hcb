@@ -103,7 +103,7 @@ class MarkdownService
         event = card&.event
         return nil unless card && event
 
-        Authz.for(@current_user).authorize!(card, to: :show?)
+        Authz.for(@current_user).authorize!(card, to: :view_card_page?)
 
         link_to "#{card.status_text.downcase} card (#{card.user.first_name})",
                 link,

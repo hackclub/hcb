@@ -157,7 +157,7 @@ class RecurringDonationsController < ApplicationController
   def set_recurring_donation_by_url_hash
     @recurring_donation = RecurringDonation.find_by!(url_hash: params[:id])
 
-    authorize! @recurring_donation
+    authorize! @recurring_donation, to: (:donor_link? if action_name == "show")
   end
 
 end

@@ -3,6 +3,8 @@
 class StripeCardPolicy < ApplicationPolicy
   def index? = staff?(:read)
   def show? = staff?(:read) || reader? || grantee?
+  # The card's page, and links to it.
+  def view_card_page? = staff?(:read) || reader? || grantee?
   def shipping? = staff?(:read) || reader?
   def transactions? = staff?(:read) || reader? || cardholder?
 

@@ -60,7 +60,7 @@ class DocumentsController < ApplicationController
       return
     end
 
-    authorize! @document
+    authorize! @document, to: :view_page?
 
     return unless admin_shell?(@document)
 
