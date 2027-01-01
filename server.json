@@ -1,0 +1,45 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.hackclub/hcb",
+  "title": "HCB",
+  "description": "Check HCB balances, search transactions, find missing receipts, and upload receipts.",
+  "version": "1.0.0",
+  "websiteUrl": "https://help.hcb.hackclub.com/en/articles/19098606-how-do-i-connect-my-ai-assistant-to-hcb",
+  "repository": {
+    "url": "https://github.com/hackclub/hcb",
+    "source": "github",
+    "id": "135250235"
+  },
+  "icons": [
+    {
+      "src": "https://hcb.hackclub.com/brand/hcb-icon-icon-original.png",
+      "mimeType": "image/png",
+      "sizes": ["512x512"],
+      "theme": "light"
+    },
+    {
+      "src": "https://hcb.hackclub.com/brand/hcb-icon-icon-dark.png",
+      "mimeType": "image/png",
+      "sizes": ["512x512"],
+      "theme": "dark"
+    },
+    {
+      "src": "https://hcb.hackclub.com/brand/hcb-icon-icon-original.svg",
+      "mimeType": "image/svg+xml",
+      "sizes": ["any"],
+      "theme": "light"
+    },
+    {
+      "src": "https://hcb.hackclub.com/brand/hcb-icon-icon-dark.svg",
+      "mimeType": "image/svg+xml",
+      "sizes": ["any"],
+      "theme": "dark"
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://hcb.hackclub.com/mcp"
+    }
+  ]
+}
