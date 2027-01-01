@@ -58,6 +58,18 @@ RSpec.describe "Api::V3 authorization", type: :request do
       end
     end
 
+    it "refuses a transparent org in demo mode, by slug and by public id" do
+      demo = create(:event, :demo_mode, is_public: true, is_indexable: true)
+
+      ["", *org_collections.map { "/#{it}" }].each do |suffix|
+        [demo.slug, demo.public_id].each do |id|
+          get "/api/v3/organizations/#{id}#{suffix}"
+          expect(response).to have_http_status(:forbidden), "#{suffix.presence || "the org"} by #{id}: HTTP #{response.status}"
+          expect(response.parsed_body).to eq("message" => "Not authorized.")
+        end
+      end
+    end
+
     it "leaves private, demo and unlisted orgs out of the directory" do
       listed = create(:event, is_public: true, is_indexable: true)
       unlisted = create(:event, is_public: true, is_indexable: false)

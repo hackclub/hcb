@@ -4,7 +4,8 @@ require "rails_helper"
 
 # The v3 API's single-record rules ask whether the record's org is
 # transparent, not whether it's listed or in demo mode (only
-# Api::V3::ActivityPolicy asks for a listed org). Donations also can't be pending.
+# Api::V3::ActivityPolicy asks for a listed org). Donations also can't be
+# pending. The rules about the org itself ask whether it's publicly visible.
 RSpec.describe "v3 API policies on a transparent org" do
   records = {
     Api::V3::AchTransferPolicy       => ->(event) { AchTransfer.new(event:) },
@@ -47,9 +48,11 @@ RSpec.describe "v3 API policies on a transparent org" do
   describe Api::V3::EventPolicy do
     %i[show? transactions? donations? transfers? invoices? ach_transfers? checks? card_charges? cards?
        wire_transfers? wise_transfers? check_deposits? reimbursed_expenses? hcb_fees?].each do |rule|
-      it "#{rule} follows transparency alone" do
-        expect(described_class.new(build_stubbed(:event, :demo_mode, is_public: true, is_indexable: false), user: nil).apply(rule)).to be(true)
+      it "#{rule} follows Event#publicly_visible?, listed or not" do
+        expect(described_class.new(build_stubbed(:event, is_public: true, is_indexable: false), user: nil).apply(rule)).to be(true)
         expect(described_class.new(build_stubbed(:event, is_public: false), user: nil).apply(rule)).to be(false)
+        expect(described_class.new(build_stubbed(:event, :demo_mode, is_public: true), user: nil).apply(rule)).to be(false)
+        expect(described_class.new(build_stubbed(:event, is_public: true, aasm_state: "unapproved"), user: nil).apply(rule)).to be(false)
       end
     end
   end
