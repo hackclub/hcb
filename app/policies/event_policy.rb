@@ -124,6 +124,11 @@ class EventPolicy < ApplicationPolicy
 
   def create_transfer? = admin_or_manager? && !record.demo_mode?
   def new_transfer? = auditor_or_reader? && !record.demo_mode?
+  # Sending an ACH transfer, check, wire or Wise transfer directly. Orgs with
+  # Payments send a payment instead, so there only admins can (auditors can
+  # open the forms). HCB transfers don't ask these.
+  def new_manual_transfer? = staff?(:read) || (reader? && !record.payments_enabled?)
+  def create_manual_transfer? = create_transfer? && (staff?(:write) || !record.payments_enabled?)
   def g_suite_overview? = auditor_or_reader? && is_not_demo_mode? && record.plan.google_workspace_enabled?
   def g_suite_create? = admin_or_manager? && is_not_demo_mode? && record.plan.google_workspace_enabled?
   def g_suite_verify? = auditor_or_reader? && is_not_demo_mode? && record.plan.google_workspace_enabled?
