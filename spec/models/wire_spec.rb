@@ -87,6 +87,22 @@ RSpec.describe Wire, type: :model do
     end
   end
 
+  describe "the balance check" do
+    let_it_be(:event) { create(:event, :with_positive_balance) }
+
+    before { allow(ColumnService).to receive(:get).and_return("country_code" => "DE") }
+
+    it "fetches the exchange rate before the organization's other payments have to wait" do
+      # A payment's wire skips the minimum, which would fetch the rate earlier
+      wire = build(:wire, event:, currency: "EUR", payment_attempt: Payment::Attempt.new)
+
+      expect(MoneyService).to receive(:convert_to_usd).once.ordered.and_return(600_00)
+      expect(event).to receive(:lock_balance!).ordered
+
+      expect(wire).to be_valid
+    end
+  end
+
   describe "legal_type" do
     let_it_be(:event) { create(:event, :with_positive_balance) }
 

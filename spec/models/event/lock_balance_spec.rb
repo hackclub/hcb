@@ -43,4 +43,25 @@ RSpec.describe Event, "#lock_balance!", type: :model do
       expect { event.lock_balance! }.to change(event, :balance_available_v2_cents).by(-10_00)
     end
   end
+
+  context "when the money was spent after the balance was read" do
+    before do
+      event.balance_available_v2_cents
+      create(:ach_transfer, event: Event.find(event.id), amount: 900_00)
+    end
+
+    def errors_of(payment) = payment.tap(&:validate).errors.full_messages
+
+    it "refuses an ACH transfer" do
+      expect(errors_of(build(:ach_transfer, event:, amount: 200_00))).to include(/don't have enough money/)
+    end
+
+    it "refuses a check" do
+      expect(errors_of(event.increase_checks.build(**check, amount: 200_00))).to include(/don't have enough money/)
+    end
+
+    it "refuses a wire" do
+      expect(errors_of(build(:wire, event:, amount_cents: 500_00))).to include(/don't have enough money/)
+    end
+  end
 end

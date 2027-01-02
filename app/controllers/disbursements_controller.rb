@@ -232,8 +232,8 @@ class DisbursementsController < ApplicationController
 
     if separated
       total_cents = @repaid_cents.values.sum
-      # Each transfer checks the balance for itself, but the balance doesn't
-      # go down until they're all committed, so the total is checked here.
+      # Each transfer checks the balance for itself, and counts the ones before
+      # it. Checking the total first refuses them before any are made.
       unless Shared::AmpleBalance.ample_balance?(total_cents, @source_event) || allowed_to?(:skip_balance_check?, @disbursement)
         raise DisbursementService::Create::UserError, "You don't have enough money to send these transfers."
       end
