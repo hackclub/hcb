@@ -16,9 +16,11 @@
 <%= tag.meta name: "admin-redesign", content: "true" if Admin::SidebarLayout.enabled_for?(current_user) %>
 
 <%# Marketing pages force light, so skip the system-theme script that would flip them to dark. %>
-<%= javascript_include_tag "dark", 'data-turbo-track': "reload" unless force_light || bare %>
-<%= javascript_include_tag "application", 'data-turbo-track': "reload", defer: true %>
-<%= javascript_include_tag "bundle", 'data-turbo-track': "reload", defer: true %>
+<%# data-turbo-eval="false" keeps Turbo's ErrorRenderer (used for non-2xx GET
+    responses like sudo mode's 401) from re-executing already-loaded head scripts. %>
+<%= javascript_include_tag "dark", "data-turbo-track": "reload", "data-turbo-eval": "false" unless force_light || bare %>
+<%= javascript_include_tag "application", "data-turbo-track": "reload", "data-turbo-eval": "false", defer: true %>
+<%= javascript_include_tag "bundle", "data-turbo-track": "reload", "data-turbo-eval": "false", defer: true %>
 
 <% unless Rails.env.production? %>
   <meta name="turbo-prefetch" content="false">
@@ -27,7 +29,7 @@
 <% unless admin || bare %>
   <%= stylesheet_link_tag "application", media: "all", 'data-turbo-track': "reload" %>
   <% if Rails.env.production? %>
-    <script nonce="<%= content_security_policy_script_nonce %>">
+    <script data-turbo-eval="false" nonce="<%= content_security_policy_script_nonce %>">
       console.log(`%c                   -*%@@%*-
                   .=#@@@@@@@@@@#=.
               .=%@@@@@*-..-*@@@@@%=.
@@ -52,13 +54,13 @@
             <%= Rails.configuration.constants.github_url %> <%# erb_lint:disable ErbSafety %>
       `, 'color: #ec3750; font-weight: bold; font-size: 10px;')
     </script>
-    <script defer data-domain="hcb.hackclub.com" src="https://plausible.io/js/script.pageview-props.tagged-events.js"></script>
+    <script defer data-turbo-eval="false" data-domain="hcb.hackclub.com" src="https://plausible.io/js/script.pageview-props.tagged-events.js"></script>
   <% end %>
 
   <%# Web component used for TOTP / donation QR codes %>
   <%# Deferred, so the loader can't find its own <script> tag to resolve its chunks from %>
-  <script nonce="<%= content_security_policy_script_nonce %>">window.QrCode = { resourcesUrl: "https://unpkg.com/@bitjson/qr-code@1.0.2/dist/qr-code/" }</script>
-  <script defer src="https://unpkg.com/@bitjson/qr-code@1.0.2/dist/qr-code.js"></script>
+  <script data-turbo-eval="false" nonce="<%= content_security_policy_script_nonce %>">window.QrCode = { resourcesUrl: "https://unpkg.com/@bitjson/qr-code@1.0.2/dist/qr-code/" }</script>
+  <script defer data-turbo-eval="false" src="https://unpkg.com/@bitjson/qr-code@1.0.2/dist/qr-code.js"></script>
 <% end %>
 
 <meta name="format-detection" content="telephone=no">
