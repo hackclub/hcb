@@ -242,7 +242,7 @@ class StripeCard < ApplicationRecord
 
   # Activating a physical card for the first time also goes through here.
   # That isn't an unfreeze, so the activation flows pass `log_activity: false`.
-  def defrost!(defrosted_by: nil, log_activity: true)
+  def defrost!(defrosted_by: nil, log_activity: true, keep_one_time_use: false)
     was_frozen = frozen?
 
     StripeService::Issuing::Card.update(self.stripe_id, status: :active)
@@ -250,7 +250,7 @@ class StripeCard < ApplicationRecord
     sync_from_stripe!
     save!
     record_activity("defrosted", owner: defrosted_by) if log_activity && was_frozen && active?
-    card_grant.update(one_time_use: false) if card_grant&.one_time_use
+    card_grant.update(one_time_use: false) if card_grant&.one_time_use && !keep_one_time_use
   end
 
   def cancel!(canceled_by: nil, log_activity: true)
