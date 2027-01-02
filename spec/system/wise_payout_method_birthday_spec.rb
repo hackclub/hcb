@@ -146,6 +146,53 @@ RSpec.describe "Wise payout method date of birth", type: :system do
       expect(stored_birthday).to be_nil
     end
 
+    # `required` used to sit on the hidden input alone, where the browser skips it and jquery-ujs cancels the submit
+    # without saying why
+    it "points at the first empty box when saved blank" do
+      within complete_details_form do
+        click_on "Save details"
+        expect_focus_on(:month)
+      end
+
+      expect(stored_birthday).to be_nil
+    end
+
+    it "points at a box that isn't fully typed" do
+      within complete_details_form do
+        tab_into(:month)
+        type("01", "15", "19")
+        click_on "Save details"
+
+        expect_focus_on(:year)
+        expect(segment(:year).evaluate_script("this.validity.patternMismatch")).to be(true)
+      end
+
+      expect(stored_birthday).to be_nil
+    end
+
+    # The Edit form asks for the date too. Shown together, a date typed into one wasn't read by the other's Save.
+    it "asks for the date once while the Edit form is open, and saves it from there" do
+      payout_method.details.update!(account_holder: "Fiona Hackworth", bank_name: "Monzo", account_number: "GB29NWBK60161331926819")
+      refresh
+
+      row = find(".payout-methods__row")
+      row.click_on "Edit"
+      expect(row).to have_no_button("Save details")
+      expect(row).to have_css("[data-segmented-data-input-target=month]", count: 1)
+
+      row.click_on "Cancel"
+      expect(row).to have_button("Save details")
+      expect(row).to have_css("[data-segmented-data-input-target=month]", count: 1)
+
+      row.click_on "Edit"
+      tab_into(:month)
+      type("01", "15", "1990")
+      row.click_on "Save"
+
+      expect_saved
+      expect(stored_birthday).to eq("01/15/1990")
+    end
+
     it "keeps each method's calendar to itself" do
       other = user.personal_legal_entity.payout_methods.create!(details: create(:wise_transfer_payout_method_details, currency: "EUR"))
       other.details.update!(recipient_birthday: nil)

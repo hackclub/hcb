@@ -279,6 +279,24 @@ RSpec.describe "Non-admin PostHog privacy masking", type: :request do
     end
   end
 
+  describe "reimbursement report timeline", versioning: true do
+    it "excludes the memos of added, edited, and removed expenses" do
+      report = create(:reimbursement_report, user: organizer, event:)
+      report.update!(aasm_state: :submitted)
+      expense = create(:reimbursement_expense, report:, memo: "Flight to Boston")
+      expense.update!(memo: "Train to Boston")
+      expense.destroy
+
+      get reimbursement_report_path(report)
+
+      expect(response).to have_http_status(:ok)
+      timeline = doc.at_css(".comments")
+      expect(timeline.text.squish).to include("added expense", "edited expense", "removed expense")
+      expect(unmasked("Flight to Boston", root: timeline)).to be_empty
+      expect(unmasked("Train to Boston", root: timeline)).to be_empty
+    end
+  end
+
   describe "application summary and audit log" do
     it "excludes the personal information card in an application summary" do
       applicant = create(

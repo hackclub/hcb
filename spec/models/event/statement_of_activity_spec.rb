@@ -180,14 +180,12 @@ RSpec.describe Event::StatementOfActivity do
       transferred = add_transaction(event, -25_00, category_slug: "rent")
       repay_by_marking(marked.ledger_item, repaying: add_transaction(event, 40_00).ledger_item)
       repay_by_transfer(transferred.ledger_item, incoming: add_transaction(event, 25_00, category_slug: "donations").ledger_item)
-      # Categorized by hand, but repays nothing.
-      add_transaction(event, 5_00, category_slug: Repayment::CATEGORY_SLUG)
 
       instance = described_class.new(event, start_date_param: "1970-01-01")
 
-      expect(instance.total_revenue).to eq(105_00)
+      expect(instance.total_revenue).to eq(100_00)
       expect(instance.total_expense).to eq(-10_00)
-      expect(instance.net_asset_change).to eq(95_00)
+      expect(instance.net_asset_change).to eq(90_00)
     end
 
     specify "partial repayments each lower the expense by what they repaid" do
@@ -661,22 +659,6 @@ RSpec.describe Event::StatementOfActivity do
         expect(result).not_to have_key(described_class::INTRA_ORG_TRANSFER)
         expect(instance.total_revenue).to eq(0)
         expect(instance.total_expense).to eq(-10_00)
-      end
-
-      # Repayments are found by their links, so a leg only categorized as one is still a payment between the two.
-      it "moves a payment leg categorized as a repayment, but not marked as one, to intra-org transfers" do
-        group = create(:event_group)
-        event_b = create(:event)
-        group.memberships.create!(event: event_a)
-        group.memberships.create!(event: event_b)
-        outgoing, incoming = create_payment(event_b)
-        incoming.category_mapping.update!(category: TransactionCategory.find_or_create_by!(slug: Repayment::CATEGORY_SLUG))
-
-        instance = described_class.new(group, start_date_param: "1970-01-01")
-
-        expect(instance.transactions_by_category[described_class::INTRA_ORG_TRANSFER]).to contain_exactly(outgoing, incoming.reload)
-        expect(instance.total_revenue).to eq(0)
-        expect(instance.total_expense).to eq(0)
       end
 
       it "nets out a mistaken repayment when the original organization repays the outgoing repayment" do

@@ -235,7 +235,7 @@
         <%= form.label :payment_category_slug, "Category" %>
         <span class="muted block mb-1">Both organizations' transactions get this category.</span>
         <%= form.select :payment_category_slug,
-                        options_for_select(TransactionCategory::Definition.payment_selectable.values.map { |d| [d.label, d.slug] }, params.dig(:disbursement, :payment_category_slug)),
+                        options_for_select(TransactionCategory::Definition.payment_selectable(disbursement.source_event).values.map { |d| [d.label, d.slug] }, params.dig(:disbursement, :payment_category_slug)),
                         { include_blank: "Choose a category" },
                         required: !allowed_to?(:leave_payment_category_blank?, disbursement), class: "!max-w-full", disabled: %>
       </div>
@@ -269,7 +269,7 @@
              form.select(
                field,
                options_for_select(
-                 TransactionCategory::Definition.selectable.map { |_, d| [d.label, d.slug] }
+                 TransactionCategory::Definition::ALL.map { |_, d| [d.label, d.slug] }
                ),
                { include_blank: "Based on transfer type" },
                disabled: admin_disabled

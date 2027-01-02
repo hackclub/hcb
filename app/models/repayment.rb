@@ -39,11 +39,6 @@
 #  repayments_positive_amount                       (amount_cents > 0)
 #
 class Repayment < ApplicationRecord
-  # Repayments used to be categorized as this. Now a repayment takes the
-  # category of what it repays (see Repayment::Chain), so it's hidden from
-  # category pickers until the transactions still under it are migrated.
-  CATEGORY_SLUG = "repayment"
-
   # Besides bank deposits with no linked object, the money in that could be
   # someone paying an expense back. Everything else is revenue, a refund or a
   # fee credit. Incoming transfers are allowed separately by
@@ -314,13 +309,13 @@ class Repayment < ApplicationRecord
   # Puts each repaid transaction back to the category it had before, unless
   # someone has recategorized it since. Only repayment transfers are undone
   # (by rejecting them); a repayment marked between two transactions isn't.
-  # Only repayments that changed the repaid transactions' categories have a
-  # snapshot: an admin's override, or ones made under the old Repayment
-  # category (whose snapshots have no "applied_slug").
+  # Only an admin's override changes the repaid transactions' categories. A
+  # snapshot with no "applied_slug" is from before #16285, when every repayment
+  # did, and has nothing left to undo.
   def revert_categories!
-    return if previous_categories.blank?
+    applied_slug = previous_categories["applied_slug"]
+    return if applied_slug.nil?
 
-    applied_slug = previous_categories.fetch("applied_slug", CATEGORY_SLUG)
     reverted = false
 
     repaid_transactions.each do |t|
@@ -345,7 +340,7 @@ class Repayment < ApplicationRecord
 
     # An override changed the expense's whole chain, so the rest of it
     # (earlier transfers repaying it) follows the expense back.
-    if reverted && previous_categories.key?("applied_slug")
+    if reverted
       chain = Chain.new(repaid_ledger_item)
       chain.set_category!(slug: repaid_category&.slug) if chain.linked?
     end
