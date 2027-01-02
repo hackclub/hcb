@@ -27,7 +27,7 @@ info:
 
     ## Getting a token
 
-    1. [Register an OAuth application](https://hcb.hackclub.com/api/v4/oauth/applications) with the scopes you need.
+    1. Email [hcb@hackclub.com](mailto:hcb@hackclub.com) to ask for an OAuth application. Include its name, its redirect URI and the scopes you need. HCB admins can [register one themselves](https://hcb.hackclub.com/api/v4/oauth/applications).
     2. Send the user to `https://hcb.hackclub.com/api/v4/oauth/authorize` with `client_id`, `redirect_uri`, `response_type=code` and `scope` (space-separated). Tools without a browser can use the [device flow](/docs/api/v4/operations/createDeviceAuthorization) instead.
     3. Exchange the `code` for a token with [`POST /oauth/token`](/docs/api/v4/operations/createToken).
 
