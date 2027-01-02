@@ -126,6 +126,12 @@
       <strong>Amount</strong>
       +<%= render_money @donation.amount %>
     </p>
+    <% if allowed_to?(:receipt?, @donation) %>
+      <p>
+        <strong>Receipt</strong>
+        <%= link_to "Download receipt", receipt_donation_path(@donation, format: :pdf), data: { turbo: false } %>
+      </p>
+    <% end %>
     <% if @donation.message.present? %>
     <p>
       <strong>Message</strong>

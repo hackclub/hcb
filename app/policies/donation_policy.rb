@@ -25,4 +25,8 @@ class DonationPolicy < ApplicationPolicy
   def update_email? = staff?(:write)
   alias_rule :resend_receipt?, :refund?, to: :update_email?
 
+  def receipt?
+    update? && (record.in_transit? || record.deposited?)
+  end
+
 end
