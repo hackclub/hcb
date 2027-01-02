@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
+ActiveRecord::Schema[8.1].define(version: 2027_01_01_060005) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -220,8 +220,40 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
     t.index ["event_id"], name: "index_announcements_on_event_id"
   end
 
+  create_table "api_authorization_organizations", force: :cascade do |t|
+    t.bigint "api_authorization_id", null: false
+    t.datetime "created_at", null: false
+    t.bigint "event_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["api_authorization_id", "event_id"], name: "index_api_authorization_organizations_uniquely", unique: true
+    t.index ["event_id"], name: "index_api_authorization_organizations_on_event_id"
+  end
+
+  create_table "api_authorizations", force: :cascade do |t|
+    t.boolean "all_organizations", default: true, null: false
+    t.bigint "application_id"
+    t.datetime "created_at", null: false
+    t.inet "created_from_ip"
+    t.datetime "expires_at"
+    t.string "kind", null: false
+    t.datetime "last_used_at"
+    t.string "name"
+    t.bigint "payment_limit_cents"
+    t.datetime "revoked_at"
+    t.text "scopes", default: "", null: false
+    t.string "token_last_four"
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["application_id"], name: "index_api_authorizations_on_application_id"
+    t.index ["expires_at"], name: "index_api_authorizations_on_expires_at"
+    t.index ["user_id", "revoked_at"], name: "index_api_authorizations_on_user_id_and_revoked_at"
+    t.check_constraint "(application_id IS NULL) = (kind::text = 'personal_access_token'::text)", name: "api_authorizations_application_matches_kind"
+    t.check_constraint "payment_limit_cents > 0", name: "api_authorizations_payment_limit_positive"
+  end
+
   create_table "api_tokens", force: :cascade do |t|
     t.bigint "access_grant_id"
+    t.bigint "api_authorization_id"
     t.bigint "application_id"
     t.datetime "created_at", null: false
     t.integer "expires_in"
@@ -236,6 +268,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
     t.index ["access_grant_id"], name: "index_api_tokens_on_access_grant_id"
+    t.index ["api_authorization_id"], name: "index_api_tokens_on_api_authorization_id"
     t.index ["application_id"], name: "index_api_tokens_on_application_id"
     t.index ["ip_address"], name: "index_api_tokens_on_ip_address"
     t.index ["last_used_at"], name: "index_api_tokens_on_last_used_at"
@@ -1933,6 +1966,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
   end
 
   create_table "oauth_access_grants", force: :cascade do |t|
+    t.bigint "api_authorization_id"
     t.bigint "application_id", null: false
     t.string "code_challenge"
     t.string "code_challenge_method"
@@ -1944,6 +1978,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
     t.string "scopes", default: "", null: false
     t.string "token", null: false
     t.bigint "user_session_id"
+    t.index ["api_authorization_id"], name: "index_oauth_access_grants_on_api_authorization_id"
     t.index ["application_id"], name: "index_oauth_access_grants_on_application_id"
     t.index ["resource_owner_id"], name: "index_oauth_access_grants_on_resource_owner_id"
     t.index ["token"], name: "index_oauth_access_grants_on_token", unique: true
@@ -1951,8 +1986,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
   end
 
   create_table "oauth_applications", force: :cascade do |t|
+    t.integer "api_version", default: 4, null: false
     t.boolean "confidential", default: true, null: false
     t.datetime "created_at", null: false
+    t.boolean "first_party", default: false, null: false
     t.string "name", null: false
     t.bigint "owner_id"
     t.string "owner_type"
@@ -1967,6 +2004,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
   end
 
   create_table "oauth_device_grants", force: :cascade do |t|
+    t.bigint "api_authorization_id"
     t.bigint "application_id", null: false
     t.datetime "created_at", null: false
     t.string "device_code", null: false
@@ -1975,6 +2013,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
     t.bigint "resource_owner_id"
     t.string "scopes", default: "", null: false
     t.string "user_code"
+    t.index ["api_authorization_id"], name: "index_oauth_device_grants_on_api_authorization_id"
     t.index ["application_id"], name: "index_oauth_device_grants_on_application_id"
     t.index ["device_code"], name: "index_oauth_device_grants_on_device_code", unique: true
     t.index ["resource_owner_id"], name: "index_oauth_device_grants_on_resource_owner_id"
@@ -3250,6 +3289,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
   add_foreign_key "announcement_blocks", "announcements"
   add_foreign_key "announcements", "events"
   add_foreign_key "announcements", "users", column: "author_id"
+  add_foreign_key "api_authorization_organizations", "api_authorizations"
+  add_foreign_key "api_authorization_organizations", "events"
+  add_foreign_key "api_authorizations", "oauth_applications", column: "application_id"
+  add_foreign_key "api_authorizations", "users"
+  add_foreign_key "api_tokens", "api_authorizations"
   add_foreign_key "api_tokens", "oauth_access_grants", column: "access_grant_id", on_delete: :nullify
   add_foreign_key "api_tokens", "users"
   add_foreign_key "bank_fees", "events"
@@ -3387,7 +3431,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
   add_foreign_key "lost_receipt_statements", "receipts"
   add_foreign_key "lost_receipt_statements", "users", column: "submitter_id"
   add_foreign_key "mailbox_addresses", "users"
+  add_foreign_key "oauth_access_grants", "api_authorizations"
   add_foreign_key "oauth_access_grants", "user_sessions", on_delete: :nullify
+  add_foreign_key "oauth_device_grants", "api_authorizations"
   add_foreign_key "oauth_device_grants", "oauth_applications", column: "application_id"
   add_foreign_key "organizer_position_deletion_requests", "organizer_positions"
   add_foreign_key "organizer_position_deletion_requests", "users", column: "closed_by_id"

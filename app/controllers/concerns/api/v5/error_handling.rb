@@ -87,6 +87,8 @@ module Api
       def render_api_error(error, exception: error)
         Rails.error.report(exception) if error.status >= 500 || Api::V5::ProviderErrors.report?(exception)
 
+        response.headers["WWW-Authenticate"] = "Bearer" if error.status == 401
+
         # Not `render`, which refuses to replace a body: a callback can fail after
         # the action has rendered
         self.status = error.status

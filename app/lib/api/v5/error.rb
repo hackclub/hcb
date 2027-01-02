@@ -47,6 +47,10 @@ module Api
           invalid_request(first[:message], param: first[:param], errors: (entries if entries.pluck(:param).uniq.many?))
         end
 
+        def invalid_auth
+          new(401, "invalid_auth", "Send a valid token in the Authorization header.")
+        end
+
         def not_authorized
           new(403, "not_authorized", "You are not allowed to do this.")
         end
