@@ -22,6 +22,15 @@ RSpec.describe ProcessColumnCheckDepositJob do
     expect(check_deposit.reload).to be_manual_submission_required
   end
 
+  it "flags the check deposit for manual submission when Column never answers" do
+    stub_request(:post, "https://api.column.com/transfers/checks/image/front").to_timeout
+    allow(Rails.error).to receive(:unexpected)
+
+    expect { described_class.perform_now(check_deposit:) }.to raise_error(described_class::ApiError, /execution expired/)
+
+    expect(check_deposit.reload).to be_manual_submission_required
+  end
+
   it "leaves a rejected check deposit alone when a retry runs" do
     check_deposit.update!(status: :rejected, rejection_reason: :poor_image_quality)
     front = stub_request(:post, "https://api.column.com/transfers/checks/image/front")

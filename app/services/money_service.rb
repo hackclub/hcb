@@ -9,7 +9,8 @@ module MoneyService
       if Rails.env.test?
         eu_bank.update_rates(Rails.root.join("spec/fixtures/files/eurofxref-daily.xml"))
       else
-        eu_bank.update_rates
+        # `update_rates` can't be given a timeout. Net::HTTP retries a GET once after a read timeout, so that one counts twice.
+        eu_bank.update_rates_from_s(URI(EuCentralBank::ECB_RATES_URL).read(open_timeout: 5, read_timeout: 10))
       end
       return eu_bank.exchange(amount_cents, currency, "USD").cents
     else

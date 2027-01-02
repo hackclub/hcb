@@ -21,7 +21,10 @@ module TwilioMessageService
 
       client = Twilio::REST::Client.new(
         Credentials.fetch(:TWILIO, :ACCOUNT_SID),
-        Credentials.fetch(:TWILIO, :AUTH_TOKEN)
+        Credentials.fetch(:TWILIO, :AUTH_TOKEN),
+        nil,
+        nil,
+        Twilio::HTTP::Client.new(timeout: 20)
       )
 
       twilio_response = client.messages.create(

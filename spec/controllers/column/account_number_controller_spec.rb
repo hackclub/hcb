@@ -21,6 +21,20 @@ RSpec.describe Column::AccountNumberController do
       expect(event.reload.column_account_number).to be_nil
     end
 
+    it "asks the user to try again when Column never answers" do
+      user = create(:user)
+      event = create(:event)
+      create(:organizer_position, user:, event:, role: :manager)
+      create_session(user, verified: true)
+      stub_request(:post, /\Ahttps:\/\/api\.column\.com\/bank-accounts\//).to_timeout
+
+      post(:create, params: { event_id: event.slug })
+
+      expect(response).to redirect_to(account_number_event_path(event))
+      expect(flash[:error]).to eq("Something went wrong: our bank didn't respond. Please try again.")
+      expect(event.reload.column_account_number).to be_nil
+    end
+
     context "when rendering views" do
       render_views
 

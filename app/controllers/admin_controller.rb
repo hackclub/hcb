@@ -1991,7 +1991,7 @@ class AdminController < Admin::BaseController
   def airtable_task_size(task_name)
     info = airtable_info[task_name]
 
-    client = Faraday.new do |c|
+    client = Faraday.new(request: { open_timeout: 5, timeout: 8 }) do |c|
       c.response :json
       c.response :raise_error
       c.authorization :Bearer, Credentials.fetch(:AIRTABLE)

@@ -120,7 +120,19 @@ describe AchTransfersController do
       post :reverse, params: { id: ach_transfer.id, reason: "incorrect_amount" }
 
       expect(ach_transfer.reload.reversal_column_id).to be_nil
-      expect(flash[:error]).to eq("Column rejected the reversal: Reversal window has passed")
+      expect(flash[:error]).to eq("Something went wrong: Reversal window has passed")
+    end
+
+    it "doesn't say the reversal was refused when Column never answers" do
+      admin = create(:user, :make_admin)
+      create_session(admin, verified: true)
+      stub_request(:post, "https://api.column.com/transfers/ach/acht_original/reverse").to_timeout
+      allow(ColumnService).to receive(:post).and_call_original
+
+      post :reverse, params: { id: ach_transfer.id, reason: "incorrect_amount" }
+
+      expect(ach_transfer.reload.reversal_column_id).to be_nil
+      expect(flash[:error]).to start_with("Something went wrong: Column didn't respond.")
     end
 
     it "refuses an unknown reason" do

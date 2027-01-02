@@ -56,6 +56,20 @@ RSpec.describe ColumnService do
     end
   end
 
+  describe ".error_to_admin_message" do
+    it "shows Column's message and details" do
+      error = Faraday::BadRequestError.new(nil, { status: 400, body: { "message" => "Invalid transfer", "details" => { "amount" => "too large" } } })
+
+      expect(described_class.error_to_admin_message(error)).to eq("Invalid transfer amount: too large")
+    end
+
+    it "says the outcome is unknown when Column never answered" do
+      [Faraday::TimeoutError.new("Net::ReadTimeout"), Faraday::ConnectionFailed.new("Connection reset by peer")].each do |error|
+        expect(described_class.error_to_admin_message(error)).to start_with("Column didn't respond.")
+      end
+    end
+  end
+
   describe ".filter_for_report" do
     it "filters bank details in arrays and drops bodies it can't filter" do
       expect(described_class.filter_for_report([{ "account_number" => "123456789" }])).to eq([{ "account_number" => "[FILTERED]" }])
