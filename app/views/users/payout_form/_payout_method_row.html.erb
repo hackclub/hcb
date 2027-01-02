@@ -81,7 +81,8 @@
   </div>
 
   <% if payout_method.persisted? && payout_method.incomplete? %>
-    <div style="padding: 0 20px 20px;">
+    <%# The Edit form asks for the same details, and each form's Save only reads its own, so this one steps aside while that's open. %>
+    <div style="padding: 0 20px 20px;" hidden="<%= selected_row == row_id %>">
       <%= render "users/payout_form/complete_details", payout_method: %>
     </div>
   <% end %>

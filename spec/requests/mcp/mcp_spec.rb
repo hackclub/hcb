@@ -525,6 +525,31 @@ RSpec.describe "MCP server", type: :request do
       expect(result.dig("structuredContent", "receipts").sole).to include("filename" => "receipt.png")
     end
 
+    it "gives a link that downloads each receipt without signing in, until it expires" do
+      hcb_code = create_transaction
+      upload(call_tool("upload_receipt", { transaction_id: hcb_code.ledger_item.public_id }).dig("structuredContent", "upload_url"))
+
+      freeze_time
+      receipt = call_tool("get_transaction", { transaction_id: hcb_code.ledger_item.public_id }).dig("structuredContent", "receipts").sole
+      expect(receipt["url_expires_at"]).to eq(1.hour.from_now.iso8601)
+
+      travel 59.minutes
+      get receipt["url"]
+      expect(response).to have_http_status(:found)
+      get response.location
+      expect(response).to have_http_status(:ok)
+      expect(response.body.b).to eq(file_fixture("receipt.png").binread)
+
+      travel 2.minutes
+      get receipt["url"]
+      expect(response).to have_http_status(:not_found)
+
+      # Calling the tool again gives a new link
+      new_token = create(:api_token, user:, scopes: "mcp")
+      get call_tool("get_transaction", { transaction_id: hcb_code.ledger_item.public_id }, token: new_token).dig("structuredContent", "receipts", 0, "url")
+      expect(response).to have_http_status(:found)
+    end
+
     it "gives the transaction's author, category and merchant" do
       charge = create(:raw_pending_stripe_transaction).card_charge # Stripe calls the merchant "merchant 1"
       charge.update_columns(merchant_network_id: "UNKNOWN1")

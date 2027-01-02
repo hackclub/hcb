@@ -32,6 +32,8 @@ object_shape(json, hcb_code, object_name: "transaction", created_at: false) do
   end
   json.code hcb_code.hcb_i1
   json.missing_receipt ledger_item.present? && ledger_item.missing_receipt?
+  # When the cardholder's cards lock if this charge still has no receipt. Null when nothing is due.
+  json.receipt_due_at(CardLocking.enabled? && ledger_item&.missing_receipt? ? ledger_item.receipt_due_at : nil)
   json.lost_receipt hcb_code.no_or_lost_receipt?
   json.appearance hcb_code.incoming_disbursement.special_appearance_name if hcb_code.incoming_disbursement&.special_appearance?
 
