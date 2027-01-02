@@ -118,6 +118,8 @@ GET /api/v4/user/transactions/missing_receipt
 
 Returns the authenticated user's transactions (card charges on their own Stripe cards) still missing a receipt, newest first, [paginated](./standards.md#pagination). This is scoped to the user's own card charges, not every transaction in their organizations. To find all of an organization's transactions missing a receipt, `GET /api/v4/organizations/:id/transactions?filters[missing_receipts]=true` does the same per organization.
 
+Each transaction has a `receipt_due_at` timestamp: when the cardholder's cards lock if the charge still has no receipt. It is `null` when nothing is due, such as when the charge hasn't settled, already has a receipt, or isn't subject to card locking.
+
 ### Mark a Transaction as No / Lost Receipt
 
 ```
