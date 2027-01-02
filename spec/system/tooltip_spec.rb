@@ -63,6 +63,40 @@ RSpec.describe "Tooltips", type: :system do
     expect(page).to have_no_css("#tooltip-container.active")
   end
 
+  it "closes when a frame replaces its icon, but stays open and next to its icon when another frame loads", :aggregate_failures do
+    visit my_reimbursements_path
+    expect(page).to have_text("No reports found!")
+
+    other_frame, own_frame = evaluate_async_script(<<~JS)
+      const [done] = arguments
+      const container = document.getElementById('tooltip-container')
+      const frame = document.getElementById('my_reimbursements_mine')
+      const openTooltip = position => {
+        frame.insertAdjacentHTML(position, '<a class="tooltipped tooltipped--s tooltipped--tappable" aria-label="More info">i</a>')
+        const icon = position === 'afterend' ? frame.nextElementSibling : frame.lastElementChild
+        icon.click()
+        return icon
+      }
+      ;(async () => {
+        await frame.loaded
+        frame.insertAdjacentHTML('afterbegin', '<div style="height: 90px"></div>')
+        const icon = openTooltip('afterend')
+        await frame.reload()
+        await Promise.all(container.getAnimations().map(animation => animation.finished))
+        const gap = container.getBoundingClientRect().top - icon.getBoundingClientRect().bottom
+        const otherFrame = [container.className, Math.round(gap)]
+
+        openTooltip('beforeend')
+        const opened = container.className
+        await frame.reload()
+        done([otherFrame, [opened, container.className]])
+      })()
+    JS
+
+    expect(other_frame).to eq(["active", 5])
+    expect(own_frame).to eq(["active", ""])
+  end
+
   # Hover opens it on a wide window; on a narrow one, the click's own focus does
   [1280, 320].each do |width|
     it "keeps the tooltip open when its icon is clicked with a mouse in a #{width}px window" do
