@@ -92,6 +92,7 @@ class SuggestedPairingsController < ApplicationController
     if @receipt
       streams.append(turbo_stream.remove("receipt_#{@receipt.id}"))
       streams.append(turbo_stream.refresh_link_modals)
+      streams.append(turbo_stream.toggle_receipt_bin_pickers(visible: Receipt.in_receipt_bin.exists?(user: current_user)))
     end
 
     streams
