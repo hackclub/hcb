@@ -10,12 +10,13 @@
     <%# expense edits are shown once the report is first submitted, so drafting doesn't flood the timeline %>
     <% first_submitted_at = versions.find { |version| version.changeset["aasm_state"]&.second == "submitted" }&.created_at %>
     <%# deleted expenses keep their history in the timeline, shown as "(deleted)" without a link %>
+    <%# fees are removed whenever the report goes back to draft, which the timeline already shows %>
     <% expenses = first_submitted_at.nil? ? [] : @report.expenses.with_deleted.includes(:versions).to_a %>
     <%# a version reads its changes through its item, which is the expense it was loaded from %>
     <% expenses.each { |expense| expense.versions.each { |version| version.association(:item).target = expense } } %>
     <% expenses_by_id = expenses.index_by(&:id) %>
     <% expense_versions = expenses.flat_map(&:versions).select do |version|
-         version.event != "destroy" && version.created_at >= first_submitted_at &&
+         !(version.event == "destroy" && version.object["type"] == Reimbursement::Expense::Fee.name) && version.created_at >= first_submitted_at &&
            (version.changeset["reimbursement_report_id"]&.second || version.object&.dig("reimbursement_report_id")) == @report.id
        end.to_set %>
     <% whodunnits = Hash.new { |users, id| users[id] = User.find_by(id:) } %>
