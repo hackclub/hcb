@@ -319,7 +319,12 @@ $(document).keydown(function (e) {
   )
   document.addEventListener('turbo:before-visit', removeTooltips)
   window.addEventListener('beforeunload', removeTooltips)
-  document.addEventListener('turbo:frame-load', removeTooltips)
+  document.addEventListener('turbo:frame-load', ({ target: frame }) => {
+    if (!activeTrigger) return
+    if (!activeTrigger.isConnected || frame.contains(activeTrigger))
+      removeTooltips()
+    else updateTooltipPosition(activeTrigger)
+  })
 
   // Delegated, so there's nothing to attach; kept for callers that still ask
   window.attachTooltipListener = () => {}
