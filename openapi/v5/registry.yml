@@ -1,0 +1,798 @@
+# Every public name the v5 API uses. Permanent once shipped: add names, never rename or remove one.
+prefixes:
+  org:
+    model: Event
+    object: organization
+  apl:
+    model: Event::Application
+    object: organization_application
+  act:
+    model: PublicActivity::Activity
+    object: activity
+  usr:
+    model: User
+    object: user
+  opn:
+    model: OrganizerPosition
+    object: member
+  ivt:
+    model: OrganizerPositionInvite
+    object: invitation
+  lit:
+    model: Ledger::Item
+    object: transaction
+  txn:
+    model: HcbCode
+    object: transaction
+  rct:
+    model: Receipt
+    object: receipt
+  cmt:
+    model: Comment
+    object: comment
+  tag:
+    model: Tag
+    object: tag
+  bfe:
+    model: BankFee
+    object: bank_fee
+  frv:
+    model: FeeRevenue
+    object: fee_revenue
+  xfr:
+    model: Disbursement
+    object: transfer
+  ach:
+    model: AchTransfer
+    object: ach_transfer
+  ick:
+    model: IncreaseCheck
+    object: check
+  chk:
+    model: Check (legacy)
+    object: check
+  wir:
+    model: Wire
+    object: wire
+  wse:
+    model: WiseTransfer
+    object: wise_transfer
+  cdp:
+    model: CheckDeposit
+    object: check_deposit
+  pye:
+    model: Payee
+    object: payee
+  len:
+    model: LegalEntity
+    object: legal_entity
+  tfm:
+    model: Tax::Form
+  crd:
+    model: StripeCard
+    object: card
+  cdg:
+    model: CardGrant
+    object: card_grant
+  don:
+    model: Donation
+    object: donation
+  inv:
+    model: Invoice
+    object: invoice
+  spr:
+    model: Sponsor
+    object: sponsor
+  rmr:
+    model: Reimbursement::Report
+    object: reimbursement_report
+  rme:
+    model: Reimbursement::Expense
+    object: reimbursement_expense
+  rep:
+    model: Reimbursement::ExpensePayout
+  rph:
+    model: Reimbursement::PayoutHolding
+  aut:
+    model: ApiAuthorization
+    object: authorized_application
+  upl:
+    model: ApiUpload
+    object: upload
+  exp:
+    model: Export
+    object: export
+  evt:
+    model: ApiEvent
+    object: event
+  ann:
+    model: Announcement
+    object: announcement
+  fol:
+    model: Event::Follow
+    object: follow
+  stg:
+    model: Event::ScopedTag
+    object: scoped_tag
+  aff:
+    model: Event::Affiliation
+    object: affiliation
+  rmq:
+    model: OrganizerPositionDeletionRequest
+    object: removal_request
+  ivl:
+    model: OrganizerPositionInvite::Link
+    object: invite_link
+  ivr:
+    model: OrganizerPositionInvite::Request
+    object: invite_request
+  spc:
+    model: OrganizerPosition::Spending::Control
+    object: spending_control
+  alw:
+    model: OrganizerPosition::Spending::Control::Allowance
+    object: allowance
+  sgp:
+    model: SuggestedPairing
+    object: receipt_pairing
+  mbx:
+    model: MailboxAddress
+    object: receipt_mailbox
+  ppl:
+    model: PaypalTransfer
+    object: outgoing_payment
+  rcp:
+    model: PaymentRecipient
+    object: saved_recipient
+  wsq:
+    model: WiseQuote
+    object: wise_quote
+  pmt:
+    model: Payment
+    object: payment
+  pom:
+    model: LegalEntity::PayoutMethod
+    object: payout_method
+  ctr:
+    model: Payroll::Position
+    object: contractor_position
+  civ:
+    model: Payroll::Invoice
+    object: contractor_invoice
+  doc:
+    model: Document
+    object: document
+  gws:
+    model: GSuite
+    object: google_workspace
+  gwa:
+    model: GSuiteAccount
+    object: google_workspace_account
+  cds:
+    model: StripeCard::PersonalizationDesign
+    object: card_design
+  pau:
+    model: CardGrant::PreAuthorization
+    object: pre_authorization
+  rdn:
+    model: RecurringDonation
+    object: recurring_donation
+  dnt:
+    model: Donation::Tier
+    object: donation_tier
+objects:
+  organization:
+    collection: organizations
+    id: org_
+    scope: organizations
+  organization_summary:
+    collection: organization_summaries
+    id: the organization's ID
+    scope: organizations
+  organization_balance_point:
+    collection: organization_balance_points
+    id: none
+    scope: organizations
+  scoped_tag:
+    collection: scoped_tags
+    id: stg_
+    scope: organizations
+  affiliation:
+    collection: affiliations
+    id: aff_
+    scope: organizations
+  activity:
+    collection: activities
+    id: act_
+    scope: organizations
+  announcement:
+    collection: announcements
+    id: ann_
+    scope: announcements
+  follow:
+    collection: follows
+    id: fol_
+    scope: announcements
+  organization_application:
+    collection: organization_applications
+    id: apl_
+    scope: organizations
+  search_result:
+    collection: search_results
+    id: none
+    scope: organizations
+  user:
+    collection: user
+    id: usr_
+    scope: users
+  app_icons:
+    collection: user
+    id: none
+    scope: users
+  intercom_token:
+    collection: user
+    id: none
+    scope: users
+  member:
+    collection: members
+    id: opn_
+    scope: members
+  removal_request:
+    collection: removal_requests
+    id: rmq_
+    scope: members
+  invitation:
+    collection: invitations
+    id: ivt_
+    scope: invitations
+  invite_link:
+    collection: invite_links
+    id: ivl_
+    scope: invitations
+  invite_request:
+    collection: invite_requests
+    id: ivr_
+    scope: invitations
+  spending_control:
+    collection: spending_controls
+    id: spc_
+    scope: members
+  allowance:
+    collection: allowances
+    id: alw_
+    scope: members
+  authorized_application:
+    collection: authorized_applications
+    id: aut_
+    scope: users
+  transaction:
+    collection: transactions
+    id: lit_ (accepts txn_)
+    scope: transactions
+  memo_suggestions:
+    collection: memo_suggestions
+    id: the transaction's ID
+    scope: transactions
+  transaction_category:
+    collection: transaction_categories
+    id: the category slug
+    scope: transactions
+  merchant:
+    collection: merchants
+    id: the merchant network ID
+    scope: transactions
+  receipt:
+    collection: receipts
+    id: rct_
+    scope: receipts
+  receipt_pairing:
+    collection: receipt_pairings
+    id: sgp_
+    scope: receipts
+  tag:
+    collection: tags
+    id: tag_
+    scope: tags
+  comment:
+    collection: comments
+    id: cmt_
+    scope: comments
+  receipt_mailbox:
+    collection: receipt_mailboxes
+    id: mbx_
+    scope: receipts
+  statement:
+    collection: statements
+    id: "\\<organization ID>_\\<YYYY-MM>"
+    scope: transactions
+  transfer:
+    collection: transfers
+    id: xfr_
+    scope: transfers
+  ach_transfer:
+    collection: ach_transfers
+    id: ach_
+    scope: ach_transfers
+  check:
+    collection: checks
+    id: ick_ or chk_
+    scope: checks
+  wire:
+    collection: wires
+    id: wir_
+    scope: wires
+  wise_transfer:
+    collection: wise_transfers
+    id: wse_
+    scope: wise_transfers
+  wise_quote:
+    collection: wise_quotes
+    id: wsq_
+    scope: wise_transfers
+  check_deposit:
+    collection: check_deposits
+    id: cdp_
+    scope: check_deposits
+  account_details:
+    collection: account_details
+    id: the organization's ID
+    scope: organizations
+  saved_recipient:
+    collection: saved_recipients
+    id: rcp_
+    scope: saved_recipients
+  outgoing_payment:
+    collection: outgoing_payments
+    id: the ID of the row's own object
+    scope: transfers
+  routing_number:
+    collection: routing_numbers
+    id: the routing number
+    scope: ach_transfers
+  wire_requirements:
+    collection: wire_requirements
+    id: the country code
+    scope: wires
+  wise_requirements:
+    collection: wise_requirements
+    id: the currency code
+    scope: wise_transfers
+  wire_tracking:
+    collection: wire_trackings
+    id: the wire's ID
+    scope: wires
+  confirmation_letter:
+    collection: transfer_confirmation_letters
+    id: the payment's ID
+    scope: transfers
+  payee:
+    collection: payees
+    id: pye_
+    scope: payees
+  payment:
+    collection: payments
+    id: pmt_
+    scope: payments
+  legal_entity:
+    collection: legal_entities
+    id: len_
+    scope: payout_methods
+  payout_method:
+    collection: payout_methods
+    id: pom_
+    scope: payout_methods
+  contractor_position:
+    collection: contractor_positions
+    id: ctr_
+    scope: contractor_positions
+  contractor_invoice:
+    collection: contractor_invoices
+    id: civ_
+    scope: contractor_positions
+  document:
+    collection: documents
+    id: doc_
+    scope: documents
+  fiscal_sponsorship_letter:
+    collection: fiscal_sponsorship_letters
+    id: the organization's ID
+    scope: documents
+  account_verification_letter:
+    collection: account_verification_letters
+    id: the organization's ID
+    scope: documents
+  google_workspace:
+    collection: google_workspaces
+    id: gws_
+    scope: google_workspaces
+  google_workspace_account:
+    collection: google_workspace_accounts
+    id: gwa_
+    scope: google_workspaces
+  card:
+    collection: cards
+    id: crd_
+    scope: cards
+  card_design:
+    collection: card_designs
+    id: cds_
+    scope: cards
+  card_grant:
+    collection: card_grants
+    id: cdg_
+    scope: card_grants
+  card_grant_settings:
+    collection: card_grant_settings
+    id: the organization's ID
+    scope: card_grants
+  pre_authorization:
+    collection: pre_authorizations
+    id: pau_
+    scope: card_grants
+  card_ephemeral_key:
+    collection: cards
+    id: Stripe's key ID
+    scope: cards
+  terminal_connection_token:
+    collection: terminal_connection_tokens
+    id: none
+    scope: donations
+  donation:
+    collection: donations
+    id: don_
+    scope: donations
+  donation_summary:
+    collection: donations
+    id: the organization's ID
+    scope: donations
+  donation_payment_intent:
+    collection: donations
+    id: the donation's ID
+    scope: donations
+  recurring_donation:
+    collection: recurring_donations
+    id: rdn_
+    scope: donations
+  donation_settings:
+    collection: donation_settings
+    id: the organization's ID
+    scope: donations
+  donation_tier:
+    collection: donation_tiers
+    id: dnt_
+    scope: donations
+  invoice:
+    collection: invoices
+    id: inv_
+    scope: invoices
+  invoice_summary:
+    collection: invoices
+    id: the organization's ID
+    scope: invoices
+  sponsor:
+    collection: sponsors
+    id: spr_
+    scope: sponsors
+  reimbursement_report:
+    collection: reimbursement_reports
+    id: rmr_
+    scope: reimbursements
+  reimbursement_expense:
+    collection: reimbursement_expenses
+    id: rme_
+    scope: reimbursements
+  reimbursement_settings:
+    collection: reimbursement_settings
+    id: the organization's ID
+    scope: reimbursements
+  reimbursement_reviewer:
+    collection: reimbursement_reviewers
+    id: the user's ID
+    scope: reimbursements
+  token:
+    collection: token
+    id: none (authorization_id is aut_)
+  upload:
+    collection: uploads
+    id: upl_
+  export:
+    collection: exports
+    id: exp_
+  event:
+    collection: events
+    id: evt_
+  file:
+    id: none
+scopes:
+  organizations:
+    group: Organizations
+  announcements:
+    group: Organizations
+  users:
+    group: Your account
+  members:
+    group: Team
+  invitations:
+    group: Team
+  transactions:
+    group: Bookkeeping
+  receipts:
+    group: Bookkeeping
+  tags:
+    group: Bookkeeping
+  comments:
+    group: Bookkeeping
+  transfers:
+    group: Sending money
+  ach_transfers:
+    group: Sending money
+  checks:
+    group: Sending money
+  wires:
+    group: Sending money
+  wise_transfers:
+    group: Sending money
+  check_deposits:
+    group: Receiving money
+  saved_recipients:
+    group: Sending money
+  payees:
+    group: Sending money
+  payments:
+    group: Sending money
+  payout_methods:
+    group: Your account
+  contractor_positions:
+    group: Team
+  documents:
+    group: Organizations
+  google_workspaces:
+    group: Organizations
+  cards:
+    group: Cards
+  card_grants:
+    group: Cards
+  donations:
+    group: Receiving money
+  invoices:
+    group: Receiving money
+  sponsors:
+    group: Receiving money
+  reimbursements:
+    group: Reimbursements
+platform_scopes:
+  events:read: See a feed of what changed
+  exports:write: Create and download exports
+  uploads:write: Upload files
+  payment_details:read: See bank account and routing numbers
+error_codes:
+  invalid_request:
+  - 400
+  - 413
+  - 415
+  idempotency_key_required:
+  - 400
+  idempotency_key_reused:
+  - 400
+  invalid_auth:
+  - 401
+  insufficient_scope:
+  - 403
+  not_authorized:
+  - 403
+  payment_limit_exceeded:
+  - 403
+  not_found:
+  - 404
+  idempotency_in_progress:
+  - 409
+  validation_failed:
+  - 422
+  invalid_state:
+  - 422
+  insufficient_funds:
+  - 422
+  organization_frozen:
+  - 422
+  upload_not_ready:
+  - 422
+  file_not_accepted:
+  - 422
+  provider_declined:
+  - 422
+  quote_expired:
+  - 422
+  recipient_not_ready:
+  - 422
+  user_profile_incomplete:
+  - 422
+  report_not_ready:
+  - 422
+  rate_limited:
+  - 429
+  internal_error:
+  - 500
+  service_unavailable:
+  - 503
+entry_codes:
+- missing
+- invalid
+- unknown
+- already_exists
+- too_long
+- too_short
+- out_of_range
+event_types:
+- organization.created
+- organization.updated
+- announcement.created
+- announcement.updated
+- announcement.deleted
+- follow.created
+- follow.deleted
+- scoped_tag.created
+- scoped_tag.deleted
+- organization_application.updated
+- user.updated
+- member.created
+- member.updated
+- member.deleted
+- invitation.created
+- invitation.updated
+- invite_link.created
+- invite_link.updated
+- invite_request.created
+- invite_request.updated
+- removal_request.created
+- removal_request.updated
+- spending_control.created
+- spending_control.updated
+- allowance.created
+- transaction.created
+- transaction.updated
+- receipt.created
+- receipt.updated
+- receipt.deleted
+- tag.created
+- tag.updated
+- tag.deleted
+- comment.created
+- comment.updated
+- comment.deleted
+- transfer.created
+- transfer.updated
+- ach_transfer.created
+- ach_transfer.updated
+- check.created
+- check.updated
+- wire.created
+- wire.updated
+- wise_transfer.created
+- wise_transfer.updated
+- check_deposit.created
+- check_deposit.updated
+- saved_recipient.created
+- saved_recipient.updated
+- saved_recipient.deleted
+- account_details.updated
+- payee.created
+- payee.updated
+- payment.created
+- payment.updated
+- legal_entity.created
+- legal_entity.updated
+- payout_method.created
+- payout_method.updated
+- contractor_position.created
+- contractor_position.updated
+- contractor_invoice.created
+- contractor_invoice.updated
+- document.created
+- document.updated
+- document.deleted
+- google_workspace.created
+- google_workspace.updated
+- google_workspace_account.created
+- google_workspace_account.updated
+- google_workspace_account.deleted
+- card.created
+- card.updated
+- card_grant.created
+- card_grant.updated
+- pre_authorization.created
+- pre_authorization.updated
+- pre_authorization.deleted
+- card_grant_settings.updated
+- donation.created
+- donation.updated
+- recurring_donation.created
+- recurring_donation.updated
+- donation_tier.created
+- donation_tier.updated
+- donation_tier.deleted
+- invoice.created
+- invoice.updated
+- sponsor.created
+- sponsor.updated
+- sponsor.deleted
+- donation_settings.updated
+- reimbursement_report.created
+- reimbursement_report.updated
+- reimbursement_report.deleted
+- reimbursement_expense.created
+- reimbursement_expense.updated
+- reimbursement_expense.deleted
+- reimbursement_settings.updated
+- export.updated
+rate_classes:
+- read
+- list
+- write
+- money
+- upload
+- export
+flags:
+- api_v5_2026
+- payments_contractors_refresh_2026_06_26
+- manual_payees_2026_08_05
+- google_workspace
+- member_subevent_creation
+export_types:
+  transactions:
+  - csv
+  - json
+  - ledger
+  statements:
+  - pdf
+  donations:
+  - csv
+  - json
+  donors:
+  - csv
+  invoices:
+  - csv
+  - json
+  reimbursements:
+  - csv
+receiptable_types:
+- transaction
+- reimbursement_expense
+- payment
+- contractor_invoice
+commentable_types:
+- transaction
+- transfer
+- ach_transfer
+- card_grant
+- payment
+- contractor_invoice
+- reimbursement_report
+search_types:
+- organization
+- user
+- transaction
+- card
+- card_grant
+- reimbursement_report
+- donation
+- invoice
+- sponsor
+- payee
+- payment
+- contractor_position
+- document
+- google_workspace_account
+linked_object_types:
+- ach_transfer
+- check
+- check_deposit
+- transfer
+- donation
+- invoice
+- wire
+- wise_transfer
+- paypal_transfer
+- reimbursement_expense
+- reimbursement_report
+- bank_fee
+- fee_revenue

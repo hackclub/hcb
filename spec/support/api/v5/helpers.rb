@@ -1,0 +1,52 @@
+# frozen_string_literal: true
+
+# Calls the v5 API from specs:
+#
+#   v5_request "tags.update", path_params: { id: tag.public_id }, body: { label: "Travel" }, token:
+#   expect(response).to have_http_status(:ok)
+#
+# Every response is checked against the operation's documentation, so a field
+# nobody documented fails the spec.
+module V5Helpers
+  def v5_request(operation_id, path_params: {}, query: {}, body: nil, token: nil, headers: {})
+    operation = Api::V5::OperationRegistry.fetch(operation_id)
+    path = operation.path_template.gsub(/\{(\w+)\}/) { path_params.fetch(Regexp.last_match(1).to_sym) }
+    # Lists are separated by commas
+    query = query.transform_values { |value| value.is_a?(Array) ? value.join(",") : value }
+    path += "?#{query.to_query}" if query.any?
+    headers = { "Authorization" => token && "Bearer #{token}", **headers }.compact
+
+    if operation.get?
+      get(path, headers:)
+    else
+      params = body.is_a?(String) ? body : (body || {}).to_json
+      public_send(operation.method.downcase, path, params:, headers: { "Content-Type" => "application/json", **headers })
+    end
+
+    v5_check_response(operation)
+    response
+  end
+
+  # The body of the last response, with symbol keys
+  def v5_body = response.parsed_body.deep_symbolize_keys
+
+  def v5_ids = v5_body.fetch(:data).pluck(:id)
+
+  private
+
+  def v5_check_response(operation)
+    body = response.parsed_body
+    schema = response.successful? ? Api::V5::Openapi::Loader.response_schema(operation, strict: true) : Api::V5::Openapi::Loader.error_schema
+
+    problems = Api::V5::SchemaValidator.problems(schema, body)
+    raise "#{operation.id} answered something it doesn't document: #{problems.pluck(:message).join(" ")}\n#{JSON.pretty_generate(body)}" if problems.any?
+
+    expected = operation.documentation.dig("response", "status") || 200
+    raise "#{operation.id} answered #{response.status}, but documents #{expected}" if response.successful? && response.status != expected
+  end
+end
+
+RSpec.configure do |config|
+  config.define_derived_metadata(file_path: /\/spec\/(requests\/)?api\/v5\//) { |metadata| metadata[:v5] = true }
+  config.include V5Helpers, v5: true
+end

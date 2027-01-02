@@ -1,0 +1,26 @@
+limit:
+  name: limit
+  in: query
+  required: false
+  description: How many objects to return.
+  schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+after:
+  name: after
+  in: query
+  required: false
+  description: The `next_cursor` of the page before, to get the page after it.
+  schema: { type: string, minLength: 1 }
+sort_order:
+  name: sort_order
+  in: query
+  required: false
+  description: Newest first (`desc`) or oldest first (`asc`).
+  schema: { type: string, enum: [asc, desc], default: desc }
+expand:
+  name: expand
+  in: query
+  required: false
+  description: Related objects to include, separated by commas.
+  style: form
+  explode: false
+  schema: { type: array, maxItems: 10, items: { type: string } }
