@@ -35,7 +35,7 @@ module Column
 
     rescue Faraday::Error => e
       Rails.error.report(e)
-      redirect_to account_number_event_path(@event), flash: { error: "Something went wrong: #{e.response_body["message"]}" }
+      redirect_to account_number_event_path(@event), flash: { error: "Something went wrong: #{e.response_body&.[]("message") || "our bank didn't respond. Please try again."}" }
 
     end
 

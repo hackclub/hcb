@@ -17,6 +17,7 @@ class ProcessColumnCheckDepositJob < ApplicationJob
       f.request :multipart
       f.response :raise_error
       f.response :json
+      f.options.timeout = 60 # Column reads the check while we wait
     end
 
     # Upload front
@@ -52,7 +53,7 @@ class ProcessColumnCheckDepositJob < ApplicationJob
   rescue Faraday::Error, ProcessColumnCheckDepositJob::UnconfidentError => e
     check_deposit.update!(status: :manual_submission_required)
     Rails.error.unexpected "Check deposit ##{check_deposit.id} needs to be manually submitted to Column."
-    raise ApiError, e.response_body["message"] if e.is_a?(Faraday::Error)
+    raise ApiError, e.response_body&.[]("message") || e.message if e.is_a?(Faraday::Error)
   end
 
 end

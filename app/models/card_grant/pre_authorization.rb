@@ -167,6 +167,7 @@ class CardGrant
         c.request :authorization, "Bearer", -> { Credentials.fetch(:OPENAI, :PRE_AUTHORIZATION) }
         c.response :json
         c.response :raise_error
+        c.options.timeout = 60
       end
 
       prompt = <<~PROMPT

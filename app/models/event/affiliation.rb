@@ -131,7 +131,8 @@ class Event
       # The Blue Alliance is a community-run service; if it's unreachable, report
       # it and degrade to no team info rather than failing the request.
       Rails.error.handle(context: { external_service: :the_blue_alliance }) do
-        conn = Faraday.new(url: TBA_BASE_URL) do |f|
+        # Two requests, with someone waiting on a form
+        conn = Faraday.new(url: TBA_BASE_URL, request: { open_timeout: 5, timeout: 8 }) do |f|
           f.headers["X-TBA-Auth-Key"] = Credentials.fetch(:THE_BLUE_ALLIANCE, :API_KEY)
         end
 

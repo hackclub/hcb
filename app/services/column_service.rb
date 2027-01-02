@@ -169,6 +169,9 @@ class ColumnService
   # This should only be shown to admins since it may contain sensitive information.
   # https://column.com/docs/workingwithapi/errors
   def self.error_to_admin_message(faraday_error)
+    # A timeout or dropped connection has no response, and Column may have acted on the request anyway.
+    return "Column didn't respond. If you were sending money, check whether it went through before trying again." if faraday_error.response_body.nil?
+
     message = faraday_error.response_body["message"]
     details = faraday_error.response_body["details"]&.map { |k, v| "#{k}: #{v}" }&.to_sentence
     [message, details].compact.join(" ")

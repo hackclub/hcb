@@ -97,7 +97,7 @@ class AchTransfersController < ApplicationController
 
     redirect_to destination, flash: { success: "Reversal sent to Column. The funds will show up here once they come back." }
   rescue Faraday::Error => e
-    redirect_to destination, flash: { error: "Column rejected the reversal: #{ColumnService.error_to_admin_message(e)}" }
+    redirect_to destination, flash: { error: "Something went wrong: #{ColumnService.error_to_admin_message(e)}" }
   rescue ArgumentError => e
     redirect_to destination, flash: { error: e.message }
   end

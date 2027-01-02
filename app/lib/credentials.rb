@@ -57,7 +57,7 @@ module Credentials
       req = Net::HTTP::Get.new(DOPPLER_URL)
       req.basic_auth DOPPLER_TOKEN, ""
 
-      res = Net::HTTP.start(DOPPLER_URL.hostname, DOPPLER_URL.port, use_ssl: true) do |http|
+      res = Net::HTTP.start(DOPPLER_URL.hostname, DOPPLER_URL.port, use_ssl: true, open_timeout: 5, read_timeout: 10) do |http|
         http.request(req)
       end
 

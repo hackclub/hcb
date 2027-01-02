@@ -5,7 +5,10 @@ require "twilio-ruby"
 class TwilioVerificationService
   CLIENT = Twilio::REST::Client.new(
     Credentials.fetch(:TWILIO, :SMS_VERIFY, :ACCOUNT_SID),
-    Credentials.fetch(:TWILIO, :SMS_VERIFY, :AUTH_TOKEN)
+    Credentials.fetch(:TWILIO, :SMS_VERIFY, :AUTH_TOKEN),
+    nil,
+    nil,
+    Twilio::HTTP::Client.new(timeout: 20)
   )
 
   # This isn't private/sensitive so it's okay to keep here
