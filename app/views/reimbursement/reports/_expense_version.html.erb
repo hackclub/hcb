@@ -29,7 +29,7 @@
           <%= time_ago_in_words version.created_at %> ago</span>
       </div>
     </div>
-    <ul class="list-reset" style="margin-left: 52px;">
+    <ul class="list-reset ph-no-capture" style="margin-left: 52px;">
       <% changes.each do |field, (before, after)| %>
         <% before, after = [before, after].map { |cents| cents && Money.new(cents, @report.currency).format } if field == "amount_cents" %>
         <% before, after = [before, after].map { |type| type&.demodulize&.sub("Expense", "Standard") } if field == "type" %>
