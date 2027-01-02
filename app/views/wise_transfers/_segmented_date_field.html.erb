@@ -4,16 +4,18 @@
 <%# Rails adds the form's namespace to the label's `for`, but not to the hand-written month box below %>
 <% month_id = [form.options[:namespace], "#{input_id}_month"].compact.join("_") %>
 <%# Pairs these boxes with their calendar. Input ids repeat across a page (each payout method's edit form and the Add method form render the same ones), so each copy gets its own suffix. %>
+<%# Browsers don't validate the hidden input that carries the date, so the boxes a person types in are the required ones %>
+<% segment_required = input_options[:required] && !input_options[:disabled] %>
 <% picker_id = "#{input_id.to_s.parameterize}-#{SecureRandom.hex(4)}" %>
 <div data-controller="menu" class="relative">
   <div class="input input-group cursor-text" data-menu-target="toggle" data-action="click->menu#toggle">
     <div data-controller="segmented-data-input" data-segmented-data-input-initial-value="<%= current_value %>" data-segmented-data-input-picker-id-value="<%= picker_id %>" class="flex items-center flex-1" role="group" aria-label="<%= field[:label] %>">
       <%# The field's label points here, since the hidden input can't take focus %>
-      <input type="text" inputmode="numeric" maxlength="2" placeholder="MM" id="<%= month_id %>" aria-label="Month" class="segment w-7 text-center outline-none" data-segmented-data-input-target="month" data-action="input->segmented-data-input#onMonthInput keydown->segmented-data-input#onKeydown">
+      <input type="text" inputmode="numeric" maxlength="2" placeholder="MM" id="<%= month_id %>" aria-label="Month" class="segment w-7 text-center outline-none" data-segmented-data-input-target="month" data-action="input->segmented-data-input#onMonthInput keydown->segmented-data-input#onKeydown blur->segmented-data-input#pad" <%= "required" if segment_required %>>
       <span class="text-gray-300">/</span>
-      <input type="text" inputmode="numeric" maxlength="2" placeholder="DD" aria-label="Day" class="segment w-7 text-center outline-none" data-segmented-data-input-target="day" data-action="input->segmented-data-input#onDayInput keydown->segmented-data-input#onKeydown">
+      <input type="text" inputmode="numeric" maxlength="2" placeholder="DD" aria-label="Day" class="segment w-7 text-center outline-none" data-segmented-data-input-target="day" data-action="input->segmented-data-input#onDayInput keydown->segmented-data-input#onKeydown blur->segmented-data-input#pad" <%= "required" if segment_required %>>
       <span class="text-gray-300">/</span>
-      <input type="text" inputmode="numeric" maxlength="4" placeholder="YYYY" aria-label="Year" class="segment w-11 text-center outline-none" data-segmented-data-input-target="year" data-action="input->segmented-data-input#onYearInput keydown->segmented-data-input#onKeydown">
+      <input type="text" inputmode="numeric" maxlength="4" placeholder="YYYY" aria-label="Year" class="segment w-11 text-center outline-none" pattern="\d{4}" title="Four-digit year" data-segmented-data-input-target="year" data-action="input->segmented-data-input#onYearInput keydown->segmented-data-input#onKeydown" <%= "required" if segment_required %>>
       <%= form.hidden_field field[:key], data: { "segmented-data-input-target": "hidden" }, **input_options %>
     </div>
     <%= inline_icon "calendar", size: 16, class: "ml-auto text-gray-400" %>

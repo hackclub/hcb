@@ -48,6 +48,14 @@ export default class extends Controller {
     this.#syncHidden()
   }
 
+  // A month or day typed as one digit ("5") is shown the way it's sent ("05")
+  pad(event) {
+    const value = event.target.value
+    if (value.length !== 1 || value === '0') return
+    event.target.value = value.padStart(2, '0')
+    this.#syncHidden()
+  }
+
   onKeydown(event) {
     if (event.key !== 'Backspace') return
     if (event.target === this.dayTarget && event.target.value === '') {
@@ -68,11 +76,14 @@ export default class extends Controller {
   }
 
   #syncHidden() {
-    const month = this.monthTarget.value
-    const day = this.dayTarget.value
+    // One digit counts too: the form can be submitted with Enter before the box is padded on blur
+    const month = this.monthTarget.value.padStart(2, '0')
+    const day = this.dayTarget.value.padStart(2, '0')
     const year = this.yearTarget.value
     const value =
-      month.length === 2 && day.length === 2 && year.length === 4
+      this.monthTarget.value !== '' &&
+      this.dayTarget.value !== '' &&
+      year.length === 4
         ? `${month}/${day}/${year}`
         : ''
     this.hiddenTarget.value = value

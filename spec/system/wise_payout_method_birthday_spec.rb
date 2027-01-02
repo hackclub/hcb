@@ -81,6 +81,54 @@ RSpec.describe "Wise payout method date of birth", type: :system do
       end
     end
 
+    it "pads a month and day typed as one digit" do
+      within complete_details_form do
+        tab_into(:month)
+        type("1")
+        tab_into(:day)
+        expect(segment(:month).value).to eq("01")
+        type("5")
+        tab_into(:year)
+        expect(segment(:day).value).to eq("05")
+        type("1990")
+
+        expect(submitted_birthday).to eq("01/05/1990")
+        click_on "Save details"
+      end
+
+      expect_saved
+      expect(stored_birthday).to eq("01/05/1990")
+    end
+
+    it "sends a one-digit day when the form is submitted from its box" do
+      within complete_details_form do
+        tab_into(:month)
+        type("01")
+        tab_into(:year)
+        type("1990")
+        tab_into(:day)
+        type("5", :enter)
+      end
+
+      expect_saved
+      expect(stored_birthday).to eq("01/05/1990")
+    end
+
+    it "isn't submitted while the date is empty or the year is short" do
+      within complete_details_form do
+        expect(segment(:month).evaluate_script("this.validity.valueMissing")).to be(true)
+        expect(complete_details_form.evaluate_script("this.checkValidity()")).to be(false)
+
+        tab_into(:month)
+        type("01", "15", "90")
+        expect(segment(:year).evaluate_script("this.validity.patternMismatch")).to be(true)
+        expect(complete_details_form.evaluate_script("this.checkValidity()")).to be(false)
+
+        type("19")
+        expect(complete_details_form.evaluate_script("this.checkValidity()")).to be(true)
+      end
+    end
+
     it "goes back a segment on Backspace in an empty one" do
       within complete_details_form do
         tab_into(:year)
