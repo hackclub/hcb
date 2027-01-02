@@ -2,6 +2,8 @@
 
 This document defines the conventions and standards for the HCB v4 API. All new endpoints **must** follow these guidelines. When modifying existing endpoints, bring them into compliance where practical.
 
+Every endpoint is described in [`config/openapi/v4.yaml`](../../config/openapi/v4.yaml), an [OpenAPI](https://spec.openapis.org/oas/v3.1.0) document. Browse it at [hcb.hackclub.com/docs/api/v4](https://hcb.hackclub.com/docs/api/v4), or at [localhost:3000/docs/api/v4](http://localhost:3000/docs/api/v4) in development.
+
 ---
 
 ## Table of Contents
@@ -561,4 +563,5 @@ Before opening a PR that adds or modifies a V4 API endpoint, verify:
 - [ ] Error responses use the standard shape
 - [ ] Money is in `_cents` as integers
 - [ ] Endpoint is authorized via a policy (`authorize!`)
+- [ ] The endpoint, its params and its response are described in [`config/openapi/v4.yaml`](../../config/openapi/v4.yaml)
 - [ ] Admin-only behavior requires an explicit `admin:read` or `admin:write` scope (never inferred from user role)
