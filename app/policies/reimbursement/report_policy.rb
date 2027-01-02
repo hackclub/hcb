@@ -7,6 +7,8 @@ class Reimbursement::ReportPolicy < ApplicationPolicy
     record.event.present? && !record.event.demo_mode && (record.event.public_reimbursement_page_available? || member?)
   end
 
+  def bulk_create? = !record.event.demo_mode && manager?
+
   def show? = reader? || creator? || staff?(:read)
   alias_rule :wise_transfer_quote?, :wise_transfer_breakdown?, to: :show?
 
