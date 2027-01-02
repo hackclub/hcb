@@ -19,8 +19,6 @@ HCB is a tool for hackers to hack on the real world, like GitHub, but for buildi
   - [Stripe service fees](./guides/stripe_service_fees.md)
   - [Transaction imports](./guides/transaction_imports.md)
   - [Wires](./guides/wires.md)
-- [Admin tasks](./admin_tasks.md)
-- [Post-mortems](./postmortems.md)
 - [Pull requests](./pull_requests.md)
 
 ## Getting Started
