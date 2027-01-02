@@ -475,6 +475,14 @@ class CanonicalPendingTransaction < ApplicationRecord
     end
   end
 
+  # The same, with the item linked and on its ledger, so that the balance counts
+  # this transaction as soon as the surrounding database transaction commits.
+  def put_on_ledger!
+    Ledger::Item.no_touching { assign_ledger_item!(map_on_create: false) }
+    ledger_item.assign_linked_object!
+    ledger_item.map!
+  end
+
   private
 
   def assign_ledger_item

@@ -282,6 +282,23 @@ RSpec.describe LegalEntity, type: :model do
       expect(managed.tax_entity).to eq(target)
     end
 
+    # Each payment locks its organization, so any other order could deadlock with
+    # another recipient's payments.
+    it "sends the pending payments of both in organization order" do
+      allow(ColumnService).to receive(:get).and_return("full_name" => "Chase")
+      organizations = [event, *create_list(:event, 2)]
+      organizations.each { |organization| create(:canonical_event_mapping, event: organization, canonical_transaction: create(:canonical_transaction, amount_cents: 500_00)) }
+      managed.link_tax_legal_entity!(target)
+      [managed, target].each { |legal_entity| legal_entity.payout_methods.create!(details: build_ach, default: true) }
+
+      payees = organizations.drop(1).map { |organization| create(:payee, event: organization, legal_entity: target) }
+      [*payees.reverse, payee].each { |recipient| create(:payment, payee: recipient) }
+      create(:tax_form, :completed, legal_entity: target)
+
+      expect { target.reload.refresh_pending_contractors_payments! }.to change(AchTransfer, :count).by(3)
+      expect(AchTransfer.last(3).map(&:event_id)).to eq(organizations.map(&:id))
+    end
+
     it "can't be linked from an unmanaged entity" do
       other = create(:legal_entity, :person)
 

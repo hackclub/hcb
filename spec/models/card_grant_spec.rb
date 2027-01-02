@@ -127,6 +127,24 @@ RSpec.describe CardGrant, type: :model do
     end
   end
 
+  describe "changing the amount from two copies of a grant at once" do
+    let(:event) { create(:event, :card_grant_event, :with_positive_balance) }
+    let(:card_grant) { create(:card_grant, event:, amount_cents: 50_00, stripe_card: nil) }
+    let(:copies) { Array.new(2) { CardGrant.find(card_grant.id) } }
+
+    it "counts both top-ups" do
+      copies.each { |copy| copy.topup!(amount_cents: 10_00) }
+
+      expect(card_grant.reload.amount_cents).to eq(70_00)
+    end
+
+    it "counts both withdrawals" do
+      copies.each { |copy| copy.withdraw!(amount_cents: 10_00) }
+
+      expect(card_grant.reload.amount_cents).to eq(30_00)
+    end
+  end
+
   describe "#restricts_merchants?" do
     let(:card_grant) { build(:card_grant, event: create(:event, :with_positive_balance)) }
     let(:setting) { card_grant.setting }

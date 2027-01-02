@@ -228,13 +228,21 @@ class LegalEntity < ApplicationRecord
   # mid-onboarding and payments that are pending. Called when a step that lives
   # on the legal entity (tax form, payout method) completes.
   def refresh_pending_contractors_payments!
-    payments.pending_legal_entity.each(&:refresh_legal_entity_state!)
+    legal_entity_ids = [id, *linked_managed_legal_entities.not_archived.ids]
+
+    # Each payment that goes out keeps its organization locked until the
+    # surrounding transaction ends (see Event#lock_balance!). Going in
+    # organization order, across all of the entities, keeps two recipients
+    # who finish onboarding at once from deadlocking.
+    Payment.pending_legal_entity
+           .joins(:payee)
+           .where(payees: { legal_entity_id: legal_entity_ids })
+           .order("payees.event_id", :id)
+           .each(&:refresh_legal_entity_state!)
 
     Payroll::Position.joins(:payee)
-                     .where(payees: { legal_entity_id: id }, aasm_state: :onboarding)
+                     .where(payees: { legal_entity_id: legal_entity_ids }, aasm_state: :onboarding)
                      .find_each(&:refresh_onboarding_state!)
-
-    linked_managed_legal_entities.not_archived.find_each(&:refresh_pending_contractors_payments!)
   end
 
   def payable?(requires_tax_form: true)

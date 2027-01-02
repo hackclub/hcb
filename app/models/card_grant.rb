@@ -220,6 +220,8 @@ class CardGrant < ApplicationRecord
     custom_memo = "Topup of grant to #{user.name}"
 
     ActiveRecord::Base.transaction do
+      # Two at once would otherwise both start from the same amount
+      lock!
       update!(amount_cents: self.amount_cents + amount_cents)
       disbursement = DisbursementService::Create.new(
         source_event_id: event_id,
@@ -246,6 +248,8 @@ class CardGrant < ApplicationRecord
     custom_memo = "Withdrawal from grant to #{user.name}"
 
     ActiveRecord::Base.transaction do
+      # Two at once would otherwise both start from the same amount
+      lock!
       update!(amount_cents: self.amount_cents - amount_cents)
       disbursement = DisbursementService::Create.new(
         source_event_id: event_id,

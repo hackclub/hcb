@@ -134,6 +134,7 @@ class AchTransfer < ApplicationRecord
   validates_presence_of :recipient_email, on: :create
   validate :scheduled_on_must_be_in_the_future, on: :create
   validate on: :create do
+    event.lock_balance!
     if amount > event.balance_available_v2_cents
       errors.add(:base, "You don't have enough money to send this transfer! Your balance is #{(event.balance_available_v2_cents / 100).to_money.format}.")
     end
@@ -256,7 +257,7 @@ class AchTransfer < ApplicationRecord
       amount_cents: -amount,
       memo: raw_pending_outgoing_ach_transaction.memo,
       date: raw_pending_outgoing_ach_transaction.date_posted,
-    )
+    ).put_on_ledger!
   end
 
   # A scheduled transfer has no pending transaction until the day it's sent
