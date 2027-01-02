@@ -4466,6 +4466,7 @@ components:
         - tags
         - code
         - missing_receipt
+        - receipt_due_at
         - lost_receipt
       properties:
         id:
@@ -4549,6 +4550,10 @@ components:
         missing_receipt:
           type: boolean
           description: Whether the transaction still needs a receipt.
+        receipt_due_at:
+          type: [string, "null"]
+          format: date-time
+          description: When the cardholder's cards lock if the charge still has no receipt. Null when nothing is due, such as when the charge hasn't settled or already has a receipt.
         lost_receipt:
           type: boolean
           description: Whether the transaction was marked as having no receipt.
