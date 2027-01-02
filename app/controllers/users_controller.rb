@@ -98,7 +98,9 @@ class UsersController < ApplicationController
 
     options = WebAuthn::Credential.options_for_get(
       allow: user.webauthn_credentials.pluck(:webauthn_id),
-      user_verification: "discouraged"
+      # A key only counts as both factors when it verifies its user, so ask it
+      # to for people who turned that on. Everyone else keeps a single touch.
+      user_verification: user.use_passkey_as_both_factors? ? "preferred" : "discouraged"
     )
 
     session[:webauthn_challenge] = options.challenge
@@ -428,7 +430,7 @@ class UsersController < ApplicationController
 
     payout_method_type = params.dig(:user, :payout_method_type)
 
-    if @user.use_two_factor_authentication_changed?
+    if @user.use_two_factor_authentication_changed? || @user.use_passkey_as_both_factors_changed?
       return unless enforce_sudo_mode # rubocop:disable Style/SoleNestedConditional
     end
 
@@ -618,6 +620,7 @@ class UsersController < ApplicationController
       :sessions_reported,
       :session_validity_preference,
       :use_two_factor_authentication,
+      :use_passkey_as_both_factors,
       # notifications
       :comment_notifications,
       :charge_notifications,

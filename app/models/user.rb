@@ -31,6 +31,7 @@
 #  slug                               :string
 #  subscribed_to_loops_at             :datetime
 #  teenager                           :boolean
+#  use_passkey_as_both_factors        :boolean          default(FALSE), not null
 #  use_two_factor_authentication      :boolean          default(FALSE)
 #  verified                           :boolean          default(FALSE), not null
 #  created_at                         :datetime         not null
@@ -265,6 +266,9 @@ class User < ApplicationRecord
 
   validate(:admins_cannot_disable_2fa, on: :update)
 
+  # A blank value casts to nil, which the column doesn't allow
+  validates :use_passkey_as_both_factors, inclusion: { in: [true, false] }
+
   validates :discord_id, uniqueness: { message: "is already linked to another user. Please contact hcb@hackclub.com if this is unexpected." }, allow_nil: true
 
   enum :comment_notifications, { all_threads: 0, my_threads: 1, no_threads: 2 }
@@ -289,6 +293,11 @@ class User < ApplicationRecord
   after_save do
     if use_two_factor_authentication_previously_changed?
       change = use_two_factor_authentication? ? "Two-factor authentication was enabled" : "Two-factor authentication was disabled"
+      User::SecurityMailer.security_configuration_changed(user: self, change:).deliver_later
+    end
+
+    if use_passkey_as_both_factors_previously_changed?
+      change = "Using a passkey as both factors was #{use_passkey_as_both_factors? ? "enabled" : "disabled"}"
       User::SecurityMailer.security_configuration_changed(user: self, change:).deliver_later
     end
 

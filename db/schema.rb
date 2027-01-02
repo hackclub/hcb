@@ -3118,6 +3118,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
     t.datetime "subscribed_to_loops_at"
     t.boolean "teenager"
     t.datetime "updated_at", precision: nil, null: false
+    t.boolean "use_passkey_as_both_factors", default: false, null: false
     t.boolean "use_two_factor_authentication", default: false
     t.boolean "verified", default: false, null: false
     t.string "webauthn_id"
@@ -3160,6 +3161,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_125000) do
     t.string "name"
     t.string "public_key"
     t.integer "sign_count"
+    t.datetime "trusted_as_both_factors_at"
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
     t.string "webauthn_id"

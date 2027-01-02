@@ -670,10 +670,10 @@ RSpec.describe LoginsController do
   end
 
   describe "#passkey" do
-    def passkey_user(two_factor: false)
+    def passkey_user(two_factor: false, trusted: false, both_factors: true)
       user = create(:user, phone_number: "+18556254225")
-      create_webauthn_credential(user:)
-      user.update!(use_two_factor_authentication: true) if two_factor
+      create_webauthn_credential(user:, trusted:)
+      user.update!(use_two_factor_authentication: true, use_passkey_as_both_factors: both_factors) if two_factor
       user
     end
 
@@ -737,11 +737,27 @@ RSpec.describe LoginsController do
       expect(user.logins.sole).to be_complete
     end
 
-    # A passkey is one factor however it was unlocked: a password manager can
-    # say it verified its user just for being unlocked.
-    [true, false].each do |user_verified|
-      it "asks a 2fa user for another factor when the passkey #{user_verified ? "verified" : "didn't verify"} them" do
-        user = passkey_user(two_factor: true)
+    it "signs a 2fa user in with a trusted passkey that verified them" do
+      user = passkey_user(two_factor: true, trusted: true)
+      challenge = request_passkey_challenge
+
+      post_passkey(get_passkey_credential(user:, challenge:, user_verified: true))
+
+      expect(response).to redirect_to(root_path)
+      login = user.logins.sole
+      expect(login).to be_complete
+      expect(current_session!).to eq(login.user_session)
+    end
+
+    [
+      # both_factors, trusted, user_verified
+      [false, true, true],
+      [true, false, true],
+      [true, false, false],
+      [true, true, false],
+    ].each do |both_factors, trusted, user_verified|
+      it "asks a 2fa user for another factor when #{trusted ? "a trusted" : "an untrusted"} passkey #{user_verified ? "verified" : "didn't verify"} them and the setting is #{both_factors ? "on" : "off"}" do
+        user = passkey_user(two_factor: true, trusted:, both_factors:)
         challenge = request_passkey_challenge
         credential = get_passkey_credential(user:, challenge:, user_verified:)
 
